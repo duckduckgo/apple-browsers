@@ -18,6 +18,7 @@
 
 import DDGSync
 import Foundation
+import PixelKit
 import UserNotifications
 import os.log
 
@@ -28,16 +29,16 @@ final class SyncLoginNotificationService {
 
     private let settings: SyncNotificationSettingsReading
     private let notificationCenter: WebNotificationService
-    private let instrumentation: any SyncDeviceActivityInstrumentation
+    private let pixelFiring: (any PixelKitFiring)?
     private let now: () -> Date
 
     init(settings: SyncNotificationSettingsReading,
          notificationCenter: WebNotificationService = UNUserNotificationCenter.current(),
-         instrumentation: any SyncDeviceActivityInstrumentation = DefaultSyncDeviceActivityInstrumentation(),
+         pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          now: @escaping () -> Date = Date.init) {
         self.settings = settings
         self.notificationCenter = notificationCenter
-        self.instrumentation = instrumentation
+        self.pixelFiring = pixelFiring
         self.now = now
     }
 
@@ -47,7 +48,7 @@ final class SyncLoginNotificationService {
             guard try canDeliver(using: syncService, for: notification.accountID) else { return }
             if !settings.isEnabled {
                 if try !unreviewedEvents(in: notification, using: syncService).isEmpty {
-                    instrumentation.record(.notificationDisabled)
+                    pixelFiring?.fire(SyncAuditLogPixel.notificationDisabled, frequency: .daily)
                 }
                 return
             }
@@ -57,7 +58,7 @@ final class SyncLoginNotificationService {
             let events = try unreviewedEvents(in: notification, using: syncService)
             guard let oldestLogin = events.map(\.occurredAt).min() else { return }
             guard settings.isEnabled, status == .authorized else {
-                instrumentation.record(.notificationDisabled)
+                pixelFiring?.fire(SyncAuditLogPixel.notificationDisabled, frequency: .daily)
                 return
             }
 
@@ -69,7 +70,8 @@ final class SyncLoginNotificationService {
             content.sound = .default
 
             try await notificationCenter.add(UNNotificationRequest(identifier: notification.identifier, content: content, trigger: nil))
-            instrumentation.record(.notificationShown(.init(delay: now().timeIntervalSince(oldestLogin))))
+            let delay = SyncAuditLogPixel.DelayBucket(delay: now().timeIntervalSince(oldestLogin))
+            pixelFiring?.fire(SyncAuditLogPixel.notificationShown(delay))
         } catch {
             Logger.sync.error("Failed to schedule Sync login notification: \(String(reflecting: error), privacy: .private)")
         }

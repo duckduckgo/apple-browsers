@@ -25,13 +25,20 @@ import XCTest
 
 @MainActor
 final class SyncLoginNotificationClickHandlerTests: XCTestCase {
-    private let sync = MockDDGSyncing(authState: .active, scheduler: CapturingScheduler(), isSyncInProgress: false)
-    private let flags = MockSyncFeatureFlagger()
+    private var sync: MockDDGSyncing!
+    private var flags: MockSyncFeatureFlagger!
 
     override func setUp() {
+        sync = MockDDGSyncing(authState: .active, scheduler: CapturingScheduler(), isSyncInProgress: false)
+        flags = MockSyncFeatureFlagger()
         flags.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
         sync.account = SyncAccount(deviceId: "device", deviceName: "", deviceType: "", userId: "user",
                                    primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+    }
+
+    override func tearDown() {
+        sync = nil
+        flags = nil
     }
 
     func testOpensImmediatelyWhenWindowHasNoSheet() {

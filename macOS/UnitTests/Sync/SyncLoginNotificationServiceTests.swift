@@ -53,7 +53,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         service = SyncLoginNotificationService(
             settings: settings,
             notificationCenter: center,
-            instrumentation: DefaultSyncDeviceActivityInstrumentation(pixelFiring: pixelFiring),
+            pixelFiring: pixelFiring,
             now: { [event] in event.occurredAt.addingTimeInterval(60) }
         )
     }
@@ -75,7 +75,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         let content = try XCTUnwrap(center.addedRequests.first?.content)
         XCTAssertEqual(content.sound, UNNotificationSound.default)
         XCTAssertEqual(content.body, UserText.syncLoginNotificationBody)
-        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), ["sync_device_login_notification_shown_macos"])
+        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), ["sync_device_login_notification_shown_mac"])
         XCTAssertEqual(pixelFiring.actualFireCalls.first?.pixel.parameters, ["delay_bucket": "1-5m"])
         XCTAssertEqual(pixelFiring.actualFireCalls.first?.frequency, .standard)
     }
@@ -84,7 +84,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         settings.isEnabled = false
         await deliver(events: [event])
         XCTAssertTrue(center.addedRequests.isEmpty)
-        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), ["sync_device_login_notification_disabled_macos"])
+        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), ["sync_device_login_notification_disabled_mac"])
         XCTAssertEqual(pixelFiring.actualFireCalls.first?.frequency, .daily)
     }
 
@@ -92,7 +92,7 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
         authorization.currentAuthorizationStatus = .provisional
         await deliver(events: [event])
         XCTAssertTrue(center.addedRequests.isEmpty)
-        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), ["sync_device_login_notification_disabled_macos"])
+        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), ["sync_device_login_notification_disabled_mac"])
     }
 
     func testNotificationPixelUsesOldestUnreviewedLogin() async {
@@ -103,20 +103,46 @@ final class SyncLoginNotificationServiceTests: XCTestCase {
     }
 
     func testPermissionReporterResamplesOnTheNextDayWithAlertsOff() async {
+        var accountLookups = 0
         let reporter = SyncNotificationPermissionReporter(
             settings: settings,
-            instrumentation: DefaultSyncDeviceActivityInstrumentation(pixelFiring: pixelFiring)
-        ) { "user" }
+            pixelFiring: pixelFiring
+        ) {
+            accountLookups += 1
+            return "user"
+        }
         let now = Date(timeIntervalSince1970: 0)
 
         await reporter.reportIfNeeded(now: now)
+        XCTAssertEqual(accountLookups, 2)
         settings.isEnabled = false
         await reporter.reportIfNeeded(now: now.addingTimeInterval(60))
+        XCTAssertEqual(accountLookups, 2)
         await reporter.reportIfNeeded(now: now.addingTimeInterval(86_400))
 
-        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), Array(repeating: "sync_device_login_notification_permission_macos", count: 2))
+        XCTAssertEqual(accountLookups, 4)
+        XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.name), Array(repeating: "sync_device_login_notification_permission_mac", count: 2))
         XCTAssertEqual(pixelFiring.actualFireCalls.map(\.frequency), [.daily, .daily])
         XCTAssertEqual(pixelFiring.actualFireCalls.map(\.pixel.parameters), [["state": "enabled"], ["state": "disabled"]])
+    }
+
+    func testPermissionReporterDistinguishesUndeterminedFromOptOutAndProvisional() async {
+        let reporter = SyncNotificationPermissionReporter(settings: settings, pixelFiring: pixelFiring) { "user" }
+        let now = Date(timeIntervalSince1970: 0)
+        authorization.currentAuthorizationStatus = .notDetermined
+
+        await reporter.reportIfNeeded(now: now)
+        settings.isEnabled = false
+        await reporter.reportIfNeeded(now: now.addingTimeInterval(86_400))
+        settings.isEnabled = true
+        authorization.currentAuthorizationStatus = .provisional
+        await reporter.reportIfNeeded(now: now.addingTimeInterval(172_800))
+
+        XCTAssertEqual(pixelFiring.actualFireCalls, [
+            .init(pixel: SyncAuditLogPixel.notificationPermission(.notDetermined), frequency: .daily),
+            .init(pixel: SyncAuditLogPixel.notificationPermission(.disabled), frequency: .daily),
+            .init(pixel: SyncAuditLogPixel.notificationPermission(.disabled), frequency: .daily)
+        ])
     }
 
     func testEitherDisabledFlagSuppressesAlerts() async {

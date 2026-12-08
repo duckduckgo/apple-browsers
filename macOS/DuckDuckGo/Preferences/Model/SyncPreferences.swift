@@ -514,8 +514,8 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
                 guard let self else { throw CancellationError() }
                 try self.saveDeviceActivityReview(through: date, for: accountID)
             },
-            onScreenShown: { [instrumentation = DefaultSyncDeviceActivityInstrumentation(pixelFiring: pixelFiring)] in
-                instrumentation.record(.screenShown)
+            onScreenShown: { [pixelFiring] in
+                pixelFiring?.fire(SyncAuditLogPixel.screenShown)
             }
         )
         dismissPendingDeviceActivity(withIDs: ids, for: accountID)

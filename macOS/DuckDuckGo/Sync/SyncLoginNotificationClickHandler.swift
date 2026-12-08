@@ -19,6 +19,7 @@
 import AppKit
 import Combine
 import DDGSync
+import PixelKit
 import PrivacyConfig
 import UserNotifications
 
@@ -27,24 +28,24 @@ final class SyncLoginNotificationClickHandler {
     private let featureFlagger: FeatureFlagger
     private let syncService: () -> DDGSyncing?
     private let windowControllers: WindowControllersManagerProtocol
-    private let instrumentation: any SyncDeviceActivityInstrumentation
+    private let pixelFiring: (any PixelKitFiring)?
     private var sheetObserver: AnyCancellable?
 
     init(featureFlagger: FeatureFlagger,
          syncService: @escaping () -> DDGSyncing?,
          windowControllers: WindowControllersManagerProtocol,
-         instrumentation: any SyncDeviceActivityInstrumentation = DefaultSyncDeviceActivityInstrumentation()) {
+         pixelFiring: (any PixelKitFiring)? = PixelKit.shared) {
         self.featureFlagger = featureFlagger
         self.syncService = syncService
         self.windowControllers = windowControllers
-        self.instrumentation = instrumentation
+        self.pixelFiring = pixelFiring
     }
 
     func handle(_ response: UNNotificationResponse) {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let accountID = response.notification.request.content.userInfo[SyncLoginNotificationService.accountIDKey] as? String else { return }
 
-        instrumentation.record(.notificationTapped)
+        pixelFiring?.fire(SyncAuditLogPixel.notificationTapped)
 
         let target = windowControllers.mainWindowController ?? windowControllers.lastKeyMainWindowController
         if let target, let window = target.window {

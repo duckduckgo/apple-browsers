@@ -1683,15 +1683,18 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
-    func testWhenReloadIsTappedOnTheErrorPageThenUserScriptsRunInTheMainFrameOnly() async throws {
+    func testWhenReloadWithoutProtectionsIsTappedOnTheErrorPageThenUserScriptsRunInTheMainFrameOnly() async throws {
         let pixelFiring = PixelKitMock()
         let (controller, userContentController) = try await makeReducedReloadTabViewController(pixelFiring: pixelFiring)
         defer { controller.prepareForDataClearing() }
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageKeepsCrashingTitle)
         XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageReloadWithoutProtectionsMessage)
+        XCTAssertEqual(controller.errorHeader.font, .systemFont(ofSize: 22, weight: .bold))
+        XCTAssertTrue(controller.errorActionButton.isHidden)
+        XCTAssertFalse(controller.errorReloadWithoutProtectionsButton.isHidden)
 
-        controller.onErrorPagePrimaryAction()
+        controller.onReloadWithoutProtectionsFromErrorPage()
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertTrue(userContentController.userScripts.allSatisfy(\.isForMainFrameOnly))
@@ -1709,9 +1712,28 @@ final class TabManagerTests: XCTestCase {
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageTitle)
         XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
+        XCTAssertEqual(controller.errorHeader.font, .systemFont(ofSize: 20, weight: .semibold))
         controller.onErrorPagePrimaryAction()
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+    }
+
+    func testWhenTheErrorPageAfterReloadWithoutProtectionsIsReplacedThenTheNextPageKeepsItsOwnTextColor() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        let traits = UITraitCollection(userInterfaceStyle: .light)
+        let designColor = UIColor(designSystemColor: .textPrimary).resolvedColor(with: traits)
+        let themeColor = ThemeManager.shared.currentTheme.barTintColor.resolvedColor(with: traits)
+        XCTAssertNotEqual(designColor, themeColor)
+
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
+        XCTAssertEqual(controller.errorHeader.textColor.resolvedColor(with: traits), designColor)
+        controller.limitUserScripts(to: .mainFrameOnly)
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
+
+        XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageTitle)
+        XCTAssertEqual(controller.errorHeader.textColor.resolvedColor(with: traits), themeColor)
+        XCTAssertEqual(controller.errorMessage.textColor.resolvedColor(with: traits), themeColor)
     }
 
     func testWhenTheSiteIsUnprotectedThenTheErrorPageOffersNoReloadWithoutProtections() async throws {

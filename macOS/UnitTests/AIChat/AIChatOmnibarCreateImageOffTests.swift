@@ -34,10 +34,12 @@ final class AIChatOmnibarCreateImageOffTests: XCTestCase {
     private var window: NSWindow!
     private var omnibarController: AIChatOmnibarController!
     private var container: AIChatOmnibarContainerViewController!
+    private var textContainer: AIChatOmnibarTextContainerViewController!
 
     override func setUp() {
         super.setUp()
-        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatOmnibarTools.rawValue: true])
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatOmnibarTools.rawValue: true,
+                                                               FeatureFlag.aiChatOmnibarImageGeneration.rawValue: true])
         let themeManager = ThemeManager(appearancePreferences: AppearancePreferences(
             persistor: AppearancePreferencesPersistorMock(),
             privacyConfigurationManager: MockPrivacyConfigurationManager(),
@@ -60,7 +62,7 @@ final class AIChatOmnibarCreateImageOffTests: XCTestCase {
                                                          omnibarController: omnibarController,
                                                          duckAiNativeStorageHandler: nil,
                                                          burnerMode: .regular)
-        let textContainer = AIChatOmnibarTextContainerViewController(omnibarController: omnibarController,
+        textContainer = AIChatOmnibarTextContainerViewController(omnibarController: omnibarController,
                                                                      themeManager: themeManager,
                                                                      isBurner: false,
                                                                      featureFlagger: featureFlagger)
@@ -78,6 +80,7 @@ final class AIChatOmnibarCreateImageOffTests: XCTestCase {
     override func tearDown() {
         window.close()
         window = nil
+        textContainer = nil
         container = nil
         omnibarController = nil
         super.tearDown()
@@ -107,6 +110,7 @@ final class AIChatOmnibarCreateImageOffTests: XCTestCase {
         omnibarController.fillPrompt(filledPrompt, selecting: NSRange(location: 24, length: 23))
         drainMainQueue()
         let pill = try XCTUnwrap(createImagePill(in: container.view))
+        XCTAssertFalse(pill.isHidden)
 
         window.makeFirstResponder(pill)
         XCTAssertTrue(pill.accessibilityPerformPress())

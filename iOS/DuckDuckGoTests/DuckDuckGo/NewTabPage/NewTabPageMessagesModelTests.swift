@@ -40,6 +40,7 @@ final class NewTabPageMessagesModelTests: XCTestCase {
     private var segueToSyncSettingsCallCount = 0
     private var segueToSettingsAppearanceCallCount = 0
     private var segueToPIRCallCount = 0
+    private var segueToSubscriptionSettingsCallCount = 0
 
     override func setUpWithError() throws {
         messagesConfiguration = HomePageMessagesConfigurationMock(homeMessages: [])
@@ -52,6 +53,7 @@ final class NewTabPageMessagesModelTests: XCTestCase {
         segueToSyncSettingsCallCount = 0
         segueToSettingsAppearanceCallCount = 0
         segueToPIRCallCount = 0
+        segueToSubscriptionSettingsCallCount = 0
     }
 
     override func tearDownWithError() throws {
@@ -333,6 +335,7 @@ final class NewTabPageMessagesModelTests: XCTestCase {
             XCTAssertEqual(segueToFeedbackCallCount, count)
             XCTAssertEqual(segueToSettingsAppearanceCallCount, count)
             XCTAssertEqual(segueToPIRCallCount, count)
+            XCTAssertEqual(segueToSubscriptionSettingsCallCount, count)
         }
 
         // Start state
@@ -356,6 +359,9 @@ final class NewTabPageMessagesModelTests: XCTestCase {
 
         DefaultMessageNavigator(delegate: self).navigateTo(.personalInformationRemoval, presentationStyle: .dismissModalsAndPresentFromRoot)
         XCTAssertEqual(segueToPIRCallCount, 1)
+
+        DefaultMessageNavigator(delegate: self).navigateTo(.subscriptionSettings, presentationStyle: .dismissModalsAndPresentFromRoot)
+        XCTAssertEqual(segueToSubscriptionSettingsCallCount, 1)
 
         // End state
         assertSegueCount(1)
@@ -623,6 +629,10 @@ extension NewTabPageMessagesModelTests: MessageNavigationDelegate {
 
     func segueToPIR(presentationStyle: DuckDuckGo.PresentationContext.Style) {
         segueToPIRCallCount += 1
+    }
+
+    func segueToSubscriptionSettings(presentationStyle: PresentationContext.Style) {
+        segueToSubscriptionSettingsCallCount += 1
     }
 
 }

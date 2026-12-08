@@ -512,6 +512,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         }
     }
 
+    /// The redesigned page drops the hatch entirely once the user turns the return shortcut off.
+    private var hasPresentableEscapeHatch: Bool {
+        guard let escapeHatchModel else { return false }
+        return !usesRedesignedNewTabPageLayout || escapeHatchModel.isLastTabShortcutEnabled
+    }
+
     private var chromePlacement: (escapeHatch: FocusedContentPlacement, syncPromo: FocusedContentPlacement) {
         UnifiedSuggestionsContentResolver.resolveChromePlacement(
             usesScrollableEscapeHatch: usesScrollableEscapeHatch,
@@ -521,7 +527,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             isTyping: UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
                                                               hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText),
             isFireTab: switchBarHandler.isFireTab,
-            hasEscapeHatch: escapeHatchModel != nil,
+            hasEscapeHatch: hasPresentableEscapeHatch,
             showsSyncPromo: isSyncPromoCardVisible)
     }
 

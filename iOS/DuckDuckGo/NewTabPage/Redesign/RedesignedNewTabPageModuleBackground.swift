@@ -45,7 +45,7 @@ struct RedesignedNewTabPageModuleBackground: View {
         let shape = RoundedRectangle(cornerRadius: RedesignedNewTabPageCardBackground.cornerRadius, style: .continuous)
         switch theme {
         case .plain:
-            shape.fill(Color(designSystemColor: .surface))
+            shape.fill(Color(designSystemColor: .containerFillTertiary))
         case .blue:
             if reduceTransparency {
                 shape.fill(Color(designSystemColor: .surfaceSecondary))

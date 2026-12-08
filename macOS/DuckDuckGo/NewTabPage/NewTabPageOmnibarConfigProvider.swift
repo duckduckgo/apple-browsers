@@ -130,6 +130,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     @Published private var hasExcessChats = false
     private var aiChatsProviderCancellable: AnyCancellable?
     private var chatCountCancellable: AnyCancellable?
+    private let promptSuggestionsProvider: AIChatPromptSuggestionsProvider
     private var customizeResponsesChangeObserver: NSObjectProtocol?
     private var attachmentPrivacyChangeObserver: NSObjectProtocol?
 
@@ -154,8 +155,14 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
          allowsSubscriptionUpsellProvider: @escaping () -> Bool = { true },
          defaultModelNudgeStore: DuckAiDefaultModelNudgeStore = DuckAiDefaultModelNudgeStore(),
          aiChatTabOpener: AIChatTabOpening? = nil,
+         promptSuggestionsProvider: AIChatPromptSuggestionsProvider? = nil,
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) }) {
         self.keyValueStore = keyValueStore
+        self.promptSuggestionsProvider = promptSuggestionsProvider ?? AIChatPromptSuggestionsProvider(
+            keyValueStore: keyValueStore,
+            featureFlagger: featureFlagger,
+            chatsObserver: duckAiStorageHandlerProvider(.regular) as? DuckAiNativeChatsObserving
+        )
         self.aiChatShortcutSettingProvider = aiChatShortcutSettingProvider
         self.featureFlagger = featureFlagger
         self.remoteSettings = remoteSettings
@@ -712,6 +719,21 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     @MainActor
+    func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {
+        promptSuggestionsProvider.reportShown(set: set, surface: .newTabPage)
+    }
+
+    @MainActor
+    func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionsProvider.reportClicked(set: set, id: id, surface: .newTabPage)
+    }
+
+    @MainActor
+    func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionsProvider.reportPromptSent(set: set, id: id, surface: .newTabPage)
+    }
+
+    @MainActor
     func launcherPromoShown() {
         duckAiLauncherPromo?.shown(on: .newTab)
     }
@@ -909,6 +931,14 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             hideSuggestedPrompts(ifReached: newValue)
             suggestedPromptsChangedSubject.send(())
         }
+    }
+
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? {
+        promptSuggestionsProvider.promptSuggestions
+    }
+
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> {
+        promptSuggestionsProvider.changesPublisher
     }
 
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> {

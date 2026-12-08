@@ -177,6 +177,25 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
         launcherPromoResult
     }
 
+    private(set) var promptSuggestionsShownSets: [NewTabPageDataModel.OmnibarPromptSuggestionSet] = []
+    private(set) var promptSuggestionClickedRefs: [NewTabPageDataModel.OmnibarPromptSuggestionRef] = []
+    private(set) var promptSuggestionSentRefs: [NewTabPageDataModel.OmnibarPromptSuggestionRef] = []
+
+    @MainActor
+    func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {
+        promptSuggestionsShownSets.append(set)
+    }
+
+    @MainActor
+    func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionClickedRefs.append(.init(set: set.rawValue, id: id))
+    }
+
+    @MainActor
+    func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {
+        promptSuggestionSentRefs.append(.init(set: set.rawValue, id: id))
+    }
+
     private(set) var launcherPromoShownCallCount = 0
     @MainActor
     func launcherPromoShown() {
@@ -263,6 +282,12 @@ final class MockNewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProvidin
 
     var showSuggestedPrompts: Bool = false
     var suggestedPromptsPromptCount: Int = 0
+
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
+    let promptSuggestionsSubject = PassthroughSubject<Void, Never>()
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> {
+        promptSuggestionsSubject.eraseToAnyPublisher()
+    }
 
     let suggestedPromptsSubject = PassthroughSubject<Void, Never>()
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> {

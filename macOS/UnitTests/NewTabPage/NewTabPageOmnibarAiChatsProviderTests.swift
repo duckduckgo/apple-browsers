@@ -371,6 +371,9 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     func attachmentPrivacyDisclaimerShown(kind: NewTabPageDataModel.OmnibarAttachmentPrivacyKind) {}
     var attachmentPrivacyDisclaimerPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     @MainActor func launcherPromo() -> NewTabPageDataModel.OmnibarLauncherPromo? { nil }
+    @MainActor func promptSuggestionsShown(set: NewTabPageDataModel.OmnibarPromptSuggestionSet) {}
+    @MainActor func promptSuggestionClicked(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
+    @MainActor func promptSuggestionSent(set: NewTabPageDataModel.OmnibarPromptSuggestionSet, id: String) {}
     @MainActor func launcherPromoShown() {}
     @MainActor func selectLauncherPromoCta() {}
     @MainActor func dismissLauncherPromo() {}
@@ -397,6 +400,8 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var showSuggestedPrompts: Bool = false
     var suggestedPromptsPromptCount: Int = 0
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
+    var promptSuggestionsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     var isPastedTextEnabled: Bool = false
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
     var pastedTextConfigPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }

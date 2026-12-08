@@ -627,7 +627,7 @@ jobs:
           npx --yes -p danger@13.0.4 -p typescript@6 --
           danger ci --id ios-app-size --no-publish-check
           ${{ github.event.pull_request.head.repo.full_name != github.repository && '--text-only' || '' }}
-          --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@3071bd5d61e25c0d6b9e1fb4fad221966962aef7
+          --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@10645a5f2e6980382c436a0cc00a36ef291cc761
 
   translation-check:
     name: Translated Strings

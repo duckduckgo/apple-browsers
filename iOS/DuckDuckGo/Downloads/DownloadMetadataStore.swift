@@ -67,7 +67,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     }
 
     private struct Registry: Codable {
-        static let currentVersion = 3
+        static let currentVersion = 1
 
         var version = Registry.currentVersion
         var entries: [String: Entry] = [:]

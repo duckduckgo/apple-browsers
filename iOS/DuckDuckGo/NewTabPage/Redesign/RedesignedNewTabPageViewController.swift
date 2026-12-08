@@ -460,7 +460,6 @@ extension RedesignedNewTabPageViewController: NewTabPageEscapeHatchPresenting {
 
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         pageModel?.escapeHatch = model
-        pageModel?.openedAfterIdle = model != nil
         if isViewLoaded {
             messagesModel?.refresh()
         }

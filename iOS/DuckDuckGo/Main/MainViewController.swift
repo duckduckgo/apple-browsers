@@ -1562,8 +1562,6 @@ class MainViewController: UIViewController {
     }
 
     private func observeHomePageMessageChanges() {
-        guard homePageConfiguration.mode == .coordinated else { return }
-
         homePageMessagesCancellable = homePageConfiguration.contentDidChangePublisher
             .sink { [weak self] _ in
                 self?.reevaluateSuggestionTrayAfterHomeMessagesChanged()
@@ -2779,9 +2777,7 @@ class MainViewController: UIViewController {
         }
         noteNewTabPageReturn(timeAwayMs: timeAwayMs)
         currentTab.openedAfterIdle = true
-        if homePageConfiguration.mode == .coordinated {
-            homePageConfiguration.prepareForNTP(openedAfterIdle: true)
-        }
+        homePageConfiguration.prepareForNTP(openedAfterIdle: true)
         page.setEscapeHatch(hatch)
         currentNTPEscapeHatch = hatch
         configureUnifiedInputEscapeHatch(hatch)
@@ -2913,7 +2909,7 @@ class MainViewController: UIViewController {
         tabModel.wasInputFocusedBeforeTabSwitch = false
 
         let hatch = buildEscapeHatch(openedAfterIdle: openedAfterIdle)
-        if homePageConfiguration.mode == .coordinated, !tabModel.fireTab {
+        if !tabModel.fireTab {
             homePageConfiguration.prepareForNTP(openedAfterIdle: hatch != nil)
         }
         
@@ -2936,7 +2932,6 @@ class MainViewController: UIViewController {
 
         let controller = newTabPageControllerStore.page(for: tabModel,
                                                         isNewTab: isNewTab,
-                                                        openedAfterIdle: hatch != nil,
                                                         daxDialogFactory: newTabDaxDialogFactory)
 
         controller.delegate = self
@@ -7586,7 +7581,6 @@ extension MainViewController: OmniBarDelegate {
     }
 
     private func prepareHomePageMessagesForOmniBar() {
-        guard homePageConfiguration.mode == .coordinated else { return }
         guard !isCurrentTabFireTab() else { return }
 
         homePageConfiguration.prepareForNTP(openedAfterIdle: escapeHatchForEditingState() != nil)

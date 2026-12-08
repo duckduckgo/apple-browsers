@@ -26,6 +26,14 @@ class DeviceAuthenticatorTests: XCTestCase {
         XCTWaiter.wait(for: expectations, timeout: timeout)
     }
 
+    /// Runs the current run loop until the idle timer has read the idle state `count` times.
+    private func waitForIdleChecks(_ count: Int, by idleStateProvider: MockIdleStateProvider, timeout: TimeInterval = 5) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while idleStateProvider.checkCount < count, Date() < deadline {
+            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05))
+        }
+    }
+
     // MARK: - Tests
 
     func testWhenAutoLockIsEnabled_AndDeviceIsLocked_ThenRequiresAuthenticationIsTrue() {
@@ -106,13 +114,17 @@ class DeviceAuthenticatorTests: XCTestCase {
         preferences.autoLockThreshold = .fifteenMinutes
 
         DeviceAuthenticator.Constants.intervalBetweenIdleChecks = 0.1
+        let clock = MockClock()
         let deviceAuthenticator = DeviceAuthenticator(idleStateProvider: idleStateProvider,
                                                       authenticationService: authenticationService,
-                                                      autofillPreferences: preferences)
+                                                      autofillPreferences: preferences,
+                                                      now: { clock.time })
 
         _ = await deviceAuthenticator.authenticateUser(reason: .unlockLogins)
 
         XCTAssertFalse(deviceAuthenticator.requiresAuthentication)
+
+        clock.time += 60 * 20
 
         let expectation = expectation(description: "Wait for the authenticator to become locked")
         let result = waitResult(for: [expectation], timeout: 0.2)
@@ -151,6 +163,58 @@ class DeviceAuthenticatorTests: XCTestCase {
         }
     }
 
+    func testWhenAutoLockIsEnabled_AndDeviceIsUnlocked_AndIdleTimeIsFromBeforeTheUnlock_ThenDeviceDoesNotLock() {
+        let mockStatisticsStore = MockStatisticsStore()
+        let idleStateProvider = MockIdleStateProvider(idleDuration: 60 * 20) // No input event since before the unlock
+        let authenticationService = MockDeviceAuthenticatorService.alwaysAuthenticate
+        let preferences = AutofillPreferences(statisticsStore: mockStatisticsStore)
+
+        preferences.isAutoLockEnabled = true
+        preferences.autoLockThreshold = .fifteenMinutes
+
+        DeviceAuthenticator.Constants.intervalBetweenIdleChecks = 0.1
+        let clock = MockClock()
+        let deviceAuthenticator = DeviceAuthenticator(idleStateProvider: idleStateProvider,
+                                                      authenticationService: authenticationService,
+                                                      autofillPreferences: preferences,
+                                                      now: { clock.time })
+
+        deviceAuthenticator.authenticateUser(reason: .unlockLogins) { _ in }
+        XCTAssertFalse(deviceAuthenticator.requiresAuthentication)
+
+        clock.time += 60 * 14
+        waitForIdleChecks(3, by: idleStateProvider)
+
+        XCTAssertGreaterThanOrEqual(idleStateProvider.checkCount, 3)
+        XCTAssertFalse(deviceAuthenticator.requiresAuthentication)
+    }
+
+    func testWhenAutoLockIsEnabled_AndDeviceIsUnlockedForLongerThanTheThreshold_AndDeviceIsIdleForLessThanTheThreshold_ThenDeviceDoesNotLock() {
+        let mockStatisticsStore = MockStatisticsStore()
+        let idleStateProvider = MockIdleStateProvider(idleDuration: 60)
+        let authenticationService = MockDeviceAuthenticatorService.alwaysAuthenticate
+        let preferences = AutofillPreferences(statisticsStore: mockStatisticsStore)
+
+        preferences.isAutoLockEnabled = true
+        preferences.autoLockThreshold = .fifteenMinutes
+
+        DeviceAuthenticator.Constants.intervalBetweenIdleChecks = 0.1
+        let clock = MockClock()
+        let deviceAuthenticator = DeviceAuthenticator(idleStateProvider: idleStateProvider,
+                                                      authenticationService: authenticationService,
+                                                      autofillPreferences: preferences,
+                                                      now: { clock.time })
+
+        deviceAuthenticator.authenticateUser(reason: .unlockLogins) { _ in }
+        XCTAssertFalse(deviceAuthenticator.requiresAuthentication)
+
+        clock.time += 60 * 20
+        waitForIdleChecks(3, by: idleStateProvider)
+
+        XCTAssertGreaterThanOrEqual(idleStateProvider.checkCount, 3)
+        XCTAssertFalse(deviceAuthenticator.requiresAuthentication)
+    }
+
 }
 
 // MARK: - Dependencies
@@ -180,12 +244,22 @@ private final class MockDeviceAuthenticatorService: DeviceAuthenticationService 
 
 }
 
-private struct MockIdleStateProvider: DeviceIdleStateProvider {
+private final class MockIdleStateProvider: DeviceIdleStateProvider {
 
     let idleDuration: TimeInterval
+    private(set) var checkCount = 0
+
+    init(idleDuration: TimeInterval) {
+        self.idleDuration = idleDuration
+    }
 
     func secondsSinceLastEvent() -> TimeInterval {
+        checkCount += 1
         return idleDuration
     }
 
+}
+
+private final class MockClock {
+    var time: TimeInterval = 1000
 }

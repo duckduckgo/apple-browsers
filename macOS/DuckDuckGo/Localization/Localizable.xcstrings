@@ -80883,55 +80883,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Play"
-          }
-        }
-      }
-    },
-    "offline-games.card.subtitle" : {
-      "comment" : "Subtitle of the no-connection error page's games card, with the number of games",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "new",
-                  "value" : "%d game, no connection needed"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "new",
-                  "value" : "%d games, no connection needed"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "offline-games.card.subtitle.no-count" : {
-      "comment" : "Subtitle of the no-connection error page's games card when the number of games is unknown",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Games that need no connection"
-          }
-        }
-      }
-    },
-    "offline-games.card.title" : {
-      "comment" : "Title of the card on the no-connection error page that offers games that work offline",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Stuck offline? Play a game"
+            "value" : "Play a game."
           }
         }
       }

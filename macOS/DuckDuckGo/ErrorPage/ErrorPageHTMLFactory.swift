@@ -65,7 +65,7 @@ private extension ErrorPageHTMLConfiguration {
 
 private extension String {
 
-    /// Adds the game card under the error description. Play opens the games list in this tab.
+    /// Adds the games link under the error description. It opens the games list in this tab.
     func addingOfflineGameCard() -> String {
         guard let card = String.offlineGamesCard else { return self }
         let script = """
@@ -76,15 +76,11 @@ private extension String {
         return replacingOccurrences(of: "</body>", with: card + script + "</body>")
     }
 
-    /// games-card.html with its text filled in. Its Play button calls `window.daxPlay()`.
+    /// games-card.html with its text filled in. Its link calls `window.daxPlay()`.
     static var offlineGamesCard: String? {
         guard let url = Bundle.main.url(forResource: "games-card", withExtension: "html"),
               let html = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        let subtitle = OfflineGame.gameCount.map(UserText.offlineGamesCardSubtitle(gameCount:)) ?? UserText.offlineGamesCardSubtitleWithoutCount
-        return html
-            .replacingOccurrences(of: "$GAMES_TITLE$", with: UserText.offlineGamesCardTitle.escapedUnicodeHtmlString(), options: .literal)
-            .replacingOccurrences(of: "$GAMES_SUBTITLE$", with: subtitle.escapedUnicodeHtmlString(), options: .literal)
-            .replacingOccurrences(of: "$GAMES_PLAY$", with: UserText.offlineGamesCardPlay.escapedUnicodeHtmlString(), options: .literal)
+        return html.replacingOccurrences(of: "$GAMES_PLAY$", with: UserText.offlineGamesCardPlay.escapedUnicodeHtmlString(), options: .literal)
     }
 
     func replaceThemePlaceholder(themeName: ThemeName) -> String {

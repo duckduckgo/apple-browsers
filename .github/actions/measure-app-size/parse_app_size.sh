@@ -28,25 +28,21 @@ read_variants() {
             return whole + (size - whole >= 0.5)
         }
         function finish_variant(    download, install, descriptor, fields) {
-            if (!universal && !has_iphones) return
             if (model == "") {
-                if (download_amount != "" && install_amount != "") {
+                if (universal && download_amount != "" && install_amount != "") {
                     legacy_download = download_amount download_unit
                     legacy_install = install_amount install_unit
                     legacy_variant = variant
                 }
                 return
             }
+            if (!has_iphones) return
             download = kilobytes(download_amount, download_unit)
             install = kilobytes(install_amount, install_unit)
             if (download < 0.5 || install < download || install > 9007199254740991) {
                 print "Error: Invalid App size line for " variant > "/dev/stderr"
                 failed = 1
                 exit 1
-            }
-            if (universal) {
-                printf "Universal\t-\t%.0f\t%.0f\n", round_kb(download), round_kb(install)
-                return
             }
             for (descriptor in iphones) {
                 split(descriptor, fields, ", os-version: ")
@@ -100,16 +96,12 @@ read_variants() {
 
 if [[ -n "$device_model" ]]; then
     read_variants | jq -Rsc --arg model "$device_model" '
-        def sizes: {downloadKB: (.[2] | tonumber), installKB: (.[3] | tonumber)};
-        split("\n") | map(select(length > 0) | split("\t")) as $rows |
-        ($rows | map(select(.[0] == "Universal") | sizes)) as $universal |
-        ($rows | map(select(.[0] != "Universal") | sizes + {model: .[0], osVersion: .[1]}) |
-            group_by(.model, .osVersion) | map(unique_by(.downloadKB, .installKB))) as $iphones |
-        if ($universal | length) != 1 then error("Expected one universal app variant")
-        elif ($iphones | length) == 0 then error("No thinned variants found for \($model)")
-        elif any($iphones[]; length != 1) then error("Conflicting sizes for an iPhone model and iOS version")
-        else {universal: $universal[0], iphones: ($iphones | map(.[0]) |
-            sort_by(.osVersion | split(".") | map(tonumber)))}
+        split("\n") | map(select(length > 0) | split("\t") |
+            {model: .[0], osVersion: .[1], downloadKB: (.[2] | tonumber), installKB: (.[3] | tonumber)}) |
+        group_by(.osVersion) | map(unique_by(.downloadKB, .installKB)) |
+        if length == 0 then error("No thinned variants found for \($model)")
+        elif any(.[]; length != 1) then error("Conflicting sizes for an iPhone model and iOS version")
+        else map(.[0]) | sort_by(.osVersion | split(".") | map(tonumber))
         end
     '
 else

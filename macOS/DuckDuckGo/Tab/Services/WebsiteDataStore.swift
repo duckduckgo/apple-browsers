@@ -48,7 +48,7 @@ internal class WebCacheManager {
     init(fireproofDomains: FireproofDomains,
          websiteDataStore: WebsiteDataStore = WKWebsiteDataStore.default(),
          isOfflineGamesEnabled: @escaping () -> Bool = { false },
-         eraseOfflineGamesData: @escaping @MainActor () -> Void = { OfflineGamesSavedData.shared.erase() }) {
+         eraseOfflineGamesData: @escaping @MainActor () -> Void = { OfflineGamesSavedData().erase() }) {
         self.fireproofDomains = fireproofDomains
         self.websiteDataStore = websiteDataStore
         self.isOfflineGamesEnabled = isOfflineGamesEnabled

@@ -90,7 +90,7 @@ extension TabContent {
             } else if url.isEmailProtection {
                 return DesignSystemImages.Color.Size16.emailProtection
             } else if url.isOfflineGames {
-                return NSImage(resource: .homeFavicon)
+                return DesignSystemImages.Color.Size16.duckDuckGo
             }
 
             // For regular URLs, return the actual favicon if available

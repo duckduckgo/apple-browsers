@@ -427,7 +427,7 @@ final class TabViewModelTests: XCTestCase {
     func testDisplayedFaviconForOfflineGamesIsDuckDuckGoLogo() {
         let tabViewModel = TabViewModel.forTabWithURL(URL(string: "duck://games/?locale=en-US")!)
 
-        XCTAssertImagesEqual(tabViewModel.favicon, NSImage(resource: .homeFavicon))
+        XCTAssertImagesEqual(tabViewModel.favicon, DesignSystemImages.Color.Size16.duckDuckGo)
     }
 
     @MainActor

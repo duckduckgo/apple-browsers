@@ -811,6 +811,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         let completion: StripePaymentCompletion? = CodableHelper.decode(from: params)
         if let changeType = completion?.change {
             Logger.subscription.log("[TierChange] Stripe \(changeType, privacy: .public) completed successfully")
+        } else {
+            await awaitStripeCheckoutActivation()
         }
 
         setTransactionError(nil)
@@ -1086,12 +1088,16 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         case idle
         case opened(SubscriptionPurchaseWideEventData)
         case completed
+        case failed
     }
 
     @MainActor
     func webViewDidNavigate(to url: URL) {
         guard url.host == "checkout.stripe.com", planChangeWideEventData == nil else { return }
-        if case .opened = stripeCheckout { return }
+        switch stripeCheckout {
+        case .opened, .failed: return
+        case .idle, .completed: break
+        }
 
         if let restoreData = subscriptionRestoreEmailAddressWideEventData {
             wideEvent.discardFlow(restoreData)
@@ -1114,12 +1120,20 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
     @MainActor
     fileprivate func completeStripeCheckout() {
-        if case .completed = stripeCheckout { return }
-
-        pixelFiring?.fire(SubscriptionPixel.subscriptionStripePurchaseSuccess, frequency: .dailyAndCount)
-        if case .opened(let data) = stripeCheckout {
+        switch stripeCheckout {
+        case .completed, .failed:
+            return
+        case .idle:
+            break
+        case .opened(let data):
+            if data.activateAccountDuration == nil {
+                data.activateAccountDuration = WideEvent.MeasuredInterval.startingNow()
+            }
+            data.activateAccountDuration?.complete()
             wideEvent.completeFlow(data, status: .success, onComplete: { _, _ in })
         }
+
+        pixelFiring?.fire(SubscriptionPixel.subscriptionStripePurchaseSuccess, frequency: .dailyAndCount)
         stripeCheckout = .completed
     }
 
@@ -1129,7 +1143,7 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
         data.markAsFailed(at: .accountActivation, error: error)
         wideEvent.completeFlow(data, status: .failure, onComplete: { _, _ in })
-        stripeCheckout = .idle
+        stripeCheckout = .failed
     }
 
     @MainActor

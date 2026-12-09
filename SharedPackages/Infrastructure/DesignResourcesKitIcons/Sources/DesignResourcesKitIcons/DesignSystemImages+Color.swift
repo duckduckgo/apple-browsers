@@ -259,6 +259,7 @@ public extension DesignSystemImages {
             public static var duckAI: DesignSystemImage { .init(resource: .duckAI96) }
             public static var duckAISubscription: DesignSystemImage { .init(resource: .duckAISubscription96) }
             public static var duckDuckGo: DesignSystemImage { .init(resource: .duckDuckGo96) }
+            public static var `extension`: DesignSystemImage { .init(resource: .extension96) }
             public static var extensionChrome: DesignSystemImage { .init(resource: .extensionChrome96) }
             public static var extensionSafari: DesignSystemImage { .init(resource: .extensionSafari96) }
             public static var fireTab: DesignSystemImage { .init(resource: .fireWindowLightPhone96) }

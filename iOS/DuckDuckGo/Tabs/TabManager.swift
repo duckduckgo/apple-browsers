@@ -440,12 +440,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     @MainActor
     func makeTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource {
-        makeTabAttachmentSource(for: tab.mode, currentTabID: tab.uid)
-    }
-
-    @MainActor
-    func makeTabAttachmentSource(for mode: BrowsingMode, currentTabID: TabUID? = nil) -> MultiTabAttachmentSource {
-        MultiTabAttachmentSource(currentTabID: currentTabID, mode: mode, tabsProvider: { [weak self] in
+        let mode = tab.mode
+        return MultiTabAttachmentSource(currentTabID: tab.uid, mode: mode, tabsProvider: { [weak self] in
             self?.tabsModel(for: mode).tabs ?? []
         }, tabsPublisher: tabsModel(for: mode).tabsPublisher, pageProvider: { [weak self] tab in
             self?.tabAttachmentPage(for: tab)

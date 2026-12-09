@@ -373,7 +373,8 @@ extension TabSwitcherViewController {
             title: title
         )
         let onAskDuckAI: (() -> Void)?
-        if state.canSelect, aiChatSettings.isAIChatEnabled, !aiChatMenusFeature.eligibleTabs(in: tabs).isEmpty {
+        if state.canSelect, delegate?.tabSwitcherSupportsAIChatDrafts == true,
+           !aiChatMenusFeature.eligibleTabs(in: tabs).isEmpty {
             onAskDuckAI = { [weak self] in self?.openAIChatWithTabs(tabs) }
         } else {
             onAskDuckAI = nil
@@ -411,7 +412,7 @@ extension TabSwitcherViewController {
 
     func openAIChatWithTabs(_ tabs: [Tab]) {
         guard !isProcessingUpdates, !isBeingDismissed, presentedViewController == nil,
-              aiChatMenusFeature.isAvailable, aiChatSettings.isAIChatEnabled,
+              aiChatMenusFeature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true,
               tabs.allSatisfy({ tab in tabsModel.tabs.contains(where: { $0 === tab }) }) else { return }
         let eligibleTabs = aiChatMenusFeature.eligibleTabs(in: tabs)
         guard !eligibleTabs.isEmpty else { return }

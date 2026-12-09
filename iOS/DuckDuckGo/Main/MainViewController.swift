@@ -5956,7 +5956,6 @@ class MainViewController: UIViewController {
                                                  payload: Any?, flowType: AIChatOnboardingFlowType,
                                                  source: AIChatEntryPointSource, opensNewTab: Bool,
                                                  request: MultiTabAttachmentRequest,
-                                                 canOpen: (() -> Bool)? = nil,
                                                  completion: @escaping (Bool) -> Void) {
         guard !clearInProgress, let originatingTab = currentTab else {
             request.cancel()
@@ -5970,7 +5969,6 @@ class MainViewController: UIViewController {
                                                                        flowType: flowType, tools: nil)
         originatingTab.prepareInitialAIChatPrompt(prompt, request: request) { [weak self, weak originatingTab] delivery in
             guard let self, let originatingTab, let delivery, !self.clearInProgress,
-                  canOpen?() != false,
                   tabsModel.tabs.contains(where: { $0 === originatingTab.tabModel }) else {
                 delivery?.cancel()
                 completion(false)
@@ -9593,29 +9591,37 @@ extension MainViewController: TabSwitcherDelegate {
         newTabTransitions.open(openChatTab)
     }
 
+    var tabSwitcherSupportsAIChatDrafts: Bool {
+        unifiedToggleInputFeature.isFullTabChatInputAvailable && aiChatSettings.isAIChatEnabled
+    }
+
     func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
         let feature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let mode = tabSwitcher.selectedBrowsingMode
         tabSwitcher.dismiss(animated: true) { [weak self] in
             guard let self, self.tabManager.currentBrowsingMode == mode,
-                  !self.clearInProgress, self.aiChatSettings.isAIChatEnabled else { return }
-            let eligibleTabs = feature.eligibleTabs(in: tabs)
-            guard !eligibleTabs.isEmpty else { return }
-            let source = self.tabManager.makeTabAttachmentSource(for: mode)
-            let canOpen: () -> Bool = { [weak self] in
-                feature.isAvailable && self?.aiChatSettings.isAIChatEnabled == true
+                  !self.clearInProgress, self.tabSwitcherSupportsAIChatDrafts,
+                  let currentTab = self.currentTab else { return }
+            self.setUpUnifiedToggleInputIfNeeded()
+            guard self.unifiedToggleInputCoordinator != nil else { return }
+
+            let tabsModel = self.tabManager.tabsModel(for: mode)
+            let attachments = feature.eligibleTabs(in: tabs).compactMap { tab -> UnifiedToggleInputTabAttachment? in
+                guard let link = tab.link, tabsModel.tabs.contains(where: { $0 === tab }) else { return nil }
+                return UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle, url: link.url,
+                                                       source: .tabPicker, isFromTabSwitcher: true)
             }
-            let context = MultiTabAttachmentContext(source: source, includesCurrentTab: false, isEnabled: canOpen)
-            let preparations: [MultiTabAttachmentPreparation] = eligibleTabs.compactMap { tab in
-                guard let link = tab.link else { return nil }
-                let attachment = UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle,
-                                                                 url: link.url, source: .tabPicker)
-                return context.prepare(attachment, onChange: { _ in })
+            guard !attachments.isEmpty else { return }
+
+            let chatURL = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+            let source = self.fireAIChatEntryPointPixel(source: .tabSwitcher, opensNewTab: true, hasPrompt: false)
+            let recipient = self.tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
+                                                in: tabsModel) {
+                $0.tabModel.duckAIEntrySource = source
+                $0.tabModel.pendingTabSwitcherDraft = attachments
+                $0.tabModel.startedWithTabSwitcherAttachments = true
             }
-            guard let request = context.makeRequest(preparations: preparations) else { return }
-            self.prepareAIChatWithTabAttachments(.queryPrompt("", autoSubmit: false), payload: nil,
-                                                 flowType: .default, source: .tabSwitcher, opensNewTab: true,
-                                                 request: request, canOpen: canOpen, completion: { _ in })
+            self.newTabTransitions.open { self.selectTab(recipient.tabModel) }
         }
     }
 

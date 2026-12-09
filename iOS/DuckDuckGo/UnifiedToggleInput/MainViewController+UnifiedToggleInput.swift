@@ -2102,6 +2102,11 @@ extension MainViewController {
             // Voice-mode documents assert hidden input natively before the FE can (`refreshAITab`).
             startsWithHiddenInput: tab.webView.url?.isDuckAIVoiceMode == true
         )
+        let attachments = tab.tabModel.pendingTabSwitcherDraft
+        if !attachments.isEmpty {
+            tab.tabModel.pendingTabSwitcherDraft = []
+            unifiedToggleInputCoordinator?.stageTabSwitcherDraft(attachments, for: tab.tabModel.uid)
+        }
     }
 }
 

@@ -167,6 +167,18 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
         XCTAssertEqual(reloadCount, 3)
     }
 
+    func testWhenObservingChatsFailsThenTheNextRefreshObservesThemAgain() {
+        observer.failsNextSubscription = true
+        start()
+
+        observer.send([record("a")])
+        sut?.refresh()
+        settle()
+
+        XCTAssertEqual(observer.subscriptions, 2)
+        XCTAssertEqual(location.readRecentChats()?.chats.map(\.id), ["a"])
+    }
+
     func testWhenNativeStorageIsOffThenAnExistingSnapshotIsRemoved() throws {
         try writeExistingSnapshot()
 
@@ -210,7 +222,7 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
 
     private func record(_ id: String, lastEdit: String = "2026-12-01T10:00:00.000Z", pinned: Bool = false) -> DuckAiChatRecord {
         let json: [String: Any] = ["chatId": id, "title": "Chat \(id)", "lastEdit": lastEdit, "pinned": pinned]
-        return DuckAiChatRecord(chatId: id, data: try! JSONSerialization.data(withJSONObject: json))
+        return DuckAiChatRecord(chatId: id, data: (try? JSONSerialization.data(withJSONObject: json)) ?? Data())
     }
 }
 
@@ -281,6 +293,7 @@ private final class FakeChatsObserver: DuckAiNativeChatsObserving {
     /// Like the database, a new subscriber gets the current chats once there are any.
     private let chats = CurrentValueSubject<[DuckAiChatRecord]?, Error>(nil)
     private(set) var subscriptions = 0
+    var failsNextSubscription = false
 
     func send(_ records: [DuckAiChatRecord]) {
         chats.send(records)
@@ -288,6 +301,10 @@ private final class FakeChatsObserver: DuckAiNativeChatsObserving {
 
     func chatsPublisher() -> AnyPublisher<[DuckAiChatRecord], Error> {
         subscriptions += 1
+        if failsNextSubscription {
+            failsNextSubscription = false
+            return Fail(error: CocoaError(.fileReadUnknown)).eraseToAnyPublisher()
+        }
         return chats.compactMap { $0 }.eraseToAnyPublisher()
     }
 }

@@ -106,9 +106,11 @@ final class DuckAIRecentChatsWidgetWriter {
         guard chatsCancellable == nil else { return }
         let debounced = DebouncedChatsObserver(upstream: chatsObserver, queue: queue, debounce: debounce)
         chatsCancellable = ChatHistoryReader(observer: debounced).chatsPublisher()
-            .sink(receiveCompletion: { completion in
+            .sink(receiveCompletion: { [weak self] completion in
                 guard case .failure(let error) = completion else { return }
                 Logger.aiChat.error("[RecentChatsWidget] Couldn't observe chats: \(error.localizedDescription, privacy: .public)")
+                // Lets the next refresh subscribe again instead of keeping stale titles until relaunch.
+                self?.queue.async { self?.chatsCancellable = nil }
             }, receiveValue: { [weak self] chats in
                 self?.queue.async { self?.write(DuckAIRecentChatsSnapshot(mapping: chats)) }
             })

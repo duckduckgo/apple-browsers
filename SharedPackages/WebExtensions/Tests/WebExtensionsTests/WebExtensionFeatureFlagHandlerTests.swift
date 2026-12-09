@@ -28,6 +28,7 @@ final class WebExtensionFeatureFlagHandlerTests: XCTestCase {
     private var mockWebExtensionManager: MockWebExtensionManaging!
     private var embeddedFlagSubject: PassthroughSubject<Bool, Never>!
     private var adBlockingDefaultsFlagSubject: PassthroughSubject<Bool, Never>!
+    private var adBlockingAllUsersScriptsFlagSubject: PassthroughSubject<Bool, Never>!
     private var sut: WebExtensionFeatureFlagHandler!
 
     override func setUp() {
@@ -35,12 +36,14 @@ final class WebExtensionFeatureFlagHandlerTests: XCTestCase {
         mockWebExtensionManager = MockWebExtensionManaging()
         embeddedFlagSubject = PassthroughSubject<Bool, Never>()
         adBlockingDefaultsFlagSubject = PassthroughSubject<Bool, Never>()
+        adBlockingAllUsersScriptsFlagSubject = PassthroughSubject<Bool, Never>()
     }
 
     override func tearDown() {
         sut = nil
         embeddedFlagSubject = nil
         adBlockingDefaultsFlagSubject = nil
+        adBlockingAllUsersScriptsFlagSubject = nil
         mockWebExtensionManager = nil
         super.tearDown()
     }
@@ -340,6 +343,75 @@ final class WebExtensionFeatureFlagHandlerTests: XCTestCase {
         adBlockingDefaultsFlagSubject.send(true)
         adBlockingDefaultsFlagSubject.send(false)
         adBlockingDefaultsFlagSubject.send(true)
+
+        await fulfillment(of: [lastCallExpectation], timeout: 1.0)
+        try await Task.sleep(for: .milliseconds(100))
+
+        XCTAssertEqual(callCount, 1)
+    }
+
+    // MARK: - Ad Blocking All-Users Scripts Flag Tests
+
+    func testWhenAdBlockingAllUsersScriptsFlagFlipsToTrueThenChangeCallbackIsCalled() async throws {
+        let changedExpectation = expectation(description: "onAdBlockingAllUsersScriptsFlagChanged called")
+        sut = WebExtensionFeatureFlagHandler(
+            webExtensionManagerProvider: { [weak self] in self?.mockWebExtensionManager },
+            adBlockingAllUsersScriptsFlagPublisher: adBlockingAllUsersScriptsFlagSubject.eraseToAnyPublisher(),
+            onAdBlockingAllUsersScriptsFlagChanged: { changedExpectation.fulfill() }
+        )
+
+        adBlockingAllUsersScriptsFlagSubject.send(true)
+
+        await fulfillment(of: [changedExpectation], timeout: 1.0)
+    }
+
+    func testWhenAdBlockingAllUsersScriptsFlagFlipsToFalseThenChangeCallbackIsCalled() async throws {
+        let changedExpectation = expectation(description: "onAdBlockingAllUsersScriptsFlagChanged called")
+        sut = WebExtensionFeatureFlagHandler(
+            webExtensionManagerProvider: { [weak self] in self?.mockWebExtensionManager },
+            adBlockingAllUsersScriptsFlagPublisher: adBlockingAllUsersScriptsFlagSubject.eraseToAnyPublisher(),
+            onAdBlockingAllUsersScriptsFlagChanged: { changedExpectation.fulfill() }
+        )
+
+        adBlockingAllUsersScriptsFlagSubject.send(false)
+
+        await fulfillment(of: [changedExpectation], timeout: 1.0)
+    }
+
+    // Turning the flag off leaves the extension to the sync, which keeps it for users with ad blocking on.
+    func testWhenAdBlockingAllUsersScriptsFlagFlipsThenWebExtensionManagerIsNotUninstalled() async throws {
+        sut = WebExtensionFeatureFlagHandler(
+            webExtensionManagerProvider: { [weak self] in self?.mockWebExtensionManager },
+            adBlockingAllUsersScriptsFlagPublisher: adBlockingAllUsersScriptsFlagSubject.eraseToAnyPublisher(),
+            onAdBlockingAllUsersScriptsFlagChanged: {}
+        )
+
+        adBlockingAllUsersScriptsFlagSubject.send(true)
+        adBlockingAllUsersScriptsFlagSubject.send(false)
+        try await Task.sleep(for: .milliseconds(100))
+
+        XCTAssertFalse(mockWebExtensionManager.uninstallAllExtensionsCalled)
+        XCTAssertFalse(mockWebExtensionManager.uninstallEmbeddedExtensionCalled)
+    }
+
+    func testWhenAdBlockingAllUsersScriptsFlagRapidlyFlippedThenOnlyLastCallbackRuns() async throws {
+        var callCount = 0
+        let lastCallExpectation = expectation(description: "last onAdBlockingAllUsersScriptsFlagChanged completes")
+
+        sut = WebExtensionFeatureFlagHandler(
+            webExtensionManagerProvider: { [weak self] in self?.mockWebExtensionManager },
+            adBlockingAllUsersScriptsFlagPublisher: adBlockingAllUsersScriptsFlagSubject.eraseToAnyPublisher(),
+            onAdBlockingAllUsersScriptsFlagChanged: {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled else { return }
+                callCount += 1
+                lastCallExpectation.fulfill()
+            }
+        )
+
+        adBlockingAllUsersScriptsFlagSubject.send(true)
+        adBlockingAllUsersScriptsFlagSubject.send(false)
+        adBlockingAllUsersScriptsFlagSubject.send(true)
 
         await fulfillment(of: [lastCallExpectation], timeout: 1.0)
         try await Task.sleep(for: .milliseconds(100))

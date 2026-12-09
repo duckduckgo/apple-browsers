@@ -50,6 +50,10 @@ final class AdBlockingAvailability: AdBlockingAvailabilityProviding, ObservableO
         isFeatureSupported && !featureFlagger.isFeatureOn(.adBlockingExtension)
     }
 
+    var isAllUsersScriptsEnabled: Bool {
+        featureFlagger.isFeatureOn(.adBlockingExtensionAllUsersScripts)
+    }
+
     static func areAdBlockingDefaultsActive(featureFlagger: FeatureFlagger) -> Bool {
         isFeatureSupported
             && featureFlagger.isFeatureOn(.adBlockingExtensionEnabledByDefault)

@@ -105,7 +105,8 @@ enum WebExtensionManagerFactory {
         darkReaderExcludedDomainsProvider: DarkReaderExcludedDomainsProviding? = nil,
         scriptletConfiguration: ScriptletConfiguration? = nil,
         eventHub: EventHubManaging,
-        isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool = { false }
+        isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool = { false },
+        adBlockingAvailability: AdBlockingAvailabilityProviding? = nil
     ) -> WebExtensionManager {
         let internalSiteHandler = WebExtensionInternalSiteHandler()
         let windowTabProvider = WebExtensionWindowTabProvider()
@@ -194,7 +195,8 @@ enum WebExtensionManagerFactory {
                 cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
                 darkReaderExcludedDomainsProvider: darkReaderExcludedDomainsProvider,
                 eventHub: eventHub,
-                isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled
+                isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled,
+                adBlockingAvailability: adBlockingAvailability
             ),
             nativeMessagingHandler: nativeMessagingHandler,
             unavailablePermissions: buildType.isAppStoreBuild ? [.nativeMessaging] : [],

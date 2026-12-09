@@ -22,15 +22,24 @@ import WebExtensions
 public final class MockAdBlockingAvailability: AdBlockingAvailabilityProviding {
     public var isFeatureSupported: Bool
     public var isEnabledByUser: Bool
+    public var isRemotelyDisabled: Bool
+    public var isDisabledUntilRelaunch: Bool
+    public var isAllUsersScriptsEnabled: Bool
     public var defaultYouTubeAdBlockingEnabled: Bool
 
     public init(
         isFeatureSupported: Bool = true,
         isEnabledByUser: Bool = false,
+        isRemotelyDisabled: Bool = false,
+        isDisabledUntilRelaunch: Bool = false,
+        isAllUsersScriptsEnabled: Bool = false,
         defaultYouTubeAdBlockingEnabled: Bool = false
     ) {
         self.isFeatureSupported = isFeatureSupported
         self.isEnabledByUser = isEnabledByUser
+        self.isRemotelyDisabled = isRemotelyDisabled
+        self.isDisabledUntilRelaunch = isDisabledUntilRelaunch
+        self.isAllUsersScriptsEnabled = isAllUsersScriptsEnabled
         self.defaultYouTubeAdBlockingEnabled = defaultYouTubeAdBlockingEnabled
     }
 

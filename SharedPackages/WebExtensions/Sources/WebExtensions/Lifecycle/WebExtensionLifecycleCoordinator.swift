@@ -59,7 +59,11 @@ public final class WebExtensionLifecycleCoordinator {
     private let manager: WebExtensionManaging
     private let initialLoadGateEnabledProvider: @MainActor () -> Bool
     private let enabledTypesProvider: @MainActor () -> Set<DuckDuckGoWebExtensionType>
+    private let adBlockingStateProvider: (@MainActor () -> AdBlockingExtensionState)?
     private let pixelFiring: WebExtensionPixelFiring
+
+    /// The ad blocking extension installation the last sync saw, and the state it had then.
+    private var lastAdBlockingState: (identifier: String, state: AdBlockingExtensionState)?
 
     /// Tail of the serial chain; each enqueued op awaits the previous one.
     private var tail: Task<Void, Never>?
@@ -147,11 +151,13 @@ public final class WebExtensionLifecycleCoordinator {
     public init(manager: WebExtensionManaging,
                 initialLoadTimeout: TimeInterval = 5,
                 initialLoadGateEnabledProvider: @escaping @MainActor () -> Bool = { true },
+                adBlockingStateProvider: (@MainActor () -> AdBlockingExtensionState)? = nil,
                 enabledTypesProvider: @escaping @MainActor () -> Set<DuckDuckGoWebExtensionType>,
                 pixelFiring: WebExtensionPixelFiring = NoOpWebExtensionPixelFiring()) {
         self.manager = manager
         self.initialLoadTimeout = initialLoadTimeout
         self.initialLoadGateEnabledProvider = initialLoadGateEnabledProvider
+        self.adBlockingStateProvider = adBlockingStateProvider
         self.enabledTypesProvider = enabledTypesProvider
         self.pixelFiring = pixelFiring
     }
@@ -201,6 +207,7 @@ public final class WebExtensionLifecycleCoordinator {
         // also repairs any corrupt bundled installation that the full load removes.
         await manager.loadInstalledExtensions()
         await manager.syncEmbeddedExtensions(enabledTypes: enabledTypesProvider())
+        await reloadAdBlockingExtensionIfStateChanged()
     }
 
     /// Embedded sync only. Appearance / YouTube / feature-flag triggers. No-op until `loadAndSync()` is requested.
@@ -217,6 +224,7 @@ public final class WebExtensionLifecycleCoordinator {
         let task = enqueue(clearPendingOnStart: { [weak self] in self?.pendingSync = nil }) { [weak self] in
             guard let self else { return }
             await self.manager.syncEmbeddedExtensions(enabledTypes: self.enabledTypesProvider())
+            await self.reloadAdBlockingExtensionIfStateChanged()
             guard !Task.isCancelled else { return }
             self.reportConsistency()
         }
@@ -260,6 +268,28 @@ public final class WebExtensionLifecycleCoordinator {
     @discardableResult
     public func verify() -> Task<Void, Never> {
         enqueue { [weak self] in self?.reportConsistency() }
+    }
+
+    /// The ad blocking extension reads the state only when its background starts, so it's reloaded when the
+    /// state changes while the same installation stays loaded. A new installation reads the current state itself.
+    /// Runs on the chain, after every sync, as each ad blocking state change triggers a sync.
+    private func reloadAdBlockingExtensionIfStateChanged() async {
+        guard let adBlockingStateProvider,
+              let installed = manager.installedEmbeddedExtension(for: .adBlockingExtension),
+              manager.loadedEmbeddedExtensionTypes.contains(.adBlockingExtension) else {
+            lastAdBlockingState = nil
+            return
+        }
+        let state = adBlockingStateProvider()
+        defer { lastAdBlockingState = (installed.uniqueIdentifier, state) }
+        guard let last = lastAdBlockingState, last.identifier == installed.uniqueIdentifier, last.state != state else { return }
+
+        Logger.webExtensions.info("🔄 Ad blocking state changed (adBlocking: \(state.adBlocking, privacy: .public), allUsers: \(state.allUsers, privacy: .public)) — reloading the ad blocking extension")
+        do {
+            try await manager.reloadExtension(identifier: installed.uniqueIdentifier)
+        } catch {
+            Logger.webExtensions.error("❌ Failed to reload the ad blocking extension: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Compares enabled embedded types against loaded ones and fires pixels. Runs on the chain.

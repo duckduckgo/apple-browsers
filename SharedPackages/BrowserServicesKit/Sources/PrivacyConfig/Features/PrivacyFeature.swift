@@ -1113,6 +1113,8 @@ public enum AdBlockingExtensionSubfeature: String, PrivacySubfeature {
 
     case featureEnabled
     case featureEnabledByDefault
+    /// Keeps the ad blocking extension installed for every user, so it can run the scripts every user gets.
+    case allUsersScripts
 }
 
 public enum ForceDarkModeOnWebsitesSubfeature: String, PrivacySubfeature {

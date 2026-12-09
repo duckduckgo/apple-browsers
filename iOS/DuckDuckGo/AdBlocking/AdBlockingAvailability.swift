@@ -28,13 +28,17 @@ final class AdBlockingAvailability: AdBlockingAvailabilityProviding, ObservableO
 
     private let featureFlagger: FeatureFlagger
     private let isEnabledByUserProvider: () -> Bool
+    private let nativeMessagingSupport: NativeMessagingSupport
 
     /// In-memory session-scoped override. Resets naturally on cold launch because
     /// it lives only on this instance, which is constructed once at app startup.
     @Published private(set) var isDisabledUntilRelaunch: Bool = false
 
-    init(featureFlagger: FeatureFlagger, isEnabledByUserProvider: @escaping () -> Bool) {
+    init(featureFlagger: FeatureFlagger,
+         nativeMessagingSupport: NativeMessagingSupport = NativeMessagingSupport(),
+         isEnabledByUserProvider: @escaping () -> Bool) {
         self.featureFlagger = featureFlagger
+        self.nativeMessagingSupport = nativeMessagingSupport
         self.isEnabledByUserProvider = isEnabledByUserProvider
     }
 
@@ -50,6 +54,13 @@ final class AdBlockingAvailability: AdBlockingAvailabilityProviding, ObservableO
 
     var isRemotelyDisabled: Bool {
         isFeatureSupported && !featureFlagger.isFeatureOn(.adBlockingExtension)
+    }
+
+    /// The extension reads the user's ad blocking state over native messaging. Without it, the extension assumes
+    /// ad blocking is on, so it must only be installed for users who have it on.
+    var isAllUsersScriptsEnabled: Bool {
+        nativeMessagingSupport.isSupported
+            && featureFlagger.isFeatureOn(.adBlockingExtensionAllUsersScripts)
     }
 
     static func areAdBlockingDefaultsActive(featureFlagger: FeatureFlagger) -> Bool {

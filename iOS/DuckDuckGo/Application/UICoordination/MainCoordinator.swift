@@ -470,6 +470,13 @@ final class MainCoordinator {
             .removeDuplicates()
             .eraseToAnyPublisher()
 
+        let adBlockingAllUsersScriptsPublisher = featureFlagger.updatesPublisher
+            .compactMap { [weak featureFlagger] in
+                featureFlagger?.isFeatureOn(.adBlockingExtensionAllUsersScripts)
+            }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+
         youTubeAdBlockingCancellable = NotificationCenter.default
             .publisher(for: YouTubeAdBlockingStorageKeys.youTubeAdBlockingEnabledDidChangeNotification)
             .sink { [weak self] _ in
@@ -483,6 +490,7 @@ final class MainCoordinator {
             embeddedExtensionFlagPublisher: embeddedExtensionPublisher,
             adBlockingExtensionFlagPublisher: adBlockingExtensionPublisher,
             adBlockingDefaultsFlagPublisher: adBlockingDefaultsPublisher,
+            adBlockingAllUsersScriptsFlagPublisher: adBlockingAllUsersScriptsPublisher,
             onEmbeddedExtensionFlagEnabled: { [weak self] in
                 await self?.syncEmbeddedExtensions()
             },
@@ -490,6 +498,9 @@ final class MainCoordinator {
                 await self?.syncEmbeddedExtensions()
             },
             onAdBlockingDefaultsFlagChanged: { [weak self] in
+                await self?.syncEmbeddedExtensions()
+            },
+            onAdBlockingAllUsersScriptsFlagChanged: { [weak self] in
                 await self?.syncEmbeddedExtensions()
             }
         )
@@ -512,6 +523,7 @@ final class MainCoordinator {
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in
                 webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
             },
+            adBlockingAvailability: controller.adBlockingAvailability,
             isBlankFrameOptimizationEnabled: isBlankFrameOptimizationEnabled
         )
         self.webExtensionManager = webExtensionManager
@@ -521,6 +533,9 @@ final class MainCoordinator {
             manager: webExtensionManager,
             initialLoadGateEnabledProvider: { [weak self] in
                 self?.featureFlagger.isFeatureOn(.webExtensionStateRestorationGate) == true
+            },
+            adBlockingStateProvider: { [adBlockingAvailability = controller.adBlockingAvailability] in
+                AdBlockingExtensionState(availability: adBlockingAvailability)
             },
             pixelFiring: iOSWebExtensionPixelFiring()
         ) { [weak self] in
@@ -653,7 +668,7 @@ final class MainCoordinator {
         if darkReaderFeatureSettings.isForceDarkModeEnabled == true {
             enabledTypes.insert(.darkReader)
         }
-        if controller.adBlockingAvailability.isEnabled {
+        if controller.adBlockingAvailability.shouldInstallExtension {
             enabledTypes.insert(.adBlockingExtension)
         }
         return enabledTypes

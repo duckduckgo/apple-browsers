@@ -25,7 +25,6 @@ public protocol ManagementDialogModelDelegate: AnyObject {
     func updateDeviceName(_ name: String)
     func presentRemoveDeviceConfirmation(_ device: SyncDevice)
     func removeDeviceConfirmed(_ device: SyncDevice)
-    func deleteAccount()
     func turnOffSyncRemoveDeviceSelected()
     func turnOffSyncDeleteServerDataSelected()
     func turnOffSyncDeleteServerDataConfirmed()

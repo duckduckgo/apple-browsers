@@ -538,11 +538,16 @@ final class SyncDialogControllerTests: XCTestCase {
         authenticator.stubAuthenticateUser = .noAuthAvailable
         var createAccountCalled = false
         ddgSyncing.createAccountCallback = { _, _ in createAccountCalled = true }
+        let coordinationDelegate = MockDeviceSyncCoordinationDelegate()
+        var didEndFlowCalled = false
+        coordinationDelegate.didEndFlowCalled = { didEndFlowCalled = true }
+        syncDialogController.coordinationDelegate = coordinationDelegate
 
         await syncDialogController.syncThisDeviceOnlyFromPrompt()
 
         XCTAssertFalse(createAccountCalled)
         XCTAssertEqual(managementDialogModel.syncErrorMessage?.type, .unableToAuthenticateOnDevice)
+        XCTAssertTrue(didEndFlowCalled)
     }
 
     func testSyncThisDeviceOnlyFromPrompt_whileAuthenticating_isNoOp() async {

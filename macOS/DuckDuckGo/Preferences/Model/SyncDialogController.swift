@@ -51,7 +51,7 @@ protocol SyncSettingsViewHandling {
     /// - Parameter device: The sync device to remove
     func presentRemoveDevice(_ device: SyncDevice)
 
-    /// Presents the delete account confirmation dialog, authenticating the user first when required
+    /// Presents the turn off Sync & Backup options dialog, authenticating the user first when required
     func presentDeleteAccount() async
 
     /// Initiates the sync setup flow to connect with another device

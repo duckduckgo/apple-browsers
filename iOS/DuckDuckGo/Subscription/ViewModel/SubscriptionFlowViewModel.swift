@@ -20,6 +20,7 @@
 import Foundation
 import UserScript
 import Combine
+import BrowserServicesKit
 import Core
 @preconcurrency import Subscription
 import PrivacyConfig
@@ -284,8 +285,12 @@ final class SubscriptionFlowViewModel: ObservableObject {
         self.onRequestDuckAIChatHandler = onRequestDuckAIChat
         self.onFlowEvent = onFlowEvent
         self.pixelFiring = pixelFiring
+        let additionalAllowedDomains = SubscriptionWebViewAllowedDomainsProvider(
+            privacyConfigurationManager: userScriptsDependencies.privacyConfigurationManager
+        ).additionalAllowedDomains
         let allowedDomains = AsyncHeadlessWebViewSettings.makeAllowedDomains(baseURL: subscriptionManager.url(for: .baseURL),
-                                                                             isInternalUser: isInternalUser)
+                                                                             isInternalUser: isInternalUser,
+                                                                             additionalDomains: additionalAllowedDomains)
 
         self.webViewSettings = AsyncHeadlessWebViewSettings(bounces: false,
                                                             allowedDomains: allowedDomains,

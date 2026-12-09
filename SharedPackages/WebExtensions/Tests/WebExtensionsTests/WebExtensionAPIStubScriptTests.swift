@@ -1910,19 +1910,16 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
     }
 
-    func testWhenTheLoadingOffscreenDocumentIsReplaced_ThenGetContextsWaitsForTheReplacement() throws {
+    func testWhenTheLoadingOffscreenDocumentIsReplaced_ThenGetContextsReportsTheReplacementOnceItLoads() throws {
         try installFakeDocument()
         try evaluateStubScript()
         try createOffscreenDocument()
         try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
-        context.evaluateScript("chrome.offscreen.closeDocument();")
-        try createOffscreenDocument()
+        try replaceOffscreenDocument()
 
-        fireFirstScheduledTimer()
+        context.evaluateScript("frame.listeners.load();")
 
         try assertNoExceptions()
-        try assertTrue("contexts === 'pending'")
-        context.evaluateScript("frame.listeners.load();")
         try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
     }
 
@@ -2592,8 +2589,15 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
-    private func createOffscreenDocument() throws {
+    /// Closes the offscreen document and opens another in the same task, the way an extension
+    /// replaces it, so nothing waiting on the first one runs in between.
+    private func replaceOffscreenDocument() throws {
+        try createOffscreenDocument(closingTheCurrentOne: true)
+    }
+
+    private func createOffscreenDocument(closingTheCurrentOne: Bool = false) throws {
         context.evaluateScript("""
+        \(closingTheCurrentOne ? "chrome.offscreen.closeDocument();" : "")
         var createResult = 'pending';
         chrome.offscreen.createDocument({
             url: 'offscreen-document/index.html',

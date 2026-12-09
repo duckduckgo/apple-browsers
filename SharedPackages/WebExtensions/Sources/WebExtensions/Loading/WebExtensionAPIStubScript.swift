@@ -695,9 +695,10 @@ public enum WebExtensionAPIStubScript {
         // measured — this turns a silent no-op into a real attempt whose outcome shows up in the
         // extension's own logs.
         // URL of the offscreen document this page opened, which `runtime.getContexts` reports, and the
-        // promise of its creation, which `runtime.getContexts` waits for.
+        // promise `runtime.getContexts` waits for: it settles once that document loads, times out or closes.
         var offscreenDocumentURL = null;
         var offscreenDocumentCreation = null;
+        var settleOffscreenDocumentCreation = function() {};
         // Each document gets its own identifier, as in Chrome, so a lookup by a closed document's
         // identifier doesn't find its replacement.
         var offscreenDocumentID = null;
@@ -738,12 +739,20 @@ public enum WebExtensionAPIStubScript {
                     (document.body || document.documentElement).appendChild(frame);
 
                     offscreenDocumentCreation = new Promise(function(resolve) {
+                        settleOffscreenDocumentCreation = resolve;
+                    });
+                    var creation = offscreenDocumentCreation;
+
+                    return new Promise(function(resolve) {
                         var isSettled = false;
                         function finish() {
                             if (isSettled) {
                                 return;
                             }
                             isSettled = true;
+                            if (offscreenDocumentCreation === creation) {
+                                settleOffscreenDocumentCreation();
+                            }
                             if (typeof callback === "function") {
                                 invokeCallback(callback, undefined);
                             }
@@ -753,7 +762,6 @@ public enum WebExtensionAPIStubScript {
                         // A document that never loads must not leave the caller awaiting forever.
                         setTimeout(finish, loadTimeoutInMilliseconds);
                     });
-                    return offscreenDocumentCreation;
                 },
                 closeDocument: function() {
                     var callback = arguments.length > 0 ? arguments[arguments.length - 1] : undefined;
@@ -765,6 +773,8 @@ public enum WebExtensionAPIStubScript {
                     offscreenDocumentURL = null;
                     offscreenDocumentCreation = null;
                     offscreenDocumentID = null;
+                    // A lookup waiting for the closed document moves on to its replacement right away.
+                    settleOffscreenDocumentCreation();
                     if (typeof frame.remove === "function") {
                         frame.remove();
                     } else if (frame.parentNode) {

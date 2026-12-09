@@ -78,7 +78,7 @@ class BarsAnimator {
         case cancelled
     }
 
-    func didStartScrolling(in scrollView: UIScrollView, revealHiddenBars: Bool = false) {
+    func didStartScrolling(in scrollView: UIScrollView) {
         draggingStartPosY = scrollView.contentOffset.y
         dragScrollableHeight = scrollView.scrollableHeight
         dragHiddenChromeScrollableHeight = hiddenChromeScrollableHeight(for: scrollView)
@@ -99,10 +99,6 @@ class BarsAnimator {
             }
             transitionStartPosY = scrollView.contentOffset.y
             transitionStartProgress = transitionProgress
-            if revealHiddenBars, barsState == .hidden {
-                transitionStartProgress = 0
-                revealBars(animated: true)
-            }
         }
     }
 

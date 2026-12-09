@@ -33,6 +33,9 @@ extension TabViewController {
         var buttonConfiguration = UIButton.Configuration.plain()
         buttonConfiguration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary)
         buttonConfiguration.contentInsets = .zero
+        // The rounded corner clips the games' pixel font, whose first letter starts at the edge.
+        buttonConfiguration.cornerStyle = .fixed
+        buttonConfiguration.background.cornerRadius = 0
         errorReportBrokenSiteButton.configuration = buttonConfiguration
         errorReportBrokenSiteButton.contentHorizontalAlignment = .center
         errorReportBrokenSiteButton.configurationUpdateHandler = { [weak self] button in

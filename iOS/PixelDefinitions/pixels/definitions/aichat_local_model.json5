@@ -130,8 +130,9 @@
             },
             {
                 "key": "model",
-                "description": "The model's ID: apple-foundation-models for Apple Intelligence, or the downloaded model's, such as gemma-4-e2b. Remote config can name another downloaded model.",
-                "type": "string"
+                "description": "The model: apple-foundation-models for Apple Intelligence, gemma-4-e2b for the downloaded model, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["apple-foundation-models", "gemma-4-e2b", "other"]
             },
             {
                 "key": "task",
@@ -156,8 +157,9 @@
             },
             {
                 "key": "model",
-                "description": "The downloaded model's ID, such as gemma-4-e2b. Remote config can name another.",
-                "type": "string"
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
             }
         ]
     },
@@ -176,8 +178,9 @@
             },
             {
                 "key": "model",
-                "description": "The downloaded model's ID, such as gemma-4-e2b. Remote config can name another.",
-                "type": "string"
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
             },
             {
                 "key": "duration",
@@ -202,8 +205,9 @@
             },
             {
                 "key": "model",
-                "description": "The downloaded model's ID, such as gemma-4-e2b. Remote config can name another.",
-                "type": "string"
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
             },
             {
                 "key": "error_code",
@@ -228,8 +232,9 @@
             },
             {
                 "key": "model",
-                "description": "The downloaded model's ID, such as gemma-4-e2b. Remote config can name another.",
-                "type": "string"
+                "description": "The downloaded model: gemma-4-e2b, or other for a model this app version doesn't know, such as one remote config names.",
+                "type": "string",
+                "enum": ["gemma-4-e2b", "other"]
             }
         ]
     }

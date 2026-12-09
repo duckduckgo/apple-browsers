@@ -25,6 +25,7 @@ import Testing
 struct AIChatLocalModelPixelTests {
 
     private static let gemma = AIChatLocalModelInfo(id: "gemma-4-e2b", name: "Gemma 4 E2B")
+    private static let unknownModel = AIChatLocalModelInfo(id: "granite-4.0-1b", name: "Granite 4.0 1B")
     private static let gibibyte: Double = 1_073_741_824
 
     // One size above what the downloaded model needs: it runs on every 8 GB Mac, and on iPhones from 6 GB.
@@ -136,6 +137,33 @@ struct AIChatLocalModelPixelTests {
         #expect(system.parameters == ["engine": "system", "model": "apple-foundation-models", "task": "title"])
         #expect(downloaded.parameters == ["engine": "downloaded", "model": "gemma-4-e2b", "task": "summarize"])
         #expect(system.frequency == .daily)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A model the definitions don't list for its engine is sent as other", .timeLimit(.minutes(1)))
+    func unknownModel() {
+        let runs = [AIChatLocalModelPixel.runStarted(engine: .llama, model: Self.unknownModel, task: .summarize),
+                    .runStarted(engine: .llama, model: AppleFoundationModelEngine.modelInfo, task: .summarize),
+                    .runStarted(engine: .appleIntelligence, model: Self.gemma, task: .title)]
+        let downloadedModelPixels = [AIChatLocalModelPixel.setupStarted(model: Self.unknownModel),
+                                     .setupFinished(model: Self.unknownModel, duration: 95),
+                                     .setupFailed(model: Self.unknownModel, error: .network),
+                                     .removed(model: Self.unknownModel),
+                                     .setupStarted(model: AppleFoundationModelEngine.modelInfo)]
+
+        for pixel in runs + downloadedModelPixels {
+            #expect(pixel.parameters["model"] == "other", "\(pixel)")
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The models the apps ship with are sent by their IDs", .timeLimit(.minutes(1)))
+    func shippedModels() {
+        let apple = AIChatLocalModelPixel.runStarted(engine: .appleIntelligence, model: AppleFoundationModelEngine.modelInfo, task: .title)
+        let downloaded = AIChatLocalModelPixel.setupStarted(model: AIChatLocalModelSpec.gemma4E2B.info)
+
+        #expect(apple.parameters["model"] == "apple-foundation-models")
+        #expect(downloaded.parameters["model"] == "gemma-4-e2b")
     }
 
     @available(iOS 16, macOS 13, *)

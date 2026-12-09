@@ -84,7 +84,7 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
         case .selected(let selection, let source):
             return ["engine": selection.pixelValue, "source": source.rawValue]
         case .runStarted(let engine, let model, let task):
-            return ["engine": engine.pixelValue, "model": model.id, "task": task.rawValue]
+            return ["engine": engine.pixelValue, "model": engine.pixelModel(model), "task": task.rawValue]
         case .setupStarted(let model), .removed(let model):
             return Self.downloadedModelParameters(model)
         case .setupFinished(let model, let duration):
@@ -103,7 +103,8 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
     }
 
     private static func downloadedModelParameters(_ model: AIChatLocalModelInfo) -> [String: String] {
-        ["engine": AIChatLocalModelEngineKind.llama.pixelValue, "model": model.id]
+        let engine = AIChatLocalModelEngineKind.llama
+        return ["engine": engine.pixelValue, "model": engine.pixelModel(model)]
     }
 
     /// Seconds. A clock moved back gives a negative duration, which counts as 0.
@@ -144,6 +145,17 @@ private extension AIChatLocalModelEngineKind {
         case .appleIntelligence: return "system"
         case .llama: return "downloaded"
         }
+    }
+
+    /// The model's ID when the pixel definitions list it for this engine, or `other`. Remote config
+    /// can name any downloaded model, and its ID must never reach a pixel.
+    func pixelModel(_ model: AIChatLocalModelInfo) -> String {
+        let known: String
+        switch self {
+        case .appleIntelligence: known = "apple-foundation-models"
+        case .llama: known = "gemma-4-e2b"
+        }
+        return model.id == known ? known : "other"
     }
 }
 

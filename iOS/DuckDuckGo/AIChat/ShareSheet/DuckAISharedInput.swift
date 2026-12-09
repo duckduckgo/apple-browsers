@@ -49,6 +49,13 @@ struct DuckAISharedInput: Sendable {
     let unreadableFileCount: Int
     /// Files the extension left out because the share had more than it takes.
     var omittedFileCount: Int = 0
+    /// Shared items the extension couldn't use, such as a file of a type Duck.ai doesn't take.
+    var unsupportedItemCount: Int = 0
+
+    /// Shared items that never became something the input can take: unsupported in the extension or unreadable here.
+    var unusableItemCount: Int {
+        unsupportedItemCount + unreadableFileCount
+    }
 
     /// Reads every listed file. Blocks on disk, so call it off the main thread. Images are decoded straight to their
     /// attachment size, so a full-size photo is never held in memory.
@@ -64,7 +71,7 @@ struct DuckAISharedInput: Sendable {
             files.append(file)
         }
         return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount,
-                                 omittedFileCount: content.omittedFileCount)
+                                 omittedFileCount: content.omittedFileCount, unsupportedItemCount: content.unsupportedItemCount)
     }
 
     private static func loadFile(_ listed: DuckAISharedContent.File, at url: URL) -> File? {

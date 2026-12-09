@@ -3943,7 +3943,8 @@ extension UnifiedToggleInputCoordinator {
             expandIfOnExpandedInputHost()
         }
         reportFilesLeftOut(imagesOverLimit: imagesOverLimit, omitted: input.omittedFileCount,
-                           otherFilesNotAttached: otherFilesNotAttached, instrumentation: pending.instrumentation)
+                           otherFilesNotAttached: otherFilesNotAttached, unusable: input.unusableItemCount,
+                           unsupported: input.unsupportedItemCount, instrumentation: pending.instrumentation)
     }
 
     /// The current tab's share, once a fetch of the model list has failed with none loaded.
@@ -3963,6 +3964,9 @@ extension UnifiedToggleInputCoordinator {
         if hasFiles || input.unreadableFileCount > 0 {
             pending.instrumentation.attachFailed(.modelsUnavailable)
         }
+        if input.unsupportedItemCount > 0 {
+            pending.instrumentation.attachFailed(.notAttached)
+        }
         guard pending.tabUID == currentTabUID else { return }
         if let text = input.text {
             setText(text)
@@ -3970,27 +3974,30 @@ extension UnifiedToggleInputCoordinator {
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()
         }
-        if hasFiles {
+        if hasFiles || input.unusableItemCount > 0 {
             DispatchQueue.main.async { [weak self] in
                 self?.presentRejectionBanner(UserText.duckAIShareFilesNotAttached)
             }
         }
     }
 
-    /// Files the limits turned away show the input's own limit message, as a paste over the limit does. A rejected
-    /// PDF already shows its error chip.
-    private func reportFilesLeftOut(imagesOverLimit: Int, omitted: Int, otherFilesNotAttached: Int,
-                                    instrumentation: DuckAIShareInstrumentation) {
-        if imagesOverLimit > 0 || omitted > 0 {
+    /// Files the limits turned away show the input's own limit message, as a paste over the limit does. Items that
+    /// never became files (`unusable`), such as a document type Duck.ai doesn't take, say the files couldn't be
+    /// attached. A rejected PDF already shows its error chip.
+    private func reportFilesLeftOut(imagesOverLimit: Int, omitted: Int, otherFilesNotAttached: Int, unusable: Int,
+                                    unsupported: Int, instrumentation: DuckAIShareInstrumentation) {
+        if imagesOverLimit > 0 || omitted > 0 || unusable > 0 {
             let message = (imagesOverLimit > 0 ? attachmentController.imageCapacityMessage() : nil)
                 ?? UserText.duckAIShareFilesNotAttached
             // After the input has echoed the shared text back, which clears the banner as typing does.
             DispatchQueue.main.async { [weak self] in
                 self?.presentRejectionBanner(message)
             }
+        }
+        if imagesOverLimit > 0 || omitted > 0 {
             instrumentation.attachFailed(.overLimit)
         }
-        if otherFilesNotAttached > 0 {
+        if otherFilesNotAttached > 0 || unsupported > 0 {
             instrumentation.attachFailed(.notAttached)
         }
     }

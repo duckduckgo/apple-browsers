@@ -60,17 +60,25 @@ public struct DuckAISharedContent: Codable, Equatable, Sendable {
     public let text: String?
     /// Files the extension left out because the share had more than it takes.
     public let omittedFileCount: Int
+    /// Shared items the extension couldn't use, such as a file of a type Duck.ai doesn't take or one that failed to copy.
+    public let unsupportedItemCount: Int
 
-    public init(id: UUID, createdAt: Date, files: [File], text: String?, omittedFileCount: Int = 0) {
+    public init(id: UUID, createdAt: Date, files: [File], text: String?, omittedFileCount: Int = 0, unsupportedItemCount: Int = 0) {
         self.id = id
         self.createdAt = createdAt
         self.files = files
         self.text = text
         self.omittedFileCount = omittedFileCount
+        self.unsupportedItemCount = unsupportedItemCount
+    }
+
+    /// Files or items that were shared but won't be attached.
+    public var leftOutItemCount: Int {
+        omittedFileCount + unsupportedItemCount
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, createdAt, files, text, omittedFileCount
+        case id, createdAt, files, text, omittedFileCount, unsupportedItemCount
     }
 
     public init(from decoder: Decoder) throws {
@@ -80,6 +88,7 @@ public struct DuckAISharedContent: Codable, Equatable, Sendable {
         files = try container.decode([File].self, forKey: .files)
         text = try container.decodeIfPresent(String.self, forKey: .text)
         omittedFileCount = try container.decodeIfPresent(Int.self, forKey: .omittedFileCount) ?? 0
+        unsupportedItemCount = try container.decodeIfPresent(Int.self, forKey: .unsupportedItemCount) ?? 0
     }
 }
 

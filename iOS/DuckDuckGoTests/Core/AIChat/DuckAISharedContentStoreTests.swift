@@ -281,8 +281,11 @@ struct DuckAIShareDeepLinkTests {
         let json = #"{"id":"\#(id.uuidString)","createdAt":0,"files":[]}"#
         let content = try JSONDecoder().decode(DuckAISharedContent.self, from: Data(json.utf8))
         #expect(content.omittedFileCount == 0)
+        #expect(content.unsupportedItemCount == 0)
 
-        let withCount = DuckAISharedContent(id: id, createdAt: Date(timeIntervalSince1970: 0), files: [], text: nil, omittedFileCount: 3)
+        let withCount = DuckAISharedContent(id: id, createdAt: Date(timeIntervalSince1970: 0), files: [], text: nil, omittedFileCount: 3,
+                                            unsupportedItemCount: 2)
+        #expect(withCount.leftOutItemCount == 5)
         #expect(try JSONDecoder().decode(DuckAISharedContent.self, from: JSONEncoder().encode(withCount)) == withCount)
     }
 

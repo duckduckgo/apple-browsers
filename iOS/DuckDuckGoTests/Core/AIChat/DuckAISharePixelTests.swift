@@ -53,6 +53,16 @@ struct DuckAISharePixelTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A share of only files Duck.ai can't take reports them as unsupported, not as text", .timeLimit(.minutes(1)))
+    func unsupportedKind() {
+        let unsupportedOnly = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: nil, unsupportedItemCount: 1)
+        let withText = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "hi", unsupportedItemCount: 1)
+
+        #expect(DuckAISharePixel.kind(of: unsupportedOnly) == "unsupported")
+        #expect(DuckAISharePixel.kind(of: withText) == "text")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Failure pixel fires under its own name with its reason", .timeLimit(.minutes(1)))
     func failureName() {
         let pixelKit = PixelKitMock()

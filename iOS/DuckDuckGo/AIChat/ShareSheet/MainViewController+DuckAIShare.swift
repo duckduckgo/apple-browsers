@@ -53,7 +53,7 @@ extension MainViewController {
         guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
             // iPad without the full-tab chat input: nothing takes the files, so only the text goes through.
             store.remove(contentID: content.id)
-            if !content.files.isEmpty {
+            if !content.files.isEmpty || content.unsupportedItemCount > 0 {
                 instrumentation.attachFailed(.notAttached)
             }
             openAIChat(withTextOf: content, source: source)
@@ -76,14 +76,14 @@ extension MainViewController {
             return
         }
         let textOnly = DuckAISharedContent(id: content.id, createdAt: content.createdAt, files: [], text: content.text,
-                                           omittedFileCount: content.files.count + content.omittedFileCount)
+                                           omittedFileCount: content.files.count + content.leftOutItemCount)
         openNewDuckAITab(with: textOnly, store: store, source: source)
     }
 
     /// Opens a new Duck.ai chat with the share's text as its prompt, unsent, and says when its files were left out.
     private func openAIChat(withTextOf content: DuckAISharedContent, source: AIChatEntryPointSource) {
         openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
-        if !content.files.isEmpty || content.omittedFileCount > 0 {
+        if !content.files.isEmpty || content.leftOutItemCount > 0 {
             ActionMessageView.present(message: UserText.duckAIShareFilesNotAttached)
         }
     }

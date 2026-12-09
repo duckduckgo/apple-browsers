@@ -136,6 +136,19 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(instrumentation.failures, [.overLimit])
     }
 
+    func testWhenTheShareHasOnlyFilesDuckAICantTakeThenTheyAreReportedAsNotAttached() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+
+        var input = makeInput([], text: nil)
+        input.unsupportedItemCount = 1
+        sut.attachSharedInput(input, toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(instrumentation.failures, [.notAttached])
+    }
+
     func testWhenTheShareLandsThenItIsSettledOnceSoItsFilesCanBeDeleted() {
         let sut = makeCoordinator(selectedModelId: "vision")
         sut.activateForTab(tab)

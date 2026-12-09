@@ -51,7 +51,8 @@ enum DuckAISharePixel: PixelKit.Event {
         case contentUnavailable = "content_unavailable"
         /// A shared file couldn't be read or decoded.
         case fileUnreadable = "file_unreadable"
-        /// No model takes the shared files, a PDF was rejected, or this iPad has no full-tab Duck.ai chat input.
+        /// No model takes the shared files, a PDF was rejected, a shared file is of a type Duck.ai can't take, or this
+        /// iPad has no full-tab Duck.ai chat input.
         case notAttached = "not_attached"
         /// More images than the tier's limit, or more files than the extension takes.
         case overLimit = "over_limit"
@@ -82,14 +83,14 @@ enum DuckAISharePixel: PixelKit.Event {
 
     var error: NSError? { nil }
 
-    /// `text` when nothing but text or a link was shared.
+    /// `text` when nothing but text or a link was shared, `unsupported` when only files Duck.ai can't take were.
     static func kind(of content: DuckAISharedContent) -> String {
         let kinds = Set(content.files.compactMap(\.kind))
         switch (kinds.contains(.image), kinds.contains(.pdf)) {
         case (true, true): return "mixed"
         case (true, false): return "image"
         case (false, true): return "pdf"
-        case (false, false): return "text"
+        case (false, false): return content.text == nil && content.unsupportedItemCount > 0 ? "unsupported" : "text"
         }
     }
 

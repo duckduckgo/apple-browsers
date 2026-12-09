@@ -32,7 +32,7 @@ final class TabSidebarListHost {
     init(pinned: [TabSidebarItem] = TabSidebarListHost.pinned, tabs: [TabSidebarItem] = TabSidebarListHost.tabs, height: CGFloat = 560) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 256, height: height), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary)
+        let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette)
         list = TabSidebarListViewController(configuration: .init(layout: .expanded, railWidth: 76, expandedListPadding: 8, style: style))
         list.setContent(TabSidebarContent(pinned: pinned, tabs: tabs, selectedID: tabs.first?.id), animated: false)
         list.view.frame = NSRect(x: 0, y: 0, width: 256, height: height)

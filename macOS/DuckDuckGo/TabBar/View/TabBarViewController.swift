@@ -2586,6 +2586,20 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         _tabPreviewWindowController?.hide(withDelay: withDelay, allowQuickRedisplay: allowQuickRedisplay)
     }
 
+    /// The vertical tab sidebar's preview: same window and rules as for a tab, placed by the sidebar beside its row.
+    func showTabPreview(for previewable: Previewable, isSelected: Bool, topLeftPointInWindow: NSPoint, isStillHovered: @escaping () -> Bool) {
+        guard tabPreviewsEnabled,
+              let window = view.window, window.isKeyWindow,
+              window.childWindows?.contains(where: { !($0.windowController is TabPreviewWindowController || $0 is HoveredLinkTooltipWindow) }) != true else {
+            hideTabPreview(allowQuickRedisplay: true)
+            return
+        }
+        tabPreviewWindowController.tabPreviewViewController.display(tabViewModel: previewable, isSelected: isSelected)
+        tabPreviewWindowController.show(parentWindow: window, topLeftPointInWindow: topLeftPointInWindow) { [weak self, weak window] in
+            (self?.tabPreviewsEnabled ?? false) && window?.isKeyWindow == true && isStillHovered()
+        }
+    }
+
 }
 // MARK: - MouseOverButtonDelegate
 extension TabBarViewController: MouseOverButtonDelegate {

@@ -19,10 +19,9 @@
 import AppKit
 import DesignResourcesKit
 
-/// The sidebar's colours: the theme's palette and the loading ring's colour.
+/// The sidebar's colours, from the theme's palette.
 struct TabSidebarStyle: Equatable {
     var palette: ColorPalette
-    var loadingColor: DesignSystemColor
 
     func color(_ color: DesignSystemColor) -> NSColor {
         NSColor(designSystemColor: color, palette: palette)

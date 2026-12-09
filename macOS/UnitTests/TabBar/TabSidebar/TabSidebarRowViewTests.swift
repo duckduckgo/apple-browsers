@@ -25,7 +25,7 @@ import Testing
 @Suite("Tab sidebar row badges")
 struct TabSidebarRowViewTests {
 
-    private let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary)
+    private let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette)
 
     private func row(_ item: TabSidebarItem, isCompact: Bool) -> TabSidebarRowView {
         let row = TabSidebarRowView()
@@ -101,6 +101,7 @@ struct TabSidebarRowPointerTests {
         func rowMenu(for id: TabIdentifier) -> NSMenu? { nil }
         func rowMoveAction(for id: TabIdentifier, by offset: Int) -> TabSidebarAction? { nil }
         func rowDidBeginDrag(_ row: TabSidebarRowView, event: NSEvent) {}
+        func rowHoverDidChange(_ row: TabSidebarRowView) {}
     }
 
     private func makeRow(in window: NSWindow) -> TabSidebarRowView {
@@ -108,7 +109,7 @@ struct TabSidebarRowPointerTests {
         row.frame = NSRect(x: 0, y: 0, width: 240, height: TabSidebarMetrics.rowHeight)
         window.contentView?.addSubview(row)
         row.configure(item: TabSidebarItem(id: "a", title: "A"), state: TabSidebarRowState(),
-                      style: TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary), animated: false)
+                      style: TabSidebarStyle(palette: ThemeName.default.designColorPalette), animated: false)
         return row
     }
 
@@ -154,33 +155,70 @@ struct TabSidebarRowPointerTests {
 }
 
 @MainActor
-@Suite("Tab sidebar loading ring")
-struct TabSidebarLoadingViewTests {
+@Suite("Tab sidebar row favicon")
+struct TabSidebarRowFaviconTests {
 
-    private func animationCount(_ layer: CALayer?) -> Int {
-        guard let layer else { return 0 }
-        return (layer.animationKeys()?.count ?? 0) + (layer.sublayers ?? []).map(animationCount).reduce(0, +)
+    private let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette)
+
+    private func configured(_ items: TabSidebarItem..., in window: NSWindow) -> TabSidebarRowView {
+        let row = TabSidebarRowView()
+        row.frame = NSRect(x: 0, y: 0, width: 240, height: TabSidebarMetrics.rowHeight)
+        window.contentView?.addSubview(row)
+        for item in items {
+            row.configure(item: item, state: TabSidebarRowState(), style: style, animated: false)
+        }
+        row.layoutSubtreeIfNeeded()
+        return row
     }
 
-    private func removeAnimations(_ layer: CALayer?) {
-        layer?.removeAllAnimations()
-        layer?.sublayers?.forEach(removeAnimations)
+    private func makeWindow() -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        return window
+    }
+
+    private func subview<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+        for child in view.subviews {
+            if let match = child as? T ?? subview(type, in: child) { return match }
+        }
+        return nil
     }
 
     @available(macOS 13, *)
-    @Test("A running ring restarts its motion when Reduce Motion changes", .timeLimit(.minutes(1)))
-    func reduceMotionChangeRestartsRing() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+    @Test("A loading tab spins the tab bar's spinner until loading ends", .timeLimit(.minutes(1)))
+    func loadingSpins() throws {
+        let window = makeWindow()
         defer { window.close() }
-        let view = TabSidebarLoadingView(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
-        view.style = TabSidebarStyle(palette: ThemeName.default.designColorPalette, loadingColor: .accentPrimary)
-        window.contentView?.addSubview(view)
-        view.configure(favicon: nil, isLoading: true, animated: false)
-        #expect(animationCount(view.layer) > 0)
+        let url = URL(string: "https://example.com")
+        let row = configured(TabSidebarItem(id: "a", title: "A", url: url, isLoading: true), in: window)
+        let spinner = try #require(subview(SpinnerView.self, in: row))
+        #expect(spinner.isAnimating)
 
-        removeAnimations(view.layer)
-        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        #expect(animationCount(view.layer) > 0)
+        row.configure(item: TabSidebarItem(id: "a", title: "A", url: url), state: TabSidebarRowState(), style: style, animated: false)
+        #expect(!spinner.isAnimating)
+    }
+
+    @available(macOS 13, *)
+    @Test("A page with no favicon shows its letter placeholder", .timeLimit(.minutes(1)))
+    func missingFaviconShowsLetter() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let page = configured(TabSidebarItem(id: "a", title: "A", url: URL(string: "https://example.com")), in: window)
+        #expect(try #require(subview(LetterView.self, in: page)).isShown)
+
+        let blank = configured(TabSidebarItem(id: "b", title: "B"), in: window)
+        #expect(!(try #require(subview(LetterView.self, in: blank)).isShown))
+    }
+
+    @available(macOS 13, *)
+    @Test("A Fire window's home tab tints its icon, as the tab bar does", .timeLimit(.minutes(1)))
+    func fireHomeTintsIcon() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let fire = configured(TabSidebarItem(id: "a", title: "A", tintsFavicon: true), in: window)
+        #expect(try #require(subview(FaviconImageView.self, in: fire)).contentTintColor != nil)
+
+        let plain = configured(TabSidebarItem(id: "b", title: "B"), in: window)
+        #expect(try #require(subview(FaviconImageView.self, in: plain)).contentTintColor == nil)
     }
 }

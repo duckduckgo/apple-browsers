@@ -190,8 +190,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         TabSidebarListViewController.Configuration(layout: displayedLayout,
                                                    railWidth: railWidth,
                                                    expandedListPadding: expandedListPadding,
-                                                   style: TabSidebarStyle(palette: themeManager.theme.name.designColorPalette,
-                                                                          loadingColor: adapter.isBurner ? .accentFirePrimary : .accentPrimary))
+                                                   style: TabSidebarStyle(palette: themeManager.theme.name.designColorPalette))
     }
 
     private func makeListViewController() -> TabSidebarListViewController {
@@ -202,7 +201,27 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         list.setContent(adapter.content, animated: false)
         adapter.onContentChange = { [weak list] content in list?.setContent(content, animated: true) }
         adapter.onCrashInfoChange = { [weak self] id, isShown in self?.setCrashInfoShown(isShown, for: id) }
+        list.onHoverChange = { [weak self] hovered in self?.tabHoverDidChange(hovered) }
         return list
+    }
+
+    // MARK: - Tab preview
+
+    /// Shows the tab bar's preview, from its top-left point in the window, while `isStillHovered`.
+    var showTabPreview: (_ previewable: Previewable, _ isSelected: Bool, _ topLeftInWindow: NSPoint, _ isStillHovered: @escaping () -> Bool) -> Void = { _, _, _, _ in }
+    var hideTabPreview: () -> Void = {}
+    private var hoveredTabID: TabIdentifier?
+
+    /// Beside the hovered row, past the sidebar's trailing edge, as the tab bar shows it below a tab.
+    private func tabHoverDidChange(_ hovered: (id: TabIdentifier, frameInWindow: NSRect)?) {
+        hoveredTabID = hovered?.id
+        guard let hovered, let preview = adapter.previewable(for: hovered.id) else {
+            hideTabPreview()
+            return
+        }
+        let trailingEdge = listView.convert(listView.bounds, to: nil).maxX
+        let topLeft = NSPoint(x: trailingEdge + TabPreviewWindowController.padding, y: hovered.frameInWindow.maxY)
+        showTabPreview(preview.previewable, preview.isSelected, topLeft) { [weak self] in self?.hoveredTabID == hovered.id }
     }
 
     private weak var crashInfoViewController: PopoverMessageViewController?
@@ -414,6 +433,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     }
 
     func uninstall() {
+        hideTabPreview()
         pendingHover?.cancel()
         endPeek()
         resizeHandle.removeFromSuperview()

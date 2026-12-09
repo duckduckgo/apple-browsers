@@ -85,8 +85,24 @@ final class LocalUITestWebsite {
                   let run = UUID(uuidString: token) else {
                 return .badRequest(nil)
             }
-            state.recordAutoRefreshLoad(for: run)
+            let generation = request.queryParams.first(where: { $0.0 == "generation" })?.1
+            if let generation, UUID(uuidString: generation) == nil {
+                return .badRequest(nil)
+            }
+            state.recordAutoRefreshLoad(for: run, generation: generation)
             return .raw(204, "No Content", ["Cache-Control": "no-store"], nil)
+        }
+        server.GET["/features/auto-refresh-reload"] = { request in
+            guard let token = request.queryParams.first(where: { $0.0 == "run" })?.1,
+                  let run = UUID(uuidString: token) else {
+                return .badRequest(nil)
+            }
+            let body = Array((state.autoRefreshReloadGeneration(for: run) ?? "").utf8)
+            return .raw(200, "OK", [
+                "Cache-Control": "no-store",
+                "Content-Type": "text/plain; charset=utf-8",
+                "Content-Length": "\(body.count)",
+            ]) { try $0.write(body) }
         }
         for download in Download.all {
             server[download.path] = { request in
@@ -157,8 +173,12 @@ final class LocalUITestWebsite {
         "http://\(hostAndPort)\(Page.autoRefresh.path)?run=\(run.uuidString)"
     }
 
-    func autoRefreshLoadCount(for run: UUID) -> Int {
-        state.autoRefreshLoadCount(for: run)
+    func requestAutoRefreshReload(for run: UUID, generation: UUID) {
+        state.requestAutoRefreshReload(for: run, generation: generation.uuidString)
+    }
+
+    func didAutoRefreshLoad(for run: UUID, generation: String) -> Bool {
+        state.didAutoRefreshLoad(for: run, generation: generation)
     }
 
     @discardableResult
@@ -180,7 +200,8 @@ final class LocalUITestWebsite {
         private let lock = NSLock()
         private var pending: [String: XCTestExpectation] = [:]
         private var didUpdateBrowsingPage = false
-        private var autoRefreshLoads: [UUID: Int] = [:]
+        private var autoRefreshLoads: [UUID: Set<String>] = [:]
+        private var autoRefreshReloadGenerations: [UUID: String] = [:]
 
         var browsingHeading: String {
             lock.withLock { didUpdateBrowsingPage ? LocalUITestWebsite.refreshedHeading : Page.browsing.title }
@@ -190,14 +211,26 @@ final class LocalUITestWebsite {
             lock.withLock { didUpdateBrowsingPage = true }
         }
 
-        func recordAutoRefreshLoad(for run: UUID) {
+        func recordAutoRefreshLoad(for run: UUID, generation: String?) {
             lock.withLock {
-                autoRefreshLoads[run, default: 0] += 1
+                let recordedGeneration = generation ?? "initial"
+                autoRefreshLoads[run, default: []].insert(recordedGeneration)
+                if autoRefreshReloadGenerations[run] == generation {
+                    autoRefreshReloadGenerations.removeValue(forKey: run)
+                }
             }
         }
 
-        func autoRefreshLoadCount(for run: UUID) -> Int {
-            lock.withLock { autoRefreshLoads[run, default: 0] }
+        func requestAutoRefreshReload(for run: UUID, generation: String) {
+            lock.withLock { autoRefreshReloadGenerations[run] = generation }
+        }
+
+        func autoRefreshReloadGeneration(for run: UUID) -> String? {
+            lock.withLock { autoRefreshReloadGenerations[run] }
+        }
+
+        func didAutoRefreshLoad(for run: UUID, generation: String) -> Bool {
+            lock.withLock { autoRefreshLoads[run, default: []].contains(generation) }
         }
 
         func expectRequest(for path: String) -> XCTestExpectation {

@@ -17,12 +17,35 @@
     window.addEventListener('load', function () {
         var run = new URLSearchParams(location.search).get('run');
         if (run) {
-            fetch('/features/auto-refresh-loaded?run=' + encodeURIComponent(run));
+            var generation = sessionStorage.getItem('autoRefreshGeneration');
+            sessionStorage.removeItem('autoRefreshGeneration');
+
+            var loadedURL = new URL('/features/auto-refresh-loaded', location.origin);
+            loadedURL.searchParams.set('run', run);
+            if (generation) {
+                loadedURL.searchParams.set('generation', generation);
+            }
+            fetch(loadedURL.toString(), { cache: 'no-store' }).then(function () {
+                checkForRequestedReload();
+            });
         }
 
         setTimeout(function () {
             location.reload();
         }, 3000);
+
+        function checkForRequestedReload() {
+            fetch('/features/auto-refresh-reload?run=' + encodeURIComponent(run), { cache: 'no-store' })
+                .then(function (response) { return response.text(); })
+                .then(function (nextGeneration) {
+                    if (nextGeneration) {
+                        sessionStorage.setItem('autoRefreshGeneration', nextGeneration);
+                        location.reload();
+                    } else {
+                        setTimeout(checkForRequestedReload, 100);
+                    }
+                });
+        }
     });
 </script>
 

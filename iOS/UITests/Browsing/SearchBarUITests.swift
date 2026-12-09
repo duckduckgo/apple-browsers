@@ -26,7 +26,7 @@ final class SearchBarUITests: UITestCase {
         let site = try localWebsite()
         let run = UUID()
         app.openURL(site.autoRefreshURL(run: run), expecting: LocalUITestWebsite.Page.autoRefresh.title)
-        XCTAssertTrue(waitForAutoRefreshLoadCount(1, for: run, at: site))
+        XCTAssertTrue(waitForAutoRefreshLoad("initial", for: run, at: site))
 
         let addressBar = app.searchEntry
         addressBar.tapWhenHittable(in: app)
@@ -34,23 +34,25 @@ final class SearchBarUITests: UITestCase {
         XCTAssertEqual(addressBar.value as? String, "abcd")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard disappeared while editing the address bar.")
 
-        let loadsAfterFirstEntry = site.autoRefreshLoadCount(for: run)
-        XCTAssertTrue(waitForAutoRefreshLoadCount(loadsAfterFirstEntry + 1, for: run, at: site))
+        let firstReload = UUID()
+        site.requestAutoRefreshReload(for: run, generation: firstReload)
+        XCTAssertTrue(waitForAutoRefreshLoad(firstReload.uuidString, for: run, at: site), "The fixture did not record the first requested reload.")
         XCTAssertTrue(addressBar.wait(for: NSPredicate(format: "value == %@", "abcd"), timeout: UITestTimeouts.navigation))
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard disappeared after the page reloaded.")
 
         addressBar.typeText("efgh")
         XCTAssertEqual(addressBar.value as? String, "abcdefgh")
-        let loadsAfterSecondEntry = site.autoRefreshLoadCount(for: run)
-        XCTAssertTrue(waitForAutoRefreshLoadCount(loadsAfterSecondEntry + 1, for: run, at: site))
+        let secondReload = UUID()
+        site.requestAutoRefreshReload(for: run, generation: secondReload)
+        XCTAssertTrue(waitForAutoRefreshLoad(secondReload.uuidString, for: run, at: site), "The fixture did not record the second requested reload.")
         XCTAssertTrue(addressBar.wait(for: NSPredicate(format: "value == %@", "abcdefgh"), timeout: UITestTimeouts.navigation))
 
         addressBar.typeText("ijkl")
         XCTAssertEqual(addressBar.value as? String, "abcdefghijkl")
     }
 
-    private func waitForAutoRefreshLoadCount(_ count: Int, for run: UUID, at site: LocalUITestWebsite) -> Bool {
-        let predicate = NSPredicate { _, _ in site.autoRefreshLoadCount(for: run) >= count }
+    private func waitForAutoRefreshLoad(_ generation: String, for run: UUID, at site: LocalUITestWebsite) -> Bool {
+        let predicate = NSPredicate { _, _ in site.didAutoRefreshLoad(for: run, generation: generation) }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
         return XCTWaiter.wait(for: [expectation], timeout: UITestTimeouts.navigation) == .completed
     }

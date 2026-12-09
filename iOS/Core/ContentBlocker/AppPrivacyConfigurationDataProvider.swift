@@ -38,21 +38,26 @@ final public class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
 
     public enum FeatureStatesError: Error, CustomStringConvertible {
         case unknownFeature(String)
+        case unknownState(feature: String, state: String)
 
         public var description: String {
             switch self {
             case .unknownFeature(let name): return "\(name) is not a feature in the bundled privacy config."
+            case .unknownState(let name, let state): return "\(name): \(state) is not a state; use enabled, disabled or internal."
             }
         }
     }
 
-    /// The feature states set for this launch. A value that isn't valid crashes, so a test never runs on the wrong config.
-    private static let featureStates: [String: String]? = {
+    private static let validStates: Set = [PrivacyConfigurationData.State.enabled,
+                                           PrivacyConfigurationData.State.disabled,
+                                           PrivacyConfigurationData.State.internal]
+
+    /// The bundled config with this launch's feature states. A value that isn't valid crashes, so a test never runs on the wrong config.
+    private static let featureStatesConfig: Data? = {
         guard let json = UserDefaults.standard.string(forKey: featureStatesLaunchArgument) else { return nil }
         do {
             let states = try JSONDecoder().decode([String: String].self, from: Data(json.utf8))
-            _ = try bundledConfig(applying: states)
-            return states
+            return try bundledConfig(applying: states)
         } catch {
             fatalError("Invalid \(featureStatesLaunchArgument) \(json): \(error)")
         }
@@ -64,6 +69,7 @@ final public class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
         var features = config["features"] as? [String: Any] ?? [:]
         for (name, state) in states {
             guard var feature = features[name] as? [String: Any] else { throw FeatureStatesError.unknownFeature(name) }
+            guard validStates.contains(state) else { throw FeatureStatesError.unknownState(feature: name, state: state) }
             feature["state"] = state
             features[name] = feature
         }
@@ -75,7 +81,7 @@ final public class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
     /// When true, this launch uses the bundled config with set feature states, and ignores stored and downloaded configs.
     public static var overridesFeatureStates: Bool {
 #if DEBUG || ALPHA
-        return featureStates != nil
+        return featureStatesConfig != nil
 #else
         return false
 #endif
@@ -87,9 +93,8 @@ final public class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
 
     public var embeddedData: Data {
 #if DEBUG || ALPHA
-        if let featureStates = Self.featureStates {
-            // swiftlint:disable:next force_try
-            return try! Self.bundledConfig(applying: featureStates)
+        if let featureStatesConfig = Self.featureStatesConfig {
+            return featureStatesConfig
         }
 #endif
         return Self.loadEmbeddedAsData()

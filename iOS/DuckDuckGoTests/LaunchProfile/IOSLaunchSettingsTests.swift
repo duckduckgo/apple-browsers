@@ -143,8 +143,10 @@ final class IOSLaunchSettingsTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func privacyConfigFeaturesBecomeALaunchArgumentThatChangesTheBundledConfig() throws {
-        let unknown = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"notAFeature": "disabled"}}}"#)
-        #expect(!unknown.isSuccess)
+        let unknownFeature = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"notAFeature": "disabled"}}}"#)
+        let unknownState = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"toggleReports": "enabeld"}}}"#)
+        #expect(!unknownFeature.isSuccess)
+        #expect(!unknownState.isSuccess)
         #expect(launchArguments.isEmpty)
 
         let valid = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"toggleReports": "disabled"}}}"#)

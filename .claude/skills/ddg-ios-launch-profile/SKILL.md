@@ -45,7 +45,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags, experiment
 | `featureFlags.<name>` * | Bool | Saved | Overrides a `FeatureFlag` that supports local overriding, like the Debug menu; other flags have no key |
 | `experiments.<name>` * | String | Saved | Puts the user in a cohort of that experiment; a wrong cohort lists the valid ones |
 | `privacyConfigURL` * | http(s) URL | One launch | Privacy configuration from this URL |
-| `privacyConfig.features` * | `{"<feature>": "<state>"}` | One launch | Bundled privacy config with these features' states, such as `{"toggleReports": "disabled"}`; stored and downloaded configs are ignored. Give all features in one object |
+| `privacyConfig.features` * | `{"<feature>": "<state>"}` | One launch | Bundled privacy config with these features' states, such as `{"toggleReports": "disabled"}`; states are `enabled`, `disabled` or `internal`; stored and downloaded configs, and `privacyConfigURL`, are ignored. Give all features in one object |
 | `tabs` | [http(s) URL] | Saved | Replaces the open tabs and closes Fire tabs; the last one is selected |
 | `settings.addressBarPosition` | `top`, `bottom` | Saved | Address bar position (iPad is always top) |
 | `settings.theme` | `systemDefault`, `light`, `dark` | Saved | App theme |

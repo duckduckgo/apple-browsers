@@ -38,6 +38,8 @@ class AppSettingsMock: AppSettings {
 
     var keepAddressBarVisibleOnIPad: Bool = false
 
+    var showHomeButtonOnIPad: Bool = false
+
     var currentRefreshButtonPosition: DuckDuckGo.RefreshButtonPosition = .addressBar
 
     var showFullSiteAddress: Bool = false

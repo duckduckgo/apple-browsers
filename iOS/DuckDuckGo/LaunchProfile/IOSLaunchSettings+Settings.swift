@@ -38,6 +38,7 @@ extension IOSLaunchSettings {
          autoClearTiming(settings),
          segmentSkip(keyValueStore),
          askToTranslatePages(settings),
+         showHomeButtonOnIPad(settings),
          syncNotificationsEnabled(syncNotifications),
          syncNotificationPermissionCardDismissed(syncNotifications)]
     }
@@ -97,6 +98,12 @@ extension IOSLaunchSettings {
     static func askToTranslatePages(_ settings: AppSettings) -> LaunchSetting {
         LaunchSetting("settings.askToTranslatePages", summary: "Ask to Translate Pages") { (isOn: Bool) in
             settings.askToTranslatePages = isOn
+        }
+    }
+
+    static func showHomeButtonOnIPad(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("settings.showHomeButtonOnIPad", summary: "Shows the Home button in the iPad address bar.") { (isOn: Bool) in
+            settings.showHomeButtonOnIPad = isOn
         }
     }
 

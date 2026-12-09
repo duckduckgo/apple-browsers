@@ -82,7 +82,7 @@ struct AIChatPromptSuggestionsProviderTests {
 
     // MARK: - Per-set latch
 
-    private let allSets: [AIChatPromptSuggestionsProvider.ChipSet] = [.image, .file, .createImage]
+    private let allSets = AIChatPromptSuggestionsProvider.ChipSet.allCases
 
     /// A native row appears: pixel and seen, then held until its trigger ends.
     private func showRow(_ provider: AIChatPromptSuggestionsProvider, _ set: AIChatPromptSuggestionsProvider.ChipSet) {
@@ -154,7 +154,6 @@ struct AIChatPromptSuggestionsProviderTests {
 
         showRow(provider, .image)
         #expect(isShowing(provider, .image))
-        #expect(provider.promptSuggestions?.image.isEmpty == false)
 
         await setChatCount(9)
         #expect(isShowing(provider, .image), "The count changing doesn't hide it either")
@@ -241,7 +240,7 @@ struct AIChatPromptSuggestionsProviderTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A failed write still latches in memory", .timeLimit(.minutes(1)))
+    @Test("A failed write still latches in memory and is retried once the store recovers", .timeLimit(.minutes(1)))
     func latchWriteFails() async {
         store.throwOnSet = InMemoryThrowingKeyValueStore.MockError.setError
         setFlag(true)
@@ -251,6 +250,27 @@ struct AIChatPromptSuggestionsProviderTests {
 
         await setChatCount(0)
         #expect(!isShowing(provider, .image))
+
+        store.throwOnSet = nil
+        await setChatCount(1)
+        #expect(!isShowing(makeProvider(), .image), "The latch and the seen flag were written")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A set that qualified while its row was held latches even if the count drops first", .timeLimit(.minutes(1)))
+    func qualifiedWhileHeld() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(4)
+        showRow(provider, .file)
+        await setChatCount(5)
+        await setChatCount(0)
+        #expect(isShowing(provider, .file), "Still held")
+
+        provider.reportRowEnded(set: .file)
+
+        #expect(!isShowing(provider, .file))
+        #expect(!isShowing(makeProvider(), .file))
     }
 
     @available(iOS 16, macOS 13, *)

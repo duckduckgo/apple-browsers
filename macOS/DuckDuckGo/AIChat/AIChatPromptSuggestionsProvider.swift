@@ -31,7 +31,6 @@ final class AIChatPromptSuggestionsProvider {
     typealias ChipSet = NewTabPageDataModel.OmnibarPromptSuggestionSet
 
     static let chatLimit = 5
-    private static let allSets: [ChipSet] = [.image, .file, .createImage]
 
     private let keyValueStore: ThrowingKeyValueStoring
     private let featureFlagger: FeatureFlagger
@@ -71,7 +70,7 @@ final class AIChatPromptSuggestionsProvider {
     var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? {
         guard featureFlagger.isFeatureOn(.aiChatPromptSuggestions) else { return nil }
         let sets = Self.chipSets
-        let eligible = Self.allSets.filter { !isLatched($0) }
+        let eligible = ChipSet.allCases.filter { !isLatched($0) }
         guard !eligible.isEmpty else { return nil }
         return .init(image: eligible.contains(.image) ? sets.image : [],
                      file: eligible.contains(.file) ? sets.file : [],
@@ -91,7 +90,7 @@ final class AIChatPromptSuggestionsProvider {
     func suggestions(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> (set: ChipSet, chips: [Chip])? {
         guard text.isEmpty, featureFlagger.isFeatureOn(.aiChatPromptSuggestions),
               let set = Self.triggerSet(attachments: attachments, isCreateImageOn: isCreateImageOn),
-              !isLatched(set) else { return nil }
+              !isLatched(set) || heldRows[set] != nil else { return nil }
         return (set, Self.chipSets.chips(for: set))
     }
 
@@ -102,7 +101,7 @@ final class AIChatPromptSuggestionsProvider {
     // MARK: - Pixels
 
     func reportShown(set: ChipSet, surface: AIChatPromptSuggestionsPixelSurface) {
-        recordShown(set: set, latchesNow: surface == .newTabPage)
+        recordShown(set: set)
         pixelFiring?.fire(AIChatPromptSuggestionsPixel.shown(set: set, surface: surface), frequency: .standard)
     }
 
@@ -134,41 +133,51 @@ final class AIChatPromptSuggestionsProvider {
 
     // MARK: - Latches
 
-    private func key(_ kind: String, _ set: ChipSet) -> String {
-        "aiChatPromptSuggestions.\(kind).\(set.rawValue)"
+    private enum Flag: String, CaseIterable {
+        case seen, latched
     }
 
-    private func isPersisted(_ kind: String, _ set: ChipSet) -> Bool {
-        (try? keyValueStore.object(forKey: key(kind, set)) as? Bool) ?? false
+    private func key(_ flag: Flag, _ set: ChipSet) -> String {
+        "aiChatPromptSuggestions.\(flag.rawValue).\(set.rawValue)"
     }
 
-    private func persist(_ kind: String, _ set: ChipSet) {
+    private func isPersisted(_ flag: Flag, _ set: ChipSet) -> Bool {
+        (try? keyValueStore.object(forKey: key(flag, set)) as? Bool) ?? false
+    }
+
+    private func persist(_ flag: Flag, _ set: ChipSet) {
         do {
-            try keyValueStore.set(true, forKey: key(kind, set))
+            try keyValueStore.set(true, forKey: key(flag, set))
         } catch {
-            Logger.newTabPageOmnibar.error("Failed to store prompt suggestions \(kind) flag in keyValueStore: \(error.localizedDescription)")
+            Logger.newTabPageOmnibar.error("Failed to store prompt suggestions \(flag.rawValue) flag in keyValueStore: \(error.localizedDescription)")
         }
     }
 
     private func isSeen(_ set: ChipSet) -> Bool {
-        seenInMemory.contains(set) || isPersisted("seen", set)
+        seenInMemory.contains(set) || isPersisted(.seen, set)
     }
 
     private func isLatched(_ set: ChipSet) -> Bool {
-        latchedInMemory.contains(set) || isPersisted("latched", set)
+        latchedInMemory.contains(set) || isPersisted(.latched, set)
     }
 
-    private func recordShown(set: ChipSet, latchesNow: Bool) {
+    /// Writes that failed are retried here, on every later event, so a store that recovers catches up.
+    private func flushPendingWrites() {
+        for set in seenInMemory where !isPersisted(.seen, set) { persist(.seen, set) }
+        for set in latchedInMemory where !isPersisted(.latched, set) { persist(.latched, set) }
+    }
+
+    private func recordShown(set: ChipSet) {
         guard featureFlagger.isFeatureOn(.aiChatPromptSuggestions) else { return }
         if !isSeen(set) {
             seenInMemory.insert(set)
-            persist("seen", set)
+            persist(.seen, set)
         }
-        // The NTP has no row-ended signal, and republishing would clear its chips: it latches silently.
-        if latchesNow { latchSeenSets(notify: false) }
+        // Never notifies: republishing would clear the NTP chips, and a native row is held a moment later.
+        latchSeenSets(notify: false)
     }
 
-    /// A native row for `set` is on screen until `reportRowEnded`, which is when the set may latch.
+    /// A native row for `set` stays eligible until `reportRowEnded`, even if the set has latched meanwhile.
     func holdRow(set: ChipSet) {
         heldRows[set, default: 0] += 1
     }
@@ -177,16 +186,18 @@ final class AIChatPromptSuggestionsProvider {
     func reportRowEnded(set: ChipSet) {
         guard let held = heldRows[set] else { return }
         heldRows[set] = held > 1 ? held - 1 : nil
-        latchSeenSets()
+        if heldRows[set] == nil && isLatched(set) { changedSubject.send(()) }
     }
 
+    /// A seen set latches the moment the count reaches the limit; a held row keeps showing until it ends.
     private func latchSeenSets(notify: Bool = true) {
+        flushPendingWrites()
         guard chatCount >= Self.chatLimit else { return }
         var changed = false
-        for set in Self.allSets where heldRows[set] == nil && isSeen(set) && !isLatched(set) {
+        for set in ChipSet.allCases where isSeen(set) && !isLatched(set) {
             latchedInMemory.insert(set)
-            persist("latched", set)
-            changed = true
+            persist(.latched, set)
+            changed = changed || heldRows[set] == nil
         }
         if changed && notify { changedSubject.send(()) }
     }
@@ -195,12 +206,12 @@ final class AIChatPromptSuggestionsProvider {
     func resetLatch() {
         seenInMemory = []
         latchedInMemory = []
-        for set in Self.allSets {
-            for kind in ["seen", "latched"] {
+        for set in ChipSet.allCases {
+            for flag in Flag.allCases {
                 do {
-                    try keyValueStore.removeObject(forKey: key(kind, set))
+                    try keyValueStore.removeObject(forKey: key(flag, set))
                 } catch {
-                    Logger.newTabPageOmnibar.error("Failed to reset prompt suggestions \(kind) flag in keyValueStore: \(error.localizedDescription)")
+                    Logger.newTabPageOmnibar.error("Failed to reset prompt suggestions \(flag.rawValue) flag in keyValueStore: \(error.localizedDescription)")
                 }
             }
         }

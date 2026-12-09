@@ -1812,10 +1812,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                                                      holding: heldPromptSuggestionSet)
     }
 
-    /// The host hid the panel without a cleanup: the next show is a new appearance of the row.
+    /// The host hid the panel without a cleanup: the next show is a new appearance of the row,
+    /// but the trigger is still in the draft, so the hold stays until the trigger ends.
     func promptSuggestionsPanelDidHide() {
         shownPromptSuggestionSet = nil
-        releasePromptSuggestionHold()
         promptSuggestionsRowView.setChips([])
     }
 
@@ -1923,7 +1923,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         promptSuggestionsRowView.setChips([])
         promptSuggestionsRowView.isHidden = true
         shownPromptSuggestionSet = nil
-        releasePromptSuggestionHold()
+        // The hold stays: cleanup leaves the draft's attachments intact, so the trigger can outlive it.
         // The reservation has to come off too, or the next open sizes the panel as if it were up.
         highUsageNoticeSource?.clear()
         isShowingLauncherPromo = false

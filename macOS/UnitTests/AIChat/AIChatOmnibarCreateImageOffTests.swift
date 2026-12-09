@@ -18,6 +18,7 @@
 
 import AIChat
 import AppKit
+import DuckAiDataStore
 import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
@@ -120,6 +121,39 @@ final class AIChatOmnibarCreateImageOffTests: XCTestCase {
         XCTAssertEqual(omnibarController.currentText, filledPrompt)
         let textView = try XCTUnwrap(window.firstResponder as? NSTextView, "Focus is back in the input")
         XCTAssertEqual(textView.selectedRange, NSRange(location: (filledPrompt as NSString).length, length: 0))
+    }
+
+    func testWhenThePanelIsHiddenAndShownWithCreateImageStillOnThenItsChipsStayAtFiveChats() throws {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatPromptSuggestions.rawValue: true])
+        let storage = ObservableChatStorage()
+        let provider = AIChatPromptSuggestionsProvider(keyValueStore: InMemoryThrowingKeyValueStore(),
+                                                       featureFlagger: featureFlagger,
+                                                       chatsObserver: storage)
+        storage.chats.send((0..<5).map { DuckAiChatRecord(chatId: "chat-\($0)", data: Data("{}".utf8)) })
+        drainMainQueue()
+        let promptContainer = AIChatOmnibarContainerViewController(themeManager: container.themeManager,
+                                                                   omnibarController: omnibarController,
+                                                                   duckAiNativeStorageHandler: nil,
+                                                                   burnerMode: .regular,
+                                                                   promptSuggestionsProvider: provider)
+        promptContainer.view.frame = NSRect(x: 0, y: 0, width: 600, height: 300)
+        window.contentView?.addSubview(promptContainer.view)
+        omnibarController.toggleImageGenerationMode()
+        drainMainQueue()
+
+        promptContainer.promptSuggestionsPanelDidHide()
+        promptContainer.refreshPromptSuggestions()
+        drainMainQueue()
+
+        XCTAssertNotNil(provider.suggestions(attachments: [], isCreateImageOn: true, text: "", holding: nil),
+                        "Hiding the panel doesn't end the trigger, so the set isn't latched")
+
+        omnibarController.toggleImageGenerationMode()
+        promptContainer.refreshPromptSuggestions()
+        drainMainQueue()
+
+        XCTAssertNil(provider.suggestions(attachments: [], isCreateImageOn: true, text: "", holding: nil),
+                     "Turning Create Image off ends it")
     }
 
     // MARK: - Helpers

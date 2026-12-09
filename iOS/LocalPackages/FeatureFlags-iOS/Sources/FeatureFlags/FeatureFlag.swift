@@ -141,9 +141,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220132297723303
     case dbpEmailOptOut
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866711635701
-    case crashReportOptInStatusResetting
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866706505415
     case syncSeamlessAccountSwitching
 
@@ -948,8 +945,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(DBPSubfeature.extractedProfileRefresh), supportsLocalOverriding: true)
         case .dbpEmailOptOut:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(DBPSubfeature.emailOptOut))
-        case .crashReportOptInStatusResetting:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.crashReportOptInStatusResetting), supportsLocalOverriding: false)
         case .syncSeamlessAccountSwitching:
             Config(source: .remoteReleasable(SyncSubfeature.seamlessAccountSwitching), supportsLocalOverriding: false)
         case .maliciousSiteProtection:

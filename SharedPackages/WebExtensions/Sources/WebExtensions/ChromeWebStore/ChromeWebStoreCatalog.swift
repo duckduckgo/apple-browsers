@@ -19,7 +19,7 @@
 import Foundation
 import PrivacyConfig
 
-public enum ChromeWebStoreID: String {
+public enum ChromeWebStoreID: String, CaseIterable {
     case bitwarden = "nngceckbapebfimnlniiiahkandclblb"
     case onePassword = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
     case iCloudPasswords = "pejdijmoenmkgeppbflobdenhhabjlaj"

@@ -77,3 +77,6 @@ Keep implementation details out; name user paths, stable handles, required state
     Duck.ai mode (example `t6_duckai_tab`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
+  - [Prompt suggestion chips](./duck-ai-prompt-suggestions.md): the chips under Duck.ai's input for an attached
+    image or file or Create Image, in the address bar, Prompt Bar and New Tab Page (example
+    `t8_duckai_prompt_suggestions`).

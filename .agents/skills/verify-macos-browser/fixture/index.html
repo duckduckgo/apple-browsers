@@ -36,6 +36,11 @@
   <a id="download-link" href="/download.txt" download aria-label="download link">download a file</a>
 </div>
 
+<div class="row">
+  <!-- Saves image.png as verify-<token>.png in ~/Downloads: an image a proof can attach through the file picker. -->
+  <a id="download-image-link" href="/image.png" download aria-label="download image link">download an image</a>
+</div>
+
 <ol id="list" aria-label="long list"></ol>
 <p id="bottom" aria-label="bottom marker">bottom of page</p>
 
@@ -44,6 +49,7 @@
   document.getElementById("token").textContent = token;
   document.title = "fixture " + token;   // the tab title carries the token too, for an AX read
   document.getElementById("download-link").download = "verify-" + token + ".txt";
+  document.getElementById("download-image-link").download = "verify-" + token + ".png";
 
   // What localStorage held before this load, then this load's token: a data-clearing proof reads "empty" after.
   let prior = null;

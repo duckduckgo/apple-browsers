@@ -3629,9 +3629,8 @@ public struct UserText {
     public static let translationErrorRetry = NSLocalizedString("translation.error.retry", value: "Retry", comment: "Button in the toast after a language pack download failed that tries the download again")
     public static let translationErrorTranslationFailed = NSLocalizedString("translation.error.translation-failed", value: "Page couldn’t be translated", comment: "Toast when translating a web page failed before any of it was translated")
 
-    public static let translationMenuTranslatePage = NSLocalizedString("translation.menu.translate-page", value: "Translate Page", comment: "Browsing menu item that translates the current web page. The language it translates to is shown next to it")
     public static func translationMenuTranslate(language: String) -> String {
-        let message = NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change")
+        let message = NSLocalizedString("translation.menu.translate-page.language", value: "Translate Page (%@)", comment: "Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change")
         return message.format(arguments: language)
     }
 

@@ -28,14 +28,6 @@ final class TranslateMenuRowTests: XCTestCase {
 
     func testIdleOffersToTranslateIntoTheTargetLanguage() {
         XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .idle, locale: locale),
-                       TranslateMenuRow.Content(name: "Translate Page",
-                                                detail: "English",
-                                                accessibilityLabel: "Translate Page (English)",
-                                                isEnabled: true))
-    }
-
-    func testThePopupMenuKeepsTheLanguageInTheName() {
-        XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .idle, locale: locale, languageInDetail: false),
                        TranslateMenuRow.Content(name: "Translate Page (English)", isEnabled: true))
     }
 
@@ -43,7 +35,7 @@ final class TranslateMenuRowTests: XCTestCase {
         let spanish = TranslateMenuRow.content(for: TranslationOffer(source: "en", target: "es", pairID: "en-es", downloadBytes: 1),
                                                state: .idle,
                                                locale: Locale(identifier: "es"))
-        XCTAssertEqual(spanish.detail, "Español")
+        XCTAssertTrue(spanish.name.hasSuffix("(Español)"), spanish.name)
     }
 
     func testTranslatingIsDisabled() {

@@ -25,27 +25,13 @@ enum TranslateMenuRow {
 
     struct Content: Equatable {
         let name: String
-        /// Shown on the row's trailing edge, like Zoom's percentage.
-        var detail: String?
-        var accessibilityLabel: String?
         let isEnabled: Bool
     }
 
-    /// - Parameter languageInDetail: false for the popup menu, which has no trailing text, so the language goes in the name.
-    static func content(for offer: TranslationOffer,
-                        state: PageTranslationSession.State,
-                        locale: Locale,
-                        languageInDetail: Bool = true) -> Content {
+    static func content(for offer: TranslationOffer, state: PageTranslationSession.State, locale: Locale) -> Content {
         switch state {
         case .idle:
-            let language = locale.translationLanguageName(offer.target)
-            let nameWithLanguage = UserText.translationMenuTranslate(language: language)
-            guard languageInDetail else {
-                return Content(name: nameWithLanguage, isEnabled: true)
-            }
-            return Content(name: UserText.translationMenuTranslatePage,
-                           detail: language,
-                           accessibilityLabel: nameWithLanguage,
+            return Content(name: UserText.translationMenuTranslate(language: locale.translationLanguageName(offer.target)),
                            isEnabled: true)
         case .translating:
             return Content(name: UserText.translationMenuTranslating, isEnabled: false)

@@ -21,8 +21,9 @@ import DataBrokerProtection_macOS
 import DataBrokerProtectionCore
 import FeatureFlags_macOS
 import NetworkProtectionUI
-import Persistence
+@_spi(Testing) import Persistence
 import PrivacyConfig
+import PrivacyConfigTestsUtils
 import SharedTestUtilities
 @_spi(Testing) import Subscription
 import VPN
@@ -54,6 +55,8 @@ final class MoreOptionsMenuTests: XCTestCase {
     private var mockFreemiumDBPUserStateManager: MockFreemiumDBPUserStateManager!
     private var mockFeatureFlagger: MockFeatureFlagger!
     private var mockWinBackOfferVisibilityManager: MockWinBackOfferVisibilityManager!
+    private var promoKeyValueStore: InMemoryThrowingKeyValueStore!
+    private var webExtensionManager: WebExtensionManaging?
 
     var moreOptionsMenu: MoreOptionsMenu!
 
@@ -80,6 +83,7 @@ final class MoreOptionsMenuTests: XCTestCase {
         mockPixelHandler = MockDataBrokerProtectionFreemiumPixelHandler()
         mockFreemiumDBPUserStateManager = MockFreemiumDBPUserStateManager()
         mockWinBackOfferVisibilityManager = MockWinBackOfferVisibilityManager()
+        promoKeyValueStore = InMemoryThrowingKeyValueStore()
     }
 
     @MainActor
@@ -103,6 +107,8 @@ final class MoreOptionsMenuTests: XCTestCase {
         mockPixelHandler = nil
         networkProtectionVisibilityMock = nil
         mockWinBackOfferVisibilityManager = nil
+        promoKeyValueStore = nil
+        webExtensionManager = nil
     }
 
     @MainActor
@@ -150,6 +156,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                           freeTrialBadgePersistor: freeTrialBadgePersistor,
                                           winBackOfferVisibilityManager: mockWinBackOfferVisibilityManager,
                                           webExtensionAvailability: MockWebExtensionAvailability(isExtensionManagementAvailable: isExtensionManagementAvailable),
+                                          passwordManagerPromoOfferDecider: makePasswordManagerPromoOfferDecider(isExtensionManagementAvailable: isExtensionManagementAvailable),
                                           addToDockMenuAction: AddToDockMenuAction(dockCustomization: dockCustomizer,
                                                                                    featureFlagger: mockFeatureFlagger,
                                                                                    videoPresenter: videoPresenter,
@@ -507,6 +514,58 @@ final class MoreOptionsMenuTests: XCTestCase {
         moreOptionsMenu.performActionForItem(at: moreOptionsMenu.indexOfItem(withTitle: UserText.extensionsSettingsTitle))
 
         XCTAssertTrue(capturingActionDelegate.optionsButtonMenuRequestedExtensionsPreferencesCalled)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenInstallIsOfferedThenPromoFollowsExtensionsItem() throws {
+        try arrangeOnePasswordInChrome()
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        let extensionsIndex = moreOptionsMenu.indexOfItem(withTitle: UserText.extensionsSettingsTitle)
+        XCTAssertEqual(promoIndex, extensionsIndex + 1)
+        XCTAssertTrue(moreOptionsMenu.items[extensionsIndex + 2].isSeparatorItem)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenDiscoveryIsOfferedThenPromoIsHidden() throws {
+        try arrangeOnePasswordInCatalog()
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        XCTAssertNil(promoIndex)
+    }
+
+    @MainActor
+    func testWhenNothingIsOfferedThenPromoIsHidden() {
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        XCTAssertNil(promoIndex)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenPromoIsClickedThenTheActionDelegateGetsTheListing() throws {
+        let listing = try arrangeOnePasswordInChrome()
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        moreOptionsMenu.installPasswordManagerExtension(listing)
+
+        XCTAssertEqual(capturingActionDelegate.optionsButtonMenuRequestedPasswordManagerExtensionInstallListing, listing)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenPromoIsDismissedThenItIsRemovedAndTheInstallIsDeclined() throws {
+        try arrangeOnePasswordInChrome()
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        moreOptionsMenu.declinePasswordManagerExtensionInstall()
+
+        XCTAssertNil(promoIndex)
+        let items = moreOptionsMenu.items
+        XCTAssertFalse(zip(items, items.dropFirst()).contains { $0.isSeparatorItem && $1.isSeparatorItem }, "Removing the promo leaves no double separator")
+        XCTAssertEqual(makePasswordManagerPromoOfferDecider(isExtensionManagementAvailable: true).decideOffer(for: .passwords), .discover)
     }
 
     // MARK: Preferences
@@ -1056,6 +1115,55 @@ final class MoreOptionsMenuTests: XCTestCase {
         XCTAssertNotNil(subscriptionItem, "Subscription item should be present")
         XCTAssertNil(subscriptionItem?.view, "Win-back offer badge should be hidden when not available")
     }
+
+    // MARK: - Password Manager Promo Helpers
+
+    private var promoIndex: Int? {
+        moreOptionsMenu.items.firstIndex { $0.accessibilityIdentifier() == "MoreOptionsMenu.passwordManagerInstallPromo" }
+    }
+
+    @MainActor
+    private func makePasswordManagerPromoOfferDecider(isExtensionManagementAvailable: Bool) -> PasswordManagerPromoOfferDecider {
+        PasswordManagerPromoOfferDecider(availability: MockWebExtensionAvailability(isExtensionManagementAvailable: isExtensionManagementAvailable),
+                                         featureFlagger: mockFeatureFlagger,
+                                         webExtensionManager: { [weak self] in self?.webExtensionManager },
+                                         detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: promoKeyValueStore, featureFlagger: mockFeatureFlagger),
+                                         keyValueStore: promoKeyValueStore)
+    }
+
+    /// 1Password is in the catalog, with the promos on.
+    @available(macOS 15.4, *)
+    @MainActor
+    @discardableResult
+    private func arrangeOnePasswordInCatalog() throws -> ChromeWebStoreListing {
+        mockFeatureFlagger.enableFeatures([.passwordManagerExtensionPromos])
+        let listing = try onePasswordListing()
+        let manager = MockWebExtensionManager()
+        manager.chromeWebStore = MockChromeWebStore(entries: [(ChromeWebStoreID.onePassword.rawValue, listing)])
+        webExtensionManager = manager
+        return listing
+    }
+
+    /// 1Password is in the catalog and was detected in Chrome.
+    @available(macOS 15.4, *)
+    @MainActor
+    @discardableResult
+    private func arrangeOnePasswordInChrome() throws -> ChromeWebStoreListing {
+        let listing = try arrangeOnePasswordInCatalog()
+        DetectedPasswordManagerExtensionsStore(keyValueStore: promoKeyValueStore, featureFlagger: mockFeatureFlagger).record([.onePassword])
+        return listing
+    }
+
+    @MainActor
+    private func onePasswordListing() throws -> ChromeWebStoreListing {
+        let settings = ["id": "id", "name": "1Password", "cwsUri": "https://chromewebstore.google.com/detail/1password"]
+        let configuration = MockPrivacyConfiguration()
+        configuration.subfeatureSettings = String(data: try JSONEncoder().encode(settings), encoding: .utf8)
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: configuration),
+                                            isExtensionsEnabled: { true })
+        return try XCTUnwrap(catalog.listing(of: .onePassword))
+    }
+
 }
 
 // MARK: - Test Doubles

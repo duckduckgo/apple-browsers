@@ -18,6 +18,7 @@
 
 import AppKit
 import Foundation
+import WebExtensions
 
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -26,6 +27,7 @@ class CapturingOptionsButtonMenuDelegate: OptionsButtonMenuDelegate {
     var optionsButtonMenuRequestedAppearancePreferencesCalled = false
     var optionsButtonMenuRequestedAccessibilityPreferencesCalled = false
     var optionsButtonMenuRequestedExtensionsPreferencesCalled = false
+    var optionsButtonMenuRequestedPasswordManagerExtensionInstallListing: ChromeWebStoreListing?
     var optionsButtonMenuRequestedBookmarkAllOpenTabsCalled = false
     var optionsButtonMenuRequestedPaidAIChatCalled = false
     var optionsButtonMenuRequestedWinBackOfferPurchasePageCalled = false
@@ -120,5 +122,9 @@ class CapturingOptionsButtonMenuDelegate: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu) {
         optionsButtonMenuRequestedExtensionsPreferencesCalled = true
+    }
+
+    func optionsButtonMenuRequestedPasswordManagerExtensionInstall(_ menu: NSMenu, listing: ChromeWebStoreListing) {
+        optionsButtonMenuRequestedPasswordManagerExtensionInstallListing = listing
     }
 }

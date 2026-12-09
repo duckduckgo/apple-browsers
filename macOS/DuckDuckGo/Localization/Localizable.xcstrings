@@ -61,6 +61,30 @@
         }
       }
     },
+    "webExtensions.menu-promo.install.subtitle" : {
+      "comment" : "Subtitle of the app menu item that offers to add the password manager the user has in Chrome",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You used it in Chrome"
+          }
+        }
+      }
+    },
+    "webExtensions.menu-promo.install.title" : {
+      "comment" : "Title of the app menu item that offers to add the password manager the user has in Chrome. %@ is the password manager's name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add %@ Extension"
+          }
+        }
+      }
+    },
     "⚠️ Notes are deprecated." : {
       "localizations" : {
         "de" : {

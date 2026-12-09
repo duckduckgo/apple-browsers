@@ -56,6 +56,7 @@ protocol OptionsButtonMenuDelegate: AnyObject {
     func optionsButtonMenuRequestedAppearancePreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedAccessibilityPreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu)
+    func optionsButtonMenuRequestedPasswordManagerExtensionInstall(_ menu: NSMenu, listing: ChromeWebStoreListing)
     func optionsButtonMenuRequestedDataBrokerProtection(_ menu: NSMenu)
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu)
     func optionsButtonMenuRequestedWinBackOfferPurchasePage(_ menu: NSMenu)
@@ -83,6 +84,9 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     private let fireproofDomains: FireproofDomains
     private let passwordManagerCoordinator: PasswordManagerCoordinating
     private let webExtensionAvailability: WebExtensionAvailabilityProviding
+    private let passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDecider
+    private let themeManager: ThemeManager
+    private var passwordManagerPromoItems: [NSMenuItem] = []
     private let internalUserDecider: InternalUserDecider
     @MainActor
     private lazy var sharingMenu: NSMenu = SharingMenu(title: UserText.shareMenuItem, location: .moreOptionsMenu, delegate: self)
@@ -150,6 +154,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
          freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
          winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager,
          webExtensionAvailability: WebExtensionAvailabilityProviding = NSApp.delegateTyped.webExtensionAvailability,
+         passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDecider,
          addToDockMenuAction: AddToDockMenuAction) {
 
         self.addToDockMenuAction = addToDockMenuAction
@@ -182,6 +187,8 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         self.syncDeviceButtonModel = syncDeviceButtonModel
         self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
         self.webExtensionAvailability = webExtensionAvailability
+        self.passwordManagerPromoOfferDecider = passwordManagerPromoOfferDecider
+        self.themeManager = themeManager
 
         super.init(title: "")
 
@@ -431,6 +438,20 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
     @objc func openExtensionsPreferences(_ sender: NSMenuItem) {
         actionDelegate?.optionsButtonMenuRequestedExtensionsPreferences(self)
+    }
+
+    @MainActor
+    func installPasswordManagerExtension(_ listing: ChromeWebStoreListing) {
+        cancelTracking()
+        actionDelegate?.optionsButtonMenuRequestedPasswordManagerExtensionInstall(self, listing: listing)
+    }
+
+    @MainActor
+    /// Removes the promo from the open menu, which stays open.
+    func declinePasswordManagerExtensionInstall() {
+        passwordManagerPromoOfferDecider.declineInstall()
+        passwordManagerPromoItems.forEach(removeItem)
+        passwordManagerPromoItems = []
     }
 
     @objc func openSubscriptionPurchasePage(_ sender: NSMenuItem) {
@@ -686,6 +707,10 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
                 .targetting(self)
                 .withImage(moreOptionsMenuIconsProvider.passwordManagerExtensionsIcon, visibleOnMacOS27: true)
                 .withAccessibilityIdentifier("MoreOptionsMenu.extensions")
+
+            if case .install(let listing) = passwordManagerPromoOfferDecider.decideOffer(for: .elsewhere) {
+                addPasswordManagerInstallPromo(for: listing)
+            }
         }
 
         if syncDeviceButtonModel.shouldShowSyncButton {
@@ -695,6 +720,23 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         }
 
         addItem(NSMenuItem.separator())
+    }
+
+    @MainActor
+    private func addPasswordManagerInstallPromo(for listing: ChromeWebStoreListing) {
+        let promoView = PasswordManagerPromoMenuItemView(listing: listing,
+                                                         onClick: { [weak self] in self?.installPasswordManagerExtension(listing) },
+                                                         onDismiss: { [weak self] in self?.declinePasswordManagerExtensionInstall() })
+        let promoItem = NSMenuItem()
+            .withAccessibilityIdentifier("MoreOptionsMenu.passwordManagerInstallPromo")
+        promoItem.view = promoView.embeddedInMenuItemView(themeManager: themeManager)
+        passwordManagerPromoItems = [promoItem]
+
+        // The group's closing separator already follows when Sync is hidden.
+        if syncDeviceButtonModel.shouldShowSyncButton {
+            passwordManagerPromoItems.append(.separator())
+        }
+        passwordManagerPromoItems.forEach(addItem)
     }
 
     @MainActor

@@ -30,8 +30,8 @@ import XCTest
 final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
 
     private var flags: MockFeatureFlagger!
-    private var store: StubChromeWebStore!
-    private var manager: StubWebExtensionManager?
+    private var store: MockChromeWebStore!
+    private var manager: MockWebExtensionManager?
     private var keyValueStore: InMemoryThrowingKeyValueStore!
 
     private var bitwarden: ChromeWebStoreListing!
@@ -45,8 +45,8 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
         bitwarden = try listing(.bitwarden, name: "Bitwarden")
         onePassword = try listing(.onePassword, name: "1Password")
         darkReader = try listing(.darkReader, name: "Dark Reader")
-        store = StubChromeWebStore(entries: [(ChromeWebStoreID.bitwarden.rawValue, bitwarden), (ChromeWebStoreID.onePassword.rawValue, onePassword)])
-        let manager = StubWebExtensionManager()
+        store = MockChromeWebStore(entries: [(ChromeWebStoreID.bitwarden.rawValue, bitwarden), (ChromeWebStoreID.onePassword.rawValue, onePassword)])
+        let manager = MockWebExtensionManager()
         manager.chromeWebStore = store
         self.manager = manager
         keyValueStore = InMemoryThrowingKeyValueStore()
@@ -179,71 +179,4 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
                                             isExtensionsEnabled: { true })
         return try XCTUnwrap(catalog.listing(of: entry))
     }
-}
-
-@available(macOS 15.4, *)
-private final class StubChromeWebStore: ChromeWebStoreManaging {
-    var entries: [(identifier: String, listing: ChromeWebStoreListing)]
-    var installedIdentifiers: Set<String> = []
-
-    init(entries: [(identifier: String, listing: ChromeWebStoreListing)]) {
-        self.entries = entries
-    }
-
-    var catalogExtensionIDs: [String] { entries.map(\.identifier) }
-    func status(for identifier: String) -> ChromeWebStoreStatus { installedIdentifiers.contains(identifier) ? .installed : .installable }
-    func install(identifier: String, downloadURL: URL) async -> Bool { false }
-    func remove(identifier: String) async -> Bool { false }
-    func checkForUpdatesNow() async {}
-    func catalogEntry(of identifier: String) -> ExtensionsCatalogSubfeature? { entries.first { $0.identifier == identifier }?.listing.entry }
-    func listing(of subfeature: ExtensionsCatalogSubfeature) -> ChromeWebStoreListing? { entries.first { $0.listing.entry == subfeature }?.listing }
-}
-
-@available(macOS 15.4, *)
-private final class StubWebExtensionManager: WebExtensionManaging {
-    var chromeWebStore: ChromeWebStoreManaging?
-    var loadedExtensions: Set<WKWebExtensionContext> = []
-    let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring = NoOpCPMMessagingHealthMonitor()
-    let badgeColors = WebExtensionBadgeColorStore()
-    let eventsListener: WebExtensionEventsListening = WebExtensionEventsListener()
-    let extensionsDirectory = FileManager.default.temporaryDirectory
-    let webExtensionIdentifiers: [String] = []
-    let extensionUpdates = AsyncStream<Void>.makeStream().stream
-    let lifecycleEvents = AsyncStream<WebExtensionLifecycleEvent>.makeStream().stream
-
-    func attachExtensions(to configuration: WKWebViewConfiguration) {}
-    func loadInstalledExtensions() async {}
-    func reloadInstalledExtensions() async {}
-    func installExtension(from sourceURL: URL) async throws {}
-    func installExtension(from sourceURL: URL, storeIdentity: WebExtensionStoreIdentity?, replacing oldIdentifier: String?) async throws {}
-    func uninstallExtension(identifier: String) throws {}
-    func uninstallAllExtensions() -> [Result<Void, Error>] { [] }
-    func syncEmbeddedExtensions(enabledTypes: Set<DuckDuckGoWebExtensionType>) async {}
-    func uninstallEmbeddedExtension(type: DuckDuckGoWebExtensionType) {}
-    func installedEmbeddedExtension(for type: DuckDuckGoWebExtensionType) -> InstalledWebExtension? { nil }
-    func installedExtensionPath(for type: DuckDuckGoWebExtensionType) -> URL? { nil }
-    func unloadAllExtensions() {}
-    func reloadExtension(identifier: String) async throws {}
-    func disableExtension(identifier: String) async throws {}
-    func enableExtension(identifier: String) async throws {}
-    func installedExtension(identifier: String) -> InstalledWebExtension? { nil }
-    var updateDisabledExtensions: [String: WKWebExtension] { [:] }
-    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { [:] }
-    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? { nil }
-    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
-    func isRemotelyDisabled(identifier: String) -> Bool { false }
-    func extensionName(for identifier: String) -> String? { nil }
-    func extensionVersion(for identifier: String) -> String? { nil }
-    func extensionPermissions(for identifier: String) -> [String] { [] }
-    func extensionMatchPatterns(for identifier: String) -> [String] { [] }
-    func hasAccessToPrivateData(for identifier: String) -> Bool? { nil }
-    @MainActor func hasHitNativeMessagingLimitation(identifier: String) -> Bool { false }
-    @MainActor func isNativeMessagingAlertSuppressed(identifier: String) -> Bool { false }
-    @MainActor func suppressNativeMessagingAlert(identifier: String) {}
-    @MainActor func pixelExtension(identifier: String) -> WebExtensionPixelExtension { .other }
-    func setHasAccessToPrivateData(_ allowed: Bool, for identifier: String) throws {}
-    func extensionContext(for url: URL) -> WKWebExtensionContext? { nil }
-    func context(for identifier: String) -> WKWebExtensionContext? { nil }
-    func clearCachedScriptlets() {}
-    func scriptletDebugInfo() -> [ScriptletDebugInfo] { [] }
 }

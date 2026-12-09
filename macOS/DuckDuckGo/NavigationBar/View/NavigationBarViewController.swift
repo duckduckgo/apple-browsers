@@ -1736,6 +1736,11 @@ final class NavigationBarViewController: NSViewController {
         let internalUserDecider = NSApp.delegateTyped.internalUserDecider
         let freemiumDBPFeature = Application.appDelegate.freemiumDBPFeature
         let dockCustomization = Application.appDelegate.dockCustomization
+        let appDelegate = NSApp.delegateTyped
+        let passwordManagerPromoOfferDecider = PasswordManagerPromoOfferDecider.makeDefault(availability: appDelegate.webExtensionAvailability,
+                                                                                           featureFlagger: featureFlagger,
+                                                                                           webExtensionManager: { appDelegate.webExtensionManager },
+                                                                                           keyValueStore: appDelegate.keyValueStore)
         let menu = MoreOptionsMenu(tabCollectionViewModel: tabCollectionViewModel,
                                    bookmarkManager: bookmarkManager,
                                    historyCoordinator: historyCoordinator,
@@ -1748,6 +1753,7 @@ final class NavigationBarViewController: NSViewController {
                                    freemiumDBPFeature: freemiumDBPFeature,
                                    dockCustomizer: dockCustomization,
                                    defaultBrowserPreferences: defaultBrowserPreferences,
+                                   passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
                                    addToDockMenuAction: AddToDockMenuAction(dockCustomization: dockCustomization,
                                                                             featureFlagger: featureFlagger,
                                                                             videoPresenter: Application.appDelegate.addToDockVideoPresenter))
@@ -2609,6 +2615,10 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu) {
         Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
+    }
+
+    func optionsButtonMenuRequestedPasswordManagerExtensionInstall(_ menu: NSMenu, listing: ChromeWebStoreListing) {
+        Application.appDelegate.windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu) {

@@ -33,6 +33,12 @@ struct BrowserKeyboardLayout {
         animationCurve = UIView.AnimationOptions(rawValue: curve ?? UIView.AnimationOptions.curveEaseInOut.rawValue)
     }
 
+    /// iPhone Duo can post a zero-height show after the posture changes, with no hide to follow it.
+    static func isShown(notification: Notification) -> Bool {
+        guard let frame = BrowserKeyboardLayout(notification: notification)?.frame else { return true }
+        return frame.height > 0
+    }
+
     static func webInputFrame(notificationFrame: CGRect, layoutGuideFrame: CGRect, viewBounds: CGRect, safeAreaFrame: CGRect) -> CGRect {
         [notificationFrame, layoutGuideFrame]
             .filter {

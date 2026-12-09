@@ -2611,6 +2611,16 @@ private final class FakeSnapshottingWebView: WebViewSnapshotting {
 
 final class BrowserKeyboardLayoutTests: XCTestCase {
 
+    func testZeroHeightKeyboardShowIsNotShown() {
+        func notification(endFrame: CGRect?) -> Notification {
+            Notification(name: UIResponder.keyboardDidShowNotification, object: nil,
+                         userInfo: endFrame.map { [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: $0)] })
+        }
+        XCTAssertFalse(BrowserKeyboardLayout.isShown(notification: notification(endFrame: CGRect(x: 273, y: 466, width: 662, height: 0))))
+        XCTAssertTrue(BrowserKeyboardLayout.isShown(notification: notification(endFrame: CGRect(x: 0, y: 540, width: 402, height: 334))))
+        XCTAssertTrue(BrowserKeyboardLayout.isShown(notification: notification(endFrame: nil)))
+    }
+
     func testHardwareKeyboardAccessoryUsesLayoutGuideWhenNotificationReportsNoKeyboard() {
         let frame = BrowserKeyboardLayout.webInputFrame(notificationFrame: CGRect(x: 0, y: 874, width: 402, height: 0),
                                                         layoutGuideFrame: CGRect(x: 0, y: 806, width: 402, height: 68),

@@ -1740,11 +1740,13 @@ class MainViewController: UIViewController {
     private static let onScreenKeyboardMinimumHeight: CGFloat = 150
 
     @objc
-    private func keyboardDidShow() {
-        keyboardShowing = true
+    private func keyboardDidShow(_ notification: Notification) {
+        keyboardShowing = BrowserKeyboardLayout.isShown(notification: notification)
         isKeyboardHiding = false
-        productSurfaceTelemetry.keyboardActive()
-        dismissContextualSheetIfKeyboardIsForBackgroundContent()
+        if keyboardShowing {
+            productSurfaceTelemetry.keyboardActive()
+            dismissContextualSheetIfKeyboardIsForBackgroundContent()
+        }
         // Keyboard up. Fix minimal chrome bar spot.
         refreshMinimalChromeBottomAnchor()
         updateWebInputChromeVisibility()
@@ -1863,7 +1865,13 @@ class MainViewController: UIViewController {
     /// Bottom bar hidden behind web keyboard.
     var isBottomAddressBarHiddenForWebKeyboard: Bool {
         if viewCoordinator.isWebInputEditing && appSettings.currentAddressBarPosition.isBottom { return true }
-        return isStandardBottomOmnibar && (keyboardShowing || isKeyboardOverlappingContent) && !isKeyboardOwnedByOmnibar
+        return isStandardBottomOmnibar && hasVisibleKeyboard && !isKeyboardOwnedByOmnibar
+    }
+
+    /// iPhone Duo can leave `keyboardShowing` set after a rotation or unfold with no hide to follow,
+    /// so a keyboard whose latest frame has no height doesn't count.
+    private var hasVisibleKeyboard: Bool {
+        (keyboardShowing && latestKeyboardFrame.height > 0) || isKeyboardOverlappingContent
     }
 
     /// Minimal chrome bar: stick to bottom behind keyboard. Lift above keyboard only when omnibar has
@@ -2297,7 +2305,6 @@ class MainViewController: UIViewController {
     }
 
     private func updateWebInputChromeVisibility() {
-        let hasVisibleKeyboard = keyboardShowing || isKeyboardOverlappingContent
         let isEditing: Bool
         if isFloatingUIEnabled, !isAnyAITabUTIState,
            hasVisibleKeyboard || !floatingWebInputKeyboardFrame.isEmpty, !isKeyboardOwnedByOmnibar,

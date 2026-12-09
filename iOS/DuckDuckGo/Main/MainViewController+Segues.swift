@@ -300,6 +300,15 @@ extension MainViewController {
 
         tabSwitcherController = controller
 
+        if let selection = pendingTabSwitcherMultiSelection {
+            pendingTabSwitcherMultiSelection = nil
+            if selection.mode == controller.selectedBrowsingMode,
+               AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable {
+                controller.loadViewIfNeeded()
+                controller.restoreMultiSelection(tabIDs: selection.tabIDs)
+            }
+        }
+
         // Released as the tab manager starts covering the page, so the keyboard leaves with it and stays down on Done.
         duckAIInputFocus.release()
         present(controller, animated: true)

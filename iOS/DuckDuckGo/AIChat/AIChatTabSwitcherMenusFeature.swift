@@ -37,6 +37,12 @@ struct AIChatTabSwitcherMenusFeature: AIChatTabSwitcherMenusFeatureProviding {
         featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
     }
 
+    func eligibleMultiSelection(in tabs: [Tab], isPhone: Bool) -> [Tab] {
+        guard isPhone else { return [] }
+        let eligible = eligibleTabs(in: tabs)
+        return eligible.count <= AIChatSettings.AttachMoreTabsSettings.defaultLimit ? eligible : []
+    }
+
     func eligibleTabs(in tabs: [Tab]) -> [Tab] {
         guard isAvailable else { return [] }
         return tabs.filter { tab in

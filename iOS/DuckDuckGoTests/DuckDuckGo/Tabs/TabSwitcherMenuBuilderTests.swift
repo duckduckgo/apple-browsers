@@ -18,6 +18,7 @@
 //
 
 import XCTest
+import FeatureFlags_iOS
 @testable import DuckDuckGo
 
 // MARK: - DefaultTabSwitcherMenuBuilder Tests
@@ -128,6 +129,39 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
             UserText.shareLinks(withCount: 2),
             UserText.tabSwitcherCloseOtherTabs(withCount: 2),
         ])
+    }
+
+    @available(iOS 16, *)
+    func testMultiSelectMenuReadsFlagEachTimeAndPreservesExistingActions() throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
+        let state = TabSwitcherMultiSelectMenuState(
+            selectedCount: 2, totalCount: 3, selectedContainsWebPages: true, allContainsWebPages: true,
+            shouldShowSelectionToggleActions: false, shouldShowCloseSelectedAction: false
+        )
+        var askCount = 0
+        var actions = noopMultiSelectActions!
+        actions.makeAskDuckAIAction = { feature.isAvailable ? { askCount += 1 } : nil }
+
+        let existingTitles = [
+            UserText.bookmarkSelectedTabs(withCount: 2),
+            UserText.shareLinks(withCount: 2),
+            UserText.tabSwitcherCloseOtherTabs(withCount: 2),
+        ]
+        let offActions = flatActions(builder.multiSelectionMenuItems(state: state, actions: actions))
+        XCTAssertEqual(offActions.map(\.title), existingTitles)
+
+        flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        let onActions = flatActions(builder.multiSelectionMenuItems(state: state, actions: actions))
+        XCTAssertEqual(onActions.map(\.title), [UserText.actionAskAIChat] + existingTitles)
+        XCTAssertEqual(askCount, 0)
+        let askAction = try XCTUnwrap(onActions.first(withTitle: UserText.actionAskAIChat))
+        askAction.performWithSender(nil, target: nil)
+        XCTAssertEqual(askCount, 1)
+
+        flags.enabledFeatureFlags = []
+        let disabledAgain = flatActions(builder.multiSelectionMenuItems(state: state, actions: actions))
+        XCTAssertEqual(disabledAgain.map(\.title), existingTitles)
     }
 
     func testMultiSelectMenu_whenFloatingAndAllBrowsingTabsSelected_hidesCloseOtherTabs() {

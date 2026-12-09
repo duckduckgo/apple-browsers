@@ -75,6 +75,7 @@ struct TabSwitcherMultiSelectMenuActions {
     var onCloseOther: () -> Void
     var onCloseSelected: () -> Void
     var onBookmarkAll: () -> Void
+    var makeAskDuckAIAction: () -> (() -> Void)? = { nil }
 }
 
 struct TabSwitcherLongPressMenuActions {
@@ -106,10 +107,9 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func multiSelectionMenu(state: TabSwitcherMultiSelectMenuState,
                             actions: TabSwitcherMultiSelectMenuActions) -> UIMenu {
-        let items = multiSelectionMenuItems(state: state, actions: actions)
-        let deferredElement = UIDeferredMenuElement.uncached { completion in
+        let deferredElement = UIDeferredMenuElement.uncached { [self] completion in
             PixelKit.fire(Pixel.Event.tabSwitcherSelectModeMenuClicked)
-            completion(items)
+            completion(multiSelectionMenuItems(state: state, actions: actions))
         }
         return UIMenu(title: "", children: [deferredElement])
     }
@@ -132,7 +132,7 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func multiSelectionMenuItems(state: TabSwitcherMultiSelectMenuState,
                                  actions: TabSwitcherMultiSelectMenuActions) -> [UIMenuElement] {
-        return [
+        var items: [UIMenuElement] = [
             UIMenu(title: "", options: .displayInline, children: [
                 state.canShowDeselectAll ? action(UserText.deselectAllTabs,
                                                   DesignSystemImages.Glyphs.Size16.checkCircle,
@@ -172,6 +172,12 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
                                               accessibilityIdentifier: "TabSwitcher.Menu.BookmarkAll") : nil,
             ].compactMap { $0 }),
         ]
+        if let onAskDuckAI = actions.makeAskDuckAIAction() {
+            let item = action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, onAskDuckAI,
+                              accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
+            items.insert(UIMenu(title: "", options: .displayInline, children: [item]), at: 0)
+        }
+        return items
     }
 
     func editMenuItems(actions: TabSwitcherEditMenuActions) -> [UIMenuElement] {

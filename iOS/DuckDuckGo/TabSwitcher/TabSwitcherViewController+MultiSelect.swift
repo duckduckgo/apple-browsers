@@ -21,6 +21,7 @@ import UIKit
 import BrowserServicesKit
 import Core
 import Bookmarks
+import Common
 import DesignResourcesKit
 import PixelKit
 
@@ -344,7 +345,8 @@ extension TabSwitcherViewController {
             onBookmarkSelected: { [weak self] in self?.selectModeBookmarkSelected() },
             onCloseOther: { [weak self] in self?.selectModeCloseOtherTabs() },
             onCloseSelected: { [weak self] in self?.selectModeCloseSelectedTabs() },
-            onBookmarkAll: { [weak self] in self?.selectModeBookmarkAll() }
+            onBookmarkAll: { [weak self] in self?.selectModeBookmarkAll() },
+            makeAskDuckAIAction: { [weak self] in self?.makeMultiSelectionAskDuckAIAction() }
         ))
     }
 
@@ -442,6 +444,36 @@ extension TabSwitcherViewController {
 
 // MARK: Select mode menu actions
 extension TabSwitcherViewController {
+
+    private func multiSelectionAIChatTabs() -> [Tab] {
+        let feature = aiChatMenusFeature
+        guard isEditing, feature.isAvailable, aiChatSettings.isAIChatEnabled else { return [] }
+        let orderedTabs = selectedTabs.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
+        return feature.eligibleMultiSelection(in: orderedTabs, isPhone: DevicePlatform.isIphone)
+    }
+
+    private func makeMultiSelectionAskDuckAIAction() -> (() -> Void)? {
+        let tabs = multiSelectionAIChatTabs()
+        guard !tabs.isEmpty else { return nil }
+        return { [weak self] in
+            guard let self, self.multiSelectionAIChatTabs().map(\.uid) == tabs.map(\.uid) else { return }
+            self.openAIChatWithTabs(tabs)
+        }
+    }
+
+    func restoreMultiSelection(tabIDs: Set<TabUID>) {
+        let indexPaths = tabsModel.tabs.enumerated().compactMap { index, tab in
+            tabIDs.contains(tab.uid) ? IndexPath(row: index, section: 0) : nil
+        }
+        guard !indexPaths.isEmpty else { return }
+        transitionToMultiSelect()
+        for indexPath in indexPaths {
+            collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
+            (collectionView.cellForItem(at: indexPath) as? TabViewCell)?.refreshSelectionAppearance()
+        }
+        updateUIForSelectionMode()
+        refreshTitleViews()
+    }
 
     func selectModeCloseSelectedTabs() {
         self.closeTabs(withIndexPaths: selectedTabs,

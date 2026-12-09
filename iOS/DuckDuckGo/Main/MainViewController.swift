@@ -531,6 +531,8 @@ class MainViewController: UIViewController {
         return viewModel
     }()
 
+    var pendingTabSwitcherMultiSelection: (mode: BrowsingMode, tabIDs: Set<TabUID>)?
+
     weak var tabSwitcherController: TabSwitcherViewController? {
         didSet {
             if tabSwitcherController != nil {
@@ -9596,6 +9598,10 @@ extension MainViewController: TabSwitcherDelegate {
     func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
         let feature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let mode = tabSwitcher.selectedBrowsingMode
+        if tabSwitcher.isEditing {
+            let tabIDs = tabSwitcher.selectedTabs.compactMap { tabSwitcher.tabsModel.get(tabAt: $0.row)?.uid }
+            pendingTabSwitcherMultiSelection = (mode, Set(tabIDs))
+        }
         tabSwitcher.dismiss(animated: true) { [weak self] in
             guard let self, self.tabManager.currentBrowsingMode == mode,
                   !self.clearInProgress, self.aiChatSettings.isAIChatEnabled else { return }

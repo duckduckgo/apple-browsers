@@ -969,20 +969,6 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
     }
 
-    /// The warning card is only designed for the iPhone input, so iPad keeps the FE banner.
-    func testWhenUsageWarningsFlagIsOnButDeviceIsIPadThenConfigDoesNotAdvertiseSupport() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
-        MockDevicePlatform.isIphone = false
-        mockAIChatContextualModeFeature.isAvailable = true
-        mockUnifiedToggleInputFeature.isAvailable = true
-        aiChatUserScriptHandler = makeAIChatUserScriptHandler(isNativeStorageBridgeAvailable: true)
-
-        let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
-
-        XCTAssertEqual(configValues?.supportsNativeChatInput, true)
-        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
-    }
-
     func testWhenUsageWarningsFlagIsOffThenConfigDoesNotAdvertiseSupport() {
         mockFeatureFlagger.enabledFeatureFlags = []
         MockDevicePlatform.isIphone = true
@@ -1256,8 +1242,8 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(configValues?.supportsNativeUsageWarnings, true)
     }
 
-    /// The iPad contextual sheet's input has no warning card, so its FE keeps the banner.
-    func testWhenContextualOnIPadWithFullTabNativeInputThenUsageWarningsStayOnTheWeb() {
+    /// The iPad sheet and sidebar show the native warning card, so the page must not draw its banner as well.
+    func testWhenContextualOnIPadWithNativeInputThenUsageWarningsMoveToTheNativeInput() {
         mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
         MockDevicePlatform.isIphone = false
         mockAIChatContextualModeFeature.isAvailable = true
@@ -1268,7 +1254,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
 
         XCTAssertEqual(configValues?.supportsNativeChatInput, true)
-        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
+        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, true)
     }
 
     func testSuggestionsSupportFollowsContextualModeAvailabilityWhileRunning() {

@@ -92,6 +92,10 @@ protocol OnboardingActionsManaging {
     @MainActor
     func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool)
 
+    /// Remembers the reason the user picked and applies its defaults.
+    @MainActor
+    func setDownloadReason(_ reason: OnboardingDownloadReason)
+
     /// Current values for the Search without AI step.
     @MainActor
     func aiSearchSettings() -> OnboardingUserScript.AISearchSettings
@@ -160,7 +164,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
-    /// The reason the user picked in the segmented onboarding, if any.
+    /// The reason the user picked in the segmented onboarding, if any. Kept for this session only.
     @MainActor private var downloadReason: OnboardingDownloadReason?
     @MainActor private lazy var personalizationManager: OnboardingPersonalizationManaging = makePersonalizationManager()
     private var cancellables = Set<AnyCancellable>()
@@ -506,11 +510,24 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         switch setting {
         case .searchAssist: personalizationManager.setSearchAssist(enabled)
         case .hideAIImages: personalizationManager.setAIGeneratedImagesHidden(enabled)
-        case .duckAI: personalizationManager.setDuckAIEnabled(enabled)
+        case .duckAI:
+            personalizationManager.setDuckAIEnabled(enabled)
+            // As on iOS, keeping Duck.ai or not also turns the address bar Search | Duck.ai toggle on or off.
+            setDuckAiInAddressBar(enabled: enabled)
         case .newTabOpensDuckAI: personalizationManager.setNewTabOpensWithAIChat(enabled)
         case .youTubeAdBlocking: personalizationManager.setYouTubeAdBlocking(enabled)
         case .cookiePopUpProtection: personalizationManager.setCookiePopUpProtection(enabled)
         case .acceptSomeCookies: personalizationManager.setPopUpsWithoutOptOuts(enabled)
+        }
+    }
+
+    @MainActor
+    func setDownloadReason(_ reason: OnboardingDownloadReason) {
+        downloadReason = reason
+        personalizationManager.applyDefaults(for: reason)
+        if reason == .privateAIChat {
+            // As on iOS, private AI chat turns the address bar Search | Duck.ai toggle on.
+            setDuckAiInAddressBar(enabled: true)
         }
     }
 

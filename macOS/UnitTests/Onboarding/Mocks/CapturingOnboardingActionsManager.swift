@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import Onboarding
 @testable import DuckDuckGo_Privacy_Browser
 
 class CapturingOnboardingActionsManager: OnboardingActionsManaging {
@@ -102,6 +103,12 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
 
     func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool) {
         personalizationChanges.append((setting, enabled))
+    }
+
+    private(set) var downloadReasons: [OnboardingDownloadReason] = []
+
+    func setDownloadReason(_ reason: OnboardingDownloadReason) {
+        downloadReasons.append(reason)
     }
 
     var aiSearchSettingsToReturn = OnboardingUserScript.AISearchSettings(searchAssist: true, hideAIImages: false)

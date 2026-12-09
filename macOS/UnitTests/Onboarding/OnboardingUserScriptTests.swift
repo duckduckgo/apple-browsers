@@ -17,6 +17,7 @@
 //
 
 import BrowserServicesKitTestsUtils
+import Onboarding
 import WebKit
 import XCTest
 
@@ -136,6 +137,25 @@ final class OnboardingUserScriptTests: XCTestCase {
                 XCTAssertEqual(mockManager.personalizationChanges.last?.enabled, enabled, message)
             }
         }
+    }
+
+    @MainActor
+    func testSetDownloadReason_PassesTheReason() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setDownloadReason"))
+
+        let result = try await handler(["reason": "noAI"], WKScriptMessage.mock())
+
+        XCTAssertNil(result)
+        XCTAssertEqual(mockManager.downloadReasons, [.noAI])
+    }
+
+    @MainActor
+    func testSetDownloadReason_WithUnknownReason_IsIgnored() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setDownloadReason"))
+
+        _ = try await handler(["reason": "somethingNew"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockManager.downloadReasons.isEmpty)
     }
 
     @MainActor

@@ -799,6 +799,8 @@ class OnboardingManagerTests: XCTestCase {
 
     @MainActor
     func testSetPersonalization_WritesTheMatchingSetting() {
+        let manager = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
+
         for setting in OnboardingPersonalizationSetting.allCases {
             for enabled in [true, false] {
                 manager.setPersonalization(setting, enabled: enabled)
@@ -850,6 +852,54 @@ class OnboardingManagerTests: XCTestCase {
         personalizationManager.isDuckAIEnabled = false
 
         XCTAssertEqual(makeManager(aiChatPreferencesStorage: storage).searchOrChatMode().mode, .search)
+    }
+
+    @MainActor
+    func testSetDownloadReason_AppliesThatReasonsDefaults() {
+        let manager = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
+
+        for reason in OnboardingDownloadReason.allCases {
+            manager.setDownloadReason(reason)
+
+            XCTAssertEqual(personalizationManager.appliedDefaults.last, reason)
+        }
+    }
+
+    @MainActor
+    func testSetDownloadReason_PrivateAIChat_TurnsOnTheAddressBarToggleAndOffersDuckAI() {
+        let storage = MockAIChatPreferencesStorage()
+        storage.showSearchAndDuckAIToggle = false
+        let manager = makeManager(aiChatPreferencesStorage: storage)
+
+        manager.setDownloadReason(.privateAIChat)
+
+        XCTAssertTrue(storage.showSearchAndDuckAIToggle)
+        XCTAssertEqual(manager.searchOrChatMode().mode, .duckAi)
+    }
+
+    @MainActor
+    func testSetDownloadReason_NoAI_LeavesTheAddressBarToggleAlone() {
+        let storage = MockAIChatPreferencesStorage()
+        storage.showSearchAndDuckAIToggle = true
+        let manager = makeManager(aiChatPreferencesStorage: storage)
+
+        manager.setDownloadReason(.noAI)
+
+        XCTAssertTrue(storage.showSearchAndDuckAIToggle)
+    }
+
+    @MainActor
+    func testSetDuckAI_AlsoSetsTheAddressBarToggle() {
+        for enabled in [true, false] {
+            let storage = MockAIChatPreferencesStorage()
+            storage.showSearchAndDuckAIToggle = !enabled
+            let manager = makeManager(aiChatPreferencesStorage: storage)
+
+            manager.setPersonalization(.duckAI, enabled: enabled)
+
+            XCTAssertEqual(personalizationManager.isDuckAIEnabled, enabled)
+            XCTAssertEqual(storage.showSearchAndDuckAIToggle, enabled)
+        }
     }
 
     @MainActor

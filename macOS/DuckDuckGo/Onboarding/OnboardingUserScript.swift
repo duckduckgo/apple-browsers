@@ -19,6 +19,7 @@
 import Common
 import FoundationExtensions
 import Foundation
+import Onboarding
 import PixelKit
 import UserScript
 import WebKit
@@ -50,6 +51,7 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case setAdBlocking
         case setCookiePopUpProtection
         case setAcceptSomeCookies
+        case setDownloadReason
         case requestAISearchSettings
         case requestAdBlockingSettings
         case requestSearchOrChatMode
@@ -92,6 +94,7 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .setAdBlocking: setPersonalization(.youTubeAdBlocking),
             .setCookiePopUpProtection: setPersonalization(.cookiePopUpProtection),
             .setAcceptSomeCookies: setPersonalization(.acceptSomeCookies),
+            .setDownloadReason: setDownloadReason,
             .requestAISearchSettings: requestAISearchSettings,
             .requestAdBlockingSettings: requestAdBlockingSettings,
             .requestSearchOrChatMode: requestSearchOrChatMode,
@@ -312,6 +315,13 @@ extension OnboardingUserScript {
     @MainActor
     private func shouldShowTopSitesPicker(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         onboardingActionsManager.topSitesPickerAnswer()
+    }
+
+    private func setDownloadReason(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let params = params as? [String: String],
+              let reason = params["reason"].flatMap(OnboardingDownloadReason.init(rawValue:)) else { return nil }
+        await onboardingActionsManager.setDownloadReason(reason)
+        return nil
     }
 
     private func requestAISearchSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {

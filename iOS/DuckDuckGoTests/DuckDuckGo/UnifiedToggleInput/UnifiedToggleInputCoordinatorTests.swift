@@ -116,6 +116,40 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertNotNil(coordinator.takeTabAttachmentRequest())
     }
 
+    func testTabSwitcherDraftDropsUnavailablePagesWhenRestored() throws {
+        for closesSource in [true, false] {
+            let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+            let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                            featureFlagger: flags)
+            coordinator.viewController.loadViewIfNeeded()
+            let url = try XCTUnwrap(URL(string: "https://example.com"))
+            let page = Tab(uid: "page", link: Link(title: nil, url: url), fireTab: false)
+            var sourceTabs = [page]
+            coordinator.browserTabAttachmentSourceProvider = { tabID in
+                MultiTabAttachmentSource(currentTabID: tabID, mode: .normal, tabsProvider: { sourceTabs })
+            }
+            let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
+                                                             source: .tabPicker, isFromTabSwitcher: true)
+            coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+            coordinator.activateForTab("draft")
+            coordinator.setText("retained draft")
+            XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
+            coordinator.activateForTab("other")
+
+            if closesSource {
+                sourceTabs.removeAll()
+            } else {
+                flags.enabledFeatureFlags = []
+            }
+
+            coordinator.activateForTab("draft")
+            XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty, closesSource ? "Source closed" : "Feature disabled")
+            XCTAssertEqual(coordinator.currentText, "retained draft")
+            XCTAssertNil(coordinator.takeTabAttachmentRequest())
+        }
+    }
+
     func testAttachmentLayoutUsesAttachMoreTabsFlagOnEveryHost() throws {
         func findStrip(in view: UIView) -> UnifiedToggleInputAttachmentsStripView? {
             if let strip = view as? UnifiedToggleInputAttachmentsStripView { return strip }

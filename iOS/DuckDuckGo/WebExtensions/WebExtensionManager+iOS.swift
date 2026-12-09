@@ -63,6 +63,7 @@ public enum WebExtensionManagerFactory {
         scriptletConfiguration: ScriptletConfiguration? = nil,
         eventHub: EventHubManaging,
         isAppleSurrogateRedirectionEnabled: @escaping @MainActor () -> Bool = { false },
+        adBlockingAvailability: AdBlockingAvailabilityProviding? = nil,
         isBlankFrameOptimizationEnabled: Bool
     ) -> WebExtensionManager {
         let preferencesAdapter = AutoconsentPreferencesAdapter(preferences: autoconsentPreferences)
@@ -93,7 +94,8 @@ public enum WebExtensionManagerFactory {
                 cpmMessagingHealthMonitor: cpmMessagingHealthMonitor,
                 darkReaderExcludedDomainsProvider: darkReaderExcludedDomainsProvider,
                 eventHub: eventHub,
-                isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled
+                isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled,
+                adBlockingAvailability: adBlockingAvailability
             ),
             scriptletConfiguration: scriptletConfiguration
         )

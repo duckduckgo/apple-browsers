@@ -32,23 +32,27 @@ import Foundation
 /// When the ad blocking defaults rollout flag flips in either direction, the change callback is
 /// invoked so the host can re-sync embedded extensions — this flag controls the default user
 /// preference (not a kill switch), so both transitions just trigger reconciliation rather than a
-/// targeted install or uninstall.
+/// targeted install or uninstall. The all-users scripts rollout flag works the same way, as it changes
+/// whether the ad blocking extension is installed for users with ad blocking off.
 @available(macOS 15.4, iOS 18.4, *)
 public final class WebExtensionFeatureFlagHandler {
 
     private var embeddedExtensionCancellable: AnyCancellable?
     private var adBlockingExtensionCancellable: AnyCancellable?
     private var adBlockingDefaultsCancellable: AnyCancellable?
+    private var adBlockingAllUsersScriptsCancellable: AnyCancellable?
     private let webExtensionManagerProvider: () -> WebExtensionManaging?
     private let onEmbeddedExtensionFlagEnabled: (() async -> Void)?
     private let onAdBlockingExtensionFlagEnabled: (() async -> Void)?
     private let onAdBlockingDefaultsFlagChanged: (() async -> Void)?
+    private let onAdBlockingAllUsersScriptsFlagChanged: (() async -> Void)?
 
     private var isEmbeddedExtensionFlagEnabled = false
     private var isAdBlockingExtensionFlagEnabled = false
     private var embeddedExtensionEnableTask: Task<Void, Never>?
     private var adBlockingExtensionEnableTask: Task<Void, Never>?
     private var adBlockingDefaultsChangedTask: Task<Void, Never>?
+    private var adBlockingAllUsersScriptsChangedTask: Task<Void, Never>?
 
     /// Creates a feature flag handler.
     /// - Parameters:
@@ -58,25 +62,34 @@ public final class WebExtensionFeatureFlagHandler {
     ///   - adBlockingDefaultsFlagPublisher: A publisher that emits the current value of the ad
     ///     blocking defaults rollout flag whenever it changes. Both transitions trigger the change
     ///     callback because this flag drives the default user preference, not extension lifecycle.
+    ///   - adBlockingAllUsersScriptsFlagPublisher: A publisher that emits the current value of the
+    ///     all-users scripts rollout flag whenever it changes. Both transitions trigger the change callback.
     ///   - onEmbeddedExtensionFlagEnabled: Callback invoked when the embedded extension feature flag is enabled. Use this to sync/install embedded extensions.
     ///   - onAdBlockingExtensionFlagEnabled: Callback invoked when the ad blocking extension feature flag is enabled. Use this to sync/install the ad blocking extension.
     ///   - onAdBlockingDefaultsFlagChanged: Callback invoked when the ad blocking defaults rollout
     ///     flag flips in either direction. Use this to re-sync embedded extensions so users with no
     ///     stored YouTube Ad Block preference pick up the new default mid-session.
+    ///   - onAdBlockingAllUsersScriptsFlagChanged: Callback invoked when the all-users scripts rollout flag
+    ///     flips in either direction. Use this to re-sync embedded extensions, which installs, uninstalls or
+    ///     reloads the ad blocking extension for users with ad blocking off.
     public init(webExtensionManagerProvider: @escaping () -> WebExtensionManaging?,
                 embeddedExtensionFlagPublisher: AnyPublisher<Bool, Never>? = nil,
                 adBlockingExtensionFlagPublisher: AnyPublisher<Bool, Never>? = nil,
                 adBlockingDefaultsFlagPublisher: AnyPublisher<Bool, Never>? = nil,
+                adBlockingAllUsersScriptsFlagPublisher: AnyPublisher<Bool, Never>? = nil,
                 onEmbeddedExtensionFlagEnabled: (() async -> Void)? = nil,
                 onAdBlockingExtensionFlagEnabled: (() async -> Void)? = nil,
-                onAdBlockingDefaultsFlagChanged: (() async -> Void)? = nil) {
+                onAdBlockingDefaultsFlagChanged: (() async -> Void)? = nil,
+                onAdBlockingAllUsersScriptsFlagChanged: (() async -> Void)? = nil) {
         self.webExtensionManagerProvider = webExtensionManagerProvider
         self.onEmbeddedExtensionFlagEnabled = onEmbeddedExtensionFlagEnabled
         self.onAdBlockingExtensionFlagEnabled = onAdBlockingExtensionFlagEnabled
         self.onAdBlockingDefaultsFlagChanged = onAdBlockingDefaultsFlagChanged
+        self.onAdBlockingAllUsersScriptsFlagChanged = onAdBlockingAllUsersScriptsFlagChanged
         subscribeToEmbeddedExtensionFlagChanges(embeddedExtensionFlagPublisher)
         subscribeToAdBlockingExtensionFlagChanges(adBlockingExtensionFlagPublisher)
         subscribeToAdBlockingDefaultsFlagChanges(adBlockingDefaultsFlagPublisher)
+        subscribeToAdBlockingAllUsersScriptsFlagChanges(adBlockingAllUsersScriptsFlagPublisher)
     }
 
     private func subscribeToEmbeddedExtensionFlagChanges(_ publisher: AnyPublisher<Bool, Never>?) {
@@ -168,6 +181,28 @@ public final class WebExtensionFeatureFlagHandler {
         adBlockingDefaultsChangedTask = Task { @MainActor in
             guard !Task.isCancelled else { return }
             await onAdBlockingDefaultsFlagChanged()
+        }
+    }
+
+    private func subscribeToAdBlockingAllUsersScriptsFlagChanges(_ publisher: AnyPublisher<Bool, Never>?) {
+        guard let publisher else { return }
+
+        adBlockingAllUsersScriptsCancellable = publisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    self?.handleAdBlockingAllUsersScriptsFlagChanged()
+                }
+            }
+    }
+
+    @MainActor
+    private func handleAdBlockingAllUsersScriptsFlagChanged() {
+        guard let onAdBlockingAllUsersScriptsFlagChanged else { return }
+        adBlockingAllUsersScriptsChangedTask?.cancel()
+        adBlockingAllUsersScriptsChangedTask = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            await onAdBlockingAllUsersScriptsFlagChanged()
         }
     }
 }

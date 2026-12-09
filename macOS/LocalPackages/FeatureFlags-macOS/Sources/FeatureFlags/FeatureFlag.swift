@@ -157,6 +157,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214534686173932
     case adBlockingExtensionEnabledByDefault
 
+    /// Keeps the ad blocking extension installed for every user, so it can run the scripts every user gets.
+    case adBlockingExtensionAllUsersScripts
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220206657688032
     case segmentSkip
 
@@ -898,6 +901,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabled), category: .adBlocking)
         case .adBlockingExtensionEnabledByDefault:
             Config(source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabledByDefault), category: .adBlocking)
+        case .adBlockingExtensionAllUsersScripts:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AdBlockingExtensionSubfeature.allUsersScripts), category: .adBlocking)
         case .segmentSkip:
             Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.softLaunchEnabled), supportsLocalOverriding: true, category: .adBlocking)
         case .forceDarkModeOnWebsites:

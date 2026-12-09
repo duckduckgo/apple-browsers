@@ -42,6 +42,14 @@ public protocol AdBlockingAvailabilityProviding {
     /// browsing-menu picker. Resets on cold launch.
     var isDisabledUntilRelaunch: Bool { get }
 
+    /// Whether the `allUsersScripts` rollout is on, so the ad blocking extension stays installed for
+    /// every user and runs the scripts every user gets, whatever the user's ad blocking setting.
+    var isAllUsersScriptsEnabled: Bool { get }
+
+    /// Whether the ad blocking extension should be installed: ad blocking is on, or the extension is
+    /// needed for the scripts every user gets.
+    var shouldInstallExtension: Bool { get }
+
     /// Whether the `adBlockingExtensionEnabledByDefault` rollout has activated the new
     /// defaults regime for this user. Temporary helper for the rollout window —
     /// consumers compose this into their nil-fallbacks to derive the correct
@@ -67,8 +75,12 @@ extension AdBlockingAvailabilityProviding {
     public var isEnabled: Bool {
         isFeatureSupported && !isRemotelyDisabled && isEnabledByUser && !isDisabledUntilRelaunch
     }
+    public var shouldInstallExtension: Bool {
+        isEnabled || (isFeatureSupported && !isRemotelyDisabled && isAllUsersScriptsEnabled)
+    }
     public var isRemotelyDisabled: Bool { false }
     public var isDisabledUntilRelaunch: Bool { false }
+    public var isAllUsersScriptsEnabled: Bool { false }
     public var areAdBlockingDefaultsActive: Bool { false }
     public var defaultYouTubeAdBlockingEnabled: Bool { areAdBlockingDefaultsActive }
     public func disableUntilRelaunch() {}

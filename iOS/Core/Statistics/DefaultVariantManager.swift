@@ -37,9 +37,9 @@ public struct VariantIOS: Variant {
         static let notPadDevice = { return !Self.padDevice() }
 
         static let inRequiredCountry = { return ["AU", "AT", "DK", "FI", "FR", "DE", "IT", "IE", "NZ", "NO", "ES", "SE", "GB"]
-                .contains(where: { Locale.current.regionCode == $0 }) }
+                .contains(where: { Locale.current.region?.identifier == $0 }) }
 
-        static let inEnglish = { return Locale.current.languageCode == "en" }
+        static let inEnglish = { return Locale.current.language.languageCode?.identifier == "en" }
     }
 
     /// This variant is used for returning users to separate them from really new users.

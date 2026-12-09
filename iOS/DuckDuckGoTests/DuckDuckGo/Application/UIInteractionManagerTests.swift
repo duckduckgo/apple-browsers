@@ -89,7 +89,7 @@ final class UIInteractionManagerTests {
     func startCallsOnWebViewReadyForInteractionsAndOpensURL() async {
         await withCheckedContinuation { continuation in
             uiInteractionManager.start(
-                launchAction: .openURL(URL("www.duckduckgo.com")!),
+                launchAction: .openURL(URL(string: "www.duckduckgo.com")!),
                 onWebViewReadyForInteractions: {
                     #expect(self.mockAutoClearService.waitForDataClearedCalled)
                     #expect(self.mockLaunchActionHandler.handleLaunchActionCalled)

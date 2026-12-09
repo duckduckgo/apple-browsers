@@ -458,7 +458,13 @@ struct JsonToRemoteMessageModelMapper {
             return translation
         }
 
-        if let languageCode = locale.languageCode, let translation = translations[languageCode] {
+        let languageCode: String?
+        if #available(macOS 13, *) {
+            languageCode = locale.language.languageCode?.identifier
+        } else {
+            languageCode = locale.languageCode
+        }
+        if let languageCode, let translation = translations[languageCode] {
             return translation
         }
 

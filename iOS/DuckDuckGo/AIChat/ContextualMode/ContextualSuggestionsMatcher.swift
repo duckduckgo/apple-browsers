@@ -312,7 +312,7 @@ struct ContextualSuggestionsMatcher {
     /// The UI locale is an Apple identifier (`en_US@rg=plzzzz`), not BCP-47, so use the native accessor
     /// rather than a `split("-")` that would mis-parse the underscore/extension format.
     private static func uiLanguageSubtag(_ uiLocale: String) -> String {
-        Locale(identifier: uiLocale).languageCode?.lowercased() ?? ""
+        Locale(identifier: uiLocale).language.languageCode?.identifier.lowercased() ?? ""
     }
 
     /// Language name in the UI locale, mirroring `Intl.DisplayNames`; falls back to the subtag.

@@ -88,7 +88,7 @@ final class DuckPlayerUserScriptPlayer: NSObject, Subfeature {
 
         let pageType = DuckPlayerUserScript.getPageType(url: url)
         let result: [String: String] = [
-            DuckPlayerUserScript.Constants.locale: Locale.current.languageCode ?? DuckPlayerUserScript.Constants.localeDefault,
+            DuckPlayerUserScript.Constants.locale: Locale.current.language.languageCode?.identifier ?? DuckPlayerUserScript.Constants.localeDefault,
             DuckPlayerUserScript.Constants.pageType: pageType,
         ]
         return result

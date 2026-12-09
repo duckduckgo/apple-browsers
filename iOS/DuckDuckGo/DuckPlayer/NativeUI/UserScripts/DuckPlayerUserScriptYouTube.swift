@@ -183,7 +183,7 @@ final class DuckPlayerUserScriptYouTube: NSObject, Subfeature {
         }
         
         let result = InitialSetupResult(
-            locale: Locale.current.languageCode ?? DuckPlayerUserScript.Constants.localeDefault,
+            locale: Locale.current.language.languageCode?.identifier ?? DuckPlayerUserScript.Constants.localeDefault,
             playbackPaused: false,
             pageType: DuckPlayerUserScript.getPageType(url: webView?.url)
         )

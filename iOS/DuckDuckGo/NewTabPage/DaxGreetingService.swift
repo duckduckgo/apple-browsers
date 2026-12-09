@@ -123,7 +123,7 @@ extension DaxGreetingService: DaxGreetingProviding {
         let date = now().addingTimeInterval(clockOffset)
         let calendar = calendarProvider()
         let context = contextProvider(date, calendar)
-        let isEnglish = languageProvider().map { Locale(identifier: $0).languageCode == "en" } ?? false
+        let isEnglish = languageProvider().map { Locale(identifier: $0).language.languageCode?.identifier == "en" } ?? false
         func isEligible(_ greeting: DaxGreeting) -> Bool {
             (isEnglish || !greeting.isEnglishOnly) && (context.isAIChatEnabled == true || !greeting.requiresAIChat)
         }

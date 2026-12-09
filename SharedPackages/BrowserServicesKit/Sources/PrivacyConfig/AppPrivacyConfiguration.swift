@@ -269,9 +269,18 @@ public struct AppPrivacyConfiguration: PrivacyConfiguration {
     }
 
     private func matchTargets(targets: [PrivacyConfigurationData.PrivacyFeature.Feature.Target]) -> Bool {
-        targets.contains { target in
-            (target.localeCountry == nil || target.localeCountry == locale.regionCode) &&
-            (target.localeLanguage == nil || target.localeLanguage == locale.languageCode)
+        let regionCode: String?
+        let languageCode: String?
+        if #available(macOS 13, *) {
+            regionCode = locale.region?.identifier
+            languageCode = locale.language.languageCode?.identifier
+        } else {
+            regionCode = locale.regionCode
+            languageCode = locale.languageCode
+        }
+        return targets.contains { target in
+            (target.localeCountry == nil || target.localeCountry == regionCode) &&
+            (target.localeLanguage == nil || target.localeLanguage == languageCode)
         }
     }
 

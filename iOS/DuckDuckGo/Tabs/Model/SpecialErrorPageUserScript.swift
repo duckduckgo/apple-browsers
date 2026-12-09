@@ -23,7 +23,7 @@ import ContentScopeScripts
 
 extension SpecialErrorPageUserScript {
 
-    static func localeStrings(for languageCode: String = Locale.current.languageCode ?? "en") -> String? {
+    static func localeStrings(for languageCode: String = Locale.current.language.languageCode?.identifier ?? "en") -> String? {
         if let localizedFile = ContentScopeScripts.Bundle.path(forResource: "special-error",
                                                                ofType: "json",
                                                                inDirectory: "pages/special-error/locales/\(languageCode)") {

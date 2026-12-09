@@ -131,7 +131,7 @@ final class TabInteractionStateDiskSourceTests: XCTestCase {
 
 private extension Tab {
     static func mock() -> Tab {
-        Tab(link: Link(title: nil, url: URL("https://example.com")!), lastViewedDate: nil)
+        Tab(link: Link(title: nil, url: URL(string: "https://example.com")!), lastViewedDate: nil)
     }
 }
 

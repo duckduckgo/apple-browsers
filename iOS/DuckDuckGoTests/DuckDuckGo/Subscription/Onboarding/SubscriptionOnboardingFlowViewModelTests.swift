@@ -208,7 +208,7 @@ final class SubscriptionOnboardingFlowViewModelTests: XCTestCase {
     }
 
     func testWhenCompletionChangesMidFlowThenTheSequenceDoesNotChange() {
-        // The navigation link chain is built from `sequence`; re-shaping an active link corrupts the stack.
+        // `path` is built from `sequence`; re-shaping it mid-flow would desync the stack and the step indicator.
         let sut = makeSUT(entryPoint: .subscriptionSettings, completed: [.vpn])
         let original = sut.sequence
 
@@ -218,39 +218,6 @@ final class SubscriptionOnboardingFlowViewModelTests: XCTestCase {
         XCTAssertEqual(sut.sequence, original)
     }
 
-    // MARK: - Navigation binding
-
-    func testWhenTheFlowIsPastASectionThenItsBindingIsActive() {
-        let sut = makeSUT(entryPoint: .postCheckout)
-        let binding = sut.isPastSection(.orderConfirmation)
-
-        XCTAssertFalse(binding.wrappedValue)
-        sut.proceed()
-        XCTAssertTrue(binding.wrappedValue)
-    }
-
-    func testWhenTheTopLinkIsDeactivatedThenTheFlowWalksBackOneSection() {
-        let sut = makeSUT(entryPoint: .postCheckout)
-        sut.proceed()
-        sut.proceed()
-
-        sut.isPastSection(.welcome).wrappedValue = false
-
-        XCTAssertEqual(sut.currentSection, .welcome)
-    }
-
-    func testWhenAShallowerLinkIsDeactivatedThenTheFlowIsUnchanged() {
-        // Rebuilding the chain writes `false` into every link below the top one. Honouring those unwinds the
-        // stack — the bug where completing the VPN step popped back to the summary.
-        let sut = makeSUT(entryPoint: .postCheckout)
-        sut.proceed()
-        sut.proceed()
-
-        sut.isPastSection(.orderConfirmation).wrappedValue = false
-
-        XCTAssertEqual(sut.currentSection, .vpnActivation)
-    }
-
     func testWhenAStepCompletesThenNavigationIsUntouched() {
         let sut = makeSUT(entryPoint: .subscriptionSettings, completed: [])
         sut.proceed()
@@ -258,14 +225,6 @@ final class SubscriptionOnboardingFlowViewModelTests: XCTestCase {
         sut.sectionDidComplete(.vpnActivation)
 
         XCTAssertEqual(sut.currentSection, .vpnWidget)
-    }
-
-    func testWhenABindingForALaterSectionIsDeactivatedThenTheFlowIsUnchanged() {
-        let sut = makeSUT(entryPoint: .postCheckout)
-
-        sut.isPastSection(.vpnWidget).wrappedValue = false
-
-        XCTAssertEqual(sut.currentSection, .orderConfirmation)
     }
 
     // MARK: - Navigation chrome
@@ -580,8 +539,8 @@ final class SubscriptionOnboardingFlowViewModelTests: XCTestCase {
 
     // MARK: - Funnel reporting, shown
 
-    /// `shown` must come from the screen appearing, never from the factory building it — on iOS 15 a
-    /// `NavigationLink` builds its destination before pushing it.
+    /// `shown` must come from the screen appearing, never from the factory building it — SwiftUI can build a
+    /// destination without showing it.
     func testWhenAScreenIsBuiltThenItIsNotYetReportedShown() {
         let spy = SpyInstrumentation()
         let sut = makeSUT(entryPoint: .postCheckout, instrumentation: spy)

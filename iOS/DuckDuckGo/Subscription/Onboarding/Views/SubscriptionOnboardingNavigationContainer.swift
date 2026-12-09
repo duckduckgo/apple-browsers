@@ -21,12 +21,10 @@ import SwiftUI
 import UIKit
 
 extension View {
-    #warning("Post-iOS15-Drop: `NavigationView` + `.navigationViewStyle(.stack)` become a plain `NavigationStack`.")
     func subscriptionOnboardingNavigationContainer() -> some View {
-        NavigationView {
+        NavigationStack {
             self.subscriptionOnboardingInteractivePopEnabled()
         }
-        .navigationViewStyle(.stack)
     }
 
     /// Re-enables swipe-back after hiding the default back button. 

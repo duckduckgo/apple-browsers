@@ -229,7 +229,10 @@ final class LocalUITestWebsite {
         func recordAutoRefreshRequest(for run: UUID, generation: String?) -> Bool {
             lock.withLock {
                 let requestGeneration = generation ?? "initial"
-                guard requestGeneration == "initial" || autoRefreshReloadGenerations[run] == requestGeneration else {
+                let wasPreviouslyRequested = autoRefreshRequestGenerations[run, default: []].contains(requestGeneration)
+                guard requestGeneration == "initial"
+                    || wasPreviouslyRequested
+                    || autoRefreshReloadGenerations[run] == requestGeneration else {
                     return false
                 }
                 autoRefreshRequestGenerations[run, default: []].insert(requestGeneration)

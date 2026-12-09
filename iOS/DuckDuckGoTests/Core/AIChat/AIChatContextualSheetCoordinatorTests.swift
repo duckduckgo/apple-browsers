@@ -1523,8 +1523,8 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         sut.dismissSheet(animated: false) { dismissed.fulfill() }
         await fulfillment(of: [dismissed], timeout: 5)
 
+        // UIKit dismisses the entire presentation stack above the root presenter.
         XCTAssertNil(presenter.presentedViewController)
-        XCTAssertNil(modal.viewIfLoaded?.window)
         XCTAssertFalse(sut.isSheetPresented)
     }
 

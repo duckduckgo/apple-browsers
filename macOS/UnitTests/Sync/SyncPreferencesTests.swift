@@ -118,7 +118,13 @@ final class SyncPreferencesTests: XCTestCase {
         connectionController = MockSyncConnectionControlling()
         pixelKitMock = PixelKitMock()
 
-        syncPreferences = SyncPreferences(
+        syncPreferences = makeSyncPreferences()
+    }
+
+    private func makeSyncPreferences(
+        source: SyncSettingsLaunch? = nil
+    ) -> SyncPreferences {
+        SyncPreferences(
             syncService: ddgSyncing,
             syncBookmarksAdapter: syncBookmarksAdapter,
             syncCredentialsAdapter: syncCredentialsAdapter,
@@ -127,12 +133,18 @@ final class SyncPreferencesTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             userAuthenticator: MockUserAuthenticator(),
             syncPausedStateManager: pausedStateManager,
+            notificationSettings: SyncNotificationSettingsViewModel(provider: SyncNotificationSettings(
+                featureFlagger: featureFlagger,
+                authorizationService: UserNotificationAuthorizationServiceMock(),
+                defaults: .standard
+            )),
             connectionControllerFactory: { [weak self] _, _ in
                 guard let self else { return MockSyncConnectionControlling() }
                 return connectionController
             },
             featureFlagger: featureFlagger,
-            pixelFiring: pixelKitMock
+            pixelFiring: pixelKitMock,
+            source: source
         )
     }
 
@@ -238,6 +250,35 @@ final class SyncPreferencesTests: XCTestCase {
             featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = false
             featureFlagger.updates.send(())
         }
+    }
+
+    func testNotificationTapOpensDeviceActivityOnceForTheCurrentAccount() {
+        let account = SyncAccount(deviceId: "device", deviceName: "", deviceType: "", userId: "user",
+                                  primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+        ddgSyncing.account = account
+        ddgSyncing.authState = .active
+
+        let initialLaunch = SyncSettingsLaunch(deviceActivityAccountID: account.userId)
+        let model = makeSyncPreferences(source: initialLaunch)
+        model.settingsScreenDidAppear()
+        let firstRequest = model.deviceActivityNavigationRequest
+        XCTAssertNotNil(firstRequest)
+
+        let laterLaunch = SyncSettingsLaunch(deviceActivityAccountID: account.userId)
+        model.settingsLaunchDidChange(to: laterLaunch)
+        let latestRequest = model.deviceActivityNavigationRequest
+        XCTAssertNotNil(latestRequest)
+        XCTAssertNotEqual(latestRequest, firstRequest)
+        model.settingsLaunchDidChange(to: laterLaunch)
+        XCTAssertEqual(model.deviceActivityNavigationRequest, latestRequest)
+
+        model.settingsLaunchDidChange(to: SyncSettingsLaunch(deviceActivityAccountID: "previous-account"))
+        XCTAssertEqual(model.deviceActivityNavigationRequest, latestRequest)
+
+        ddgSyncing.authState = .inactive
+        model.settingsLaunchDidChange(to: SyncSettingsLaunch(deviceActivityAccountID: account.userId))
+        XCTAssertEqual(model.deviceActivityNavigationRequest, latestRequest)
     }
 
     func testDeviceActivityEntryPreservesEventActionAndDeviceKind() {
@@ -626,11 +667,7 @@ final class SyncPreferencesTests: XCTestCase {
             (.typedURLDuckCom, "typed_url_duck_com"), (.typedURLDuckAI, "typed_url_duck_ai")
         ]
         for (source, expected) in cases {
-            let preferences = SyncPreferences(syncService: ddgSyncing, syncBookmarksAdapter: syncBookmarksAdapter,
-                                              syncCredentialsAdapter: syncCredentialsAdapter, syncCreditCardsAdapter: syncCreditCardsAdapter,
-                                              syncIdentitiesAdapter: syncIdentitiesAdapter, appearancePreferences: appearancePreferences,
-                                              userAuthenticator: MockUserAuthenticator(), syncPausedStateManager: pausedStateManager,
-                                              featureFlagger: featureFlagger, pixelFiring: pixelKitMock, source: source.map { SyncSettingsLaunch(source: $0) })
+            let preferences = makeSyncPreferences(source: source.map { SyncSettingsLaunch(source: $0) })
             preferences.settingsScreenDidAppear()
             XCTAssertEqual(pixelKitMock.actualFireCalls.last?.pixel.parameters?["source"], expected)
             preferences.settingsScreenDidAppear()

@@ -54,7 +54,7 @@ public enum OfflineGame {
     /// `savedData` (see `OfflineGamesSavedData`) under `dataStore`, the store of the web view asking.
     @MainActor public static func serve(_ task: WKURLSchemeTask,
                                         dataStore: WKWebsiteDataStore,
-                                        savedData: OfflineGamesSavedData = .shared) {
+                                        savedData: OfflineGamesSavedData = OfflineGamesSavedData()) {
         guard let url = task.request.url,
               let root = folder else {
             task.didFailWithError(URLError(.fileDoesNotExist))

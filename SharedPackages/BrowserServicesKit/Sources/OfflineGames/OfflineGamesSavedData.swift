@@ -17,24 +17,22 @@
 //
 
 import Foundation
+import ObjectiveC
 import WebKit
 
 /// What the games saved: scores, initials and mute, as the strings they write to `window.localStorage`.
 /// WebKit lists no website data record for duck://games, so the Fire button could never erase them
 /// there. The served page gets a `localStorage` stand-in that keeps them here instead.
 @MainActor
-public final class OfflineGamesSavedData {
-
-    public static let shared = OfflineGamesSavedData(defaults: .standard)
+public struct OfflineGamesSavedData {
 
     static let path = "/storage"
     private static let defaultsKey = "com.duckduckgo.offline-games.saved-data"
+    private static var inMemoryKey: UInt8 = 0
 
     private let defaults: UserDefaults
-    /// Burner windows and Fire mode keep what their games save only as long as their data store lives.
-    private let inMemory = NSMapTable<WKWebsiteDataStore, NSMutableDictionary>.weakToStrongObjects()
 
-    init(defaults: UserDefaults) {
+    nonisolated public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
 
@@ -45,7 +43,7 @@ public final class OfflineGamesSavedData {
 
     func values(for dataStore: WKWebsiteDataStore) -> [String: String] {
         guard dataStore.isPersistent else {
-            return inMemory.object(forKey: dataStore) as? [String: String] ?? [:]
+            return objc_getAssociatedObject(dataStore, &Self.inMemoryKey) as? [String: String] ?? [:]
         }
         return defaults.dictionary(forKey: Self.defaultsKey) as? [String: String] ?? [:]
     }
@@ -62,7 +60,8 @@ public final class OfflineGamesSavedData {
         if dataStore.isPersistent {
             defaults.set(values, forKey: Self.defaultsKey)
         } else {
-            inMemory.setObject(NSMutableDictionary(dictionary: values), forKey: dataStore)
+            // Burner windows and Fire mode keep what their games save only as long as their data store lives.
+            objc_setAssociatedObject(dataStore, &Self.inMemoryKey, values, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         }
         return true
     }

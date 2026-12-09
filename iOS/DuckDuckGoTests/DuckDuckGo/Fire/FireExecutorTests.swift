@@ -200,7 +200,7 @@ final class FireExecutorTests: XCTestCase {
         dataStoreWarmUp: @escaping DataStoreWarmupWorker.WarmUp = { _, _ in true },
         backgroundTask: FireBackgroundTasking = MockFireBackgroundTask(),
         clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {},
-        clearSharedContent: @escaping () -> Void = {}
+        clearSharedContent: @escaping (FireRequest.Trigger) -> Void = { _ in }
     ) -> FireExecutor {
         let executor = FireExecutor(
             tabManager: mockTabManager,
@@ -313,7 +313,7 @@ final class FireExecutorTests: XCTestCase {
 
     func testWhenAllDataIsBurnedThenSharedContentIsCleared() async {
         var clearCount = 0
-        let executor = makeFireExecutor(clearSharedContent: { clearCount += 1 })
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
 
         await executor.burn(request: makeFireRequest(options: .all), applicationState: .unknown)
 
@@ -322,16 +322,25 @@ final class FireExecutorTests: XCTestCase {
 
     func testWhenFireModeIsBurnedThenSharedContentIsCleared() async {
         var clearCount = 0
-        let executor = makeFireExecutor(clearSharedContent: { clearCount += 1 })
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
 
         await executor.burn(request: makeFireRequest(options: .all, scope: .fireMode), applicationState: .unknown)
 
         XCTAssertEqual(clearCount, 1)
     }
 
+    func testWhenAutoClearBurnsThenSharedContentIsClearedForItsTrigger() async {
+        var triggers: [FireRequest.Trigger] = []
+        let executor = makeFireExecutor(clearSharedContent: { triggers.append($0) })
+
+        await executor.burn(request: makeFireRequest(options: .all, trigger: .autoClearOnLaunch), applicationState: .unknown)
+
+        XCTAssertEqual(triggers, [.autoClearOnLaunch])
+    }
+
     func testWhenOnlyTabsAreBurnedThenSharedContentIsKept() async {
         var clearCount = 0
-        let executor = makeFireExecutor(clearSharedContent: { clearCount += 1 })
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
 
         await executor.burn(request: makeFireRequest(options: .tabs), applicationState: .unknown)
 
@@ -340,7 +349,7 @@ final class FireExecutorTests: XCTestCase {
 
     func testWhenASingleTabIsBurnedThenSharedContentIsKept() async {
         var clearCount = 0
-        let executor = makeFireExecutor(clearSharedContent: { clearCount += 1 })
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
 
         await executor.burn(request: makeFireRequest(options: .all, scope: .tab(viewModel: makeTabViewModel())), applicationState: .unknown)
 

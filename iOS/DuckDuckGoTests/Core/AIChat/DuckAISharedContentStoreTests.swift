@@ -187,6 +187,21 @@ final class DuckAISharedContentStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Removing shares made before a time keeps the ones made since", .timeLimit(.minutes(1)))
+    func removeAllCreatedBefore() throws {
+        let cutoff = Date(timeIntervalSince1970: 10_000_000)
+        let before = DuckAISharedContent(id: UUID(), createdAt: cutoff.addingTimeInterval(-1), files: [], text: "before")
+        let since = DuckAISharedContent(id: UUID(), createdAt: cutoff.addingTimeInterval(1), files: [], text: "since")
+        try store.write(before)
+        try store.write(since)
+
+        store.removeAll(createdBefore: cutoff)
+
+        #expect(throws: (any Error).self) { try self.store.load(contentID: before.id) }
+        #expect(try store.load(contentID: since.id) == since)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Removing all clears every share, recent ones included", .timeLimit(.minutes(1)))
     func removeAll() throws {
         let recent = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "recent")

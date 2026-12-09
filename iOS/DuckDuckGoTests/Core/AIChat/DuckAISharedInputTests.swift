@@ -41,6 +41,49 @@ final class DuckAISharedInputTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Auto-clear keeps the shares made since the app left the foreground", .timeLimit(.minutes(1)),
+          arguments: [FireRequest.Trigger.autoClearOnLaunch, .autoClearOnForeground])
+    func autoClearKeepsNewShares(trigger: FireRequest.Trigger) throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let leftForeground = Date()
+        let leftBehind = DuckAISharedContent(id: UUID(), createdAt: leftForeground.addingTimeInterval(-60), files: [], text: "old")
+        let incoming = DuckAISharedContent(id: UUID(), createdAt: leftForeground.addingTimeInterval(60), files: [], text: "new")
+        try store.write(leftBehind)
+        try store.write(incoming)
+        DuckAISharedContentClearing.recordLeftForeground(at: leftForeground, defaults: defaults)
+
+        DuckAISharedContentClearing.clear(for: trigger, store: store, defaults: defaults)
+
+        #expect(throws: (any Error).self) { try self.store.load(contentID: leftBehind.id) }
+        #expect(try store.load(contentID: incoming.id) == incoming)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Auto-clear with no record of leaving the foreground keeps every share", .timeLimit(.minutes(1)))
+    func autoClearWithoutRecordKeepsShares() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let share = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "new")
+        try store.write(share)
+
+        DuckAISharedContentClearing.clear(for: .autoClearOnLaunch, store: store, defaults: defaults)
+
+        #expect(try store.load(contentID: share.id) == share)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The Fire button removes every share", .timeLimit(.minutes(1)))
+    func fireButtonRemovesAll() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let share = DuckAISharedContent(id: UUID(), createdAt: Date().addingTimeInterval(60), files: [], text: "new")
+        try store.write(share)
+        DuckAISharedContentClearing.recordLeftForeground(at: Date(), defaults: defaults)
+
+        DuckAISharedContentClearing.clear(for: .manualFire, store: store, defaults: defaults)
+
+        #expect(throws: (any Error).self) { try self.store.load(contentID: share.id) }
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Loading reads every listed file and counts the ones it can't", .timeLimit(.minutes(1)))
     func loadReadsFiles() throws {
         let id = UUID()

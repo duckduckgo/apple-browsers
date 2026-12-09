@@ -168,7 +168,7 @@ class FireExecutor: FireExecuting {
     private let idManager: DataStoreIDManaging
     private let fireModeStorageController: FireModeNativeStorageController?
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
-    private let clearSharedContent: () -> Void
+    private let clearSharedContent: (FireRequest.Trigger) -> Void
 
     weak var delegate: FireExecutorDelegate?
     private(set) var burnInProgress = false
@@ -210,8 +210,8 @@ class FireExecutor: FireExecuting {
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
          },
-         clearSharedContent: @escaping () -> Void = {
-             DuckAISharedContentStore.appConfigurationGroup()?.removeAll()
+         clearSharedContent: @escaping (FireRequest.Trigger) -> Void = { trigger in
+             DuckAISharedContentClearing.clear(for: trigger, store: DuckAISharedContentStore.appConfigurationGroup())
          }) {
         self.backgroundTask = backgroundTask
         self.clearSharedContent = clearSharedContent
@@ -384,7 +384,7 @@ class FireExecutor: FireExecuting {
         // Files shared to Ask Duck.ai and not attached yet belong to no tab, so only a Fire that clears all
         // normal-mode data removes them.
         if shouldBurnData, request.scope.clearsSharedContent {
-            clearSharedContent()
+            clearSharedContent(request.trigger)
         }
 
         // Notify delegate that we finished

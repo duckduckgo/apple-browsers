@@ -127,3 +127,27 @@ struct DuckAISharedInput: Sendable {
         return capable.first { $0.id == selectedModelID } ?? capable.first
     }
 }
+
+/// Which shares a Fire burn removes. A share made after the app last left the foreground was made while the user was
+/// away: it's the one the app is being opened with, so auto-clear, which runs as the app opens, keeps it. The Fire
+/// button removes every share.
+enum DuckAISharedContentClearing {
+
+    static let leftForegroundKey = "aichat.share-sheet.app-left-foreground-at"
+
+    static func recordLeftForeground(at date: Date, defaults: UserDefaults = .standard) {
+        defaults.set(date, forKey: leftForegroundKey)
+    }
+
+    static func clear(for trigger: FireRequest.Trigger, store: DuckAISharedContentStore?, defaults: UserDefaults = .standard) {
+        guard let store else { return }
+        switch trigger {
+        case .autoClearOnLaunch, .autoClearOnForeground:
+            // With no record of leaving, any share may be the one being opened; the 24-hour expiry still removes it.
+            guard let leftForeground = defaults.object(forKey: leftForegroundKey) as? Date else { return }
+            store.removeAll(createdBefore: leftForeground)
+        case .manualFire, .fireModeAutoClear:
+            store.removeAll()
+        }
+    }
+}

@@ -266,6 +266,22 @@ public struct DuckAISharedContentStore: Sendable {
         try? fileManager.removeItem(at: rootURL)
     }
 
+    /// Removes the shares made before `date`, dated as `removeExpired` dates them. Auto-clear passes the time the app
+    /// last left the foreground, so the share the app is being opened with, made while the user was away, stays.
+    public func removeAll(createdBefore date: Date) {
+        guard let names = try? fileManager.contentsOfDirectory(atPath: rootURL.path) else { return }
+        for name in names {
+            let url = rootURL.appendingPathComponent(name, isDirectory: true)
+            guard let contentID = UUID(uuidString: name), let createdAt = creationDate(of: contentID, at: url) else {
+                try? fileManager.removeItem(at: url)
+                continue
+            }
+            if createdAt < date {
+                try? fileManager.removeItem(at: url)
+            }
+        }
+    }
+
     /// Removes shares older than `maximumAge`, by their manifest's date or, for an unfinished share, the folder's.
     /// Anything else in the store's folder is removed too, as nothing else belongs there.
     public func removeExpired(olderThan maximumAge: TimeInterval = Self.maximumAge, now: Date = Date()) {

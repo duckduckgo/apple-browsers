@@ -39,6 +39,17 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         XCTAssertTrue(flag.supportsLocalOverriding)
     }
 
+    func testAvailabilityReadsTheCurrentFlagState() {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
+
+        XCTAssertFalse(feature.isAvailable)
+        flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        XCTAssertTrue(feature.isAvailable)
+        flags.enabledFeatureFlags = []
+        XCTAssertFalse(feature.isAvailable)
+    }
+
     func testMultiSelectionCountsOnlyEligibleTabsOnPhone() {
         let pages = (1...4).map { index in
             Tab(uid: "web-\(index)", link: Link(title: nil, url: URL(string: "https://example.com/\(index)")!), fireTab: false)
@@ -57,16 +68,5 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: false).isEmpty)
         flags.enabledFeatureFlags = []
         XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true).isEmpty)
-    }
-
-    func testAvailabilityReadsTheCurrentFlagState() {
-        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
-        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
-
-        XCTAssertFalse(feature.isAvailable)
-        flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
-        XCTAssertTrue(feature.isAvailable)
-        flags.enabledFeatureFlags = []
-        XCTAssertFalse(feature.isAvailable)
     }
 }

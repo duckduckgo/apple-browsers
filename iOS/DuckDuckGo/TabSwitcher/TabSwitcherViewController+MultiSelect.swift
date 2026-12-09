@@ -449,7 +449,9 @@ extension TabSwitcherViewController {
         let feature = aiChatMenusFeature
         guard isEditing, feature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
         let orderedTabs = selectedTabs.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
-        return feature.eligibleMultiSelection(in: orderedTabs, isPhone: DevicePlatform.isIphone)
+        return feature.eligibleMultiSelection(in: orderedTabs,
+                                              isPhone: DevicePlatform.isIphone,
+                                              configuredLimit: aiChatSettings.aiChatAttachMoreTabsLimit)
     }
 
     private func makeMultiSelectionAskDuckAIAction() -> (() -> Void)? {

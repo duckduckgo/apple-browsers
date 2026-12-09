@@ -62,11 +62,15 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
         let mixedSelection = [pages[0], excluded[0], pages[1], excluded[1], pages[2]]
 
-        XCTAssertEqual(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true).map(\.uid), ["web-1", "web-2", "web-3"])
-        XCTAssertTrue(feature.eligibleMultiSelection(in: pages, isPhone: true).isEmpty)
-        XCTAssertTrue(feature.eligibleMultiSelection(in: excluded, isPhone: true).isEmpty)
-        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: false).isEmpty)
+        let eligible = feature.eligibleMultiSelection(in: mixedSelection, isPhone: true, configuredLimit: 3)
+        XCTAssertEqual(eligible.map(\.uid), ["web-1", "web-2", "web-3"])
+        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true, configuredLimit: 2).isEmpty)
+        let withinLowerLimit = [pages[0], excluded[0], pages[1], excluded[1]]
+        XCTAssertEqual(feature.eligibleMultiSelection(in: withinLowerLimit, isPhone: true, configuredLimit: 2).map(\.uid), ["web-1", "web-2"])
+        XCTAssertTrue(feature.eligibleMultiSelection(in: pages, isPhone: true, configuredLimit: 4).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: excluded, isPhone: true, configuredLimit: 3).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: false, configuredLimit: 3).isEmpty)
         flags.enabledFeatureFlags = []
-        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true, configuredLimit: 3).isEmpty)
     }
 }

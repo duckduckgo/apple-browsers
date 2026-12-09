@@ -37,6 +37,10 @@ extension MainViewController {
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,
                                                    themeManager: themeManager)
+            sidebar.showTabPreview = { [weak self] previewable, isSelected, topLeft, isStillHovered in
+                self?.tabBarViewController.showTabPreview(for: previewable, isSelected: isSelected, topLeftPointInWindow: topLeft, isStillHovered: isStillHovered)
+            }
+            sidebar.hideTabPreview = { [weak self] in self?.tabBarViewController.hideTabPreview(allowQuickRedisplay: true) }
             tabSidebarViewController = sidebar
             tabBarViewController.hideTabPreview()
             tabBarViewController.view.isHidden = true

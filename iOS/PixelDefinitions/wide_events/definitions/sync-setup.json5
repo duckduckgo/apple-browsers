@@ -4,7 +4,7 @@
         "owners": ["pballart"],
         "meta": {
             "type": "ios-sync-setup",
-            "version": "0.0"
+            "version": "0.1"
         },
         "feature": {
             "name": "sync-setup",
@@ -90,6 +90,10 @@
                     "device_auth_shown": {
                         "type": "boolean",
                         "description": "Whether the device auth prompt appeared."
+                    },
+                    "device_auth_grace_period": {
+                        "type": "boolean",
+                        "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through."
                     },
                     "camera_permission": {
                         "type": "string",

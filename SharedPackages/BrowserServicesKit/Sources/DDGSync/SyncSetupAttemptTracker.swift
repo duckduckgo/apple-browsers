@@ -155,6 +155,13 @@ public final class SyncSetupAttemptTracker {
         }
     }
 
+    public func recordDeviceAuthPassed(withinGracePeriod: Bool) {
+        update {
+            guard $0.deviceAuthGracePeriod == nil else { return }
+            $0.deviceAuthGracePeriod = withinGracePeriod
+        }
+    }
+
     public func closeCodeScreen() {
         guard attempt?.steps.last == .codeScreen else { return }
         recordStep(.codeEntry)

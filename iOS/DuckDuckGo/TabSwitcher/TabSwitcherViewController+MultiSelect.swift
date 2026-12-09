@@ -395,6 +395,22 @@ extension TabSwitcherViewController {
     // via the chrome's actions, configured in viewDidLoad() through makeChromeActions()
 }
 
+extension TabSwitcherViewController {
+
+    var aiChatMenusFeature: AIChatTabSwitcherMenusFeature {
+        AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
+    }
+
+    func openAIChatWithTabs(_ tabs: [Tab]) {
+        guard !isProcessingUpdates, !isBeingDismissed, presentedViewController == nil,
+              aiChatMenusFeature.isAvailable, aiChatSettings.isAIChatEnabled,
+              tabs.allSatisfy({ tab in tabsModel.tabs.contains(where: { $0 === tab }) }) else { return }
+        let eligibleTabs = aiChatMenusFeature.eligibleTabs(in: tabs)
+        guard !eligibleTabs.isEmpty else { return }
+        delegate?.tabSwitcher(self, didRequestAIChatWith: eligibleTabs)
+    }
+}
+
 // MARK: Edit menu actions
 extension TabSwitcherViewController {
 

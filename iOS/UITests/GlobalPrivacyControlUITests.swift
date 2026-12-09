@@ -39,16 +39,13 @@ final class GlobalPrivacyControlUITests: UITestCase {
         openWebTrackingProtectionFromSettings()
         assertGPC(isOn: false)
 
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-clearAllDefaults" }
-        app.launch()
+        relaunchAppPreservingState()
         openWebTrackingProtection()
         assertGPC(isOn: false)
         gpcToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         assertGPC(isOn: true)
 
-        app.terminate()
-        app.launch()
+        relaunchAppPreservingState()
         openWebTrackingProtection()
         assertGPC(isOn: true)
     }

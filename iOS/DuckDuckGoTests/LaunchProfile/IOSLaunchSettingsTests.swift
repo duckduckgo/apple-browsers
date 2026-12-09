@@ -240,11 +240,11 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func keyboardOnNewTabIsReadBackWhereKeyboardSettingsReadsIt() throws {
+    func keyboardOnNewTabUpdatesKeyboardSettings() throws {
         let outcome = try apply(#"{"settings.keyboard.onNewTab": false}"#)
 
         #expect(outcome.isSuccess)
-        #expect(UserDefaultsWrapper(key: .keyboardOnNewTab, defaultValue: true, container: defaults).wrappedValue == false)
+        #expect(!KeyboardSettings(defaults: defaults).onNewTab)
     }
 
     @available(iOS 16, macOS 13, *)

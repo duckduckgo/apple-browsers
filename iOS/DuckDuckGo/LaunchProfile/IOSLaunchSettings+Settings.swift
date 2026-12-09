@@ -20,7 +20,6 @@
 #if DEBUG || ALPHA
 
 import BrowserServicesKit
-import Core
 import Foundation
 import LaunchProfile
 import Persistence
@@ -90,11 +89,11 @@ extension IOSLaunchSettings {
                        name: { String(describing: $0) }) { settings.autoClearTiming = $0 }
     }
 
-    /// The Keyboard setting "New Tab", stored where `KeyboardSettings.onNewTab` reads it.
     static func keyboardOnNewTab(_ appDefaults: UserDefaults) -> LaunchSetting {
         LaunchSetting("settings.keyboard.onNewTab",
                       summary: "true shows the keyboard when a new tab opens; false doesn't.") { (isOn: Bool) in
-            appDefaults.set(isOn, forKey: UserDefaultsWrapper<Bool>.Key.keyboardOnNewTab.rawValue)
+            var keyboardSettings = KeyboardSettings(defaults: appDefaults)
+            keyboardSettings.onNewTab = isOn
         }
     }
 

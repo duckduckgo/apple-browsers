@@ -317,20 +317,26 @@ final class LaunchOptionsHandlerTests {
     @Test(.timeLimit(.minutes(1)))
     func testAnimationOverrideRequiresUITestingAndExplicitOptIn() {
         let original = UIView.areAnimationsEnabled
-        defer { UIView.setAnimationsEnabled(original) }
+        let argumentDomain = userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer {
+            UIView.setAnimationsEnabled(original)
+            userDefaults.setVolatileDomain(argumentDomain, forName: UserDefaults.argumentDomain)
+        }
+        let key = LaunchOptionsHandler.disableAnimations
+        // A saved preference must never act as a launch opt-in.
+        userDefaults.set("true", forKey: key)
         for initiallyEnabled in [false, true] {
-            for (testing, optIn) in [(false, false), (false, true), (true, false), (true, true)] {
-                UIView.setAnimationsEnabled(initiallyEnabled)
-                var environment: [String: String] = [:]
-                if testing { environment["UITEST_MODE"] = "1" }
-                if optIn {
-                    userDefaults.set("true", forKey: LaunchOptionsHandler.disableAnimations)
-                } else {
-                    userDefaults.removeObject(forKey: LaunchOptionsHandler.disableAnimations)
+            for testing in [false, true] {
+                for argument in [nil, "false", "true"] {
+                    UIView.setAnimationsEnabled(initiallyEnabled)
+                    var arguments = argumentDomain
+                    arguments[key] = argument
+                    userDefaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+                    let environment = testing ? ["UITEST_MODE": "1"] : [:]
+                    let sut = LaunchOptionsHandler(environment: environment, userDefaults: userDefaults, arguments: [])
+                    sut.applyUITestOverrides(featureFlagOverrideStore: userDefaults, configRolloutStore: userDefaults)
+                    #expect(UIView.areAnimationsEnabled == (initiallyEnabled && !(testing && argument == "true")))
                 }
-                let sut = LaunchOptionsHandler(environment: environment, userDefaults: userDefaults, arguments: [])
-                sut.applyUITestOverrides(featureFlagOverrideStore: userDefaults, configRolloutStore: userDefaults)
-                #expect(UIView.areAnimationsEnabled == (initiallyEnabled && !(testing && optIn)))
             }
         }
     }

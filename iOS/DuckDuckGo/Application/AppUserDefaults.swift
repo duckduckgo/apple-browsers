@@ -209,6 +209,14 @@ public class AppUserDefaults: AppSettings {
         
     }
 
+    /// Clears the Fire preferences that UI-test launch profiles can save in the app defaults suite.
+    func resetFirePreferences() {
+        guard let userDefaults else { return }
+        userDefaults.removeObject(forKey: Keys.autoClearActionKey)
+        userDefaults.removeObject(forKey: Keys.autoClearTimingKey)
+        userDefaults.removeObject(forKey: Keys.currentFireButtonAnimationKey)
+    }
+
     var autoClearAction: FireRequest.Options {
         
         get {

@@ -41,7 +41,7 @@ class UITestCase: XCTestCase {
         [:]
     }
 
-    /// The launch profile the next `app.launch()` sends. `configureAppLaunch` resets it.
+    /// The launch profile sent on each app launch, including state-preserving relaunches.
     private var launchProfile: [String: Any] = [:]
 
     var launchesAppInSetUp: Bool {
@@ -52,7 +52,7 @@ class UITestCase: XCTestCase {
         try super.setUpWithError()
         continueAfterFailure = false
 
-        try configureAppLaunch(clearingState: true)
+        try configureAppLaunch()
         if launchesAppInSetUp {
             app.launch()
         }
@@ -74,33 +74,27 @@ class UITestCase: XCTestCase {
         return website
     }
 
-    /// Adds launch profile keys for the next launch, on top of the class's profile. Call it before `app.launch()`.
-    /// `relaunchAppPreservingState()` starts again from the class's profile.
-    func setLaunchProfile(_ keys: [String: Any], file: StaticString = #filePath, line: UInt = #line) {
+    /// Adds or replaces keys in the profile used for subsequent launches.
+    func mergeLaunchProfile(_ keys: [String: Any], file: StaticString = #filePath, line: UInt = #line) {
         launchProfile.merge(keys) { _, new in new }
         applyLaunchProfile(file: file, line: line)
     }
 
-    /// Relaunches without resetting defaults so tests can exercise multi-launch flows.
-    /// Internal-user mode and the class's launch profile are applied on every launch.
-    func relaunchAppPreservingState() throws {
+    /// Relaunches without clearing defaults, reapplying the current profile and optional overrides.
+    func relaunchAppPreservingState(overrides: [String: Any] = [:], file: StaticString = #filePath, line: UInt = #line) {
         app.terminate()
-        try configureAppLaunch(clearingState: false)
+        app.launchArguments.removeAll { $0 == "-clearAllDefaults" }
+        mergeLaunchProfile(overrides, file: file, line: line)
         app.launch()
     }
 
-    private func configureAppLaunch(clearingState: Bool) throws {
-        var launchArguments: [String] = []
-        if clearingState {
-            launchArguments += ["-clearAllDefaults"]
-        }
-        launchArguments += [
+    private func configureAppLaunch() throws {
+        app.launchArguments = [
+            "-clearAllDefaults",
             "isRunningUITests",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
         ]
-
-        app.launchArguments = launchArguments
         app.launchEnvironment = ["UITEST_MODE": "1"]
 
         launchProfile = [

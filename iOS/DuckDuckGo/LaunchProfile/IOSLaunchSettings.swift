@@ -62,7 +62,8 @@ enum IOSLaunchSettings {
         let flagRequirements = dependencies.flagOverridesNeedInternalUser ? requiresInternalUser : [:]
         return LaunchSettings(
             [internalUser(store: dependencies.internalUserStore),
-             onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument)]
+             onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument),
+             disableAnimations(setLaunchArgument: dependencies.setLaunchArgument)]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
@@ -73,7 +74,6 @@ enum IOSLaunchSettings {
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
-                        setLaunchArgument: dependencies.setLaunchArgument,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
                         customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
@@ -95,6 +95,14 @@ enum IOSLaunchSettings {
     static func onboardingCompleted(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
         LaunchSetting("onboardingCompleted", summary: "true skips onboarding; false shows it. Same as -isOnboardingCompleted.") { (isCompleted: Bool) in
             setLaunchArgument(String(isCompleted), LaunchOptionsHandler.isOnboardingCompleted)
+        }
+    }
+
+    /// For this launch only, like a launch argument. UI tests use it to make waits and taps predictable.
+    static func disableAnimations(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.disableAnimations",
+                      summary: "true turns off UIKit animations for this launch. Applies in UI test mode only.") { (isDisabled: Bool) in
+            setLaunchArgument(String(isDisabled), LaunchOptionsHandler.disableAnimations)
         }
     }
 

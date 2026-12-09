@@ -44,7 +44,9 @@ extension Initializing {
 
     /// Runs before `Launching` builds any dependency, so every service starts from the state these arguments set.
     private func applyLaunchArguments() {
-        LaunchOptionsHandler().resetAppStateIfNeeded()
+        LaunchOptionsHandler().resetAppStateIfNeeded {
+            AppUserDefaults().resetFirePreferences()
+        }
 #if DEBUG || ALPHA
         LaunchProfileStartup.applyIfNeeded()
 #endif

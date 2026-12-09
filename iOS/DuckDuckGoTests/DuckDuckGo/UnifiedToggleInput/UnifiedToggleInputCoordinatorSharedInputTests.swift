@@ -226,6 +226,42 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(instrumentation.failures, [])
     }
 
+    func testWhenTheShareLandsInABackgroundTabThenItWaitsPastTheTimeoutAndAttachesWhenTheTabComesBack() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.sharedInputModelsTimeout = 0.05
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab("other-tab")
+        var settled = 0
+
+        sut.attachSharedInput(makeInput([.image], text: "What is this?"), toTab: tab, instrumentation: instrumentation) { settled += 1 }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(settled, 0, "Still waiting for its tab, past the timeout")
+
+        sut.activateForTab(tab)
+
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
+        XCTAssertEqual(sut.currentText, "What is this?")
+        XCTAssertEqual(instrumentation.failures, [])
+        XCTAssertEqual(settled, 1)
+    }
+
+    func testWhenTheModelListTimesOutWhileTheTabIsInTheBackgroundThenTheTextLandsWhenItComesBack() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.sharedInputModelsTimeout = 0.05
+        sut.activateForTab("other-tab")
+        var settled = 0
+
+        sut.attachSharedInput(makeInput([.image], text: "What is this?"), toTab: tab, instrumentation: instrumentation) { settled += 1 }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(settled, 0)
+
+        sut.activateForTab(tab)
+
+        XCTAssertEqual(sut.currentText, "What is this?")
+        XCTAssertEqual(instrumentation.failures, [.modelsUnavailable])
+        XCTAssertEqual(settled, 1)
+    }
+
     // MARK: - Helpers
 
     private func makeCoordinator(selectedModelId: String) -> UnifiedToggleInputCoordinator {

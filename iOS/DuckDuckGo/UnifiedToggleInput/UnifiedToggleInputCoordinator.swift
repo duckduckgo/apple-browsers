@@ -962,6 +962,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             configureTabAttachments(source: sourceProvider(uid), feature: feature, synchronizesDraft: false)
         }
         applyState(stateStore.state(for: uid))
+        settleTimedOutSharedInputIfNeeded()
         updateInitialPromptPreparationState()
         refreshNewChatState()
     }
@@ -3880,6 +3881,9 @@ extension UnifiedToggleInputCoordinator {
         let instrumentation: DuckAIShareInstrumentation
         /// Called once the share has landed or been given up on, so its files can be deleted.
         let onSettled: () -> Void
+        /// The model list hadn't loaded in time while this share's tab was in the background. It settles without
+        /// files when the tab comes back, unless the list has loaded by then.
+        var timedOutWithoutModels = false
     }
 
     static let sharedFileAttachmentSource = "share_sheet"
@@ -3897,10 +3901,27 @@ extension UnifiedToggleInputCoordinator {
         pendingSharedInputs[tabUID] = pending
         applyPendingSharedInputIfReady()
         DispatchQueue.main.asyncAfter(deadline: .now() + sharedInputModelsTimeout) { [weak self] in
-            guard let self, let waiting = self.pendingSharedInputs[tabUID], waiting.id == pending.id else { return }
-            Logger.aiChat.error("Ask Duck.ai: the model list didn't load in time for a share")
-            self.settleWithoutModels(waiting)
+            self?.handleSharedInputModelsTimeout(pendingID: pending.id, tabUID: tabUID)
         }
+    }
+
+    /// Gives up on the model list only. A share whose tab is in the background waits for it to come back, where
+    /// activating the tab applies it (`applyState` → `handleModelsUpdated`).
+    private func handleSharedInputModelsTimeout(pendingID: UUID, tabUID: TabUID) {
+        guard let waiting = pendingSharedInputs[tabUID], waiting.id == pendingID, modelStore.models.isEmpty else { return }
+        Logger.aiChat.error("Ask Duck.ai: the model list didn't load in time for a share")
+        if tabUID == currentTabUID {
+            settleWithoutModels(waiting)
+        } else {
+            pendingSharedInputs[tabUID]?.timedOutWithoutModels = true
+        }
+    }
+
+    /// A share that timed out in the background lands its text once its tab is in front again.
+    private func settleTimedOutSharedInputIfNeeded() {
+        guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID],
+              pending.timedOutWithoutModels else { return }
+        settleWithoutModels(pending)
     }
 
     private func applyPendingSharedInputIfReady() {

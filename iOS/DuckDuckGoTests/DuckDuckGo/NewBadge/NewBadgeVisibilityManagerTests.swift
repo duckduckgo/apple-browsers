@@ -177,7 +177,6 @@ final class DefaultNewBadgeConfigProviderTests: XCTestCase {
         """
 
         return DefaultNewBadgeConfigProvider(
-            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.personalInformationRemoval]),
             privacyConfigurationManager: privacyConfigurationManager
         )
     }

@@ -349,7 +349,7 @@ struct SettingsSubscriptionView: View {
             var statusIndicator: StatusIndicator? = hasDBPEntitlement ? settingsViewModel.dbpProfileStatusIndicator : .off
 
             let destination: LazyView<AnyView> = {
-                if settingsViewModel.isPIREnabled, let vcProvider = settingsViewModel.dataBrokerProtectionViewControllerProvider {
+                if let vcProvider = settingsViewModel.dataBrokerProtectionViewControllerProvider {
                     return LazyView(AnyView(DataBrokerProtectionViewControllerRepresentation(dbpViewControllerProvider: vcProvider)
                         .edgesIgnoringSafeArea(.bottom)))
                 } else {

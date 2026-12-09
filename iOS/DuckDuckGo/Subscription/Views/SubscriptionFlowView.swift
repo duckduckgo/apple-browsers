@@ -285,7 +285,7 @@ struct SubscriptionFlowView: View {
     /// Shared by the hidden PIR `NavigationLink` above and the onboarding flow's `pirScreen`.
     @ViewBuilder
     private var pirDestination: some View {
-        if viewModel.isPIREnabled, let provider = viewModel.dataBrokerProtectionViewControllerProvider {
+        if let provider = viewModel.dataBrokerProtectionViewControllerProvider {
             DataBrokerProtectionViewControllerRepresentation(dbpViewControllerProvider: provider)
                 .edgesIgnoringSafeArea(.bottom)
         } else {

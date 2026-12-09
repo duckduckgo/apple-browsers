@@ -118,10 +118,6 @@ final class SubscriptionFlowViewModel: ObservableObject {
     // Read only View State - Should only be modified from the VM
     @Published private(set) var state = State()
 
-    var isPIREnabled: Bool {
-        featureFlagger.isFeatureOn(.personalInformationRemoval)
-    }
-
     // MARK: - Notifications Denied Dialog
 
     private var notificationsDeniedDialogContinuation: CheckedContinuation<NotificationsDeniedDialogAction, Never>?
@@ -152,8 +148,7 @@ final class SubscriptionFlowViewModel: ObservableObject {
     }
 
     var isPIRAvailable: Bool {
-        PIRAvailability.isAvailable(isPIREnabled: isPIREnabled,
-                                    meetsLocaleRequirement: meetsPIRLocaleRequirement(),
+        PIRAvailability.isAvailable(meetsLocaleRequirement: meetsPIRLocaleRequirement(),
                                     provider: dataBrokerProtectionViewControllerProvider)
     }
 

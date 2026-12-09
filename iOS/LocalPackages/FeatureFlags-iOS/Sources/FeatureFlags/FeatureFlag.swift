@@ -233,9 +233,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220432678359933
     case stripeProductsByPlanCountry
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866611730044
-    case personalInformationRemoval
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866712516861
     /// This is off by default.  We can turn it on to get daily pixels of users's widget usage for a short time.
     case widgetReporting
@@ -1008,8 +1005,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(PrivacyProSubfeature.supportsAlternateStripePaymentFlow))
         case .stripeProductsByPlanCountry:
             Config(defaultValue: .enabled, source: .remoteReleasable(PrivacyProSubfeature.stripeProductsByPlanCountry))
-        case .personalInformationRemoval:
-            Config(source: .remoteReleasable(DBPSubfeature.pirRollout))
         case .widgetReporting:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.widgetReporting), supportsLocalOverriding: false)
         case .iPhoneDuoLaunchReporting:

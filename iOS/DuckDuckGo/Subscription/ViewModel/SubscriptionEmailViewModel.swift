@@ -69,10 +69,6 @@ final class SubscriptionEmailViewModel: ObservableObject {
     // Read only View State - Should only be modified from the VM
     @Published private(set) var state = State()
 
-    var isPIREnabled: Bool {
-        featureFlagger.isFeatureOn(.personalInformationRemoval)
-    }
-
     enum SubscriptionRestoreError: Error {
         case subscriptionExpired,
              generalError

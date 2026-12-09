@@ -59,8 +59,7 @@ struct SubscriptionEmailView: View {
                                                                                              isInternalUser: AppDependencyProvider.shared.internalUserDecider.isInternalUser, featureFlagger: featureFlagger)).navigationViewStyle(.stack)),
                        isActive: $isShowingITR,
                        label: { EmptyView() })
-        if viewModel.isPIREnabled,
-           let vcProvider = viewModel.dataBrokerProtectionViewControllerProvider {
+        if let vcProvider = viewModel.dataBrokerProtectionViewControllerProvider {
             NavigationLink(
                 destination: LazyView(DataBrokerProtectionViewControllerRepresentation(dbpViewControllerProvider: vcProvider)
                     .edgesIgnoringSafeArea(.bottom)

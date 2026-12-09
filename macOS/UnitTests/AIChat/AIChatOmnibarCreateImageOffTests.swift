@@ -141,25 +141,31 @@ final class AIChatOmnibarCreateImageOffTests: XCTestCase {
         omnibarController.toggleImageGenerationMode()
         drainMainQueue()
 
+        let row = try XCTUnwrap(promptSuggestionsRow(in: promptContainer.view))
+        XCTAssertFalse(row.chips.isEmpty, "The row shows for the first appearance")
+
         promptContainer.promptSuggestionsPanelDidHide()
         promptContainer.refreshPromptSuggestions()
         drainMainQueue()
 
-        XCTAssertNotNil(provider.suggestions(attachments: [], isCreateImageOn: true, text: "", holding: nil),
-                        "Hiding the panel doesn't end the trigger, so the set isn't latched")
+        XCTAssertFalse(row.chips.isEmpty, "Hiding the panel doesn't end the trigger, so the row comes back")
 
         omnibarController.toggleImageGenerationMode()
         promptContainer.refreshPromptSuggestions()
         drainMainQueue()
 
-        XCTAssertNil(provider.suggestions(attachments: [], isCreateImageOn: true, text: "", holding: nil),
-                     "Turning Create Image off ends it")
+        XCTAssertTrue(row.chips.isEmpty, "Turning Create Image off ends the trigger")
     }
 
     // MARK: - Helpers
 
     private func chats(_ count: Int) -> [AIChatSuggestion] {
         (0..<count).map { AIChatSuggestion(id: "chat-\($0)", title: "Chat \($0)", isPinned: false, chatId: "chat-\($0)") }
+    }
+
+    private func promptSuggestionsRow(in view: NSView) -> AIChatPromptSuggestionsRowView? {
+        if let row = view as? AIChatPromptSuggestionsRowView { return row }
+        return view.subviews.lazy.compactMap { self.promptSuggestionsRow(in: $0) }.first
     }
 
     private func createImagePill(in view: NSView) -> AIChatOmnibarToolButton? {

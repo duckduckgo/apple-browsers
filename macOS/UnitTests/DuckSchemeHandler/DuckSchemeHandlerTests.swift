@@ -629,4 +629,20 @@ final class DuckSchemeHandlerTests: XCTestCase {
 
         XCTAssertNotEqual(task.response?.mimeType, "application/json")
     }
+
+    @MainActor
+    func testWhenOfflineGamesFlagTurnsOffWhileRunningThenGamesFilesStopBeingServed() {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        let handler = DuckURLSchemeHandler(featureFlagger: featureFlagger)
+        let request = URLRequest(url: URL(string: "duck://games/manifest.json")!)
+        let servedTask = MockSchemeTask(request: request)
+        handler.webView(WKWebView(), start: servedTask)
+        XCTAssertEqual(servedTask.response?.mimeType, "application/json")
+
+        featureFlagger.featuresStub[FeatureFlag.offlineGames.rawValue] = false
+        let refusedTask = MockSchemeTask(request: request)
+        handler.webView(WKWebView(), start: refusedTask)
+
+        XCTAssertNotEqual(refusedTask.response?.mimeType, "application/json")
+    }
 }

@@ -220,9 +220,10 @@ extension LaunchOptionsHandler {
 extension LaunchOptionsHandler {
 
     /// `-clearAllDefaults` wipes saved state. Called first at launch, so a launch profile and every service start from it.
-    public func resetAppStateIfNeeded() {
+    public func resetAppStateIfNeeded(additionalReset: () -> Void = {}) {
         guard arguments.contains("-clearAllDefaults") else { return }
         AppStateReset(userDefaults: userDefaults).reset()
+        additionalReset()
     }
 
     /// The argument that overrides `flag`, as `-ff.<flag> true` would.
@@ -257,7 +258,8 @@ extension LaunchOptionsHandler {
         featureFlagOverrideStore: KeyValueStoring,
         configRolloutStore: UserDefaults
     ) {
-        if isUITesting && userDefaults.string(forKey: Self.disableAnimations) == "true" {
+        if isUITesting,
+           userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.disableAnimations] as? String == "true" {
             UIView.setAnimationsEnabled(false)
         }
 

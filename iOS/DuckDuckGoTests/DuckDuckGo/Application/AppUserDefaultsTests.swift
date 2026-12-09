@@ -47,6 +47,21 @@ class AppUserDefaultsTests: XCTestCase {
         super.tearDown()
     }
 
+    func testResetFirePreferencesRestoresDefaultsAndKeepsOtherPreferences() {
+        let appUserDefaults = AppUserDefaults(groupName: testGroupName)
+        appUserDefaults.autoClearAction = [.tabs, .data]
+        appUserDefaults.autoClearTiming = .delay15min
+        appUserDefaults.currentFireButtonAnimation = .none
+        appUserDefaults.longPressPreviews = false
+
+        appUserDefaults.resetFirePreferences()
+
+        XCTAssertTrue(appUserDefaults.autoClearAction.isEmpty)
+        XCTAssertEqual(appUserDefaults.autoClearTiming, .termination)
+        XCTAssertEqual(appUserDefaults.currentFireButtonAnimation, .fireRising)
+        XCTAssertFalse(appUserDefaults.longPressPreviews)
+    }
+
     func testWhenLinkPreviewsIsSetThenItIsPersisted() {
 
         let appUserDefaults = AppUserDefaults(groupName: testGroupName)

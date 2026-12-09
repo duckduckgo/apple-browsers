@@ -62,7 +62,7 @@ final class AppLaunchUITests: UITestCase {
 
     private func assertContextMenusKeepBrowserControlsVisible(floating: Bool, file: StaticString = #filePath, line: UInt = #line) throws {
         let site = try localWebsite()
-        setLaunchProfile([
+        mergeLaunchProfile([
             "featureFlags.floatingUIiOS26": floating,
             "featureFlags.floatingUIiOS27": floating,
             "featureFlags.fireMode": true,
@@ -74,6 +74,7 @@ final class AppLaunchUITests: UITestCase {
         ], file: file, line: line)
         app.launch()
         app.dismissAddressBarEditing(file: file, line: line)
+        assertToolbarVariant(floating: floating, file: file, line: line)
 
         let tabs = app.buttons["Browser.Toolbar.Button.TabSwitcher"]
         let fire = app.buttons["Browser.Toolbar.Button.Fire"]
@@ -155,7 +156,7 @@ final class AppLaunchUITests: UITestCase {
     }
 
     func testReadinessInPortraitAndLandscape() {
-        setLaunchProfile(["debug.disableAnimations": true])
+        mergeLaunchProfile(["debug.disableAnimations": true])
         app.launch()
         app.dismissLaunchKeyboard()
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -183,7 +184,7 @@ final class AppLaunchUITests: UITestCase {
             // The New Tab page raises the keyboard at launch unless the New Tab keyboard setting is off.
             profile["settings.keyboard.onNewTab"] = false
         }
-        setLaunchProfile(profile, file: file, line: line)
+        mergeLaunchProfile(profile, file: file, line: line)
         app.launch()
         XCTAssertTrue(app.searchEntry.waitForExistence(timeout: UITestTimeouts.navigation), file: file, line: line)
         if editing {
@@ -195,6 +196,7 @@ final class AppLaunchUITests: UITestCase {
 
         app.dismissAddressBarEditing(file: file, line: line)
         XCTAssertFalse(app.keyboards.firstMatch.exists, file: file, line: line)
+        assertToolbarVariant(floating: floating, file: file, line: line)
         app.buttons["Browser.Toolbar.Button.TabSwitcher"].tapWhenHittable(in: app, file: file, line: line)
         XCTAssertTrue(
             app.buttons["TabSwitcher.Button.Done"].waitForExistence(timeout: UITestTimeouts.elementExistence),
@@ -202,8 +204,17 @@ final class AppLaunchUITests: UITestCase {
         app.assertTabCount(1, file: file, line: line)
     }
 
+    private func assertToolbarVariant(floating: Bool, file: StaticString, line: UInt) {
+        // iPad and older iOS versions do not have a floating toolbar variant.
+        guard #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let identifier = floating ? "Browser.Toolbar.Floating" : "Browser.Toolbar.Regular"
+        let toolbar = app.browserWindow.descendants(matching: .any)[identifier]
+        XCTAssertTrue(toolbar.waitForExistence(timeout: UITestTimeouts.elementExistence),
+                      "Expected toolbar variant \(identifier).", file: file, line: line)
+    }
+
     func testSlideToDeleteRequiresCompletedDrag() {
-        setLaunchProfile([
+        mergeLaunchProfile([
             "featureFlags.slideToDelete": true,
             "featureFlags.fireMode": true,
             "featureFlags.fireButtonRefinements": true,
@@ -273,7 +284,7 @@ final class AppLaunchUITests: UITestCase {
 
     func testSlideToDeleteLandscapeModalWidthAndRotation() {
         // This case checks the sheet's layout and drag behavior independently of the Fire animation.
-        setLaunchProfile(["settings.fireAnimation": "none"])
+        mergeLaunchProfile(["settings.fireAnimation": "none"])
         openFireConfirmationForWidthTest(slideToDelete: true, orientation: .portrait)
         defer { XCUIDevice.shared.orientation = .portrait }
         let slider = app.buttons["alert.forget-data.confirm"]
@@ -319,7 +330,7 @@ final class AppLaunchUITests: UITestCase {
 
     private func openFireConfirmationForWidthTest(slideToDelete: Bool, orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
-        setLaunchProfile([
+        mergeLaunchProfile([
             "featureFlags.slideToDelete": slideToDelete,
             "featureFlags.fireMode": true,
             "featureFlags.fireButtonRefinements": true,
@@ -348,7 +359,7 @@ final class AppLaunchUITests: UITestCase {
     }
 
     func testAutoClearOnRelaunchShowsNewTabInTabSwitcher() {
-        setLaunchProfile([
+        mergeLaunchProfile([
             "featureFlags.floatingUIiOS26": true,
             "featureFlags.floatingUIiOS27": true,
             "featureFlags.fireMode": true,
@@ -366,13 +377,10 @@ final class AppLaunchUITests: UITestCase {
         let originalTabs = [app.tabCell(at: 0), app.tabCell(at: 1)]
         app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
 
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-clearAllDefaults" }
-        setLaunchProfile([
+        relaunchAppPreservingState(overrides: [
             "settings.autoClear.options": ["tabs", "data"],
             "settings.autoClear.timing": "termination",
         ])
-        app.launch()
 
         let newTabPage = app.browserWindow.scrollViews.firstMatch
         XCTAssertTrue(

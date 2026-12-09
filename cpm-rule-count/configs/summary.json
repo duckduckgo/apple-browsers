@@ -175,6 +175,35 @@
       "compactBytes": 1420080,
       "configBytes": 1853641,
       "sha256": "e67ba0450a3f5d51"
+    },
+    {
+      "set": "double-real",
+      "version": 1796750214414,
+      "state": "enabled",
+      "generic": 1822,
+      "siteSpecific": 1956,
+      "frame": 32,
+      "frameSiteSpecific": 32,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          1822
+        ],
+        "frameRuleRange": [
+          1822,
+          1854
+        ],
+        "specificRuleRange": [
+          1822,
+          3778
+        ],
+        "genericStringEnd": 8333,
+        "frameStringEnd": 8429
+      },
+      "compactBytes": 1450969,
+      "configBytes": 1884530,
+      "sha256": "c106c2a9953c4321"
     }
   ]
 }

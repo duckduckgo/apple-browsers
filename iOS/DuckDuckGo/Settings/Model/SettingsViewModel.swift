@@ -102,17 +102,6 @@ final class SettingsViewModel: ObservableObject {
     private let onboardingSearchExperienceSettingsResolver: OnboardingSearchExperienceSettingsResolver
     private let adBlockingAvailability: AdBlockingAvailabilityProviding
 
-    private lazy var newBadgeVisibilityManager: NewBadgeVisibilityManaging = {
-        NewBadgeVisibilityManager(
-            keyValueStore: keyValueStore,
-            configProvider: DefaultNewBadgeConfigProvider(
-                featureFlagger: featureFlagger,
-                privacyConfigurationManager: privacyConfigurationManager
-            ),
-            currentAppVersionProvider: { AppVersion.shared.versionNumber }
-        )
-    }()
-
     private var afterInactivityStorage: any ThrowingKeyedStoring<AfterInactivitySettingKeys> {
         keyValueStore.throwingKeyedStoring()
     }
@@ -1721,23 +1710,6 @@ extension SettingsViewModel {
 
     func openEmailSupport() {
         urlOpener.open(URL.emailProtectionSupportLink)
-    }
-
-    func shouldShowNewBadge(for feature: NewBadgeFeature) -> Bool {
-        guard isFeatureAvailableForNewBadge(feature) else { return false }
-        return newBadgeVisibilityManager.shouldShowBadge(for: feature)
-    }
-
-    func storeNewBadgeFirstImpressionDateIfNeeded(for feature: NewBadgeFeature) {
-        guard isFeatureAvailableForNewBadge(feature) else { return }
-        newBadgeVisibilityManager.storeFirstImpressionDateIfNeeded(for: feature)
-    }
-
-    private func isFeatureAvailableForNewBadge(_ feature: NewBadgeFeature) -> Bool {
-        switch feature {
-        case .personalInformationRemoval:
-            return isPIRAvailable
-        }
     }
 
     func openOtherPlatforms() {

@@ -163,6 +163,9 @@ class TabViewController: UIViewController {
     var containerStackView: UIStackView!
     /// Driven by `applyContextualOnboardingTopInset(_:)` to clear the floating chrome.
     var containerStackViewTopConstraint: NSLayoutConstraint?
+    /// Floating UI keeps the page out of the side safe area, except beside iPhone Duo's vertical bar, where the page
+    /// runs under the bar as in Safari.
+    var containerStackViewSideConstraints: (safeArea: [NSLayoutConstraint], edges: [NSLayoutConstraint])?
     var outerContainer: UIView!
     var webViewContainer: UIView!
     var webViewContainerBottomConstraint: NSLayoutConstraint?
@@ -336,6 +339,7 @@ class TabViewController: UIViewController {
     private var scrollViewAdjustmentBehaviorBeforeFloatingUI: WebViewScrollViewInsetUpdater.AdjustmentBehavior?
     /// Last chrome visibility fraction applied, so layout can be redone outside a visibility change.
     private var lastAppliedBarsVisibilityPercent: CGFloat = 1.0
+    private var appliedVerticalBarInsets: (left: CGFloat, right: CGFloat) = (0, 0)
     private var contextualOnboardingTopInset: CGFloat = 0
     let unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding
     let isFloatingUIFeatureEnabledForCurrentLaunch: Bool
@@ -1159,6 +1163,20 @@ class TabViewController: UIViewController {
 
     override func loadView() {
         configureRootView()
+    }
+
+    /// Folding and rotating iPhone Duo moves the vertical bar, and its trait can settle after the safe area does,
+    /// so the page's side layout is checked on every layout pass and reapplied only when the bar moved.
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        updateContainerSideConstraints()
+        let verticalBarInsets = BrowserToolbarView.verticalBarInsets(in: view)
+        if appliedVerticalBarInsets.left != verticalBarInsets.left || appliedVerticalBarInsets.right != verticalBarInsets.right {
+            appliedVerticalBarInsets = verticalBarInsets
+            if webView != nil {
+                applyWebViewLayout(for: chromeDelegate?.currentBarsVisibility ?? lastAppliedBarsVisibilityPercent, forceFloatingUIInsets: true)
+            }
+        }
     }
 
     override func viewDidLoad() {

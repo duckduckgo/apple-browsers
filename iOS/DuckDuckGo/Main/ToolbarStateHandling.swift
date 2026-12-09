@@ -50,7 +50,11 @@ protocol ToolbarStateHandling {
     /// Current tab-switcher control in the toolbar (default chrome button or a replaced view such as `TabSwitcherStaticButton`).
     var tabSwitcherView: UIView { get }
 
+    var verticalBarControls: VerticalBarControlsView? { get set }
+    var hostsButtonsInVerticalBar: Bool { get }
+
     func setTabSwitcherView(_ view: UIView)
+    func setHostsButtonsInVerticalBar(_ hosts: Bool)
     func updateToolbarWithState(_ state: ToolbarContentState)
 
     /// Views the toolbar shows for a new tab page or a loaded page, in display order.
@@ -59,6 +63,10 @@ protocol ToolbarStateHandling {
 
 final class ToolbarHandler: ToolbarStateHandling {
     weak var toolbar: BrowserToolbarView?
+    weak var verticalBarControls: VerticalBarControlsView?
+
+    /// iPhone Duo: the buttons live in the vertical status bar instead of the toolbar.
+    private(set) var hostsButtonsInVerticalBar = false
 
     lazy var backButton = {
         let button = BrowserChromeButton.createToolbarButton(title: UserText.keyCommandBrowserBack, image: DesignSystemImages.Glyphs.Size24.arrowLeft)
@@ -129,6 +137,14 @@ final class ToolbarHandler: ToolbarStateHandling {
         }
     }
 
+    func setHostsButtonsInVerticalBar(_ hosts: Bool) {
+        guard hostsButtonsInVerticalBar != hosts else { return }
+        hostsButtonsInVerticalBar = hosts
+        if let state {
+            applyToolbarLayout(for: state)
+        }
+    }
+
     func updateToolbarWithState(_ state: ToolbarContentState) {
         guard toolbar != nil else { return }
 
@@ -153,8 +169,18 @@ final class ToolbarHandler: ToolbarStateHandling {
             }
         }()
 
-        toolbar.setToolbarButtons(views)
+        if hostsButtonsInVerticalBar, let verticalBarControls {
+            toolbar.setToolbarButtons([])
+            verticalBarControls.setButtons(top: Array(views.prefix(Self.verticalBarTopButtonCount)),
+                                           bottom: Array(views.dropFirst(Self.verticalBarTopButtonCount)))
+        } else {
+            verticalBarControls?.setButtons(top: [], bottom: [])
+            toolbar.setToolbarButtons(views)
+        }
     }
+
+    /// Navigation (back and forward, or bookmarks and passwords on a new tab) goes at the top of the column, as in Safari.
+    private static let verticalBarTopButtonCount = 2
 
     func toolbarButtonViews(showsNewTabPage: Bool) -> [UIView] {
         if showsNewTabPage {

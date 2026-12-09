@@ -1477,6 +1477,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     // MARK: - Web view configuration
 
     public func attachExtensions(to configuration: WKWebViewConfiguration) {
+        // For perf testing: started with DDG_NO_CONTENT_SCRIPTS=1, the app loads pages without its extensions.
+        guard ProcessInfo.processInfo.environment["DDG_NO_CONTENT_SCRIPTS"] != "1" else { return }
         configuration.webExtensionController = controller
     }
 

@@ -254,6 +254,8 @@ final public class UserContentController: WKUserContentController {
     @MainActor
     private func installUserScripts(_ wkUserScripts: [WKUserScript], handlers: [UserScript]) {
         handlers.forEach { self.addHandler($0) }
+        // For perf testing: started with DDG_NO_CONTENT_SCRIPTS=1, the app loads pages without our scripts.
+        guard ProcessInfo.processInfo.environment["DDG_NO_CONTENT_SCRIPTS"] != "1" else { return }
         wkUserScripts.forEach(self.addUserScript)
 
 #if os(macOS)

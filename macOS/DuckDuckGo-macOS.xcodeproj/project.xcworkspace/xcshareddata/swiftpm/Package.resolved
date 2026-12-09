@@ -1,5 +1,5 @@
 {
-  "originHash" : "cdb60334f2c6bf2c0943e5878de8253bf1888d939eb5df225714f44e939c125f",
+  "originHash" : "39d866722c69e36a0fa145e68baa772770c506c35efabe94c981e2bede540b92",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -96,7 +96,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "6190ef36e8b357bf1b8db7a0c84cf83e7597a147"
+        "revision" : "c02cac593320dc687dd914f9af7e41c6f231200c"
       }
     },
     {

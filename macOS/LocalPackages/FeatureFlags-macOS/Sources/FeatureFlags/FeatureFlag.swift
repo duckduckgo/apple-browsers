@@ -643,6 +643,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219707245498821?focus=true
     case syncLoginNotification
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221064841943089?focus=true
+    case syncAuditLogBackgroundPolling
+
     /// Kill switch for the privacy disclosure shown while a file or image attachment is staged in
     /// a Duck.ai input.
     case aiChatAttachmentPrivacyDisclosure
@@ -1180,11 +1183,12 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.improvedPairingFlow), category: .sync)
         case .sendSyncSetupWideEvent:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent), category: .sync)
-
         case .syncLoginAuditLog:
-            Config(source: .remoteReleasable(SyncSubfeature.loginAuditLog), category: .sync)
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginAuditLog), category: .sync)
         case .syncLoginNotification:
-            Config(source: .remoteReleasable(SyncSubfeature.loginNotification), category: .sync)
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginNotification), category: .sync)
+        case .syncAuditLogBackgroundPolling:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.auditLogBackgroundPolling), category: .sync)
         case .bookmarksReorderByName:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.bookmarksReorderByName))
         case .aiChatUsageWarnings:
@@ -1244,7 +1248,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatDefaultModelNudge:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.defaultModelNudge), category: .duckAI)
         case .aiChatOfferTranslationAndSummarize:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
         case .aiChatSelectionTools:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.selectionTools), category: .duckAI)
         case .fastTrackingParameterFilter:

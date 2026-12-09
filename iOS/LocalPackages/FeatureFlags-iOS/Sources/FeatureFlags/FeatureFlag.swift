@@ -248,6 +248,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221029901228880
     case atRiskSearchCount
 
+    /// At-risk user segments for the re-engagement prompt experiment; settings hold the segment thresholds.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221162912801432
+    case atRiskSegments
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866469585479
     case daxEasterEggLogos
 
@@ -451,10 +455,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1213076120133808?focus=true
     case showNTPAfterIdleReturn
 
-    /// Coordinates presentation across modal prompts and visible promotional surfaces.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216996143775013?focus=true
-    case promoPresentationCoordination
-
     /// Routes the App Store rating prompt through the Promo Queue.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
@@ -599,6 +599,11 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesign
+
+    /// Rolls out the redesigned New Tab Page to brand-new installs, separately from existing users. On by default, so it can only be turned off remotely.
+    /// Not locally overridable: a `newTabPageRedesign` override chooses the New Tab Page for new installs too.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215169783702336
     case walletPassDownload
@@ -1011,6 +1016,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.iPhoneDuoLaunchReporting))
         case .atRiskSearchCount:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.atRiskSearchCount))
+        case .atRiskSegments:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.atRiskSegments))
         case .daxEasterEggLogos:
             Config(defaultValue: .enabled, source: .remoteReleasable(DaxEasterEggLogosSubfeature.featureEnabled))
         case .daxEasterEggPermanentLogo:
@@ -1146,8 +1153,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(TabSwitcherTrackerCountSubfeature.featureEnabled))
         case .showNTPAfterIdleReturn:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.showNTPAfterIdleReturn))
-        case .promoPresentationCoordination:
-            Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.promoPresentationCoordination))
         case .appRatingPromptCoordination:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.appRatingPromptCoordination))
         case .uiTestFeatureFlag:
@@ -1240,6 +1245,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.duckAISessionWideEvent))
         case .newTabPageRedesign:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesign))
+        case .newTabPageRedesignNewUsers:
+            Config(defaultValue: .enabled,
+                   source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesignNewUsers),
+                   supportsLocalOverriding: false)
         case .walletPassDownload:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.walletPassDownload))
         case .aiChatChromeShortcutIPad:

@@ -1775,14 +1775,14 @@ private extension PasswordManagementViewController {
 
     /// Decided afresh on every update, so an offer declined or fulfilled elsewhere disappears.
     func promoOffer(for state: PasswordManagementItemListModel.EmptyState?) -> PasswordManagerPromoOffer? {
-        guard showsPasswordManagerPromo, isEmptyForPromoFooter(state) else {
+        guard showsPasswordManagerPromo, isPasswordStoreEmpty(for: state) else {
             return nil
         }
 
         return makePromoOfferDecider().decideOffer(for: .passwords)
     }
 
-    func isEmptyForPromoFooter(_ state: PasswordManagementItemListModel.EmptyState?) -> Bool {
+    func isPasswordStoreEmpty(for state: PasswordManagementItemListModel.EmptyState?) -> Bool {
         switch state {
         case .noData:
             return true

@@ -353,12 +353,8 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         Logger.subscription.log("Fetch and update account email")
         guard subscriptionManager.isUserAuthenticated else { return false }
 
-        if forceRefresh {
-            await subscriptionManager.refreshEntitlements()
-        }
-
         do {
-            let account = try await subscriptionManager.account()
+            let account = try await subscriptionManager.account(forceRefresh: forceRefresh)
             Task { @MainActor in
                 self.state.subscriptionEmail = account.email
             }

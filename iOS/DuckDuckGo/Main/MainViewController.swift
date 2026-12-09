@@ -1740,13 +1740,11 @@ class MainViewController: UIViewController {
     private static let onScreenKeyboardMinimumHeight: CGFloat = 150
 
     @objc
-    private func keyboardDidShow(_ notification: Notification) {
-        keyboardShowing = BrowserKeyboardLayout.isShown(notification: notification)
+    private func keyboardDidShow() {
+        keyboardShowing = true
         isKeyboardHiding = false
-        if keyboardShowing {
-            productSurfaceTelemetry.keyboardActive()
-            dismissContextualSheetIfKeyboardIsForBackgroundContent()
-        }
+        productSurfaceTelemetry.keyboardActive()
+        dismissContextualSheetIfKeyboardIsForBackgroundContent()
         // Keyboard up. Fix minimal chrome bar spot.
         refreshMinimalChromeBottomAnchor()
         updateWebInputChromeVisibility()
@@ -1868,10 +1866,10 @@ class MainViewController: UIViewController {
         return isStandardBottomOmnibar && hasVisibleKeyboard && !isKeyboardOwnedByOmnibar
     }
 
-    /// UIKit can leave `keyboardShowing` set, for example after a rotation, with no hide to follow,
-    /// so a keyboard whose latest frame has no height doesn't count.
     private var hasVisibleKeyboard: Bool {
-        (keyboardShowing && latestKeyboardFrame.height > 0) || isKeyboardOverlappingContent
+        BrowserKeyboardLayout.isVisible(keyboardShowing: keyboardShowing,
+                                        latestFrame: latestKeyboardFrame,
+                                        isOverlappingContent: isKeyboardOverlappingContent)
     }
 
     /// Minimal chrome bar: stick to bottom behind keyboard. Lift above keyboard only when omnibar has

@@ -14,11 +14,12 @@
 <p>You can use this to validate that the URL bar keeps focus between reloads.</p>
 
 <script>
+    window.__autoRefreshGeneration = "__AUTO_REFRESH_GENERATION__";
+
     window.addEventListener('load', function () {
         var run = new URLSearchParams(location.search).get('run');
         if (run) {
-            var generation = sessionStorage.getItem('autoRefreshGeneration');
-            sessionStorage.removeItem('autoRefreshGeneration');
+            var generation = window.__autoRefreshGeneration;
 
             var loadedURL = new URL('/features/auto-refresh-loaded', location.origin);
             loadedURL.searchParams.set('run', run);
@@ -39,7 +40,9 @@
                 .then(function (response) { return response.text(); })
                 .then(function (nextGeneration) {
                     if (nextGeneration) {
-                        sessionStorage.setItem('autoRefreshGeneration', nextGeneration);
+                        var nextURL = new URL(location.href);
+                        nextURL.searchParams.set('generation', nextGeneration);
+                        history.replaceState(null, '', nextURL.toString());
                         location.reload();
                     } else {
                         setTimeout(checkForRequestedReload, 100);

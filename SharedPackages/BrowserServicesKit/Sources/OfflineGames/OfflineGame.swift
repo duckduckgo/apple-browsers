@@ -82,3 +82,83 @@ public final class OfflineGamesSchemeHandler: NSObject, WKURLSchemeHandler {
 
     public func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
 }
+
+extension OfflineGame {
+
+    /// Erases what the games saved (scores, initials, mute) in `dataStore`.
+    /// WebKit lists no website data record for duck://games, so removing website data never reaches it.
+    @MainActor public static func clearSavedData(in dataStore: WKWebsiteDataStore) async {
+        var components = URLComponents(url: indexURL, resolvingAgainstBaseURL: false)!
+        components.query = nil
+        await SavedDataEraser(dataStore: dataStore, origin: components.url!).run()
+    }
+}
+
+/// Opens the games' origin on a blank page in a hidden web view, and clears its localStorage there.
+@MainActor
+private final class SavedDataEraser: NSObject, WKNavigationDelegate {
+
+    private let webView: WKWebView
+    private let origin: URL
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var timeout: Task<Void, Never>?
+
+    init(dataStore: WKWebsiteDataStore, origin: URL) {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = dataStore
+        configuration.setURLSchemeHandler(BlankPageSchemeHandler(), forURLScheme: origin.scheme!)
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        self.origin = origin
+    }
+
+    func run() async {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            webView.navigationDelegate = self
+            webView.load(URLRequest(url: origin))
+            // Fire waits on this, so a load that never ends must not hold it up.
+            timeout = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                self?.finish()
+            }
+        }
+    }
+
+    private func finish() {
+        guard let continuation else { return }
+        self.continuation = nil
+        timeout?.cancel()
+        webView.stopLoading()
+        continuation.resume()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.evaluateJavaScript("localStorage.clear()") { [self] _, _ in finish() }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        finish()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        finish()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        finish()
+    }
+}
+
+/// Answers every request with an empty page, so clearing never loads the games.
+private final class BlankPageSchemeHandler: NSObject, WKURLSchemeHandler {
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        let response = HTTPURLResponse(url: urlSchemeTask.request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "text/html"])!
+        urlSchemeTask.didReceive(response)
+        urlSchemeTask.didReceive(Data())
+        urlSchemeTask.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
+}

@@ -66,6 +66,40 @@ struct OfflineGamesTests {
         #expect(!OfflineGame.isOffline(URLError(.timedOut)))
         #expect(!OfflineGame.isOffline(URLError(.cannotFindHost)))
     }
+
+    @available(iOS 16, macOS 13, *)
+    @MainActor
+    @Test("Clearing erases what the games saved", .timeLimit(.minutes(1)))
+    func clearErasesSavedData() async throws {
+        let dataStore = WKWebsiteDataStore.nonPersistent()
+        let writer = try await GamesPage.open(in: dataStore)
+        try await writer.run("localStorage.setItem('ddg_games_scores', 'ABC 100')")
+
+        await OfflineGame.clearSavedData(in: dataStore)
+
+        let reader = try await GamesPage.open(in: dataStore)
+        #expect(try await reader.run("return String(localStorage.getItem('ddg_games_scores'))") as? String == "null")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @MainActor
+    @Test("A games page left open reads nothing after clearing", .timeLimit(.minutes(1)))
+    func clearReachesOpenPage() async throws {
+        let dataStore = WKWebsiteDataStore.nonPersistent()
+        let page = try await GamesPage.open(in: dataStore)
+        try await page.run("localStorage.setItem('ddg_games_muted', 'true')")
+
+        await OfflineGame.clearSavedData(in: dataStore)
+
+        #expect(try await page.run("return String(localStorage.getItem('ddg_games_muted'))") as? String == "null")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @MainActor
+    @Test("Clearing returns when nothing was saved", .timeLimit(.minutes(1)))
+    func clearWithNothingSaved() async {
+        await OfflineGame.clearSavedData(in: WKWebsiteDataStore.nonPersistent())
+    }
 }
 
 private final class SchemeTask: NSObject, WKURLSchemeTask {
@@ -82,4 +116,49 @@ private final class SchemeTask: NSObject, WKURLSchemeTask {
     func didReceive(_ data: Data) { self.data.append(data) }
     func didFinish() { finished = true }
     func didFailWithError(_ error: Error) { finished = true }
+}
+
+/// A blank page on duck://games/, which shares localStorage with the games.
+@MainActor
+private final class GamesPage: NSObject, WKNavigationDelegate, WKURLSchemeHandler {
+    private var webView: WKWebView!
+    private var loaded: CheckedContinuation<Void, Error>?
+
+    static func open(in dataStore: WKWebsiteDataStore) async throws -> GamesPage {
+        let page = GamesPage()
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = dataStore
+        configuration.setURLSchemeHandler(page, forURLScheme: "duck")
+        page.webView = WKWebView(frame: .zero, configuration: configuration)
+        page.webView.navigationDelegate = page
+        try await withCheckedThrowingContinuation { continuation in
+            page.loaded = continuation
+            page.webView.load(URLRequest(url: URL(string: "duck://games/")!))
+        }
+        return page
+    }
+
+    @discardableResult
+    func run(_ script: String) async throws -> Any? {
+        try await webView.callAsyncJavaScript(script, contentWorld: .page)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loaded?.resume()
+        loaded = nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        loaded?.resume(throwing: error)
+        loaded = nil
+    }
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        urlSchemeTask.didReceive(HTTPURLResponse(url: urlSchemeTask.request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                                                 headerFields: ["Content-Type": "text/html"])!)
+        urlSchemeTask.didReceive(Data("<html></html>".utf8))
+        urlSchemeTask.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
 }

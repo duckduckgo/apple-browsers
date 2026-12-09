@@ -77,6 +77,51 @@ final class DuckAISharedContentStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A photo labelled with the abstract image type gets its own format", .timeLimit(.minutes(1)))
+    func abstractImageTypeIsMadeConcrete() throws {
+        let id = UUID()
+        let byExtension = try store.importFile(at: makeSourceFile(named: "IMG_0001.jpeg"), typeIdentifier: "public.image",
+                                               preferredName: nil, contentID: id)
+        let byBytes = try store.importFile(at: makeSourceFile(named: "photo", bytes: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]),
+                                           typeIdentifier: "public.image", preferredName: "Photo", contentID: id)
+        let unknown = try store.importFile(at: makeSourceFile(named: "blob"), typeIdentifier: "public.image",
+                                           preferredName: nil, contentID: id)
+        let concrete = try store.importFile(at: makeSourceFile(named: "x.png"), typeIdentifier: "public.jpeg",
+                                            preferredName: nil, contentID: id)
+
+        #expect(byExtension.typeIdentifier == "public.jpeg")
+        #expect(byExtension.mimeType == "image/jpeg")
+        #expect(byBytes.typeIdentifier == "public.png")
+        #expect(byBytes.fileName == "Photo.png")
+        #expect(unknown.typeIdentifier == "public.image")
+        #expect(unknown.mimeType == nil)
+        #expect(concrete.typeIdentifier == "public.jpeg")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Formats are recognised by their first bytes", .timeLimit(.minutes(1)), arguments: [
+        ([0xFF, 0xD8, 0xFF, 0xE0], "public.jpeg"),
+        ([0x47, 0x49, 0x46, 0x38, 0x39, 0x61], "com.compuserve.gif"),
+        ([0x25, 0x50, 0x44, 0x46, 0x2D], "com.adobe.pdf"),
+        ([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], "org.webmproject.webp"),
+        ([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63], "public.heic"),
+        ([0x00, 0x01, 0x02], nil)
+    ] as [([UInt8], String?)])
+    func sniffsFormats(bytes: [UInt8], expected: String?) {
+        #expect(DuckAISharedContentStore.sniffedType(Data(bytes))?.identifier == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An image handed over as data is written with the type's extension", .timeLimit(.minutes(1)))
+    func importsData() throws {
+        let id = UUID()
+        let file = try store.importData(Data([1, 2, 3]), typeIdentifier: "public.png", preferredName: nil, contentID: id)
+
+        #expect(file.fileName == "Shared file.png")
+        #expect(try Data(contentsOf: store.fileURL(for: file, contentID: id)) == Data([1, 2, 3]))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A manifest naming a file outside its folder is rejected", .timeLimit(.minutes(1)))
     func unsafeManifestIsRejected() throws {
         let id = UUID()
@@ -154,10 +199,14 @@ final class DuckAISharedContentStoreTests {
     }
 
     private func makeSourceFile(named name: String, contents: String = "data") throws -> URL {
+        try makeSourceFile(named: name, bytes: Array(contents.utf8))
+    }
+
+    private func makeSourceFile(named name: String, bytes: [UInt8]) throws -> URL {
         let folder = containerURL.appendingPathComponent("source-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(name)
-        try Data(contents.utf8).write(to: url)
+        try Data(bytes).write(to: url)
         return url
     }
 }

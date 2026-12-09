@@ -40,10 +40,17 @@ struct DuckAISharedInput: Sendable {
     static func load(_ content: DuckAISharedContent, from store: DuckAISharedContentStore) -> DuckAISharedInput {
         var files: [File] = []
         var unreadableFileCount = 0
-        for file in content.files {
-            guard let kind = file.kind, let mimeType = file.mimeType,
-                  let url = try? store.fileURL(for: file, contentID: content.id),
+        for listed in content.files {
+            guard let url = try? store.fileURL(for: listed, contentID: content.id),
                   let data = try? Data(contentsOf: url) else {
+                unreadableFileCount += 1
+                continue
+            }
+            // A share written by an older extension can still carry an abstract type such as `public.image`.
+            let typeIdentifier = DuckAISharedContentStore.concreteTypeIdentifier(listed.typeIdentifier, names: [listed.fileName],
+                                                                                 firstBytes: data)
+            let file = DuckAISharedContent.File(fileName: listed.fileName, typeIdentifier: typeIdentifier)
+            guard let kind = file.kind, let mimeType = file.mimeType else {
                 unreadableFileCount += 1
                 continue
             }

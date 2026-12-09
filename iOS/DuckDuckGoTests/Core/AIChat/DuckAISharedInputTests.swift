@@ -60,6 +60,24 @@ final class DuckAISharedInputTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A file listed with the abstract image type loads as its own format", .timeLimit(.minutes(1)))
+    func loadsAbstractImageType() throws {
+        let id = UUID()
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0])
+        let folder = containerURL.appendingPathComponent("DuckAIShare/\(id.uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try jpeg.write(to: folder.appendingPathComponent("Photo"))
+        let content = DuckAISharedContent(id: id, createdAt: Date(),
+                                          files: [.init(fileName: "Photo", typeIdentifier: "public.image")], text: nil)
+
+        let input = DuckAISharedInput.load(content, from: store)
+
+        #expect(input.files.first?.kind == .image)
+        #expect(input.files.first?.mimeType == "image/jpeg")
+        #expect(input.unreadableFileCount == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("The selected model is kept when it takes every file", .timeLimit(.minutes(1)))
     func keepsCapableSelectedModel() {
         let models = [model("a", images: true, pdf: true), model("b", images: true, pdf: true)]

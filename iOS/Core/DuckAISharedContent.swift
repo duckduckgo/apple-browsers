@@ -167,14 +167,32 @@ public struct DuckAISharedContentStore: Sendable {
 
     /// Copies the file at `sourceURL` into the content's folder, under `preferredName` made safe and unique.
     /// Copying keeps a large file out of memory. Not safe to call concurrently for the same `contentID`.
+    /// A type with no MIME type, such as the `public.image` Messages labels photos with, is replaced by the file's own
+    /// format, so the app can attach it.
     public func importFile(at sourceURL: URL, typeIdentifier: String, preferredName: String?, contentID: UUID) throws -> DuckAISharedContent.File {
+        let typeIdentifier = Self.concreteTypeIdentifier(typeIdentifier, names: [sourceURL.lastPathComponent, preferredName],
+                                                         firstBytes: Self.firstBytes(of: sourceURL))
+        let fileURL = try newFileURL(preferredName: preferredName ?? sourceURL.lastPathComponent, typeIdentifier: typeIdentifier,
+                                     contentID: contentID)
+        try fileManager.copyItem(at: sourceURL, to: fileURL)
+        return DuckAISharedContent.File(fileName: fileURL.lastPathComponent, typeIdentifier: typeIdentifier)
+    }
+
+    /// Writes `data`, such as an image the share sheet handed over as an object rather than a file, into the content's
+    /// folder. Not safe to call concurrently for the same `contentID`.
+    public func importData(_ data: Data, typeIdentifier: String, preferredName: String?, contentID: UUID) throws -> DuckAISharedContent.File {
+        let fileURL = try newFileURL(preferredName: preferredName ?? Self.fallbackFileName, typeIdentifier: typeIdentifier,
+                                     contentID: contentID)
+        try data.write(to: fileURL)
+        return DuckAISharedContent.File(fileName: fileURL.lastPathComponent, typeIdentifier: typeIdentifier)
+    }
+
+    private func newFileURL(preferredName: String, typeIdentifier: String, contentID: UUID) throws -> URL {
         let directory = directoryURL(for: contentID)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let existing = Set((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [])
-        let baseName = Self.safeFileName(preferredName ?? sourceURL.lastPathComponent, typeIdentifier: typeIdentifier)
-        let fileName = Self.uniqueFileName(baseName, existing: existing.union([Self.manifestFileName]))
-        try fileManager.copyItem(at: sourceURL, to: directory.appendingPathComponent(fileName))
-        return DuckAISharedContent.File(fileName: fileName, typeIdentifier: typeIdentifier)
+        let baseName = Self.safeFileName(preferredName, typeIdentifier: typeIdentifier)
+        return directory.appendingPathComponent(Self.uniqueFileName(baseName, existing: existing.union([Self.manifestFileName])))
     }
 
     /// Writes the manifest last and atomically, so the app never reads a share whose files are still being copied.
@@ -254,6 +272,52 @@ public struct DuckAISharedContentStore: Sendable {
             safe += ".\(fileExtension)"
         }
         return safe
+    }
+
+    /// `declared` when it names a format (has a MIME type). Otherwise the first of `names`' extensions whose type
+    /// conforms to it, then the format the file's first bytes show. `declared` when none does.
+    public static func concreteTypeIdentifier(_ declared: String, names: [String?], firstBytes: Data) -> String {
+        guard let declaredType = UTType(declared), declaredType.preferredMIMEType == nil else { return declared }
+        for name in names.compactMap({ $0 }) {
+            let fileExtension = (name as NSString).pathExtension
+            if !fileExtension.isEmpty, let type = UTType(filenameExtension: fileExtension),
+               type.preferredMIMEType != nil, type.conforms(to: declaredType) {
+                return type.identifier
+            }
+        }
+        if let sniffed = sniffedType(firstBytes), sniffed.conforms(to: declaredType) {
+            return sniffed.identifier
+        }
+        return declared
+    }
+
+    static let sniffedByteCount = 16
+
+    /// The image or PDF format a file's first bytes show.
+    static func sniffedType(_ bytes: Data) -> UTType? {
+        let bytes = [UInt8](bytes.prefix(sniffedByteCount))
+        func starts(_ prefix: [UInt8], at offset: Int = 0) -> Bool {
+            bytes.count >= offset + prefix.count && Array(bytes[offset..<offset + prefix.count]) == prefix
+        }
+        func ascii(_ string: String) -> [UInt8] { Array(string.utf8) }
+        if starts([0xFF, 0xD8, 0xFF]) { return .jpeg }
+        if starts([0x89, 0x50, 0x4E, 0x47]) { return .png }
+        if starts(ascii("GIF8")) { return .gif }
+        if starts(ascii("%PDF")) { return .pdf }
+        if starts(ascii("RIFF")), starts(ascii("WEBP"), at: 8) { return .webP }
+        if starts([0x49, 0x49, 0x2A, 0x00]) || starts([0x4D, 0x4D, 0x00, 0x2A]) { return .tiff }
+        if starts(ascii("ftyp"), at: 4), bytes.count >= 12 {
+            let brand = Array(bytes[8..<12])
+            if ["heic", "heix", "hevc", "heim", "heis", "mif1", "msf1"].map(ascii).contains(brand) { return .heic }
+            if brand == ascii("avif") { return UTType("public.avif") }
+        }
+        return nil
+    }
+
+    private static func firstBytes(of url: URL) -> Data {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return Data() }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: sniffedByteCount)) ?? Data()
     }
 
     /// `name`, or `name 2`, `name 3`… before its extension when that is taken.

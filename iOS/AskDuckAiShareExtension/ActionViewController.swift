@@ -108,12 +108,13 @@ private final class SharedContentCollector {
                 fileCount += 1
                 group.enter()
                 provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [self] url, error in
-                    defer { group.leave() }
                     guard let url else {
                         Logger.lifecycle.error("Ask Duck.ai: file unavailable: \(error?.localizedDescription ?? "", privacy: .public)")
+                        importImageObject(from: provider, index: index) { group.leave() }
                         return
                     }
                     importFile(at: url, typeIdentifier: typeIdentifier, preferredName: provider.suggestedName, index: index)
+                    group.leave()
                 }
             case .url:
                 group.enter()
@@ -130,7 +131,10 @@ private final class SharedContentCollector {
                     record(text: text, index: index)
                 }
             case nil:
-                continue
+                guard fileCount < Self.maximumFileCount, provider.canLoadObject(ofClass: UIImage.self) else { continue }
+                fileCount += 1
+                group.enter()
+                importImageObject(from: provider, index: index) { group.leave() }
             }
         }
         group.notify(queue: .main) { [self] in
@@ -147,6 +151,30 @@ private final class SharedContentCollector {
             files[index] = try store.importFile(at: url, typeIdentifier: typeIdentifier, preferredName: preferredName, contentID: contentID)
         } catch {
             Logger.lifecycle.error("Ask Duck.ai: file copy failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Some sources, such as the screenshot preview, hand over an image object rather than a file. It is already in
+    /// memory, so it is encoded as PNG and written to the store.
+    private func importImageObject(from provider: NSItemProvider, index: Int, completion: @escaping () -> Void) {
+        guard provider.canLoadObject(ofClass: UIImage.self) else {
+            completion()
+            return
+        }
+        provider.loadObject(ofClass: UIImage.self) { [self] object, error in
+            defer { completion() }
+            guard let data = (object as? UIImage)?.pngData() else {
+                Logger.lifecycle.error("Ask Duck.ai: image unavailable: \(error?.localizedDescription ?? "", privacy: .public)")
+                return
+            }
+            lock.lock()
+            defer { lock.unlock() }
+            do {
+                files[index] = try store.importData(data, typeIdentifier: UTType.png.identifier,
+                                                    preferredName: provider.suggestedName, contentID: contentID)
+            } catch {
+                Logger.lifecycle.error("Ask Duck.ai: image write failed: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 

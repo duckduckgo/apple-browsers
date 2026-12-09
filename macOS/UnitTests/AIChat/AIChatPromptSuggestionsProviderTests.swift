@@ -168,6 +168,40 @@ struct AIChatPromptSuggestionsProviderTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Resetting the latch shows chips again below the limit and notifies", .timeLimit(.minutes(1)))
+    func resetLatch() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        #expect(provider.promptSuggestions == nil)
+
+        var changes = 0
+        let cancellable = provider.changesPublisher.sink { changes += 1 }
+        provider.resetLatch()
+        await setChatCount(2)
+
+        #expect(provider.promptSuggestions != nil)
+        #expect(makeProvider().promptSuggestions != nil, "A relaunch no longer reads the latch")
+        #expect(changes == 1)
+        cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The latch sets again at 5 chats after a reset", .timeLimit(.minutes(1)))
+    func resetLatchRelatches() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        provider.resetLatch()
+        await setChatCount(4)
+        #expect(provider.promptSuggestions != nil)
+
+        await setChatCount(5)
+        #expect(provider.promptSuggestions == nil)
+        #expect(makeProvider().promptSuggestions == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Chips already past the limit stay hidden when the flag turns on later", .timeLimit(.minutes(1)))
     func flagOnAfterLimit() async {
         setFlag(false)
@@ -208,14 +242,14 @@ struct AIChatPromptSuggestionsProviderTests {
         #expect(chips.map(\.text) == [
             "Make a birthday card for a 30th birthday",
             "Draw a sticker of a duck wearing sunglasses",
-            "Create a comic strip of a duck shredding paperwork",
+            "Create a comic strip of a duck learning to surf",
             "Redesign my living room in a cozy, minimal style"
         ])
         let selected = chips.map { chip -> String? in
             guard let selection = chip.selection else { return nil }
             return (chip.text as NSString).substring(with: NSRange(location: selection.start, length: selection.length))
         }
-        #expect(selected == ["30th", "a duck wearing sunglasses", "a duck shredding paperwork", "a cozy, minimal style"])
+        #expect(selected == ["30th", "a duck wearing sunglasses", "a duck learning to surf", "a cozy, minimal style"])
     }
 
     @available(iOS 16, macOS 13, *)

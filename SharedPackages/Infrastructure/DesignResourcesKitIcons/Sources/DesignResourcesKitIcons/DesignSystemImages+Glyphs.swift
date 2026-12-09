@@ -194,6 +194,7 @@ public extension DesignSystemImages {
             public static var attach: DesignSystemImage { .init(resource: .attach16) }
             public static var audio: DesignSystemImage { .init(resource: .audio16) }
             public static var audioMute: DesignSystemImage { .init(resource: .audioMute16) }
+            public static var bellNotification: DesignSystemImage { .init(resource: .bellNotification16) }
             public static var bookmark: DesignSystemImage { .init(resource: .bookmark16) }
             public static var bookmarkAdd: DesignSystemImage { .init(resource: .bookmarkAdd16) }
             public static var bookmarkAll: DesignSystemImage { .init(resource: .bookmarkAll16) }
@@ -492,6 +493,7 @@ public extension DesignSystemImages {
             public static var aiModelOSS: DesignSystemImage { .init(resource: .aiModelOSS24) }
             public static var aiChatSettings: DesignSystemImage { .init(resource: .aiSettings24) }
             public static var alertRecolorable: DesignSystemImage { .init(resource: .alertRecolorable24) }
+            public static var arrowCircleUp: DesignSystemImage { .init(resource: .arrowCircleUp24) }
             public static var arrowCircleUpLeft: DesignSystemImage { .init(resource: .arrowCircleUpLeft24) }
             public static var arrowDown: DesignSystemImage { .init(resource: .arrowDown24) }
             public static var arrowDownLeft: DesignSystemImage { .init(resource: .arrowDownLeft24) }

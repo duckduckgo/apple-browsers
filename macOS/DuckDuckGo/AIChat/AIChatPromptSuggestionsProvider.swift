@@ -145,6 +145,17 @@ final class AIChatPromptSuggestionsProvider {
         if !wasLatched { changedSubject.send(()) }
     }
 
+    /// Debug aid: clears the latch so the chips show again until the chat count reaches the limit.
+    func resetLatch() {
+        isLatchedInMemory = false
+        do {
+            try keyValueStore.removeObject(forKey: Self.latchKey)
+        } catch {
+            Logger.newTabPageOmnibar.error("Failed to reset prompt suggestions latch in keyValueStore: \(error.localizedDescription)")
+        }
+        changedSubject.send(())
+    }
+
     // MARK: - Chip sets
 
     static var chipSets: NewTabPageDataModel.OmnibarPromptSuggestions {

@@ -91,6 +91,56 @@ struct TranslateDotPresenterTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Opening the menu clears the dot, keeps the menu item, and the next foreign page shows the dot again", .timeLimit(.minutes(1)))
+    func menuOpenClearsDot() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(1))
+
+        presenter.translateMenuWillOpen(for: tabID(0), dotShowing: true)
+        #expect(!showsDot(0))
+        #expect(showsDot(1))
+        #expect(presenter.showsTranslateItem(for: tabID(0), in: collection))
+
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        #expect(!showsDot(0))
+
+        presenter.offerTranslation(languageCode: nil, tabID: tabID(0))
+        presenter.offerTranslation(languageCode: "fr", tabID: tabID(0))
+        #expect(showsDot(0))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The translate pixel's badge is whether the dot showed when the menu opened", .timeLimit(.minutes(1)), arguments: [false, true])
+    func translateBadgeIsCapturedAtMenuOpen(dotShowedAtOpen: Bool) {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.translateMenuWillOpen(for: tabID(0), dotShowing: dotShowedAtOpen)
+        presenter.translate(tabID: tabID(0), in: collection)
+
+        let fired = pixels.actualFireCalls.map(\.pixel).first { $0.name == "aichat_translate_offer_translate_clicked_macos" }
+        #expect(fired?.parameters?["badge"] == String(dotShowedAtOpen))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Opening the menu while the dot isn't drawn leaves it uncleared", .timeLimit(.minutes(1)))
+    func menuOpenWithoutDrawnDotKeepsDot() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+
+        presenter.translateMenuWillOpen(for: tabID(0), dotShowing: false)
+        #expect(showsDot(0))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Clearing on menu open doesn't refire the dot pixel", .timeLimit(.minutes(1)))
+    func menuOpenDoesNotRefireDotShown() {
+        presenter.offerTranslation(languageCode: "es", tabID: tabID(0))
+        presenter.translateDotDidShow(for: tabID(0))
+        presenter.translateMenuWillOpen(for: tabID(0), dotShowing: true)
+        presenter.translateDotDidShow(for: tabID(0))
+
+        #expect(pixels.actualFireCalls.map(\.pixel.name) == ["aichat_translate_offer_badge_shown_macos"])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("The dot pixel fires once per page and again for the next page", .timeLimit(.minutes(1)))
     func dotShownPixel() {
         presenter.translateDotDidShow(for: tabID(0))

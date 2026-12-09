@@ -184,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var aiChatSyncCleaner: AIChatSyncCleaning?
     private var isSyncInProgressCancellable: AnyCancellable?
     private var syncFeatureFlagsCancellable: AnyCancellable?
+    private(set) var auditLogBackgroundScheduler: SyncAuditLogBackgroundScheduler?
     private var screenLockedCancellable: AnyCancellable?
     private var emailCancellables = Set<AnyCancellable>()
     private(set) var promoService: PromoService?
@@ -436,6 +437,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let defaultBrowserAndDockPromptService: DefaultBrowserAndDockPromptService
     let eventHubIntegration: MacOSEventHubIntegration
     private lazy var webNotificationClickHandler = WebNotificationClickHandler(tabFinder: windowControllersManager)
+    @MainActor private lazy var syncLoginNotificationClickHandler = SyncLoginNotificationClickHandler(
+        featureFlagger: featureFlagger,
+        syncService: { [weak self] in self?.syncService },
+        windowControllers: windowControllersManager
+    )
     let userChurnService: UserChurnService
     let userChurnScheduler: UserChurnBackgroundActivityScheduler
     let defaultBrowserWinBackConfirmationMonitor: DefaultBrowserConfirmationMonitor
@@ -1418,7 +1424,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dbpDataManagerProvider: { DataBrokerProtectionManager.shared.dataManager },
                 // App Store builds can't detect reinstalls, so rules using it fail there rather than treating everyone as new.
                 isReturningUser: { isSparkleBuild ? reinstallUserDetection.isReinstallingUser : nil },
-                aiChatBonusStateProvider: aiChatBonusService
+                aiChatBonusStateProvider: aiChatBonusService,
+                isWebExtensionsInstalled: { [webExtensionManagerHolder] in
+                    guard #available(macOS 15.4, *) else { return false }
+                    return webExtensionManagerHolder.manager?.hasUserInstalledExtensions ?? false
+                }
             )
             let subscriptionManagerForPIR = subscriptionManager
             activeRemoteMessageModel = ActiveRemoteMessageModel(remoteMessagingClient: remoteMessagingClient, openURLHandler: { url in
@@ -1914,6 +1924,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         userChurnScheduler.start()
+        auditLogBackgroundScheduler?.start(isApplicationActive: NSApp.isActive)
 
         memoryUsageMonitor.enableIfNeeded(featureFlagger: featureFlagger)
 
@@ -2017,6 +2028,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fireThemeDailyPixel()
 
         initializeSync()
+        auditLogBackgroundScheduler?.confirmScreenUnlockedIfUnknown()
 
         let freemiumDBPUserStateManager = DefaultFreemiumDBPUserStateManager(userDefaults: .dbp)
         let pirGatekeeper = DefaultDataBrokerProtectionFeatureGatekeeper(
@@ -2312,7 +2324,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 })
             },
 
-            // 9. Close windows before quitting while waiting for ⌘Q release
+            // 9. Free the downloadable local model, or llama.cpp aborts the app as it exits
+            .terminationDecider { [localModelService] _ in
+                .async(Task {
+                    await localModelService.prepareForTermination()
+                    return .next
+                })
+            },
+
+            // 10. Close windows before quitting while waiting for ⌘Q release
             .perform {
                 NSApp.visibleWindows.forEach { $0.close() }
             }
@@ -2684,8 +2704,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger),
             httpRequestErrorHandler: syncErrorHandler.handleAiChatsError
         )
-        syncService.setCustomOperations([AIChatDeleteOperation(cleaner: aiChatSyncCleaner)])
+        let notificationSettings = SyncNotificationSettings(featureFlagger: featureFlagger, authorizationService: notificationService)
+        let notificationPermissionReporter = SyncNotificationPermissionReporter(settings: notificationSettings) { [weak syncService] in
+            guard let syncService, syncService.authState == .active || syncService.authState == .addingNewDevice else { return nil }
+            return syncService.account?.userId
+        }
+        syncService.setCustomOperations([
+            AIChatDeleteOperation(cleaner: aiChatSyncCleaner),
+            notificationPermissionReporter
+        ])
 
+        let syncLoginNotifications = SyncLoginNotificationService(settings: notificationSettings)
+        syncService.loginNotificationHandler = { [weak syncService] notification in
+            guard let syncService else { return }
+            await syncLoginNotifications.deliver(notification, using: syncService)
+        }
         syncService.initializeIfNeeded()
         syncDataProviders.setUpDatabaseCleaners(syncService: syncService)
 
@@ -2710,7 +2743,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 })
             }
 
-        subscribeSyncQueueToScreenLockedNotifications()
+        auditLogBackgroundScheduler = SyncAuditLogBackgroundScheduler(
+            syncService: syncService,
+            featureFlagger: featureFlagger,
+            notificationSettings: notificationSettings
+        )
+        subscribeToSyncScreenLockChanges()
         subscribeToSyncFeatureFlags(syncService)
     }
 
@@ -2744,7 +2782,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
     }
 
-    private func subscribeSyncQueueToScreenLockedNotifications() {
+    @MainActor
+    private func subscribeToSyncScreenLockChanges() {
         let screenIsLockedPublisher = DistributedNotificationCenter.default
             .publisher(for: .init(rawValue: "com.apple.screenIsLocked"))
             .map { _ in true }
@@ -2755,6 +2794,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screenLockedCancellable = Publishers.Merge(screenIsLockedPublisher, screenIsUnlockedPublisher)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isLocked in
+                self?.auditLogBackgroundScheduler?.setScreenLocked(isLocked)
                 guard let syncService = self?.syncService, syncService.authState != .inactive else {
                     return
                 }
@@ -3053,18 +3093,27 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if notification.request.content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier {
+            return [.banner, .list, .sound]
+        }
         return .banner
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
+        let content = response.notification.request.content
+        if content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier {
+            await syncLoginNotificationClickHandler.handle(response)
+            return
+        }
+
         if let notificationIdentifier = DefaultBrowserAndDockPromptNotificationIdentifier(rawValue: response.notification.request.identifier) {
             await defaultBrowserAndDockPromptService.handleNotificationResponse(notificationIdentifier)
             return
         }
 
         // Handle web notification clicks
-        let userInfo = response.notification.request.content.userInfo
+        let userInfo = content.userInfo
         if let tabUUID = userInfo[WebNotificationsHandler.UserInfoKey.tabUUID] as? String,
            let notificationId = userInfo[WebNotificationsHandler.UserInfoKey.notificationId] as? String {
             await webNotificationClickHandler.handleClick(tabUUID: tabUUID, notificationId: notificationId)

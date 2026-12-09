@@ -186,6 +186,19 @@ final class AIChatHistoryViewModelTests: XCTestCase {
                        "a successful delete must flush sync so the deletion isn't re-pulled")
     }
 
+    func testDeleteChat_overDuckAITab_asksToLeaveTheDeletedChat() {
+        let fireExecutor = MockChatHistoryFireExecutor()
+        let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: fireExecutor, isOnDuckAITab: { true })
+        let delegate = MockDelegate()
+        sut.delegate = delegate
+
+        let finished = expectation(description: "onFinished")
+        sut.deleteChat(chatId: "p1") { finished.fulfill() }
+        wait(for: [finished], timeout: 1)
+
+        XCTAssertEqual(delegate.deletedSelectedChatsOverDuckAI, [["p1"]])
+    }
+
     func testDeleteChat_noFireExecutor_isNoOp() {
         let sut = makeSUT(chats: [chat(id: "p1", pinned: true)], fireExecutor: nil)
         // No fire executor (e.g. dependency wasn't plumbed) — must not crash; nothing to assert

@@ -1,0 +1,59 @@
+name: Shared - Sync UI Tests Labels
+
+# Keeps the "<Platform> UI Tests: ..." PR labels the same as the UI tests folders.
+# See scripts/sync-ui-test-labels.sh. It does not delete labels of removed folders.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'macOS/UITests/**'
+      # Add 'iOS/UITests/**' when iOS UI tests run by label
+      - 'scripts/sync-ui-test-labels.sh'
+      - '.github/workflows/sync_ui_test_labels.yml'
+  pull_request:
+    paths:
+      - 'macOS/UITests/**'
+      # Add 'iOS/UITests/**' when iOS UI tests run by label
+      - 'scripts/sync-ui-test-labels.sh'
+      - '.github/workflows/sync_ui_test_labels.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print the labels that would be created or updated"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  sync:
+    name: Sync UI tests labels
+    # A PR from a fork gets a read-only token, so it cannot create labels.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts
+            macOS/UITests
+
+      - name: Sync UI tests labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Empty on push and pull_request, so those runs always sync
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          dry_run_args=()
+          if [[ "$DRY_RUN" == "true" ]]; then
+            dry_run_args=(--dry-run)
+          fi
+          scripts/sync-ui-test-labels.sh --platform macos "${dry_run_args[@]}"
+          # Add the same line with --platform ios when iOS UI tests run by label

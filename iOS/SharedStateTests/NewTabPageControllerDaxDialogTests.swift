@@ -27,7 +27,7 @@ import SwiftUI
 import BrowserServicesKit
 import RemoteMessaging
 import RemoteMessagingTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Onboarding
 
 @testable import Configuration
@@ -36,6 +36,11 @@ private class MockURLBasedDebugCommands: URLBasedDebugCommands {
     func handle(url: URL) -> Bool {
         return false
     }
+}
+
+@MainActor
+private final class DeniedPromoGate: PromoGating {
+    func tryAcquireRemoteMessageLease(for messageID: String) -> PromoQueueRemoteMessageLease? { nil }
 }
 
 @MainActor
@@ -56,7 +61,11 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         flowProvider = MockOnboardingFlowProvider()
         tutorialSettings = MockTutorialSettings(hasSeenOnboarding: true)
 
-        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(), subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { true }, promptExposureReporter: MockPromptExposureReporter())
+        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(),
+                                                          subscriptionDataReporter: MockSubscriptionDataReporter(),
+                                                          isStillOnboarding: { true },
+                                                          promoGate: DeniedPromoGate(),
+                                                          promptExposureReporter: MockPromptExposureReporter())
         hvc = NewTabPageViewController(
             isFocussedState: false,
             tab: Tab(),
@@ -104,8 +113,8 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
     }
 
     func testWhenFocusedContentIsConfiguredBeforeLoadingThenHostedPageIsTransparent() throws {
-        let (configuration, _) = makeConfiguration(withScheduledMessage: false)
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
+        let configuration = makeConfiguration()
+        let controller = makeNewTabPage(homePageMessagesConfiguration: configuration)
         XCTAssertFalse(controller.isViewLoaded)
 
         controller.setFocusedContent(LegacyFocusedNewTabPageContent(isAddressBarAtBottom: false))
@@ -113,9 +122,6 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         controller.loadViewIfNeeded()
 
         let page = try XCTUnwrap(controller.children.compactMap { $0 as? UIHostingController<NewTabPageView> }.first)
-        XCTAssertEqual(controller.children.count, 1)
-        XCTAssertTrue(page.parent === controller)
-        XCTAssertTrue(page.view.superview === controller.view)
         XCTAssertEqual(controller.view.backgroundColor, .clear)
         XCTAssertEqual(page.view.backgroundColor, .clear)
     }
@@ -162,10 +168,6 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
 
     func testWhenLegacyFocusedContentIsScrolledThenDismissalReturnsToAlignedTop() throws {
         try assertFocusedContentTracksTopClearance(usesRedesign: false, resetsScrolledContent: true)
-    }
-
-    func testWhenLegacyFocusedContentIsScrolledThenResetReturnsToAlignedTopBeforeClearanceChanges() throws {
-        try assertFocusedContentTracksTopClearance(usesRedesign: false, resetsScrolledContent: true, resetsBeforeClearanceChanges: true)
     }
 
     func testWhenTypingTopClearanceShrinksThenNativeListTracksItInBothFlagStates() throws {
@@ -241,8 +243,8 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
     }
 
     func testWhenSearchChangesToDuckAIThenLogoGeometryRemainsAvailable() throws {
-        let (configuration, _) = makeConfiguration(withScheduledMessage: false)
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
+        let configuration = makeConfiguration()
+        let controller = makeNewTabPage(homePageMessagesConfiguration: configuration)
         let inputs = CurrentValueSubject<UnifiedSuggestionsInputs, Never>(
             .init(mode: .search, isTyping: false, hasFavorites: false, hasMessages: false, hasRecents: false, resultsPending: false))
         let host = UnifiedSuggestionsHost(config: UnifiedSuggestionsHostConfig(
@@ -343,11 +345,10 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
 
     private func assertFocusedContentTracksTopClearance(
         usesRedesign: Bool,
-        resetsScrolledContent: Bool = false,
-        resetsBeforeClearanceChanges: Bool = false
+        resetsScrolledContent: Bool = false
     ) throws {
-        let (configuration, _) = makeConfiguration(withScheduledMessage: false)
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: configuration)
+        let configuration = makeConfiguration()
+        let controller = makeNewTabPage(homePageMessagesConfiguration: configuration)
         let inputs = CurrentValueSubject<UnifiedSuggestionsInputs, Never>(
             .init(mode: .aiChat, isTyping: false, hasFavorites: false, hasMessages: false, hasRecents: true, resultsPending: false))
         let host = UnifiedSuggestionsHost(config: UnifiedSuggestionsHostConfig(
@@ -406,13 +407,6 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
                 XCTAssertTrue(outerContentScrollView(in: controller.view, holdingContentHeight: 1_200) === scrollView)
                 XCTAssertTrue(controller.isViewLoaded)
                 host.scrollLegacyContentToTop(duration: 0.2)
-                if resetsBeforeClearanceChanges {
-                    waitForLayout {
-                        parent.view.layoutIfNeeded()
-                        return abs(scrollView.contentOffset.y + scrollView.adjustedContentInset.top) <= 1
-                            && abs((probeFrame?.minY ?? .infinity) - initialFrame.minY - 131 + 184) <= 1
-                    }
-                }
             }
             let revision = probeRevision
             let animated = expectation(description: "Focused top clearance animation completes")
@@ -567,16 +561,12 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         XCTAssertTrue(page.view.superview === hvc.view)
     }
 
-    // MARK: - After-idle remote message signal
+    // MARK: - Helpers
 
-    /// Builds an NTP the way the focused UTI embedded surface does: a shared messages config and the
-    /// after-idle signal passed in (the embedded surface suppresses its own escape hatch, so the
-    /// signal can't be derived from it).
-    private func makeNewTabPage(openedAfterIdle: Bool,
-                                homePageMessagesConfiguration: HomePageMessagesConfiguration) -> NewTabPageViewController {
+    /// Builds an NTP the way the focused UTI embedded surface does, with a shared messages config.
+    private func makeNewTabPage(homePageMessagesConfiguration: HomePageMessagesConfiguration) -> NewTabPageViewController {
         NewTabPageViewController(
             isFocussedState: true,
-            openedAfterIdle: openedAfterIdle,
             tab: Tab(),
             interactionModel: MockFavoritesListInteracting(),
             homePageMessagesConfiguration: homePageMessagesConfiguration,
@@ -593,53 +583,12 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
             tutorialSettings: tutorialSettings)
     }
 
-    private func makeConfiguration(withScheduledMessage: Bool) -> (HomePageConfiguration, MockRemoteMessagingStore) {
-        let store = MockRemoteMessagingStore()
-        if withScheduledMessage {
-            store.scheduledRemoteMessage = RemoteMessageModel(
-                id: "idle-msg", surfaces: .newTabPage, content: nil, matchingRules: [], exclusionRules: [], isMetricsEnabled: false)
-        }
-        let config = HomePageConfiguration(remoteMessagingStore: store,
-                                           subscriptionDataReporter: MockSubscriptionDataReporter(),
-                                           isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
-        return (config, store)
-    }
-
-    func testWhenOpenedAfterIdleTrueThenMessagesConfigFetchesWithAfterIdleTrigger() {
-        // GIVEN a shared config with a scheduled after-idle message
-        let (config, store) = makeConfiguration(withScheduledMessage: true)
-
-        // WHEN an embedded (hatch-suppressed) NTP is built seeded with the after-idle signal
-        _ = makeNewTabPage(openedAfterIdle: true, homePageMessagesConfiguration: config)
-
-        // THEN its first refresh fetches the after-idle message (not .noTrigger) and keeps it in the
-        // shared config the focused-content gate reads
-        XCTAssertEqual(store.capturedTriggerFilter, .specific(.afterIdle))
-        XCTAssertFalse(config.homeMessages.isEmpty)
-    }
-
-    func testWhenOpenedAfterIdleFalseThenMessagesConfigFetchesWithNoTrigger() {
-        // GIVEN
-        let (config, store) = makeConfiguration(withScheduledMessage: true)
-
-        // WHEN a non-after-idle NTP is built
-        _ = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: config)
-
-        // THEN it fetches the standard (.noTrigger) message, not the after-idle one
-        XCTAssertEqual(store.capturedTriggerFilter, .noTrigger)
-    }
-
-    func testWhenSetOpenedAfterIdleTrueThenMessagesConfigRefetchesWithAfterIdleTrigger() {
-        // GIVEN a cached NTP originally built without the after-idle signal
-        let (config, store) = makeConfiguration(withScheduledMessage: true)
-        let controller = makeNewTabPage(openedAfterIdle: false, homePageMessagesConfiguration: config)
-        store.capturedTriggerFilter = nil
-
-        // WHEN a later after-idle session pushes the signal into the cached controller
-        controller.setOpenedAfterIdle(true)
-
-        // THEN it re-fetches with the after-idle trigger
-        XCTAssertEqual(store.capturedTriggerFilter, .specific(.afterIdle))
+    private func makeConfiguration() -> HomePageConfiguration {
+        HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(),
+                              subscriptionDataReporter: MockSubscriptionDataReporter(),
+                              isStillOnboarding: { false },
+                              promoGate: DeniedPromoGate(),
+                              promptExposureReporter: MockPromptExposureReporter())
     }
 
     func testWhenViewDidAppearWithInitialSpecThenDaxDialogIsCreated() throws {

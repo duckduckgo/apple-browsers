@@ -31,14 +31,16 @@ extension WebExtensionManager {
     }
 
     func registerHandlersForExtension(identifier: String, context: WKWebExtensionContext) {
-        guard let handlerProvider = handlerProvider else {
-            Logger.webExtensions.debug("⚠️ No handler provider configured")
-            return
-        }
-
         // A manifest's DDG identifier does not authorize access to the browser's internal handlers.
         guard installingEmbeddedIdentifiers.contains(identifier)
             || installationStore.installedExtension(withUniqueIdentifier: identifier)?.isEmbedded == true else {
+            return
+        }
+
+        registerSubscriptionEventsHandler(identifier: identifier, context: context)
+
+        guard let handlerProvider = handlerProvider else {
+            Logger.webExtensions.debug("⚠️ No handler provider configured")
             return
         }
 
@@ -262,6 +264,16 @@ extension WebExtensionManager {
             Logger.webExtensions.error("❌ No native messaging handler, so the port of \(displayName) stays silent")
             recordNativeMessagingLimitation(for: extensionContext)
             completionHandler(WKWebExtension.MessagePort.Error(.notConnected))
+            return
+        }
+
+        // A host that is missing or refuses the extension fails the opening, the only failure whose message
+        // WebKit passes to the page.
+        do {
+            try nativeMessagingHandler.validateConnection(applicationIdentifier: port.applicationIdentifier, for: extensionContext)
+        } catch {
+            Logger.webExtensions.error("❌ Port of \(displayName) to \(applicationIdentifier, privacy: .public) refused: \(error.localizedDescription, privacy: .public)")
+            completionHandler(error)
             return
         }
 

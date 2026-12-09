@@ -24,10 +24,21 @@ public enum ChromeWebStoreID: String {
     case onePassword = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
     case iCloudPasswords = "pejdijmoenmkgeppbflobdenhhabjlaj"
     case lastPass = "hdokiejnpimakedhajhdlcegeplioahd"
+    case protonPass = "ghmbeldphafepmbegfdlkpapadhbakde"
+    case dashlane = "fdjamakpfbbddfjaooikfcpapjohcfmg"
 
     /// Password managers that take over DuckDuckGo autofill while they are loaded, because they never
     /// turn `chrome.privacy.services.passwordSavingEnabled` off to become the default password manager.
-    public static let takingOverAutofillWhileLoaded: Set<ChromeWebStoreID> = [.lastPass]
+    /// Proton Pass can, but only after the user grants its optional `privacy` permission.
+    public static let takingOverAutofillWhileLoaded: Set<ChromeWebStoreID> = [.lastPass, .protonPass]
+
+    /// Catalog entries that pixels use to name an extension the remote catalog doesn't list. Proton Pass
+    /// and Dashlane are installed only through the Web Store's override for internal users, so pixels
+    /// would report them as `other` without this.
+    public static let pixelEntriesOutsideTheCatalog: [String: ExtensionsCatalogSubfeature] = [
+        ChromeWebStoreID.protonPass.rawValue: .protonPass,
+        ChromeWebStoreID.dashlane.rawValue: .dashlane
+    ]
 }
 
 public struct ChromeWebStoreListing: Equatable, Identifiable {
@@ -42,7 +53,7 @@ public struct ChromeWebStoreListing: Equatable, Identifiable {
 
     public var isPasswordManager: Bool {
         switch entry {
-        case .bitwarden, .onePassword, .lastPass, .iCloudPasswords: true
+        case .bitwarden, .onePassword, .lastPass, .iCloudPasswords, .protonPass, .dashlane: true
         case .darkReader: false
         }
     }
@@ -115,6 +126,10 @@ public protocol ChromeWebStoreCatalogProviding {
     /// Checks if the web extension with a given `identifier` is supported by the browser.
     func contains(_ identifier: String) -> Bool
 
+    /// Checks if the Chrome Web Store may show the extension as installable and install it. This is
+    /// `contains(_:)`, plus the Web Store's "Internal override" for internal users.
+    func allowsInstallation(of identifier: String) -> Bool
+
     /// The catalog's entry for the extension with the Chrome Web Store `identifier`, such as `.bitwarden`,
     /// whether or not the catalog offers it right now. `nil` for an extension the catalog doesn't list.
     func catalogEntry(of identifier: String) -> ExtensionsCatalogSubfeature?
@@ -126,6 +141,10 @@ public protocol ChromeWebStoreCatalogProviding {
 public extension ChromeWebStoreCatalogProviding {
     func contains(_ identifier: String) -> Bool {
         ChromeWebStoreURL.isValidExtensionID(identifier) && extensionIDs.contains(identifier)
+    }
+
+    func allowsInstallation(of identifier: String) -> Bool {
+        contains(identifier)
     }
 
     func catalogEntry(of identifier: String) -> ExtensionsCatalogSubfeature? {
@@ -159,22 +178,7 @@ public final class ChromeWebStoreCatalog: ChromeWebStoreCatalogProviding {
 
     public var extensionIDs: [String] {
         let config = configurationManager.privacyConfig
-
-        // Store integration remains available when site privacy protections are off,
-        // matching C-S-S platformSpecificFeatures. Explicit feature exceptions still apply.
-        guard config.isEnabled(featureKey: .chromeWebstorePatching),
-              !config.isInExceptionList(domain: ChromeWebStoreURL.host, forFeature: .chromeWebstorePatching),
-              isExtensionsEnabled() else { return [] }
-
-        let featureSettings = config.settings(for: .extensionManagement)
-        var excluded = Set(featureSettings["hiddenExtensionIds"] as? [String] ?? [])
-            .union(featureSettings["disabledExtensionIds"] as? [String] ?? [])
-            .union(unsupportedExtensionIDs)
-        // Extensions that need what the App Store sandbox doesn't allow, such as iCloud Passwords and its
-        // native messaging host. Only macOS reads this key, so the Windows browser ignores it.
-        if isAppStoreBuild {
-            excluded.formUnion(featureSettings["appStoreHiddenExtensionIds"] as? [String] ?? [])
-        }
+        guard let excluded = excludedExtensionIDs(in: config) else { return [] }
 
         // Each extension is its own subfeature, so Privacy Config evaluates its state,
         // rollout and minimum version. Subfeatures this build doesn't know are ignored.
@@ -190,6 +194,36 @@ public final class ChromeWebStoreCatalog: ChromeWebStoreCatalogProviding {
         return entries.enumerated()
             .sorted { ($0.element.order, $0.offset) < ($1.element.order, $1.offset) }
             .map(\.element.id)
+    }
+
+    /// Internal users also get extensions outside the catalog: the Web Store's "Internal override" link
+    /// offers them on internal builds. The catalog's gates and exclusions still apply.
+    public func allowsInstallation(of identifier: String) -> Bool {
+        if contains(identifier) { return true }
+        guard configurationManager.internalUserDecider.isInternalUser,
+              ChromeWebStoreURL.isValidExtensionID(identifier),
+              let excluded = excludedExtensionIDs(in: configurationManager.privacyConfig) else { return false }
+        return !excluded.contains(identifier)
+    }
+
+    /// The extensions the store must not offer, or `nil` when it offers none.
+    private func excludedExtensionIDs(in config: PrivacyConfiguration) -> Set<String>? {
+        // Store integration remains available when site privacy protections are off,
+        // matching C-S-S platformSpecificFeatures. Explicit feature exceptions still apply.
+        guard config.isEnabled(featureKey: .chromeWebstorePatching),
+              !config.isInExceptionList(domain: ChromeWebStoreURL.host, forFeature: .chromeWebstorePatching),
+              isExtensionsEnabled() else { return nil }
+
+        let featureSettings = config.settings(for: .extensionManagement)
+        var excluded = Set(featureSettings["hiddenExtensionIds"] as? [String] ?? [])
+            .union(featureSettings["disabledExtensionIds"] as? [String] ?? [])
+            .union(unsupportedExtensionIDs)
+        // Extensions that need what the App Store sandbox doesn't allow, such as iCloud Passwords and its
+        // native messaging host. Only macOS reads this key, so the Windows browser ignores it.
+        if isAppStoreBuild {
+            excluded.formUnion(featureSettings["appStoreHiddenExtensionIds"] as? [String] ?? [])
+        }
+        return excluded
     }
 
     public func catalogEntry(of identifier: String) -> ExtensionsCatalogSubfeature? {

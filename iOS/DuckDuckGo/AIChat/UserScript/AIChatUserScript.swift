@@ -159,7 +159,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         case fireButtonAction
         case newChatAction
         case promptInterruption
-        case openSettingsAction
+        case openSettingsAction(AIChatOpenSettingsParams?)
         case startUsingWeeklyLimitAction
         case toggleSidebarAction
         case syncStatusChanged(AIChatSyncHandler.SyncStatus)
@@ -169,6 +169,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         case nativeInputFocused(Bool)
         case bonusRecordChanged(AIChatBonusRecordPayload)
         case openChatAction(chatId: String)
+        case startVoiceSessionInCurrentChat
 
         struct ChangeModelActionParams: Encodable {
             let modelId: String
@@ -180,6 +181,10 @@ final class AIChatUserScript: NSObject, Subfeature {
 
         struct OpenChatActionParams: Encodable {
             let chatId: String
+        }
+
+        struct StartVoiceSessionParams: Encodable {
+            let inCurrentChat: Bool
         }
 
         var methodName: String {
@@ -212,6 +217,8 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return AIChatUserScriptMessages.submitAIChatBonusRecord.rawValue
             case .openChatAction:
                 return AIChatUserScriptMessages.submitOpenChatAction.rawValue
+            case .startVoiceSessionInCurrentChat:
+                return AIChatUserScriptMessages.startVoiceSession.rawValue
             }
         }
 
@@ -223,12 +230,16 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return status
             case .changeModelAction(let modelId):
                 return ChangeModelActionParams(modelId: modelId)
+            case .openSettingsAction(let params):
+                return params
             case .nativeInputFocused(let focused):
                 return NativeInputFocusedParams(focused: focused)
             case .bonusRecordChanged(let payload):
                 return payload
             case .openChatAction(let chatId):
                 return OpenChatActionParams(chatId: chatId)
+            case .startVoiceSessionInCurrentChat:
+                return StartVoiceSessionParams(inCurrentChat: true)
             default:
                 return nil
             }
@@ -239,7 +250,13 @@ final class AIChatUserScript: NSObject, Subfeature {
 
     weak var delegate: AIChatUserScriptDelegate?
     weak var broker: UserScriptMessageBroker?
-    weak var webView: WKWebView?
+    weak var webView: WKWebView? {
+        didSet {
+            if let webView {
+                localModelRunPageID = ObjectIdentifier(webView)
+            }
+        }
+    }
 
     @MainActor weak var browserToolsService: AIChatBrowserToolsService?
     private let debugSettings: AIChatDebugSettingsHandling
@@ -247,8 +264,13 @@ final class AIChatUserScript: NSObject, Subfeature {
     private let handler: AIChatUserScriptHandling
     private let bonusMessageLog: AIChatBonusMessageLogging?
     private let localModelService: AIChatLocalModelServing?
+    /// The page whose local runs this script ends when it goes. `deinit` can't ask a web view
+    /// that's already gone for its identity.
+    private var localModelRunPageID: ObjectIdentifier?
+    /// A replaced script leaves the page's runs to the script that replaced it.
+    private var isReplacedOnItsPage = false
     private let localModelAccessPrompt: LocalModelAccessAsking?
-    private var localTaskForSubmission: AIChatLocalModelTask?
+    private var suggestionIdForSubmission: String?
     private(set) var messageOriginPolicy: MessageOriginPolicy
     private(set) var messageDestinationPolicy: MessageOriginPolicy
     let messageFramePolicy: MessageFramePolicy
@@ -320,10 +342,11 @@ final class AIChatUserScript: NSObject, Subfeature {
     deinit {
         pendingTabContextSubmission?.cancel()
         pendingOpenChat?.continuation.resume(returning: nil)
-        guard let localModelService else { return }
-        let ownerID = ObjectIdentifier(self)
+        // Content-blocking updates replace the script while its page stays open. The page's runs
+        // carry on and reach it through the new script, so only a page that's gone ends them.
+        guard let localModelService, !isReplacedOnItsPage, let pageID = localModelRunPageID else { return }
         Task { @MainActor in
-            localModelService.cancelRuns(ownerID: ownerID)
+            localModelService.cancelRuns(ownerID: pageID)
         }
     }
 
@@ -376,6 +399,19 @@ final class AIChatUserScript: NSObject, Subfeature {
         Logger.aiChat.debug("AIChatUserScript: handled message: \(methodName)")
 
         switch message {
+        case .openAIChatSettings:
+            return { @MainActor [weak self] params, message in
+                guard let self else { return nil }
+                let section = (params as? [String: Any])?["section"] as? String
+                guard section == "browserPermissions", self.isBrowserToolsMessage(message) else {
+                    self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
+                    return nil
+                }
+                if self.browserToolsService?.requestBrowserAccessSettings(from: self) != true {
+                    self.delegate?.aiChatUserScript(self, didReceiveMessage: .openAIChatSettings)
+                }
+                return nil
+            }
         case .newChatStarted, .newImageGenerationChatStarted, .closeAIChat:
             Task { @MainActor [weak self] in
                 self?.cancelPendingTabContextSubmission()
@@ -422,7 +458,9 @@ final class AIChatUserScript: NSObject, Subfeature {
         case .showChatInput:
             return handler.showChatInput
         case .reportMetric:
-            return handler.reportMetric
+            return { @MainActor [handler = self.handler] params, message in
+                await handler.reportMetric(params: params, message: message)
+            }
         case .responseReceived:
             return handler.responseReceived
         case .togglePageContextTelemetry:
@@ -461,6 +499,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             return handler.voiceModeOpened
         case .voiceModeClosed:
             return handler.voiceModeClosed
+        case .voiceInChatAvailability:
+            return handler.voiceInChatAvailability
         case .newImageGenerationChatStarted:
             return handler.newImageGenerationChatStarted
         case .showModelPicker:
@@ -473,6 +513,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             return handler.disableChatInput
         case .enableChatInput:
             return handler.enableChatInput
+        case .aiChatPromoVisibility:
+            return handler.aiChatPromoVisibility
         case .focusChatInput:
             return handler.focusChatInput
         case .editPrompt:
@@ -531,6 +573,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         }
         if browserToolsService?.isEnabled == true {
             configValues.clientTools = isBrowserToolsMessage(message) ? browserToolsService?.configuration(for: self) : nil
+            configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil
         }
         return configValues
     }
@@ -559,6 +602,18 @@ final class AIChatUserScript: NSObject, Subfeature {
     var isTermsOfServiceShownOnPage: Bool {
         get { handler.isTermsOfServiceShownOnPage }
         set { handler.isTermsOfServiceShownOnPage = newValue }
+    }
+
+    @MainActor
+    var isAIChatPromoVisible: Bool? {
+        get { handler.isAIChatPromoVisible }
+        set { handler.isAIChatPromoVisible = newValue }
+    }
+
+    @MainActor
+    var aiChatStatusOnPage: AIChatStatusValue? {
+        get { handler.aiChatStatusOnPage }
+        set { handler.aiChatStatusOnPage = newValue }
     }
 
     func setOpenLinkHandler(_ openLinkHandler: ((URL) -> Void)?) {
@@ -645,6 +700,7 @@ final class AIChatUserScript: NSObject, Subfeature {
         cancelQueuedTabContextSubmissions()
         inputBoxHandler = nil
         delegate = nil
+        isReplacedOnItsPage = true
         webView = nil
     }
 
@@ -660,21 +716,21 @@ final class AIChatUserScript: NSObject, Subfeature {
                       reasoningEffort: AIChatReasoningEffort? = nil,
                       termsAccepted: Bool = false) {
         let selections = attachedSelectionsPayload
-        let localTask = localTaskForSubmission
+        let suggestionId = suggestionIdForSubmission
         submitWithTabContexts(currentPageContext: pageContext, request: attachedTabContextsProvider?()) { context in
             AIChatNativePrompt.queryPrompt(prompt, autoSubmit: true, modelId: modelId,
                                            pageContext: context, selections: selections, reasoningEffort: reasoningEffort,
-                                           localTask: localTask)
+                                           suggestionId: suggestionId)
                 .withTermsAccepted(termsAccepted)
         }
     }
 
-    /// Marks a prompt submitted inside `submit` as `localTask`, so Duck.ai can run it on the local model.
-    /// It's set only for the duration of the call: a prompt that's queued and goes out later uses the cloud.
+    /// Tags a prompt submitted inside `submit` with the suggestion chip it came from.
+    /// It's set only for the duration of the call: a prompt that goes out later is sent without it.
     @MainActor
-    func submitting(localTask: AIChatLocalModelTask, _ submit: () -> Void) {
-        localTaskForSubmission = localTask
-        defer { localTaskForSubmission = nil }
+    func submitting(suggestionId: String, _ submit: () -> Void) {
+        suggestionIdForSubmission = suggestionId
+        defer { suggestionIdForSubmission = nil }
         submit()
     }
 
@@ -707,7 +763,7 @@ final class AIChatUserScript: NSObject, Subfeature {
                       onPromptDispatched: (() -> Void)? = nil) {
         let currentPageContext = pageContext ?? attachedPageContextProvider?()
         let selections = attachedSelectionsPayload
-        let localTask = localTaskForSubmission
+        let suggestionId = suggestionIdForSubmission
         let onPromptSubmitted = onPromptSubmitted
         submitWithTabContexts(currentPageContext: currentPageContext, request: tabAttachmentRequest, didSubmit: {
             onPromptSubmitted?()
@@ -722,7 +778,7 @@ final class AIChatUserScript: NSObject, Subfeature {
                 pageContext: context,
                 selections: selections,
                 reasoningEffort: reasoningEffort,
-                localTask: localTask
+                suggestionId: suggestionId
             ).withTermsAccepted(termsAccepted)
         })
     }
@@ -850,7 +906,13 @@ final class AIChatUserScript: NSObject, Subfeature {
     /// Submits an open settings action to the web content, opening the AI Chat settings.
     @MainActor
     func submitOpenSettingsAction() {
-        push(.openSettingsAction)
+        submitOpenSettingsAction(params: nil)
+    }
+
+    /// Opens the settings where `params` says, such as at the default model picker.
+    @MainActor
+    func submitOpenSettingsAction(params: AIChatOpenSettingsParams?) {
+        push(.openSettingsAction(params))
     }
 
     /// Reports that the user opted to spend their weekly allowance after the daily one ran out.
@@ -880,6 +942,14 @@ final class AIChatUserScript: NSObject, Subfeature {
     @MainActor
     func submitOpenChatProtectionAction() {
         push(.openChatProtectionAction)
+    }
+
+    /// Asks the page to continue the open chat by voice. The page checks again that it can, and
+    /// hides the input itself (`hideChatInput`, `voiceModeOpened`) once voice starts.
+    @MainActor
+    func submitStartVoiceSessionInCurrentChat() {
+        guard push(.startVoiceSessionInCurrentChat) else { return }
+        handler.isVoiceRequestedInCurrentChat = true
     }
 
     /// Asks the page to open a chat in place, superseding any open still waiting for its answer.
@@ -1021,19 +1091,14 @@ extension AIChatUserScript: AIChatLocalModelPushing {
             throw AIChatLocalModelRequestError.unavailable
         }
         let window = message.messageWebView?.window
-        let modelName = localModelService.model.name
-        let result = try await localModelService.requestAccess {
-            await localModelAccessPrompt.ask(in: window, modelName: modelName)
+        let result = try await localModelService.requestAccess { request in
+            await localModelAccessPrompt.ask(in: window, request: request)
         }
         return AIChatLocalModelAccessReply(result: result)
     }
 
-    /// Runs belong to the script that started them. One replaced under a page that stays open hands them on,
-    /// or the page would wait for chunks that never come.
-    @MainActor
-    func handOverLocalRuns(to replacement: AIChatUserScriptProviding) {
-        guard let replacement = replacement as? AIChatLocalModelPushing else { return }
-        localModelService?.moveRuns(from: self, to: replacement)
+    var localModelPage: AnyObject? {
+        webView
     }
 
     @MainActor
@@ -1062,7 +1127,17 @@ extension AIChatUserScript: AIChatLocalModelPushing {
 // MARK: - AIChatMetricReportingHandling
 
 extension AIChatUserScript: AIChatMetricReportingHandling {
-    func didReportMetric(_ metric: AIChatMetric) {
+    @MainActor
+    func didReportMetric(_ metric: AIChatMetric, message: UserScriptMessage) {
+        switch metric.metricName {
+        case .browserToolsAnswerCompleted, .browserToolsAnswerRated:
+            if isBrowserToolsMessage(message) {
+                browserToolsService?.reportAnswerMetric(metric, from: self)
+            }
+            return
+        default:
+            break
+        }
         delegate?.aiChatUserScript(self, didReceiveMetric: metric)
     }
 }

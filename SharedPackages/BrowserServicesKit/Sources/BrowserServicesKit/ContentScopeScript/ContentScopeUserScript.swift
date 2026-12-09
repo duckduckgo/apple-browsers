@@ -60,12 +60,15 @@ public enum ContentScopeScriptContext: Equatable {
     case brokerProtection
     case aiChatDataClearing
     case aiChatHistory
+    /// Isolated-world script for translating a page, injected on demand. It shares the isolated
+    /// message handler, so the tab's isolated script's broker carries its messages.
+    case pageTranslation
 
     public var isIsolated: Bool {
         switch self {
         case .contentScope, .aiChatDataClearing, .aiChatHistory:
             return false
-        case .contentScopeIsolated, .brokerProtection:
+        case .contentScopeIsolated, .brokerProtection, .pageTranslation:
             return true
         }
     }
@@ -76,7 +79,7 @@ public enum ContentScopeScriptContext: Equatable {
         switch self {
         case .contentScope, .contentScopeIsolated, .brokerProtection:
             return true
-        case .aiChatDataClearing, .aiChatHistory:
+        case .aiChatDataClearing, .aiChatHistory, .pageTranslation:
             return false
         }
     }
@@ -93,6 +96,18 @@ public enum ContentScopeScriptContext: Equatable {
             return "duckAiDataClearing"
         case .aiChatHistory:
             return "duckAiChatHistory"
+        case .pageTranslation:
+            return "pageTranslation"
+        }
+    }
+
+    /// Only the isolated script has a blank-frame-optimized build; page-world protections still run in blank frames.
+    func fileName(isBlankFrameOptimized: Bool) -> String {
+        switch self {
+        case .contentScopeIsolated:
+            return isBlankFrameOptimized ? "\(fileName).ios" : fileName
+        case .contentScope, .brokerProtection, .aiChatDataClearing, .aiChatHistory, .pageTranslation:
+            return fileName
         }
     }
 
@@ -104,7 +119,7 @@ public enum ContentScopeScriptContext: Equatable {
             return "duckAiDataClearing"
         case .aiChatHistory:
             return "duckAiChatHistory"
-        case .contentScopeIsolated, .brokerProtection:
+        case .contentScopeIsolated, .brokerProtection, .pageTranslation:
             return "contentScopeScriptsIsolated"
         }
     }
@@ -277,7 +292,8 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
                 properties: ContentScopeProperties,
                 scriptContext: ContentScopeScriptContext = .contentScope(),
                 allowedNonisolatedFeatures: [String] = [],
-                privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?
+                privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?,
+                isBlankFrameOptimized: Bool = false
     ) throws {
         self.scriptContext = scriptContext
         self.allowedNonisolatedFeatures = allowedNonisolatedFeatures
@@ -291,7 +307,8 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
             properties: properties,
             scriptContext: scriptContext,
             config: broker.messagingConfig(),
-            privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator
+            privacyConfigurationJSONGenerator: privacyConfigurationJSONGenerator,
+            isBlankFrameOptimized: isBlankFrameOptimized
         )
     }
 
@@ -304,9 +321,12 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
                                       properties: ContentScopeProperties,
                                       scriptContext: ContentScopeScriptContext,
                                       config: WebkitMessagingConfig,
-                                      privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?
+                                      privacyConfigurationJSONGenerator: CustomisedPrivacyConfigurationJSONGenerating?,
+                                      isBlankFrameOptimized: Bool = false
     ) throws -> String {
-        let privacyConfigJsonData = privacyConfigurationJSONGenerator?.privacyConfiguration ?? privacyConfigurationManager.currentConfig
+        // Here rather than in a generator, so it holds for every web view and for the fallback config.
+        let privacyConfigJsonData = NativeGatedFeatures.disableMissing(
+            in: privacyConfigurationJSONGenerator?.privacyConfiguration ?? privacyConfigurationManager.currentConfig)
         guard let privacyConfigJson = String(data: privacyConfigJsonData, encoding: .utf8),
               let userUnprotectedDomains = try? JSONEncoder().encode(userUnprotectedDomains(from: privacyConfigurationManager, for: scriptContext)),
               let userUnprotectedDomainsString = String(data: userUnprotectedDomains, encoding: .utf8),
@@ -322,7 +342,7 @@ public final class ContentScopeUserScript: NSObject, UserScript, UserScriptMessa
             "$USER_PREFERENCES$": jsonPropertiesString,
             "$WEBKIT_MESSAGING_CONFIG$": jsonConfigString
         ]) { current, _ in current }
-        return try loadJS(scriptContext.fileName, from: ContentScopeScripts.Bundle, withReplacements: replacements)
+        return try loadJS(scriptContext.fileName(isBlankFrameOptimized: isBlankFrameOptimized), from: ContentScopeScripts.Bundle, withReplacements: replacements)
     }
 
     /// The privacy config as script source, for both the current and the older placeholder.

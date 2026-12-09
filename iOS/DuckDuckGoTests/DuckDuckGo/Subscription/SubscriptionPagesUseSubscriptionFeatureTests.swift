@@ -25,9 +25,9 @@ import UserNotifications
 @testable import DuckDuckGo
 @testable import Common
 @testable import UserScript
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @_spi(Testing) import Networking
+@_spi(Testing) import PixelKit
 import BrowserServicesKitTestsUtils
 
 private struct SubscriptionExperimentAttributionProviderStub: SubscriptionExperimentAttributionProviding {
@@ -55,12 +55,14 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
     var mockSubscriptionManager: SubscriptionManagerMock!
     var mockStripePurchaseFlow: StripePurchaseFlowMock!
     var mockAppStorePurchaseFlow: AppStorePurchaseFlowMock!
+    var mockAppStoreRestoreFlow: AppStoreRestoreFlowMock!
     var mockSubscriptionFeatureAvailability: SubscriptionFeatureAvailabilityMock!
     var mockNotificationCenter: NotificationCenter!
     var mockWideEvent: WideEventMock!
     var mockInternalUserDecider: PrivacyConfig.MockInternalUserDecider!
     var mockTierEventReporter: MockSubscriptionTierEventReporter!
     var mockRequestValidator: ScriptRequestValidatorMock!
+    var pixelKitMock: PixelKitMock!
 
     @MainActor
     override func setUp() {
@@ -69,12 +71,14 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockSubscriptionManager = SubscriptionManagerMock()
         mockStripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .success((purchaseUpdate: .completed, accountCreationDuration: nil)))
         mockAppStorePurchaseFlow = AppStorePurchaseFlowMock()
+        mockAppStoreRestoreFlow = AppStoreRestoreFlowMock()
         mockSubscriptionFeatureAvailability = SubscriptionFeatureAvailabilityMock(isSubscriptionPurchaseAllowed: true)
         mockNotificationCenter = NotificationCenter()
         mockWideEvent = WideEventMock()
         mockInternalUserDecider = PrivacyConfig.MockInternalUserDecider(isInternalUser: true)
         mockTierEventReporter = MockSubscriptionTierEventReporter()
         mockRequestValidator = ScriptRequestValidatorMock()
+        pixelKitMock = PixelKitMock()
 
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(
             subscriptionManager: mockSubscriptionManager,
@@ -88,7 +92,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
             subscriptionFeatureAvailability: mockSubscriptionFeatureAvailability,
             subscriptionAttributionOrigin: "",
             appStorePurchaseFlow: mockAppStorePurchaseFlow,
-            appStoreRestoreFlow: AppStoreRestoreFlowMock(),
+            appStoreRestoreFlow: mockAppStoreRestoreFlow,
             subscriptionDataReporter: nil,
             internalUserDecider: mockInternalUserDecider,
             wideEvent: mockWideEvent,
@@ -96,14 +100,17 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
             pendingTransactionHandler: MockPendingTransactionHandler(),
             subscriptionFlowsExecuter: subscriptionFlowsExecuter,
             requestValidator: mockRequestValidator,
-            subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviderStub())
+            subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviderStub(),
+            pixelFiring: pixelKitMock)
     }
 
     override func tearDown() {
         sut = nil
+        pixelKitMock = nil
         mockSubscriptionManager = nil
         mockStripePurchaseFlow = nil
         mockAppStorePurchaseFlow = nil
+        mockAppStoreRestoreFlow = nil
         mockSubscriptionFeatureAvailability = nil
         mockNotificationCenter = nil
         mockWideEvent = nil
@@ -112,6 +119,51 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         super.tearDown()
     }
     
+    // MARK: - Restore from App Store purchase
+
+    func testRestoreAccountFromAppStorePurchase_SyncsWithAppStoreBeforeRestoring() async throws {
+        // Given
+        mockAppStoreRestoreFlow.restoreAccountFromPastPurchaseResult = .success("transactionJWS")
+        let wideEventData = SubscriptionRestoreWideEventData(restorePlatform: .appleAccount)
+
+        // When
+        try await sut.restoreAccountFromAppStorePurchase(wideEventData: wideEventData)
+
+        // Then
+        XCTAssertTrue(mockAppStoreRestoreFlow.syncAndRestoreAccountFromPastPurchaseCalled)
+        XCTAssertFalse(mockAppStoreRestoreFlow.restoreAccountFromPastPurchaseCalled)
+        XCTAssertTrue(mockAppStoreRestoreFlow.syncAndRestoreAccountFromPastPurchaseWideEventData === wideEventData)
+    }
+
+    func testRestoreAccountFromAppStorePurchase_WhenNoTransactionAfterSync_ThrowsRestoreFailedDueToNoSubscription() async {
+        // Given
+        mockAppStoreRestoreFlow.restoreAccountFromPastPurchaseResult = .failure(.missingAccountOrTransactions)
+
+        // When
+        do {
+            try await sut.restoreAccountFromAppStorePurchase(wideEventData: nil)
+            XCTFail("Expected restore to fail")
+        } catch {
+            // Then
+            XCTAssertEqual(error as? UseSubscriptionError, .restoreFailedDueToNoSubscription)
+            XCTAssertTrue(mockAppStoreRestoreFlow.syncAndRestoreAccountFromPastPurchaseCalled)
+        }
+    }
+
+    // MARK: - Complete Stripe payment
+
+    func testCompleteStripePayment_ForNewPurchase_FiresStripePurchaseSuccessPixel() async throws {
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionStripePurchaseSuccess, frequency: .dailyAndCount)])
+    }
+
+    func testCompleteStripePayment_ForPlanChange_FiresStripePlanChangeSuccessPixel() async throws {
+        _ = try await sut.completeStripePayment(params: ["change": "upgrade"], original: WKScriptMessage.mock())
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionStripePlanChangeSuccess, frequency: .dailyAndCount)])
+    }
+
     func testGetFeatureConfig_WhenStripeSupported_ReturnsCorrectConfig() async throws {
         // Given
         mockSubscriptionFeatureAvailability.isSupportsAlternateStripePaymentFlowEnabled = true
@@ -1434,6 +1486,49 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
                       "Scheduler must not be invoked when the purchase did not complete successfully")
     }
 
+    @MainActor
+    func testSubscriptionSelected_WhenPurchaseCompletes_PostsUserDidStartNewSubscription() async throws {
+        let storeManager = StorePurchaseManagerMock()
+        mockSubscriptionManager.resultStorePurchaseManager = storeManager
+        let purchaseFlow = AppStorePurchaseFlowMock()
+        purchaseFlow.purchaseSubscriptionResult = .success((transactionJWS: "jws", isFreeTrial: false, accountCreationDuration: nil))
+        purchaseFlow.completeSubscriptionPurchaseResult = .success(.completed)
+        let sut = makeFeature(notificationCenter: MockUNUserNotificationCenter(),
+                              scheduler: SubscriptionExpirationReminderSchedulerMock(),
+                              appStorePurchaseFlow: purchaseFlow)
+        let newSubscription = expectation(forNotification: .userDidStartNewSubscription, object: sut)
+
+        // The message holds the web view weakly, and the purchase writes its outcome to it.
+        let webView = MockURLWebView(url: URL(string: "https://duckduckgo.com/subscriptions")!)
+        let message = WKScriptMessage.mock(name: "subscriptionSelected", body: "", webView: webView)
+        _ = await sut.subscriptionSelected(params: ["id": "yearly"], original: message)
+
+        await fulfillment(of: [newSubscription], timeout: 1.0)
+        withExtendedLifetime(webView) {}
+    }
+
+    @MainActor
+    func testSubscriptionSelected_WhenPurchaseConfirmationFails_DoesNotPostUserDidStartNewSubscription() async throws {
+        let storeManager = StorePurchaseManagerMock()
+        mockSubscriptionManager.resultStorePurchaseManager = storeManager
+        let purchaseFlow = AppStorePurchaseFlowMock()
+        purchaseFlow.purchaseSubscriptionResult = .success((transactionJWS: "jws", isFreeTrial: false, accountCreationDuration: nil))
+        purchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        let sut = makeFeature(notificationCenter: MockUNUserNotificationCenter(),
+                              scheduler: SubscriptionExpirationReminderSchedulerMock(),
+                              appStorePurchaseFlow: purchaseFlow)
+        let newSubscription = expectation(forNotification: .userDidStartNewSubscription, object: sut)
+        newSubscription.isInverted = true
+
+        // The message holds the web view weakly, and the purchase writes its outcome to it.
+        let webView = MockURLWebView(url: URL(string: "https://duckduckgo.com/subscriptions")!)
+        let message = WKScriptMessage.mock(name: "subscriptionSelected", body: "", webView: webView)
+        _ = await sut.subscriptionSelected(params: ["id": "yearly"], original: message)
+
+        await fulfillment(of: [newSubscription], timeout: 1.0)
+        withExtendedLifetime(webView) {}
+    }
+
     // MARK: - Cancellation flow
 
     func testHandlerForShowFeatureInfoIsRegistered() {
@@ -1699,7 +1794,6 @@ final class MockPendingTransactionHandler: PendingTransactionHandling {
         handlePendingTransactionApprovedCalled = true
     }
 }
-
 
 final class MockSubscriptionTierEventReporter: SubscriptionTierEventReporting {
     var requestedCalled = false

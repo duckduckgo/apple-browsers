@@ -20,6 +20,8 @@ let package = Package(
         .package(path: "../../../SharedPackages/Persistence"),
         .package(path: "../../../SharedPackages/PixelKit"),
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
+        .package(path: "../../../SharedPackages/Subscription"),
+        .package(path: "../../../SharedPackages/UserScript"),
         .package(path: "../../../SharedPackages/Networking"),
         .package(path: "../../../SharedPackages/Infrastructure/SystemFrameworksExtensions"),
         .package(path: "../FeatureFlags-macOS"),
@@ -38,7 +40,7 @@ let package = Package(
                 .product(name: "DDGNavigation", package: "BrowserServicesKit"),
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "PixelKit", package: "PixelKit"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
             ],
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
@@ -66,7 +68,7 @@ let package = Package(
                 .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
                 .product(name: "FeatureFlags-macOS", package: "FeatureFlags-macOS"),
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "UserScript", package: "BrowserServicesKit"),
+                .product(name: "UserScript", package: "UserScript"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
             swiftSettings: [

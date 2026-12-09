@@ -26,6 +26,7 @@ final class MockModalPromptCoordinationManager: ModalPromptCoordinationManaging 
     private(set) var capturedPresenter: ModalPromptPresenter?
     private(set) var callCount = 0
     var didPresentModalPromptThisSession = false
+    var isModalPromptPending = false
     private(set) var capturedModalLease: PromoQueueModalLease?
     private(set) var reconcilePresentedModalCallCount = 0
     var onPresentCoordinated: (@MainActor () -> Void)?
@@ -33,12 +34,6 @@ final class MockModalPromptCoordinationManager: ModalPromptCoordinationManaging 
     var redeemDeferredModalResult = false
     private(set) var redeemDeferredModalCallCount = 0
     private(set) var releaseDeferredModalCallCount = 0
-
-    func presentModalPromptIfNeeded(from presenter: ModalPromptPresenter) {
-        didCallPresentModalPromptIfNeeded = true
-        capturedPresenter = presenter
-        callCount += 1
-    }
 
     func presentModalPromptIfNeeded(
         from presenter: ModalPromptPresenter,

@@ -298,6 +298,12 @@
 /* Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message. */
 "aichat.attachment.image.turn.limit" = "Je kunt slechts %d afbeeldingen tegelijk bijvoegen.";
 
+/* Attachment menu option to add one or more files to a Duck.ai message */
+"aichat.attachment.option.add.files" = "Bestanden toevoegen";
+
+/* Attachment menu option to add one or more images to a Duck.ai message */
+"aichat.attachment.option.add.images" = "Afbeeldingen toevoegen";
+
 /* attachment-menu option that opens the Choose Tabs picker */
 "aichat.attachment.option.add.tabs" = "Tabbladen toevoegen";
 
@@ -343,6 +349,12 @@
 /* Error message displayed when the user tries to upload an unsupported file type and we know which type is accepted. Parameter is a single accepted type. E.g. This file type is not supported, please attach a PDF. */
 "aichat.attachment.unsupported.file.type.single" = "Dit bestandstype wordt niet ondersteund. Voeg een %@ toe.";
 
+/* accessibility label for closing the tab attachment picker without applying changes */
+"aichat.choose-tabs.close.accessibility-label" = "Sluiten";
+
+/* accessibility label for applying the tab attachment selection */
+"aichat.choose-tabs.confirm.accessibility-label" = "Geselecteerde tabbladen bijvoegen";
+
 /* empty state shown when no tabs match the search query */
 "aichat.choose-tabs.no-matches" = "Geen overeenkomende tabbladen";
 
@@ -367,8 +379,17 @@
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "Bewerken vervangt het antwoord door een nieuw antwoord.";
 
+/* Accessibility label for the close-tab button in the Duck.ai tab header */
+"aichat.header.closeTab.a11y" = "Tabblad sluiten";
+
 /* Title shown in the Duck.ai tab header while editing a previously sent message */
 "aichat.header.editMessage" = "Bericht bewerken";
+
+/* Label shown in the Duck.ai tab header for free plan users */
+"aichat.header.freePlan" = "Gratis abonnement";
+
+/* Label shown in the Duck.ai tab header for paid subscribers */
+"aichat.header.paidTitle" = "Duck.ai";
 
 /* Accessibility label for the Plus (+) button in the Duck.ai tab header that opens a menu of new-chat and new-tab actions */
 "aichat.header.plusMenu.a11y" = "Nieuw";
@@ -403,6 +424,12 @@
 /* Title for the New Voice Chat row in the Duck.ai tab header Plus (+) menu */
 "aichat.header.plusMenu.newVoiceChat" = "Nieuwe spraakchat";
 
+/* Accessibility label for the chat-list / recent-chats button in the Duck.ai tab header */
+"aichat.header.recentChats.a11y" = "Recente chats";
+
+/* Label shown in the Duck.ai tab header prompting free users to upgrade */
+"aichat.header.upgrade" = "Upgrade";
+
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Kon niet downloaden. Probeer het opnieuw.";
 
@@ -411,6 +438,9 @@
 
 /* Title shown when the user has no Duck.ai chat history yet. */
 "aiChat.history.emptyState.title" = "Geen recente chats";
+
+/* Accessibility label for the fire button that deletes every Duck.ai chat from the chats list. */
+"aiChat.history.fireAll.a11y" = "Alle chats verwijderen";
 
 /* Message of the alert shown when Duck.ai chat history fails to load. */
 "aiChat.history.loadError.message" = "Er is iets misgegaan bij het laden van je Duck.ai-chats. Probeer het later opnieuw.";
@@ -460,6 +490,12 @@
 /* Multi-select toolbar button that deletes all chats when none are individually selected. */
 "aiChat.history.selection.deleteAll" = "Alles verwijderen";
 
+/* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
+"aiChat.history.sidebar.hide.a11y" = "Chats verbergen";
+
+/* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
+"aiChat.history.sidebar.show.a11y" = "Chats weergeven";
+
 /* Accessibility label for the delete action revealed by swiping a Duck.ai chat row. */
 "aiChat.history.swipe.delete.a11y" = "Chat verwijderen";
 
@@ -486,6 +522,15 @@
 
 /* Spoken name of the inline attachment icon in the multi-tab feature promotion, used in the VoiceOver accessibility label. */
 "aichat.multiTab.promotion.attachment" = "bijlage";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the file picker so the user can attach a PDF or other document for Duck.ai to summarize. */
+"aichat.new-chat-hint.documents" = "Een PDF samenvatten";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it selects the image generation tool. */
+"aichat.new-chat-hint.image-generation" = "Afbeelding maken";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the photo library so the user can ask about a photo. */
+"aichat.new-chat-hint.photo" = "Stel een vraag over foto's";
 
 /* VoiceOver label of the Duck.ai attachment chip holding a long block of text the user pasted */
 "aichat.pasted.text.accessibility.label" = "Geplakte tekst";
@@ -567,6 +612,30 @@
 
 /* Link inside the Duck.ai Terms of Service disclaimer that opens the Duck.ai Privacy Policy and Terms of Service page */
 "aichat.termsOfService.disclaimer.link" = "Privacybeleid en servicevoorwaarden";
+
+/* Accessibility label for the circled-plus button that opens the attach and tools menu in the Duck.ai native input toolbar */
+"aichat.toolbar.add.button.accessibility.label" = "Toevoegen";
+
+/* Accessibility label for the attachment button in the Duck.ai native input toolbar */
+"aichat.toolbar.attach.button.accessibility.label" = "Bijvoegen";
+
+/* Accessibility label for the reasoning mode button in the Duck.ai native input toolbar */
+"aichat.toolbar.reasoning.button.accessibility.label" = "Redeneringsmodus";
+
+/* Accessibility label for the return/new-line button in the Duck.ai native input toolbar */
+"aichat.toolbar.returnkey.button.accessibility.label" = "Nieuwe regel invoegen";
+
+/* Accessibility label for the stop generating button in the Duck.ai native input toolbar */
+"aichat.toolbar.stop.button.accessibility.label" = "Antwoorden stoppen";
+
+/* Accessibility label for the submit button in the Duck.ai native input toolbar */
+"aichat.toolbar.submit.button.accessibility.label" = "Verzenden";
+
+/* Accessibility label for the tools button in the unified input toolbar */
+"aichat.toolbar.tools.button.accessibility.label" = "Hulpmiddelen";
+
+/* Accessibility label for the button that clears the selected Duck.ai tool in unified input */
+"aichat.toolbar.tools.clear.button.accessibility.label" = "Geselecteerde tool wissen";
 
 /* Subtitle for the customize responses action in the unified input tools menu */
 "aichat.toolbar.tools.customizeResponses.subtitle" = "Stel toon, lengte en gedrag in";
@@ -1519,6 +1588,66 @@
 /* No comment provided by engineer. */
 "Brokers" = "Datahandelaars";
 
+/* Title of the prompt asking to let Duck.ai switch tabs */
+"browser-tool.permission.title.switch-to-tab" = "Duck.ai toestaan naar een ander tabblad te schakelen?";
+
+/* Heading for Duck.ai browser tools that perform actions */
+"browser-tool.settings.can-do" = "Wat Duck.ai kan doen";
+
+/* Heading for read-only Duck.ai browser tools */
+"browser-tool.settings.can-see" = "Wat Duck.ai kan zien";
+
+/* Explains the scope of Duck.ai browser tool permissions in Settings */
+"browser-tool.settings.caption" = "Kies welke acties Duck.ai in de browser kan uitvoeren en of het acties kan uitvoeren zonder telkens om toestemming te vragen. Deze instellingen gelden voor elke site en chat.";
+
+/* Description of Duck.ai's Find in Page browser tool */
+"browser-tool.settings.find-in-page.detail" = "Tekst op een pagina zoeken en korte fragmenten rond elke overeenkomst bekijken.";
+
+/* Description of Duck.ai's List Open Tabs browser tool */
+"browser-tool.settings.list-open-tabs.detail" = "De titel en het adres van elk geopend tabblad zien.";
+
+/* Name of Duck.ai's browser tool for listing open tabs */
+"browser-tool.settings.list-open-tabs.title" = "Open tabbladen weergeven";
+
+/* Description of Duck.ai's Read Tab Content browser tool */
+"browser-tool.settings.read-tab-content.detail" = "De titel, het adres en de tekst van een tabblad lezen.";
+
+/* Name of Duck.ai's browser tool for reading a tab */
+"browser-tool.settings.read-tab-content.title" = "Tabbladinhoud lezen";
+
+/* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.message" = "Dit herstelt de standaardmachtiging voor elke browsertool.";
+
+/* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.title" = "Browsertoegang opnieuw instellen?";
+
+/* Button that restores the default permission for every Duck.ai browser tool */
+"browser-tool.settings.reset-all" = "Alles herstellen";
+
+/* Description of Duck.ai's Search Browsing History browser tool */
+"browser-tool.settings.search-history.detail" = "De sites doorzoeken die je hebt bezocht, ook vóór deze chat.";
+
+/* Name of Duck.ai's browser tool for searching browsing history */
+"browser-tool.settings.search-history.title" = "Browsegeschiedenis doorzoeken";
+
+/* Browser tool permission option that lets Duck.ai act without asking */
+"browser-tool.settings.state.allow" = "Altijd toestaan";
+
+/* Browser tool permission option that asks the user before acting */
+"browser-tool.settings.state.ask" = "Altijd vragen";
+
+/* Browser tool permission option that denies access */
+"browser-tool.settings.state.deny" = "Nooit toestaan";
+
+/* Description of Duck.ai's Switch to Tab browser tool */
+"browser-tool.settings.switch-to-tab.detail" = "Een van je open tabbladen naar de voorgrond halen.";
+
+/* Name of Duck.ai's browser tool for bringing an open tab forward */
+"browser-tool.settings.switch-to-tab.title" = "Overschakelen naar tabblad";
+
+/* Settings screen and navigation row for Duck.ai browser tool permissions */
+"browser-tool.settings.title" = "Browsertoegang";
+
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Annuleren is niet meer dan één keer toegestaan";
 
@@ -2095,6 +2224,24 @@
 /* Navigation bar title for Duck.ai Control Center education screen */
 "duckai.control.center.education.navBar.title" = "Voeg de Duck.ai spraaksneltoets toe aan je controlecentrum";
 
+/* Button that declines using the on-device model. Duck.ai uses its cloud model instead. */
+"duckai.local-model-access.no-thanks" = "Nee, bedankt";
+
+/* Body of the pop-up asking whether Duck.ai may use the on-device model. %@ is the model's name, for example Apple Intelligence. */
+"duckai.local-model-access.prompt.message" = "Gebruikt %@ voor bepaalde taken, zoals samenvattingen van pagina's. Chat blijft op je apparaat en verbruikt minder van je Duck.ai-tegoed.";
+
+/* Title of the pop-up asking whether Duck.ai may use the on-device model. */
+"duckai.local-model-access.prompt.title" = "Duck.ai wil het apparaatmodel gebruiken voor meer privacy";
+
+/* Button that lets Duck.ai use the on-device model. */
+"duckai.local-model-access.turn-on" = "Inschakelen";
+
+/* Button that downloads the on-device model for Duck.ai page summaries. %@ is the download size, such as 975 MB. */
+"duckai.local-model-install.install" = "Installeren %@";
+
+/* Second paragraph of the pop-up that offers to download an on-device AI for Duck.ai page summaries. */
+"duckai.local-model-install.prompt.future-use" = "Zodra de installatie is voltooid, wordt de AI op je apparaat gebruikt voor toekomstige paginasamenvattingen.";
+
 /* AI features settings explanation */
 "duckai.preferences.text.markdown" = "DuckDuckGo AI-functies zijn privé en optioneel. Je gegevens worden niet gebruikt om AI te trainen.";
 
@@ -2112,9 +2259,6 @@
 
 /* Destructive button confirming deletion of a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.button" = "Verwijderen";
-
-/* Message of the confirmation alert shown before deleting a recent Duck.ai chat. %@ is the chat title. */
-"duckai.recent.chat.remove.confirmation.message" = "\"%@\" wordt overal permanent verwijderd.";
 
 /* Title of the confirmation alert shown before deleting a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.title" = "Deze chat verwijderen?";
@@ -2160,6 +2304,57 @@
 
 /* Used in the link to learn more about the AI features. */
 "duckai.settings.learn.more" = "Meer informatie";
+
+/* Footer of the On-Device Model section in AI Features settings. It explains the toggle above it. */
+"duckai.settings.local-model-access.footer" = "On-device modellen helpen paginainhoud lokaal te houden en beperken het verbruik van je bundel. Het on-device model wordt gebruikt voor acties zoals Pagina samenvatten.";
+
+/* Section title in AI Features settings for on-device models Duck.ai may use. */
+"duckai.settings.local-model-access.title" = "Apparaatmodel";
+
+/* Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPad. */
+"duckai.settings.local-model-access.turn-on-confirmation.message.ipad" = "Duck.ai gebruikt Apple Intelligence op deze iPad voor samenvattingen van pagina's. Pagina's worden op je iPad verwerkt, er wordt niets naar een cloudmodel gestuurd en dit verbruikt minder van je Duck.ai-tegoed.";
+
+/* Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPhone. */
+"duckai.settings.local-model-access.turn-on-confirmation.message.iphone" = "Duck.ai gebruikt Apple Intelligence op deze iPhone voor samenvattingen van pagina's. Pagina's worden op je iPhone verwerkt, er wordt niets naar een cloudmodel gestuurd en dit verbruikt minder van je Duck.ai-tegoed.";
+
+/* Title of the alert shown before turning on Apple Intelligence for Duck.ai page summaries. */
+"duckai.settings.local-model-access.turn-on-confirmation.title" = "Apple Intelligence inschakelen?";
+
+/* Title of the toggle in AI Features settings that lets Duck.ai use the on-device model. %@ is the model's name, for example Apple Intelligence. */
+"duckai.settings.local-model-access.use-model.title" = "Gebruik %@";
+
+/* Accessibility label of the button in AI Features settings that stops downloading the on-device model. */
+"duckai.settings.local-model.cancel-download" = "Downloaden annuleren";
+
+/* Shown in AI Features settings on iPad when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.ipad" = "Er is niet genoeg ruimte op je iPad voor het model.";
+
+/* Shown in AI Features settings on iPhone when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.iphone" = "Er is niet genoeg ruimte op je iPhone voor het model.";
+
+/* Shown in AI Features settings when downloading the on-device model failed. */
+"duckai.settings.local-model.download-failed" = "Kon het model niet downloaden. Controleer je verbinding en probeer het opnieuw.";
+
+/* Button in AI Features settings that downloads the on-device model for Duck.ai page summaries. */
+"duckai.settings.local-model.install" = "Installeren";
+
+/* Name of the row for the downloadable on-device AI in the On-Device Model section of AI Features settings, on devices without Apple Intelligence. */
+"duckai.settings.local-model.local-ai.title" = "Lokale AI";
+
+/* Caption under the downloadable on-device AI in AI Features settings. %@ is the AI's name, such as Granite 4.0 1B. */
+"duckai.settings.local-model.model.caption" = "Gebruikt %@ voor taken zoals paginasamenvattingen.";
+
+/* Download progress next to the on-device model's name in AI Features settings. %1$@ is how much has downloaded and %2$@ the total, such as (400 MB/975 MB). */
+"duckai.settings.local-model.progress" = "(%1$@/%2$@)";
+
+/* The on-device model's download size next to its name in AI Features settings, such as (975 MB). */
+"duckai.settings.local-model.size" = "(%@)";
+
+/* Button in AI Features settings that retries downloading the on-device model. */
+"duckai.settings.local-model.try-again" = "Probeer het opnieuw";
+
+/* Button in AI Features settings that deletes the downloaded on-device model. */
+"duckai.settings.local-model.uninstall" = "Verwijderen";
 
 /* Accessibility label for Duck.ai */
 "duckai.settings.title" = "Duck.ai";
@@ -2485,6 +2680,9 @@
 /* Text displayed when DuckPlayer is in 'Ask' mode. */
 "duckPlayer.ask.label" = "Elke keer vragen";
 
+/* Button text to play a video in Duck Player */
+"duckplayer.floating.pill.title" = "Afspelen in Duck Player";
+
 /* Text displayed when DuckPlayer is in off. */
 "duckPlayer.never.label" = "Nooit";
 
@@ -2758,8 +2956,14 @@
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Ga terug naar…";
 
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Ga terug naar";
+
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Terug naar %1$@, %2$@";
+
+/* Button in the Return to module header that opens the tab switcher */
+"escapeHatch.showAllTabs.label" = "Alle tabbladen weergeven";
 
 /* Swipe action that closes the open tab referenced by the escape hatch card */
 "escapeHatch.swipeAction.closeTab" = "Tabblad sluiten";
@@ -3175,6 +3379,9 @@
 /* Placeholder text for the duck.ai input field when a chat is already active */
 "input.field.placeholder.duckai.followup" = "Antwoord...";
 
+/* Placeholder text for the duck.ai input field when the image generation tool is selected */
+"input.field.placeholder.duckai.imageGeneration" = "Maak afbeeldingen privé";
+
 /* No comment provided by engineer. */
 "Install Extension" = "Extensie installeren";
 
@@ -3568,6 +3775,12 @@
 /* Title text for an iOS quick action that opens VPN settings */
 "network.protection.quick-action.open-vpn" = "VPN openen";
 
+/* The body of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.body" = "Open DuckDuckGo om de VPN-verbinding te herstellen.";
+
+/* The title of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.title" = "DuckDuckGo VPN-verbinding is verbroken";
+
 /* Button title for tooltip about VPN snooze mode */
 "network.protection.snooze.tip.action" = "Meer informatie";
 
@@ -3781,6 +3994,24 @@
 /* Title for the Strict Routing setting item. */
 "network.protection.vpn.strict.routing.setting.title" = "Strikte routering afdwingen (aanbevolen)";
 
+/* Opens the app settings from the New Tab Page customization sheet */
+"new-tab-page.customization.all-settings" = "Instellingen";
+
+/* Setting to always show the keyboard when a new tab is opened */
+"new-tab-page.customization.always-show-keyboard" = "Toetsenbord altijd weergeven";
+
+/* Name of the New Tab Page section showing messages, in the customization sheet */
+"new-tab-page.customization.messages" = "Berichten";
+
+/* Accessibility label of the blue illustrated theme option in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-blue" = "Blauw";
+
+/* Accessibility label of the plain theme option, without an illustration, in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-plain" = "Eenvoudig";
+
+/* Title of the sheet for customizing the New Tab Page */
+"new-tab-page.customization.title" = "Je startpagina aanpassen";
+
 /* Dax greeting on the New Tab page. Refers to private AI chat. */
 "new-tab-page.dax-greeting.askMe" = "Vraag me maar alles.";
 
@@ -3795,9 +4026,6 @@
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.heyThere" = "Hoi.";
-
-/* Dax greeting on the New Tab page. */
-"new-tab-page.dax-greeting.howCanIHelp" = "Hoe kan ik je vandaag helpen?";
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.letsDoThis" = "Laten we dit doen!";
@@ -3837,6 +4065,21 @@
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.whereToToday" = "Waar ga je vandaag naartoe?";
+
+/* Name field placeholder in the Add Favorite sheet */
+"new-tab-page.favorite.name" = "Naam";
+
+/* Error shown when saving a favorite fails */
+"new-tab-page.favorite.save-failed" = "Favoriet opslaan mislukt.";
+
+/* URL field placeholder in the Add Favorite sheet */
+"new-tab-page.favorite.url" = "URL";
+
+/* Button that expands the New Tab Page favorites grid to show all favorites */
+"new-tab-page.favorites.see-all" = "Alles bekijken";
+
+/* Button that collapses the New Tab Page favorites grid to show fewer favorites */
+"new-tab-page.favorites.see-less" = "Minder weergeven";
 
 /* Confirm button for the new address bar picker */
 "new.address.bar.picker.confirm" = "Bevestigen";
@@ -4144,11 +4387,11 @@
 /* Button to continue to the next onboarding screen from the AI model personalization screen. */
 "onboarding.personalization.aiModel.cta" = "Volgende";
 
-/* Message of the onboarding AI model personalization screen. */
-"onboarding.personalization.aiModel.message" = "Wijzig je standaard-AI nu, of op elk moment tijdens het chatten.";
+/* Message of the onboarding AI model personalization screen. Duck.ai is a brand name and should not be translated */
+"onboarding.personalization.aiModel.message" = "Met Duck.ai kun je op elk moment wisselen.";
 
 /* Title of the onboarding AI model personalization screen. */
-"onboarding.personalization.aiModel.title" = "Jouw chats, op jouw manier.";
+"onboarding.personalization.aiModel.title" = "Kies een AI om als eerste uit te proberen";
 
 /* Button to continue to the next onboarding screen from the AI search personalization screen. */
 "onboarding.personalization.aiSearch.cta" = "Volgende";
@@ -4585,6 +4828,9 @@
 /* Informational message explaining that new tabs can also be deleted individually */
 "scoped.fire.confirmation.new.tabs.info" = "Nieuwe tabbladen die je hebt aangemaakt kunnen ook afzonderlijk worden verwijderd.";
 
+/* Accessibility label for the button in the fire confirmation dialog that opens Data Clearing settings */
+"scoped.fire.confirmation.settings.button" = "Instellingen voor het wissen van gegevens";
+
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Als je sitegegevens verwijdert, kun je uitloggen bij je accounts.";
 
@@ -4935,6 +5181,12 @@
 
 /* Option to always default the omnibar toggle to Search */
 "settings.default.omnibar.mode.search" = "Zoeken";
+
+/* Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats */
+"settings.delete.all.includes.duckai.chats" = "Alles verwijderen omvat ook Duck.ai-chats";
+
+/* Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on */
+"settings.delete.all.includes.duckai.chats.footer" = "Als deze optie is ingeschakeld, worden je Duck.ai-chats, inclusief vastgezette chats, ook verwijderd wanneer je met de Fire Button Alles verwijderen kiest.";
 
 /* Settings screen cell text for option to delete Duck.ai chats when using scoped fire */
 "settings.delete.duckai.chats" = "Duck.ai-chats verwijderen";
@@ -5632,8 +5884,14 @@
 /* Button that confirms withdrawal from the subscription contract */
 "subscription.withdraw.confirm.button" = "Opzeggen bevestigen";
 
-/* Second paragraph of the alert confirming withdrawal from the subscription contract. Parameter is a localized list of features, e.g. VPN, Personal Information Removal and Duck.ai. */
-"subscription.withdraw.confirm.features.message" = "%@ werken niet meer zodra je bevestigt.";
+/* Duck.ai item in the list of features that stop working after withdrawing from the subscription contract, e.g. VPN, Personal Information Removal and advanced Duck.ai models */
+"subscription.withdraw.confirm.feature.advanced.duckai" = "geavanceerde Duck.ai-modellen";
+
+/* VPN item in the list of features the user loses access to after withdrawing from the subscription contract, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models */
+"subscription.withdraw.confirm.feature.vpn" = "de VPN";
+
+/* Second paragraph of the alert confirming withdrawal from the subscription contract. Parameter is a localized list of features, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models. */
+"subscription.withdraw.confirm.lose.access.message" = "Zodra je bevestigt, verlies je toegang tot %@.";
 
 /* Message of the alert confirming withdrawal from the subscription contract. Parameters are the tier name (e.g. Plus) and the refund amount with currency. */
 "subscription.withdraw.confirm.message" = "Je %1$@-abonnement wordt direct beëindigd en %2$@ wordt binnen 14 dagen teruggestort op je oorspronkelijke betaalmethode.";
@@ -5857,6 +6115,12 @@
 /* Bookmark all tabs menu item */
 "tab.switcher.bookmarkAll" = "Alle tabbladen toevoegen als bladwijzer?";
 
+/* Menu item that switches the tab switcher to a grid layout */
+"tab.switcher.grid.view.menu.title" = "Raster";
+
+/* Menu item that switches the tab switcher to a list layout */
+"tab.switcher.list.view.menu.title" = "Lijst";
+
 /* Action button to hide tracker count banner */
 "tab.switcher.tracker.count.hide.action" = "Verbergen";
 
@@ -5919,6 +6183,30 @@
 
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
+
+/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
+"translation.banner.subtitle" = "%1$@ naar %2$@";
+
+/* Title of the banner offering to translate a web page that is in another language */
+"translation.banner.title" = "Deze pagina vertalen?";
+
+/* Button in the translation banner that translates the current web page */
+"translation.banner.translate" = "Vertalen";
+
+/* Accessibility label of the button that closes the translation download sheet without downloading */
+"translation.download-sheet.close" = "Sluiten";
+
+/* Button in the translation sheet that downloads the language pack and translates the current web page */
+"translation.download-sheet.download" = "Downloaden en vertalen";
+
+/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
+"translation.download-sheet.message" = "Met deze eenmalige download kun je pagina's in %@ privé op je apparaat vertalen.";
+
+/* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
+"translation.download-sheet.size" = "Downloadgrootte: %@";
+
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
+"translation.download-sheet.title" = "Taalpakket %@ downloaden?";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

@@ -39,9 +39,9 @@ extension ScanJobData {
             return .retry
         case .optOutStarted, .scanStarted:
             return .other
-        case .optOutRequested:
+        case .optOutRequested, .optOutByUserEmail:
             return .confirmOptOut
-        case .matchRemovedByUser, .optOutSubmittedAndAwaitingEmailConfirmation:
+        case .matchRemovedByUser, .optOutAwaitingUserAssistance, .optOutSubmittedAndAwaitingEmailConfirmation:
             return .other
         }
     }

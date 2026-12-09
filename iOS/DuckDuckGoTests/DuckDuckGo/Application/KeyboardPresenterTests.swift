@@ -28,6 +28,8 @@ import Core
 private final class MockAppOpenKeyboardHandler: AppOpenKeyboardHandling {
     var isNewTabPageVisible = true
     var hasInlineNewTabPageInput = false
+    var retractStagedFocusCallCount = 0
+    var retractAppOpenFocusCallCount = 0
     var appOpenKeyboardRequestID = UUID()
     var dismissalCompletion: (() -> Void)?
     var closeScreensCallCount = 0
@@ -54,6 +56,14 @@ private final class MockAppOpenKeyboardHandler: AppOpenKeyboardHandling {
         dismissalCompletion = completion
     }
 
+    func retractStagedNewTabPageFocus() {
+        retractStagedFocusCallCount += 1
+    }
+
+    func retractAppOpenNewTabPageFocus() {
+        retractAppOpenFocusCallCount += 1
+    }
+
     func showKeyboardOnAppOpenIfAllowed(completion: @escaping (Bool) -> Void) {
         allowedKeyboardCallCount += 1
         if completesFocusImmediately {
@@ -75,8 +85,12 @@ final class KeyboardPresenterTests {
     private var promptPending = false
     private var promptRequestIsValid: (@MainActor () -> Bool)?
     private var promptCloseHandler: (@MainActor () -> Void)?
+    private var isProtectionEnabled = true
     private lazy var presenter = KeyboardPresenter(
         mainViewController: target,
+        foregroundScreen: IdleReturnForegroundScreen(presented: target.presentedViewController,
+                                                     wasOnNewTabPage: true,
+                                                     isProtectionEnabled: isProtectionEnabled),
         runOnceModalPromptCloses: { [unowned self] isValid, handler in
             guard promptPending else { return false }
             promptRequestIsValid = isValid
@@ -122,9 +136,18 @@ final class KeyboardPresenterTests {
 
         #expect(target.closeScreensCallCount == 0)
         #expect(scheduledActions.count == (secondsInBackground == 25 ? 1 : 0))
+        #expect(target.retractStagedFocusCallCount == (secondsInBackground == 25 ? 0 : 1))
         #expect(pixelFiring.actualFireCalls.isEmpty)
         scheduledActions.forEach { $0() }
         #expect(pixelFiring.actualFireCalls.count == (secondsInBackground == 25 ? 1 : 0))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A launch that declines the keyboard takes back the focus the app open gave the page", .timeLimit(.minutes(1)))
+    func declinedKeyboardRetractsAppOpenFocus() {
+        presenter.appOpenKeyboardDeclined()
+
+        #expect(target.retractAppOpenFocusCallCount == 1)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -424,5 +447,33 @@ final class KeyboardPresenterTests {
 
         #expect((target.windowVisibleHandler == nil) == endsBeforeRequest)
         #expect(target.allowedKeyboardCallCount == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An idle return closes only the screen open when the foreground began, not one opened during the launch wait",
+          .timeLimit(.minutes(1)))
+    func idleReturnKeepsScreenOpenedDuringLaunchWait() {
+        _ = presenter
+        target.presentedViewController = UIViewController()
+
+        presenter.showKeyboardOnLaunch(lastBackgroundDate: nil, isAfterIdleReturn: true)
+
+        #expect(target.closeScreensCallCount == 1)
+        #expect(target.closedScreen == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the launch wait protection off, an idle return closes the screen open when launch handling runs",
+          .timeLimit(.minutes(1)))
+    func idleReturnClosesCurrentScreenWithProtectionOff() {
+        isProtectionEnabled = false
+        _ = presenter
+        let openedDuringWait = UIViewController()
+        target.presentedViewController = openedDuringWait
+
+        presenter.showKeyboardOnLaunch(lastBackgroundDate: nil, isAfterIdleReturn: true)
+
+        #expect(target.closeScreensCallCount == 1)
+        #expect(target.closedScreen === openedDuringWait)
     }
 }

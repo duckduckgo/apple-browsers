@@ -28,8 +28,7 @@ import PrivacyDashboard
 import PixelKit
 import PrivacyConfig
 @_spi(Testing) import Persistence
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import SpecialErrorPages
 import MaliciousSiteProtection
 import SitePermissions
@@ -156,12 +155,15 @@ final class MockTabDelegate: TabDelegate {
     func tabDidRequestSettingsToCreditCardManagement(_ tab: TabViewController,
                                                      source: AutofillSettingsSource) {}
 
-
     func tabDidRequestSettingsToVPN(_ tab: DuckDuckGo.TabViewController) {}
 
     func tabDidRequestSettingsToAIChat(_ tab: DuckDuckGo.TabViewController) {}
 
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool { true }
+
     func tabDidRequestSettingsToSync(_ tab: DuckDuckGo.TabViewController) {}
+
+    func tabDidRequestSettingsToDataClearing(_ tab: DuckDuckGo.TabViewController) {}
 
     func tabDidRequestFindInPage(tab: DuckDuckGo.TabViewController) {}
 

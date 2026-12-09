@@ -265,10 +265,7 @@ private extension NewTabPageView {
         if layoutConfiguration.expandsEscapeHatchToAvailableWidth {
             return .infinity
         }
-        if UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular {
-            return Metrics.escapeHatchMaximumWidthPad
-        }
-        return Metrics.messageMaximumWidth
+        return Self.escapeHatchMaximumWidth(horizontalSizeClass: horizontalSizeClass)
     }
 
     @ViewBuilder
@@ -367,6 +364,16 @@ private struct NewTabPageScrollToTop: ViewModifier {
     }
 }
 
+extension NewTabPageView {
+
+    /// The escape hatch's width cap in the standard layout. Banners over a page, like the translation banner, match it.
+    static func escapeHatchMaximumWidth(horizontalSizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
+            ? Metrics.escapeHatchMaximumWidthPad
+            : Metrics.messageMaximumWidth
+    }
+}
+
 private struct Metrics {
 
     static let smallPadding = 12.0
@@ -461,10 +468,6 @@ private final class PreviewMessagesConfiguration: HomePageMessagesConfiguration 
 
     init(homeMessages: [HomeMessage]) {
         self.homeMessages = homeMessages
-    }
-
-    func refresh(openedAfterIdle: Bool) {
-
     }
 
     func didAppear(_ homeMessage: HomeMessage) {

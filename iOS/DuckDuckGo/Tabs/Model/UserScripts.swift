@@ -21,11 +21,13 @@ import AIChat
 import BrowserServicesKit
 import Common
 import Core
+import DDGError
 import EventHub
 import Foundation
 import FoundationExtensions
 import os.log
 import PrivacyConfig
+import SegmentSkipPrefixList
 import SERPSettings
 import SitePermissions
 import SpecialErrorPages
@@ -76,6 +78,11 @@ final class UserScripts: UserScriptsProvider {
 
     private let isAutoconsentExtensionAvailable: Bool
 
+    private let privacyConfigurationManager: PrivacyConfigurationManaging
+    private let contentScopeProperties: ContentScopeProperties
+    private let isolatedConfigGenerator: ContentScopePrivacyConfigurationJSONGenerator
+    private var pageTranslationSourceCache: String?
+
     init(with sourceProvider: ScriptSourceProviding,
          appSettings: AppSettings = AppDependencyProvider.shared.appSettings,
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
@@ -99,7 +106,8 @@ final class UserScripts: UserScriptsProvider {
                                                                           debugSettings: aiChatDebugSettings)
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
-                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
+                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                        mayHaveSegments: sourceProvider.segmentSkipPrefixList.mayHaveSegments(videoID:))
         self.mediaCaptureUserScript = mediaCaptureUserScript
         self.geolocationUserScript = sitePermissionsEnabled ? geolocationUserScript : nil
 
@@ -107,15 +115,17 @@ final class UserScripts: UserScriptsProvider {
         autofillUserScript.sessionKey = sourceProvider.contentScopeProperties.sessionKey
 
         loginFormDetectionScript = sourceProvider.loginDetectionEnabled ? LoginFormDetectionUserScript() : nil
+        privacyConfigurationManager = sourceProvider.privacyConfigurationManager
+        contentScopeProperties = sourceProvider.contentScopeProperties
+        isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
+                                                                                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+                                                                                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                                                    + [PrivacyFeature.aiChatBrowserTools.rawValue])
         do {
             let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
                                                                                 privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
                                                                                 excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue,
                                                                                                    PrivacyFeature.aiChatBrowserTools.rawValue])
-            let isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                        privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                        excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
-                                                                                            + [PrivacyFeature.aiChatBrowserTools.rawValue])
             contentScopeUserScript = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
                                                                 properties: sourceProvider.contentScopeProperties,
                                                                 scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData,
@@ -126,7 +136,8 @@ final class UserScripts: UserScriptsProvider {
             contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
                                                                         properties: sourceProvider.contentScopeProperties,
                                                                         scriptContext: .contentScopeIsolated,
-                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator,
+                                                                        isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled)
         } catch {
             if let error = error as? UserScriptError {
                 error.fireLoadJSFailedPixelIfNeeded()
@@ -136,7 +147,8 @@ final class UserScripts: UserScriptsProvider {
         autoconsentUserScript = AutoconsentUserScript(
             config: sourceProvider.privacyConfigurationManager.privacyConfig,
             webExtensionAvailability: sourceProvider.webExtensionAvailability,
-            featureFlagger: featureFlagger
+            featureFlagger: featureFlagger,
+            isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled
         )
 
         // `setupSucceeded == nil` (setup still in flight) is treated as "available"
@@ -227,6 +239,52 @@ final class UserScripts: UserScriptsProvider {
     /// handler and calls this each time it is handed a new instance of us.
     func registerEventHubSubfeature(_ handler: WebEventsHandler) {
         contentScopeUserScriptIsolated.registerSubfeature(delegate: handler)
+    }
+
+    enum PageTranslationSourceError: DDGError {
+        case empty
+
+        static var errorDomain: String { "com.duckduckgo.pageTranslationSource" }
+
+        var errorCode: Int {
+            switch self {
+            case .empty: return 1
+            }
+        }
+
+        var description: String {
+            switch self {
+            case .empty: return "The page translation script couldn't be generated"
+            }
+        }
+    }
+
+    /// C-S-S's `pageTranslation` bundle, injected only when the user translates a page. It messages
+    /// through the isolated script's handler, so it gets that broker's config. Built on first use.
+    ///
+    /// Running it again in a page that has it does nothing: a page restored from the back-forward
+    /// cache, or one whose user scripts were rebuilt, keeps the bundle, and a second copy would
+    /// answer every request too.
+    func pageTranslationSource() throws -> String {
+        if let pageTranslationSourceCache {
+            return pageTranslationSourceCache
+        }
+        let bundle = try ContentScopeUserScript.generateSource(privacyConfigurationManager,
+                                                               properties: contentScopeProperties,
+                                                               scriptContext: .pageTranslation,
+                                                               config: contentScopeUserScriptIsolated.broker.messagingConfig(),
+                                                               privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+        guard !bundle.isEmpty else { throw PageTranslationSourceError.empty }
+        // The isolated world's globals are invisible to the page, so the page can't set the marker.
+        let source = """
+            "use strict";
+            if (!globalThis.__ddgPageTranslation) {
+            globalThis.__ddgPageTranslation = true;
+            \(bundle)
+            }
+            """
+        pageTranslationSourceCache = source
+        return source
     }
 
     lazy var userScripts: [UserScript] = {

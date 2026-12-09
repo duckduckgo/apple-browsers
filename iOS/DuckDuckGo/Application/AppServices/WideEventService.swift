@@ -19,6 +19,7 @@
 
 import Foundation
 import BrowserServicesKit
+import DDGSync
 import PrivacyConfig
 import WideEvent
 import Subscription
@@ -28,12 +29,15 @@ actor WideEventService {
     private let wideEvent: WideEventManaging
     private let subscriptionManager: SubscriptionManager
     private let subscriptionCancellationObserver: SubscriptionCancellationWideEventObserving
+    private let isSyncSetupWideEventEnabled: () -> Bool
 
     private var isProcessing = false
+    private var isProcessingLaunchOnlyEvents = false
 
-    init(wideEvent: WideEventManaging, subscriptionManager: SubscriptionManager) {
+    init(wideEvent: WideEventManaging, subscriptionManager: SubscriptionManager, isSyncSetupWideEventEnabled: @escaping () -> Bool) {
         self.wideEvent = wideEvent
         self.subscriptionManager = subscriptionManager
+        self.isSyncSetupWideEventEnabled = isSyncSetupWideEventEnabled
         self.subscriptionCancellationObserver = Self.makeSubscriptionCancellationObserver(wideEvent: wideEvent,
                                                                                          subscriptionManager: subscriptionManager)
     }
@@ -49,29 +53,41 @@ actor WideEventService {
     }
 
     func sendPendingEvents(trigger: WideEventCompletionTrigger, includingLaunchOnlyEvents: Bool = true) async {
-        guard !isProcessing else { return }
-        isProcessing = true
+        if !isProcessing {
+            isProcessing = true
 
-        await processCompletion(SubscriptionRestoreWideEventData.self, trigger: trigger)
-        await processCompletion(VPNConnectionWideEventData.self, trigger: trigger)
-        await processSubscriptionPurchaseCompletion(trigger: trigger)
-        await processCompletion(DataImportWideEventData.self, trigger: trigger)
-        await processCompletion(PostIdleSessionWideEventData.self, trigger: trigger)
-        await processCompletion(NewTabPageSessionWideEventData.self, trigger: trigger)
-        await processSubscriptionCancellationCompletion(trigger: trigger)
+            await processCompletion(SubscriptionRestoreWideEventData.self, trigger: trigger)
+            await processCompletion(VPNConnectionWideEventData.self, trigger: trigger)
+            await processSubscriptionPurchaseCompletion(trigger: trigger)
+            await processCompletion(DataImportWideEventData.self, trigger: trigger)
+            await processCompletion(PostIdleSessionWideEventData.self, trigger: trigger)
+            await processCompletion(NewTabPageSessionWideEventData.self, trigger: trigger)
+            await processSubscriptionCancellationCompletion(trigger: trigger)
 
-        if includingLaunchOnlyEvents {
-            // Launch-only: only a cold launch proves a still-pending refresh is genuinely stalled.
-            await processCompletion(AuthV2TokenRefreshWideEventData.self, trigger: trigger)
+            isProcessing = false
         }
 
-        isProcessing = false
+        if includingLaunchOnlyEvents {
+            await processLaunchOnlyEvents(trigger: trigger)
+        }
     }
 
-    private func processCompletion<T: WideEventData>(_ type: T.Type, trigger: WideEventCompletionTrigger) async {
+    private func processLaunchOnlyEvents(trigger: WideEventCompletionTrigger) async {
+        guard !isProcessingLaunchOnlyEvents else { return }
+        isProcessingLaunchOnlyEvents = true
+        // Launch-only: only a cold launch proves a still-pending refresh is genuinely stalled.
+        await processCompletion(AuthV2TokenRefreshWideEventData.self, trigger: trigger)
+        await processCompletion(SyncSetupWideEventData.self, trigger: trigger, isEnabled: isSyncSetupWideEventEnabled())
+        isProcessingLaunchOnlyEvents = false
+    }
+
+    private func processCompletion<T: WideEventData>(_ type: T.Type, trigger: WideEventCompletionTrigger, isEnabled: Bool = true) async {
         for data in wideEvent.getAllFlowData(T.self) {
-            if case .complete(let status) = await data.completionDecision(for: trigger) {
+            guard case .complete(let status) = await data.completionDecision(for: trigger) else { continue }
+            if isEnabled {
                 _ = try? await wideEvent.completeFlow(data, status: status)
+            } else {
+                wideEvent.discardFlow(data)
             }
         }
     }

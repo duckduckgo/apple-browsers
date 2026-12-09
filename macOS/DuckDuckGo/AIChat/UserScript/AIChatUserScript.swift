@@ -31,7 +31,13 @@ final class AIChatUserScript: NSObject, Subfeature {
     public let handler: AIChatUserScriptHandling
     public let featureName: String = "aiChat"
     weak var broker: UserScriptMessageBroker?
-    weak var webView: WKWebView?
+    weak var webView: WKWebView? {
+        didSet {
+            if let webView {
+                localModelRunPageID = ObjectIdentifier(webView)
+            }
+        }
+    }
     private(set) var messageOriginPolicy: MessageOriginPolicy
     private(set) var messageDestinationPolicy: MessageOriginPolicy
     let messageFramePolicy: MessageFramePolicy
@@ -40,11 +46,17 @@ final class AIChatUserScript: NSObject, Subfeature {
     private var cancellables: Set<AnyCancellable> = []
     private let additionalClientToolPermissionSources = NSHashTable<AnyObject>.weakObjects()
 
-    /// When true, the next two messages received from the page act as a readiness
+    /// An open-settings push waiting on the page: `params` says where the modal opens, `nil` for its top level.
+    struct OpenSettingsRequest {
+        let params: AIChatOpenSettingsParams?
+    }
+
+    /// When set, the next two messages received from the page act as a readiness
     /// handshake: after the second message we push `submitOpenSettingsAction`. Mirrors
     /// the Windows two-phase TabId flag — by the second message the FE subscriptions
     /// are wired so the push won't be dropped.
-    private(set) var pendingOpenSettingsAction = false
+    private var pendingOpenSettingsRequest: OpenSettingsRequest?
+    var pendingOpenSettingsAction: Bool { pendingOpenSettingsRequest != nil }
     private var openSettingsMessageCount = 0
 
     public func with(broker: UserScriptMessageBroker) {
@@ -57,15 +69,29 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     /// Arms the two-phase open-settings handshake. Called when a Duck.ai tab is opened
-    /// from Settings → AI Features so the FE's settings modal opens automatically once
-    /// the page has wired up its subscriptions.
-    func requestOpenSettingsAction() {
-        pendingOpenSettingsAction = true
+    /// to show the FE's settings modal once the page has wired up its subscriptions,
+    /// at `params` when given.
+    func requestOpenSettingsAction(params: AIChatOpenSettingsParams? = nil) {
+        pendingOpenSettingsRequest = OpenSettingsRequest(params: params)
         openSettingsMessageCount = 0
+    }
+
+    /// Pushes the open-settings action straight away when the page is a loaded Duck.ai page, which has
+    /// wired its subscriptions long ago, and returns whether it did. A page still loading needs the handshake.
+    @discardableResult
+    func submitOpenSettingsActionIfPageIsLoaded(params: AIChatOpenSettingsParams) -> Bool {
+        guard let webView, !webView.isLoading, let host = webView.url?.host, messageDestinationPolicy.isAllowed(host) else {
+            return false
+        }
+        submitOpenSettingsAction(params: params)
+        return true
     }
 
     private let browserTools: AIChatBrowserToolsService?
     private let localModelService: AIChatLocalModelServing?
+    /// The page whose local runs this script ends when it goes, including runs a script it
+    /// replaced started. `deinit` can't ask a web view that's already gone for its identity.
+    private var localModelRunPageID: ObjectIdentifier?
     /// Nil uses the app's, which lives on the main actor and so can't be a default argument here.
     private let localModelAccessPrompt: LocalModelAccessAsking?
     private let bonusMessageLog: AIChatBonusMessageLogging?
@@ -157,11 +183,10 @@ final class AIChatUserScript: NSObject, Subfeature {
         broker?.push(method: AIChatUserScriptMessages.submitAIChatNativePrompt.rawValue, params: prompt, for: self, into: webView)
     }
 
-    private func submitAIChatPageContext(_ pageContextData: AIChatPageContextData?) {
+    private func submitAIChatPageContext(_ response: PageContextResponse) {
         guard let webView else {
             return
         }
-        let response = PageContextResponse(pageContext: pageContextData)
         broker?.push(method: AIChatUserScriptMessages.submitAIChatPageContext.rawValue, params: response, for: self, into: webView)
     }
 
@@ -172,13 +197,13 @@ final class AIChatUserScript: NSObject, Subfeature {
         broker?.push(method: AIChatUserScriptMessages.submitAIChatSelectionContext.rawValue, params: selection, for: self, into: webView)
     }
 
-    private func submitOpenSettingsAction() {
+    private func submitOpenSettingsAction(params: AIChatOpenSettingsParams?) {
         guard let webView,
               let host = webView.url?.host,
               messageDestinationPolicy.isAllowed(host) else {
             return
         }
-        broker?.push(method: AIChatUserScriptMessages.submitOpenSettingsAction.rawValue, params: nil, for: self, into: webView)
+        broker?.push(method: AIChatUserScriptMessages.submitOpenSettingsAction.rawValue, params: params, for: self, into: webView)
     }
 
     private func submitSyncStatusChanged(_ status: AIChatSyncHandler.SyncStatus) {
@@ -201,12 +226,12 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     private func advanceOpenSettingsHandshake() {
-        guard pendingOpenSettingsAction else { return }
+        guard let request = pendingOpenSettingsRequest else { return }
         openSettingsMessageCount += 1
         guard openSettingsMessageCount >= 2 else { return }
-        pendingOpenSettingsAction = false
+        pendingOpenSettingsRequest = nil
         openSettingsMessageCount = 0
-        submitOpenSettingsAction()
+        submitOpenSettingsAction(params: request.params)
     }
 
     /// Sync handlers expose sync secrets, so only Duck.ai's own main frame may call them,
@@ -231,6 +256,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             }
         case .attachmentPrivacyShouldDisplay:
             return handler.attachmentPrivacyShouldDisplay
+        case .captureScreenshot:
+            return handler.captureScreenshot
         case .closeAIChat:
             return handler.closeAIChat
         case .getAIChatNativePrompt:
@@ -319,6 +346,8 @@ final class AIChatUserScript: NSObject, Subfeature {
             return handler.customizeResponsesModalClosed
         case .getAIChats:
             return handler.getAIChats
+        case .askAboutPage:
+            return handler.askAboutPage
 
         // Main-actor closures, so the reply isn't held up by a hop in the middle of the handler.
         case .startAIChatLocalRun:
@@ -340,10 +369,11 @@ final class AIChatUserScript: NSObject, Subfeature {
     }
 
     deinit {
-        guard let localModelService else { return }
-        let ownerID = ObjectIdentifier(self)
+        // Content-blocking updates replace every script while its page stays open. The page's runs
+        // carry on and reach it through the new script, so only a page that's gone ends them.
+        guard let localModelService, webView == nil, let pageID = localModelRunPageID else { return }
         Task { @MainActor in
-            localModelService.cancelRuns(ownerID: ownerID)
+            localModelService.cancelRuns(ownerID: pageID)
         }
     }
 }
@@ -360,7 +390,13 @@ extension AIChatUserScript: AIChatLocalModelPushing {
         guard let request: AIChatLocalRunRequest = DecodableHelper.decode(from: params) else {
             throw AIChatLocalModelRequestError.invalidArguments
         }
-        return try localModelService.startRun(request, for: self)
+        let reply = try localModelService.startRun(request, for: self)
+        localModelRunPageID = localModelPageID
+        return reply
+    }
+
+    var localModelPage: AnyObject? {
+        webView
     }
 
     /// A notification, but it also answers with `{}` in case the page sends it as a request.
@@ -380,9 +416,8 @@ extension AIChatUserScript: AIChatLocalModelPushing {
         }
         let localModelAccessPrompt = localModelAccessPrompt ?? Application.appDelegate.localModelAccessPrompt
         let webView = message.messageWebView
-        let modelName = localModelService.model.name
-        let result = try await localModelService.requestAccess {
-            await localModelAccessPrompt.ask(from: webView, modelName: modelName)
+        let result = try await localModelService.requestAccess { request in
+            await localModelAccessPrompt.ask(from: webView, request: request)
         }
         return AIChatLocalModelAccessReply(result: result)
     }

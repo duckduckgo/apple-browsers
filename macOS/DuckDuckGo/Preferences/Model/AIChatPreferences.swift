@@ -37,6 +37,7 @@ final class AIChatPreferences: ObservableObject {
     let promptBarPreferences: PromptBarPreferences
     private let localModelService: AIChatLocalModelService?
     private let confirmLocalModelTurnOn: @MainActor () async -> Bool
+    private let selectionToolsPixels: SelectionToolsInstrumentation
     private var localModelAvailabilityCancellable: AnyCancellable?
     // Lazy: built on first use, not during early/transient inits when the store isn't ready yet.
     private lazy var serpSettings: SERPSettingsProviding = SERPSettingsProvider()
@@ -48,7 +49,8 @@ final class AIChatPreferences: ObservableObject {
          duckAIChromeButtonsVisibilityManager: DuckAIChromeButtonsVisibilityManaging = LocalDuckAIChromeButtonsVisibilityManager(),
          promptBarPreferences: PromptBarPreferences = Application.appDelegate.promptBarPreferences,
          localModelService: AIChatLocalModelService? = nil,
-         confirmLocalModelTurnOn: @escaping @MainActor () async -> Bool = { NSAlert.turnOnLocalModelConfirmation().runModal() == .OK }) {
+         confirmLocalModelTurnOn: @escaping @MainActor () async -> Bool = { NSAlert.turnOnLocalModelConfirmation().runModal() == .OK },
+         selectionToolsPixels: SelectionToolsInstrumentation = SelectionToolsPixels()) {
         self.storage = storage
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.windowControllersManager = windowControllersManager
@@ -57,6 +59,7 @@ final class AIChatPreferences: ObservableObject {
         self.promptBarPreferences = promptBarPreferences
         self.localModelService = localModelService
         self.confirmLocalModelTurnOn = confirmLocalModelTurnOn
+        self.selectionToolsPixels = selectionToolsPixels
         pageSummariesModel = storage.pageSummariesModel
 
         isAIFeaturesEnabled = storage.isAIFeaturesEnabled
@@ -67,6 +70,8 @@ final class AIChatPreferences: ObservableObject {
         openAIChatInSidebar = storage.openAIChatInSidebar
         shouldAutomaticallySendPageContext = storage.shouldAutomaticallySendPageContext
         showSearchAndDuckAIToggle = storage.showSearchAndDuckAIToggle
+        showSelectionTools = storage.showSelectionTools
+        showSelectionToolsExpanded = storage.showSelectionToolsExpanded
         showDuckAIButtonInTabBar = !duckAIChromeButtonsVisibilityManager.isHidden(.duckAI)
         showSidebarButtonInTabBar = !duckAIChromeButtonsVisibilityManager.isHidden(.sidebar)
 
@@ -75,14 +80,15 @@ final class AIChatPreferences: ObservableObject {
         subscribeToSERPSettingsChanges()
     }
 
-    /// Apple Intelligence can be turned on or off in System Settings while the pane is open. Called by
-    /// the pane, because the service lives on the main actor and this init may not.
+    /// Apple Intelligence can be turned on or off in System Settings while the pane is open, and the
+    /// downloadable model's download moves on. Called by the pane, because the service lives on the
+    /// main actor and this init may not.
     @MainActor
     func observeLocalModelAvailability() {
         guard localModelAvailabilityCancellable == nil else { return }
-        localModelAvailabilityCancellable = localModelService?.availabilityPublisher
-            .dropFirst()
-            .receive(on: DispatchQueue.main)
+        localModelAvailabilityCancellable = localModelService?.changesPublisher
+            // A download reports progress for every megabyte; the row doesn't need more than a few updates a second.
+            .throttle(for: .milliseconds(250), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
@@ -146,12 +152,29 @@ final class AIChatPreferences: ObservableObject {
             .receive(on: DispatchQueue.main)
             .assign(to: \.showSearchAndDuckAIToggle, onWeaklyHeld: self)
             .store(in: &cancellables)
+
+        // "Hide selection tools" on the toolbar turns the setting off while the pane may be open.
+        storage.showSelectionToolsPublisher
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .assign(to: \.showSelectionTools, onWeaklyHeld: self)
+            .store(in: &cancellables)
+
+        storage.showSelectionToolsExpandedPublisher
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .assign(to: \.showSelectionToolsExpanded, onWeaklyHeld: self)
+            .store(in: &cancellables)
     }
 
     // Options visibility
 
     var shouldShowAIFeatures: Bool {
         aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
+    }
+
+    var shouldShowSelectionToolsToggles: Bool {
+        featureFlagger.isFeatureOn(.aiChatSelectionTools) && shouldShowAIFeatures
     }
 
     var shouldShowPageContextToggle: Bool {
@@ -162,16 +185,44 @@ final class AIChatPreferences: ObservableObject {
         featureFlagger.isFeatureOn(.newTabPageOmnibar)
     }
 
-    /// Only where Apple Intelligence is ready. Elsewhere a downloaded model will take its place.
+    /// Where Apple Intelligence is ready, or where the downloadable model can run instead.
     @MainActor
     var shouldShowLocalModelAccess: Bool {
-        guard let localModelService, featureFlagger.isFeatureOn(.aiChatLocalModels) else { return false }
-        return localModelService.availability.isAvailable
+        guard let localModelService, featureFlagger.isFeatureOn(.aiChatLocalModels),
+              let state = localModelService.currentState else { return false }
+        return state != .unsupported
     }
 
     @MainActor
     var localModelName: String {
         localModelService?.model.name ?? ""
+    }
+
+    /// The downloadable model's install state, or nil when Settings shows Apple Intelligence.
+    @MainActor
+    var downloadableModelState: AIChatLocalModelInstallState? {
+        guard let localModelService, localModelService.activeEngineKind == .llama else { return nil }
+        return localModelService.installer?.state
+    }
+
+    @MainActor
+    var downloadableModelBytes: Int64 {
+        localModelService?.installer?.spec.bytes ?? 0
+    }
+
+    @MainActor
+    func installDownloadableModel() {
+        localModelService?.installDownloadableModel()
+    }
+
+    @MainActor
+    func cancelDownloadableModelInstall() {
+        localModelService?.cancelDownloadableModelInstall()
+    }
+
+    @MainActor
+    func uninstallDownloadableModel() {
+        localModelService?.uninstallDownloadableModel()
     }
 
     var isLocalModelOn: Bool {
@@ -275,6 +326,27 @@ final class AIChatPreferences: ObservableObject {
         )
     }
 
+    // Only the user's change sends the setting pixel: "Hide selection tools" on the toolbar changes the stored value
+    // and sends its own.
+    var showSelectionToolsBinding: Binding<Bool> {
+        selectionToolsBinding(\.showSelectionTools, setting: .show)
+    }
+
+    var showSelectionToolsExpandedBinding: Binding<Bool> {
+        selectionToolsBinding(\.showSelectionToolsExpanded, setting: .expanded)
+    }
+
+    private func selectionToolsBinding(_ value: ReferenceWritableKeyPath<AIChatPreferences, Bool>, setting: SelectionToolsSetting) -> Binding<Bool> {
+        Binding(
+            get: { self[keyPath: value] },
+            set: { newValue in
+                guard newValue != self[keyPath: value] else { return }
+                self[keyPath: value] = newValue
+                self.selectionToolsPixels.settingChanged(setting, enabled: newValue)
+            }
+        )
+    }
+
     /// Maps a Search Assist frequency to its value-in-name AI Features pixel.
     private static func searchAssistPixel(for frequency: SearchAssistFrequency) -> AIChatPixel {
         switch frequency {
@@ -347,6 +419,14 @@ final class AIChatPreferences: ObservableObject {
 
     @Published var showSearchAndDuckAIToggle: Bool {
         didSet { storage.showSearchAndDuckAIToggle = showSearchAndDuckAIToggle }
+    }
+
+    @Published var showSelectionTools: Bool {
+        didSet { storage.showSelectionTools = showSelectionTools }
+    }
+
+    @Published var showSelectionToolsExpanded: Bool {
+        didSet { storage.showSelectionToolsExpanded = showSelectionToolsExpanded }
     }
 
     @Published var showDuckAIButtonInTabBar: Bool {

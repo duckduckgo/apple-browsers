@@ -8,7 +8,7 @@ removed afterwards. Both runs use this checkout's skill and the same proof, devi
 import json, os, shlex, shutil, signal, subprocess, sys, time
 
 from . import env, gallery, harness, page
-from .device import Device
+from .device import Device, select_runtime, simctl_list
 from .env import ROOT, SKILL, Failed, run
 
 VERIFY_IOS = os.path.join(SKILL, "bin", "verify-ios")
@@ -54,6 +54,10 @@ def verdict(before, after, rows, capture_differs=()):
     """A device's verdict and why, from both runs' statuses, the judged rows and capture conditions that differ."""
     if "cancelled" in (before, after):
         return "CANCELLED", "a run was cancelled"
+    if "skipped" in (before, after) and before in ("pass", "fail", "skipped") and after in ("pass", "skipped"):
+        return "SKIPPED", None
+    if before == "skipped" and after == "fail":
+        return "UNEXPECTED", "this checkout's run failed"
     if before not in ("pass", "fail"):
         return "INCONCLUSIVE", f"the base run did not finish ({before})"
     if after not in ("pass", "fail"):
@@ -72,7 +76,7 @@ def verdict(before, after, rows, capture_differs=()):
 
 
 def capture_differs(before, after):
-    """Capture conditions (appearance, text size, orientation, status bar, language) that differ between two runs."""
+    """Capture conditions that differ between two runs, including the device type and runtime."""
     b, a = before or {}, after or {}
     return sorted(k for k in set(b) | set(a) if b.get(k) != a.get(k))
 
@@ -92,15 +96,23 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     mod, problems = harness.load(path)
     if problems:
         return 2, dict(proof=path, ok=False, preflight=problems)
-    devices = harness.check_devices(devices or getattr(mod, "DEVICES", list(env.PORT_OFFSET)))
-    try:   # before a base build that can take 20 minutes, so a stale build here fails fast
-        Device.check_build_current()
-    except Failed as e:
-        return 2, dict(proof=path, ok=False, code="BUILD_NOT_CURRENT", message=str(e))
+    devices = harness.check_devices(devices if devices is not None else getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS)))
+    runtimes = simctl_list("runtimes")
+    build_target = next((d for d in devices if select_runtime(env.TARGETS[d], runtimes)), None)
+    if build_target:
+        try:   # fail fast before an expensive base build
+            Device.check_build_current()
+        except Failed as e:
+            return 2, dict(proof=path, ok=False, code="BUILD_NOT_CURRENT", message=str(e))
     resolved = run(["git", "-C", ROOT, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"])
     if resolved.returncode:
         return 2, dict(proof=path, ok=False, code="BAD_BASE", message=f"--base {ref!r} is not a commit")
     sha = resolved.stdout.strip()
+    # The base build uses VERIFY_IOS_PACKAGES with resolution off, and that dir only has this checkout's versions
+    if env.PACKAGES and run(["git", "-C", ROOT, "diff", "--quiet", sha, "--", env.RESOLVED]).returncode:
+        return 2, dict(proof=path, ok=False, code="BASE_PACKAGES_DIFFER",
+                       message=f"--base {ref!r} pins different Swift packages than this checkout, and VERIFY_IOS_PACKAGES "
+                               "only has this checkout's: compare against a base with the same Package.resolved")
     attempt = harness._new_attempt(f"{os.path.splitext(os.path.basename(path))[0]}-vs-base",
                                    harness.evidence_root(decision_log, evidence_dir))
     proof = shutil.copy2(path, f"{attempt}/proof.py")
@@ -108,12 +120,11 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     worktree = os.path.join(env.HOME, "base", sha[:12])   # outside the checkout; its basename keys its simulators
     before = after = None
     skipped, missing = dict(status="cancelled", reason="cancelled"), "error"
-    old = {s: signal.signal(s, harness._on_signal) for s in (signal.SIGINT, signal.SIGTERM)}
+    old = harness._catch(harness._on_signal)
     try:
-        before, why = _prove_base(worktree, sha, proof, devices, f"{attempt}/before", video, log, problems)
+        before, why = _prove_base(worktree, sha, proof, devices, f"{attempt}/before", video, log, problems, build_target)
         if before:
-            signal.signal(signal.SIGINT, old[signal.SIGINT])   # harness.prove handles its own signals
-            signal.signal(signal.SIGTERM, old[signal.SIGTERM])
+            harness._restore(old)   # harness.prove handles its own signals
             code, out = harness.prove(proof, devices, evidence_dir=f"{attempt}/after", video=video)
             after, missing = out.get("evidence"), "cancelled" if code == 130 else "error"
         else:
@@ -130,9 +141,11 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
     for dev in devices:
         b = _result(before, dev) if before else skipped
         a = _result(after, dev, missing) if after else dict(skipped, reason=f"not run: {skipped['reason']}")
-        rows = judge(b.get("checks", []), a.get("checks", []))
+        rows = [] if "skipped" in (b["status"], a["status"]) else judge(b.get("checks", []), a.get("checks", []))
         differs = capture_differs(b.get("capture"), a.get("capture")) if b.get("capture") and a.get("capture") else []
         v, why = verdict(b["status"], a["status"], rows, differs)
+        if v == "SKIPPED":
+            why = next(r["reason"] for r in (b, a) if r["status"] == "skipped")
         devices_out[dev] = dict(verdict=v, reason=why, rows=rows, before=b, after=a, captureDiffers=differs)
     cmp = dict(proof="proof.py", base=dict(ref=ref, sha=sha), started=started, finished=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                before=_rel(before, attempt), after=_rel(after, attempt),
@@ -165,7 +178,7 @@ def prove_against_base(path, ref, devices=None, decision_log=None, evidence_dir=
                       problems=problems)
 
 
-def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problems):
+def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problems, build_target):
     """Add a worktree at `sha`, build it and prove there with this skill. Returns (attempt folder, None), or
     (None, why) when there is no base run to compare."""
     if os.path.isdir(worktree):   # left by a run that was killed: start clean
@@ -173,9 +186,10 @@ def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problem
     os.makedirs(os.path.dirname(worktree), exist_ok=True)
     if _step(["git", "-C", ROOT, "worktree", "add", "--detach", worktree, sha], ROOT, log)[0]:
         return None, "could not add the base worktree (see base-run.log)"
-    code = _step([sys.executable, VERIFY_IOS, "build"], worktree, log)[0]
-    if code:
-        return None, f"the base build failed (exit {code}; see base-run.log)"
+    if build_target:
+        code = _step([sys.executable, VERIFY_IOS, "--device", build_target, "build"], worktree, log)[0]
+        if code:
+            return None, f"the base build failed (exit {code}; see base-run.log)"
     code, out = _step([sys.executable, VERIFY_IOS, "--json", "prove", proof, "--devices", ",".join(devices),
                        "--evidence-dir", evidence_dir, "--as-base"] + ([] if video else ["--no-video"]), worktree, log)
     try:
@@ -186,13 +200,13 @@ def _prove_base(worktree, sha, proof, devices, evidence_dir, video, log, problem
 
 def _step(cmd, cwd, log, interruptible=True):
     """Run `cmd` in `cwd`, appending its command line and output to `log`; returns (exit code, stdout). The child is
-    always waited for, so it can clean up its simulators: SIGTERM is passed on to it (Ctrl-C from the terminal reaches it
+    always waited for, so it can clean up its simulators: SIGTERM and SIGHUP are passed on to it (Ctrl-C from the terminal reaches it
     directly), and a signal raises harness._Stop once it has exited. Not `interruptible`: the child runs in its own
     session, out of reach of the terminal's Ctrl-C, and signals are ignored."""
     stopped = []
 
     def on_signal(signum, _frame):
-        if signum == signal.SIGTERM and not stopped:   # Ctrl-C reaches the child from the terminal by itself
+        if signum != signal.SIGINT and not stopped:   # Ctrl-C reaches the child from the terminal by itself
             p.send_signal(signum)
         stopped.append(signum)
     with open(log, "a") as f:
@@ -200,8 +214,7 @@ def _step(cmd, cwd, log, interruptible=True):
         f.flush()
         p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=f, text=True,
                              start_new_session=not interruptible)
-        handler = on_signal if interruptible else signal.SIG_IGN
-        old = {s: signal.signal(s, handler) for s in (signal.SIGINT, signal.SIGTERM)}
+        old = harness._catch(on_signal) if interruptible else harness._ignore_signals()
         try:
             out, _ = p.communicate()
         finally:
@@ -273,6 +286,7 @@ def report(mod, cmp, devices, attempt):
     for dev, o in devices.items():
         lines += [f"### {dev}: {o['verdict']}" + (f" ({o['reason']})" if o["reason"] else ""), "",
                   f"Base run: {_status(o['before'])}. This checkout: {_status(o['after'])}.", "",
+                  *([f"**Warning:** {o['reason']}", ""] if o["verdict"] == "SKIPPED" else []),
                   "| Check | Base build should | Before | After | Judged |", "|---|---|---|---|---|"]
         lines += [f"| {_cell(r['check'])} | {r['base']} | {r['before']} | {r['after']} | {r['judged']} |" for r in o["rows"]]
         problems = [f"{side}: {p}" for side in ("before", "after") for p in o[side].get("problems") or []]

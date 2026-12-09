@@ -158,7 +158,7 @@ protocol SubscriptionPagesUseSubscriptionFeature: Subfeature, ObservableObject {
 
     func pushPurchaseUpdate(originalMessage: WKScriptMessage, purchaseUpdate: PurchaseUpdate) async
     func pushNotificationsPermissionChanged(into webView: WKWebView?) async -> DefaultSubscriptionPagesUseSubscriptionFeature.NotificationsPermissionStatus?
-    func restoreAccountFromAppStorePurchase() async throws
+    func restoreAccountFromAppStorePurchase(wideEventData: SubscriptionRestoreWideEventData?) async throws
     func cleanup()
 }
 
@@ -186,6 +186,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     private let expirationReminderScheduler: SubscriptionExpirationReminderScheduling?
     private let isExpirationReminderFeatureEnabled: () -> Bool
     private let subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding
+    private let pixelFiring: PixelFiring?
 
     init(subscriptionManager: SubscriptionManager,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
@@ -208,7 +209,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
          userNotificationCenter: UNUserNotificationCenterRepresentable = UNUserNotificationCenter.current(),
          expirationReminderScheduler: SubscriptionExpirationReminderScheduling? = nil,
          isExpirationReminderFeatureEnabled: @escaping () -> Bool = { false },
-         subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding) {
+         subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding,
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.subscriptionManager = subscriptionManager
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability
         self.appStorePurchaseFlow = appStorePurchaseFlow
@@ -227,6 +229,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         self.expirationReminderScheduler = expirationReminderScheduler
         self.isExpirationReminderFeatureEnabled = isExpirationReminderFeatureEnabled
         self.subscriptionExperimentAttributionProvider = subscriptionExperimentAttributionProvider
+        self.pixelFiring = pixelFiring
     }
 
     // Transaction Status and errors are observed from ViewModels to handle errors in the UI
@@ -609,6 +612,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             fireFreemiumUpsellPixel()
             setTransactionStatus(.idle)
             NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
+            NotificationCenter.default.post(name: .userDidStartNewSubscription, object: self)
             await pushPurchaseUpdate(originalMessage: message, purchaseUpdate: PurchaseUpdate.completed)
 
             if let purchaseWideEventData {
@@ -803,6 +807,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         subscriptionManager.clearSubscriptionCache()
         _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
+        let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
+        pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
 
         if let data = planChangeWideEventData {
             data.confirmationDuration?.complete()
@@ -900,9 +906,9 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     // MARK: Native methods - Called from ViewModels
 
-    func restoreAccountFromAppStorePurchase() async throws {
+    func restoreAccountFromAppStorePurchase(wideEventData: SubscriptionRestoreWideEventData?) async throws {
         setTransactionStatus(.restoring)
-        let result = await appStoreRestoreFlow.restoreAccountFromPastPurchase()
+        let result = await appStoreRestoreFlow.syncAndRestoreAccountFromPastPurchase(wideEventData: wideEventData)
 
         switch result {
         case .success:
@@ -1078,4 +1084,10 @@ extension Pixel {
         )
     }
 
+}
+
+extension NSNotification.Name {
+    /// A purchase started a new subscription. Unlike `.userDidPurchaseSubscription`, plan changes and restores of an
+    /// existing subscription don't post it.
+    static let userDidStartNewSubscription = Notification.Name("com.duckduckgo.subscription.userDidStartNewSubscription")
 }

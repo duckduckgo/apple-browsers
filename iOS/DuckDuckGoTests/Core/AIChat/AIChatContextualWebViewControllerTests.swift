@@ -25,6 +25,7 @@ import Combine
 import JavaScriptCore
 import UserScript
 import WebKit
+@_spi(Testing) import WideEvent
 @testable import Core
 @testable import DuckDuckGo
 
@@ -202,6 +203,43 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         freshController.detachBrowserTools()
     }
 
+    /// New Chat loads a new document in the same web view. The old chat's last state must not reach the input that binds
+    /// for the first prompt: it would show the stop button and end that prompt's wide event before the answer arrives.
+    @MainActor
+    func testNewDocumentDoesNotHandTheOldChatsStateToTheNextPrompt() async throws {
+        let fixture = BrowserToolsBridgeFixture(enabledFlags: [])
+        defer { fixture.cleanUp() }
+        let wideEvent = WideEventMock()
+        let instrumentation = DefaultDuckAIWideEventInstrumentation(wideEvent: wideEvent, usageContextProvider: UsageContextProvider(),
+                                                                    addressBarPosition: { nil })
+        let scope = DuckAIWideEventFlowScope.contextual(UUID())
+        let input = UnifiedToggleInputCoordinator(host: .contextualChat, isToggleEnabled: false,
+                                                  preferences: StubInputPreferences(), toggleModeStorage: StubToggleModeStorage(),
+                                                  duckAIWideEventInstrumentation: instrumentation, duckAIWideEventFlowScope: scope,
+                                                  contextualStart: .expandedPreSubmit, featureFlagger: fixture.flags)
+        let sut = makeAttachmentSubmissionController()
+        let script = AIChatUserScript(handler: fixture.handler, debugSettings: AIChatDebugSettings(userDefault: fixture.defaults))
+        sut.configureContentHandler(with: script)
+        let webView = try XCTUnwrap(script.webView)
+        input.bindToTab(script)
+        fixture.handler.isAIChatPromoVisible = true
+        _ = await fixture.handler.getResponseState(params: ["status": "streaming"], message: MockUserScriptMessage(name: "test", body: [:]))
+        XCTAssertTrue(input.viewController.isGenerating)
+
+        input.unbind()
+        sut.webView(webView, didCommit: nil)
+        instrumentation.submissionStarted(scope: scope, modelId: nil, userTier: .free, reasoningEffort: nil, entryPoint: .contextualChat,
+                                          inputMode: .keyboard, fireMode: false, isFirstPrompt: true,
+                                          frontendDeliveryPath: .contextualNativeInput, hasPageContext: false,
+                                          toolsSelected: false, attachmentsSelected: false)
+        input.bindToTab(script)
+        XCTAssertFalse(input.viewController.isGenerating)
+        XCTAssertNil(input.isAIChatPromoVisible)
+
+        _ = await fixture.handler.getResponseState(params: ["status": "ready"], message: MockUserScriptMessage(name: "test", body: [:]))
+        XCTAssertTrue(wideEvent.completions.isEmpty)
+    }
+
     @MainActor
     func testSheetScrollInsetsFollowItsSiblingInputDuringLayout() async throws {
         guard #available(iOS 26, *) else { throw XCTSkip("Requires WebKit obscured content insets") }
@@ -358,22 +396,23 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         await fulfillment(of: [released], timeout: 1)
     }
 
-    // MARK: - Local task
+    // MARK: - Suggestion id
 
-    /// The user script reads the mark only while a prompt is being sent, so a queued prompt has to carry it.
+    /// The user script reads the id only while a prompt is being sent, so a queued prompt has to carry it.
     @MainActor
     func testWhenARichSummaryIsQueuedBeforeTheFrontendIsReadyThenItIsDeliveredAsALocalTask() async {
         let harness = makeRecordingHarness()
         let delivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in delivered.fulfill() }
 
-        harness.sut.submitting(localTask: .summarize) {
+        harness.sut.submitting(suggestionId: "summarize-page") {
             harness.sut.submitPrompt("Summarize this page.", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
         }
         XCTAssertTrue(harness.webView.prompts.isEmpty)
         harness.sut.markFrontendAsReady()
         await fulfillment(of: [delivered], timeout: 1)
 
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page"])
         XCTAssertEqual(harness.webView.localTasks, [.summarize])
         withExtendedLifetime(harness) {}
     }
@@ -384,11 +423,12 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let delivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in delivered.fulfill() }
 
-        harness.sut.submitPrompt("Summarize this page.", localTask: .summarize)
+        harness.sut.submitPrompt("Summarize this page.", suggestionId: "summarize-page")
         XCTAssertTrue(harness.webView.prompts.isEmpty)
         harness.sut.markFrontendAsReady()
         await fulfillment(of: [delivered], timeout: 1)
 
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page"])
         XCTAssertEqual(harness.webView.localTasks, [.summarize])
         withExtendedLifetime(harness) {}
     }
@@ -400,20 +440,38 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         let delivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in delivered.fulfill() }
 
-        harness.sut.submitPrompt("Summarize this page.", localTask: .summarize)
+        harness.sut.submitPrompt("Summarize this page.", suggestionId: "summarize-page")
         await fulfillment(of: [delivered], timeout: 1)
 
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page"])
         XCTAssertEqual(harness.webView.localTasks, [.summarize])
         withExtendedLifetime(harness) {}
     }
 
-    /// A summary leaves no mark behind for the prompt that follows it, queued or not.
+    @MainActor
+    func testWhenAnotherChipIsQueuedBeforeTheFrontendIsReadyThenItIsDeliveredWithItsId() async {
+        let harness = makeRecordingHarness()
+        let delivered = expectation(description: "Chip prompt delivered")
+        harness.webView.onPrompt = { _ in delivered.fulfill() }
+
+        harness.sut.submitting(suggestionId: "key-takeaways") {
+            harness.sut.submitPrompt("What are the key takeaways?", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
+        }
+        harness.sut.markFrontendAsReady()
+        await fulfillment(of: [delivered], timeout: 1)
+
+        XCTAssertEqual(harness.webView.suggestionIds, ["key-takeaways"])
+        XCTAssertEqual(harness.webView.localTasks, [nil])
+        withExtendedLifetime(harness) {}
+    }
+
+    /// A summary leaves no id behind for the prompt that follows it, queued or not.
     @MainActor
     func testWhenAPromptFollowsASummaryThenItIsNotMarkedAsALocalTask() async {
         let harness = makeRecordingHarness()
         let summaryDelivered = expectation(description: "Summary delivered")
         harness.webView.onPrompt = { _ in summaryDelivered.fulfill() }
-        harness.sut.submitting(localTask: .summarize) {
+        harness.sut.submitting(suggestionId: "summarize-page") {
             harness.sut.submitPrompt("Summarize this page.", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
         }
         harness.sut.markFrontendAsReady()
@@ -424,6 +482,7 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         harness.sut.submitPrompt("Summarize this page.", attachments: .none, modelId: nil, tools: nil, reasoningEffort: nil)
         await fulfillment(of: [typedDelivered], timeout: 1)
 
+        XCTAssertEqual(harness.webView.suggestionIds, ["summarize-page", nil])
         XCTAssertEqual(harness.webView.localTasks, [.summarize, nil])
         withExtendedLifetime(harness) {}
     }
@@ -438,6 +497,7 @@ final class AIChatContextualWebViewControllerTests: XCTestCase {
         harness.sut.markFrontendAsReady()
         await fulfillment(of: [delivered], timeout: 1)
 
+        XCTAssertEqual(harness.webView.suggestionIds, [nil])
         XCTAssertEqual(harness.webView.localTasks, [nil])
         withExtendedLifetime(harness) {}
     }
@@ -791,6 +851,13 @@ private final class LocalTaskRecordingWebView: WKWebView {
     var onPrompt: ((AIChatNativePrompt) -> Void)?
     private let javaScriptContext = JSContext()!
 
+    var suggestionIds: [String?] {
+        prompts.map { prompt in
+            guard case .query(let query) = prompt.tool else { return nil }
+            return query.suggestionId
+        }
+    }
+
     var localTasks: [AIChatLocalModelTask?] {
         prompts.map { prompt in
             guard case .query(let query) = prompt.tool else { return nil }
@@ -821,6 +888,21 @@ private final class LocalTaskRecordingWebView: WKWebView {
         }
         completionHandler?(nil, nil)
     }
+}
+
+private final class StubInputPreferences: AIChatPreferencesPersisting {
+    var selectedReasoningEffort: String?
+    var selectedModelId: String?
+    var selectedModelShortName: String?
+    var selectedReasoningMode: AIChatReasoningMode?
+    var selectedTool: AIChatRAGTool?
+    var selectedModelIdPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
+    var selectedReasoningEffortPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
+}
+
+private final class StubToggleModeStorage: ToggleModeStoring {
+    func save(_ mode: TextEntryMode) {}
+    func restore() -> TextEntryMode? { nil }
 }
 
 private final class StubDownloadHandler: NSObject, DownloadHandling {

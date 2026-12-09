@@ -126,12 +126,12 @@
 		4B9EE3622D76CA8F00DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3612D76CA8F00DDC75C /* Subscription */; };
 		4B9EE3642D76CA9700DDC75C /* Suggestions in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3632D76CA9700DDC75C /* Suggestions */; };
 		4B9EE3662D76CABB00DDC75C /* SyncDataProviders in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3652D76CABB00DDC75C /* SyncDataProviders */; };
-		4B9EE3682D76CB1600DDC75C /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3672D76CB1600DDC75C /* SubscriptionTestingUtilities */; };
+		4B9EE3682D76CB1600DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3672D76CB1600DDC75C /* Subscription */; };
 		4B9EE36A2D76CB2300DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3692D76CB2300DDC75C /* PixelKit */; };
 		4B9EE36C2D76CB3800DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE36B2D76CB3800DDC75C /* PixelKit */; };
 		4B9EE36E2D76CB4000DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE36D2D76CB4000DDC75C /* Common */; };
 		4B9EE3702D76CB5600DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE36F2D76CB5600DDC75C /* PixelKit */; };
-		4B9EE3722D76CB5F00DDC75C /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3712D76CB5F00DDC75C /* SubscriptionTestingUtilities */; };
+		4B9EE3722D76CB5F00DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3712D76CB5F00DDC75C /* Subscription */; };
 		4B9EE3742D76CB6D00DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3732D76CB6D00DDC75C /* Common */; };
 		4B9EE3762D76CBD000DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3752D76CBD000DDC75C /* Common */; };
 		4B9EE3782D76CBD600DDC75C /* Configuration in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3772D76CBD600DDC75C /* Configuration */; };
@@ -175,6 +175,8 @@
 		548936935367B1D7D3E186AB /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 75060B0FCC045AA3E1FBFD6B /* ZIPFoundation */; };
 		5641734B2CFE168700F4B716 /* PixelExperimentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5641734A2CFE168700F4B716 /* PixelExperimentKit */; };
 		5641734D2CFE169400F4B716 /* PixelExperimentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5641734C2CFE169400F4B716 /* PixelExperimentKit */; };
+		5E65E7100000000000000003 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000001 /* SegmentSkipPrefixList */; };
+		5E65E7100000000000000004 /* SegmentSkipPrefixList in Frameworks */ = {isa = PBXBuildFile; productRef = 5E65E7100000000000000002 /* SegmentSkipPrefixList */; };
 		5FFB5A9B02EB884EACEB7FFD /* (null) in Sources */ = {isa = PBXBuildFile; };
 		66B5363703F4659F13AC8922 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = BF3F0F4DE57A5A76B79334EB /* WideEvent */; };
 		75BF6C0B86A0D5DD00631347 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = D854723383E90F0652D58F43 /* WideEvent */; };
@@ -373,13 +375,13 @@
 		F124E0DF2D6E12190035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0DE2D6E12190035C7BA /* Persistence */; };
 		F124E0E12D6E12260035C7BA /* Networking in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E02D6E12260035C7BA /* Networking */; };
 		F124E0E32D6E12260035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E22D6E12260035C7BA /* Persistence */; };
-		F124E0E52D6E12260035C7BA /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E42D6E12260035C7BA /* SubscriptionTestingUtilities */; };
+		F124E0E52D6E12260035C7BA /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E42D6E12260035C7BA /* Subscription */; };
 		F124E0E72D6E122F0035C7BA /* Networking in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E62D6E122F0035C7BA /* Networking */; };
 		F124E0E92D6E122F0035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0E82D6E122F0035C7BA /* Persistence */; };
 		F124E0EB2D6E123A0035C7BA /* Networking in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0EA2D6E123A0035C7BA /* Networking */; };
 		F124E0ED2D6E123A0035C7BA /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0EC2D6E123A0035C7BA /* Persistence */; };
 		F124E0EF2D6E123A0035C7BA /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0EE2D6E123A0035C7BA /* PixelKit */; };
-		F124E0F12D6E123A0035C7BA /* SubscriptionTestingUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0F02D6E123A0035C7BA /* SubscriptionTestingUtilities */; };
+		F124E0F12D6E123A0035C7BA /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = F124E0F02D6E123A0035C7BA /* Subscription */; };
 		F158DE022E9E992C00628DD0 /* ContentBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = F158DE012E9E992C00628DD0 /* ContentBlocking */; };
 		F158DE042E9E995F00628DD0 /* ContentBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = F158DE032E9E995F00628DD0 /* ContentBlocking */; };
 		F158DE062E9E9DF100628DD0 /* ContentBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = F158DE052E9E9DF100628DD0 /* ContentBlocking */; };
@@ -604,6 +606,7 @@
 		4BCB82792E92E25F004B7543 /* AttributedMetric */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = AttributedMetric; path = ../SharedPackages/AttributedMetric; sourceTree = SOURCE_ROOT; };
 		4BE4D0BA2D8D2DE400D63840 /* BrowserServicesKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = BrowserServicesKit; path = ../SharedPackages/BrowserServicesKit; sourceTree = SOURCE_ROOT; };
 		565E46DD2B2725DC0013AC2A /* SyncE2EUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SyncE2EUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E65E7100000000000000006 /* SegmentSkipPrefixList */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = SegmentSkipPrefixList; path = ../SharedPackages/SegmentSkipPrefixList; sourceTree = SOURCE_ROOT; };
 		7B25FE322AD12C990012AFAB /* NetworkProtectionMac */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = NetworkProtectionMac; sourceTree = "<group>"; };
 		7B2E365F2D6DEFBB00A08CB7 /* com.duckduckgo.mobile.ios.vpn.agent.network-extension.debug.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = "com.duckduckgo.mobile.ios.vpn.agent.network-extension.debug.systemextension"; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B3A16402D4B798000D4C869 /* AppInfoRetriever */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = AppInfoRetriever; sourceTree = "<group>"; };
@@ -1050,6 +1053,7 @@
 				84DD63DB2E9662700043A25E /* FoundationExtensions in Frameworks */,
 				F1DF95E42BD1807C0045E591 /* Crashes in Frameworks */,
 				FA57C0DE0000000000000013 /* HangMetrics in Frameworks */,
+				5E65E7100000000000000004 /* SegmentSkipPrefixList in Frameworks */,
 				4B9EE3502D76C9DA00DDC75C /* MaliciousSiteProtection in Frameworks */,
 				37DF37072CF38B9F005ED34B /* PrivacyStats in Frameworks */,
 				4BF97AD32B43C43F00EB4240 /* NetworkProtectionUI in Frameworks */,
@@ -1142,7 +1146,7 @@
 				379C68E130933649007A52B1 /* DesignResourcesKit in Frameworks */,
 				CC55B2362E82BD160032E8BD /* BrowserServicesKitTestsUtils in Frameworks */,
 				9DC5FACD2C6B8E620011F068 /* AppKitExtensions in Frameworks */,
-				4B9EE3722D76CB5F00DDC75C /* SubscriptionTestingUtilities in Frameworks */,
+				4B9EE3722D76CB5F00DDC75C /* Subscription in Frameworks */,
 				8448016E2E3BA42400E8A2C1 /* Clocks in Frameworks */,
 				F1A9DD032E9E42C900D37BE0 /* AttributedMetricTestsUtils in Frameworks */,
 				F158DE062E9E9DF100628DD0 /* ContentBlocking in Frameworks */,
@@ -1173,7 +1177,7 @@
 				F124E0ED2D6E123A0035C7BA /* Persistence in Frameworks */,
 				9F33033C2E8E606400D6F0C9 /* RemoteMessagingTestsUtils in Frameworks */,
 				9DC5FACF2C6BA23C0011F068 /* AppKitExtensions in Frameworks */,
-				F124E0F12D6E123A0035C7BA /* SubscriptionTestingUtilities in Frameworks */,
+				F124E0F12D6E123A0035C7BA /* Subscription in Frameworks */,
 				84B49F0F2CB10F0900FF08BB /* OHHTTPStubsSwift in Frameworks */,
 				4B9EE3742D76CB6D00DDC75C /* Common in Frameworks */,
 				F158DE082E9E9DF700628DD0 /* ContentBlocking in Frameworks */,
@@ -1213,7 +1217,7 @@
 				15D0B63A69CB3A8D4725D037 /* WideEvent in Frameworks */,
 				8448016C2E3BA41F00E8A2C1 /* Clocks in Frameworks */,
 				845F57192E97CE9600C7F78A /* NoARCObjCTestUtilities in Frameworks */,
-				F124E0E52D6E12260035C7BA /* SubscriptionTestingUtilities in Frameworks */,
+				F124E0E52D6E12260035C7BA /* Subscription in Frameworks */,
 				9F0F46A22E865BEC00A9FC4D /* RemoteMessagingTestsUtils in Frameworks */,
 				F124E0E32D6E12260035C7BA /* Persistence in Frameworks */,
 				9DC5FAC92C6B8B910011F068 /* AppKitExtensions in Frameworks */,
@@ -1443,6 +1447,7 @@
 				C18BF9CC2C73678500ED6B8A /* Freemium in Frameworks */,
 				F1DF95E32BD1807C0045E591 /* Crashes in Frameworks */,
 				FA57C0DE0000000000000012 /* HangMetrics in Frameworks */,
+				5E65E7100000000000000003 /* SegmentSkipPrefixList in Frameworks */,
 				4B9EE3322D76C89500DDC75C /* PixelKit in Frameworks */,
 				F1E720B32E9D585E00654B4E /* AttributedMetric in Frameworks */,
 				5641734B2CFE168700F4B716 /* PixelExperimentKit in Frameworks */,
@@ -1540,7 +1545,7 @@
 				8448016A2E3BA41A00E8A2C1 /* Clocks in Frameworks */,
 				F1A9DD012E9E42C400D37BE0 /* AttributedMetricTestsUtils in Frameworks */,
 				F158DE022E9E992C00628DD0 /* ContentBlocking in Frameworks */,
-				4B9EE3682D76CB1600DDC75C /* SubscriptionTestingUtilities in Frameworks */,
+				4B9EE3682D76CB1600DDC75C /* Subscription in Frameworks */,
 				374EFDEF2D01C70300B30939 /* Utilities in Frameworks */,
 				F124E0DD2D6E12190035C7BA /* Networking in Frameworks */,
 				845F571B2E97CE9B00C7F78A /* NoARCObjCTestUtilities in Frameworks */,
@@ -1590,6 +1595,7 @@
 				7B8FDD1E2CDD877000720907 /* FeatureFlags-macOS */,
 				9DF2DB592C73B52F0025F43C /* Freemium */,
 				FA57C0DE0000000000000017 /* HangMetrics */,
+				5E65E7100000000000000006 /* SegmentSkipPrefixList */,
 				379D7A422D384E4F00E6E1CC /* HistoryView */,
 				84AECC4F2DFBF76400438ACC /* LetsMove */,
 				9DB6E7222AA0DA7A00A17F3C /* LoginItems */,
@@ -1701,8 +1707,10 @@
 				3706FA7A293F65D500E42796 /* Sources */,
 				3706FCA6293F65D500E42796 /* Frameworks */,
 				3706FCB1293F65D500E42796 /* Resources */,
+				7E0AAAEEF41C0645F3FC4C39 /* Embed llama.cpp */,
 				7BC3E4672D6E03BA009787CD /* Make /Applications symlink, remove app on Clean build */,
 				4BBA2D272B6AC09D00F6A470 /* Embed Login Items */,
+				4972996DA53ED4625F15D464 /* Validate VPN Embeds */,
 			);
 			buildRules = (
 			);
@@ -1733,6 +1741,7 @@
 				9FF521472BAA909C00B9819B /* Lottie */,
 				537FC71EA5115A983FAF3170 /* Crashes */,
 				FA57C0DE0000000000000011 /* HangMetrics */,
+				5E65E7100000000000000002 /* SegmentSkipPrefixList */,
 				F198C71F2BD18D92000BF24D /* SwiftLintTool */,
 				7B2366852C09FACD002D393F /* VPNAppLauncher */,
 				9D9DE5742C63AA0C00D20B15 /* AppKitExtensions */,
@@ -1831,7 +1840,7 @@
 				F124E0E62D6E122F0035C7BA /* Networking */,
 				F124E0E82D6E122F0035C7BA /* Persistence */,
 				4B9EE36F2D76CB5600DDC75C /* PixelKit */,
-				4B9EE3712D76CB5F00DDC75C /* SubscriptionTestingUtilities */,
+				4B9EE3712D76CB5F00DDC75C /* Subscription */,
 				8448016D2E3BA42400E8A2C1 /* Clocks */,
 				7B4659A32FAC000000CCB375 /* AddressBarPerformance */,
 				D668401B2E82BE31007DAAB2 /* PerformanceTest */,
@@ -1879,7 +1888,7 @@
 				F124E0EA2D6E123A0035C7BA /* Networking */,
 				F124E0EC2D6E123A0035C7BA /* Persistence */,
 				F124E0EE2D6E123A0035C7BA /* PixelKit */,
-				F124E0F02D6E123A0035C7BA /* SubscriptionTestingUtilities */,
+				F124E0F02D6E123A0035C7BA /* Subscription */,
 				4B9EE3732D76CB6D00DDC75C /* Common */,
 				8448016F2E3BA42800E8A2C1 /* Clocks */,
 				845F570A2E97BFF900C7F78A /* SharedTestUtilities */,
@@ -1969,7 +1978,7 @@
 				9DC5FAC82C6B8B910011F068 /* AppKitExtensions */,
 				F124E0E02D6E12260035C7BA /* Networking */,
 				F124E0E22D6E12260035C7BA /* Persistence */,
-				F124E0E42D6E12260035C7BA /* SubscriptionTestingUtilities */,
+				F124E0E42D6E12260035C7BA /* Subscription */,
 				4B9EE36B2D76CB3800DDC75C /* PixelKit */,
 				4B9EE36D2D76CB4000DDC75C /* Common */,
 				8448016B2E3BA41F00E8A2C1 /* Clocks */,
@@ -2357,8 +2366,10 @@
 				AA585D7A248FD31100E9A3E2 /* Sources */,
 				AA585D7B248FD31100E9A3E2 /* Frameworks */,
 				AA585D7C248FD31100E9A3E2 /* Resources */,
+				614CBCD846D239004675247E /* Embed llama.cpp */,
 				B6F2C8722A7A4C7D000498CF /* Make /Applications symlink, remove app on Clean build */,
 				4B2D065D2A11D2AE00DE1F49 /* Embed Login Items */,
+				97397D4CA6A4618C7456D62F /* Validate VPN Embeds */,
 			);
 			buildRules = (
 			);
@@ -2384,6 +2395,7 @@
 				9FF521452BAA908500B9819B /* Lottie */,
 				08D4923DC968236E22E373E2 /* Crashes */,
 				FA57C0DE0000000000000010 /* HangMetrics */,
+				5E65E7100000000000000001 /* SegmentSkipPrefixList */,
 				F1DF95E62BD188B60045E591 /* LoginItems */,
 				F198C71D2BD18D88000BF24D /* SwiftLintTool */,
 				7B2366832C09FAC2002D393F /* VPNAppLauncher */,
@@ -2489,7 +2501,7 @@
 				F124E0DC2D6E12190035C7BA /* Networking */,
 				F124E0DE2D6E12190035C7BA /* Persistence */,
 				EC2E83ED38F4FAB06EE3D557 /* EventHub */,
-				4B9EE3672D76CB1600DDC75C /* SubscriptionTestingUtilities */,
+				4B9EE3672D76CB1600DDC75C /* Subscription */,
 				4B9EE3692D76CB2300DDC75C /* PixelKit */,
 				844801692E3BA41A00E8A2C1 /* Clocks */,
 				7B4659A72FAC000000CCB375 /* AddressBarPerformance */,
@@ -2624,6 +2636,7 @@
 				FCFC00012F00000000030001 /* XCLocalSwiftPackageReference "../SharedPackages/Persistence" */,
 				FCFC00012F00000000040001 /* XCLocalSwiftPackageReference "../SharedPackages/PixelKit" */,
 				FA57C0DE0000000000000015 /* XCLocalSwiftPackageReference "../SharedPackages/HangMetrics" */,
+				5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */,
 				B6DA44152616C13800DD1EC2 /* XCRemoteSwiftPackageReference "OHHTTPStubs" */,
 				E17D805D4496E81BAE16F0EA /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
 				B6EC37F529B5DAAC001ACE79 /* XCRemoteSwiftPackageReference "swifter" */,
@@ -2908,6 +2921,42 @@
 			shellPath = /bin/sh;
 			shellScript = "if [[ \"${CONFIGURATION}\" == \"Release\" && \"${PRODUCT_NAME}\" != \"DuckDuckGo\" ]]; then\n    echo \"PRODUCT_NAME must be equal to \\\"DuckDuckGo\\\" (is \\\"${PRODUCT_NAME}\\\")\"\n    echo \"See ManualAppStoreRelease.xcconfig for instructions.\"\n    exit 1\nfi\n";
 		};
+		4972996DA53ED4625F15D464 /* Validate VPN Embeds */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../scripts/validate-vpn-embeds.sh",
+			);
+			name = "Validate VPN Embeds";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/validate-vpn-embeds.sh\" macos-app-store\n";
+		};
+		4A0A6182E9C227CDD795E808 /* Set system extension bundle version */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Set system extension bundle version";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/scripts/set_system_extension_bundle_version.sh\"\n";
+		};
 		4B2D065C2A11D23600DE1F49 /* Copy Assets */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -2964,6 +3013,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Embeds login items for the App Store build.\n\n# Skip login item embedding for release builds until they're ready to go live.\nif [ \"${CONFIGURATION}\" = \"Release\" ] || [ \"${CONFIGURATION}\" = \"Alpha\" ]; then\n    PIR_AGENT_NAME=\"${DBP_BACKGROUND_AGENT_RELEASE_PRODUCT_NAME}\"\nelse\n    PIR_AGENT_NAME=\"${DBP_BACKGROUND_AGENT_PRODUCT_NAME}\"\nfi\n\nVPN_AGENT_NAME=\"${AGENT_PRODUCT_NAME}\"\n\nif [ -z \"$VPN_AGENT_NAME\" ]; then\n    echo \"VPN_AGENT_NAME is empty.\"\n    exit 1\nelif [ -z \"$PIR_AGENT_NAME\" ]; then\n    echo \"PIR_AGENT_NAME is empty.\"\n    exit 1\nelse\n    echo \"Both VPN_AGENT_NAME and PIR_AGENT_NAME are set.\"\n    echo \"VPN_AGENT_NAME is set to '$VPN_AGENT_NAME'.\"\n    echo \"PIR_AGENT_NAME is set to '$PIR_AGENT_NAME'.\"\nfi\n\nVPN_AGENT_ORIGIN=$(readlink -f \"${CONFIGURATION_BUILD_DIR}/${VPN_AGENT_NAME}.app\")\nPIR_AGENT_ORIGIN=$(readlink -f \"${CONFIGURATION_BUILD_DIR}/${PIR_AGENT_NAME}.app\")\nAGENT_DESTINATION=\"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/LoginItems\"\n    \n# Make sure that Library/LoginItems exists before copying\nmkdir -p \"$AGENT_DESTINATION\"\n    \necho \"Copying VPN agent from $VPN_AGENT_ORIGIN to $AGENT_DESTINATION\"\nrsync -r --links \"$VPN_AGENT_ORIGIN\" \"$AGENT_DESTINATION\"\n    \necho \"Copying Personal Information Removal agent from $PIR_AGENT_ORIGIN to $AGENT_DESTINATION\"\nrsync -r --links \"$PIR_AGENT_ORIGIN\" \"$AGENT_DESTINATION\"\n";
+		};
+		614CBCD846D239004675247E /* Embed llama.cpp */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed llama.cpp";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/scripts/embed_llama_framework.sh\"\n";
 		};
 		6A8856B31B2BC5078B61ED81 /* SwiftLint */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -3058,7 +3126,7 @@
 			shellPath = /bin/sh;
 			shellScript = "if [[ \"${CONFIGURATION}\" != \"Debug\" ]] || [ \"$ENABLE_PREVIEWS\" = \"YES\" ] || [[ \"${DEPLOYMENT_LOCATION}\" != \"YES\" ]]; then\n    # run only for Debug builds with DEPLOYMENT_LOCATION=YES\n    exit 0\nfi\n\n# if Xcode created real Applications directory inside BUILT_PRODUCTS_DIR \nif [[ ! -L ${BUILT_PRODUCTS_DIR}/Applications ]]; then\n    # we only get here on clean build, remove an existing app in /Applications/DEBUG on clean build\n    echo \"rm -rf /${INSTALL_PATH}/${PRODUCT_NAME}.app\"\n    rm -rf \"/${INSTALL_PATH}/${PRODUCT_NAME}.app\"\n\n    # create /Applications/DEBUG dir\n    echo \"mkdir -p /${INSTALL_PATH}\"\n    mkdir -p \"/${INSTALL_PATH}\"\n\n    # move the app bundle to /Applications/DEBUG\n    echo \"mv ${DSTROOT}/${INSTALL_PATH}/${PRODUCT_NAME}.app /${INSTALL_PATH}/${PRODUCT_NAME}.app\"\n    mv \"${DSTROOT}/${INSTALL_PATH}/${PRODUCT_NAME}.app\" \"/${INSTALL_PATH}/${PRODUCT_NAME}.app\"\n\n    # rm ${BUILT_PRODUCTS_DIR}/Applications directory created by Xcode\n    echo \"rm -rf ${BUILT_PRODUCTS_DIR}/Applications\" \n    rm -rf \"${BUILT_PRODUCTS_DIR}/Applications\"\n    # create ${BUILT_PRODUCTS_DIR}/Applications symlink to /Applications\n    echo \"ln -s /Applications ${BUILT_PRODUCTS_DIR}/Applications\"\n    ln -s /Applications \"${BUILT_PRODUCTS_DIR}/Applications\"\nelse\n    echo \"/Applications symlink 👌\"\nfi\n";
 		};
-		4A0A6182E9C227CDD795E808 /* Set system extension bundle version */ = {
+		7E0AAAEEF41C0645F3FC4C39 /* Embed llama.cpp */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -3067,16 +3135,31 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
 			);
-			name = "Set system extension bundle version";
+			name = "Embed llama.cpp";
 			outputFileListPaths = (
 			);
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/scripts/set_system_extension_bundle_version.sh\"\n";
+			shellScript = "\"${SRCROOT}/scripts/embed_llama_framework.sh\"\n";
+		};
+		97397D4CA6A4618C7456D62F /* Validate VPN Embeds */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../scripts/validate-vpn-embeds.sh",
+			);
+			name = "Validate VPN Embeds";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/validate-vpn-embeds.sh\" macos\n";
 		};
 		9936E0FDA887B234AAC2C2F5 /* Set system extension bundle version */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -4624,6 +4707,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/EventHub;
 		};
+		5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SharedPackages/SegmentSkipPrefixList;
+		};
 		7B11B30C2EF304B6005F0687 /* XCLocalSwiftPackageReference "../SharedPackages/AutomationServer" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/AutomationServer;
@@ -4914,7 +5001,6 @@
 		};
 		3706FA78293F65D500E42796 /* UserScript */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 3706FA72293F65D500E42796 /* XCRemoteSwiftPackageReference "BrowserServicesKit" */;
 			productName = UserScript;
 		};
 		3706FDD6293F661700E42796 /* OHHTTPStubs */ = {
@@ -5265,9 +5351,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = SyncDataProviders;
 		};
-		4B9EE3672D76CB1600DDC75C /* SubscriptionTestingUtilities */ = {
+		4B9EE3672D76CB1600DDC75C /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		4B9EE3692D76CB2300DDC75C /* PixelKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -5285,9 +5371,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PixelKit;
 		};
-		4B9EE3712D76CB5F00DDC75C /* SubscriptionTestingUtilities */ = {
+		4B9EE3712D76CB5F00DDC75C /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		4B9EE3732D76CB6D00DDC75C /* Common */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -5457,6 +5543,16 @@
 		5AE9295C2BD02B4D08BA79E4 /* WideEvent */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WideEvent;
+		};
+		5E65E7100000000000000001 /* SegmentSkipPrefixList */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
+			productName = SegmentSkipPrefixList;
+		};
+		5E65E7100000000000000002 /* SegmentSkipPrefixList */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E65E7100000000000000005 /* XCLocalSwiftPackageReference "../SharedPackages/SegmentSkipPrefixList" */;
+			productName = SegmentSkipPrefixList;
 		};
 		75060B0FCC045AA3E1FBFD6B /* ZIPFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -6197,7 +6293,6 @@
 		};
 		DC3F73D49B2D44464AFEFCD8 /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 3FFD51CF7C19ACBDB9687474 /* XCRemoteSwiftPackageReference "BrowserServicesKit" */;
 			productName = Subscription;
 		};
 		E2E9392DAE76D4A028C3D79E /* WideEvent */ = {
@@ -6274,9 +6369,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = Persistence;
 		};
-		F124E0E42D6E12260035C7BA /* SubscriptionTestingUtilities */ = {
+		F124E0E42D6E12260035C7BA /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		F124E0E62D6E122F0035C7BA /* Networking */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -6298,9 +6393,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PixelKit;
 		};
-		F124E0F02D6E123A0035C7BA /* SubscriptionTestingUtilities */ = {
+		F124E0F02D6E123A0035C7BA /* Subscription */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = SubscriptionTestingUtilities;
+			productName = Subscription;
 		};
 		F158DE012E9E992C00628DD0 /* ContentBlocking */ = {
 			isa = XCSwiftPackageProductDependency;

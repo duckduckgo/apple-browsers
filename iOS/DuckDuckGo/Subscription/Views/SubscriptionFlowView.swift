@@ -54,6 +54,8 @@ struct SubscriptionFlowView: View {
         static let backButtonImage = "chevron.left"
     }
 
+    @Environment(\.isPaywallPresentedFromOnboarding) private var isPresentedFromOnboarding
+
     let featureFlagger: FeatureFlagger
 
     var body: some View {
@@ -148,7 +150,7 @@ struct SubscriptionFlowView: View {
         .onChange(of: viewModel.state.shouldActivateSubscription) { result in
             if result {
                 withAnimation {
-                    currentView = .restore
+                    currentView = .restoreView
                 }
             }
         }
@@ -190,7 +192,11 @@ struct SubscriptionFlowView: View {
         .alert(isPresented: $isPresentingError) {
             SubscriptionTransactionErrorAlert.alert(
                 for: errorMessageType,
+                isPresentedFromOnboarding: isPresentedFromOnboarding,
                 onDismiss: {
+                    if errorMessageType == .activeSubscription {
+                        viewModel.subscriptionFoundCancelled()
+                    }
                     viewModel.clearTransactionError()
                     dismiss()
                 },

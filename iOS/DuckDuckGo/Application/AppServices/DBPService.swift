@@ -136,6 +136,7 @@ final class DBPService: NSObject {
                 profileStateManager: profileStateManager,
                 isWebViewInspectable: isWebViewInspectable,
                 freeTrialConversionService: appDependencies.freeTrialConversionService,
+                vpnBypassService: DBPVPNConnectionStatusProvider(connectionObserver: appDependencies.connectionObserver),
                 contentBlocking: dbpContentBlocking)
         } else {
             assertionFailure("PixelKit not set up")
@@ -265,6 +266,8 @@ final class DBPFeatureFlagger: DBPFeatureFlagging, FreemiumPIRFeatureFlagging {
         appDependencies.featureFlagger.isFeatureOn(.dbpExtractedProfileRefresh)
     }
 
+    var isUserAssistanceOn: Bool { false }
+
     var isChallengeSolverOn: Bool {
         // The challenge solver is macOS-only.
         false
@@ -273,6 +276,10 @@ final class DBPFeatureFlagger: DBPFeatureFlagging, FreemiumPIRFeatureFlagging {
     var isFreemiumPIREnabled: Bool {
         freemiumPIRDebugSettings.isEligibilityForced
             || appDependencies.featureFlagger.isFeatureOn(.dbpFreemiumPIR)
+    }
+
+    var isEmailOptOutEnabled: Bool {
+        appDependencies.featureFlagger.isFeatureOn(.dbpEmailOptOut)
     }
 
     init(appDependencies: DependencyProvider,

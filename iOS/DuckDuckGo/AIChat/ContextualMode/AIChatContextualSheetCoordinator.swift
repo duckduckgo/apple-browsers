@@ -67,6 +67,9 @@ protocol AIChatContextualSheetCoordinatorDelegate: AnyObject {
     /// Called when the user requests to open sync settings.
     func aiChatContextualSheetCoordinatorDidRequestOpenSyncSettings(_ coordinator: AIChatContextualSheetCoordinator)
 
+    /// Called when the user requests to open Data Clearing settings.
+    func aiChatContextualSheetCoordinatorDidRequestOpenDataClearingSettings(_ coordinator: AIChatContextualSheetCoordinator)
+
     /// Called when the contextual chat URL changes, used to persist for cold restore.
     func aiChatContextualSheetCoordinator(_ coordinator: AIChatContextualSheetCoordinator, didUpdateContextualChatURL url: URL?)
 
@@ -201,6 +204,10 @@ final class AIChatContextualSheetCoordinator {
     }
 
     private var chatStorage: DuckAiNativeStorageHandling? {
+        chatStorage(isFireTab: isFireTab)
+    }
+
+    private func chatStorage(isFireTab: Bool) -> DuckAiNativeStorageHandling? {
         isFireTab ? duckAiFireModeStorageHandler : duckAiNativeStorageHandler
     }
 
@@ -895,7 +902,13 @@ final class AIChatContextualSheetCoordinator {
             return
         }
         guard sheetViewController.parent != nil, let sidebarHost else {
-            sheetViewController.dismiss(animated: animated, completion: completion)
+            if sheetViewController.presentedViewController != nil,
+               let presentingViewController = sheetViewController.presentingViewController,
+               presentingViewController.presentedViewController === sheetViewController {
+                presentingViewController.dismiss(animated: animated, completion: completion)
+            } else {
+                sheetViewController.dismiss(animated: animated, completion: completion)
+            }
             return
         }
         sidebarHost.dismissContextualSidebar(sheetViewController, animated: animated) { [weak self] in
@@ -1166,6 +1179,7 @@ private extension AIChatContextualSheetCoordinator {
             attachMoreTabsFeature: attachMoreTabsFeature,
             start: start,
             usageLimitsStore: duckAiUsageLimitsStore,
+            userDefaultModelStorage: { [weak self] in self?.chatStorage(isFireTab: $0) },
             floatingUIManager: floatingUIManager,
             tabAttachmentSource: tabAttachmentSource,
             duckAIWideEventInstrumentation: DefaultDuckAIWideEventInstrumentation(wideEvent: AppDependencyProvider.shared.wideEvent,
@@ -1619,6 +1633,13 @@ extension AIChatContextualSheetCoordinator: AIChatContextualSheetViewControllerD
         }
     }
 
+    func aiChatContextualSheetViewControllerDidRequestOpenDataClearingSettings(_ viewController: AIChatContextualSheetViewController) {
+        dismissSurface(of: viewController) { [weak self] in
+            guard let self else { return }
+            self.delegate?.aiChatContextualSheetCoordinatorDidRequestOpenDataClearingSettings(self)
+        }
+    }
+
     func aiChatContextualSheetViewControllerDidRequestAttachPage(_ viewController: AIChatContextualSheetViewController) {
         sessionState.beginManualAttach()
         let didTrigger = pageContextHandler.triggerContextCollection(trigger: .userRequest)
@@ -1679,12 +1700,12 @@ extension AIChatContextualSheetCoordinator: AIChatContextualSheetViewControllerD
     func aiChatContextualSheetViewController(_ viewController: AIChatContextualSheetViewController,
                                              didSubmitPrompt prompt: String,
                                              termsAccepted: Bool,
-                                             localTask: AIChatLocalModelTask?) {
+                                             suggestionId: String?) {
         let hasPageContext: Bool
         if case .attached = sessionState.chipState { hasPageContext = true } else { hasPageContext = false }
         sheetViewController?.notifyInitialNativePromptSubmitted(hasPageContext: hasPageContext)
         selectionJourneyInstrumentation.promptSubmitted()
-        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, localTask: localTask)
+        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, suggestionId: suggestionId)
         delegate?.aiChatContextualSheetCoordinator(self, didSubmitDuckAIPromptWithOrigin: .contextualChat)
     }
 

@@ -1,0 +1,24 @@
+{
+    "aichat_translate_offer_badge_shown_macos": {
+        "description": "The translate dot (badge) came on screen on the Duck.ai button for a foreign page. Fired once per page, not when the user returns to its tab, nor while the window is minimized or the Duck.ai button is hidden.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "aichat_translate_offer_translate_clicked_macos": {
+        "description": "The user picked Translate and Summarize in the Duck.ai button's menu, which starts translating the page.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "badge",
+                "description": "Whether the translate dot showed when the menu was opened.",
+                "type": "boolean"
+            }
+        ]
+    }
+}

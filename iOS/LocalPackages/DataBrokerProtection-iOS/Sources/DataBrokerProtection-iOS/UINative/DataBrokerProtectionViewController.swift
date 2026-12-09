@@ -38,6 +38,7 @@ final public class DataBrokerProtectionViewController: UIViewController {
     private var userEventsDelegate: DBPIOSInterface.UserEventsDelegate
     private let privacyConfigManager: PrivacyConfigurationManaging
     private let contentScopeProperties: ContentScopeProperties
+    private let emailOptOutFeatureFlagger: EmailOptOutFeatureFlagging
 
     private var activityIndicatorView: UIActivityIndicatorView?
 
@@ -62,6 +63,8 @@ final public class DataBrokerProtectionViewController: UIViewController {
         repository: DataBrokerProtectionInteractionPixelsUserDefaults(userDefaults: .dbp)
     )
 
+    private lazy var emailComposer = DBPOptOutEmailComposer(presentingViewController: self)
+
     private lazy var webUIViewModel: DBPUIViewModel = {
         return DBPUIViewModel(authenticationDelegate: authenticationDelegate,
                               databaseDelegate: databaseDelegate,
@@ -71,6 +74,8 @@ final public class DataBrokerProtectionViewController: UIViewController {
                               pixelHandler: sharedPixelsHandler,
                               privacyConfigManager: privacyConfigManager,
                               contentScopeProperties: contentScopeProperties,
+                              emailOptOutFeatureFlagger: emailOptOutFeatureFlagger,
+                              emailComposer: emailComposer,
                               freeScanEntryPoint: freeScanEntryPoint)
     }()
 
@@ -96,6 +101,7 @@ final public class DataBrokerProtectionViewController: UIViewController {
                 userEventsDelegate: DBPIOSInterface.UserEventsDelegate,
                 privacyConfigManager: PrivacyConfigurationManaging,
                 contentScopeProperties: ContentScopeProperties,
+                emailOptOutFeatureFlagger: EmailOptOutFeatureFlagging,
                 webUISettings: DataBrokerProtectionWebUIURLSettingsRepresentable,
                 openURLHandler: @escaping (URL) -> Void,
                 feedbackViewCreator: @escaping () -> (any View),
@@ -110,6 +116,7 @@ final public class DataBrokerProtectionViewController: UIViewController {
         self.userEventsDelegate = userEventsDelegate
         self.privacyConfigManager = privacyConfigManager
         self.contentScopeProperties = contentScopeProperties
+        self.emailOptOutFeatureFlagger = emailOptOutFeatureFlagger
         self.isWebViewInspectable = isWebViewInspectable
         self.freeScanEntryPoint = freeScanEntryPoint
 
@@ -185,8 +192,15 @@ final public class DataBrokerProtectionViewController: UIViewController {
         cancellables.removeAll()
         if hasLoadedDashboard {
             webUIViewModel.viewDidDisappear()
+            if isLeavingScreen {
+                emailComposer.presenterDidDisappear()
+            }
         }
         super.viewDidDisappear(animated)
+    }
+
+    private var isLeavingScreen: Bool {
+        sequence(first: self as UIViewController, next: \.parent).contains { $0.isBeingDismissed || $0.isMovingFromParent }
     }
 
     private func loadDashboard() {

@@ -21,6 +21,7 @@ import Combine
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import PixelKit
+import PrivacyConfig
 import PreferencesUI_macOS
 import SwiftUI
 
@@ -44,17 +45,24 @@ final class BrowserToolPermissionsPreferences: ObservableObject {
     private let permissions: BrowserToolPermissionStoring
     private let source: BrowserToolsPixel.PermissionSource
     private let pixelFiring: PixelFiring?
+    private let featureFlagger: FeatureFlagger
     private var permissionChanges: AnyCancellable?
+    private var featureFlagChanges: AnyCancellable?
 
     init(catalog: BrowserToolCatalog = NSApp.delegateTyped.aiChatBrowserToolsService.catalog,
          permissions: BrowserToolPermissionStoring = NSApp.delegateTyped.aiChatBrowserToolsService.permissions,
          permissionManager: PermissionManagerProtocol = NSApp.delegateTyped.permissionManager,
          source: BrowserToolsPixel.PermissionSource = .settings,
-         pixelFiring: PixelFiring? = PixelKit.shared) {
+         pixelFiring: PixelFiring? = PixelKit.shared,
+         featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger) {
         self.catalog = catalog
         self.permissions = permissions
         self.source = source
         self.pixelFiring = pixelFiring
+        self.featureFlagger = featureFlagger
+        featureFlagChanges = featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reload() }
         // Every write, removal and burn, not only prompt answers.
         permissionChanges = permissionManager.persistedPermissionsPublisher
             .dropFirst()
@@ -90,9 +98,12 @@ final class BrowserToolPermissionsPreferences: ObservableObject {
     }
 
     func resetAll() {
+        let hadStoredPermissions = rows.contains { storedStates[$0.name] != nil }
         permissions.clearAll()
         reload()
-        pixelFiring?.fire(BrowserToolsPixel.permissionsReset)
+        if hadStoredPermissions {
+            pixelFiring?.fire(BrowserToolsPixel.permissionsReset)
+        }
     }
 
     private func firePermissionChanged(_ row: Row, from previous: BrowserToolPermissionState) {

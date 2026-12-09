@@ -125,12 +125,8 @@ final class BrokenSiteReporterTests: XCTestCase {
         let expectation = expectation(description: "Pixel sent")
 
         let reporter = BrokenSiteReporter(pixelHandler: { parameters in
-            XCTAssertEqual(parameters["cpmExtensionDroppedCallbacks"], "3")
             XCTAssertEqual(parameters["cpmExtensionLoaded"], "1")
-            XCTAssertEqual(parameters["cpmDashboardState"], "applied")
             XCTAssertEqual(parameters["cpmStage"], "popup_found")
-            XCTAssertEqual(parameters["cpmErrors"], "multiple_cmps,tab_refreshDashboardState")
-            XCTAssertEqual(parameters["cpmQueueSize"], "2")
             XCTAssertEqual(parameters["cpmConfigVersion"], "123")
             expectation.fulfill()
         }, keyValueStoring: keyValueStore)
@@ -143,12 +139,8 @@ final class BrokenSiteReporterTests: XCTestCase {
             consentReloadLoop: false,
             consentRule: "test-cmp",
             consentHeuristicEnabled: true,
-            cpmExtensionDroppedCallbacks: 3,
             cpmExtensionLoaded: true,
-            cpmDashboardState: .applied,
             cpmStage: .popupFound,
-            cpmErrors: "multiple_cmps,tab_refreshDashboardState",
-            cpmQueueSize: 2,
             cpmConfigVersion: "123")), reportMode: .regular)
         wait(for: [expectation], timeout: 3)
     }
@@ -158,12 +150,8 @@ final class BrokenSiteReporterTests: XCTestCase {
         let expectation = expectation(description: "Pixel sent")
 
         let reporter = BrokenSiteReporter(pixelHandler: { parameters in
-            XCTAssertEqual(parameters["cpmExtensionDroppedCallbacks"], "")
             XCTAssertEqual(parameters["cpmExtensionLoaded"], "")
-            XCTAssertEqual(parameters["cpmDashboardState"], "")
             XCTAssertEqual(parameters["cpmStage"], "")
-            XCTAssertEqual(parameters["cpmErrors"], "")
-            XCTAssertEqual(parameters["cpmQueueSize"], "")
             XCTAssertEqual(parameters["cpmConfigVersion"], "")
             expectation.fulfill()
         }, keyValueStoring: keyValueStore)
@@ -189,6 +177,13 @@ final class BrokenSiteReporterTests: XCTestCase {
 
         XCTAssertNil(report.requestParameters["isAfterTabTermination"])
     }
+
+#if os(iOS)
+    func testIsBlankFrameOptimizedIsOnlySentWhenTrue() {
+        XCTAssertEqual(makeReport(cookieConsentInfo: nil, isBlankFrameOptimized: true).requestParameters["isBlankFrameOptimized"], "true")
+        XCTAssertNil(makeReport(cookieConsentInfo: nil).requestParameters["isBlankFrameOptimized"])
+    }
+#endif
 
     func testWhenSignalsArePresentThenTheyAreIncluded() {
         let networkSignals = NetworkSignals(isNetworkAvailable: true, networkType: .wifi, isLowDataModeEnabled: true, hasVPNConnectivityIssues: false, pingQuality: .poor)
@@ -242,6 +237,7 @@ final class BrokenSiteReporterTests: XCTestCase {
     private func makeReport(cookieConsentInfo: CookieConsentInfo?,
                             reportFlow: BrokenSiteReport.Source = .appMenu,
                             isAfterTabTermination: Bool = false,
+                            isBlankFrameOptimized: Bool = false,
                             networkSignals: NetworkSignals? = nil,
                             dnsResolution: DNSResolution? = nil,
                             memoryPressure: MemoryPressureLevel? = nil,
@@ -278,6 +274,7 @@ final class BrokenSiteReporterTests: XCTestCase {
                          isPirEnabled: nil,
                          isForceDarkModeEnabled: nil,
                          isAfterTabTermination: isAfterTabTermination,
+                         isBlankFrameOptimized: isBlankFrameOptimized,
                          networkSignals: networkSignals,
                          dnsResolution: dnsResolution,
                          memoryPressure: memoryPressure,

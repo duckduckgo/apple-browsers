@@ -57,9 +57,9 @@ struct Launching: LaunchingHandling {
     private let aiChatSettings: AIChatSettings
 
     private let didFinishLaunchingStartTime = CFAbsoluteTimeGetCurrent()
-    private let isAppLaunchedInBackground = UIApplication.shared.applicationState == .background
 
     private let configuration: AppConfiguration
+    private let startupFailureInstrumentation: any StartupFailureInstrumentation
     private let services: AppServices
     private let mainCoordinator: MainCoordinator
     private let launchTaskManager = LaunchTaskManager()
@@ -69,7 +69,10 @@ struct Launching: LaunchingHandling {
 
     // MARK: - Handle application(_:didFinishLaunchingWithOptions:) logic here
 
-    init() throws {
+    init(startupFailureInstrumentation: any StartupFailureInstrumentation) throws {
+        self.startupFailureInstrumentation = startupFailureInstrumentation
+        startupFailureInstrumentation.configure(featureFlagger: featureFlagger, feature: FeatureFlag.startupFailureMetrics)
+        startupFailureInstrumentation.recordUserReturnedToApp()
         let launchBackgroundTask = LaunchBackgroundTask(featureFlagger: featureFlagger)
         defer { launchBackgroundTask.end() }
 
@@ -125,6 +128,12 @@ struct Launching: LaunchingHandling {
         // Pre-mark existing installs (before statistics load) so first_prompt_new_install can only fire on brand-new installs.
         DuckAIFirstPromptNewInstallCohort.assignIfNeeded(statisticsStore: StatisticsUserDefaults())
 
+        // Mark brand-new installs (before statistics load) so the redesigned New Tab Page rollout can target them separately.
+        NewTabPageRedesignNewUserCohort.assignIfNeeded(
+            storage: appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring(),
+            statisticsStore: StatisticsUserDefaults()
+        )
+
         // MARK: - Service Initialization (continued)
         // Create and initialize remaining core services
         // These services are instantiated early in the app lifecycle for two main reasons:
@@ -149,6 +158,7 @@ struct Launching: LaunchingHandling {
                                       keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                       faviconStoring: favicons,
                                       duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+        syncService.registerAuditLogBackgroundTask(featureFlagger: featureFlagger)
         launchBreadcrumb.mark(.sync)
 
         let webExtensionManagerHolder = WebExtensionManagerHolder()
@@ -174,11 +184,21 @@ struct Launching: LaunchingHandling {
             }
         )
 
+        // The flag also gates Apple Intelligence, so remote config could turn it on for everyone. The
+        // downloadable model stays internal either way. Decided at launch: a change in internal status
+        // applies after a relaunch.
+        let downloadableModel = featureFlagger.internalUserDecider.isInternalUser
+            ? DownloadableLlamaModel(privacyConfigurationManager: contentBlocking.privacyConfigurationManager)
+            : nil
         let localModelService = AIChatLocalModelService(featureFlagger: featureFlagger,
-                                                        storage: AIChatSettings(featureFlagger: featureFlagger))
+                                                        storage: AIChatSettings(featureFlagger: featureFlagger),
+                                                        downloadableModel: downloadableModel?.model)
         let aiChatLocalModel = AIChatLocalModelDependencies(service: localModelService,
-                                                            accessPrompt: LocalModelAccessPrompt())
+                                                            accessPrompt: LocalModelAccessPrompt(),
+                                                            downloadableModelLifecycle: downloadableModel?.lifecycle)
 
+        let segmentSkipPrefixListService = SegmentSkipPrefixListService(featureFlagger: featureFlagger,
+                                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
         let contentBlockingService = ContentBlockingService(appSettings: appSettings,
                                                             contentBlocking: contentBlocking,
                                                             sync: syncService.sync,
@@ -187,12 +207,14 @@ struct Launching: LaunchingHandling {
                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
                                                             syncErrorHandler: syncService.syncErrorHandler,
                                                             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
+                                                            segmentSkipPrefixList: segmentSkipPrefixListService.manager,
                                                             webExtensionAvailability: webExtensionAvailability,
                                                             duckAiNativeStorageHandler: duckAiNativeStorageHandler,
                                                             fireModeStorageController: fireModeStorageController,
                                                             adBlockingAvailability: adBlockingAvailability,
                                                             aiChatBonusOffer: aiChatBonusOffer,
-                                                            aiChatLocalModel: aiChatLocalModel)
+                                                            aiChatLocalModel: aiChatLocalModel,
+                                                            isBlankFrameOptimizationEnabled: BlankFrameOptimizationsExperiment.isEnabled(resolvedBy: featureFlagger))
         launchBreadcrumb.mark(.contentBlocking)
 
         // Constructed before MainCoordinator: its `eventHub` is threaded down to every tab.
@@ -234,21 +256,23 @@ struct Launching: LaunchingHandling {
 
         reportingService.syncService = syncService
         autofillService.syncService = syncService
+        let searchCountStore = SearchCountStore()
+        let searchCountMonitor = SearchCountMonitor(store: searchCountStore, featureFlagger: featureFlagger)
 
         let daxDialogs = DaxDialogs(
             entityProviding: contentBlocking.contentBlockingManager,
-            timeLimit: ContextualOnboardingTimeLimit(featureFlagger: featureFlagger,
-                                                     privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
+            timeLimit: ContextualOnboardingTimeLimit(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
             timeLimitReporter: reportingService.onboardingPixelReporter
         )
 
         let winBackOfferService = WinBackOfferFactory.makeService(keyValueFilesStore: appKeyValueFileStoreService.keyValueFilesStore,
                                                                   featureFlagger: featureFlagger,
                                                                   daxDialogs: daxDialogs)
+        let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
         let freemiumPIREligibilityChecker = DefaultFreemiumPIREligibilityChecker(
             featureFlagger: featureFlagger,
             runPrerequisitesDelegate: dbpService.dbpIOSPublicInterface,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
+            subscriptionManager: subscriptionManager,
             freemiumPIRDebugSettings: freemiumPIRDebugSettings
         )
 
@@ -266,6 +290,21 @@ struct Launching: LaunchingHandling {
         self.idleReturnEvaluator = IdleReturnEvaluator(eligibilityManager: idleReturnEligibilityManager,
                                                        lastBackgroundDateStorage: lastBackgroundDateStorage)
 
+        let featureUsageProvider = FeatureUsageProvider(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
+                                                        subscriptionAuthenticationState: subscriptionManager,
+                                                        syncService: syncService.sync,
+                                                        freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
+                                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let atRiskSegmentMonitorStorage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring()
+        let atRiskSegmentInputs = AtRiskSegmentAppInputs(storage: atRiskSegmentMonitorStorage)
+        let atRiskSegmentEvaluator = AtRiskSegmentEvaluator(featureFlagger: featureFlagger,
+                                                            privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                            searchCounts: searchCountStore,
+                                                            featureUsage: featureUsageProvider,
+                                                            inputs: atRiskSegmentInputs.withDebugOverrides())
+        let atRiskSegmentMonitor = AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                                        storage: atRiskSegmentMonitorStorage,
+                                                        matchingSegments: atRiskSegmentEvaluator.matchingSegments)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -273,7 +312,6 @@ struct Launching: LaunchingHandling {
                                                             configurationStore: AppDependencyProvider.shared.configurationStore,
                                                             privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
                                                             configurationURLProvider: AppDependencyProvider.shared.configurationURLProvider,
-                                                            syncService: syncService.sync,
                                                             winBackOfferService: winBackOfferService,
                                                             freemiumPIREligibilityChecker: freemiumPIREligibilityChecker,
                                                             freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
@@ -282,14 +320,20 @@ struct Launching: LaunchingHandling {
                                                             remoteMessagingImageLoader: remoteMessagingImageLoader,
                                                             idleReturnEligibilityManager: idleReturnEligibilityManager,
                                                             aiChatBonusStateProvider: aiChatBonusService,
+                                                            featureUsageProvider: featureUsageProvider,
                                                             dbpRunPrerequisitesDelegate: dbpService.dbpIOSPublicInterface)
-        let subscriptionService = SubscriptionService(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager, featureFlagger: featureFlagger)
+        let subscriptionService = SubscriptionService(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                      keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
+                                                      featureFlagger: featureFlagger,
+                                                      onboardingVPNExperimentMetrics: .live,
+                                                      notificationCenter: .default)
         let maliciousSiteProtectionService = MaliciousSiteProtectionService(featureFlagger: featureFlagger,
                                                                             privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager)
         let systemSettingsPiPTutorialService = SystemSettingsPiPTutorialService()
         let wideEventService = WideEventService(
             wideEvent: AppDependencyProvider.shared.wideEvent,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager
+            subscriptionManager: subscriptionManager,
+            isSyncSetupWideEventEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
         )
 
         // Service to display the Default Browser prompt.
@@ -313,7 +357,7 @@ struct Launching: LaunchingHandling {
         // Subscription promo for reinstallers / skipped-onboarding users
         let subscriptionPromoCoordinator = SubscriptionPromoCoordinator(
             featureFlagger: featureFlagger,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager
+            subscriptionManager: subscriptionManager
         )
         let subscriptionPromoPresenter = SubscriptionPromoPresenter(coordinator: subscriptionPromoCoordinator)
 
@@ -321,7 +365,7 @@ struct Launching: LaunchingHandling {
         let subscriptionPromoExistingUserCoordinator = SubscriptionPromoExistingUserCoordinator(
             daxDialogs: daxDialogs,
             featureFlagger: featureFlagger,
-            subscriptionManager: AppDependencyProvider.shared.subscriptionManager
+            subscriptionManager: subscriptionManager
         )
         let subscriptionPromoExistingUserPresenter = SubscriptionPromoPresenter(coordinator: subscriptionPromoExistingUserCoordinator)
 
@@ -391,8 +435,6 @@ struct Launching: LaunchingHandling {
                                               favicons: favicons,
                                               maliciousSiteProtectionService: maliciousSiteProtectionService,
                                               customConfigurationURLProvider: AppDependencyProvider.shared.configurationURLProvider,
-                                              didFinishLaunchingStartTime: isAppLaunchedInBackground ? nil : didFinishLaunchingStartTime,
-                                              isAppLaunchedInBackground: isAppLaunchedInBackground,
                                               keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
                                               systemSettingsPiPTutorialManager: systemSettingsPiPTutorialService.manager,
                                               daxDialogsManager: daxDialogs,
@@ -409,11 +451,18 @@ struct Launching: LaunchingHandling {
                                               whatsNewRepository: whatsNewRepository,
                                               sharedSecureVault: configuration.persistentStoresConfiguration.sharedSecureVault,
                                               wideEvent: AppDependencyProvider.shared.wideEvent,
+                                              subscriptionExpirationReminderScheduler: AppDependencyProvider.shared.subscriptionExpirationReminderScheduler,
                                               onboardingManager: onboardingManager,
                                               eventHub: eventHubService.eventHub,
                                               usageContextProvider: usageContextProvider,
                                               promptExposureReporter: promptExposureReporter,
-                                              translationModels: translationModels
+                                              translationModels: translationModels,
+                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(evaluator: atRiskSegmentEvaluator,
+                                                                                                   inputs: atRiskSegmentInputs,
+                                                                                                   searchCounts: searchCountStore,
+                                                                                                   featureUsage: featureUsageProvider,
+                                                                                                   monitorStorage: atRiskSegmentMonitorStorage,
+                                                                                                   featureFlagger: featureFlagger)
         )
         launchBreadcrumb.mark(.mainCoordinator)
 
@@ -431,13 +480,17 @@ struct Launching: LaunchingHandling {
         )
         let notificationServiceManager = NotificationServiceManager(
             mainCoordinator: mainCoordinator,
-            inactivityStateStore: inactivityStateStore
+            inactivityStateStore: inactivityStateStore,
+            handleAppAction: { action in
+                (UIApplication.shared.delegate as? AppDelegate)?.appStateMachine.handle(action)
+            }
         )
 
         let vpnService = VPNService(mainCoordinator: mainCoordinator,
                                     notificationServiceManager: notificationServiceManager,
                                     onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(
-                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore))
+                                        keyValueStore: appKeyValueFileStoreService.keyValueFilesStore),
+                                    onboardingVPNExperimentMetrics: .live)
         let aiChatService = AIChatService(
             aiChatSettings: aiChatSettings,
             aiChatBonusService: aiChatBonusService,
@@ -466,7 +519,7 @@ struct Launching: LaunchingHandling {
         let mainViewController = mainCoordinator.controller
         let mainMenuBookmarks = mainViewController.mainMenuBookmarks
         let bookmarksMenuTree = BookmarksMenuTree(children: { mainMenuBookmarks.children(ofFolderWithID: $0) })
-        let mainMenuService = MainMenuService(featureFlagger: featureFlagger, contextProvider: { [weak mainViewController] in
+        let mainMenuService = MainMenuService(contextProvider: { [weak mainViewController] in
             .init(voiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled, fireModeEnabled: fireModeCapability.isFireModeEnabled,
                   aiChatEnabled: aiChatSettings.isAIChatEnabled, favorites: mainMenuBookmarks.favorites,
                   isOnboarding: mainViewController?.needsToShowOnboardingIntro() ?? false)
@@ -497,6 +550,7 @@ struct Launching: LaunchingHandling {
                                launchTimeMetricsService: launchTimeMetricsService,
                                hangMetricsService: hangMetricsService,
                                maliciousSiteProtectionService: maliciousSiteProtectionService,
+                               segmentSkipPrefixListService: segmentSkipPrefixListService,
                                statisticsService: statisticsService,
                                keyValueFileStoreService: appKeyValueFileStoreService,
                                defaultBrowserPromptService: defaultBrowserPromptService,
@@ -506,7 +560,9 @@ struct Launching: LaunchingHandling {
                                wideEventService: wideEventService,
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
-                               eventHubService: eventHubService
+                               eventHubService: eventHubService,
+                               searchCountMonitor: searchCountMonitor,
+                               atRiskSegmentMonitor: atRiskSegmentMonitor
         )
 
         // Clean up wide event data at launch
@@ -617,7 +673,7 @@ struct Launching: LaunchingHandling {
     /// Nil when web page translation is off, or when its store or models folder can't be opened:
     /// translation is then unavailable rather than failing launch.
     private static func makeTranslationModels(featureFlagger: FeatureFlagger) -> TranslationModels? {
-        guard featureFlagger.isFeatureOn(.webPageTranslation) else {
+        guard featureFlagger.isFeatureOn(.pageTranslation) else {
             return nil
         }
 
@@ -626,12 +682,22 @@ struct Launching: LaunchingHandling {
         }
 
         // Translation gets its own store, so its cached manifest never shares a file with app settings.
-        guard let keyValueStore = try? KeyValueFileStore(location: applicationSupport, name: "WebPageTranslationStore") else {
+        let instrumentation = WebPageTranslationInstrumentation()
+        let keyValueStore: KeyValueFileStore
+        do {
+            keyValueStore = try KeyValueFileStore(location: applicationSupport, name: "WebPageTranslationStore")
+        } catch {
+            instrumentation.report(.setupFailed(.modelStore, error: error))
             return nil
         }
 
         let modelsDirectory = applicationSupport.appendingPathComponent("WebPageTranslation")
-        return try? TranslationModels(directory: modelsDirectory, keyValueStore: keyValueStore)
+        do {
+            return try TranslationModels(directory: modelsDirectory, keyValueStore: keyValueStore, report: { instrumentation.report($0) })
+        } catch {
+            instrumentation.report(.setupFailed(.modelStore, error: error))
+            return nil
+        }
     }
 
     private func logAppLaunchTime() {
@@ -644,6 +710,7 @@ struct Launching: LaunchingHandling {
 
     private var appDependencies: AppDependencies {
         .init(
+            startupFailureInstrumentation: startupFailureInstrumentation,
             mainCoordinator: mainCoordinator,
             services: services,
             launchTaskManager: launchTaskManager,
@@ -675,14 +742,12 @@ extension Launching {
 
     struct StateContext {
 
-        let didFinishLaunchingStartTime: CFAbsoluteTime
         let appDependencies: AppDependencies
 
     }
 
     func makeStateContext() -> StateContext {
-        .init(didFinishLaunchingStartTime: didFinishLaunchingStartTime,
-              appDependencies: appDependencies)
+        .init(appDependencies: appDependencies)
     }
 
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling {

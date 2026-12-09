@@ -41,6 +41,9 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     /// Native spends a display if any remain and answers whether to show it.
     case attachmentPrivacyShouldDisplay
 
+    /// FE→native: capture a screenshot for the prompt. Replies once the user finishes, so it has no timeout.
+    case captureScreenshot
+
     case getAIChatPageContext
     case submitAIChatPageContext
     /// Pushed (native→FE) to append one user text selection to the duck.ai selection-context list.
@@ -61,6 +64,8 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     /// Requested by the duckduckgo.com homepage for the chats it lists under its chat box.
     case getAIChats
 
+    case askAboutPage
+
     case voiceSessionStarted
     case voiceSessionEnded
 
@@ -69,6 +74,13 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     /// chrome can sync to it. `voiceModeOpened` includes `{ backgroundColor: "#RRGGBB" }`.
     case voiceModeOpened
     case voiceModeClosed
+
+    /// Posted by the FE with `{ isAvailable, reason?, message? }` once native says `supportsVoiceInChat`:
+    /// on chat load or switch, on any change, and when the page becomes visible again.
+    case voiceInChatAvailability
+
+    /// Pushed (native→FE) with `{ inCurrentChat: true }` to continue the open chat by voice.
+    case startVoiceSession
 
     /// Posted by the FE when the user creates a new chat — e.g. taps "Start new chat" in the
     /// duck.ai sidebar, or any other FE entry point. Native uses this as the single source of
@@ -130,6 +142,10 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
 
     /// Posted by the Customize Responses card placement when the user dismisses it.
     case customizeResponsesModalClosed
+
+    /// Posted (FE→native) with `{ visible: Bool }` once the page's promo pool settles and again on every change:
+    /// whether a promo card or the bonus offer modal is on screen. Never sent twice with the same value.
+    case aiChatPromoVisibility
 
     // MARK: - Open chat
 

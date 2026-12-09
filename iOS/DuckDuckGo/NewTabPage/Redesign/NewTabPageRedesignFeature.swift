@@ -18,26 +18,28 @@
 //
 
 import Common
+import BrowserServicesKit
 import FeatureFlags_iOS
+import Persistence
 import PrivacyConfig
 
 protocol NewTabPageRedesignFeatureProviding {
 
     /// Whether the redesigned New Tab Page can be shown on this device.
     var isAvailable: Bool { get }
-
-    /// Whether the redesigned page pins its input to the top while scrolling.
-    var isStickyInputEnabled: Bool { get }
 }
 
 struct NewTabPageRedesignFeature: NewTabPageRedesignFeatureProviding {
 
     private let featureFlagger: FeatureFlagger
     private let devicePlatform: DevicePlatformProviding.Type
+    private let storage: any ThrowingKeyedStoring<NewTabPageRedesignStorageKeys>
 
     init(featureFlagger: FeatureFlagger,
+         keyValueStore: ThrowingKeyValueStoring,
          devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) {
         self.featureFlagger = featureFlagger
+        self.storage = keyValueStore.throwingKeyedStoring()
         self.devicePlatform = devicePlatform
     }
 
@@ -46,10 +48,38 @@ struct NewTabPageRedesignFeature: NewTabPageRedesignFeatureProviding {
         // never show the redesign would enrol it in the experiment cohort and dilute the results.
         guard devicePlatform.isIphone else { return false }
 
-        return featureFlagger.isFeatureOn(.newTabPageRedesign)
+        return featureFlagger.isFeatureOn(followsNewUserFlag ? .newTabPageRedesignNewUsers : .newTabPageRedesign)
     }
 
-    var isStickyInputEnabled: Bool {
-        isAvailable && featureFlagger.isFeatureOn(.newTabPageStickyInput)
+    /// UI tests, launch profiles and the Debug menu all pick the New Tab Page with a `newTabPageRedesign`
+    /// override, so it applies to new installs too.
+    private var followsNewUserFlag: Bool {
+        guard featureFlagger.localOverrides?.override(for: FeatureFlag.newTabPageRedesign) == nil else { return false }
+        return NewTabPageRedesignNewUserCohort.isNewUser(in: storage)
+    }
+}
+
+enum NewTabPageRedesignStorageKeysNamespace: String, StorageKeyDescribing {
+    case isNewUser = "ntp-redesign-is-new-user"
+}
+
+struct NewTabPageRedesignStorageKeys: StoringKeys {
+    let isNewUser = StorageKey<Bool>(NewTabPageRedesignStorageKeysNamespace.isNewUser)
+}
+
+/// Install-lifetime cohort telling brand-new installs apart from installs that predate it.
+enum NewTabPageRedesignNewUserCohort {
+
+    /// Must run before StatisticsLoader stores install statistics, otherwise a genuinely new install
+    /// would read as existing. Written once and never cleared, so a new install stays new.
+    static func assignIfNeeded(storage: any ThrowingKeyedStoring<NewTabPageRedesignStorageKeys>,
+                               statisticsStore: StatisticsStore) {
+        guard (try? storage.isNewUser) == nil else { return }
+        try? storage.set(!statisticsStore.hasInstallStatistics, for: \NewTabPageRedesignStorageKeys.isNewUser)
+    }
+
+    /// An unassigned cohort reads as an existing user.
+    static func isNewUser(in storage: any ThrowingKeyedStoring<NewTabPageRedesignStorageKeys>) -> Bool {
+        (try? storage.isNewUser) ?? false
     }
 }

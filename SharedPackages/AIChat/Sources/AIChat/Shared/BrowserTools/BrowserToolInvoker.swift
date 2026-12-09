@@ -65,11 +65,19 @@ public final class BrowserToolInvoker {
             return .failure(callId: request.callId, error: .unavailable)
         }
         // Malformed inputs are rejected before asking. Each tool still validates its values after permission.
-        guard Self.isAcceptedInput(request.input, for: tool) else {
+        guard Self.isAcceptedInput(request.input, for: tool), tool.acceptsArguments(request.input) else {
+            return .failure(callId: request.callId, error: .invalidArguments)
+        }
+        let bookmarkInvocation: BookmarkTabBrowserTool.PreparedInvocation?
+        switch prepareBookmarkInvocation(for: tool, arguments: request.input, context: context, trace: &trace) {
+        case .success(let prepared): bookmarkInvocation = prepared
+        case .failure(let error): return .failure(callId: request.callId, error: Self.clientToolError(error))
+        }
+        let target = bookmarkInvocation?.target ?? tool.permissionTarget(arguments: request.input, context: context)
+        guard !tool.requiresPermissionTarget || target != nil else {
             return .failure(callId: request.callId, error: .invalidArguments)
         }
         let targetsOtherTab = request.input["tabId"]?.stringValue.map { $0 != context.ownerTabID } ?? false
-        let target = tool.permissionTarget(arguments: request.input, context: context)
         let authorization = await clientToolPermissions.authorize(callID: request.callId, tool: tool, targetsOtherTab: targetsOtherTab,
                                                                   target: target,
                                                                   chatID: catalog.offersRequestAccess ? request.chatId : nil, accessToolNames: nil,
@@ -92,9 +100,14 @@ public final class BrowserToolInvoker {
               let executionResult = await performExecution({
                   guard let currentTool else { return .failure(.unavailable) }
                   guard !Task.isCancelled else { return .failure(.cancelled) }
-                  // The user approved what the prompt showed, e.g. a page that has since navigated away.
-                  guard currentTool.permissionTarget(arguments: request.input, context: context) == target else { return .failure(.notFound) }
-                  let result = await currentTool.execute(arguments: request.input, context: context)
+                  let result: BrowserToolResult
+                  if let bookmarkInvocation {
+                      result = await bookmarkInvocation.execute()
+                  } else {
+                      // The user approved what the prompt showed, e.g. a page that has since navigated away.
+                      guard currentTool.permissionTarget(arguments: request.input, context: context) == target else { return .failure(.notFound) }
+                      result = await currentTool.execute(arguments: request.input, context: context)
+                  }
                   return Task.isCancelled ? .failure(.cancelled) : result
               }) else {
             return .failure(callId: request.callId, error: .cancelled)
@@ -111,6 +124,23 @@ public final class BrowserToolInvoker {
             return .success(callId: request.callId, value: value)
         case .failure(let error):
             return .failure(callId: request.callId, error: Self.clientToolError(error))
+        }
+    }
+
+    private func prepareBookmarkInvocation(for tool: any BrowserTool,
+                                           arguments: JSONValue,
+                                           context: BrowserToolCallContext,
+                                           trace: inout BrowserToolCallTrace) -> Result<BookmarkTabBrowserTool.PreparedInvocation?, BrowserToolFailure> {
+        guard let bookmarkTool = tool as? BookmarkTabBrowserTool else { return .success(nil) }
+        switch bookmarkTool.prepareInvocation(arguments: arguments, context: context) {
+        case .success(let prepared):
+            return .success(prepared)
+        case .failure(let error):
+            if error == .notFound || error == .unavailable, clientToolPermissions.state(for: tool, chatID: nil) == .deny {
+                trace.permissionPath = .never
+                return .failure(.denied)
+            }
+            return .failure(error)
         }
     }
 
@@ -165,7 +195,7 @@ public final class BrowserToolInvoker {
             let decision: BrowserToolAccessRequestOutcome.Decision = switch answer {
             case .timeout: .timeout
             case .dismiss: .dismiss
-            case .never: .dontAllow
+            case .never, .dontAllow: .dontAllow
             case .withdrawn, .allowOnce, .allowForChat, .always, nil: .withdrawn
             }
             report(decision)

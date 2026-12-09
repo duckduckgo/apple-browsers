@@ -107,6 +107,7 @@ private final class MockNotificationsPresenter: VPNNotificationsPresenting {
     func showSupersededNotification() {}
     func showTestNotification() { showTestNotificationCalled = true }
     func showEntitlementNotification() {}
+    func showSignedOutNotification() {}
     func showDebugEventNotification(message: String) {}
 }
 
@@ -350,6 +351,35 @@ final class PacketTunnelMessageHandlerTests: XCTestCase {
     }
 
     // MARK: - Tunnel Lifecycle Dependent Handlers
+
+    func testSimulatedExpirationDelegatesShutdownAndCompletesAfterItFinishes() async {
+        let started = expectation(description: "shutdown started")
+        let completion = expectation(description: "completion called")
+        var finishShutdown: CheckedContinuation<Void, Never>?
+        var didComplete = false
+        tunnelLifecycle.onShutdownRunningTunnel = {
+            await withCheckedContinuation { continuation in
+                finishShutdown = continuation
+                started.fulfill()
+            }
+        }
+        let request = ExtensionRequest.command(.simulateSubscriptionExpirationInTunnel)
+
+        handler.handleAppMessage(ExtensionMessage.request(request).rawValue) { data in
+            XCTAssertNil(data)
+            didComplete = true
+            completion.fulfill()
+        }
+
+        await fulfillment(of: [started], timeout: 1)
+        XCTAssertFalse(didComplete)
+        XCTAssertTrue(tunnelLifecycle.shutdownRunningTunnelCalled)
+        XCTAssertEqual(tunnelLifecycle.shutdownRunningTunnelNotification, .subscriptionExpired)
+        XCTAssertEqual((tunnelLifecycle.shutdownRunningTunnelError as? PacketTunnelProvider.TunnelError)?.code, .simulateSubscriptionExpiration)
+        finishShutdown?.resume()
+        await fulfillment(of: [completion], timeout: 1)
+        XCTAssertFalse(tunnelLifecycle.cancelTunnelCalled)
+    }
 
     func testResetAllStateCallsResetRegistrationKeyAndCancelTunnel() {
         let expectation = expectation(description: "completion called")

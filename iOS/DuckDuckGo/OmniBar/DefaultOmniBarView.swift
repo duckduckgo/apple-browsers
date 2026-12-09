@@ -67,6 +67,20 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     var expectedHeight: CGFloat {
         isBottomFloatingField ? Metrics.floatingEmbeddedHeight : Metrics.height
     }
+
+    func embeddedFieldFrame(in omnibarFrame: CGRect) -> CGRect? {
+        guard isBottomFloatingField else { return nil }
+        var frame = omnibarFrame
+        frame.size.height = expectedHeight
+        return frame.insetBy(dx: Metrics.textAreaHorizontalPadding, dy: Metrics.floatingEmbeddedTextAreaPadding)
+    }
+
+    var placeholderLeadingOffsetInField: CGFloat {
+        layoutIfNeeded()
+        let origin = textField.placeholderRect(forBounds: textField.bounds).origin
+        return textField.convert(origin, to: searchContainer).x
+    }
+
     static let expectedHeight: CGFloat = Metrics.height
     static let bottomPositionFieldBottomPadding: CGFloat = Metrics.textAreaBottomPaddingAdjustedSpacing
 
@@ -900,6 +914,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    var embeddedFieldBackgroundColor: UIColor {
+        fireMode ? opaqueFieldBackgroundColor : UIColor(singleUseColor: .floatingEmbeddedAddressBarBackground)
+    }
+
     func makeGlass() {
         guard !isShowingOmniBarLongPressPreview else {
             glassEffect.effect = nil
@@ -942,7 +960,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             glassEffectConfiguration = configuration
 
             if configuration.kind == .embedded {
-                setFieldBackgroundColor(UIColor(singleUseColor: .floatingEmbeddedAddressBarBackground))
+                setFieldBackgroundColor(embeddedFieldBackgroundColor)
                 searchAreaContainerView.addSubview(floatingGlassContentHostView)
                 NSLayoutConstraint.activate(floatingHostToContainerConstraints)
             } else {

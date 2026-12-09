@@ -38,8 +38,10 @@ public class DDGSync: DDGSyncing {
 
     public enum Constants {
         public static let syncEnabledKey = "com.duckduckgo.sync.enabled"
+        static let auditLogReviewStateKey = "com.duckduckgo.sync.audit-log.review-state"
         public static let keychainAttrMigratedKey = "com.duckduckgo.sync.keychain.attr.migrated"
         static let aiChatHistoryEnabledKey = "com.duckduckgo.aichat.sync.chatHistoryEnabled"
+        static let auditLogPageSize = 100
     }
 
     private enum UnauthenticatedHandling {
@@ -91,6 +93,7 @@ public class DDGSync: DDGSyncing {
     public convenience init(dataProvidersSource: DataProvidersSource,
                             errorEvents: EventMapping<SyncError>,
                             unifiedDeviceListEvents: EventMapping<UnifiedDeviceListEvent>? = nil,
+                            auditLogEvents: EventMapping<SyncAuditLogReadEvent>? = nil,
                             privacyConfigurationManager: PrivacyConfigurationManaging,
                             keyValueStore: ThrowingKeyValueStoring,
                             environment: ServerEnvironment = .production,
@@ -102,6 +105,7 @@ public class DDGSync: DDGSyncing {
             keyValueStore: keyValueStore,
             errorEvents: errorEvents,
             unifiedDeviceListEvents: unifiedDeviceListEvents,
+            auditLogEvents: auditLogEvents,
             syncFeatureFlags: syncFeatureFlags,
             shouldPreserveAccountWhenSyncDisabled: shouldPreserveAccountWhenSyncDisabled
         )
@@ -156,8 +160,16 @@ public class DDGSync: DDGSyncing {
         }
     }
 
-    public func createConnectionController(deviceName: String, deviceType: String, delegate: SyncConnectionControllerDelegate) -> SyncConnectionControlling {
-        SyncConnectionController(deviceName: deviceName, deviceType: deviceType, delegate: delegate, syncService: self, dependencies: dependencies)
+    public func createConnectionController(deviceName: String,
+                                           deviceType: String,
+                                           delegate: SyncConnectionControllerDelegate,
+                                           attemptTracker: SyncSetupAttemptTracker?) -> SyncConnectionControlling {
+        SyncConnectionController(deviceName: deviceName,
+                                 deviceType: deviceType,
+                                 delegate: delegate,
+                                 attemptTracker: attemptTracker,
+                                 syncService: self,
+                                 dependencies: dependencies)
     }
 
     public func transmitGeneratedExchangeInfo(_ exchangeCode: SyncCode.ExchangeKey, deviceName: String) async throws -> ExchangeInfo {
@@ -276,24 +288,9 @@ public class DDGSync: DDGSyncing {
         }
 
         do {
-            if isUnifiedWriteEnabled {
-                return try await deviceInfoMigrationCoordinator.renameCurrentDevice(to: name,
-                                                                                     for: account,
-                                                                                     mode: .unified)
-            }
-
-            if dependencies.syncFeatureFlags.canUsePatchEndpointForLegacyDeviceRename() {
-                return try await deviceInfoMigrationCoordinator.renameCurrentDevice(to: name,
-                                                                                     for: account,
-                                                                                     mode: .legacyOnly)
-            }
-
-            let result = try await dependencies.account.refreshToken(account, deviceName: name)
-            try dependencies.secureStore.persistAccount(result.account)
-            persistRecoveredThirdPartyScopedPasswordIfAvailable(from: result.accessCredentials, account: result.account)
-            updateProtectedKeysCache(with: result.keys)
-            scheduleDeviceInfoMigration(for: result.account)
-            return result.devices
+            return try await deviceInfoMigrationCoordinator.renameCurrentDevice(to: name,
+                                                                                 for: account,
+                                                                                 mode: isUnifiedWriteEnabled ? .unified : .legacyOnly)
         } catch {
             throw handleUnauthenticatedAndMap(error)
         }
@@ -356,6 +353,146 @@ public class DDGSync: DDGSyncing {
         } catch {
             throw handleUnauthenticatedAndMap(error)
         }
+    }
+
+    public func auditLogDumpForDebug() async throws -> String {
+        guard let account = try dependencies.secureStore.account() else {
+            throw SyncError.accountNotFound
+        }
+
+        do {
+            let page = try await dependencies.account.fetchAuditLog(for: account, cursor: nil, limit: nil)
+            var description = ""
+            dump(page, to: &description)
+            return description
+        } catch {
+            throw handleUnauthenticatedAndMap(error)
+        }
+    }
+
+    public func auditLogAccountIdentifier() throws -> String? {
+        try dependencies.secureStore.account()?.userId
+    }
+
+    @MainActor
+    public func makeAuditLogReader() throws -> any SyncAuditLogReading {
+        guard let account = try dependencies.secureStore.account() else { throw SyncError.accountNotFound }
+        return SyncAuditLogReader(account: account) { [self] readerAccount, cursor in
+            guard try isCurrent(readerAccount) else {
+                throw CancellationError()
+            }
+            do {
+                let page = try await dependencies.account.fetchAuditLog(for: readerAccount,
+                                                                        cursor: cursor.map(AuditLogCursor.before),
+                                                                        limit: Constants.auditLogPageSize)
+                guard try isCurrent(readerAccount) else {
+                    throw CancellationError()
+                }
+                return page
+            } catch {
+                guard try isCurrent(readerAccount) else {
+                    throw CancellationError()
+                }
+                throw handleUnauthenticatedAndMap(error)
+            }
+        }
+    }
+
+    private func isCurrent(_ account: SyncAccount) throws -> Bool {
+        guard let currentAccount = try dependencies.secureStore.account() else { return false }
+        return currentAccount.userId == account.userId && currentAccount.deviceId == account.deviceId
+    }
+
+    /// The platform schedules notifications for a completed poll before its checkpoint is committed.
+    public var loginNotificationHandler: ((SyncLoginNotification) async -> Void)?
+
+    private let pendingActivityDidChange = PassthroughSubject<Void, Never>()
+
+    public var pendingLoginEventsPublisher: AnyPublisher<[SyncLoginEvent], Never> {
+        let updates = auditLogPoller?.stateDidChange.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()
+        return updates.merge(with: authStatePublisher.map { _ in () }, pendingActivityDidChange)
+            .prepend(())
+            .receive(on: DispatchQueue.main)
+            .map { [weak self] _ in
+                do { return try self?.pendingLoginEvents() ?? [] } catch {
+                    Logger.sync.error("Failed to load pending Sync activity: \(String(reflecting: error), privacy: .private)")
+                    return []
+                }
+            }
+            .eraseToAnyPublisher()
+    }
+
+    public func pendingLoginEvents() throws -> [SyncLoginEvent] {
+        guard dependencies.syncFeatureFlags.isLoginAuditLogEnabled(), let account else { return [] }
+        let events = try auditLogPoller?.pendingEvents(for: account.userId) ?? []
+        guard !events.isEmpty, let reviewedThrough = try auditLogReviewState(for: account.userId)?.reviewedThrough else {
+            return events
+        }
+        return events.filter { $0.occurredAt > reviewedThrough }
+    }
+
+    public func dismissPendingLoginEvents(withIDs ids: Set<String>) throws {
+        guard let account else { return }
+        try auditLogPoller?.dismissEvents(withIDs: ids, for: account.userId)
+    }
+
+    public func auditLogReviewState(for accountID: String) throws -> SyncAuditLogReviewState? {
+        guard let data = try dependencies.keyValueStore.object(forKey: auditLogReviewStateKey(for: accountID)) as? Data else {
+            return nil
+        }
+        do {
+            return try JSONDecoder().decode(SyncAuditLogReviewState.self, from: data)
+        } catch is DecodingError {
+            // Leave the record in place until a successful activity fetch can seed a new baseline.
+            Logger.sync.error("Saved Device Activity review state could not be decoded")
+            return nil
+        }
+    }
+
+    public func setAuditLogReviewState(_ reviewState: SyncAuditLogReviewState, for accountID: String) throws {
+        let didSave = try auditLogReviewStateLock.withLock {
+            if let current = try auditLogReviewState(for: accountID), !canAdvanceReviewState(from: current, to: reviewState) {
+                return false
+            }
+            try persistAuditLogReviewState(reviewState, for: accountID)
+            return true
+        }
+        if didSave, let date = reviewState.reviewedThrough {
+            do {
+                try auditLogPoller?.removeReviewedEvents(through: date, for: accountID)
+            } catch {
+                // The review date was saved, so refresh pending activity even if pruning failed.
+                pendingActivityDidChange.send()
+                throw error
+            }
+        }
+    }
+
+    public func resetAuditLogReviewStateForDebug(to date: Date) throws {
+        guard let account = try dependencies.secureStore.account() else {
+            throw SyncError.accountNotFound
+        }
+        // Debug resets intentionally bypass the forward-only rule used by setAuditLogReviewState.
+        try auditLogReviewStateLock.withLock {
+            try persistAuditLogReviewState(SyncAuditLogReviewState(reviewedThrough: date, isInitialized: true), for: account.userId)
+        }
+    }
+
+    private func persistAuditLogReviewState(_ reviewState: SyncAuditLogReviewState, for accountID: String) throws {
+        let data = try JSONEncoder().encode(reviewState)
+        try dependencies.keyValueStore.set(data, forKey: auditLogReviewStateKey(for: accountID))
+    }
+
+    private func canAdvanceReviewState(from current: SyncAuditLogReviewState, to next: SyncAuditLogReviewState) -> Bool {
+        guard current.isInitialized else { return true }
+        guard next.isInitialized else { return false }
+        guard let currentDate = current.reviewedThrough else { return true }
+        guard let nextDate = next.reviewedThrough else { return false }
+        return nextDate >= currentDate
+    }
+
+    private func auditLogReviewStateKey(for accountID: String) -> String {
+        "\(Constants.auditLogReviewStateKey).\(accountID)"
     }
 
     public func isDeviceInfoMigrationCompleteForDebug() throws -> Bool {
@@ -454,6 +591,8 @@ public class DDGSync: DDGSyncing {
         self.dependencies = dependencies
         self.deviceInfoMigrationCoordinator = dependencies.createDeviceInfoMigrationCoordinator()
 
+        auditLogPoller = makeAuditLogPoller()
+
         featureFlagsCancellable = Publishers.Merge(
             self.dependencies.privacyConfigurationManager.updatesPublisher,
             self.dependencies.privacyConfigurationManager.internalUserDecider.isInternalUserPublisher.map { _ in () })
@@ -462,6 +601,13 @@ public class DDGSync: DDGSyncing {
         }
         .prepend(dependencies.privacyConfigurationManager.privacyConfig)
         .map(SyncFeatureFlags.init)
+        .handleEvents(receiveOutput: { [weak self] flags in
+            guard let self else { return }
+            if !flags.contains(.dataSyncing) || !self.dependencies.syncFeatureFlags.isLoginAuditLogEnabled() {
+                self.auditLogPoller?.cancel()
+            }
+            self.pendingActivityDidChange.send()
+        })
         .removeDuplicates()
         .receive(on: DispatchQueue.main)
         .assign(to: \.featureFlags, onWeaklyHeld: self)
@@ -525,6 +671,7 @@ public class DDGSync: DDGSyncing {
                 try dependencies.secureStore.removeAccount()
                 clearAccountInfoKeyCache(for: storedAccount)
                 deviceInfoMigrationCoordinator.reset()
+                clearAuditLogState(for: storedAccount)
                 didRemoveAccount = true
             } catch {
                 dependencies.errorEvents.fire(.failedToRemoveAccount, error: error)
@@ -594,6 +741,79 @@ public class DDGSync: DDGSyncing {
         try removeAccount(reason: .userStartedFreshSetup)
     }
 
+    private func makeAuditLogPoller() -> AuditLogPoller {
+        AuditLogPoller(
+            accountManager: dependencies.account,
+            keyValueStore: dependencies.keyValueStore,
+            canPoll: { [weak self] account in
+                try self?.canPollAuditLog(for: account) ?? false
+            },
+            initializeReviewState: { [weak self] page, account in
+                try self?.initializeAuditLogReviewState(from: page, for: account)
+            },
+            onError: { error in
+                Logger.sync.error("Failed to poll the audit log: \(String(reflecting: error), privacy: .private)")
+            },
+            notify: { [weak self] notification in
+                await self?.loginNotificationHandler?(notification)
+            },
+            reviewedThrough: { [weak self] accountID in
+                try self?.auditLogReviewState(for: accountID)?.reviewedThrough
+            }
+        )
+    }
+
+    public func pollAuditLog() async throws -> Bool {
+        guard let account = try accountForAuditLogPolling() else { return false }
+        return try await auditLogPoller?.pollIfNeeded(for: account) ?? false
+    }
+
+    public func isAuditLogPollingAvailable(forAccountID accountID: String? = nil) throws -> Bool {
+        guard let account = try accountForAuditLogPolling() else { return false }
+        return accountID == nil || account.userId == accountID
+    }
+
+    private func accountForAuditLogPolling() throws -> SyncAccount? {
+        // Read current flags rather than waiting for their published main-queue update.
+        guard SyncFeatureFlags(privacyConfig: dependencies.privacyConfigurationManager.privacyConfig).contains(.dataSyncing),
+              dependencies.syncFeatureFlags.isLoginAuditLogEnabled(),
+              try dependencies.keyValueStore.object(forKey: Constants.syncEnabledKey) != nil,
+              let account = try dependencies.secureStore.account(),
+              account.state == .active || account.state == .addingNewDevice,
+              let token = account.token, !token.isEmpty else { return nil }
+        return account
+    }
+
+    private func canPollAuditLog(for polledAccount: SyncAccount) throws -> Bool {
+        guard let account = try accountForAuditLogPolling() else { return false }
+        return account.userId == polledAccount.userId && account.deviceId == polledAccount.deviceId
+            && account.token == polledAccount.token && account.primaryKey == polledAccount.primaryKey
+            && account.secretKey == polledAccount.secretKey
+    }
+
+    private func startForegroundAuditLogPolling() {
+        // Scheduler-triggered polls follow normal Sync suspension; explicit audit polls remain independent.
+        guard syncQueue?.isSuspended == false else { return }
+        do {
+            guard let account = try accountForAuditLogPolling(),
+                  let task = auditLogPoller?.startPolling(for: account) else { return }
+            foregroundAuditLogTask = task
+        } catch {
+            Logger.sync.error("Failed to start audit-log polling: \(String(reflecting: error), privacy: .private)")
+        }
+    }
+
+    private func initializeAuditLogReviewState(from page: AuditLogPage, for account: SyncAccount) throws {
+        guard try auditLogReviewState(for: account.userId) == nil else { return }
+        let newestDate = page.entries.compactMap { result -> Date? in
+            guard case .decoded(let event) = result else { return nil }
+            return event.occurredAt
+        }.max()
+        // Let Device Activity find the baseline when there may be readable entries on an older page.
+        guard newestDate != nil || page.before == nil else { return }
+        try setAuditLogReviewState(SyncAuditLogReviewState(reviewedThrough: newestDate, isInitialized: true), for: account.userId)
+    }
+
     private func updateAccount(_ account: SyncAccount) throws {
         guard account.state != .initializing else {
             assertionFailure("Sync has not been initialized properly")
@@ -656,6 +876,7 @@ public class DDGSync: DDGSyncing {
         startSyncCancellable = dependencies.scheduler.startSyncPublisher
             .sink { [weak self] in
                 self?.syncQueue?.startSync()
+                self?.startForegroundAuditLogPolling()
             }
 
         syncQueueRequestErrorCancellable = syncQueue.syncHTTPRequestErrorPublisher
@@ -668,6 +889,7 @@ public class DDGSync: DDGSyncing {
         cancelSyncCancellable = dependencies.scheduler.cancelSyncPublisher
             .sink { [weak self] in
                 self?.syncQueue?.cancelOngoingSyncAndSuspendQueue()
+                self?.foregroundAuditLogTask?.cancel()
             }
 
         resumeSyncCancellable = dependencies.scheduler.resumeSyncPublisher
@@ -825,6 +1047,7 @@ public class DDGSync: DDGSyncing {
     private func removeAccount(reason: SyncError.AccountRemovedReason) throws {
         let account = try? dependencies.secureStore.account()
         deviceInfoUpdateState.cancelAll()
+        auditLogPoller?.cancel()
         dependencies.scheduler.isEnabled = false
         startSyncCancellable?.cancel()
         syncQueueCancellable?.cancel()
@@ -841,8 +1064,25 @@ public class DDGSync: DDGSyncing {
         try dependencies.secureStore.removeAccount()
         clearAccountInfoKeyCache(for: account)
         deviceInfoMigrationCoordinator.reset()
+        defer { clearAuditLogState(for: account) }
         try dependencies.keyValueStore.set(nil, forKey: Constants.syncEnabledKey)
         dependencies.errorEvents.fire(.accountRemoved(reason))
+    }
+
+    private func clearAuditLogState(for account: SyncAccount?) {
+        guard let account else { return }
+        do {
+            try auditLogPoller?.clearState(for: account.userId)
+        } catch {
+            Logger.sync.error("Failed to clear the audit log cursor during account removal: \(String(reflecting: error), privacy: .private)")
+        }
+        do {
+            try auditLogReviewStateLock.withLock {
+                try dependencies.keyValueStore.removeObject(forKey: auditLogReviewStateKey(for: account.userId))
+            }
+        } catch {
+            Logger.sync.error("Failed to clear Device Activity review state during account removal: \(String(reflecting: error), privacy: .private)")
+        }
     }
 
     private func clearAccountInfoKeyCache(for account: SyncAccount?) {
@@ -880,6 +1120,7 @@ public class DDGSync: DDGSyncing {
         }
     }
 
+    private var foregroundAuditLogTask: Task<Void, Error>?
     private var startSyncCancellable: AnyCancellable?
     private var cancelSyncCancellable: AnyCancellable?
     private var resumeSyncCancellable: AnyCancellable?
@@ -891,6 +1132,13 @@ public class DDGSync: DDGSyncing {
     private var syncDidFinishCancellable: AnyCancellable?
     private var syncQueueRequestErrorCancellable: AnyCancellable?
     private let deviceInfoUpdateState = DeviceInfoUpdateState()
+    private var auditLogPoller: AuditLogPoller?
+    // Serialize the screen and poller's review-date comparisons and writes.
+    private let auditLogReviewStateLock = NSLock()
+
+    deinit {
+        auditLogPoller?.cancel()
+    }
 }
 
 final class DeviceInfoUpdateState {

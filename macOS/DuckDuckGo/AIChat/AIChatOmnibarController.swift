@@ -64,6 +64,11 @@ enum AIChatToolMode: Equatable {
     }
 }
 
+struct PromptSuggestionRef: Equatable {
+    let set: AIChatPromptSuggestionsProvider.ChipSet
+    let id: String
+}
+
 /// Controller that manages the state and actions for the AI Chat omnibar.
 /// This controller is shared between AIChatOmnibarContainerViewController and AIChatOmnibarTextContainerViewController
 /// to coordinate text input and submission.
@@ -100,7 +105,8 @@ final class AIChatOmnibarController {
     /// Not private: the container view controller reports its own prompt events through the same
     /// handler, so neither of them hardcodes a surface's pixel names.
     let pixelHandler: DuckAIPromptPixelFiring
-    private let featureFlagger: FeatureFlagger
+    /// Not private: the container re-resolves the prompt limit, which the paste-text flag lifts, when flags change.
+    let featureFlagger: FeatureFlagger
     private let searchPreferencesPersistor: SearchPreferencesPersistor
     private let suggestionsReader: AIChatSuggestionsReading?
     /// Burner (Fire Window) omnibars run an isolated Duck.ai session, so persisted chat-history
@@ -161,6 +167,20 @@ final class AIChatOmnibarController {
     var onUsageWarningsRefreshed: (() -> Void)?
 
     var onPromptSubmitted: (() -> Void)?
+
+    /// Counted on submit and reset when the input leaves, which are this type's to report.
+    private(set) lazy var defaultModelNudge = AIChatDefaultModelNudge(
+        store: defaultModelNudgeStore,
+        featureFlagger: featureFlagger,
+        isBurner: isBurner,
+        baseline: { [weak self] in self?.defaultModelNudgeBaseline ?? .userDefault },
+        selectedModelId: { [weak self] in self?.persistedModelId },
+        surface: surface.usageWarningPixelSurface,
+        tabOpener: aiChatTabOpener
+    )
+    private let defaultModelNudgeStore: DuckAiDefaultModelNudgeStore
+    /// Read on its own so that a missing store keeps the nudge away: the default is then only in the page.
+    private let userDefaultModel: AIChatUserDefaultModelProviding?
 
     /// Turns the card's lifecycle into pixels. Lives here rather than on the container VC because
     /// submit and teardown — two of the events — are this type's to report.
@@ -332,6 +352,10 @@ final class AIChatOmnibarController {
         featureFlagger.isFeatureOn(.aiChatPasteImages)
     }
 
+    var isPasteTextEnabled: Bool {
+        featureFlagger.isFeatureOn(.aiChatPasteText)
+    }
+
     /// Fires when the active draft goes away: another tab is selected, or the active tab closes.
     var activeDraftChangesPublisher: AnyPublisher<Void, Never> {
         draftSource.currentDraftStorePublisher
@@ -396,8 +420,10 @@ final class AIChatOmnibarController {
         // context even though this initializer's body is not, so the real default is resolved below.
         subscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselling? = nil,
         usageLimitsStore: DuckAiUsageLimitsStore? = nil,
+        userDefaultModelStorage: DuckAiNativeStorageHandling? = nil,
         termsOfServiceStore: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
-        inputOutcomePixelFiring: DuckAiInputOutcomePixelFiring? = nil
+        inputOutcomePixelFiring: DuckAiInputOutcomePixelFiring? = nil,
+        defaultModelNudgeStore: DuckAiDefaultModelNudgeStore = DuckAiDefaultModelNudgeStore()
     ) {
         self.aiChatTabOpener = aiChatTabOpener
         self.surface = surface
@@ -420,15 +446,18 @@ final class AIChatOmnibarController {
         self.usageLimitsStore = usageLimitsStore
         self.termsOfServiceDisclaimer = DuckAiTermsOfServiceDisclaimer(featureFlagger: featureFlagger, store: termsOfServiceStore)
         self.inputOutcomePixelFiring = inputOutcomePixelFiring
+        self.defaultModelNudgeStore = defaultModelNudgeStore
+        self.userDefaultModel = userDefaultModelStorage.map(DuckAiUserDefaultModelStore.init(storage:))
         self.suggestionsViewModel = AIChatSuggestionsViewModel(
             maxSuggestions: suggestionsReader?.maxHistoryCount ?? AIChatSuggestionsViewModel.defaultMaxSuggestions
         )
 
         subscribeToDraftSource()
+        subscribeToPasteTextFlagChanges()
         subscribeToTextChangesForSuggestions()
         subscribeToToolModeChangesForDraftStore()
         setUpUsageWarnings()
-        observeNewChatDefaults()
+        observeNewChatDefaults(userDefaultModelStorage: userDefaultModelStorage)
     }
 
     private func makeModelPickStore() -> DuckAIModelPickStoring {
@@ -468,14 +497,15 @@ final class AIChatOmnibarController {
             .store(in: &cancellables)
     }
 
-    private func observeNewChatDefaults() {
+    private func observeNewChatDefaults(userDefaultModelStorage: DuckAiNativeStorageHandling?) {
         guard let newChatDefaults else { return }
-        newChatDefaults.overLimitDefaultChanges
+        newChatDefaults.defaultChanges
             .sink { [weak self] in self?.onSelectedModelChanged?() }
             .store(in: &cancellables)
         if let usageLimitsStore {
             newChatDefaults.observeOverLimitDefaults(usageLimitsStore.overLimitNewChatDefaultPublisher(receivingUpdatesOn: DispatchQueue.main))
         }
+        newChatDefaults.observeUserDefaultModel(in: userDefaultModelStorage, receivingUpdatesOn: DispatchQueue.main)
     }
 
     /// Opens a voice chat. Focuses an existing voice session in the origin window when there is one;
@@ -532,6 +562,8 @@ final class AIChatOmnibarController {
     ///   `hasBeenActivated` is `true`.
     func onOmnibarActivated(shouldFetchSuggestions: Bool = true) {
         hasBeenActivated = true
+        // Before the refresh below, which resolves the card.
+        defaultModelNudge.inputShown()
 
         // Re-sync per-tab Duck.ai state from shared state in case a prior `cleanup()` cleared the controller-local copy.
         // Toggling Duck.ai → search runs `cleanup()` (zeroing `currentText`, `activeToolMode`, the attachments view),
@@ -678,6 +710,12 @@ final class AIChatOmnibarController {
     /// The model and effort a new chat starts on when nothing was picked; `nil` while new chats start on the last pick.
     var newChatDefaultSelection: AIChatNewChatSelection? {
         newChatDefaults?.selectionOrLocalDefaultBeforeModelsLoad
+    }
+
+    var defaultModelNudgeBaseline: AIChatDefaultModelNudge.Baseline {
+        // Without native storage the user's default lives only in the page, so it can't be ruled out.
+        guard let userDefaultModel, userDefaultModel.modelId == nil else { return .userDefault }
+        return .newChatDefault(modelId: newChatDefaultSelection?.modelId)
     }
 
     private var newChatDefaultReasoningEffort: AIChatReasoningEffort? {
@@ -1067,6 +1105,31 @@ final class AIChatOmnibarController {
         }
     }
 
+    /// From a submit until its attachments are cleared: the input is already empty, but the draft is being sent.
+    private(set) var isSubmitting = false
+
+    /// Fires after `fillPrompt` replaced the text, with the range for the text view to select.
+    let promptFills = PassthroughSubject<NSRange, Never>()
+
+    /// The chip that filled the input. Outlives edits to the text, so a prompt sent after one still counts.
+    /// Lives in the draft store so a tab switch or Search toggle that restores the text keeps it.
+    var filledPromptSuggestion: PromptSuggestionRef? { draftStore?.filledPromptSuggestion }
+
+    /// Fires when a prompt is sent while `filledPromptSuggestion` is set.
+    var onPromptSubmittedFromSuggestion: ((PromptSuggestionRef) -> Void)?
+
+    private func reportFilledPromptSuggestion() {
+        guard let suggestion = filledPromptSuggestion else { return }
+        onPromptSubmittedFromSuggestion?(suggestion)
+        draftStore?.filledPromptSuggestion = nil
+    }
+
+    func fillPrompt(_ text: String, selecting selection: NSRange, from suggestion: PromptSuggestionRef? = nil) {
+        updateText(text)
+        draftStore?.filledPromptSuggestion = suggestion
+        promptFills.send(selection)
+    }
+
     /// Persists the prompt text view's cursor position / selection to the current tab's shared state so it
     /// can be restored when the panel is re-activated (tab switch, refocus).
     func updateSelection(_ range: NSRange) {
@@ -1241,6 +1304,66 @@ final class AIChatOmnibarController {
         persistFileAttachmentsToActiveTab(current)
     }
 
+    /// Pasted-text attachments on the current tab, in paste order. Empty when no tab is active.
+    var activePastedTexts: [AIChatPastedText] {
+        draftStore?.aiChatPastedTexts ?? []
+    }
+
+    /// Stages a long paste as a pasted-text attachment instead of inserting it inline.
+    /// - Returns: whether the text was attached; `false` means the caller should paste it inline.
+    func attachPastedTextIfLong(_ text: String) -> Bool {
+        guard isOmnibarToolsEnabled,
+              isPasteTextEnabled,
+              AIChatPromptLimits.current.convertsToPastedText(text),
+              let draftStore else { return false }
+        draftStore.setAIChatPastedTexts(draftStore.aiChatPastedTexts + [AIChatPastedText(content: text)])
+        pixelHandler.fire(.pastedTextAttached)
+        return true
+    }
+
+    /// The editor's state for a staged paste, or `nil` when it is gone. The footer measures the whole prompt,
+    /// so it says how far over the limit the edited text would leave it. Save writes to the draft the editor
+    /// opened on, even if another tab is selected meanwhile.
+    func pastedTextEditorViewModel(id: UUID) -> AIChatPastedTextEditorViewModel? {
+        guard let draftStore, let pastedText = draftStore.aiChatPastedTexts.first(where: { $0.id == id }) else { return nil }
+        let openingLength = promptLength
+        return AIChatPastedTextEditorViewModel(text: pastedText.content,
+                                               otherCharacters: (openingLength?.count ?? 0) - pastedText.length,
+                                               limit: { [weak self] in
+            // Another tab's limit says nothing about this draft.
+            guard let self, self.draftStore === draftStore else { return openingLength?.limit }
+            return self.promptLength?.limit
+        }) { [weak self] content in
+            // Only a save that lands on a chip still in the draft counts as an edit.
+            if let current = draftStore.aiChatPastedTexts.first(where: { $0.id == id }), current.content != content {
+                self?.pixelHandler.fire(.pastedTextEdited)
+            }
+            Self.replacePastedTextContent(id: id, with: content, in: draftStore)
+        }
+    }
+
+    private static func replacePastedTextContent(id: UUID, with content: String, in draftStore: DuckAIPromptDraftStoring) {
+        let pastedTexts = draftStore.aiChatPastedTexts.map { $0.id == id ? AIChatPastedText(id: id, content: content) : $0 }
+        draftStore.setAIChatPastedTexts(pastedTexts)
+    }
+
+    func removePastedTextFromActiveTab(id: UUID) {
+        guard let draftStore else { return }
+        draftStore.setAIChatPastedTexts(draftStore.aiChatPastedTexts.filter { $0.id != id })
+    }
+
+    private func clearPastedTextsIfDisabled() {
+        guard !isPasteTextEnabled, let draftStore, !draftStore.aiChatPastedTexts.isEmpty else { return }
+        draftStore.setAIChatPastedTexts([])
+    }
+
+    private func subscribeToPasteTextFlagChanges() {
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.clearPastedTextsIfDisabled() }
+            .store(in: &cancellables)
+    }
+
     /// UUID of the tab the omnibar is currently overlaid on, or `nil` when no tab is selected.
     /// Surfaced for tab pickers (both the "Attach Page Content" menu and the `@`-mention
     /// picker) so they can pin the current tab at the top and render its row with a
@@ -1302,6 +1425,13 @@ final class AIChatOmnibarController {
         return reordered
     }
 
+    /// Esc, a click outside and a switch to another Duck.ai tab hide the input without `cleanup()`,
+    /// which keeps the tab's draft.
+    func inputHidden() {
+        inputOutcomeMeasurement.inputClosed()
+        defaultModelNudge.inputLeft()
+    }
+
     func cleanup() {
         isCleaningUp = true
         defer { isCleaningUp = false }
@@ -1312,6 +1442,7 @@ final class AIChatOmnibarController {
         // Whatever the user was going to do about the card, they have now done it.
         usageWarningMeasurement.inputSessionEnded()
         inputOutcomeMeasurement.inputClosed()
+        defaultModelNudge.inputLeft()
         usageWarningViewModel?.clear()
         suggestionsViewModel.clearAllChats()
         currentFetchTask?.cancel()
@@ -1376,6 +1507,9 @@ final class AIChatOmnibarController {
                 /// Cache the incoming store now so synchronous delegate chains driven off the same emission
                 /// (e.g. AddressBarVC → MainVC → onOmnibarActivated) read it rather than the outgoing tab's.
                 self.draftStore = store
+                // The window's one input moved to another tab, which has not seen the nudge.
+                self.defaultModelNudge.inputLeft()
+                self.clearPastedTextsIfDisabled()
                 self.notifySelectedModelChangedIfNeeded(since: previousSelection)
                 self.subscribeToDraftStoreText(store)
 
@@ -1464,6 +1598,23 @@ final class AIChatOmnibarController {
         (canSendImages && !activeImageAttachments.isEmpty)
             || (selectedModelSupportsFileUpload && !activeFileAttachments.isEmpty)
             || !activeTabAttachments.isEmpty
+            || !activePastedTexts.isEmpty
+    }
+
+    /// Typed and pasted text measured against the prompt limit; `nil` while the paste-text flag is off,
+    /// which leaves prompts unlimited.
+    var promptLength: AIChatPromptLength? {
+        guard isPasteTextEnabled else { return nil }
+        return AIChatPromptLimits.current.evaluate(prompt: currentText,
+                                                   pastedTexts: activePastedTexts,
+                                                   hasImage: canSendImages && !activeImageAttachments.isEmpty,
+                                                   maxCharactersWithImage: attachmentLimits?.images.maxInputCharsWithAttachments)
+    }
+
+    /// Characters over the prompt limit, or `nil` when the prompt fits.
+    var promptOverLimitExcess: Int? {
+        guard let promptLength, promptLength.isOverLimit else { return nil }
+        return promptLength.count - promptLength.limit
     }
 
     /// Each picker allows one pick past its limit as a visible cue, so submitting stays held there.
@@ -1504,7 +1655,7 @@ final class AIChatOmnibarController {
             return
         }
 
-        guard !hasSubmitBlockingAttachmentExcess else {
+        guard promptOverLimitExcess == nil, !hasSubmitBlockingAttachmentExcess else {
             return
         }
 
@@ -1516,7 +1667,8 @@ final class AIChatOmnibarController {
 
         let trimmedText = currentText.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if let navigableURL = classifyAsNavigableURL(trimmedText) {
+        // A staged paste turns a URL-like prompt into a question about the paste.
+        if activePastedTexts.isEmpty, let navigableURL = classifyAsNavigableURL(trimmedText) {
             pixelHandler.fire(.urlSubmitted)
             currentText = ""
             delegate?.aiChatOmnibarController(self, didRequestNavigationToURL: navigableURL)
@@ -1526,11 +1678,14 @@ final class AIChatOmnibarController {
         firePromptSubmissionPixels()
         // After the URL branch: navigating away is not a prompt spent against the allowance.
         usageWarningMeasurement.promptSubmitted()
+        defaultModelNudge.promptSubmitted()
         inputOutcomeMeasurement.record(.promptSubmitted(sentWithAsk ? .button : .enter))
         if sentWithAsk {
             termsOfServiceDisclaimer.acceptIfShown(isTermsOfServiceDisclaimerShown)
         }
         onPromptSubmitted?()
+        reportFilledPromptSuggestion()
+        isSubmitting = true
 
         // Snapshot everything that could change between now and when the async submit Task
         // resumes. `await waitForAttachmentsReady?()` can take seconds for large images, and
@@ -1557,6 +1712,7 @@ final class AIChatOmnibarController {
         let snapshotImageAttachments: [AIChatImageAttachment] = canSendImages ? activeImageAttachments : []
         let snapshotTabAttachments: [AIChatTabAttachment] = activeTabAttachments
         let snapshotFileAttachments: [AIChatFileAttachment] = selectedModelSupportsFileUpload ? activeFileAttachments : []
+        let snapshotPastedTexts = activePastedTexts
         let snapshotActiveTabUUID: String? = origin?.activeTabUUID
         // Capture the *per-tab* shared text state reference itself, not just a copy of its
         // current attachments. The resize task writes the finalized image back into the same
@@ -1622,12 +1778,15 @@ final class AIChatOmnibarController {
             if !snapshotFileAttachments.isEmpty {
                 pixelHandler.fire(.submittedWithFiles(count: snapshotFileAttachments.count))
             }
+            firePastedTextSubmitPixel(count: snapshotPastedTexts.count)
 
             let prompt = AIChatNativePrompt.queryPrompt(
                 trimmedText,
                 autoSubmit: true,
                 toolChoice: toolChoice,
-                attachments: AIChatPromptAttachments(images: images, files: files),
+                attachments: AIChatPromptAttachments(images: images,
+                                                     files: files,
+                                                     textPasted: snapshotPastedTexts.isEmpty ? nil : snapshotPastedTexts.map(\.payload)),
                 modelId: modelId,
                 pageContext: pageContextPayload,
                 mode: mode,
@@ -1650,16 +1809,25 @@ final class AIChatOmnibarController {
             self.activeToolMode = nil
             // Cancel any in-flight image-resize tasks; the container VC owns those.
             onAttachmentsClearRequested?()
-            // All three attachment kinds live on shared state — clear each so the
+            // All attachment kinds live on shared state — clear each so the
             // `$aiChatPanelAttachments` publisher drives the carousel back to empty.
             self.persistAttachmentsToActiveTab([])
             self.persistTabAttachmentsToActiveTab([])
             self.persistFileAttachmentsToActiveTab([])
+            if let snapshotDraftStore {
+                snapshotDraftStore.setAIChatPastedTexts(snapshotDraftStore.aiChatPastedTexts.filter { !snapshotPastedTexts.contains($0) })
+            }
             self.clearModelPick(in: snapshotDraftStore)
+            self.isSubmitting = false
             delegate?.aiChatOmnibarControllerDidSubmit(self)
         }
 
         currentText = ""
+    }
+
+    private func firePastedTextSubmitPixel(count: Int) {
+        guard count > 0 else { return }
+        pixelHandler.fire(.submittedWithPastedText(count: count))
     }
 
     private func firePromptSubmissionPixels() {

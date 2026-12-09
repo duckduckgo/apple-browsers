@@ -3,13 +3,38 @@
 Everything is keyed to the git worktree the caller runs from, so two worktrees never share simulators, ports,
 build products, recorded pids or evidence. Build products live inside the worktree; the rest lives under HOME.
 """
-import contextlib, fcntl, hashlib, json, os, secrets, socket, subprocess
+import contextlib, fcntl, hashlib, hmac, json, os, secrets, socket, subprocess, time
+from dataclasses import dataclass
+from typing import Optional
 
 SKILL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 BUNDLE = "com.duckduckgo.mobile.ios"
-RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-0"
-DEVICE_TYPES = {"iphone": "iPhone 17 Pro", "ipad": "iPad Pro 11-inch (M5)"}
-PORT_OFFSET = {"iphone": (0, 1), "ipad": (2, 3)}   # (AutomationServer, runner) offsets from the worktree's base port
+@dataclass(frozen=True)
+class Target:
+    family: str
+    device_type: str
+    type_name: str
+    ios_major: Optional[int]
+    port_offset: int
+    capture_display: Optional[str] = None
+
+    @property
+    def type_id(self):
+        return f"com.apple.CoreSimulator.SimDeviceType.{self.device_type}"
+
+
+# The second port range keeps the original iPhone, iPad and fixture ports stable across worktrees.
+TARGETS = {
+    "iphone": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", None, 0),
+    "ipad": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", None, 2),
+    "iphone-ios18": Target("iphone", "iPhone-16-Pro", "iPhone 16 Pro", 18, 8000),
+    "ipad-ios18": Target("ipad", "iPad-Pro-11-inch-M4-8GB", "iPad Pro 11-inch (M4)", 18, 8002),
+    "iphone-duo": Target("iphone", "iPhone-Duo", "iPhone Duo", None, 8004, capture_display="primary"),
+    "iphone-ios26": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", 26, 6),
+    "ipad-ios26": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", 26, 8006),
+}
+DEFAULT_TARGETS = ("iphone", "ipad")
+MATRIX_TARGETS = ("iphone-ios18", "iphone-ios26", "iphone-duo", "ipad-ios18", "ipad-ios26")
 FIXTURE_OFFSET = 4
 EXIT_BUSY = 75
 # Remote feature flags pinned on every launch (through LaunchOptionsHandler's `-ff.<flag> true|false` arguments), so
@@ -39,6 +64,10 @@ class SetupFailed(Failed):
     as an error (exit 2, INCONCLUSIVE), never as a product failure."""
 
 
+class RuntimeUnavailable(Failed):
+    """No installed runtime supports the requested simulator target."""
+
+
 class Unsupported(Exception):
     """Not something iOS or this driver can do (exit 3)."""
 
@@ -58,54 +87,77 @@ def git_root():
 
 ROOT = git_root()
 KEY = os.path.basename(ROOT) + "-" + hashlib.sha1(ROOT.encode()).hexdigest()[:6]
-HOME = os.path.join(os.path.expanduser(os.environ.get("VERIFY_IOS_HOME", "~/.ddg-verify-ios")), KEY)
-STATE = f"{HOME}/state.json"
+BASE = os.path.expanduser(os.environ.get("VERIFY_IOS_HOME", "~/.ddg-verify-ios"))   # one folder per worktree key
+HOME = os.path.join(BASE, KEY)
 # Builds live in the worktree (gitignored), so removing the worktree removes them. HOME keeps state, logs and evidence,
 # which must outlive it: pull requests link to the evidence.
 BUILD = f"{ROOT}/DerivedData/verify-ios"
 APP_DD = f"{BUILD}/app"
 RUNNER_DD = f"{BUILD}/runner"
 APP = f"{APP_DD}/Build/Products/Debug-iphonesimulator/DuckDuckGo.app"
+RESOLVED = "iOS/DuckDuckGo-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+# Dir of Swift packages already resolved, for machines that can't fetch the private ones. It holds this checkout's
+# versions, so `prove --base` refuses a base whose Package.resolved differs (see compare.py)
+PACKAGES = os.environ.get("VERIFY_IOS_PACKAGES", "")
+if PACKAGES:
+    PACKAGES = os.environ["VERIFY_IOS_PACKAGES"] = os.path.abspath(os.path.expanduser(PACKAGES))
 EVIDENCE = f"{HOME}/evidence"
 BASE_PORT = 20000 + int(hashlib.sha1(ROOT.encode()).hexdigest(), 16) % 1000 * 8
 
 
 def ports(device):
-    web, runner = PORT_OFFSET[device]
-    return BASE_PORT + web, BASE_PORT + runner
+    web = BASE_PORT + TARGETS[device].port_offset
+    return web, web + 1
 
 
 def fixture_port():
     return BASE_PORT + FIXTURE_OFFSET
 
 
+def served_dir():
+    """Where steps.serve puts the files the fixture server serves at /served/ (this worktree's state, not the repo)."""
+    return os.path.join(HOME, "served")
+
+
 # ---------------------------------------------------------------- state
 @contextlib.contextmanager
-def _state_lock():
-    os.makedirs(HOME, exist_ok=True)
-    with open(f"{HOME}/state.lock", "w") as f:
+def _state_lock(home):
+    os.makedirs(home, exist_ok=True)
+    with open(f"{home}/state.lock", "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         yield
 
 
-def load_state():
+def load_state(home=None):
+    """This worktree's state, or another worktree's when `home` is its folder (the reaper reads those)."""
     try:
-        with open(STATE) as f:
+        with open(f"{home or HOME}/state.json") as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
 
 
-def update_state(change):
-    """Read-modify-write under a lock: iPhone and iPad commands may update state at the same moment."""
-    with _state_lock():
-        st = load_state()
+def update_state(change, home=None):
+    """Read-modify-write under a lock: commands for different targets may update state at the same time."""
+    home = home or HOME
+    with _state_lock(home):
+        st = load_state(home)
         result = change(st)
-        tmp = STATE + ".tmp"
+        path = f"{home}/state.json"
+        tmp = path + ".tmp"
         with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:   # it holds the runner token
             json.dump(st, f, indent=1)
-        os.replace(tmp, STATE)
+        os.replace(tmp, path)
         return result
+
+
+def touch(device):
+    """Record that this worktree (at ROOT) is using its `device` simulator now. The reaper reads both: a simulator whose
+    worktree is gone, or that nobody used for a while, is deleted by the next command from any worktree (reap.py)."""
+    def stamp(st):
+        st["root"] = ROOT
+        st.setdefault("devices", {}).setdefault(device, {})["lastUsed"] = time.time()
+    update_state(stamp)
 
 
 FEATURE_FLAG_SWIFT = "iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/FeatureFlag.swift"
@@ -178,6 +230,10 @@ def token():
     if st.get("token"):
         return st["token"]
     return update_state(lambda s: s.setdefault("token", secrets.token_hex(16)))
+
+
+def device_token(worktree_token, udid):
+    return hmac.digest(worktree_token.encode(), udid.encode(), "sha256").hex()
 
 
 # ---------------------------------------------------------------- device lock

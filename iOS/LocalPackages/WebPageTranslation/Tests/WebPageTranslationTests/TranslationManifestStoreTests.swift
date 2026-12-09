@@ -33,7 +33,7 @@ extension StubbedNetworkTests {
         private let fixture: Data
 
         init() throws {
-            let fixtureURL = try #require(Bundle.module.url(forResource: "models", withExtension: "json", subdirectory: "Resources"))
+            let fixtureURL = try #require(Bundle.module.url(forResource: "models", withExtension: "json", subdirectory: "Fixtures"))
             fixture = try Data(contentsOf: fixtureURL)
         }
 
@@ -67,6 +67,34 @@ extension StubbedNetworkTests {
             let store = makeStore { _ in throw URLError(.notConnectedToInternet) }
 
             #expect(await store.refresh() == (try TranslationManifest.decode(fixture)))
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a failed fetch with no saved copy reports the manifest unavailable", .timeLimit(.minutes(1)))
+        func failedFetchWithNoCacheReportsFetch() async throws {
+            let recorder = EventRecorder()
+            let store = makeStore(report: recorder.report) { _ in (response(500), Data()) }
+
+            _ = await store.refresh()
+
+            #expect(recorder.events.count == 1)
+            guard case .manifestUnavailable(.fetch, _) = recorder.events.first else {
+                Issue.record("Expected manifestUnavailable(.fetch), got \(recorder.events)")
+                return
+            }
+        }
+
+        @available(iOS 16, macOS 13, *)
+        @Test("a failed fetch with a saved copy, or a 304, reports nothing", .timeLimit(.minutes(1)))
+        func failedFetchWithCacheReportsNothing() async throws {
+            seedCache(etag: "v1")
+            let recorder = EventRecorder()
+            let failing = makeStore(report: recorder.report) { _ in throw URLError(.notConnectedToInternet) }
+            _ = await failing.refresh()
+            let notModified = makeStore(report: recorder.report) { _ in (response(304), Data()) }
+            _ = await notModified.refresh()
+
+            #expect(recorder.events.isEmpty)
         }
 
         @available(iOS 16, macOS 13, *)
@@ -134,10 +162,12 @@ extension StubbedNetworkTests {
 
         // MARK: - Helpers
 
-        private func makeStore(_ handler: @escaping (URLRequest) throws -> (HTTPURLResponse, Data)) -> TranslationManifestStore {
+        private func makeStore(report: @escaping PageTranslationEventReporter = { _ in },
+                               _ handler: @escaping (URLRequest) throws -> (HTTPURLResponse, Data)) -> TranslationManifestStore {
             StubURLProtocol.reset()
             StubURLProtocol.handler = handler
-            return TranslationManifestStore(keyValueStore: keyValueStore, session: .localModels(configuration: StubURLProtocol.configuration()), url: url)
+            return TranslationManifestStore(keyValueStore: keyValueStore, session: .localModels(configuration: StubURLProtocol.configuration()), url: url,
+                                            report: report)
         }
 
         private func response(_ status: Int, etag: String? = nil) -> HTTPURLResponse {

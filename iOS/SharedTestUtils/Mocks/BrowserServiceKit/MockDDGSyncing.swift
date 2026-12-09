@@ -23,8 +23,11 @@ import Combine
 @testable import DDGSync
 
 final class MockDDGSyncing: DDGSyncing {
-    func createConnectionController(deviceName: String, deviceType: String, delegate: any SyncConnectionControllerDelegate) -> SyncConnectionControlling {
-        MockSyncConnectionControlling()
+    var connectionControllerAttemptTracker: SyncSetupAttemptTracker?
+
+    func createConnectionController(deviceName: String, deviceType: String, delegate: any SyncConnectionControllerDelegate, attemptTracker: SyncSetupAttemptTracker?) -> SyncConnectionControlling {
+        connectionControllerAttemptTracker = attemptTracker
+        return MockSyncConnectionControlling()
     }
     
     func transmitGeneratedExchangeInfo(_ exchangeCode: SyncCode.ExchangeKey, deviceName: String) async throws -> ExchangeInfo {
@@ -118,7 +121,10 @@ final class MockDDGSyncing: DDGSyncing {
         self.isSyncInProgress = isSyncInProgress
     }
 
+    private(set) var initializeIfNeededCallCount = 0
+
     func initializeIfNeeded() {
+        initializeIfNeededCallCount += 1
     }
 
     func enableSyncFromPreservedAccount() async throws {
@@ -135,7 +141,11 @@ final class MockDDGSyncing: DDGSyncing {
         }
     }
 
+    var createAccountError: Error?
     func createAccount(deviceName: String, deviceType: String) async throws {
+        if let createAccountError {
+            throw createAccountError
+        }
     }
 
     var stubLogin: [RegisteredDevice] = []
@@ -174,6 +184,64 @@ final class MockDDGSyncing: DDGSyncing {
             throw fetchDevicesError
         }
         return registeredDevices
+    }
+
+    var auditLogPageStub = SyncAuditLogPage(events: [], hasMore: false)
+    private(set) var auditLogReaderAccounts: [String?] = []
+    private(set) var auditLogPageReadCount = 0
+
+    var auditLogAccountIdentifierError: Error?
+
+    func auditLogAccountIdentifier() throws -> String? {
+        if let auditLogAccountIdentifierError { throw auditLogAccountIdentifierError }
+        return account?.userId
+    }
+
+    var pollAuditLogHandler: (() async throws -> Bool)?
+    private(set) var pollAuditLogCallCount = 0
+
+    func pollAuditLog() async throws -> Bool {
+        pollAuditLogCallCount += 1
+        return try await pollAuditLogHandler?() ?? false
+    }
+    var isAuditLogPollingAvailableStub = false
+    var isAuditLogPollingAvailableError: Error?
+
+    func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool {
+        if let error = isAuditLogPollingAvailableError { throw error }
+        return isAuditLogPollingAvailableStub && (accountID == nil || account?.userId == accountID)
+    }
+
+    @MainActor
+    func makeAuditLogReader() throws -> any SyncAuditLogReading {
+        auditLogReaderAccounts.append(account?.userId)
+        return MockAuditLogReader { [self] in
+            auditLogPageReadCount += 1
+            return auditLogPageStub
+        }
+    }
+
+    private var auditLogReviewStates = [String: SyncAuditLogReviewState]()
+    var auditLogReviewStateError: Error?
+
+    @Published var pendingLoginEventsStub: [SyncLoginEvent] = []
+    var dismissedPendingLoginEventIDs: [Set<String>] = []
+    var dismissPendingLoginEventsError: Error?
+    var pendingLoginEventsPublisher: AnyPublisher<[SyncLoginEvent], Never> { $pendingLoginEventsStub.eraseToAnyPublisher() }
+    func pendingLoginEvents() throws -> [SyncLoginEvent] { pendingLoginEventsStub }
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) throws {
+        if let dismissPendingLoginEventsError { throw dismissPendingLoginEventsError }
+        dismissedPendingLoginEventIDs.append(ids)
+        pendingLoginEventsStub.removeAll { ids.contains($0.id) }
+    }
+
+    func auditLogReviewState(for accountID: String) throws -> SyncAuditLogReviewState? {
+        if let auditLogReviewStateError { throw auditLogReviewStateError }
+        return auditLogReviewStates[accountID]
+    }
+
+    func setAuditLogReviewState(_ reviewState: SyncAuditLogReviewState, for accountID: String) throws {
+        auditLogReviewStates[accountID] = reviewState
     }
 
     func updateDeviceName(_ name: String) async throws -> [RegisteredDevice] {
@@ -230,8 +298,10 @@ final class MockSyncConnectionControlling: SyncConnectionControlling {
         true
     }
 
+    private(set) var syncCodeEnteredCalls: [(code: String, codeSource: SyncCodeSource)] = []
     func syncCodeEntered(code: String, canScanLegacyURLBarcodes: Bool, codeSource: SyncCodeSource) async -> Bool {
-        true
+        syncCodeEnteredCalls.append((code, codeSource))
+        return true
     }
 
     func loginAndShowDeviceConnected(recoveryKey: SyncCode.RecoveryKey, isRecovery: Bool) async throws {
@@ -267,4 +337,13 @@ struct MockRemoteConnecting: RemoteConnecting {
 
     func stopPolling() {
     }
+}
+
+@MainActor
+private final class MockAuditLogReader: SyncAuditLogReading {
+    private let read: () -> SyncAuditLogPage
+
+    init(read: @escaping () -> SyncAuditLogPage) { self.read = read }
+
+    func nextPage() async throws -> SyncAuditLogPage { read() }
 }

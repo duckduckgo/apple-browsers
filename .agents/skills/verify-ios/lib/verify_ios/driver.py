@@ -12,10 +12,25 @@ Failures raise env.Failed carrying the driver's response.
 """
 import json, os, signal, subprocess, time, urllib.error, urllib.request
 
-from .env import RUNNER_DD, SKILL, HOME, Failed, port_listening, process_identity, still_ours, run
+from .env import RUNNER_DD, SKILL, HOME, Failed, device_token, port_listening, process_identity, still_ours, run
 
 RUNNER_APP = "com.duckduckgo.verifyios.runner.xctrunner"
 APP_FOREGROUND = 4   # XCUIApplication.State.runningForeground
+SYSTEM_APPS = {"springboard": "com.apple.springboard"}
+
+
+def scoped(body):
+    """Move a locator's `app=<name>` into the request, where the runner reads which application to search. Only the
+    system UI in SYSTEM_APPS can be named (the device-passcode sheet belongs to SpringBoard); without `app=` the runner
+    searches the app under test."""
+    sel = body.get("sel")
+    if not isinstance(sel, dict) or "app" not in sel:
+        return body
+    sel = dict(sel)
+    name = sel.pop("app")
+    if name not in SYSTEM_APPS:
+        raise Failed(f"app={name} is not a known system app; use one of {sorted(SYSTEM_APPS)}")
+    return {**body, "sel": sel, "app": SYSTEM_APPS[name]}
 
 
 def _signal(recorded, sig):
@@ -45,8 +60,15 @@ class XCUITestRunner:
     def __init__(self, udid, port, token):
         self.udid, self.port, self.token = udid, port, token
 
+    @classmethod
+    def from_record(cls, record, worktree_token):
+        udid = record.get("udid")
+        token = device_token(worktree_token, udid) if udid else worktree_token
+        return cls(udid or "-", record["port"], token)
+
     # transport -----------------------------------------------------------------
     def call(self, body, timeout=180):
+        body = scoped(body)
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/", data=json.dumps({**body, "token": self.token}).encode(),
                                      method="POST", headers={"Content-Type": "application/json"})
         try:
@@ -63,7 +85,7 @@ class XCUITestRunner:
 
     # lifecycle -----------------------------------------------------------------
     def alive(self):
-        """True only for our runner: another worktree's runner on this port answers UNAUTHORIZED."""
+        """True only for the runner with this simulator's token."""
         try:
             return self.call({"op": "ping"}, timeout=3).get("ok", False)
         except Exception:
@@ -74,7 +96,7 @@ class XCUITestRunner:
         if self.alive():
             return []
         if port_listening(self.port):
-            raise Failed(f"port {self.port} answers but not with this worktree's runner token; refusing to drive it")
+            raise Failed(f"port {self.port} is occupied by a runner for another simulator or worktree; refusing to drive it")
         products = f"{RUNNER_DD}/Build/Products"
         xtr = sorted(f for f in os.listdir(products) if f.endswith(".xctestrun")) if os.path.isdir(products) else []
         if not xtr:

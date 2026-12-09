@@ -20,9 +20,8 @@ import XCTest
 import Testing
 import SharedTestUtilities
 import PrivacyDashboard
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @_spi(Testing) import Persistence
-import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
@@ -523,13 +522,15 @@ extension ContextualDialogsManager {
                                  stateStorage: stateStorage,
                                  settings: settings,
                                  uiLocker: uiLocker,
+                                 aiChatMenuConfig: MockAIChatConfig(),
                                  makePath: { kind, progress in
                                      switch kind {
                                      case .search:
                                          SearchOnboardingPath(progress: progress,
                                                               storage: searchPathStorage,
                                                               subscriptionManager: subscriptionManager,
-                                                              trackerMessageProvider: trackerMessageProvider)
+                                                              trackerMessageProvider: trackerMessageProvider,
+                                                              aiChatMenuConfig: MockAIChatConfig())
                                      case .duckAI:
                                          DuckAIOnboardingPath(progress: progress, subscriptionManager: subscriptionManager)
                                      }

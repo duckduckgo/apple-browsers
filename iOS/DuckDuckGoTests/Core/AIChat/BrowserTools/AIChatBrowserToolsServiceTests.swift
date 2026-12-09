@@ -22,6 +22,7 @@ import Core
 import FeatureFlags_iOS
 import Persistence
 import PrivacyConfig
+@_spi(Testing) import PixelKit
 import SitePermissions
 import XCTest
 @testable import DuckDuckGo
@@ -170,18 +171,46 @@ final class AIChatBrowserToolsServiceTests: XCTestCase {
         let disabled = await fixture.handler.executeClientTool(params: params, source: fixture.script)
         XCTAssertEqual(disabled, .failure(callId: "disabled", error: .unavailable))
         XCTAssertTrue(fixture.presenter.prompts.isEmpty)
+        XCTAssertEqual(fixture.pixels.actualFireCalls.last?.pixel.parameters, ["decision": "unavailable"])
 
         fixture.flags.enabledFeatureFlags.append(.aiChatBrowserToolRequestAccess)
         fixture.presenter.autoAnswer = .allowAccess(excluding: ["readTabContent"])
         params["callId"] = "partial"
         let partial = await fixture.handler.executeClientTool(params: params, source: fixture.script)
         XCTAssertEqual(partial, .success(callId: "partial", value: ["access": ["listOpenTabs": "chat", "readTabContent": "notGranted"]]))
+        let accessPixels = fixture.pixels.actualFireCalls.suffix(3)
+        XCTAssertEqual(accessPixels.map(\.pixel.name), [
+            "aichat_tools_access_requested", "aichat_tools_access_result", "aichat_tools_access_result"
+        ])
+        XCTAssertEqual(accessPixels.compactMap(\.pixel.parameters), [
+            ["decision": "allow", "requested": "2", "asked": "2", "removed": "1"],
+            ["tool": "list_open_tabs", "access": "granted"],
+            ["tool": "read_tab_content", "access": "removed"]
+        ])
 
         fixture.presenter.autoAnswer = .allowAccess(excluding: [])
         params["callId"] = "remaining"
         let remaining = await fixture.handler.executeClientTool(params: params, source: fixture.script)
         XCTAssertEqual(remaining, .success(callId: "remaining", value: ["access": ["listOpenTabs": "chat", "readTabContent": "chat"]]))
         XCTAssertEqual(fixture.presenter.prompts.map(\.accessToolNames), [["listOpenTabs", "readTabContent"], ["readTabContent"]])
+    }
+
+    func testSettingsPixelsOnlyMeasureChangesAndNonemptyResets() {
+        let fixture = BrowserToolsBridgeFixture()
+        defer { fixture.cleanUp() }
+        let service = fixture.service
+
+        service.setPermissionFromSettings(.allow, for: .listOpenTabs)
+        service.setPermissionFromSettings(.allow, for: .listOpenTabs)
+        XCTAssertEqual(service.permissions.state(forToolNamed: "listOpenTabs"), .allow)
+
+        service.resetPermissionsFromSettings()
+        service.resetPermissionsFromSettings()
+        XCTAssertTrue(service.permissions.storedDecisions.isEmpty)
+
+        let calls = fixture.pixels.actualFireCalls
+        XCTAssertEqual(calls.map(\.pixel.name), ["aichat_tools_permission_changed", "aichat_tools_permissions_reset"])
+        XCTAssertEqual(calls.first?.pixel.parameters, ["tool": "list_open_tabs", "from": "ask", "to": "allow", "source": "settings"])
     }
 
     func testInjectedScopeCannotBypassActiveFireBlock() async throws {
@@ -389,9 +418,13 @@ final class AIChatBrowserToolsServiceTests: XCTestCase {
             ([.aiChatBrowserTools], []),
             ([.aiChatBrowserToolListOpenTabs], []),
             ([.aiChatBrowserToolSwitchToTab], []),
+            ([.aiChatBrowserToolOpenTab], []),
+            ([.aiChatBrowserToolCloseTabs], []),
             ([.aiChatBrowserToolListOpenTabs, .aiChatBrowserToolSwitchToTab], []),
             ([.aiChatBrowserTools, .aiChatBrowserToolListOpenTabs], [.listOpenTabs]),
             ([.aiChatBrowserTools, .aiChatBrowserToolSwitchToTab], [.switchToTab]),
+            ([.aiChatBrowserTools, .aiChatBrowserToolOpenTab], [.openTab]),
+            ([.aiChatBrowserTools, .aiChatBrowserToolCloseTabs], [.closeTabs]),
             ([.aiChatBrowserTools, .aiChatBrowserToolListOpenTabs, .aiChatBrowserToolSwitchToTab], [.listOpenTabs, .switchToTab]),
             ([], [])
         ]
@@ -400,6 +433,8 @@ final class AIChatBrowserToolsServiceTests: XCTestCase {
             XCTAssertEqual(service.clientToolsConfiguration?.capabilities, capabilities.isEmpty ? nil : capabilities)
             XCTAssertEqual(service.catalog.tool(for: .listOpenTabs) != nil, capabilities.contains(.listOpenTabs))
             XCTAssertEqual(service.catalog.tool(for: .switchToTab) != nil, capabilities.contains(.switchToTab))
+            XCTAssertEqual(service.catalog.tool(for: .openTab) != nil, capabilities.contains(.openTab))
+            XCTAssertEqual(service.catalog.tool(for: .closeTabs) != nil, capabilities.contains(.closeTabs))
             XCTAssertTrue(service.catalog === catalog)
         }
     }

@@ -33,7 +33,6 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
     private var store: StubChromeWebStore!
     private var manager: StubWebExtensionManager?
     private var keyValueStore: InMemoryThrowingKeyValueStore!
-    private var installedApps: Set<String> = []
 
     private var bitwarden: ChromeWebStoreListing!
     private var onePassword: ChromeWebStoreListing!
@@ -51,7 +50,6 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
         manager.chromeWebStore = store
         self.manager = manager
         keyValueStore = InMemoryThrowingKeyValueStore()
-        installedApps = []
     }
 
     override func tearDown() {
@@ -59,7 +57,6 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
         store = nil
         manager = nil
         keyValueStore = nil
-        installedApps = []
         bitwarden = nil
         onePassword = nil
         darkReader = nil
@@ -92,7 +89,7 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
 
     func testWhenAPasswordManagerIsInstalled_ThenNothingIsOffered() {
         store.installedIdentifiers = [ChromeWebStoreID.bitwarden.rawValue]
-        installedApps = ["com.1password.1password"]
+        detectedExtensions.record([.onePassword])
 
         XCTAssertNil(makeDecider().decideOffer())
     }
@@ -107,19 +104,6 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
         XCTAssertEqual(makeDecider().decideOffer(), .install(onePassword))
     }
 
-    func testWhenAnAppIsInstalled_ThenItsInstallIsOffered() {
-        installedApps = ["com.1password.1password"]
-
-        XCTAssertEqual(makeDecider().decideOffer(), .install(onePassword))
-    }
-
-    func testWhenAnExtensionAndAnotherAppAreDetected_ThenTheExtensionWins() {
-        detectedExtensions.record([.onePassword])
-        installedApps = ["com.bitwarden.desktop"]
-
-        XCTAssertEqual(makeDecider().decideOffer(), .install(onePassword))
-    }
-
     func testWhenSeveralExtensionsWereDetected_ThenTheFirstInTheCatalogIsOffered() {
         detectedExtensions.record([.onePassword, .bitwarden])
 
@@ -128,7 +112,6 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
 
     func testWhenTheDetectedPasswordManagerIsNotInTheCatalog_ThenDiscoveryIsOffered() {
         detectedExtensions.record([.lastPass])
-        installedApps = ["com.dashlane.dashlanephonefinal"]
 
         XCTAssertEqual(makeDecider().decideOffer(), .discover)
     }
@@ -171,7 +154,6 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
                                     featureFlagger: flags,
                                     webExtensionManager: { [weak self] in self?.manager },
                                     detectedExtensions: detectedExtensions,
-                                    appDetector: PasswordManagerAppDetector(isAppInstalled: { [weak self] in self?.installedApps.contains($0) == true }),
                                     keyValueStore: keyValueStore)
     }
 

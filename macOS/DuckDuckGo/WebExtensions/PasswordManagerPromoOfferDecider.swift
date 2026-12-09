@@ -38,20 +38,17 @@ struct PasswordManagerPromoOfferDecider {
     private let featureFlagger: FeatureFlagger
     private let webExtensionManager: () -> WebExtensionManaging?
     private let detectedExtensions: DetectedPasswordManagerExtensionsStore
-    private let appDetector: PasswordManagerAppDetector
     private let keyValueStore: ThrowingKeyValueStoring
 
     init(availability: WebExtensionAvailabilityProviding,
          featureFlagger: FeatureFlagger,
          webExtensionManager: @escaping () -> WebExtensionManaging?,
          detectedExtensions: DetectedPasswordManagerExtensionsStore,
-         appDetector: PasswordManagerAppDetector,
          keyValueStore: ThrowingKeyValueStoring) {
         self.availability = availability
         self.featureFlagger = featureFlagger
         self.webExtensionManager = webExtensionManager
         self.detectedExtensions = detectedExtensions
-        self.appDetector = appDetector
         self.keyValueStore = keyValueStore
     }
 
@@ -83,15 +80,10 @@ struct PasswordManagerPromoOfferDecider {
             return .discover
         }
 
-        let firstOffered = { (detected: [ChromeWebStoreID]) in
-            passwordManagers.first { detected.map(\.rawValue).contains($0.identifier) }?.listing
-        }
+        let detected = detectedExtensions.extensions.map(\.rawValue)
+        let offered = passwordManagers.first { detected.contains($0.identifier) }?.listing
 
-        // An extension found in the user's browser says more about what they use than an installed app.
-        let detected = firstOffered(Array(detectedExtensions.extensions))
-            ?? firstOffered(appDetector.installedPasswordManagers().map(\.chromeWebStoreID))
-
-        return detected.map(PasswordManagerPromoOffer.install) ?? .discover
+        return offered.map(PasswordManagerPromoOffer.install) ?? .discover
     }
 
     /// The user chose Not Now: the install offer never comes back, and discovery takes its place.

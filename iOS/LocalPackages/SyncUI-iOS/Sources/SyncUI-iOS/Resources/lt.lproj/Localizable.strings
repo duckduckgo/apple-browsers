@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Pereiti prie gamybos";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Pastarojo meto veiklos nėra";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Neseniai sinchronizuoti arba pašalinti įrenginiai:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Ką tik";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Įrenginių veikla laikinai nepasiekiama";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Dar neperžiūrėta";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Sinchronizuotas tik šis įrenginys";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Pašalinta";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ – %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Sinchronizuota";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Įrenginių veikla";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Bendrinti atsisiuntimo nuorodą";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Įdiekite „DuckDuckGo“ naršyklę savo įrenginiuose ir pradėkite saugiai sinchronizuoti žymes ir automatinio pildymo duomenis:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ pridėtas prie „Sync & Backup“.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "Dar %d";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ pridėti prie „Sync & Backup“.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Nauji sinchronizuoti įrenginiai";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Peržiūrėk veiklą";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Naujas sinchronizuotas įrenginys";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Gauk pranešimą kaskart, kai prie „Sync & Backup“ pridedamas naujas įrenginys.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Įjunk pranešimus";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Pranešk apie naujus prisijungimus";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Sistemos nuostatose įjunk „DuckDuckGo“ pranešimus, kad gautum įspėjimus apie naujus įrenginius.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Eik į nuostatas…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Reikalingas „DuckDuckGo“ pranešimų leidimas";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Pranešk apie naujus prisijungimus";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "atidarykite %@ ir pasirinkite „Kopijuoti tekstinį kodą“.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Įvesti sinchronizavimo kodą";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Atidarykite kitą %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Nuskaitykite QR kodą, kad sinchronizuotumėte";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "eik į %@ ir gauk QR kodą.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Atidarykite %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "„DuckDuckGo“";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Nuskaityti iš kito įrenginio";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "eikite į %@ ir nuskaitykite šį kodą:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR kodas";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Eikite į „Nustatymai“";

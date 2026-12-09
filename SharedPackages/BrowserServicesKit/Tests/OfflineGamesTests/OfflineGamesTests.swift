@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import CoreText
 import Foundation
 import Testing
 import WebKit
@@ -24,6 +25,17 @@ import WebKit
 /// Guards the files scripts/update_offline_games.sh brings in, as duck://games/ serves them.
 @Suite("Offline games")
 struct OfflineGamesTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The pixel font draws the English link and leaves translations to another font", .timeLimit(.minutes(1)))
+    func pixelFontCoversOnlyWhatItCanDraw() throws {
+        let font = try #require(OfflineGamesFont.font(ofSize: 16, drawing: "Play a game?"))
+        #expect(CTFontCopyFamilyName(font) as String == "Dax Pixel")
+        #expect(OfflineGamesFont.font(ofSize: 16, drawing: "¿Jugar un juego?") == nil)
+        #expect(OfflineGamesFont.font(ofSize: 16, drawing: "Jouer à un jeu ?") == nil)
+        let woff2 = try Data(contentsOf: #require(OfflineGamesFont.woff2URL))
+        #expect(woff2.starts(with: Data("wOF2".utf8)))
+    }
 
     @available(iOS 16, macOS 13, *)
     @Test("The root serves the games page", .timeLimit(.minutes(1)))

@@ -158,4 +158,4 @@ jobs:
           npx --yes -p danger@13.0.4 -p typescript@6 --
           danger ci --id ios-app-size --no-publish-check
           ${{ github.event.pull_request.head.repo.full_name != github.repository && '--text-only' || '' }}
-          --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@a54ea45ccd78cb7139b775b9141704ca1a80adea
+          --dangerfile duckduckgo/danger-settings/org/iosAppSize.ts@main

@@ -20,6 +20,7 @@
 import WebKit
 import Core
 import Combine
+import ConcurrencyExtensions
 import CombineExtensions
 import StoreKit
 import LocalAuthentication
@@ -876,9 +877,18 @@ class TabViewController: UIViewController {
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
     private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
     private lazy var translationBannerPresenter: TranslationBannerPresenter = {
-        let presenter = TranslationBannerPresenter(appSettings: appSettings)
+        let presenter = TranslationBannerPresenter(appSettings: appSettings, autoDismissDelay: { [weak self] in
+            guard let self else { return 5 }
+            let milliseconds = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDismissDelayMilliseconds
+            return TimeInterval(milliseconds) / 1000
+        })
+        // Only the user's swipe or the timeout: a banner closed by leaving the page leaves the next page its own offer.
         presenter.onOfferDismissed = { [weak self] in
-            self?.pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+            guard let self else { return }
+            pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+            if let pageTranslationOffer {
+                declinedTranslationSite = translationSite(for: pageTranslationOffer.url)
+            }
         }
         return presenter
     }()
@@ -897,6 +907,13 @@ class TabViewController: UIViewController {
     }
     /// The page the user went back to the original of; it doesn't get the banner again.
     private var revertedTranslationURL: URL?
+    /// The site whose banner the user let go by without translating. Its other pages don't get the banner until the
+    /// tab goes to another site.
+    private var declinedTranslationSite: String?
+
+    /// Whether the menu was closed while this tab's translation showed, which retires the menu's translation dots.
+    private var hasSeenTranslationInMenu = false
+
     /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
     // Never pruned; each entry is tiny, and a tab rarely translates many pages.
     private var translatedPages: [String: (offer: PageTranslationOffer, state: PageTranslationSession.State)] = [:]
@@ -2243,6 +2260,8 @@ class TabViewController: UIViewController {
         guard let newURL = newURL else { return }
 
         forgetRevertedTranslationIfLeavingPage(for: newURL)
+        forgetDeclinedTranslationIfLeavingSite(for: newURL)
+        forgetTranslationIfLeavingPage(for: newURL)
 
         if url == nil {
             url = newURL
@@ -3297,7 +3316,8 @@ extension TabViewController: WKNavigationDelegate {
         Task { [weak self, weak webView] in
             guard let webView else { return }
             // Detecting the language of translated text would offer the wrong translation.
-            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id] {
+            // A single-page site may have shown another page since; its content isn't translated.
+            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id], !Self.isOtherPage(url, than: page.offer.url) {
                 restoreTranslatedPage(id: id, offer: page.offer, state: page.state)
                 return
             }
@@ -3305,9 +3325,15 @@ extension TabViewController: WKNavigationDelegate {
             guard let pageOffer = await provider.offer(in: webView),
                   let self, pageLoads == pageLoad else { return }
             pageTranslationOffer = pageOffer
-            if pageOffer.showsBanner && Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) {
-                showTranslationBanner(pageOffer.offer)
-            }
+            let userSkipped = declinedTranslationSite != nil && translationSite(for: pageOffer.url) == declinedTranslationSite
+            guard pageOffer.showsBanner, !userSkipped,
+                  Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
+            // Some pages redirect right after loading; showing the banner at once would flash it.
+            let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
+            await Self.waitBeforeTranslationBanner(milliseconds: delay)
+            // Another page, or a translation started from the menu meanwhile, has its own banner.
+            guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
+            showTranslationBanner(pageOffer.offer)
         }
     }
 
@@ -3366,6 +3392,8 @@ extension TabViewController: WKNavigationDelegate {
     /// Translates at once when the pair is installed or already downloading; otherwise asks first, since the user decides on the download.
     private func translatePage(_ offer: TranslationOffer, entry: WebPageTranslationPixel.Entry) {
         guard let pageTranslator else { return }
+        declinedTranslationSite = nil
+        hasSeenTranslationInMenu = false
         let pageLoad = pageLoads
         Task { [weak self] in
             let needsDownload = await pageTranslator.needsDownload(offer.pairID)
@@ -3395,6 +3423,17 @@ extension TabViewController: WKNavigationDelegate {
         pageTranslationState == .partiallyTranslated || pageTranslationState == .fullyTranslated
     }
 
+    /// The menu's dots point at Show Original until the user has opened and closed the menu once on the translation.
+    var showsTranslationMenuDot: Bool {
+        isPageTranslated && !hasSeenTranslationInMenu
+    }
+
+    func browsingMenuDidClose() {
+        if isPageTranslated {
+            hasSeenTranslationInMenu = true
+        }
+    }
+
     func translatePageFromMenu(_ offer: TranslationOffer) {
         translationBannerPresenter.dismiss(animated: true)
         translatePage(offer, entry: .menu)
@@ -3413,6 +3452,17 @@ extension TabViewController: WKNavigationDelegate {
             return true
         }
         return !isSamePage(url, as: reverted)
+    }
+
+    /// 0 shows the banner at once; the sleep helper asserts a positive interval.
+    static func waitBeforeTranslationBanner(milliseconds: Int) async {
+        guard milliseconds > 0 else { return }
+        try? await Task.sleep(interval: TimeInterval(milliseconds) / 1000)
+    }
+
+    /// Pages share a site when they share a registrable domain, so `espn.es` and `www.espn.es` are one site.
+    private func translationSite(for url: URL) -> String? {
+        trackerAnimationDomain(for: url)
     }
 
     private func startTranslation(_ offer: TranslationOffer, downloading: Bool, entry: WebPageTranslationPixel.Entry) {
@@ -3446,6 +3496,48 @@ extension TabViewController: WKNavigationDelegate {
         if let revertedTranslationURL, !Self.isSamePage(newURL, as: revertedTranslationURL) {
             self.revertedTranslationURL = nil
         }
+    }
+
+    /// Going to another site lets the declined site's banner come back on the way back.
+    private func forgetDeclinedTranslationIfLeavingSite(for newURL: URL) {
+        if let declinedTranslationSite, translationSite(for: newURL) != declinedTranslationSite {
+            self.declinedTranslationSite = nil
+        }
+    }
+
+    /// Single-page sites show another page without loading one. The offer stays, for the same site, so the menu can
+    /// translate the new content.
+    /// Remove this once single-page sites are supported properly, with new content translated as it arrives.
+    private func forgetTranslationIfLeavingPage(for newURL: URL) {
+        guard let pageTranslationOffer, Self.isOtherPage(newURL, than: pageTranslationOffer.url) else { return }
+        self.pageTranslationOffer = PageTranslationOffer(offer: pageTranslationOffer.offer, showsBanner: false, url: newURL)
+        guard isPageTranslated else {
+            forgetPageTranslation()
+            return
+        }
+        // Some sites only change the path and keep the translated text. Once the new content has had time to show,
+        // it's new only if it reads in the page's language again.
+        let pageLoad = pageLoads
+        Task { [weak self] in
+            try? await Task.sleep(interval: Self.translatedContentCheckDelay)
+            guard let self, pageLoads == pageLoad, isPageTranslated, let webView, webView.url?.path == newURL.path,
+                  let language = await pageTranslationOfferProvider?.pageLanguage(in: webView),
+                  pageLoads == pageLoad, pageTranslationOffer.offer.isSourceLanguage(language) else { return }
+            forgetPageTranslation()
+        }
+    }
+
+    /// How long a single-page site gets to show the new page's content before its language is checked.
+    private static let translatedContentCheckDelay: TimeInterval = 0.5
+
+    private func forgetPageTranslation() {
+        cancelPageTranslation()
+        translatedPageID = nil
+    }
+
+    /// Only a new path: sites also rewrite the query and fragment of the page on screen, e.g. with replaceState.
+    static func isOtherPage(_ url: URL, than page: URL) -> Bool {
+        url.path != page.path
     }
 
     private func cancelPageTranslation() {

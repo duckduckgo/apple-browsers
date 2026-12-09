@@ -1928,7 +1928,7 @@ class MainViewController: UIViewController {
     }
 
     private var shouldShowMenuAlert: Bool {
-        AppDependencyProvider.shared.downloadManager.hasDownloadsNeedingAttention || currentTab?.isPageTranslated == true
+        AppDependencyProvider.shared.downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true
     }
 
     private func refreshMenuAlertState(animated: Bool) {
@@ -7044,6 +7044,7 @@ extension MainViewController: OmniBarDelegate {
         }
         browsingMenu.onDismiss = { wasActionSelected in
             self.refreshOpenBrowsingMenu = nil
+            self.browsingMenuDidClose(on: tab)
             self.showMenuHighlighterIfNeeded()
             self.viewCoordinator.menuToolbarButton.isEnabled = true
             if !wasActionSelected {
@@ -7094,6 +7095,7 @@ extension MainViewController: OmniBarDelegate {
                                   } : nil,
                                   onDismiss: { wasActionSelected in
                                       self.refreshOpenBrowsingMenu = nil
+                                      self.browsingMenuDidClose(on: tab)
                                       self.showMenuHighlighterIfNeeded()
                                       self.viewCoordinator.menuToolbarButton.isEnabled = true
                                       if !wasActionSelected {
@@ -8341,6 +8343,13 @@ extension MainViewController: NewTabPageControllerDelegate {
 }
 
 extension MainViewController: TabDelegate {
+
+    /// Seeing the menu once is enough for its translation dots.
+    private func browsingMenuDidClose(on tab: TabViewController) {
+        tab.browsingMenuDidClose()
+        guard tab === currentTab, shouldShowMenuAlert != isMenuAlertVisible else { return }
+        refreshMenuAlertState(animated: true)
+    }
 
     func tabDidChangePageTranslationState(_ tab: TabViewController) {
         guard tab === currentTab else { return }

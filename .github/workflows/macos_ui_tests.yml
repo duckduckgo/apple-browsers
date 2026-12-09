@@ -481,9 +481,6 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.should-run-checks.outputs.should_run == 'true' }}
     needs: [should-run-checks, test-report]
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
-      pull-requests: write
 
     steps:
     - name: Remove the label from the PR

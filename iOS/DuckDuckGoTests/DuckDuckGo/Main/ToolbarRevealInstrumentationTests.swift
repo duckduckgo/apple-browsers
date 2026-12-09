@@ -29,36 +29,22 @@ final class ToolbarRevealInstrumentationTests: XCTestCase {
         let instrumentation = ToolbarRevealInstrumentation(isEnabled: { true }, pixelFiring: pixels, isSampled: true)
         let initial = state(scrolling: true)
 
-        instrumentation.begin(.pill, state: initial) { nil }
-        instrumentation.begin(.scroll, state: initial) { nil }
-        instrumentation.didUpdate(state: state(pose: .visible, animating: true))
-        instrumentation.didUpdate(state: state(pose: .visible, scrolling: true))
+        instrumentation.begin(state: initial) { nil }
+        instrumentation.begin(state: initial) { nil }
+        instrumentation.didUpdate(state: state(isVisible: true, animating: true))
+        instrumentation.didUpdate(state: state(isVisible: true, scrolling: true))
 
         XCTAssertTrue(pixels.actualFireCalls.isEmpty)
 
-        instrumentation.didUpdate(state: state(pose: .visible))
-        instrumentation.interrupt(state: nil)
+        instrumentation.didUpdate(state: state(isVisible: true))
+        instrumentation.interrupt()
 
         XCTAssertEqual(pixels.actualFireCalls.count, 1)
         let call = try XCTUnwrap(pixels.actualFireCalls.first)
         XCTAssertEqual(call.frequency, .standard)
-        XCTAssertEqual(call.pixel.name, "toolbar_reveal_outcome")
-        XCTAssertEqual(call.pixel.parameters, [
-            "trigger": "pill",
-            "outcome": "revealed",
-            "position": "bottom",
-            "startPose": "hidden",
-            "pose": "visible",
-            "startedDuringScroll": "true",
-            "animating": "false",
-            "scrolling": "false",
-            "webKeyboard": "false",
-            "interactionDisabled": "false",
-            "delegateAttached": "true",
-            "pillAvailable": "true",
-            "interactiveInsets": "false",
-            "deferredInsets": "false"
-        ])
+        XCTAssertEqual(call.pixel.name, "toolbar_reveal_succeeded")
+        XCTAssertNil(call.pixel.parameters)
+        XCTAssertNil(call.pixel.standardParameters)
     }
 
     func testReportsAPartialMorphThatNeverSettlesByTheDeadline() async throws {
@@ -73,48 +59,59 @@ final class ToolbarRevealInstrumentationTests: XCTestCase {
             sleep: { intervals.append($0) }
         )
 
-        instrumentation.begin(.scroll, state: state(scrolling: true, position: .top)) {
+        instrumentation.begin(state: state(scrolling: true, delegateAttached: true)) {
             reachedDeadline.fulfill()
-            return self.state(
-                pose: .partial,
-                animating: true,
-                delegateAttached: false,
-                pillAvailable: false,
-                interactiveInsets: true,
-                deferredInsets: true,
-                position: .top
-            )
+            return self.state(animating: true, delegateAttached: false)
         }
         await fulfillment(of: [reachedDeadline], timeout: 1)
 
         XCTAssertEqual(intervals, [2_000_000_000, 3_000_000_000])
         XCTAssertEqual(pixels.actualFireCalls.count, 1)
-        let parameters = try XCTUnwrap(pixels.actualFireCalls.first?.pixel.parameters)
-        XCTAssertEqual(parameters["outcome"], "still_hidden")
-        XCTAssertEqual(parameters["trigger"], "scroll")
-        XCTAssertEqual(parameters["position"], "top")
-        XCTAssertEqual(parameters["pose"], "partial")
-        XCTAssertEqual(parameters["animating"], "true")
-        XCTAssertEqual(parameters["delegateAttached"], "false")
-        XCTAssertEqual(parameters["pillAvailable"], "false")
-        XCTAssertEqual(parameters["interactiveInsets"], "true")
-        XCTAssertEqual(parameters["deferredInsets"], "true")
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        XCTAssertEqual(call.frequency, .standard)
+        XCTAssertEqual(call.pixel.name, "toolbar_reveal_missed")
+        XCTAssertEqual(call.pixel.parameters, ["delegateAttached": "false"])
+        XCTAssertNil(call.pixel.standardParameters)
+        XCTAssertFalse(instrumentation.canBeginAttempt)
     }
 
-    func testReportsKeyboardSuppressionSeparatelyFromARevealFailure() async {
+    func testSettledMissReportsAnAttachedDelegateAtTheFirstCheck() async throws {
+        let pixels = PixelKitMock()
+        let checkedChrome = expectation(description: "checked chrome")
+        var intervals: [UInt64] = []
+        let instrumentation = ToolbarRevealInstrumentation(
+            isEnabled: { true },
+            pixelFiring: pixels,
+            isSampled: true,
+            sleep: { intervals.append($0) }
+        )
+
+        instrumentation.begin(state: state()) {
+            checkedChrome.fulfill()
+            return self.state()
+        }
+        await fulfillment(of: [checkedChrome], timeout: 1)
+
+        XCTAssertEqual(intervals, [2_000_000_000])
+        XCTAssertEqual(pixels.actualFireCalls.count, 1)
+        let call = try XCTUnwrap(pixels.actualFireCalls.first)
+        XCTAssertEqual(call.pixel.name, "toolbar_reveal_missed")
+        XCTAssertEqual(call.pixel.parameters, ["delegateAttached": "true"])
+    }
+
+    func testMissingSnapshotDiscardsAttempt() async {
         let pixels = PixelKitMock()
         let checkedChrome = expectation(description: "checked chrome")
         let instrumentation = ToolbarRevealInstrumentation(isEnabled: { true }, pixelFiring: pixels, isSampled: true, sleep: { _ in })
 
-        instrumentation.begin(.bottomTap, state: state()) {
+        instrumentation.begin(state: state()) {
             checkedChrome.fulfill()
-            return self.state(webKeyboard: true, interactionDisabled: true)
+            return nil
         }
         await fulfillment(of: [checkedChrome], timeout: 1)
 
-        XCTAssertEqual(pixels.actualFireCalls.count, 1)
-        XCTAssertEqual(pixels.actualFireCalls.first?.pixel.parameters?["outcome"], "suppressed")
-        XCTAssertEqual(pixels.actualFireCalls.first?.pixel.parameters?["trigger"], "bottom_tap")
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+        XCTAssertTrue(instrumentation.canBeginAttempt)
     }
 
     func testActiveScrollingAtDeadlineDoesNotCountAsARevealFailure() async {
@@ -124,28 +121,26 @@ final class ToolbarRevealInstrumentationTests: XCTestCase {
         let instrumentation = ToolbarRevealInstrumentation(isEnabled: { true }, pixelFiring: pixels, isSampled: true, sleep: { _ in })
         let scrollingState = state(scrolling: true)
 
-        instrumentation.begin(.scroll, state: scrollingState) {
+        instrumentation.begin(state: scrollingState) {
             reachedDeadline.fulfill()
             return scrollingState
         }
         await fulfillment(of: [reachedDeadline], timeout: 1)
 
-        XCTAssertEqual(pixels.actualFireCalls.count, 1)
-        XCTAssertEqual(pixels.actualFireCalls.first?.pixel.parameters?["outcome"], "interrupted")
-        XCTAssertEqual(pixels.actualFireCalls.first?.pixel.parameters?["scrolling"], "true")
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+        XCTAssertTrue(instrumentation.canBeginAttempt)
     }
 
     func testContextChangeInterruptsPendingReveal() {
         let pixels = PixelKitMock()
         let instrumentation = ToolbarRevealInstrumentation(isEnabled: { true }, pixelFiring: pixels, isSampled: true)
-        instrumentation.begin(.pill, state: state()) { nil }
+        instrumentation.begin(state: state()) { nil }
 
-        instrumentation.interrupt(state: state(pose: .partial))
-        instrumentation.didUpdate(state: state(pose: .visible))
+        instrumentation.interrupt()
+        instrumentation.didUpdate(state: state(isVisible: true))
 
-        XCTAssertEqual(pixels.actualFireCalls.count, 1)
-        XCTAssertEqual(pixels.actualFireCalls.first?.pixel.parameters?["outcome"], "interrupted")
-        XCTAssertEqual(pixels.actualFireCalls.first?.pixel.parameters?["pose"], "partial")
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+        XCTAssertTrue(instrumentation.canBeginAttempt)
     }
 
     func testHonorsRuntimeFlagChangesAndCapsReportsInSampledSession() {
@@ -153,24 +148,24 @@ final class ToolbarRevealInstrumentationTests: XCTestCase {
         var enabled = false
         let instrumentation = ToolbarRevealInstrumentation(isEnabled: { enabled }, pixelFiring: pixels, isSampled: true)
 
-        instrumentation.begin(.pill, state: state()) { nil }
+        instrumentation.begin(state: state()) { nil }
         XCTAssertFalse(instrumentation.hasPendingAttempt)
 
         enabled = true
-        instrumentation.begin(.pill, state: state()) { nil }
+        instrumentation.begin(state: state()) { nil }
         enabled = false
-        instrumentation.didUpdate(state: state(pose: .visible))
+        instrumentation.didUpdate(state: state(isVisible: true))
 
         XCTAssertFalse(instrumentation.hasPendingAttempt)
         XCTAssertTrue(pixels.actualFireCalls.isEmpty)
 
         enabled = true
-        for _ in 0..<4 {
-            instrumentation.begin(.pill, state: state()) { nil }
-            instrumentation.didUpdate(state: state(pose: .visible))
+        for _ in 0..<2 {
+            instrumentation.begin(state: state()) { nil }
+            instrumentation.didUpdate(state: state(isVisible: true))
         }
 
-        XCTAssertEqual(pixels.actualFireCalls.count, 3)
+        XCTAssertEqual(pixels.actualFireCalls.count, 1)
         XCTAssertFalse(instrumentation.canBeginAttempt)
     }
 
@@ -178,34 +173,22 @@ final class ToolbarRevealInstrumentationTests: XCTestCase {
         let pixels = PixelKitMock()
         let instrumentation = ToolbarRevealInstrumentation(isEnabled: { true }, pixelFiring: pixels, isSampled: false)
 
-        instrumentation.begin(.pill, state: state()) { nil }
-        instrumentation.didUpdate(state: state(pose: .visible))
+        instrumentation.begin(state: state()) { nil }
+        instrumentation.didUpdate(state: state(isVisible: true))
 
         XCTAssertFalse(instrumentation.hasPendingAttempt)
         XCTAssertTrue(pixels.actualFireCalls.isEmpty)
     }
 
-    private func state(pose: ToolbarRevealInstrumentation.Pose = .hidden,
+    private func state(isVisible: Bool = false,
                        animating: Bool = false,
                        scrolling: Bool = false,
-                       webKeyboard: Bool = false,
-                       interactionDisabled: Bool = false,
-                       delegateAttached: Bool = true,
-                       pillAvailable: Bool = true,
-                       interactiveInsets: Bool = false,
-                       deferredInsets: Bool = false,
-                       position: AddressBarPosition = .bottom) -> ToolbarRevealInstrumentation.State {
+                       delegateAttached: Bool = true) -> ToolbarRevealInstrumentation.State {
         ToolbarRevealInstrumentation.State(
-            position: position,
-            pose: pose,
+            isVisible: isVisible,
             animating: animating,
             scrolling: scrolling,
-            webKeyboard: webKeyboard,
-            interactionDisabled: interactionDisabled,
-            delegateAttached: delegateAttached,
-            pillAvailable: pillAvailable,
-            interactiveInsets: interactiveInsets,
-            deferredInsets: deferredInsets
+            delegateAttached: delegateAttached
         )
     }
 }

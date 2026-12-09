@@ -1,84 +1,22 @@
 {
-    "toolbar_reveal_outcome": {
-        "description": "Reports the outcome of a sampled swipe or tap to reveal the floating browser toolbar.",
+    "toolbar_reveal_succeeded": {
+        "description": "The floating browser toolbar reappeared after a sampled reveal gesture.",
         "owners": ["brindy"],
-        "triggers": ["user_interaction", "feature_lifecycle", "scheduled", "exception"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"],
+        "expires": "2027-02-09"
+    },
+    "toolbar_reveal_missed": {
+        "description": "The floating browser toolbar remained hidden or partially visible when a sampled reveal gesture timed out.",
+        "owners": ["brindy"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
             {
-                "key": "trigger",
-                "description": "The reveal gesture.",
-                "type": "string",
-                "enum": ["pill", "bottom_tap", "scroll"]
-            },
-            {
-                "key": "outcome",
-                "description": "Whether the toolbar became fully visible, stayed hidden or partially visible, was interrupted, or was suppressed.",
-                "type": "string",
-                "enum": ["revealed", "still_hidden", "interrupted", "suppressed"]
-            },
-            {
-                "key": "position",
-                "description": "Address bar placement.",
-                "type": "string",
-                "enum": ["top", "bottom"]
-            },
-            {
-                "key": "startPose",
-                "description": "Toolbar visibility before the reveal.",
-                "type": "string",
-                "enum": ["hidden", "partial"]
-            },
-            {
-                "key": "pose",
-                "description": "Toolbar visibility at the outcome.",
-                "type": "string",
-                "enum": ["hidden", "partial", "visible"]
-            },
-            {
-                "key": "startedDuringScroll",
-                "description": "Whether the scroll view was tracking, dragging, or decelerating when the reveal started.",
-                "type": "boolean"
-            },
-            {
-                "key": "animating",
-                "description": "Whether the toolbar animation was still active at the outcome.",
-                "type": "boolean"
-            },
-            {
-                "key": "scrolling",
-                "description": "Whether the scroll view was tracking, dragging, or decelerating at the outcome.",
-                "type": "boolean"
-            },
-            {
-                "key": "webKeyboard",
-                "description": "Whether the browser still marked web input as editing at the outcome.",
-                "type": "boolean"
-            },
-            {
-                "key": "interactionDisabled",
-                "description": "Whether toolbar scroll interaction was disabled at the outcome.",
-                "type": "boolean"
-            },
-            {
                 "key": "delegateAttached",
-                "description": "Whether the active web view still had the toolbar scroll delegate at the outcome.",
-                "type": "boolean"
-            },
-            {
-                "key": "pillAvailable",
-                "description": "Whether the collapsed toolbar pill was available at the outcome.",
-                "type": "boolean"
-            },
-            {
-                "key": "interactiveInsets",
-                "description": "Whether the web view's interactive inset change was active at the outcome.",
-                "type": "boolean"
-            },
-            {
-                "key": "deferredInsets",
-                "description": "Whether a web view inset update was deferred at the outcome.",
+                "description": "Whether the active web view still had the toolbar scroll delegate when the reveal timed out.",
                 "type": "boolean"
             }
         ],

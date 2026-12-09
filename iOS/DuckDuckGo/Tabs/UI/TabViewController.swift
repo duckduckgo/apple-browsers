@@ -323,9 +323,9 @@ class TabViewController: UIViewController {
     private(set) lazy var pageSignalsMonitor = PageSignalsMonitor(tld: storageCache.tld,
                                                                   eventMapping: PageSignalsEventMapper(pixelFiring: pixelFiring))
     private var hasAppliedFloatingUIScrollViewInsets = false
-    private(set) var hasDeferredFloatingUIInsets = false
+    private var hasDeferredFloatingUIInsets = false
     private var appliedViewportInsetRange: (minimum: UIEdgeInsets, maximum: UIEdgeInsets)?
-    private(set) var isInteractiveObscuredInsetsChangeActive = false
+    private var isInteractiveObscuredInsetsChangeActive = false
 
     private enum InteractiveObscuredInsetsChangeSelector {
         static let begin = NSSelectorFromString("_beginInteractiveObscuredInsetsChange")

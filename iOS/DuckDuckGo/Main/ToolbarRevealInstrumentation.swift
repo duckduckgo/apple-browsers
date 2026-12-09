@@ -22,57 +22,26 @@ import PixelKit
 @MainActor
 final class ToolbarRevealInstrumentation {
 
-    enum Trigger: String {
-        case pill
-        case bottomTap = "bottom_tap"
-        case scroll
-    }
-
-    enum Pose: String {
-        case hidden
-        case partial
-        case visible
-    }
-
-    enum Outcome: String {
-        case revealed
-        case stillHidden = "still_hidden"
-        case interrupted
-        case suppressed
-    }
-
     struct State {
-        let position: AddressBarPosition
-        let pose: Pose
+        let isVisible: Bool
         let animating: Bool
         let scrolling: Bool
-        let webKeyboard: Bool
-        let interactionDisabled: Bool
         let delegateAttached: Bool
-        let pillAvailable: Bool
-        let interactiveInsets: Bool
-        let deferredInsets: Bool
 
         var isSettled: Bool { !animating && !scrolling }
     }
 
     typealias Sleep = @MainActor (UInt64) async throws -> Void
 
-    private struct Attempt {
-        let trigger: Trigger
-        let initialState: State
-    }
-
     private final class Session {
         let isSampled: Bool
-        var completedAttempts = 0
+        var didReport = false
 
         init(isSampled: Bool) {
             self.isSampled = isSampled
         }
     }
 
-    private static let maximumAttempts = 3
     private static let settlementIntervals: [UInt64] = [2_000_000_000, 3_000_000_000]
     private static let appSession = Session(isSampled: Int.random(in: 0..<100) == 0)
 
@@ -80,13 +49,12 @@ final class ToolbarRevealInstrumentation {
     private let isEnabled: () -> Bool
     private let pixelFiring: PixelFiring?
     private let sleep: Sleep
-    private var attempt: Attempt?
     private var deadline: Task<Void, Never>?
 
-    var hasPendingAttempt: Bool { attempt != nil }
+    var hasPendingAttempt: Bool { deadline != nil }
 
     var canBeginAttempt: Bool {
-        session.isSampled && session.completedAttempts < Self.maximumAttempts && !hasPendingAttempt && isEnabled()
+        session.isSampled && !session.didReport && !hasPendingAttempt && isEnabled()
     }
 
     init(isEnabled: @escaping () -> Bool,
@@ -103,30 +71,26 @@ final class ToolbarRevealInstrumentation {
         deadline?.cancel()
     }
 
-    func begin(_ trigger: Trigger, state: State, snapshot: @escaping () -> State?) {
-        guard state.pose != .visible, canBeginAttempt else { return }
-        attempt = Attempt(trigger: trigger, initialState: state)
-
+    func begin(state: State, snapshot: @escaping () -> State?) {
+        guard !state.isVisible, canBeginAttempt else { return }
         let sleep = self.sleep
         deadline = Task { [weak self] in
-            var latestState = state
             do {
-                for interval in Self.settlementIntervals {
+                let intervals = Self.settlementIntervals
+                for (index, interval) in intervals.enumerated() {
                     try await sleep(interval)
                     try Task.checkCancellation()
-                    guard let state = snapshot() else {
-                        self?.interrupt(state: latestState)
+                    guard self?.isEnabled() == true, let state = snapshot() else {
+                        self?.interrupt()
                         return
                     }
-                    latestState = state
-                    if state.isSettled {
+                    if state.isSettled || index == intervals.count - 1 {
                         self?.finishFromSnapshot(state: state)
                         return
                     }
                 }
-                self?.finishFromSnapshot(state: latestState)
             } catch {
-                // The attempt settled or was interrupted before the deadline.
+                if !Task.isCancelled { self?.interrupt() }
             }
         }
     }
@@ -134,76 +98,55 @@ final class ToolbarRevealInstrumentation {
     func didUpdate(state: State) {
         guard hasPendingAttempt else { return }
         guard isEnabled() else {
-            clearAttempt()
+            interrupt()
             return
         }
-        if state.pose == .visible, state.isSettled {
-            finish(.revealed, state: state)
+        if state.isVisible, state.isSettled {
+            finish(.succeeded)
         }
     }
 
-    func interrupt(state: State?) {
-        guard let attempt else { return }
-        finish(.interrupted, state: state ?? attempt.initialState)
-    }
-
-    private func finishFromSnapshot(state: State) {
-        if state.pose == .visible, state.isSettled {
-            finish(.revealed, state: state)
-        } else if state.pose == .visible || state.scrolling {
-            finish(.interrupted, state: state)
-        } else if state.interactionDisabled || state.webKeyboard {
-            finish(.suppressed, state: state)
-        } else {
-            finish(.stillHidden, state: state)
-        }
-    }
-
-    private func finish(_ outcome: Outcome, state: State) {
-        guard let attempt else { return }
-        clearAttempt()
-        guard isEnabled(), session.completedAttempts < Self.maximumAttempts else { return }
-        session.completedAttempts += 1
-        pixelFiring?.fire(ToolbarRevealPixel(
-            trigger: attempt.trigger,
-            outcome: outcome,
-            initial: attempt.initialState,
-            final: state
-        ), frequency: .standard)
-    }
-
-    private func clearAttempt() {
-        attempt = nil
+    func interrupt() {
         deadline?.cancel()
         deadline = nil
     }
+
+    private func finishFromSnapshot(state: State) {
+        if state.isVisible, state.isSettled {
+            finish(.succeeded)
+        } else if !state.isVisible, !state.scrolling {
+            finish(.missed(delegateAttached: state.delegateAttached))
+        } else {
+            interrupt()
+        }
+    }
+
+    private func finish(_ pixel: ToolbarRevealPixel) {
+        guard hasPendingAttempt else { return }
+        interrupt()
+        guard isEnabled(), !session.didReport else { return }
+        session.didReport = true
+        pixelFiring?.fire(pixel, frequency: .standard)
+    }
 }
 
-private struct ToolbarRevealPixel: PixelKit.Event {
-    let trigger: ToolbarRevealInstrumentation.Trigger
-    let outcome: ToolbarRevealInstrumentation.Outcome
-    let initial: ToolbarRevealInstrumentation.State
-    let final: ToolbarRevealInstrumentation.State
+private enum ToolbarRevealPixel: PixelKit.Event {
+    case succeeded
+    case missed(delegateAttached: Bool)
 
-    var name: String { "toolbar_reveal_outcome" }
+    var name: String {
+        switch self {
+        case .succeeded: "toolbar_reveal_succeeded"
+        case .missed: "toolbar_reveal_missed"
+        }
+    }
+
     var standardParameters: [PixelKitStandardParameter]? { nil }
 
     var parameters: [String: String]? {
-        [
-            "trigger": trigger.rawValue,
-            "outcome": outcome.rawValue,
-            "position": initial.position.rawValue,
-            "startPose": initial.pose.rawValue,
-            "pose": final.pose.rawValue,
-            "startedDuringScroll": String(initial.scrolling),
-            "animating": String(final.animating),
-            "scrolling": String(final.scrolling),
-            "webKeyboard": String(final.webKeyboard),
-            "interactionDisabled": String(final.interactionDisabled),
-            "delegateAttached": String(final.delegateAttached),
-            "pillAvailable": String(final.pillAvailable),
-            "interactiveInsets": String(final.interactiveInsets),
-            "deferredInsets": String(final.deferredInsets)
-        ]
+        switch self {
+        case .succeeded: nil
+        case .missed(let delegateAttached): ["delegateAttached": String(delegateAttached)]
+        }
     }
 }

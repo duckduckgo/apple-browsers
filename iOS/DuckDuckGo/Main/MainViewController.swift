@@ -415,7 +415,7 @@ class MainViewController: UIViewController {
     private lazy var floatingDomainCapsuleController = FloatingDomainCapsuleController { [weak self] in
         guard let self else { return }
         if let tab = self.currentTab {
-            self.beginToolbarRevealAttempt(.pill, from: tab)
+            self.beginToolbarRevealAttempt(from: tab)
         }
         self.chromeManager.reset(animated: true)
     }
@@ -2364,6 +2364,9 @@ class MainViewController: UIViewController {
         let safeAreaFrame = view.safeAreaLayoutGuide.layoutFrame.insetBy(dx: 0, dy: -additionalSafeAreaInsets.bottom)
         let intersection = safeAreaFrame.intersection(keyboardFrameInView)
         let keyboardVisible = intersection.height > 0
+        if keyboardVisible && !isKeyboardOverlappingContent {
+            interruptToolbarRevealAttempt()
+        }
         isKeyboardOverlappingContent = keyboardVisible
         keyboardHeight = keyboardFrameInView.height
         updateOnScreenKeyboardVisibility(view.bounds.intersection(keyboardFrameInView).height)
@@ -6094,7 +6097,7 @@ extension MainViewController: BrowserChromeDelegate {
     }
 
     func recordToolbarRevealBottomTap(from tab: TabViewController) {
-        beginToolbarRevealAttempt(.bottomTap, from: tab)
+        beginToolbarRevealAttempt(from: tab)
     }
 
     func interruptToolbarRevealAttempt(from tab: TabViewController) {
@@ -6104,25 +6107,24 @@ extension MainViewController: BrowserChromeDelegate {
 
     private func interruptToolbarRevealAttempt() {
         chromeManager?.cancelToolbarRevealScrollAttempt()
-        toolbarRevealInstrumentation.interrupt(state: nil)
+        toolbarRevealInstrumentation.interrupt()
     }
 
     private func makeToolbarRevealScrollAttempt() -> (() -> Void)? {
         guard toolbarRevealInstrumentation.canBeginAttempt,
               let tab = currentTab,
-              let state = toolbarRevealState(for: tab), state.pose != .visible else { return nil }
+              let state = toolbarRevealState(for: tab), !state.isVisible else { return nil }
         return { [weak self, weak tab] in
             guard let self, let tab else { return }
-            self.beginToolbarRevealAttempt(.scroll, from: tab, initialState: state)
+            self.beginToolbarRevealAttempt(from: tab, initialState: state)
         }
     }
 
-    private func beginToolbarRevealAttempt(_ trigger: ToolbarRevealInstrumentation.Trigger,
-                                           from tab: TabViewController,
+    private func beginToolbarRevealAttempt(from tab: TabViewController,
                                            initialState: ToolbarRevealInstrumentation.State? = nil) {
         guard toolbarRevealInstrumentation.canBeginAttempt,
               let currentState = toolbarRevealState(for: tab) else { return }
-        toolbarRevealInstrumentation.begin(trigger, state: initialState ?? currentState) { [weak self, weak tab] in
+        toolbarRevealInstrumentation.begin(state: initialState ?? currentState) { [weak self, weak tab] in
             guard let self, let tab else { return nil }
             return self.toolbarRevealState(for: tab)
         }
@@ -6147,27 +6149,13 @@ extension MainViewController: BrowserChromeDelegate {
         let toolbarAlpha = renderedAlpha(of: toolbar)
         let omnibarContainer: UIView = viewCoordinator.isOmnibarInToolbar ? toolbar : navigationBar
         let omnibarAlpha = min(renderedAlpha(of: omnibarContainer), renderedAlpha(of: omniBar.barView))
-        let pose: ToolbarRevealInstrumentation.Pose
-        if toolbarAlpha <= 0.01, omnibarAlpha <= 0.01 {
-            pose = .hidden
-        } else if currentBarsVisibility == 1, toolbarAlpha >= 0.99, omnibarAlpha >= 0.99 {
-            pose = .visible
-        } else {
-            pose = .partial
-        }
+        let isVisible = currentBarsVisibility == 1 && toolbarAlpha >= 0.99 && omnibarAlpha >= 0.99
 
         let scrollView = webView.scrollView
-        let pill = floatingDomainCapsuleController.button
-        return .init(position: viewCoordinator.addressBarPosition,
-                     pose: pose,
+        return .init(isVisible: isVisible,
                      animating: chromeMorphAnimator.isAnimating,
                      scrolling: scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating,
-                     webKeyboard: viewCoordinator.isWebInputEditing,
-                     interactionDisabled: isChromeScrollInteractionDisabled,
-                     delegateAttached: chromeManager.isAttached(to: scrollView),
-                     pillAvailable: pill.isEnabled && pill.isUserInteractionEnabled && renderedAlpha(of: pill) > 0.01,
-                     interactiveInsets: tab.isInteractiveObscuredInsetsChangeActive,
-                     deferredInsets: tab.hasDeferredFloatingUIInsets)
+                     delegateAttached: chromeManager.isAttached(to: scrollView))
     }
     
     func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {

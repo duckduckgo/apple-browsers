@@ -38,7 +38,6 @@ enum MismatchValues: Int {
 }
 
 public protocol MismatchCalculator {
-    init(database: DataBrokerProtectionRepository, pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>)
     func calculateMismatches()
 }
 
@@ -46,13 +45,22 @@ public struct DefaultMismatchCalculator: MismatchCalculator {
 
     let database: DataBrokerProtectionRepository
     let pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>
+    let settings: DataBrokerProtectionSettings
+    let now: () -> Date
 
-    public init(database: any DataBrokerProtectionRepository, pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>) {
+    public init(database: any DataBrokerProtectionRepository,
+                pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
+                settings: DataBrokerProtectionSettings,
+                now: @escaping () -> Date = Date.init) {
         self.database = database
         self.pixelHandler = pixelHandler
+        self.settings = settings
+        self.now = now
     }
 
     public func calculateMismatches() {
+        guard !hasFiredToday else { return }
+
         let brokerProfileQueryData: [BrokerProfileQueryData]
         do {
             brokerProfileQueryData = try database.fetchActiveBrokerProfileQueryData()
@@ -62,6 +70,7 @@ public struct DefaultMismatchCalculator: MismatchCalculator {
         }
 
         let parentBrokerProfileQueryData = brokerProfileQueryData.filter { $0.dataBroker.parent == nil }
+        var didFire = false
 
         for parent in parentBrokerProfileQueryData {
             guard let parentMatches = parent.scanJobData.historyEvents.matchesForLastEvent() else { continue }
@@ -81,8 +90,18 @@ public struct DefaultMismatchCalculator: MismatchCalculator {
                         value: mismatchValue.rawValue
                     )
                 )
+                didFire = true
             }
         }
+
+        if didFire {
+            settings.lastMismatchCalculationDate = now()
+        }
+    }
+
+    private var hasFiredToday: Bool {
+        guard let lastFired = settings.lastMismatchCalculationDate else { return false }
+        return Calendar.current.isDate(lastFired, inSameDayAs: now())
     }
 }
 

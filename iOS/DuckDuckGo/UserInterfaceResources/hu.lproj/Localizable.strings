@@ -298,6 +298,12 @@
 /* Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message. */
 "aichat.attachment.image.turn.limit" = "Egyszerre csak %d képet csatolhatsz.";
 
+/* Attachment menu option to add one or more files to a Duck.ai message */
+"aichat.attachment.option.add.files" = "Fájlok hozzáadása";
+
+/* Attachment menu option to add one or more images to a Duck.ai message */
+"aichat.attachment.option.add.images" = "Képek hozzáadása";
+
 /* attachment-menu option that opens the Choose Tabs picker */
 "aichat.attachment.option.add.tabs" = "Lapok hozzáadása";
 
@@ -517,6 +523,15 @@
 /* Spoken name of the inline attachment icon in the multi-tab feature promotion, used in the VoiceOver accessibility label. */
 "aichat.multiTab.promotion.attachment" = "melléklet";
 
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the file picker so the user can attach a PDF or other document for Duck.ai to summarize. */
+"aichat.new-chat-hint.documents" = "PDF összefoglalása";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it selects the image generation tool. */
+"aichat.new-chat-hint.image-generation" = "Kép létrehozása";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the photo library so the user can ask about a photo. */
+"aichat.new-chat-hint.photo" = "Kérdés a fényképekről";
+
 /* VoiceOver label of the Duck.ai attachment chip holding a long block of text the user pasted */
 "aichat.pasted.text.accessibility.label" = "Beillesztett szöveg";
 
@@ -597,6 +612,9 @@
 
 /* Link inside the Duck.ai Terms of Service disclaimer that opens the Duck.ai Privacy Policy and Terms of Service page */
 "aichat.termsOfService.disclaimer.link" = "Adatvédelmi szabályzat és Szolgáltatási feltételek";
+
+/* Accessibility label for the circled-plus button that opens the attach and tools menu in the Duck.ai native input toolbar */
+"aichat.toolbar.add.button.accessibility.label" = "Hozzáadás";
 
 /* Accessibility label for the attachment button in the Duck.ai native input toolbar */
 "aichat.toolbar.attach.button.accessibility.label" = "Csatolás";
@@ -1570,6 +1588,66 @@
 /* No comment provided by engineer. */
 "Brokers" = "Brókerek";
 
+/* Title of the prompt asking to let Duck.ai switch tabs */
+"browser-tool.permission.title.switch-to-tab" = "A Duck.ai másik lapra váltásának engedélyezése?";
+
+/* Heading for Duck.ai browser tools that perform actions */
+"browser-tool.settings.can-do" = "Mit tehet a Duck.ai";
+
+/* Heading for read-only Duck.ai browser tools */
+"browser-tool.settings.can-see" = "Mit láthat a Duck.ai";
+
+/* Explains the scope of Duck.ai browser tool permissions in Settings */
+"browser-tool.settings.caption" = "Annak kiválasztása, hogy milyen műveleteket végezhet a Duck.ai a böngészőben, és hogy cselekedhet-e minden alkalommal engedélykérés nélkül. Ezek a beállítások minden webhelyre és csevegésre érvényesek.";
+
+/* Description of Duck.ai's Find in Page browser tool */
+"browser-tool.settings.find-in-page.detail" = "Szöveg keresése egy oldalon, és az egyes találatok körüli rövid részletek megtekintése.";
+
+/* Description of Duck.ai's List Open Tabs browser tool */
+"browser-tool.settings.list-open-tabs.detail" = "Minden megnyitott lap címének és webcímének megtekintése.";
+
+/* Name of Duck.ai's browser tool for listing open tabs */
+"browser-tool.settings.list-open-tabs.title" = "Megnyitott lapok listázása";
+
+/* Description of Duck.ai's Read Tab Content browser tool */
+"browser-tool.settings.read-tab-content.detail" = "Egy lap címének, webcímének és szövegének felolvasása.";
+
+/* Name of Duck.ai's browser tool for reading a tab */
+"browser-tool.settings.read-tab-content.title" = "Lap tartalmának felolvasása";
+
+/* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.message" = "Ez visszaállítja az összes böngészőeszköz alapértelmezett engedélyét.";
+
+/* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.title" = "Böngésző-hozzáférés visszaállítása?";
+
+/* Button that restores the default permission for every Duck.ai browser tool */
+"browser-tool.settings.reset-all" = "Összes visszaállítása";
+
+/* Description of Duck.ai's Search Browsing History browser tool */
+"browser-tool.settings.search-history.detail" = "Keresés a meglátogatott webhelyek között, a csevegés előtti látogatásokat is beleértve.";
+
+/* Name of Duck.ai's browser tool for searching browsing history */
+"browser-tool.settings.search-history.title" = "Böngészési előzmények keresése";
+
+/* Browser tool permission option that lets Duck.ai act without asking */
+"browser-tool.settings.state.allow" = "Engedélyezés mindig";
+
+/* Browser tool permission option that asks the user before acting */
+"browser-tool.settings.state.ask" = "Mindig kérdezzen";
+
+/* Browser tool permission option that denies access */
+"browser-tool.settings.state.deny" = "Engedélyezés soha";
+
+/* Description of Duck.ai's Switch to Tab browser tool */
+"browser-tool.settings.switch-to-tab.detail" = "Egy megnyitott lap előtérbe hozása.";
+
+/* Name of Duck.ai's browser tool for bringing an open tab forward */
+"browser-tool.settings.switch-to-tab.title" = "Váltás lapra";
+
+/* Settings screen and navigation row for Duck.ai browser tool permissions */
+"browser-tool.settings.title" = "Böngésző-hozzáférés";
+
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "A visszavonás egynél többször nem engedélyezett";
 
@@ -2158,6 +2236,12 @@
 /* Button that lets Duck.ai use the on-device model. */
 "duckai.local-model-access.turn-on" = "Bekapcsolás";
 
+/* Button that downloads the on-device model for Duck.ai page summaries. %@ is the download size, such as 975 MB. */
+"duckai.local-model-install.install" = "Telepítés (%@)";
+
+/* Second paragraph of the pop-up that offers to download an on-device AI for Duck.ai page summaries. */
+"duckai.local-model-install.prompt.future-use" = "A telepítés után az eszközön futó AI-t használjuk az oldalak jövőbeli összefoglalásához.";
+
 /* AI features settings explanation */
 "duckai.preferences.text.markdown" = "A DuckDuckGo AI-funkciói privátak és opcionálisak. Az adataidat nem használjuk fel az AI tanítására.";
 
@@ -2238,6 +2322,39 @@
 
 /* Title of the toggle in AI Features settings that lets Duck.ai use the on-device model. %@ is the model's name, for example Apple Intelligence. */
 "duckai.settings.local-model-access.use-model.title" = "%@ használata";
+
+/* Accessibility label of the button in AI Features settings that stops downloading the on-device model. */
+"duckai.settings.local-model.cancel-download" = "Letöltés megszakítása";
+
+/* Shown in AI Features settings on iPad when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.ipad" = "Nincs elég tárhely az iPaden a modellhez.";
+
+/* Shown in AI Features settings on iPhone when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.iphone" = "Nincs elég tárhely az iPhone-on a modellhez.";
+
+/* Shown in AI Features settings when downloading the on-device model failed. */
+"duckai.settings.local-model.download-failed" = "Nem sikerült letölteni a modellt. Ellenőrizd a kapcsolatot, és próbálkozz újra.";
+
+/* Button in AI Features settings that downloads the on-device model for Duck.ai page summaries. */
+"duckai.settings.local-model.install" = "Telepítés";
+
+/* Name of the row for the downloadable on-device AI in the On-Device Model section of AI Features settings, on devices without Apple Intelligence. */
+"duckai.settings.local-model.local-ai.title" = "Helyi AI";
+
+/* Caption under the downloadable on-device AI in AI Features settings. %@ is the AI's name, such as Granite 4.0 1B. */
+"duckai.settings.local-model.model.caption" = "%@ modellt használ a feladatokhoz, például az oldalak összefoglalásához.";
+
+/* Download progress next to the on-device model's name in AI Features settings. %1$@ is how much has downloaded and %2$@ the total, such as (400 MB/975 MB). */
+"duckai.settings.local-model.progress" = "(%1$@/%2$@)";
+
+/* The on-device model's download size next to its name in AI Features settings, such as (975 MB). */
+"duckai.settings.local-model.size" = "(%@)";
+
+/* Button in AI Features settings that retries downloading the on-device model. */
+"duckai.settings.local-model.try-again" = "Próbálkozz újra";
+
+/* Button in AI Features settings that deletes the downloaded on-device model. */
+"duckai.settings.local-model.uninstall" = "Eltávolítás";
 
 /* Accessibility label for Duck.ai */
 "duckai.settings.title" = "Duck.ai";
@@ -2839,6 +2956,9 @@
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Visszalépés…";
 
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Visszalépés";
+
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Visszalépés erre: %1$@, %2$@";
 
@@ -3259,6 +3379,9 @@
 /* Placeholder text for the duck.ai input field when a chat is already active */
 "input.field.placeholder.duckai.followup" = "Válasz…";
 
+/* Placeholder text for the duck.ai input field when the image generation tool is selected */
+"input.field.placeholder.duckai.imageGeneration" = "Képek létrehozása privát módon";
+
 /* No comment provided by engineer. */
 "Install Extension" = "Bővítmény telepítése";
 
@@ -3652,6 +3775,12 @@
 /* Title text for an iOS quick action that opens VPN settings */
 "network.protection.quick-action.open-vpn" = "VPN megnyitása";
 
+/* The body of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.body" = "Nyisd meg a DuckDuckGót a VPN-kapcsolat visszaállításához.";
+
+/* The title of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.title" = "A DuckDuckGo VPN kapcsolata megszakítva";
+
 /* Button title for tooltip about VPN snooze mode */
 "network.protection.snooze.tip.action" = "További részletek";
 
@@ -3874,6 +4003,12 @@
 /* Name of the New Tab Page section showing messages, in the customization sheet */
 "new-tab-page.customization.messages" = "Üzenetek";
 
+/* Accessibility label of the blue illustrated theme option in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-blue" = "Kék";
+
+/* Accessibility label of the plain theme option, without an illustration, in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-plain" = "Egyszínű";
+
 /* Title of the sheet for customizing the New Tab Page */
 "new-tab-page.customization.title" = "Kezdőlap személyre szabása";
 
@@ -3891,9 +4026,6 @@
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.heyThere" = "Szia!";
-
-/* Dax greeting on the New Tab page. */
-"new-tab-page.dax-greeting.howCanIHelp" = "Ma miben segíthetek?";
 
 /* Dax greeting on the New Tab page. */
 "new-tab-page.dax-greeting.letsDoThis" = "Rajta, csináljuk!";
@@ -4696,6 +4828,9 @@
 /* Informational message explaining that new tabs can also be deleted individually */
 "scoped.fire.confirmation.new.tabs.info" = "Az újonnan létrehozott lapok egyenként is törölhetők.";
 
+/* Accessibility label for the button in the fire confirmation dialog that opens Data Clearing settings */
+"scoped.fire.confirmation.settings.button" = "Adattörlési beállítások";
+
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "A webhelyadatok törlése kijelentkeztethet a fiókjaidból.";
 
@@ -5046,6 +5181,12 @@
 
 /* Option to always default the omnibar toggle to Search */
 "settings.default.omnibar.mode.search" = "Keresés";
+
+/* Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats */
+"settings.delete.all.includes.duckai.chats" = "Az Összes törlése funkció a Duck.ai-csevegéseket is törli";
+
+/* Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on */
+"settings.delete.all.includes.duckai.chats.footer" = "Ha be van kapcsolva, az Összes törlése lehetőség Fire Button használatával való kiválasztása törli a Duck.ai csevegéseket is, a kitűzött csevegésekkel együtt.";
 
 /* Settings screen cell text for option to delete Duck.ai chats when using scoped fire */
 "settings.delete.duckai.chats" = "Duck.ai csevegések törlése";
@@ -6042,6 +6183,30 @@
 
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
+
+/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
+"translation.banner.subtitle" = "%1$@ nyelvről %2$@ nyelvre";
+
+/* Title of the banner offering to translate a web page that is in another language */
+"translation.banner.title" = "Lefordítod ezt az oldalt?";
+
+/* Button in the translation banner that translates the current web page */
+"translation.banner.translate" = "Lefordítás";
+
+/* Accessibility label of the button that closes the translation download sheet without downloading */
+"translation.download-sheet.close" = "Bezárás";
+
+/* Button in the translation sheet that downloads the language pack and translates the current web page */
+"translation.download-sheet.download" = "Letöltés és lefordítás";
+
+/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
+"translation.download-sheet.message" = "Ez az egyszeri letöltés lehetővé teszi, hogy privát módon, az eszközödön fordíts le %@ nyelvű oldalakat.";
+
+/* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
+"translation.download-sheet.size" = "Letöltés mérete: %@";
+
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
+"translation.download-sheet.title" = "Letöltöd a(z) %@ nyelvi csomagot?";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

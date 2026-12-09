@@ -46,6 +46,13 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
 
+    /// Temporary: one pixel per site picked on the onboarding top sites picker, pending privacy approval
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221170381632708
+    case onboardingFavoritesStepSitePixels
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
+    case onboardingSegmentedExperiment
+
     /// Simplified Fire dialog
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216512684334175
     case fireDialogSimplified
@@ -99,6 +106,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// Failsafe for waiting on embedded background content before restoring web pages.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218931841045393
     case webExtensionStateRestorationGate
+
+    /// Shows the toolbar prompt for accepting the permissions an update added to an extension it turned off.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221134881731920
+    case webExtensionUpdatePermissionsPrompt
 
     /// Turns Bitwarden on or off. While off, an installed Bitwarden is disabled but kept with its data, and the
     /// Debug menu hides Install Bitwarden. Turning the flag back on doesn't re-enable Bitwarden; the user does.
@@ -274,6 +285,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Address-bar render-performance instrumentation kill switch.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214767817210667?focus=true
     case addressBarPerformanceInstrumentation
+
+    /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
+    case startupFailureMetrics
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866720972159
     case winBackOffer
@@ -512,6 +526,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Enables the Duck.ai suggested-prompt chips below the New Tab Page omnibar's Duck.ai input
     case aiChatNtpSuggestedPrompts
 
+    /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
+    case aiChatPromptSuggestions
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213279513677422
     case aiChatSidebarFloating
 
@@ -611,9 +628,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217191536064249?focus=true
     case syncCanWriteUnifiedDeviceList
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217684925915706?focus=true
-    case syncCanUsePatchEndpointForLegacyDeviceRename
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217191536064261?focus=true
     case syncCanReadUnifiedDeviceList
 
@@ -622,6 +636,15 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220822581493341
     case sendSyncSetupWideEvent
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219707519182266?focus=true
+    case syncLoginAuditLog
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219707245498821?focus=true
+    case syncLoginNotification
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221064841943089?focus=true
+    case syncAuditLogBackgroundPolling
 
     /// Kill switch for the privacy disclosure shown while a file or image attachment is staged in
     /// a Duck.ai input.
@@ -710,10 +733,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218321368831117
     case aiChatBrowserToolRequestAccess
 
-    /// Page Signals: Extended Site Breakage Diagostics
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219073365875860
-    case pageSignals
-
     /// Declared Age Range: age signal request
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
@@ -738,25 +757,37 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220871979531854
     case aiChatNewChatDefaultModel
 
+    /// After a second pick of a non-default model, points Duck.ai users to the default model setting.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221092381002716
+    case aiChatDefaultModelNudge
+
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button.
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449
     case aiChatOfferTranslationAndSummarize
 
+    /// Duck.ai actions for selected text: a toolbar over the selection and a Duck.ai submenu in the context menu.
+    /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1217794811303080
+    case aiChatSelectionTools
+
     /// Removes tracking parameters without `URLComponents`, which is slow and memory-hungry on very large URLs.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220580902953934
     case fastTrackingParameterFilter
+
+    /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
+    case trafficLightObserver
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
 
-    /// Cohorts for the onboarding Chrome extension install experiment
-    public enum OnboardingChromeExtensionCohort: String, FeatureFlagCohortDescribing {
+    /// Cohorts for the onboarding favorites step experiment: only treatment sees the step
+    public enum OnboardingFavoritesStepCohort: String, FeatureFlagCohortDescribing {
         case control
         case treatment
     }
 
-    /// Cohorts for the onboarding favorites step experiment: only treatment sees the step
-    public enum OnboardingFavoritesStepCohort: String, FeatureFlagCohortDescribing {
+    /// Cohorts for the segmented onboarding experiment: only treatment gets the download reason screen
+    public enum OnboardingSegmentedCohort: String, FeatureFlagCohortDescribing {
         case control
         case treatment
     }
@@ -796,7 +827,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .newTabPageRebranding:
             Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appRebranding))
         case .onboardingChromeExtension:
-            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension), cohortType: OnboardingChromeExtensionCohort.self)
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension))
         case .onboardingSearchOrChat:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSearchOrChat))
         case .onboardingFavoritesStepExperiment:
@@ -804,6 +835,14 @@ extension FeatureFlag: FeatureFlagDescribing {
                 defaultValue: .disabled,
                 source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment),
                 cohortType: OnboardingFavoritesStepCohort.self
+            )
+        case .onboardingFavoritesStepSitePixels:
+            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepSitePixels))
+        case .onboardingSegmentedExperiment:
+            Config(
+                defaultValue: .internalOnlyWithCohort(OnboardingSegmentedCohort.control),
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSegmentedExperiment),
+                cohortType: OnboardingSegmentedCohort.self
             )
         case .fireDialogSimplified:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fireDialogSimplified))
@@ -835,6 +874,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.lightweightReloadOnDataClear), category: .webExtensions)
         case .webExtensionStateRestorationGate:
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.stateRestorationGate), category: .webExtensions)
+        case .webExtensionUpdatePermissionsPrompt:
+            Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.updatePermissionsPrompt), category: .webExtensions)
         case .cpmBackgroundLoadRestart:
             Config(defaultValue: .enabled, source: .remoteReleasable(WebExtensionsSubfeature.cpmBackgroundLoadRestart), category: .webExtensions)
         case .cpmNetworkProcessRecovery:
@@ -858,7 +899,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .adBlockingExtensionEnabledByDefault:
             Config(source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabledByDefault), category: .adBlocking)
         case .segmentSkip:
-            Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.mvpEnabled), category: .adBlocking)
+            Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.softLaunchEnabled), supportsLocalOverriding: true, category: .adBlocking)
         case .forceDarkModeOnWebsites:
             Config(source: .remoteReleasable(ForceDarkModeOnWebsitesSubfeature.featureRollout), category: .webExtensions)
         case .syncSeamlessAccountSwitching:
@@ -935,6 +976,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.unifiedURLPredictor))
         case .addressBarPerformanceInstrumentation:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.addressBarPerformanceInstrumentation))
+        case .startupFailureMetrics:
+            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.startupFailureMetrics), category: .other)
         case .winBackOffer:
             Config(source: .remoteReleasable(PrivacyProSubfeature.winBackOffer), category: .vpn)
         case .blackFridayCampaign:
@@ -1014,7 +1057,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatAskAboutSerpPage:
             Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.askAboutSerpPage), category: .duckAI)
         case .aiChatAskAboutLinkedPage:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.askAboutLinkedPage), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.askAboutLinkedPage), category: .duckAI)
         case .aiChatPageContextAutoAttach:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pageContextAutoAttach), category: .duckAI)
         case .aiChatOmnibarImageGeneration:
@@ -1062,13 +1105,15 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatNtpPastedText:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.ntpPastedText), category: .duckAI)
         case .aiChatPasteText:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.pasteText), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pasteText), category: .duckAI)
         case .aiChatChipRedesign:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.chipRedesign), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.chipRedesign), category: .duckAI)
         case .aiChatNtpSuggestionsDeletion:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.ntpSuggestionsDeletion), category: .duckAI)
         case .aiChatNtpSuggestedPrompts:
             Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.ntpSuggestedPrompts), category: .duckAI)
+        case .aiChatPromptSuggestions:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.promptSuggestions), category: .duckAI)
         case .aiChatSidebarFloating:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarFloating), category: .duckAI)
         case .sidebarSuggestedPrompts:
@@ -1132,16 +1177,18 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.canSendExchangeChannelSecret), category: .sync)
         case .syncCanWriteUnifiedDeviceList:
             Config(source: .remoteReleasable(SyncSubfeature.canWriteUnifiedDeviceList), category: .sync)
-        case .syncCanUsePatchEndpointForLegacyDeviceRename:
-            Config(defaultValue: .enabled,
-                   source: .remoteReleasable(SyncSubfeature.canUsePatchEndpointForLegacyDeviceRename),
-                   category: .sync)
         case .syncCanReadUnifiedDeviceList:
             Config(source: .remoteReleasable(SyncSubfeature.canReadUnifiedDeviceList), category: .sync)
         case .syncImprovedPairingFlow:
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.improvedPairingFlow), category: .sync)
         case .sendSyncSetupWideEvent:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent), category: .sync)
+        case .syncLoginAuditLog:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginAuditLog), category: .sync)
+        case .syncLoginNotification:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginNotification), category: .sync)
+        case .syncAuditLogBackgroundPolling:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.auditLogBackgroundPolling), category: .sync)
         case .bookmarksReorderByName:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.bookmarksReorderByName))
         case .aiChatUsageWarnings:
@@ -1157,7 +1204,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatAttachmentPrivacyDisclosure:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.attachmentPrivacyDisclosure), category: .duckAI)
         case .aiChatBrowserTools:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatBrowserToolsSubfeature.featureEnabled), category: .duckAI)
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.featureEnabled), category: .duckAI)
         case .aiChatBrowserToolListOpenTabs:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.listOpenTabs), category: .duckAI)
         case .aiChatBrowserToolSearchHistory:
@@ -1186,12 +1233,10 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatBrowserToolRequestAccess:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.requestAccess), category: .duckAI)
 
-        case .pageSignals:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.pageSignals))
         case .declaredAgeRange:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRange))
+            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRange))
         case .declaredAgeRangeSparkle:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRangeSparkle))
+            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.declaredAgeRangeSparkle))
         case .appStoreAddToDockOnlyCTA:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appStoreAddToDockOnlyCTA))
         case .appStoreBothDefaultBrowserAndDockCTA:
@@ -1200,10 +1245,16 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.chatLimitExtensionPromo), category: .duckAI)
         case .aiChatNewChatDefaultModel:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.newChatDefaultModel), category: .duckAI)
+        case .aiChatDefaultModelNudge:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.defaultModelNudge), category: .duckAI)
         case .aiChatOfferTranslationAndSummarize:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.offerTranslationAndSummarize), category: .duckAI)
+        case .aiChatSelectionTools:
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.selectionTools), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
+        case .trafficLightObserver:
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         }
     }
 

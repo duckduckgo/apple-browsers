@@ -93,9 +93,9 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
         handler.handle(pixel: .subscriptionIsActive)
 
         assertLegacyDailyPixel(
-            baseName: SubscriptionPixel.subscriptionActive(.v2).name,
+            baseName: SubscriptionPixel.subscriptionActive.name,
             expectedParameters: [
-                AuthVersion.key: AuthVersion.v2.rawValue,
+                "auth_version": "v2",
                 PixelKit.Parameters.pixelSource: pixelSource,
                 PixelKit.Parameters.appVersion: "1.0.0"
             ]

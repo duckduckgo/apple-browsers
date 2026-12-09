@@ -194,7 +194,11 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         featureFlagger: featureFlagger,
         historyManager: historyManager,
         bookmarksDatabase: bookmarksDatabase,
-        sitePermissionsStore: sitePermissionsStore
+        bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
+        sitePermissionsStore: sitePermissionsStore,
+        openBrowserAccessSettings: { [weak self] ownerTabID in
+            self?.delegate?.tabDidRequestSettingsToBrowserAccess(from: ownerTabID) ?? true
+        }
     )
 
     @MainActor
@@ -415,7 +419,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
             guard let mainController = self.delegate as? MainViewController else { return .failure(.unavailable) }
             return .success(CloseTabsBrowserTool.PreparedBatch(ids: tabs.map(\.uid)) {
-                mainController.closeTabsForBrowserTool(tabs, in: ownerModel) { tab in
+                mainController.closeTabs(tabs, in: ownerModel) { tab in
                     self.currentBrowsingMode == .normal && self.normalTabsModel === ownerModel &&
                         owner.mode == .normal && ownerModel.indexOf(tab: owner) != nil &&
                         ownerModel.indexOf(tab: tab) != nil && Self.isEligibleForBrowserToolClose(tab)
@@ -838,6 +842,18 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         clean(tabs: tabs, clearTabHistory: true)
         save()
         notifyIfLastFireTabClosed(removedTabs: tabs)
+    }
+
+    /// The tabs in `mode`, other than the selected one, that show one of `chatIDs`.
+    /// The selected tab starts a new chat instead, through the code that deleted the chats.
+    @MainActor
+    func backgroundTabs(showingChatIDs chatIDs: Set<String>, in mode: BrowsingMode) -> [Tab] {
+        let model = tabsModel(for: mode)
+        return model.tabs.filter { tab in
+            guard tab !== model.currentTab, tab.isAITab,
+                  let chatID = (controller(for: tab)?.url ?? tab.link?.url)?.duckAIChatID else { return false }
+            return chatIDs.contains(chatID)
+        }
     }
 
     @MainActor

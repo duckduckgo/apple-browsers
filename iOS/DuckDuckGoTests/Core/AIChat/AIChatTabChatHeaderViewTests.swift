@@ -17,6 +17,8 @@
 //  limitations under the License.
 //
 
+import FeatureFlags_iOS
+import Testing
 import UIKit
 import XCTest
 @testable import DuckDuckGo
@@ -39,7 +41,7 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
     func testVoiceSessionActive_hidesCloseButtonChatListPillAndTitle() {
         header.setVoiceSessionActive(true, backgroundColor: .black)
 
-        XCTAssertTrue(header.closeButtonPill.isHidden, "Close button pill must hide while voice session is active")
+        XCTAssertTrue(header.leadingButtonPill.isHidden, "Close button pill must hide while voice session is active")
         XCTAssertTrue(header.chatListButtonPill.isHidden, "Chat-list pill must hide while voice session is active")
         XCTAssertTrue(header.titleHolder.isHidden, "Title holder must hide while voice session is active")
     }
@@ -48,7 +50,7 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
         header.setVoiceSessionActive(true, backgroundColor: .black)
         header.setVoiceSessionActive(false)
 
-        XCTAssertFalse(header.closeButtonPill.isHidden, "Close button pill must reappear when voice session ends")
+        XCTAssertFalse(header.leadingButtonPill.isHidden, "Close button pill must reappear when voice session ends")
         XCTAssertFalse(header.chatListButtonPill.isHidden, "Chat-list pill must reappear when voice session ends")
         XCTAssertFalse(header.titleHolder.isHidden, "Title holder must reappear when voice session ends")
     }
@@ -81,7 +83,7 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
     func testSetOnboardingLocked_true_dimsTheEnclosingPills() {
         header.setOnboardingLocked(true)
 
-        XCTAssertEqual(header.closeButtonPill.alpha, 0.5, accuracy: 0.001,
+        XCTAssertEqual(header.leadingButtonPill.alpha, 0.5, accuracy: 0.001,
                        "Close button pill (not just the icon) must dim when locked so the glass background fades too")
         XCTAssertEqual(header.chatListButtonPill.alpha, 0.5, accuracy: 0.001,
                        "Chat-list pill (not just the icon) must dim when locked so the glass background fades too")
@@ -91,21 +93,21 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
         header.setOnboardingLocked(true)
         header.setOnboardingLocked(false)
 
-        XCTAssertEqual(header.closeButtonPill.alpha, 1, accuracy: 0.001)
+        XCTAssertEqual(header.leadingButtonPill.alpha, 1, accuracy: 0.001)
         XCTAssertEqual(header.chatListButtonPill.alpha, 1, accuracy: 0.001)
     }
 
     func testNewTabActionsLayout_hasNoCloseButton() {
         let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActions)
 
-        XCTAssertNil(header.closeButtonPill.superview)
+        XCTAssertNil(header.leadingButtonPill.superview)
         XCTAssertNotNil(header.chatListButtonPill.superview)
     }
 
     func testStandardLayout_keepsCloseButton() {
         let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .standard)
 
-        XCTAssertNotNil(header.closeButtonPill.superview)
+        XCTAssertNotNil(header.leadingButtonPill.superview)
     }
 
     func testNewTabActionsLayout_plusMenuListsNewTabSectionThenSearch() throws {
@@ -345,10 +347,96 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
     }
 }
 
+@MainActor
+@Suite("Duck.ai tab header home button")
+struct AIChatTabChatHeaderViewHomeButtonTests {
+
+    private enum IPhone: DevicePlatformProviding { static let isIphone = true }
+    private enum IPad: DevicePlatformProviding { static let isIphone = false }
+
+    struct LayoutCase: CustomTestStringConvertible {
+        let homeButtonOn: Bool
+        let handoffOn: Bool
+        let isPhone: Bool
+        let expected: AIChatTabChatHeaderView.Layout
+
+        var testDescription: String { "home \(homeButtonOn), handoff \(handoffOn), \(isPhone ? "iPhone" : "iPad") → \(expected)" }
+    }
+
+    static let layoutCases: [LayoutCase] = [
+        LayoutCase(homeButtonOn: true, handoffOn: true, isPhone: true, expected: .newTabActionsWithHomeButton),
+        LayoutCase(homeButtonOn: true, handoffOn: true, isPhone: false, expected: .newTabActions),
+        LayoutCase(homeButtonOn: true, handoffOn: false, isPhone: true, expected: .standard),
+        LayoutCase(homeButtonOn: true, handoffOn: false, isPhone: false, expected: .standard),
+        LayoutCase(homeButtonOn: false, handoffOn: true, isPhone: true, expected: .newTabActions),
+        LayoutCase(homeButtonOn: false, handoffOn: true, isPhone: false, expected: .newTabActions),
+        LayoutCase(homeButtonOn: false, handoffOn: false, isPhone: true, expected: .standard),
+        LayoutCase(homeButtonOn: false, handoffOn: false, isPhone: false, expected: .standard),
+    ]
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Layout follows the home button flag, the handoff flag and the device", .timeLimit(.minutes(1)), arguments: layoutCases)
+    func layoutSelection(_ testCase: LayoutCase) {
+        var flags: [FeatureFlag] = []
+        if testCase.homeButtonOn { flags.append(.aiChatTabHomeButton) }
+        if testCase.handoffOn { flags.append(.aiChatTabHandoffImprovements) }
+
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: flags)
+        let homeButton = AIChatTabHomeButtonFeature(featureFlagger: featureFlagger, devicePlatform: testCase.isPhone ? IPhone.self : IPad.self)
+
+        let layout = AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger, homeButton: homeButton)
+
+        #expect(layout == testCase.expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Home layout shows a home button in the left pill, next to chat history", .timeLimit(.minutes(1)))
+    func homeLayoutShowsHomeButton() throws {
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActionsWithHomeButton)
+
+        let homeButton = try #require(Self.leadingButton(in: header))
+        #expect(homeButton.accessibilityLabel == UserText.homeTabTitle)
+        #expect(homeButton.accessibilityIdentifier == AIChatTabChatHeaderView.chevronButtonAccessibilityIdentifier)
+        #expect(header.leadingButtonPill.superview === header.chatListButtonPill.superview)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Home layout keeps the new-tab Plus menu", .timeLimit(.minutes(1)))
+    func homeLayoutKeepsPlusMenu() {
+        let home = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActionsWithHomeButton)
+        let newTabActions = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActions)
+
+        #expect(Self.titles(of: home.plusMenu) == Self.titles(of: newTabActions.plusMenu))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Tapping home tells the delegate", .timeLimit(.minutes(1)))
+    func tappingHomeCallsDelegate() throws {
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActionsWithHomeButton)
+        let delegate = SpyAIChatTabChatHeaderViewDelegate()
+        header.delegate = delegate
+
+        try #require(Self.leadingButton(in: header)).sendActions(for: .touchUpInside)
+
+        #expect(delegate.homeTappedCount == 1)
+        #expect(delegate.newSearchTappedCount == 0)
+    }
+
+    private static func leadingButton(in header: AIChatTabChatHeaderView) -> UIButton? {
+        header.leadingButtonPill.contentView.subviews.compactMap { $0 as? UIButton }.first
+    }
+
+    private static func titles(of menu: UIMenu?) -> [[String]] {
+        (menu?.children ?? []).map { ($0 as? UIMenu)?.children.map(\.title) ?? [$0.title] }
+    }
+}
+
 private final class SpyAIChatTabChatHeaderViewDelegate: AIChatTabChatHeaderViewDelegate {
 
     private(set) var upgradePlateDidBecomeVisibleCount = 0
     private(set) var upgradeTappedCount = 0
+    private(set) var homeTappedCount = 0
+    private(set) var newSearchTappedCount = 0
 
     func aiChatTabChatHeaderUpgradePlateDidBecomeVisible() {
         upgradePlateDidBecomeVisibleCount += 1
@@ -357,11 +445,12 @@ private final class SpyAIChatTabChatHeaderViewDelegate: AIChatTabChatHeaderViewD
     func aiChatTabChatHeaderDidTapChatList() {}
     func aiChatTabChatHeaderDidTapUpgrade() { upgradeTappedCount += 1 }
     func aiChatTabChatHeaderDidTapClose() {}
+    func aiChatTabChatHeaderDidTapHome() { homeTappedCount += 1 }
     func aiChatTabChatHeaderDidTapNewChat() {}
     func aiChatTabChatHeaderDidTapNewVoiceChat() {}
     func aiChatTabChatHeaderDidTapNewImage() {}
     func aiChatTabChatHeaderDidTapNewTab() {}
-    func aiChatTabChatHeaderDidTapNewSearch() {}
+    func aiChatTabChatHeaderDidTapNewSearch() { newSearchTappedCount += 1 }
     func aiChatTabChatHeaderDidTapNewFireTab() {}
     func aiChatTabChatHeaderDidTapTabSwitcher() {}
     func aiChatTabChatHeaderPlusMenuWillOpen() {}

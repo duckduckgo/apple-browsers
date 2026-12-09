@@ -733,6 +733,7 @@ class MainViewCoordinator {
     /// earlier hands the container to the keyboard's animation, which lands it short of the pill.
     func hideUnifiedToggleInputOmnibar(reattachingOmnibar: Bool = true,
                                        transition: NewTabPageInputPresentation.Transition = .omnibar,
+                                       omnibarPlaceholderWindowX: CGFloat? = nil,
                                        contentSnapshot: UIView? = nil,
                                        additionalAnimations: (() -> Void)? = nil,
                                        inlineInputHandoffAnimations: (() -> Void)? = nil,
@@ -754,9 +755,15 @@ class MainViewCoordinator {
         }
 
         let animator = UIViewPropertyAnimator(duration: MainViewController.Constants.omnibarTransitionDuration(isBottom: addressBarPosition.isBottom, isFloatingUIEnabled: isFloatingUIEnabled), curve: .easeInOut) { [weak self] in
+            var placeholderWindowX = omnibarPlaceholderWindowX
             switch transition {
             case .omnibar:
-                self?.animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: reattachingOmnibar)
+                if let self {
+                    animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: reattachingOmnibar)
+                    let target = embeddedOmnibarDismissTarget(reattachingOmnibar: reattachingOmnibar)
+                    placeholderWindowX = target?.placeholderWindowX ?? placeholderWindowX
+                    unifiedToggleInputViewController?.applyOmnibarEditingDismissPose(matchingPill: target?.insets)
+                }
             case .inlineInput:
                 if self?.isFloatingUIEnabled == true {
                     self?.focusedStateBackground.alpha = 0
@@ -764,19 +771,33 @@ class MainViewCoordinator {
                 inlineInputHandoffAnimations?()
             }
             additionalAnimations?()
+            if let placeholderWindowX {
+                self?.unifiedToggleInputViewController?.alignVisibleTextLeadingEdge(toWindowX: placeholderWindowX)
+            }
         }
-        animator.addCompletion { [weak self] position in
+        let input = unifiedToggleInputViewController
+        if transition == .omnibar, reattachingOmnibar, !isNavigationChromeHidden,
+           shouldHostOmnibarInFloatingToolbarAfterUTIExit,
+           let color = (omniBar?.barView as? DefaultOmniBarView)?.embeddedFieldBackgroundColor {
+            // Keep the input glass until the card overlaps the toolbar.
+            animator.addAnimations({ [weak input] in
+                input?.transitionGlassToEmbeddedOmnibar(backgroundColor: color)
+            }, delayFactor: 0.6)
+        }
+        animator.addCompletion { [weak self, weak input] position in
             guard let self else { return }
             self.omnibarDismissAnimator = nil
             self.isInlineInputDismissInProgress = false
             // Interrupted / superseded: still drop transient dismiss chrome, but skip finish so a concurrent show wins.
             guard position == .end else {
+                input?.restoreGlassAfterOmnibarTransition()
                 self.performOmnibarDismissInterruptCleanup()
                 return
             }
             self.omnibarDismissInterruptCleanup = nil
             self.removeOmnibarDismissContentSnapshot()
             self.finishUnifiedToggleInputOmnibarDismiss(reattachingOmnibar: reattachingOmnibar)
+            input?.restoreGlassAfterOmnibarTransition()
             completion?()
         }
         omnibarDismissAnimator = animator
@@ -851,6 +872,19 @@ class MainViewCoordinator {
         }
         constraints.navigationBarContainerHeight.constant = standardNavigationBarContainerHeight
         superview.layoutIfNeeded()
+    }
+
+    private func embeddedOmnibarDismissTarget(reattachingOmnibar: Bool) -> (insets: UnifiedToggleInputView.OmnibarMatchedInsets, placeholderWindowX: CGFloat)? {
+        guard reattachingOmnibar, !isNavigationChromeHidden, shouldHostOmnibarInFloatingToolbarAfterUTIExit,
+              let barView = omniBar.barView as? DefaultOmniBarView,
+              let pillFrame = barView.embeddedFieldFrame(in: toolbar.omnibarAttachmentWindowFrame),
+              !pillFrame.isEmpty else { return nil }
+        let safeArea = unifiedToggleInputContainer.safeAreaInsets
+        // The input subview may still be at its previous position during layout.
+        let hostFrame = navigationBarContainer.convert(navigationBarContainer.bounds, to: nil)
+            .inset(by: UIEdgeInsets(top: 0, left: safeArea.left, bottom: 0, right: safeArea.right))
+        let insets = UnifiedToggleInputView.OmnibarMatchedInsets(pillFrame: pillFrame, hostBounds: hostFrame)
+        return (insets, pillFrame.minX + barView.placeholderLeadingOffsetInField)
     }
 
     func finishUnifiedToggleInputOmnibarDismiss(reattachingOmnibar: Bool = true) {

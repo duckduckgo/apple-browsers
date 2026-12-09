@@ -21,9 +21,6 @@ import Foundation
 import PrivacyConfig
 
 public enum FeatureFlag: String {
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220050161030255?focus=true
-    case ipadMenuBar
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866605041091
     case sync
 
@@ -141,6 +138,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217396600005661
     case dbpExtractedProfileRefresh
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220132297723303
+    case dbpEmailOptOut
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866711635701
     case crashReportOptInStatusResetting
 
@@ -165,6 +165,9 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219771272198496
     case authBackupToken
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932925742163
+    case authBackgroundTokenRefresh
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213569392605475
     case subscriptionPromoForReinstallers
@@ -241,6 +244,14 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/392891325557410/task/1218733091540132?focus=true
     case iPhoneDuoLaunchReporting
 
+    /// Enables storing daily DDG search counts for the at-risk user segments. Turning it off deletes them.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221029901228880
+    case atRiskSearchCount
+
+    /// At-risk user segments for the re-engagement prompt experiment; settings hold the segment thresholds.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221162912801432
+    case atRiskSegments
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866469585479
     case daxEasterEggLogos
 
@@ -286,9 +297,6 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214336846806516?focus=true
     case onboardingDuckAIFlow
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220296514602367
-    case contextualOnboardingTimeLimit
 
     /// https://app.asana.com/1/137249556945/project/1142021229838617/task/1214846580751519
     case onboardingDuckAIQueryTrackersDemoExperiment
@@ -391,10 +399,16 @@ public enum FeatureFlag: String {
     case aiChatBrowserToolSearchBookmarks
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
+    case aiChatBrowserToolSearchDownloads
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
     case aiChatBrowserToolOpenTab
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
     case aiChatBrowserToolCloseTabs
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
+    case aiChatBrowserToolBookmarkTab
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219948022392209?focus=true
     case aiChatBrowserToolFindInPage
@@ -415,9 +429,6 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/task/1218397803938552
     case unifiedToggleInputAttachmentPrivacy
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219661921884283
-    case unifiedToggleInputPastedText
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220139278590013
     case unifiedToggleInputKeyboardEdgeSweep
@@ -444,10 +455,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1213076120133808?focus=true
     case showNTPAfterIdleReturn
 
-    /// Coordinates presentation across modal prompts and visible promotional surfaces.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216996143775013?focus=true
-    case promoPresentationCoordination
-
     /// Routes the App Store rating prompt through the Promo Queue.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
@@ -469,6 +476,9 @@ public enum FeatureFlag: String {
     /// Kill switch for the web content freeze pixels.
     /// https://app.asana.com/1/137249556945/project/414709148257752/task/1219446662051332
     case webContentFreezeTelemetry
+
+    /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
+    case startupFailureMetrics
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217244101759205?focus=true
     case tabLRUEviction
@@ -587,14 +597,13 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1218145365492985
     case duckAISessionWideEvent
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219929884250361
-    case duckAIEntryWideEvent
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesign
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219937997681296?focus=true
-    case scrollableEscapeHatch
+    /// Rolls out the redesigned New Tab Page to brand-new installs, separately from existing users. On by default, so it can only be turned off remotely.
+    /// Not locally overridable: a `newTabPageRedesign` override chooses the New Tab Page for new installs too.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215169783702336
     case walletPassDownload
@@ -650,9 +659,18 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case aiChatTabHandoffImprovements
 
+    /// iPhone: a home button in the Duck.ai tab header, where the close button was, that opens a new Search tab.
+    /// Takes effect only with `aiChatTabHandoffImprovements` on.
+    /// https://app.asana.com/1/137249556945/task/1220945602610504
+    case aiChatTabHomeButton
+
     /// Pulling up past the bottom of a Duck.ai chat opens a new chat in a new tab.
     /// https://app.asana.com/1/137249556945/project/1206488453854252/task/1220098815607998
     case aiChatSwipeUpNewChat
+
+    /// The voice button in a Duck.ai chat with messages continues that chat by voice in the same tab.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220965132955273
+    case aiChatVoiceInExistingChat
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case aiChatSwipeChromeRefinements
@@ -675,9 +693,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217191536064244?focus=true
     case syncCanWriteUnifiedDeviceList
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217684925915714?focus=true
-    case syncCanUsePatchEndpointForLegacyDeviceRename
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217191536064256?focus=true
     case syncCanReadUnifiedDeviceList
 
@@ -686,6 +701,16 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220815578039512
     case sendSyncSetupWideEvent
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219707519182258?focus=true
+    case syncLoginAuditLog
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219707245498818?focus=true
+    case syncLoginNotification
+
+    /// Background refresh for Sync audit-log polling.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221064841943089?focus=true
+    case syncAuditLogBackgroundPolling
 
     /// NA Experiment: add VPN as a download reason, with its own onboarding branch that offers the subscription.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220388646436579
@@ -698,16 +723,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1216352541195038?focus=true
     case nativeAIPromptEditing
 
-    /// Page Signals: Extended Site Breakage Diagostics
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219073365875860
-    case pageSignals
-
     /// Declared Age Range: age signal request
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219783104084617?focus=true
-    case singleTabBurnOptimization
 
     /// Duck.ai limit extension promo (Boost bonus)
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219240727858123?focus=true
@@ -716,6 +734,10 @@ public enum FeatureFlag: String {
     /// New Duck.ai chats start on the default model and effort instead of the last one picked.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220871979577378
     case aiChatNewChatDefaultModel
+
+    /// After a second pick of a non-default model, points Duck.ai users to the default model setting.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221092243597287
+    case aiChatDefaultModelNudge
 
     /// Single-tab burn removes the memory cache in the background instead of waiting on every web view.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219780456623039?focus=true
@@ -747,6 +769,18 @@ public enum FeatureFlag: String {
     /// Enables hardware keyboard monitoring for telemetry at startup.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220874250279358
     case hardwareKeyboardMonitoring
+
+    /// Killswitch for the tighter spacing of the bottom floating address bar.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221098910334200
+    case compactBottomAddressBarSpacing
+
+    /// Shows the number of new downloads on the Downloads row of the browsing menu sheet.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221121092766271
+    case downloadsCountBadge
+
+    /// Kill switch for tab switcher previews of tabs opened in the background.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221089270250297
+    case backgroundTabPreviews
 
     /// On-device web page translation. Gated by the top-level `pageTranslation` feature, which also gates
     /// the C-S-S `pageTranslation` script, so one config entry controls both.
@@ -840,8 +874,6 @@ extension FeatureFlag: FeatureFlagDescribing {
 
     private var config: Config {
         switch self {
-        case .ipadMenuBar:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.ipadMenuBar))
         case .sync:
             Config(source: .remoteReleasable(SyncSubfeature.level0ShowSync), supportsLocalOverriding: false)
         case .autofillCredentialInjecting:
@@ -914,6 +946,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(DBPSubfeature.optOutRetryError96Hours))
         case .dbpExtractedProfileRefresh:
             Config(defaultValue: .enabled, source: .remoteReleasable(DBPSubfeature.extractedProfileRefresh), supportsLocalOverriding: true)
+        case .dbpEmailOptOut:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(DBPSubfeature.emailOptOut))
         case .crashReportOptInStatusResetting:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.crashReportOptInStatusResetting), supportsLocalOverriding: false)
         case .syncSeamlessAccountSwitching:
@@ -930,6 +964,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(PrivacyProSubfeature.partnershipsHub))
         case .authBackupToken:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(PrivacyProSubfeature.authBackupToken))
+        case .authBackgroundTokenRefresh:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(PrivacyProSubfeature.authBackgroundTokenRefresh))
         case .subscriptionPromoForReinstallers:
             Config(defaultValue: .enabled, source: .remoteReleasable(PrivacyProSubfeature.subscriptionPromoForReinstallers))
         case .subscriptionExpirationReminderNotification:
@@ -978,6 +1014,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.widgetReporting), supportsLocalOverriding: false)
         case .iPhoneDuoLaunchReporting:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.iPhoneDuoLaunchReporting))
+        case .atRiskSearchCount:
+            Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.atRiskSearchCount))
+        case .atRiskSegments:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.atRiskSegments))
         case .daxEasterEggLogos:
             Config(defaultValue: .enabled, source: .remoteReleasable(DaxEasterEggLogosSubfeature.featureEnabled))
         case .daxEasterEggPermanentLogo:
@@ -1015,8 +1055,6 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .onboardingDuckAIFlow:
             // To be removed in https://app.asana.com/1/137249556945/task/1220838451285071
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.customProductPageDuckAiOnboardingFlow))
-        case .contextualOnboardingTimeLimit:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.contextualOnboardingTimeLimit))
         case .onboardingDuckAIQueryTrackersDemoExperiment:
             Config(source: .remoteReleasable(AIChatSubfeature.onboardingDuckAIQueryTrackersDemoExperiment))
         case .standaloneMigration:
@@ -1079,10 +1117,14 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.searchHistory))
         case .aiChatBrowserToolSearchBookmarks:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.searchBookmarks))
+        case .aiChatBrowserToolSearchDownloads:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatBrowserToolsSubfeature.searchDownloads))
         case .aiChatBrowserToolOpenTab:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.openTab))
         case .aiChatBrowserToolCloseTabs:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.closeTabs))
+        case .aiChatBrowserToolBookmarkTab:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.bookmarkTab))
         case .aiChatBrowserToolFindInPage:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.findInPage))
         case .aiChatBrowserToolSwitchToTab:
@@ -1097,8 +1139,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputResubmitDetection))
         case .unifiedToggleInputAttachmentPrivacy:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputAttachmentPrivacy))
-        case .unifiedToggleInputPastedText:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputPastedText))
         case .unifiedToggleInputKeyboardEdgeSweep:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputKeyboardEdgeSweep))
         case .newChatHints:
@@ -1113,8 +1153,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(TabSwitcherTrackerCountSubfeature.featureEnabled))
         case .showNTPAfterIdleReturn:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.showNTPAfterIdleReturn))
-        case .promoPresentationCoordination:
-            Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.promoPresentationCoordination))
         case .appRatingPromptCoordination:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.appRatingPromptCoordination))
         case .uiTestFeatureFlag:
@@ -1131,6 +1169,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.tabEvictionOnMemoryWarning), supportsLocalOverriding: true)
         case .webContentFreezeTelemetry:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.webContentFreezeTelemetry), supportsLocalOverriding: true)
+        case .startupFailureMetrics:
+            Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.startupFailureMetrics))
         case .tabLRUEviction:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.tabLRUEviction), supportsLocalOverriding: true)
         case .webExtensions:
@@ -1160,7 +1200,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .adBlockingExtensionEnabledByDefault:
             Config(source: .remoteReleasable(AdBlockingExtensionSubfeature.featureEnabledByDefault))
         case .segmentSkip:
-            Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.mvpEnabled))
+            Config(defaultValue: .disabled, source: .remoteReleasable(SegmentSkipPrivacySubfeature.softLaunchEnabled), supportsLocalOverriding: true)
         case .supportsSyncChatsDeletion:
             Config(source: .remoteReleasable(AIChatSubfeature.supportsSyncChatsDeletion))
         case .supportsSyncChatsUpdate:
@@ -1203,12 +1243,12 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageSessionInstrumentation))
         case .duckAISessionWideEvent:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.duckAISessionWideEvent))
-        case .duckAIEntryWideEvent:
-            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.duckAIEntryWideEvent))
         case .newTabPageRedesign:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesign))
-        case .scrollableEscapeHatch:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.scrollableEscapeHatch), supportsLocalOverriding: true)
+        case .newTabPageRedesignNewUsers:
+            Config(defaultValue: .enabled,
+                   source: .remoteReleasable(iOSBrowserConfigSubfeature.newTabPageRedesignNewUsers),
+                   supportsLocalOverriding: false)
         case .walletPassDownload:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.walletPassDownload))
         case .aiChatChromeShortcutIPad:
@@ -1237,8 +1277,12 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabSwitcherRichCard))
         case .aiChatTabHandoffImprovements:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.tabHandoffImprovements))
+        case .aiChatTabHomeButton:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.tabHomeButton))
         case .aiChatSwipeUpNewChat:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeUpNewChat))
+        case .aiChatVoiceInExistingChat:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.voiceInExistingChat))
         case .aiChatSwipeChromeRefinements:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeChromeRefinements))
         case .syncScopedAccessCredentials:
@@ -1253,26 +1297,28 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.canSendExchangeChannelSecret))
         case .syncCanWriteUnifiedDeviceList:
             Config(source: .remoteReleasable(SyncSubfeature.canWriteUnifiedDeviceList))
-        case .syncCanUsePatchEndpointForLegacyDeviceRename:
-            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.canUsePatchEndpointForLegacyDeviceRename))
         case .syncCanReadUnifiedDeviceList:
             Config(source: .remoteReleasable(SyncSubfeature.canReadUnifiedDeviceList))
         case .syncImprovedPairingFlow:
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.improvedPairingFlow))
         case .sendSyncSetupWideEvent:
             Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent))
+        case .syncLoginAuditLog:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginAuditLog))
+        case .syncLoginNotification:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.loginNotification))
+        case .syncAuditLogBackgroundPolling:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.auditLogBackgroundPolling))
         case .nativeAIPromptEditing:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.nativePromptEditing))
-        case .pageSignals:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.pageSignals))
         case .declaredAgeRange:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.declaredAgeRange))
-        case .singleTabBurnOptimization:
-            Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.singleTabBurnOptimization))
+            Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.declaredAgeRange))
         case .aiChatLimitExtensionPromo:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.chatLimitExtensionPromo), supportsLocalOverriding: true)
         case .aiChatNewChatDefaultModel:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.newChatDefaultModel))
+        case .aiChatDefaultModelNudge:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.defaultModelNudge))
         case .deferredMemoryCacheDelete:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.deferredMemoryCacheDelete))
         case .searchSubmitPageCover:
@@ -1289,6 +1335,12 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.launchBackgroundTask))
         case .hardwareKeyboardMonitoring:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.hardwareKeyboardMonitoring))
+        case .compactBottomAddressBarSpacing:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.compactBottomAddressBarSpacing))
+        case .downloadsCountBadge:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.downloadsCountBadge))
+        case .backgroundTabPreviews:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.backgroundTabPreviews))
         case .pageTranslation:
             Config(defaultValue: .disabled, source: .remoteReleasable(PageTranslationSubfeature.featureEnabled))
         case .aiChatLocalModels:

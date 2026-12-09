@@ -135,12 +135,12 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let aiChatURL: () -> URL
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
-    private let chromeExtensionExperiment: OnboardingChromeExtensionExperiment
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
+    private let pixelFiring: PixelFiring?
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private var cancellables = Set<AnyCancellable>()
 
@@ -190,7 +190,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let activeSteps = OnboardingSteps.allCases.filter(isStepActive)
+        let activeSteps = steps(for: resolveSegmentedCohort())
         // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
         let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
 
@@ -202,6 +202,27 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                                        locale: preferredLocale,
                                        region: regionCode(),
                                        platform: platform)
+    }
+
+    /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
+    private func resolveSegmentedCohort() -> FeatureFlag.OnboardingSegmentedCohort? {
+        guard #available(macOS 13, *) else { return nil }
+        return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
+    }
+
+    private func steps(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> [OnboardingSteps] {
+        switch cohort {
+        case .treatment:
+            Logger.general.debug("Segmented onboarding cohort: treatment")
+            // Same steps as control until the download reason steps are added.
+            return OnboardingSteps.allCases.filter(isStepActive)
+        case .control:
+            Logger.general.debug("Segmented onboarding cohort: control")
+            return OnboardingSteps.allCases.filter(isStepActive)
+        case nil:
+            Logger.general.debug("Segmented onboarding cohort: not enrolled")
+            return OnboardingSteps.allCases.filter(isStepActive)
+        }
     }
 
     /// Whether the page may show `step`; the page decides the order.
@@ -221,6 +242,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     private var didRequestDefaultBrowser: Bool = false
+    private var didAddTopSitesPickerFavorites: Bool = false
 
     // MARK: Chrome extension install
 
@@ -230,7 +252,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private var shouldShowChromeInstallOption: Bool {
         isEligibleForChromeExtensionInstall
-            && chromeExtensionExperiment.cohort == .treatment
+            && featureFlagger.isFeatureOn(.onboardingChromeExtension)
     }
 
     convenience init(
@@ -295,6 +317,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
+        pixelFiring: PixelFiring? = PixelKit.shared,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     ) {
         self.navigation = navigationDelegate
@@ -309,11 +332,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.aiChatURL = aiChatURL
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
-        self.chromeExtensionExperiment = OnboardingChromeExtensionExperiment(featureFlagger: featureFlagger)
         self.topSitesPickerExperiment = topSitesPickerExperiment
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
+        self.pixelFiring = pixelFiring
         self.chromeExtensionInstaller = chromeExtensionInstaller
     }
 
@@ -321,9 +344,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
-        if isEligibleForChromeExtensionInstall {
-            chromeExtensionExperiment.enroll()
-        }
     }
 
     @MainActor
@@ -396,16 +416,20 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     func topSitesPickerAnswer() -> TopSitesPickerAnswer {
         guard isStepActive(.topSitesPicker), topSitesPickerExperiment.shouldShowStep() else {
-            return TopSitesPickerAnswer(show: false, existingFavorites: nil)
+            return TopSitesPickerAnswer(show: false)
         }
-        let existingFavorites = bookmarkManager.list?.favoriteBookmarks.map(\.url) ?? []
-        return TopSitesPickerAnswer(show: true, existingFavorites: existingFavorites)
+        return TopSitesPickerAnswer(show: true)
     }
 
     /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
     /// Sites already bookmarked are marked as favorites separately, so their order relative to the new ones isn't kept.
     /// Each site without a favicon then gets the icon the page showed for it.
+    /// Picking any site turns the bookmarks bar on, so the new favorites show up right away.
     func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
+        if !sites.isEmpty {
+            appearancePreferences.showBookmarksBar = true
+            didAddTopSitesPickerFavorites = true
+        }
         var newFavorites: [WebsiteInfo] = []
         for site in sites {
             if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
@@ -420,12 +444,22 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
+        fireTopSitesPickerPixels(for: sites.map { TopSitesPickerSitePixel.Site(rawValue: $0.id) ?? .other })
+    }
+
+    /// The count always goes out; which sites were picked only while privacy allows it, one pixel per site.
+    private func fireTopSitesPickerPixels(for pickedSites: [TopSitesPickerSitePixel.Site]) {
+        guard !pickedSites.isEmpty else { return }
+        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: pickedSites.count)))
+        guard featureFlagger.isFeatureOn(.onboardingFavoritesStepSitePixels) else { return }
+        for site in pickedSites {
+            pixelFiring?.fire(TopSitesPickerSitePixel.sitePicked(site), frequency: .uniqueByNameAndParameters)
+        }
     }
 
     func setAsDefault() {
         try? defaultBrowserProvider.presentDefaultBrowserPrompt()
         onboardingSharedPixelHandler.fire(.setDefault(.clicked(.engage)))
-        chromeExtensionExperiment.fireMetric(.setAsDefault)
         didRequestDefaultBrowser = true
     }
 
@@ -489,7 +523,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             // No pixel for addressBarMode as it's the last step before final
             pixel = nil
         case .topSitesPicker:
-            // POC: no pixels yet
+            // Measured with the shared onboarding pixel only, from addFavorites.
             pixel = nil
         case .searchOrChat:
             // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
@@ -532,8 +566,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             let value: OnboardingSharedPixelEvent.SearchExperienceEvent.Value = aiChatPreferencesStorage.showSearchAndDuckAIToggle ? .searchPlusDuckAI : .searchOnly
             pixel = .searchExperience(.clicked(value))
         case .topSitesPicker:
-            // POC: no pixels yet
-            pixel = nil
+            // The page sends no message for Skip: leaving the step without picking a site is a dismiss.
+            // Picked sites fire from addFavorites.
+            pixel = didAddTopSitesPickerFavorites ? nil : .topSitesPicker(.dismissed)
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
             pixel = nil
@@ -564,8 +599,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             pixel = .searchExperience(.shown)
         case .topSitesPicker:
-            // POC: no pixels yet
-            pixel = nil
+            pixel = .topSitesPicker(.shown)
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)
         }
@@ -633,7 +667,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         if !isStepActive(.searchOrChat) {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
-        chromeExtensionExperiment.fireMetric(.onboardingCompleted)
+        topSitesPickerExperiment.fireOnboardingCompletedMetric()
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn

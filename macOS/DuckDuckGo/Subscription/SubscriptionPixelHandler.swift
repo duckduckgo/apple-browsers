@@ -50,7 +50,7 @@ public struct SubscriptionPixelHandler: SubscriptionPixelHandling {
         case .invalidRefreshToken:
             pixelKit?.fire(SubscriptionPixel.subscriptionInvalidRefreshTokenDetected(source), frequency: .dailyAndCount)
         case .subscriptionIsActive:
-            pixelKit?.fire(SubscriptionPixel.subscriptionActive(AuthVersion.v2), frequency: .legacyDaily)
+            pixelKit?.fire(SubscriptionPixel.subscriptionActive, frequency: .legacyDaily)
         case .osDistributionActiveSubscription:
             pixelKit?.fireOSDistributionPixel(metric: .activeSubscriptions)
         case .getTokensError(let policy, let error):

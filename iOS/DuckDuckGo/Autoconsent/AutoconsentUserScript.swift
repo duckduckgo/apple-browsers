@@ -52,11 +52,6 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
         static let isCosmetic = "com.duckduckgo.autoconsent.is-cosmetic"
     }
 
-    private enum CPMDiagnostics {
-        static let maximumErrorsLength = 255
-        static let multipleCMPsError = "multiple_cmps"
-    }
-
     var injectionTime: WKUserScriptInjectionTime { .atDocumentStart }
     var forMainFrameOnly: Bool { false }
 
@@ -79,7 +74,6 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
     private var consentHeuristicEnabled: Bool?
     private var consentHeuristicMode: String?
     private var cpmStage: CookieConsentCPMStage = .notStarted
-    private var cpmErrors: [String] = []
     private var lastConsentStatus: CookieConsentInfo?
 
     public var messageNames: [String] { MessageName.allCases.map(\.rawValue) }
@@ -133,12 +127,8 @@ final class AutoconsentUserScript: NSObject, WKScriptMessageHandlerWithReply, Us
             consentReloadLoop: consentReloadLoop,
             consentRule: consentRule,
             consentHeuristicEnabled: consentHeuristicEnabled,
-            cpmExtensionDroppedCallbacks: 0,
             cpmExtensionLoaded: webExtensionAvailability?.isAutoconsentExtensionAvailable == true,
-            cpmDashboardState: .applied,
             cpmStage: cpmStage,
-            cpmErrors: serializedCPMErrors,
-            cpmQueueSize: 0,
             cpmConfigVersion: config.version ?? ""
         )
         lastConsentStatus = consentStatus
@@ -371,7 +361,9 @@ extension AutoconsentUserScript {
         replyHandler([
             "type": "initResp",
             "rules": [
-                "compact": remoteConfig["compactRuleList"] ?? nil
+                "compact": AutoconsentCompactRuleFilter.ruleList(remoteConfig["compactRuleList"],
+                                                                 frameURL: messageData.url,
+                                                                 isMainFrame: message.frameInfo.isMainFrame)
             ],
             "config": [
                 "enabled": true,
@@ -575,8 +567,6 @@ extension AutoconsentUserScript {
     private func handleAutoconsentError(message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         Logger.autoconsent.error("Autoconsent error: \(String(describing: message.body))")
         // Currently the only type of error that can be sent here is due to multiple popups on the page.
-        recordCPMError(CPMDiagnostics.multipleCMPsError)
-        refreshCPMDiagnostics()
         firePixel(pixel: .errorMultiplePopups)
         replyHandler([ "type": "ok" ], nil)
     }
@@ -627,16 +617,9 @@ extension AutoconsentUserScript {
         management?.firePixel(pixel: pixel, siteRank: siteRank, additionalParameters: additionalParams)
     }
 
-    private var serializedCPMErrors: String? {
-        let errors = cpmErrors.joined(separator: ",")
-        guard !errors.isEmpty else { return nil }
-        return String(errors.prefix(CPMDiagnostics.maximumErrorsLength))
-    }
-
     @MainActor
     private func resetCPMDiagnostics() {
         cpmStage = .notStarted
-        cpmErrors.removeAll()
         consentHeuristicEnabled = nil
         consentHeuristicMode = nil
         lastConsentStatus = nil
@@ -654,11 +637,6 @@ extension AutoconsentUserScript {
             consentRule: lastConsentStatus?.consentRule ?? lastHandledCMPName,
             consentHeuristicEnabled: lastConsentStatus?.consentHeuristicEnabled ?? consentHeuristicEnabled
         )
-    }
-
-    private func recordCPMError(_ error: String) {
-        guard !cpmErrors.contains(error) else { return }
-        cpmErrors.append(error)
     }
 
     @MainActor

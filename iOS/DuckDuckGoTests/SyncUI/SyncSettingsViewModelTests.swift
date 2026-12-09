@@ -599,7 +599,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await sut.syncAnotherDeviceFromConnectingSheet()
 
-        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [.anotherDevicePromptOptionTapped(.syncAnotherDevice)])
+        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
+            .anotherDevicePromptOptionTapped(.syncAnotherDevice),
+            .anotherDevicePromptOptionAccepted(.syncAnotherDevice)
+        ])
     }
 
     func testWhenSyncThisDeviceOnlyFromConnectingSheetThenFiresOptionTappedPixelForThisDeviceOnly() async {
@@ -608,7 +611,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await sut.syncThisDeviceOnlyFromConnectingSheet()
 
-        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [.anotherDevicePromptOptionTapped(.thisDeviceOnly)])
+        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
+            .anotherDevicePromptOptionTapped(.thisDeviceOnly),
+            .anotherDevicePromptOptionAccepted(.thisDeviceOnly)
+        ])
     }
 
     func testWhenAnotherDevicePromptIsDismissedWithoutSelectionThenFiresPromptDismissedPixel() {
@@ -634,7 +640,8 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
             .anotherDevicePromptShown,
-            .anotherDevicePromptOptionTapped(.syncAnotherDevice)
+            .anotherDevicePromptOptionTapped(.syncAnotherDevice),
+            .anotherDevicePromptOptionAccepted(.syncAnotherDevice)
         ])
     }
 
@@ -650,7 +657,8 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
             .anotherDevicePromptShown,
-            .anotherDevicePromptOptionTapped(.thisDeviceOnly)
+            .anotherDevicePromptOptionTapped(.thisDeviceOnly),
+            .anotherDevicePromptOptionAccepted(.thisDeviceOnly)
         ])
     }
 
@@ -1531,6 +1539,20 @@ final class SyncSettingsViewModelTests: XCTestCase {
         cancellable.cancel()
     }
 
+    func testOnlyThisDeviceIsSyncedRequiresExactlyOneDeviceAndItMustBeCurrent() {
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler())
+        let current = SyncSettingsViewModel.Device(id: "1", name: "iPhone", type: "phone", isThisDevice: true)
+        let other = SyncSettingsViewModel.Device(id: "2", name: "Mac", type: "desktop", isThisDevice: false)
+
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+        sut.devices = [other]
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+        sut.devices = [current]
+        XCTAssertTrue(sut.isOnlyThisDeviceSynced)
+        sut.devices = [current, other]
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+    }
+
     func testWhenOnlyThisDeviceIsSyncedThenDeleteServerDataIsSelectedByDefault() {
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), isImprovedPairingFlowEnabled: true)
         sut.devices = [.init(id: "1", name: "iPhone", type: "phone", isThisDevice: true)]
@@ -1569,6 +1591,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
 }
 
 private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDelegate {
+
+    func dismissPendingLoginEventsOnActivityOpen() {}
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {}
 
     var authenticateUserCallCount = 0
     var authenticationError: Error?

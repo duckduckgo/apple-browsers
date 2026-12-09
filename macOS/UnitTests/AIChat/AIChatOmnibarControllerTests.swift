@@ -22,9 +22,8 @@ import AIChat
 import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 @MainActor
 final class AIChatOmnibarControllerTests: XCTestCase {
@@ -163,6 +162,62 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(mockDelegate.didRequestNavigationToURLCalled)
         XCTAssertNotNil(mockDelegate.lastNavigationURL)
         XCTAssertEqual(mockDelegate.lastNavigationURL?.host, "github.com")
+    }
+
+    // MARK: - Prompt suggestion pixels
+
+    func testWhenPromptIsSentAfterChipFilledInput_ThenSuggestionIsReportedEvenIfTextWasEdited() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("Summarize this file in French")
+        controller.submit()
+
+        XCTAssertEqual(reported, [PromptSuggestionRef(set: .file, id: "summarize")])
+        XCTAssertNil(controller.filledPromptSuggestion)
+    }
+
+    func testWhenTabSwitchesAwayAndBackOrCleanupRuns_ThenChipAttributionStaysWithTheDraft() {
+        let ref = PromptSuggestionRef(set: .file, id: "summarize")
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: ref)
+
+        tabCollectionViewModel.appendNewTab()
+        XCTAssertNil(controller.filledPromptSuggestion, "Tab 2's draft was not filled by a chip")
+        tabCollectionViewModel.select(at: .unpinned(0))
+        controller.cleanup()
+        tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.updateText("Summarize this file")
+
+        XCTAssertEqual(controller.filledPromptSuggestion, ref)
+        controller.submit()
+        XCTAssertEqual(reported, [ref])
+    }
+
+    func testWhenInputIsClearedAfterChipFilledIt_ThenPromptIsNotReportedAsFromSuggestion() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("")
+        controller.updateText("something else")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    func testWhenPromptIsTyped_ThenNoSuggestionIsReported() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.updateText("what is privacy")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
     }
 
     // MARK: - Terms of Service
@@ -1414,6 +1469,30 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(mockDelegate.didSubmitCalled)
         XCTAssertEqual(submittingTabState?.aiChatPastedTexts, [])
         XCTAssertEqual(otherTabState?.aiChatPastedTexts.map(\.content), [unsent])
+    }
+
+    func testWhileASubmitWaitsForAttachments_ThenTheEmptyInputIsMarkedAsSubmitting() async {
+        controller.updateText("hello there")
+        let waiting = expectation(description: "Submit waits for attachments")
+        var release: CheckedContinuation<Void, Never>?
+        controller.waitForAttachmentsReady = {
+            await withCheckedContinuation { continuation in
+                release = continuation
+                waiting.fulfill()
+            }
+        }
+
+        controller.submit()
+        await fulfillment(of: [waiting], timeout: 1)
+
+        XCTAssertEqual(controller.currentText, "")
+        XCTAssertTrue(controller.isSubmitting)
+
+        release?.resume()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+        XCTAssertFalse(controller.isSubmitting)
     }
 
     // MARK: - Prompt length limit
@@ -4107,6 +4186,143 @@ extension AIChatOmnibarControllerTests {
 
         XCTAssertEqual(mockPreferences.selectedModelId, "terra")
         XCTAssertEqual(tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.aiChatModelPick, .empty)
+    }
+}
+
+// MARK: - Default Model Nudge
+
+extension AIChatOmnibarControllerTests {
+
+    private func makeNudgeController(isBurner: Bool = false,
+                                     userDefaultStorage: DuckAiNativeStorageHandling? = try! DuckAiNativeStorageHandler(.memory()),
+                                     nudgeKeyValueStore: MockKeyValueStore = MockKeyValueStore()) -> AIChatOmnibarController {
+        featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
+        featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+        mockModelsService.modelsToReturn = [makeRemoteModel(id: "luna"), makeRemoteModel(id: "terra"), makeRemoteModel(id: "sol")]
+        mockModelsService.newChatDefaultToReturn = .model(id: "terra", reasoningEffort: nil)
+        return AIChatOmnibarController(
+            aiChatTabOpener: mockTabOpener,
+            surface: .addressBar,
+            draftSource: TabPromptDraftSource(tabCollectionViewModel: tabCollectionViewModel),
+            origin: WindowPromptOrigin(tabCollectionViewModel: tabCollectionViewModel),
+            pixelHandler: pixelHandler,
+            featureFlagger: featureFlagger,
+            searchPreferencesPersistor: searchPreferencesPersistor,
+            isBurner: isBurner,
+            preferences: mockPreferences,
+            modelsService: mockModelsService,
+            subscriptionManager: mockSubscriptionManager,
+            subscriptionUpsellPresenter: mockSubscriptionUpsellPresenter,
+            userDefaultModelStorage: userDefaultStorage,
+            defaultModelNudgeStore: DuckAiDefaultModelNudgeStore(keyValueStore: nudgeKeyValueStore)
+        )
+    }
+
+    private func openInput(_ controller: AIChatOmnibarController) async {
+        controller.onOmnibarActivated()
+        await waitForModels()
+    }
+
+    /// Sends a prompt on `modelId` and closes the input, as the window does once a prompt is submitted.
+    private func sendChat(on modelId: String, from controller: AIChatOmnibarController) async {
+        controller.updateSelectedModel(modelId)
+        controller.updateText("hello")
+        controller.submit()
+        await waitForModels()
+        controller.cleanup()
+    }
+
+    /// The card puts the nudge on screen whenever it should show.
+    private func showNudgeIfDue(_ controller: AIChatOmnibarController) -> Bool {
+        let shouldShow = controller.defaultModelNudge.shouldShow
+        controller.defaultModelNudge.displayChanged(isDisplayed: shouldShow)
+        return shouldShow
+    }
+
+    func testTheNudgeWeighsTheSelectedModelAgainstTheNewChatDefault() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .newChatDefault(modelId: "terra"))
+    }
+
+    func testWhenTheUserSetTheirOwnDefaultThenTheNudgeStaysAway() async throws {
+        let controller = makeNudgeController(userDefaultStorage: try makeUserDefaultStorage("luna"))
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
+    }
+
+    func testWithoutNativeStorageThenTheNudgeStaysAwayAsTheUsersDefaultCannotBeRead() async {
+        let controller = makeNudgeController(userDefaultStorage: nil)
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
+    }
+
+    func testWhenAChatWasSentOnAModelOtherThanTheDefaultThenPickingItForTheNextChatShowsTheNudge() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+
+        await openInput(controller)
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow, "The next chat starts on the default")
+        controller.updateSelectedModel("sol")
+
+        XCTAssertTrue(showNudgeIfDue(controller))
+    }
+
+    func testWhenTheInputIsHiddenWithTheNudgeUpThenItIsGoneOnReopen() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        // Esc and a click into the page.
+        controller.inputHidden()
+        await openInput(controller)
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
+    func testWhenTheUserMovesToAnotherTabWithTheNudgeUpThenItDoesNotFollow() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        tabCollectionViewModel.appendNewTab()
+        controller.updateSelectedModel("sol")
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
+    func testWhenTheNudgeIsSentWithItsChatThenThatChatDoesNotCount() async {
+        let nudgeStore = MockKeyValueStore()
+        let controller = makeNudgeController(nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        await sendChat(on: "sol", from: controller)
+
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
+    }
+
+    func testInAFireWindowThenChatsAreNotCounted() async {
+        let nudgeStore = MockKeyValueStore()
+        let controller = makeNudgeController(isBurner: true, nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+
+        await sendChat(on: "sol", from: controller)
+
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
     }
 }
 

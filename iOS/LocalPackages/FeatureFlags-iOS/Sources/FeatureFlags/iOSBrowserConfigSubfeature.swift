@@ -24,9 +24,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
         .iOSBrowserConfig
     }
 
-    /// https://app.asana.com/1/137249556945/task/1219972523893967
-    case ipadMenuBar
-
     // Demonstrative case for default value. Remove once a real-world feature is added
     case intentionallyLocalOnlySubfeatureForTests
 
@@ -35,6 +32,12 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Remotely control daily Duo usage reporting with delayed sending and randomized timestamps.
     /// https://app.asana.com/1/137249556945/project/392891325557410/task/1218733091540132?focus=true
     case iPhoneDuoLaunchReporting
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221029901228880
+    case atRiskSearchCount
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221162912801432
+    case atRiskSegments
 
     // Local inactivity provisional notifications delivered to Notification Center.
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1211003501974970?focus=true
@@ -71,6 +74,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/414709148257752/task/1219446662051332
     case webContentFreezeTelemetry
 
+    /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
+    case startupFailureMetrics
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217244101759205?focus=true
     case tabLRUEviction
 
@@ -79,9 +85,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213336304802675
     case showNTPAfterIdleReturn
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216996143775013?focus=true
-    case promoPresentationCoordination
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
@@ -157,14 +160,11 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1218145365492985
     case duckAISessionWideEvent
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219929884250361
-    case duckAIEntryWideEvent
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesign
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219937997681296?focus=true
-    case scrollableEscapeHatch
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219073365875860
     case pageSignals
@@ -172,9 +172,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Declared Age Range: age signal request
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220879781552636
     case declaredAgeRange
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219783104084617?focus=true
-    case singleTabBurnOptimization
 
     /// https://app.asana.com/1/137249556945/project/481882893211075/task/1219652686297425
     case deferredMemoryCacheDelete
@@ -200,6 +197,15 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220874250279358
     case hardwareKeyboardMonitoring
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221121092766271
+    case downloadsCountBadge
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220953480589673
     case blankFrameOptimizations
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221098910334200
+    case compactBottomAddressBarSpacing
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221089270250297
+    case backgroundTabPreviews
 }

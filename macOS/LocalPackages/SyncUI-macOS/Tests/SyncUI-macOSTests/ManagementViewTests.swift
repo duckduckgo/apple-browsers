@@ -25,6 +25,37 @@ import Testing
 @Suite("Management View Tests")
 final class ManagementViewTests {
 
+    private let currentDevice = SyncDevice(kind: .current, name: "This Mac", id: "mac")
+    private let otherDevice = SyncDevice(kind: .tablet, name: "iPad", id: "ipad")
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func emptyListDoesNotIdentifyCurrentDevice() {
+        let model = PreviewManagementViewModel(isSyncEnabled: true, devices: [])
+        #expect(!model.isOnlyCurrentDevice)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func currentDeviceAloneIsOnlyCurrentDevice() {
+        let model = PreviewManagementViewModel(isSyncEnabled: true, devices: [currentDevice])
+        #expect(model.isOnlyCurrentDevice)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func anotherDeviceAloneIsNotOnlyCurrentDevice() {
+        let model = PreviewManagementViewModel(isSyncEnabled: true, devices: [otherDevice])
+        #expect(!model.isOnlyCurrentDevice)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func multipleDevicesAreNotOnlyCurrentDevice() {
+        let model = PreviewManagementViewModel(isSyncEnabled: true, devices: [currentDevice, otherDevice])
+        #expect(!model.isOnlyCurrentDevice)
+    }
+
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func testManagementViewSnapshots() {

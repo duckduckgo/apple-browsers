@@ -18,6 +18,7 @@
 //
 
 import UIKit
+import BrowserServicesKit
 import Core
 import HangMetrics
 import Persistence
@@ -152,9 +153,12 @@ struct Foreground: ForegroundHandling {
                 // Mark that the app has successfully launched at least once
                 // This helps distinguish database corruption from fresh installs/restores
                 BoolFileMarker(name: .hasSuccessfullyLaunchedBefore)?.mark()
+                appDependencies.startupFailureInstrumentation.recordSuccessfulStartup()
 
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()
+
+                services.atRiskSegmentMonitor.evaluateIfNeeded()
 
                 // Present the age request, or failing that any eligible modal prompt
                 appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
@@ -168,6 +172,7 @@ struct Foreground: ForegroundHandling {
         services.subscriptionService.resume()
         services.autofillService.resume()
         services.maliciousSiteProtectionService.resume()
+        services.segmentSkipPrefixListService.resume()
         services.syncService.resume()
         services.remoteMessagingService.resume()
         services.statisticsService.resume()

@@ -66,13 +66,13 @@ final class RemoteMessagingClient: RemoteMessagingProcessing {
         remoteMessagingSurfacesProvider: RemoteMessagingSurfacesProviding,
         duckPlayerStorage: DuckPlayerStorage,
         configurationURLProvider: ConfigurationURLProviding,
-        syncService: DDGSyncing,
         winBackOfferService: WinBackOfferService,
         freemiumPIREligibilityChecker: FreemiumPIREligibilityChecking,
         freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
         profileStateManager: DBPProfileStateManaging,
         idleReturnEligibilityManager: IdleReturnEligibilityManaging,
         aiChatBonusStateProvider: AIChatBonusStateProviding,
+        featureUsageProvider: FeatureUsageProviding,
         dbpRunPrerequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate? = nil
     ) {
         let provider = RemoteMessagingConfigMatcherProvider(
@@ -80,14 +80,14 @@ final class RemoteMessagingClient: RemoteMessagingProcessing {
             appSettings: appSettings,
             internalUserDecider: internalUserDecider,
             duckPlayerStorage: duckPlayerStorage,
-            syncService: syncService,
             winBackOfferService: winBackOfferService,
             dbpRunPrerequisitesDelegate: dbpRunPrerequisitesDelegate,
             freemiumPIREligibilityChecker: freemiumPIREligibilityChecker,
             freemiumDBPUserStateManager: freemiumDBPUserStateManager,
             profileStateManager: profileStateManager,
             idleReturnEligibilityManager: idleReturnEligibilityManager,
-            aiChatBonusStateProvider: aiChatBonusStateProvider
+            aiChatBonusStateProvider: aiChatBonusStateProvider,
+            featureUsageProvider: featureUsageProvider
         )
         let configFetcher = RemoteMessagingConfigFetcher(
             configurationFetcher: ConfigurationFetcher(store: configurationStore, urlSession: .session(), configurationURLProvider: configurationURLProvider, eventMapping: nil),

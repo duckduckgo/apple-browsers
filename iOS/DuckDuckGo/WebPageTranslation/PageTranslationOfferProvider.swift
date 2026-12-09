@@ -24,6 +24,13 @@ import os.log
 import WebKit
 import WebPageTranslation
 
+/// A translation offer for one page: the banner shows it, or only the menu does.
+struct PageTranslationOffer: Equatable {
+    let offer: TranslationOffer
+    let showsBanner: Bool
+    let url: URL
+}
+
 /// Decides what translation to offer for a loaded page: reads a text sample, detects its language
 /// and applies the offer rules. One instance is shared by all tabs.
 @MainActor
@@ -34,17 +41,24 @@ final class PageTranslationOfferProvider {
     private let capability: WebPageTranslationCapable
     private let settings: WebPageTranslationSettings
     private let deviceLanguages: () -> [String]
+    private let asksToTranslate: () -> Bool
+    /// Shared with the tabs, which report what the user does with an offer.
+    let instrumentation: WebPageTranslationInstrumenting
 
     init(detector: PageLanguageDetector,
          manifest: @escaping () -> TranslationManifest?,
          capability: WebPageTranslationCapable,
          settings: WebPageTranslationSettings,
-         deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages }) {
+         deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
+         asksToTranslate: @escaping () -> Bool = { true },
+         instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentation()) {
         self.detector = detector
         self.manifest = manifest
         self.capability = capability
         self.settings = settings
         self.deviceLanguages = deviceLanguages
+        self.asksToTranslate = asksToTranslate
+        self.instrumentation = instrumentation
     }
 
     /// Read live, so turning the flag off remotely stops detection on the next page load.
@@ -76,6 +90,17 @@ final class PageTranslationOfferProvider {
         }
     }
 
+    /// The page's offer, banner or menu-only; nil when there's none.
+    /// With "Ask to Translate Pages" off, a banner offer is shown in the menu only.
+    func offer(in webView: WKWebView) async -> PageTranslationOffer? {
+        guard let url = webView.url else { return nil }
+        switch await decision(in: webView) {
+        case .banner(let offer): return PageTranslationOffer(offer: offer, showsBanner: asksToTranslate(), url: url)
+        case .menuOnly(let offer): return PageTranslationOffer(offer: offer, showsBanner: false, url: url)
+        case .noOffer, nil: return nil
+        }
+    }
+
     /// nil when translation is off or there's no manifest yet; otherwise the offer rules' decision.
     func decision(forSample sample: String) async -> TranslationOfferDecision? {
         guard isEnabled else {
@@ -90,6 +115,14 @@ final class PageTranslationOfferProvider {
         let language = await detector.detectLanguage(of: sample)
         let decision = manifest.offerDecision(detectedLanguage: language, deviceLanguages: deviceLanguages())
         Logger.webPageTranslation.info("Translation offer: \(String(describing: decision), privacy: .public)")
+        switch decision {
+        case .noOffer(.missingLanguage):
+            instrumentation.fire(.notOffered(reason: .missingLanguage, sourceLanguage: language))
+        case .noOffer(.unreliable):
+            instrumentation.fire(.notOffered(reason: .unreliable, sourceLanguage: nil))
+        case .banner, .menuOnly, .noOffer(.firstDeviceLanguage):
+            break
+        }
         return decision
     }
 }

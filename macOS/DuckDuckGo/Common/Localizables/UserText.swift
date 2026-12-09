@@ -100,6 +100,9 @@ struct UserText {
     static let webExtensionUnnamedExtension = NSLocalizedString("webExtensions.unnamed", value: "Extension", comment: "Fallback for an unnamed web extension")
     static let webExtensionAddedTitle = NSLocalizedString("webExtensions.added.title", value: "“%@” added!", comment: "Popover title shown by a newly installed extension's toolbar button; placeholder is the extension name")
     static let webExtensionAddedMessage = NSLocalizedString("webExtensions.added.message", value: "You can access this extension from here. We've also turned off DuckDuckGo's built-in autofill.", comment: "Popover message shown by a newly installed extension's toolbar button")
+    static let webExtensionUpdatePermissionsTitle = NSLocalizedString("webExtensions.updatePermissions.title", value: "%@ needs new permissions", comment: "Popover title shown by the toolbar button of an extension an update turned off; placeholder is the extension name")
+    static let webExtensionUpdatePermissionsMessage = NSLocalizedString("webExtensions.updatePermissions.message", value: "An update turned %@ off. To turn it back on, accept its new permissions:", comment: "Popover message shown by the toolbar button of an extension an update turned off, followed by a list of permissions; placeholder is the extension name")
+    static let webExtensionUpdatePermissionsAccept = NSLocalizedString("webExtensions.updatePermissions.accept", value: "Accept Permissions", comment: "Button that grants an updated extension its new permissions and turns it back on")
     static let webExtensionPermissionExplanation = NSLocalizedString("webExtensions.permissions.explanation", value: "It can:", comment: "Introduction to extension permission list")
     static let webExtensionNoPermissions = NSLocalizedString("webExtensions.permissions.none", value: "No additional permissions requested.", comment: "Extension requests no permissions")
     static let webExtensionInstall = NSLocalizedString("webExtensions.install.button", value: "Add Extension", comment: "Approve extension installation")
@@ -825,6 +828,8 @@ struct UserText {
     static let duckAiLauncherPromoAddKeyboardShortcut = NSLocalizedString("duckai.launcher-promo.add-keyboard-shortcut", value: "Add Duck.ai keyboard shortcut", comment: "Text after the title of the Duck.ai launcher promo (New Tab Page and address bar), shown while the Duck.ai menu bar icon is on but its keyboard shortcut is off")
     static let duckAiLauncherIntroductionFormat = NSLocalizedString("duckai.launcher-promo.introduction", value: "Now you can access Duck.ai by pressing %1$@. You can change the shortcut in %2$@.", comment: "Message in the Duck.ai floating prompt bar right after the launcher promo's Try Now opened it. %1$@ is the keyboard shortcut, e.g. ⌥Space; %2$@ is a link reading Settings")
     static let duckAiLauncherIntroductionSettings = NSLocalizedString("duckai.launcher-promo.introduction.settings", value: "Settings", comment: "Link in the Duck.ai prompt bar launcher message that opens Duck.ai Settings")
+    static let aiChatDefaultModelNudgeFormat = NSLocalizedString("aichat.default-model-nudge.format", value: "You can change your default model for all new chats in %@.", comment: "Message under the Duck.ai input after the user picked a model other than the default twice. %@ is a link reading Settings that opens Duck.ai Settings at the default model picker; keep the placeholder and position it naturally in the sentence.")
+    static let aiChatDefaultModelNudgeSettingsLink = NSLocalizedString("aichat.default-model-nudge.settings", value: "Settings", comment: "Link inserted into the %@ placeholder in aichat.default-model-nudge.format. Opens Duck.ai Settings at the default model picker.")
     static let duckAiLauncherPromoTryNow = NSLocalizedString("duckai.launcher-promo.try-now", value: "Try Now", comment: "Button in the Duck.ai launcher promo (New Tab Page and address bar) that turns the launcher on")
 
     // Local page summaries: the pop-up Duck.ai shows before using an on-device AI
@@ -860,6 +865,7 @@ struct UserText {
     static let aiChatMenuOpenDuckAI = NSLocalizedString("duckai.menu.open-duck-ai", value: "Open Duck.ai", comment: "Duck.ai menu item to open Duck.ai")
     static let aiChatMenuNewChat = NSLocalizedString("duckai.menu.new-chat", value: "New Chat", comment: "Duck.ai menu item to start a new chat")
     static let aiChatMenuAskAboutPage = NSLocalizedString("duckai.menu.ask-about-page", value: "Ask About Page", comment: "Duck.ai menu item to open the sidebar and attach the current page's content")
+    static let aiChatMenuTranslateAndSummarize = NSLocalizedString("duckai.menu.translate-and-summarize", value: "Translate", comment: "Duck.ai menu item shown on a page in another language. It opens the sidebar with the page attached and asks Duck.ai to translate and summarize it")
     static let aiChatMenuOpenSidebar = NSLocalizedString("duckai.menu.open-sidebar", value: "Open Sidebar", comment: "Duck.ai menu item to open the sidebar when the current page's content can't be attached (e.g. the new tab page)")
     static let aiChatMenuCloseSidebar = NSLocalizedString("duckai.menu.close-sidebar", value: "Close Sidebar", comment: "Duck.ai menu item to close the sidebar (or detached window) when a chat is already open")
     static let aiChatMenuNewVoiceChat = NSLocalizedString("duckai.menu.new-voice-chat", value: "New Voice Chat", comment: "Duck.ai main menu item to start a new voice chat")
@@ -893,6 +899,14 @@ struct UserText {
     static let aiChatShowSidebar = NSLocalizedString("aichat.view.show-sidebar", value: "Show Duck.ai Sidebar", comment: "View menu item to open the Duck.ai sidebar")
     static let aiChatHideSidebar = NSLocalizedString("aichat.view.hide-sidebar", value: "Hide Duck.ai Sidebar", comment: "View menu item to close the Duck.ai sidebar")
     static let aiChatChromeOpenAISettings = NSLocalizedString("aichat.chrome.open-ai-settings", value: "AI Settings", comment: "Context menu item to open AI Features settings pane")
+
+    // Duck.ai selection toolbar
+    static let selectionToolbarLabel = NSLocalizedString("aichat.selection-toolbar.label", value: "Duck.ai actions", comment: "Accessible name of the toolbar that appears above text the user selects on a web page")
+    static let selectionToolbarAsk = NSLocalizedString("aichat.selection-toolbar.ask", value: "Ask Duck.ai…", comment: "Button on the Duck.ai toolbar over text the user selected on a web page: opens Duck.ai in the sidebar with the selected text attached, so the user can type a question about it")
+    static let selectionToolbarMore = NSLocalizedString("aichat.selection-toolbar.more", value: "More Duck.ai actions", comment: "Tooltip and accessible name of the Duck.ai toolbar's '…' button on selected text, which opens a menu of further actions and options")
+    static let selectionToolbarSent = NSLocalizedString("aichat.selection-toolbar.sent", value: "Sent to Duck.ai", comment: "Brief confirmation shown in the Duck.ai toolbar on selected text after an action has been sent to the Duck.ai sidebar")
+    static let selectionToolbarHideTools = NSLocalizedString("aichat.selection-toolbar.hide-tools", value: "Hide selection tools", comment: "Menu item in the Duck.ai toolbar on selected text. Turns the toolbar off on every page until it is turned back on in AI Settings")
+    static let selectionToolbarOpenAISettings = NSLocalizedString("aichat.selection-toolbar.open-ai-settings", value: "Open AI Settings", comment: "Menu item in the Duck.ai toolbar on selected text, which opens the AI Features settings pane")
     static let aiChatAddressBarHideButton = NSLocalizedString("aichat.address-bar.hide-button", value: "Hide Duck.ai Shortcut", comment: "Button to hide duck.ai shortcut in address bar")
     static let aiChatAddressBarHideToggle = NSLocalizedString("aichat.address-bar.hide-toggle", value: "Hide Duck.ai Toggle", comment: "Button to hide duck.ai toggle in address bar")
     static let aiChatOpenSettingsButton = NSLocalizedString("aichat.address-bar.open-settings-button", value: "AI Settings", comment: "Button to open AI settings")
@@ -1121,7 +1135,10 @@ struct UserText {
             value: "%#@characters@",
             comment: "Number of characters in a piece of AI chat prompt text, such as a long paste added as an attachment, using plural substitutions for the count and noun (%#@characters@)"
         )
-        return String.localizedStringWithFormat(template, count)
+        let display = count >= 10_000
+            ? count.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
+            : count.formatted(.number)
+        return String.localizedStringWithFormat(template, count, display)
     }
     static func aiChatPromptOverLimitError(_ excess: Int) -> String {
         let template = NSLocalizedString(
@@ -1134,7 +1151,7 @@ struct UserText {
     static let aiChatPastedTextEditorSubtitle = NSLocalizedString("aichat.pasted-text-editor.subtitle", value: "Formatting may be inconsistent from source.", comment: "Subtitle of the dialog for editing a long paste added as an attachment in the AI chat omnibar")
     static let aiChatPastedTextEditorSave = NSLocalizedString("aichat.pasted-text-editor.save", value: "Save Changes", comment: "Button that saves the edited text in the dialog for a long paste added as an attachment in the AI chat omnibar")
     static func aiChatPastedTextEditorOverLimit(count: Int, excess: Int) -> String {
-        let format = NSLocalizedString("aichat.pasted-text-editor.over-limit", value: "%1$@ · %2$@ over the limit", comment: "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit")
+        let format = NSLocalizedString("aichat.pasted-text-editor.over-limit", value: "%1$@ — %2$@ over the limit", comment: "Footer of the dialog for editing a long paste when the prompt is too long to send. %1$@ is the paste's character count such as '17,000 characters'; %2$@ is how many characters the whole prompt is over the limit")
         return String(format: format, aiChatCharacterCount(count), NumberFormatter.localizedString(from: excess as NSNumber, number: .decimal))
     }
     static let aiChatRemovePastedTextButton = NSLocalizedString("aichat.pasted-text-attachment.remove", value: "Remove pasted text", comment: "Tooltip and accessibility label for the remove button on a long paste added as an attachment in the AI chat omnibar")
@@ -1213,6 +1230,24 @@ struct UserText {
         )
         return String(format: message, modelShortName)
     }
+    // MARK: - Duck.ai prompt suggestions
+
+    static let promptSuggestionsImageRemoveBackground = NSLocalizedString("aichat.promptSuggestions.image.remove-background", value: "Remove the background", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsImageCleanUp = NSLocalizedString("aichat.promptSuggestions.image.clean-up", value: "Clean up image", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsImageDescribe = NSLocalizedString("aichat.promptSuggestions.image.describe", value: "Describe this image", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsImageSketch = NSLocalizedString("aichat.promptSuggestions.image.sketch", value: "Turn into a sketch", comment: "Label of a suggestion chip under the Duck.ai input while an image is attached")
+    static let promptSuggestionsFileSummarize = NSLocalizedString("aichat.promptSuggestions.file.summarize", value: "Summarize this file", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsFileKeyPoints = NSLocalizedString("aichat.promptSuggestions.file.key-points", value: "List the key points", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsFileTranslate = NSLocalizedString("aichat.promptSuggestions.file.translate", value: "Translate this file", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsFileActionItems = NSLocalizedString("aichat.promptSuggestions.file.action-items", value: "Find action items", comment: "Label of a suggestion chip under the Duck.ai input while a file is attached")
+    static let promptSuggestionsCreateBirthdayCard = NSLocalizedString("aichat.promptSuggestions.create.birthday-card", value: "Make a birthday card", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateSticker = NSLocalizedString("aichat.promptSuggestions.create.sticker", value: "Design a sticker", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateComic = NSLocalizedString("aichat.promptSuggestions.create.comic", value: "Create a comic", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateSpace = NSLocalizedString("aichat.promptSuggestions.create.space", value: "Design your space", comment: "Label of a suggestion chip under the Duck.ai input while Create Image is on")
+    static let promptSuggestionsCreateTextBirthdayCard = NSLocalizedString("aichat.promptSuggestions.create.birthday-card.text", value: "Make a birthday card for a [30th] birthday", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
+    static let promptSuggestionsCreateTextSticker = NSLocalizedString("aichat.promptSuggestions.create.sticker.text", value: "Draw a sticker of [a duck wearing sunglasses]", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
+    static let promptSuggestionsCreateTextComic = NSLocalizedString("aichat.promptSuggestions.create.comic.text", value: "Create a comic strip of [a duck learning to surf]", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
+    static let promptSuggestionsCreateTextSpace = NSLocalizedString("aichat.promptSuggestions.create.space.text", value: "Redesign my living room in [a cozy, minimal style]", comment: "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.")
     static let moreSearchSettings = NSLocalizedString("settings.more-search-settings", value: "More Search Settings", comment: "The button name in preferences for More Search Settings")
     static let moreSearchSettingsDescription = NSLocalizedString("settings.more-search-settings.description", value: "Customize your language, region, and more.", comment: "Subtitle of the 'More Search Settings' button")
     static let moreSearchSettingsLink = NSLocalizedString("settings.more-search-settings.link", value: "Open DuckDuckGo Search Settings", comment: "Button to open Search Settings on duckduckgo.com")
@@ -1229,6 +1264,8 @@ struct UserText {
     static let aiChatShowSidebarButtonInTabBarLabel = NSLocalizedString("duckai.show-sidebar-button-in-tab-bar.label", value: "Show sidebar button in the tab bar", comment: "Label for showing Duck.ai sidebar button in tab bar")
     static let aiChatShowInAddressBarWhenTypingLabel = NSLocalizedString("duckai.show-in-address-bar-when-typing.label", value: "Show \"Ask Duck.ai\" option when typing in the address bar", comment: "Label for showing 'Ask Duck.ai' option when typing in address bar")
     static let aiChatShowSearchAndDuckAIToggleLabel = NSLocalizedString("duckai.show-search-and-duckai-toggle.label", value: "Show Search and Duck.ai toggle when the address bar is focused", comment: "Label for showing Search/Duck.ai toggle when address bar is focused")
+    static let aiChatShowSelectionToolsToggle = NSLocalizedString("duckai.show-selection-tools.toggle", value: "Show text selection tools", comment: "Settings toggle for the Duck.ai toolbar that appears next to text the user selects on a web page")
+    static let aiChatShowSelectionToolsExpandedToggle = NSLocalizedString("duckai.show-selection-tools-expanded.toggle", value: "Show text selection tools expanded", comment: "Settings toggle, nested under \"Show text selection tools\": when on, the Duck.ai toolbar on selected text opens with all its actions; when off, it opens as a small Duck.ai icon that expands on hover")
     static let aiChatOpenNewChatsSectionTitle = NSLocalizedString("duckai.open-new-chats.section.title", value: "Open New Chats", comment: "Section title for Duck.ai new chat location settings")
     static let aiChatOpenInSidebarOption = NSLocalizedString("duckai.open-in-sidebar.option", value: "Sidebar", comment: "Option to open Duck.ai chats in sidebar")
     static let aiChatOpenInFullPageOption = NSLocalizedString("duckai.open-in-full-page.option", value: "Full page", comment: "Option to open Duck.ai chats in full page")
@@ -1681,6 +1718,10 @@ struct UserText {
     static let general = NSLocalizedString("preferences.general", value: "General", comment: "Title of the option to show the General preferences")
     static let sync = NSLocalizedString("preferences.sync", value: "Sync & Backup", comment: "Title of the option to show the Sync preferences")
     static let syncAutoLockPrompt = NSLocalizedString("preferences.sync.auto-lock-prompt", value: "Unlock device to setup Sync & Backup", comment: "Reason for auth when setting up Sync")
+    static let syncLoginNotificationTitle = NSLocalizedString("sync.login-notification.title", value: "Sync & Backup Activity", comment: "Title of the local notification for new Sync logins")
+    static let syncLoginNotificationBody = NSLocalizedString("sync.login-notification.body", value: "A new device has been added to Sync & Backup.", comment: "Notification for one new Sync login")
+    static let syncLoginNotificationPluralBody = NSLocalizedString("sync.login-notification.plural-body", value: "New devices have been added to Sync & Backup.", comment: "Notification for multiple new Sync logins in one poll")
+
     static let syncPairingV2ConfirmationTitle = NSLocalizedString("sync.pairing-v2.confirmation.title", value: "Sync new device?", comment: "Title of the dialog to confirm sync setup with another device")
     static let syncPairingV2ConfirmationAction = NSLocalizedString("sync.pairing-v2.confirmation.action", value: "Sync Now", comment: "Caption for a button to confirm sync setup with another device")
     static let syncPairingV2UnknownPeerName = NSLocalizedString("sync.pairing-v2.unknown-peer-name", value: "the other device", comment: "Fallback device name for confirmation dialogs")
@@ -1764,17 +1805,6 @@ struct UserText {
     static let websitePermissionsDefaultAccessibilityLabel = NSLocalizedString("preferences.website-permissions.default.accessibility", value: "Default behavior for %@", comment: "Accessibility label for the default behavior radio group, %@ is the permission name")
     // MARK: - Duck.ai browser tool permission prompt
 
-    static let translateOfferTitle = NSLocalizedString("translate-offer.title", value: "Translate this page with Duck.ai?", comment: "Title of the pop-up that offers to translate a page in another language with Duck.ai")
-    static func translateOfferDetail(userLanguage: String) -> String {
-        let localized = NSLocalizedString("translate-offer.detail", value: "Get a summary of this page in %@ and continue the conversation.", comment: "Body of the pop-up that offers to translate a page with Duck.ai. Parameter is the user's language name, e.g. English")
-        return String(format: localized, userLanguage)
-    }
-    static func translateOfferDontAskAgain(pageLanguage: String) -> String {
-        let localized = NSLocalizedString("translate-offer.dont-ask-again", value: "Don't ask again for %@", comment: "Checkbox in the pop-up that offers to translate a page with Duck.ai. Parameter is the page's language name, e.g. Spanish")
-        return String(format: localized, pageLanguage)
-    }
-    static let translateOfferNoThanks = NSLocalizedString("translate-offer.no-thanks", value: "No Thanks", comment: "Button in the pop-up that offers to translate a page with Duck.ai. It closes the pop-up without translating")
-    static let translateOfferTranslate = NSLocalizedString("translate-offer.translate", value: "Translate", comment: "Button in the pop-up that offers to translate a page with Duck.ai. It opens Duck.ai to translate and summarize the page")
     static let browserToolInUse = NSLocalizedString("browser-tool.in-use", value: "Duck.ai is using a browser tool", comment: "Tooltip on the tab bar icon shown while Duck.ai runs a browser tool")
     static let browserToolPermissionAllowOnce = NSLocalizedString("browser-tool.permission.allow-once", value: "Allow once", comment: "Duck.ai browser tool permission prompt button that lets one tool call run")
     static let browserToolPermissionTitleListOpenTabs = NSLocalizedString("browser-tool.permission.title.list-open-tabs", value: "Allow Duck.ai to see your open tabs?", comment: "Duck.ai browser tool permission prompt title")
@@ -1822,14 +1852,6 @@ struct UserText {
         let localized = NSLocalizedString("browser-tool.settings.reset-tool", value: "Reset %@ to default", comment: "Accessibility label of the button that resets one browser tool permission to its default. Parameter is the tool name, e.g. Search Downloads")
         return String(format: localized, toolName)
     }
-    static let translatePagesSettingsTitle = NSLocalizedString("translate-pages.settings.title", value: "Translate Pages", comment: "Name of the Browser Access setting for offering to translate pages with Duck.ai")
-    /// What precedes the language menu link in the Translate Pages detail.
-    static let translatePagesSettingsDetailPrefix = NSLocalizedString("translate-pages.settings.detail", value: "Summarize pages that aren't in %@", comment: "Detail of the Translate Pages setting. The parameter is replaced by a menu link naming the user's language and the languages excluded from the offer, e.g. English, Spanish")
-        .replacingOccurrences(of: "%@", with: "")
-        .trimmingCharacters(in: .whitespaces)
-    static let translatePagesSettingsSystemLanguage = NSLocalizedString("translate-pages.settings.system-language", value: "System Language", comment: "Label next to the user's language in the Translate Pages language menu; it is always checked")
-    static let translatePagesSettingsAlwaysAsk = NSLocalizedString("translate-pages.settings.always-ask", value: "Always Ask", comment: "Translate Pages dropdown option to offer translation on pages in other languages")
-    static let translatePagesSettingsNeverAsk = NSLocalizedString("translate-pages.settings.never-ask", value: "Never Ask", comment: "Translate Pages dropdown option to never offer translation")
     static let browserToolPanelScope = NSLocalizedString("browser-tool.panel.scope", value: "These apply to every site and chat.", comment: "Note at the bottom of the Browser Permissions panel opened from the Duck.ai button menu")
     static let browserToolPanelAllDefault = NSLocalizedString("browser-tool.panel.all-default", value: "All browser permissions are back to their defaults.", comment: "Note at the bottom of the Browser Permissions panel once every browser tool permission is back to its default")
     static let browserToolPanelManageInSettings = NSLocalizedString("browser-tool.panel.manage-in-settings", value: "Manage in Settings", comment: "Link in the Browser Permissions panel that opens the Browser Permissions section in Settings")
@@ -1895,22 +1917,31 @@ struct UserText {
     static let subscriberOffers = NotLocalizedString("preferences.subscriberOffers", value: "Subscriber Offers", comment: "Title of a settings sidebar item in the DuckDuckGo Subscription section. Opens a web page listing exclusive offers from partner companies that are available to subscribers.")
     static let duckPlayer = NSLocalizedString("preferences.duck-player", value: "Duck Player", comment: "Title of the option to show the Duck Player browser preferences")
     static let youTubeAdBlocking = NSLocalizedString("preferences.youtube-ad-blocking", value: "Ad Blocking", comment: "Title of the option to show the Ad Blocking preferences")
-    static let adBlockingDescription = NSLocalizedString("preferences.ad-blocking.description", value: "Blocks invasive trackers before they load, effectively eliminating ads that rely on tracking.", comment: "Description of the Ad Blocking feature in preferences")
-    static let adBlockingYouTubeSectionHeader = NSLocalizedString("preferences.ad-blocking.youtube-section-header", value: "YouTube Ad Blocking", comment: "Section header for YouTube-specific ad blocking settings")
+    static let adBlockingDescription = NSLocalizedString("preferences.ad-blocking.header.description", value: "Blocks trackers before they load, effectively eliminating tracking ads. DuckDuckGo never sees the videos or sites you view.", comment: "Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link")
+    static let adBlockingYouTubeSectionHeader = NSLocalizedString("preferences.ad-blocking.youtube-section-title", value: "YouTube", comment: "Section header for YouTube-specific settings on the Ad Blocking settings page")
     static let youTubeAdBlockingExplanation = NSLocalizedString("preferences.youtube-ad-blocking.explanation", value: "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption.", comment: "Explanation of the YouTube Ad Blocking feature")
+    static let youTubeAdBlockingExplanationWithSegmentSkip = NSLocalizedString("preferences.youtube-ad-blocking.explanation.with-segment-skip", value: "DuckDuckGo blocks video ads on YouTube, so you can watch videos without interruption.", comment: "Explanation of the YouTube settings section when Skip Sponsored Content is available")
     static let youTubeAdBlockingToggle = NSLocalizedString("preferences.youtube-ad-blocking.toggle", value: "Block ads on YouTube", comment: "Toggle label for enabling YouTube ad blocking")
     static let youTubeAdBlockingDisabledUntilRelaunch = NSLocalizedString("preferences.youtube-ad-blocking.disabled-until-relaunch", value: "Disabled until relaunch.", comment: "Sub-line shown below the YouTube Ad Blocking toggle when the user has temporarily disabled ad blocking for the current app session")
     static let youTubeAdBlockUnavailableTitle = NSLocalizedString("preferences.youtube-ad-blocking.unavailable.title", value: "YouTube Ad Blocking Unavailable", comment: "Title of the message shown when YouTube Ad Blocking is currently unavailable due to remote changes")
     static let youTubeAdBlockUnavailableMessage = NSLocalizedString("preferences.youtube-ad-blocking.unavailable.message", value: "Ad Blocking has been affected by recent changes to YouTube. We're working to fix these issues and appreciate your understanding.", comment: "Body text of the message shown when YouTube Ad Blocking is currently unavailable due to remote changes")
-    static let youTubeAdBlockingPopoverAlwaysOn = NSLocalizedString("preferences.youtube-ad-blocking.popover.always-on", value: "Always On", comment: "YouTube Ad Block popover dropdown option that keeps ad blocking always on")
-    static let youTubeAdBlockingPopoverDisableUntilRelaunch = NSLocalizedString("preferences.youtube-ad-blocking.popover.disable-until-relaunch", value: "Disable Until Relaunch", comment: "YouTube Ad Block popover dropdown option that disables ad blocking for the current app session only")
-    static let youTubeAdBlockingPopoverAlwaysOff = NSLocalizedString("preferences.youtube-ad-blocking.popover.always-off", value: "Always Off", comment: "YouTube Ad Block popover dropdown option that keeps ad blocking always off")
+    static let youTubeAdBlockingPopoverAlwaysOn = NSLocalizedString("preferences.youtube-ad-blocking.popover.always-on", value: "Always on", comment: "YouTube Ad Block popover dropdown option that keeps ad blocking always on")
+    static let youTubeAdBlockingPopoverDisableUntilRelaunch = NSLocalizedString("preferences.youtube-ad-blocking.popover.disable-until-relaunch", value: "Disable until relaunch", comment: "YouTube Ad Block popover dropdown option that disables ad blocking for the current app session only")
+    static let youTubeAdBlockingPopoverAlwaysOff = NSLocalizedString("preferences.youtube-ad-blocking.popover.always-off", value: "Always off", comment: "YouTube Ad Block popover dropdown option that keeps ad blocking always off")
     static let youTubeAdBlockingPopoverRowTitle = NSLocalizedString("preferences.youtube-ad-blocking.popover.row-title", value: "YouTube Ad Blocking", comment: "Title row in the YouTube Ad Blocking address bar popover, next to the on/off dropdown")
     static let youTubeAdBlockingPopoverRowDescription = NSLocalizedString("preferences.youtube-ad-blocking.popover.row-description", value: "If you encounter video playback issues, disabling Ad Blocking may fix the issue.", comment: "Description below the on/off dropdown in the YouTube Ad Blocking address bar popover")
     static let youTubeAdBlockingPopoverBreakageReportTitle = NSLocalizedString("preferences.youtube-ad-blocking.popover.breakage-report.title", value: "YouTube Ad Blocking not working?", comment: "Title of the breakage report card shown in the YouTube Ad Blocking popover after the user disables ad blocking")
     static let youTubeAdBlockingPopoverBreakageReportSendButton = NSLocalizedString("preferences.youtube-ad-blocking.popover.breakage-report.send-button", value: "Send Report", comment: "Button label that sends a breakage report from the YouTube Ad Blocking popover")
     static let youTubeAdBlockingPopoverBreakageReportDescription = NSLocalizedString("preferences.youtube-ad-blocking.popover.breakage-report.description", value: "Send an anonymous report to DuckDuckGo and help make ad blocking better for everyone!", comment: "Description below the breakage report send button in the YouTube Ad Blocking popover")
-    static let youTubeAdBlockingToggleFooter = NSLocalizedString("preferences.youtube-ad-blocking.toggle.footer", value: "When on, DuckDuckGo will anonymously detect ad blocking interference or YouTube errors, to improve the experience for everyone. DuckDuckGo never sees which videos you view or any personally identifiable information.", comment: "Description shown below the YouTube ad blocking toggle")
+    static let youTubeAdBlockingToggleFooter = NSLocalizedString("preferences.youtube-ad-blocking.toggle.disclaimer", value: "When on, DuckDuckGo will anonymously detect YouTube errors to improve the experience for everyone.", comment: "Disclaimer shown below the YouTube ad blocking toggle")
+    static let segmentSkipTitle = NSLocalizedString("preferences.segment-skip.title", value: "Skip sponsored content", comment: "Label of the setting that skips sponsored segments in YouTube videos, shown in Settings")
+    static let segmentSkipPopoverTitle = NSLocalizedString("preferences.segment-skip.popover.title", value: "Skip Sponsored Content", comment: "Label of the setting that skips sponsored segments in YouTube videos, shown in the YouTube address bar popover")
+    static let segmentSkipDescription = NSLocalizedString("preferences.segment-skip.description", value: "Skips paid promotions within YouTube videos.", comment: "Description below the Skip Sponsored Content setting in Settings and the YouTube address bar popover")
+    static let segmentSkipDisclaimer = NSLocalizedString("preferences.segment-skip.disclaimer", value: "When on, DuckDuckGo will anonymously detect sponsor blocking interference or YouTube errors to improve the experience for everyone.", comment: "Disclaimer below the Skip Sponsored Content setting in Settings")
+    static let segmentSkipPopoverDisclaimer = NSLocalizedString("preferences.segment-skip.popover.disclaimer", value: "When on, DuckDuckGo will anonymously detect sponsor blocking interference to improve the experience for everyone.", comment: "Disclaimer below the Skip Sponsored Content setting in the YouTube address bar popover")
+    static let segmentSkipOptionAlways = NSLocalizedString("preferences.segment-skip.option.always", value: "Always", comment: "Skip Sponsored Content option: always skip sponsored segments automatically")
+    static let segmentSkipOptionAskToSkip = NSLocalizedString("preferences.segment-skip.option.ask-to-skip", value: "Ask to skip", comment: "Skip Sponsored Content option: show a Skip button on sponsored segments")
+    static let segmentSkipOptionNever = NSLocalizedString("preferences.segment-skip.option.never", value: "Never", comment: "Skip Sponsored Content option in the YouTube address bar popover: never skip sponsored segments")
     static let youTubeAdBlockingLearnMoreButton = NSLocalizedString("preferences.youtube-ad-blocking.learn-more", value: "Learn More", comment: "Learn more button shown below the YouTube ad blocking toggle description")
     static let youTubeAdBlockingTooltip = NSLocalizedString("tooltip.youtube-ad-blocking.show", value: "YouTube Ad Blocking", comment: "Tooltip for the YouTube Ad Blocking address bar button")
     static let about = NSLocalizedString("preferences.about", value: "About", comment: "Title of the option to show the About screen")

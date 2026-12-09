@@ -102,6 +102,26 @@
             "onboardingDaysSinceInstall"
         ]
     },
+    "m_mac_onboarding_top-sites-picker": {
+        "description": "Fired on the Top Sites Picker step of the linear onboarding flow: `shown` when the step opens; `clicked` when the user adds favorites (value is the count) or skips the step (value is dismiss). Which sites were picked is never sent here.",
+        "owners": ["andremartingo"],
+        "triggers": ["other"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "On clicked: the number of sites the user picked, including any that were already favorites, or dismiss when the user skipped the step. Not sent on shown",
+                "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "dismiss"]
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingVariantSearchExperience"
+        ]
+    },
     "m_mac_onboarding_search-experience": {
         "description": "Fired on the Search Experience step of the linear onboarding flow.",
         "owners": ["rachelmcr"],

@@ -186,7 +186,11 @@ class MockDDGSyncing: DDGSyncing {
     }
 
     func pollAuditLog() async throws -> Bool { false }
-    func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool { false }
+    var auditLogPollingAvailable = false
+
+    func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool {
+        auditLogPollingAvailable && (accountID == nil || account?.userId == accountID)
+    }
 
     var makeAuditLogReaderError: Error?
 

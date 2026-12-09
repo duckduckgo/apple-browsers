@@ -4,6 +4,10 @@ defaults:
   run:
     working-directory: iOS
 
+env:
+  # Use the same workspace-relative path on macOS and Ubuntu for the size report cache.
+  IOS_SIZE_CACHE_PATH: .ios-app-size/size.json
+
 on:
   push:
     branches: [ main, "release/ios/**" ]
@@ -61,6 +65,7 @@ jobs:
     with:
       paths: |
         .github/workflows/ios_pr_checks.yml
+        .github/workflows/ios_app_size.yml
         .github/workflows/should_run_pr_checks.yml
         .github/actions/**
         .xcode-version
@@ -353,9 +358,20 @@ jobs:
 
     env:
       RUNS_ON: image:osx-27-edge,general-purpose # keep this in sync with runs-on above
+      IOS_SIZE_ENABLED: >-
+        ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+             (github.ref == 'refs/heads/main' &&
+              (github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch))))
+            && 'true' || 'false' }}
 
     outputs:
       changed_files: ${{ steps.changed-strings-files.outputs.changed_files }}
+      size-report: ${{ steps.measure-size.outputs.report }}
+      size-sha: ${{ steps.measure-size.outputs.sha }}
+      size-base-sha: ${{ steps.measure-size.outputs.base-sha }}
+      size-cache-identity: ${{ steps.measure-size.outputs.cache-identity }}
+      size-cache-key: ${{ steps.measure-size.outputs.cache-key }}
+      size-cache-path: ${{ env.IOS_SIZE_CACHE_PATH }}
 
     steps:
 
@@ -367,14 +383,13 @@ jobs:
           ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
 
     - name: Check out the code
-      if: github.event_name == 'pull_request' || github.event_name == 'push'
-      uses: actions/checkout@v6
-
-    - name: Check out the code
-      if: github.event_name != 'pull_request' && github.event_name != 'push'
       uses: actions/checkout@v6
       with:
-        ref: ${{ inputs.branch || github.ref_name }}
+        fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+        # An empty ref uses the event commit, so a scheduled build stays on the same SHA if main advances.
+        ref: >-
+          ${{ (github.event_name != 'pull_request' && github.event_name != 'push' &&
+               (inputs.branch || (github.event_name != 'schedule' && github.ref_name))) || '' }}
 
     - name: Print macOS version
       run: sw_vers
@@ -420,12 +435,6 @@ jobs:
       with:
         enabled: ${{ vars.BITRISE_BUILD_CACHE_ENABLED }}
 
-    - name: Select iOS Simulator
-      id: select-simulator
-      uses: ./.github/actions/select-ios-simulator
-      with:
-        preferred-versions: "27.0"
-
     - name: Setup Ruby and dependencies
       uses: ./.github/actions/setup-ruby
       with:
@@ -438,22 +447,21 @@ jobs:
         APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
         APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
         MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-      run: |
-        echo "Using iOS simulator: ${{ steps.select-simulator.outputs.ios-version }}"
-        echo "Destination: ${{ steps.select-simulator.outputs.destination }}"
+        IOS_SIZE_ARCHIVE_PATH: ${{ env.IOS_SIZE_ENABLED == 'true' && format('{0}/ios-app-size.xcarchive', runner.temp) || '' }}
+      run: bash scripts/build_release_app.sh "$IOS_SIZE_ARCHIVE_PATH"
 
-        bundle exec fastlane sync_signing
-
-        set -o pipefail && xcodebuild \
-        -scheme "iOS Browser" \
-        -destination "${{ steps.select-simulator.outputs.destination }}" \
-        -derivedDataPath "DerivedData" \
-        -configuration "Release" \
-        -skipPackagePluginValidation \
-        -skipMacroValidation \
-        COMPILATION_CACHE_ENABLE_CACHING=YES \
-        OTHER_CODE_SIGN_FLAGS=--timestamp=none \
-        | xcbeautify
+    - name: Measure the iOS app size
+      id: measure-size
+      if: env.IOS_SIZE_ENABLED == 'true'
+      uses: ./.github/actions/measure-ios-release-size
+      env:
+        APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+        APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
+        MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      with:
+        archive-path: ${{ format('{0}/ios-app-size.xcarchive', runner.temp) }}
+        cache-path: ${{ env.IOS_SIZE_CACHE_PATH }}
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
@@ -491,6 +499,22 @@ jobs:
         echo "changed_files<<EOF" >> $GITHUB_OUTPUT
         echo "$changed_files" >> $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT
+
+  ios-app-size:
+    name: iOS App Size
+    needs: release-build
+    if: needs.release-build.outputs.size-report != ''
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/ios_app_size.yml
+    with:
+      report: ${{ needs.release-build.outputs.size-report }}
+      sha: ${{ needs.release-build.outputs.size-sha }}
+      base-sha: ${{ needs.release-build.outputs.size-base-sha }}
+      cache-identity: ${{ needs.release-build.outputs.size-cache-identity }}
+      cache-key: ${{ needs.release-build.outputs.size-cache-key }}
+      cache-path: ${{ needs.release-build.outputs.size-cache-path }}
 
   translation-check:
     name: Translated Strings

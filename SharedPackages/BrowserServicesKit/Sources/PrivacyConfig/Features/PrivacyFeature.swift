@@ -95,6 +95,9 @@ public enum PrivacyFeature: String {
     case eventHub
     case aiChatBrowserTools
     case pageTranslation
+    /// The content-scope-scripts feature that reports text selections. Native reads its settings and writes its
+    /// state into the injected config; the `aiChat` sub-feature of the same name gates it.
+    case selectionTools
 }
 
 /// An abstraction to be implemented by any "subfeature" of a given `PrivacyConfiguration` feature.
@@ -236,6 +239,8 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
+
+    case onboardingFavoritesStepSitePixels
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
@@ -564,6 +569,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables the Duck.ai suggested-prompt chips below the New Tab Page omnibar's Duck.ai input
     case ntpSuggestedPrompts
 
+    /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
+    case promptSuggestions
+
     /// Enables the Duck.ai top-level main menu shortcut (macOS only)
     case mainMenuShortcut
 
@@ -703,6 +711,11 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button (macOS).
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449
     case offerTranslationAndSummarize
+
+    /// Duck.ai actions for selected text: a toolbar over the selection and a Duck.ai submenu in the context menu.
+    /// Same name as on Windows.
+    /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1217794811303080
+    case selectionTools
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool

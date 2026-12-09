@@ -1868,7 +1868,7 @@ class MainViewController: UIViewController {
         return isStandardBottomOmnibar && hasVisibleKeyboard && !isKeyboardOwnedByOmnibar
     }
 
-    /// iPhone Duo can leave `keyboardShowing` set after a rotation or unfold with no hide to follow,
+    /// UIKit can leave `keyboardShowing` set, for example after a rotation, with no hide to follow,
     /// so a keyboard whose latest frame has no height doesn't count.
     private var hasVisibleKeyboard: Bool {
         (keyboardShowing && latestKeyboardFrame.height > 0) || isKeyboardOverlappingContent

@@ -23,6 +23,7 @@ import UserScript
 import SwiftUI
 import DesignResourcesKit
 import Common
+import FoundationExtensions
 import Core
 import PrivacyConfig
 
@@ -79,23 +80,11 @@ struct AsyncHeadlessWebViewSettings {
     }
 
     private static func validHostnames(from domains: [String]) -> [String] {
-        var seen = Set<String>()
         let hostnames = domains
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            .filter { isPlainHostname($0) && isRegistrable($0) && seen.insert($0).inserted }
+            .filter { $0.isValidHostname && isRegistrable($0) }
+            .removingDuplicates(byKey: { $0 })
         return Array(hostnames.prefix(maxAdditionalDomains))
-    }
-
-    private static func isPlainHostname(_ host: String) -> Bool {
-        let hyphen = UInt8(ascii: "-")
-        let labels = host.utf8.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
-        let isASCIIDigit: (UInt8) -> Bool = { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
-        let isASCIILetter: (UInt8) -> Bool = { (UInt8(ascii: "a")...UInt8(ascii: "z")).contains($0) }
-        guard labels.count >= 2, !labels.allSatisfy({ $0.allSatisfy(isASCIIDigit) }) else { return false }
-        return labels.allSatisfy { label in
-            !label.isEmpty && label.count <= 63 && label.first != hyphen && label.last != hyphen
-                && label.allSatisfy { isASCIILetter($0) || isASCIIDigit($0) || $0 == hyphen }
-        }
     }
 
     private static func isRegistrable(_ host: String) -> Bool {

@@ -23,12 +23,13 @@ import RemoteMessaging
 import SwiftUI
 import WebExtensions
 
-/// App menu card offering to add the password manager the user had in Chrome.
+/// App menu card offering to add the password manager the user had in another browser.
 struct PasswordManagerPromoMenuItemView: View {
 
     @EnvironmentObject var themeManager: ThemeManager
 
     let listing: ChromeWebStoreListing
+    let browserName: String
     let onClick: () -> Void
     let onDismiss: () -> Void
 
@@ -50,7 +51,7 @@ struct PasswordManagerPromoMenuItemView: View {
                         .font(.system(size: Metrics.titleFontSize))
                         .tracking(Metrics.titleTracking)
                         .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
-                    Text(UserText.passwordManagerInstallMenuPromoSubtitle)
+                    Text(String(format: UserText.passwordManagerInstallMenuPromoSubtitle, browserName))
                         .font(.system(size: Metrics.subtitleFontSize))
                         .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 }

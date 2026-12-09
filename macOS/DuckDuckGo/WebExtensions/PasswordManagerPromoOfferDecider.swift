@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import FeatureFlags_macOS
 import os.log
 import Persistence
@@ -23,8 +24,8 @@ import PrivacyConfig
 import WebExtensions
 
 enum PasswordManagerPromoOffer: Equatable {
-    /// Offers to add the password manager the user already has.
-    case install(ChromeWebStoreListing)
+    /// Offers to add the password manager the user already has in the given browser.
+    case install(ChromeWebStoreListing, detectedIn: DataImport.Source)
     /// Points to the password manager extensions in the catalog.
     case discover
 }
@@ -75,8 +76,8 @@ struct PasswordManagerPromoOfferDecider {
             return nil
         }
 
-        if let listing = listingToInstall(among: passwordManagers) {
-            return .install(listing)
+        if let (listing, source) = listingToInstall(among: passwordManagers) {
+            return .install(listing, detectedIn: source)
         }
 
         return discoverOffer(for: placement)
@@ -121,12 +122,17 @@ private extension PasswordManagerPromoOfferDecider {
     }
 
     /// The detected password manager to offer, the same in every placement until the user declines it.
-    func listingToInstall(among passwordManagers: [(identifier: String, listing: ChromeWebStoreListing)]) -> ChromeWebStoreListing? {
+    func listingToInstall(among passwordManagers: [(identifier: String, listing: ChromeWebStoreListing)]) -> (ChromeWebStoreListing, DataImport.Source)? {
         guard !isInstallDeclined else {
             return nil
         }
-        let detected = detectedExtensions.extensions.map(\.rawValue)
-        return passwordManagers.first { detected.contains($0.identifier) }?.listing
+        let detected = detectedExtensions.extensions
+        for passwordManager in passwordManagers {
+            if let identifier = ChromeWebStoreID(rawValue: passwordManager.identifier), let source = detected[identifier] {
+                return (passwordManager.listing, source)
+            }
+        }
+        return nil
     }
 
     func discoverOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer? {

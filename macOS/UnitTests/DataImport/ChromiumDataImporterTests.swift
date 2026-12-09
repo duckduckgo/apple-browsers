@@ -146,7 +146,7 @@ class ChromiumDataImporterTests {
 
         _ = await importer.importData(types: [dataType])
 
-        #expect(store.extensions == [.bitwarden])
+        #expect(store.extensions == [.bitwarden: .chrome])
     }
 
     private var historyReadError: ChromiumHistoryReader.ImportError {

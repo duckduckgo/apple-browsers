@@ -1150,7 +1150,7 @@ final class MoreOptionsMenuTests: XCTestCase {
     @discardableResult
     private func arrangeOnePasswordInChrome() throws -> ChromeWebStoreListing {
         let listing = try arrangeOnePasswordInCatalog()
-        DetectedPasswordManagerExtensionsStore(keyValueStore: promoKeyValueStore, featureFlagger: mockFeatureFlagger).record([.onePassword])
+        DetectedPasswordManagerExtensionsStore(keyValueStore: promoKeyValueStore, featureFlagger: mockFeatureFlagger).record([.onePassword], in: .chrome)
         return listing
     }
 

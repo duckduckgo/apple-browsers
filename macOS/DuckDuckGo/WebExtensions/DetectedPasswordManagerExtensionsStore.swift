@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import FeatureFlags_macOS
 import os.log
 import Persistence
@@ -34,23 +35,42 @@ struct DetectedPasswordManagerExtensionsStore {
         self.featureFlagger = featureFlagger
     }
 
-    var extensions: Set<ChromeWebStoreID> {
+    /// The browser each extension was last detected in.
+    var extensions: [ChromeWebStoreID: DataImport.Source] {
+        var extensions: [ChromeWebStoreID: DataImport.Source] = [:]
+        for (identifier, source) in storedExtensions {
+            guard let identifier = ChromeWebStoreID(rawValue: identifier), let source = DataImport.Source(rawValue: source) else {
+                continue
+            }
+            extensions[identifier] = source
+        }
+        return extensions
+    }
+
+    /// Adds to what earlier imports detected. An extension detected again keeps only the latest browser.
+    /// Does nothing while the promos are off.
+    func record(_ detected: Set<ChromeWebStoreID>, in source: DataImport.Source) {
+        guard featureFlagger.isFeatureOn(.passwordManagerExtensionPromos) else { return }
+
+        var stored = storedExtensions
+        for identifier in detected {
+            stored[identifier.rawValue] = source.rawValue
+        }
+
         do {
-            let identifiers = try keyValueStore.object(forKey: key) as? [String] ?? []
-            return Set(identifiers.compactMap(ChromeWebStoreID.init(rawValue:)))
+            try keyValueStore.set(stored, forKey: key)
         } catch {
-            Logger.webExtensions.error("Could not read the detected password manager extensions: \(error.localizedDescription)")
-            return []
+            Logger.webExtensions.error("Could not save the detected password manager extensions: \(error.localizedDescription)")
         }
     }
 
-    /// Adds to what earlier imports detected. Does nothing while the promos are off.
-    func record(_ detected: Set<ChromeWebStoreID>) {
-        guard featureFlagger.isFeatureOn(.passwordManagerExtensionPromos) else { return }
+    /// Extension IDs mapped to the import source they were last detected in.
+    private var storedExtensions: [String: String] {
         do {
-            try keyValueStore.set(extensions.union(detected).map(\.rawValue).sorted(), forKey: key)
+            return try keyValueStore.object(forKey: key) as? [String: String] ?? [:]
         } catch {
-            Logger.webExtensions.error("Could not save the detected password manager extensions: \(error.localizedDescription)")
+            Logger.webExtensions.error("Could not read the detected password manager extensions: \(error.localizedDescription)")
+            return [:]
         }
     }
 }

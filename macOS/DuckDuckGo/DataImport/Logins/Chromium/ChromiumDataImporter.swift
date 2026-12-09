@@ -166,7 +166,7 @@ internal class ChromiumDataImporter: DataImporter {
 
     private func recordPasswordManagerExtensions() {
         let extensionsReader = ChromiumExtensionsReader(chromiumDataDirectoryURL: profile.profileURL)
-        detectedPasswordManagerExtensions?.record(extensionsReader.readInstalledPasswordManagers())
+        detectedPasswordManagerExtensions?.record(extensionsReader.readInstalledPasswordManagers(), in: source)
     }
 
     private func importHistory() async throws -> DataImportResult<DataImport.DataTypeSummary> {

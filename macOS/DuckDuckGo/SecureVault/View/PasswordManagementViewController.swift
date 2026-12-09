@@ -1836,7 +1836,7 @@ private extension PasswordManagementViewController {
     func openPromo(_ offer: PasswordManagerPromoOffer) {
         let windowControllersManager = NSApp.delegateTyped.windowControllersManager
         switch offer {
-        case .install(let listing):
+        case .install(let listing, _):
             windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
         case .discover:
             windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)

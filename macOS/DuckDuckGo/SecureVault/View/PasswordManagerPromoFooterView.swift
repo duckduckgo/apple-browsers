@@ -113,7 +113,7 @@ private extension PasswordManagerPromoFooterView {
     }
 
     var iconURL: URL? {
-        guard case .install(let listing) = offer else { return nil }
+        guard case .install(let listing, _) = offer else { return nil }
         return listing.iconURL
     }
 
@@ -133,8 +133,8 @@ private extension PasswordManagerPromoFooterView {
 
     var title: String {
         switch offer {
-        case .install(let listing):
-            String(format: UserText.passwordManagerInstallPromoTitle, listing.name)
+        case .install(let listing, let source):
+            String(format: UserText.passwordManagerInstallPromoTitle, listing.name, source.importSourceName)
         case .discover:
             UserText.passwordManagerPromoTitle
         }

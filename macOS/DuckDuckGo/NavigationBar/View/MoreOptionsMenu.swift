@@ -708,8 +708,8 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
                 .withImage(moreOptionsMenuIconsProvider.passwordManagerExtensionsIcon, visibleOnMacOS27: true)
                 .withAccessibilityIdentifier("MoreOptionsMenu.extensions")
 
-            if case .install(let listing) = passwordManagerPromoOfferDecider.decideOffer(for: .elsewhere) {
-                addPasswordManagerInstallPromo(for: listing)
+            if case .install(let listing, let source) = passwordManagerPromoOfferDecider.decideOffer(for: .elsewhere) {
+                addPasswordManagerInstallPromo(for: listing, detectedIn: source)
             }
         }
 
@@ -723,8 +723,9 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     }
 
     @MainActor
-    private func addPasswordManagerInstallPromo(for listing: ChromeWebStoreListing) {
+    private func addPasswordManagerInstallPromo(for listing: ChromeWebStoreListing, detectedIn source: DataImport.Source) {
         let promoView = PasswordManagerPromoMenuItemView(listing: listing,
+                                                         browserName: source.importSourceName,
                                                          onClick: { [weak self] in self?.installPasswordManagerExtension(listing) },
                                                          onDismiss: { [weak self] in self?.declinePasswordManagerExtensionInstall() })
         let promoItem = NSMenuItem()

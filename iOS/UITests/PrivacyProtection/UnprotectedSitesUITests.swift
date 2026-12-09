@@ -33,9 +33,11 @@ final class UnprotectedSitesUITests: UITestCase {
     func testWhenProtectionIsDisabledForSiteThenItIsListedAndRemovingItRestoresProtection() throws {
         let site = try localWebsite()
         let host = String(site.hostAndPort.prefix { $0 != ":" })
+        let page = LocalUITestWebsite.Page.first
 
         XCTContext.runActivity(named: "Disable protection from the browsing menu") { _ in
-            site.open(.first, in: app)
+            // On a slow CI runner the initial page appeared after the usual 60-second navigation wait.
+            app.openURL("http://\(site.hostAndPort)\(page.path)", expecting: page.title, timeout: 90)
             tapBrowsingMenuItem(disableProtection)
             waitForProtectionDisabled()
         }

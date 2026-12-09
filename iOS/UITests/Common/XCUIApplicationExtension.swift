@@ -41,16 +41,22 @@ extension XCUIApplication {
         searchEntry.typeText(text)
     }
 
-    func openURL(_ url: String, expecting pageText: String, file: StaticString = #filePath, line: UInt = #line) {
+    func openURL(_ url: String,
+                 expecting pageText: String,
+                 timeout: TimeInterval = UITestTimeouts.navigation,
+                 file: StaticString = #filePath,
+                 line: UInt = #line) {
         enterSearchText("\(url)\r", file: file, line: line)
-        assertPageContains(pageText, file: file, line: line)
+        assertPageContains(pageText, timeout: timeout, file: file, line: line)
     }
 
-    func assertPageContains(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+    func assertPageContains(_ text: String,
+                            timeout: TimeInterval = UITestTimeouts.navigation,
+                            file: StaticString = #filePath,
+                            line: UInt = #line) {
         // Scope to web content so a tab card or autocomplete suggestion cannot satisfy the assertion.
         let content = webViews.staticTexts[text]
         let startedAt = ProcessInfo.processInfo.systemUptime
-        let timeout = UITestTimeouts.navigation
         let exists = content.waitForExistence(timeout: timeout)
         let elapsed = ProcessInfo.processInfo.systemUptime - startedAt
         let timing = """

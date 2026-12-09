@@ -782,6 +782,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221089270250297
     case backgroundTabPreviews
 
+    /// Home button in the iPad address bar, shown when the user turns it on.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330688003504
+    case iPadHomeButton
+
     /// On-device web page translation. Gated by the top-level `pageTranslation` feature, which also gates
     /// the C-S-S `pageTranslation` script, so one config entry controls both.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220370569025326?focus=true
@@ -1341,6 +1345,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.downloadsCountBadge))
         case .backgroundTabPreviews:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.backgroundTabPreviews))
+        case .iPadHomeButton:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.iPadHomeButton))
         case .pageTranslation:
             Config(defaultValue: .disabled, source: .remoteReleasable(PageTranslationSubfeature.featureEnabled))
         case .aiChatLocalModels:

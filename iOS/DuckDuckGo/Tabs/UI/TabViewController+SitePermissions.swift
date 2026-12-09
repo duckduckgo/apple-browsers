@@ -467,7 +467,6 @@ extension TabViewController {
         }
 
         // Install before navigation, even when content-blocking assets are not ready.
-        // On iOS 15 the bridge hands every request back to WebKit's own flow.
         let userScript = MediaCaptureUserScript()
         sitePermissionsState.mediaCaptureUserScript = userScript
         userScript.delegate = self
@@ -777,16 +776,12 @@ extension TabViewController {
     private func configureSitePermissionsManagementDetents(_ sheet: UISheetPresentationController,
                                                            hostingController: UIHostingController<SitePermissionsSheetView>,
                                                            presentingWidth: CGFloat) {
-        if #available(iOS 16.0, *) {
-            let contentHeight = sitePermissionsManagementContentHeight(for: hostingController, width: presentingWidth)
-            sheet.detents = [.custom { context in
-                min(contentHeight, context.maximumDetentValue * 0.9)
-            }]
-            sheet.prefersEdgeAttachedInCompactHeight = true
-            sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
-        } else {
-            sheet.detents = [.large()]
-        }
+        let contentHeight = sitePermissionsManagementContentHeight(for: hostingController, width: presentingWidth)
+        sheet.detents = [.custom { context in
+            min(contentHeight, context.maximumDetentValue * 0.9)
+        }]
+        sheet.prefersEdgeAttachedInCompactHeight = true
+        sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
         sheet.prefersGrabberVisible = true
         if #unavailable(iOS 26) {
             sheet.preferredCornerRadius = SheetMetrics.cornerRadius
@@ -795,7 +790,6 @@ extension TabViewController {
 
     private func sitePermissionsManagementContentHeight(for hostingController: UIHostingController<SitePermissionsSheetView>,
                                                         width: CGFloat) -> CGFloat {
-        guard #available(iOS 16.0, *) else { return 520 }
         let sizingController = UIHostingController(rootView: hostingController.rootView)
         sizingController.disableSafeArea()
         return sizingController.sizeThatFits(in: CGSize(width: width, height: .infinity)).height
@@ -948,7 +942,7 @@ extension TabViewController {
     }
 
     func configureSitePermissionsGeolocation(with userScript: GeolocationUserScript?, notificationCenter: NotificationCenter = .default) {
-        // iOS 15 installs no geolocation script and keeps WebKit's own prompt.
+        // With site permissions disabled there is no geolocation script, so WebKit keeps its own prompt.
         guard let userScript else { return }
         userScript.activationHandler = { [weak self] frame in
             self?.shouldActivateSitePermissionsGeolocation(in: frame) ?? false

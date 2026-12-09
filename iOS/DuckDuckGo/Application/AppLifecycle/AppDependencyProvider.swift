@@ -89,7 +89,7 @@ final class AppDependencyProvider: DependencyProvider {
     let variantManager: VariantManager = DefaultVariantManager()
     let internalUserDecider: InternalUserDecider = ContentBlocking.shared.privacyConfigurationManager.internalUserDecider
     let featureFlagger: FeatureFlagger
-    let isSitePermissionsEnabled: Bool
+    let isSitePermissionsEnabled = true
     let isDuckAIAndInputLiquidGlassFeatureEnabledForCurrentLaunch: Bool
     let findInPageImplementation: FindInPageImplementation
     /// One instance for the app, so every tab and Duck Player share the segments cache.
@@ -130,15 +130,6 @@ final class AppDependencyProvider: DependencyProvider {
     let internalFeedbackAttachmentsProvider = InternalFeedbackAttachmentsProvider()
     let internalFeedbackTabCountProvider = InternalFeedbackTabCountProvider()
     lazy var syncAutoRestoreDecisionManager: SyncAutoRestoreDecisionManaging = SyncAutoRestoreDecisionManager(featureFlagger: featureFlagger)
-
-    /// Site permissions requires iOS 16; iOS 15 keeps WebKit's own permission flow.
-    private static func isSitePermissionsSupportedOS() -> Bool {
-        if #available(iOS 16.0, *) {
-            true
-        } else {
-            false
-        }
-    }
 
     private init() {
 
@@ -219,7 +210,6 @@ final class AppDependencyProvider: DependencyProvider {
             featureFlagger = defaultFeatureFlagger
         }
 
-        isSitePermissionsEnabled = Self.isSitePermissionsSupportedOS()
         isDuckAIAndInputLiquidGlassFeatureEnabledForCurrentLaunch = featureFlagger.isFeatureOn(.duckAIAndInputLiquidGlass)
         findInPageImplementation = FindInPageImplementation(featureFlagger: featureFlagger)
 

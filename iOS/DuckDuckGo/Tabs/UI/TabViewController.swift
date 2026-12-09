@@ -4701,7 +4701,7 @@ extension TabViewController: WKNavigationDelegate {
 
         rulesCompilationMonitor.beginStage(.contentBlocking, for: setupWaitID)
         guard isSitePermissionsEnabled else {
-            // iOS 15 has no site permissions, so it keeps the existing content-blocking wait.
+            // Without site permissions, only content-blocking assets gate the load.
             if isMainFrame {
                 startContentBlockingWaitTimeoutPixel(until: userContentController.$contentBlockingAssets.filter { $0 != nil })
             }
@@ -4716,7 +4716,7 @@ extension TabViewController: WKNavigationDelegate {
         }
 
         // Geolocation must be installed before the first document, including SERP and content-blocking-off loads.
-        // Like the legacy wait, this has no deadline: a slow rules compile means a slow load, not an error page.
+        // Like the wait above, this has no deadline: a slow rules compile means a slow load, not an error page.
         // Stop, a replacing navigation and tab teardown cancel these tasks, which resolves WebKit's pending decisions.
         showProgressIndicator()
         let waitID = UUID()

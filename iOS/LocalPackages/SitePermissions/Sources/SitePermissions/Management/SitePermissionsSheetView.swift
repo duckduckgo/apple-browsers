@@ -48,7 +48,6 @@ public struct SitePermissionsSheetView: View {
         }
     }
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var viewModel: SitePermissionsSheetViewModel
 
     public init(viewModel: SitePermissionsSheetViewModel) {
@@ -56,17 +55,9 @@ public struct SitePermissionsSheetView: View {
     }
 
     public var body: some View {
-        Group {
-            if #available(iOS 16.0, *) {
-                ViewThatFits(in: .vertical) {
-                    sheetContent
-                    ScrollView { sheetContent }
-                }
-            } else if dynamicTypeSize.isAccessibilitySize {
-                ScrollView { sheetContent }
-            } else {
-                sheetContent
-            }
+        ViewThatFits(in: .vertical) {
+            sheetContent
+            ScrollView { sheetContent }
         }
         .background(Color(designSystemColor: .backgroundSheets).ignoresSafeArea())
     }

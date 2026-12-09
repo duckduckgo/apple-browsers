@@ -27,8 +27,6 @@ enum PasswordManagerPromoOffer: Equatable {
     case install(ChromeWebStoreListing)
     /// Points to the password manager extensions in the catalog.
     case discover
-    /// Nothing to offer.
-    case skipOffer
 }
 
 enum PasswordManagerPromoPlacement {
@@ -62,19 +60,19 @@ struct PasswordManagerPromoOfferDecider {
         self.keyValueStore = keyValueStore
     }
 
-    func decideOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer {
+    func decideOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer? {
         guard
             availability.isExtensionManagementAvailable,
             featureFlagger.isFeatureOn(.passwordManagerExtensionPromos),
             #available(macOS 15.4, *),
             let store = webExtensionManager()?.chromeWebStore
         else {
-            return .skipOffer
+            return nil
         }
 
         let passwordManagers = offeredPasswordManagers(in: store)
         guard !passwordManagers.isEmpty, !isPasswordManagerInstalled(in: store) else {
-            return .skipOffer
+            return nil
         }
 
         if let listing = listingToInstall(among: passwordManagers) {
@@ -131,12 +129,12 @@ private extension PasswordManagerPromoOfferDecider {
         return passwordManagers.first { detected.contains($0.identifier) }?.listing
     }
 
-    func discoverOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer {
+    func discoverOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer? {
         switch placement {
         case .passwords:
             return .discover
         case .elsewhere:
-            return isDiscoverDismissed ? .skipOffer : .discover
+            return isDiscoverDismissed ? nil : .discover
         }
     }
 

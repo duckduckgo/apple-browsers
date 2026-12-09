@@ -18,6 +18,8 @@
 
 import DesignResourcesKit
 import DesignResourcesKitIcons
+import PreferencesUI_macOS
+import RemoteMessaging
 import SwiftUI
 
 /// Passwords panel footer offering password manager extensions.
@@ -25,32 +27,32 @@ struct PasswordManagerPromoFooterView: View {
 
     @EnvironmentObject var themeManager: ThemeManager
 
+    let offer: PasswordManagerPromoOffer
     let onClick: () -> Void
+    let onDismiss: () -> Void
 
     @State private var isHovered = false
+    @State private var imageLoader: RemoteMessagingImageLoading = RemoteMessagingImageLoader(dataProvider: RemoteMessagingImageLoader.defaultDataProvider,
+                                                                                             cache: RemoteMessagingImageLoader.defaultCache)
+    @State private var remoteIcon: NSImage?
 
     var body: some View {
         Button(action: onClick) {
             HStack(alignment: .top, spacing: 12) {
-                Image(nsImage: DesignSystemImages.Color.Size96.extension)
-                    .resizable()
-                    .frame(width: 45, height: 45)
-                    .offset(x: 0.74, y: 2.13)
+                icon
                     .frame(width: 48, height: 48, alignment: .topLeading)
 
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(UserText.passwordManagerPromoTitle)
+                        Text(title)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
-                        Text(UserText.passwordManagerPromoSubtitle)
+                        Text(subtitle)
                             .font(.system(size: 13))
                             .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                     }
                     Spacer(minLength: 0)
-                    Image(.chevronMediumRight16)
-                        .resizable()
-                        .frame(width: 16, height: 16)
+                    trailingAccessory
                 }
                 .frame(maxHeight: .infinity)
             }
@@ -66,9 +68,84 @@ struct PasswordManagerPromoFooterView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+        // Outside the banner button, so dismissing doesn't also trigger the banner.
+        .overlay(alignment: .trailing) {
+            if case .install = offer {
+                CloseButton(icon: NSImage(resource: .close),
+                            size: 24,
+                            backgroundColorOnHover: Color(designSystemColor: .controlsFillSecondary, palette: palette),
+                            action: onDismiss)
+                .padding(.trailing, 16)
+            }
+        }
+        .task(id: iconURL) {
+            guard let iconURL else { return }
+            remoteIcon = try? await imageLoader.loadImage(from: iconURL)
+        }
     }
 
     private var palette: DesignResourcesKit.ColorPalette {
         themeManager.designColorPalette
+    }
+}
+
+private extension PasswordManagerPromoFooterView {
+
+    @ViewBuilder
+    var icon: some View {
+        if let listingIcon {
+            Image(nsImage: listingIcon)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 32, height: 32)
+                .offset(x: 8, y: 8)
+        } else {
+            Image(nsImage: DesignSystemImages.Color.Size96.extension)
+                .resizable()
+                .frame(width: 45, height: 45)
+                .offset(x: 0.74, y: 2.13)
+        }
+    }
+
+    /// Downloaded, else cached; `nil` shows the extension image instead.
+    var listingIcon: NSImage? {
+        remoteIcon ?? iconURL.flatMap(imageLoader.cachedImage(for:))
+    }
+
+    var iconURL: URL? {
+        guard case .install(let listing) = offer else { return nil }
+        return listing.iconURL
+    }
+
+    /// The install offer leaves this slot empty for the close button, which sits above it.
+    @ViewBuilder
+    var trailingAccessory: some View {
+        switch offer {
+        case .install:
+            Color.clear
+                .frame(width: 24, height: 24)
+        case .discover:
+            Image(.chevronMediumRight16)
+                .resizable()
+                .frame(width: 16, height: 16)
+        }
+    }
+
+    var title: String {
+        switch offer {
+        case .install(let listing):
+            String(format: UserText.passwordManagerInstallPromoTitle, listing.name)
+        case .discover:
+            UserText.passwordManagerPromoTitle
+        }
+    }
+
+    var subtitle: String {
+        switch offer {
+        case .install:
+            UserText.passwordManagerInstallPromoSubtitle
+        case .discover:
+            UserText.passwordManagerPromoSubtitle
+        }
     }
 }

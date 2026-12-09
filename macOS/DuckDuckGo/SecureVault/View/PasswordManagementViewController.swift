@@ -1765,36 +1765,39 @@ private extension PasswordManagementViewController {
     func updatePromoFooter(for state: PasswordManagementItemListModel.EmptyState?) {
         removePromoFooter()
 
-        let showsFooter = shouldShowPromoFooter(for: state)
-        updatePreferredContentSize(showsPromoFooter: showsFooter)
+        let offer = promoOffer(for: state)
+        updatePreferredContentSize(showsPromoFooter: offer != nil)
 
-        if showsFooter {
-            addPromoFooter()
+        if let offer {
+            addPromoFooter(offer: offer)
         }
     }
 
-    func shouldShowPromoFooter(for state: PasswordManagementItemListModel.EmptyState?) -> Bool {
-        showsPasswordManagerPromo
-            && isEmptyForPromoFooter(state)
-            && hasPasswordManagerPromoOffer
+    /// Decided afresh on every update, so an offer declined or fulfilled elsewhere disappears.
+    func promoOffer(for state: PasswordManagementItemListModel.EmptyState?) -> PasswordManagerPromoOffer? {
+        guard showsPasswordManagerPromo, isEmptyForPromoFooter(state) else {
+            return nil
+        }
+
+        return makePromoOfferDecider().decideOffer(for: .passwords)
     }
 
     func isEmptyForPromoFooter(_ state: PasswordManagementItemListModel.EmptyState?) -> Bool {
         [.noData, .logins].contains(state)
     }
 
-    /// Decided afresh on every update, so an offer declined or fulfilled elsewhere disappears.
-    var hasPasswordManagerPromoOffer: Bool {
+    func makePromoOfferDecider() -> PasswordManagerPromoOfferDecider {
         let appDelegate = NSApp.delegateTyped
-        let decider = PasswordManagerPromoOfferDecider.makeDefault(availability: appDelegate.webExtensionAvailability,
-                                                                   featureFlagger: appDelegate.featureFlagger,
-                                                                   webExtensionManager: { appDelegate.webExtensionManager },
-                                                                   keyValueStore: appDelegate.keyValueStore)
-        return decider.decideOffer(for: .passwords) != .skipOffer
+        return PasswordManagerPromoOfferDecider.makeDefault(availability: appDelegate.webExtensionAvailability,
+                                                            featureFlagger: appDelegate.featureFlagger,
+                                                            webExtensionManager: { appDelegate.webExtensionManager },
+                                                            keyValueStore: appDelegate.keyValueStore)
     }
 
-    func addPromoFooter() {
-        let footerView = PasswordManagerPromoFooterView(onClick: { [weak self] in self?.openPasswordManagerExtensions() })
+    func addPromoFooter(offer: PasswordManagerPromoOffer) {
+        let footerView = PasswordManagerPromoFooterView(offer: offer,
+                                                        onClick: { [weak self] in self?.openPromo(offer) },
+                                                        onDismiss: { [weak self] in self?.dismissPromo(offer) })
         let hostingView = NSHostingView(rootView: footerView.environmentObject(themeManagerModel))
         hostingView.translatesAutoresizingMaskIntoConstraints = false
         contentStack.addArrangedSubview(hostingView)
@@ -1819,9 +1822,27 @@ private extension PasswordManagementViewController {
                                       height: LayoutConstants.contentSize.height + footerHeight)
     }
 
-    func openPasswordManagerExtensions() {
-        Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
+    func openPromo(_ offer: PasswordManagerPromoOffer) {
+        let windowControllersManager = NSApp.delegateTyped.windowControllersManager
+        switch offer {
+        case .install(let listing):
+            windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
+        case .discover:
+            windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
+        }
         dismiss()
+    }
+
+    /// The discover offer takes the declined install offer's place.
+    func dismissPromo(_ offer: PasswordManagerPromoOffer) {
+        switch offer {
+        case .install:
+            makePromoOfferDecider().declineInstall()
+            updatePromoFooter(for: listModel?.emptyState)
+        case .discover:
+            // Discovery stays for good in the Passwords panel.
+            break
+        }
     }
 }
 

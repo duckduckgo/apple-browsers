@@ -135147,6 +135147,30 @@
         }
       }
     },
+    "webExtensions.passwords-promo.install.subtitle" : {
+      "comment" : "Subtitle of the Passwords panel footer that offers to add the password manager the user has in Chrome",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Want to add it here too?"
+          }
+        }
+      }
+    },
+    "webExtensions.passwords-promo.install.title" : {
+      "comment" : "Title of the Passwords panel footer that offers to add the password manager the user has in Chrome. %@ is the password manager's name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You used %@ in Chrome"
+          }
+        }
+      }
+    },
     "webExtensions.passwords-promo.subtitle" : {
       "comment" : "Subtitle of the Passwords panel footer that points to the password manager extensions",
       "extractionState" : "extracted_with_value",

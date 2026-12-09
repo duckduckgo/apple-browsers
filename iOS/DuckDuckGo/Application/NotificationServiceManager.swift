@@ -183,8 +183,6 @@ private extension NotificationServiceManager {
             pixel = .dbpNotificationOpenedAllRecordsRemoved
         case .oneWeekCheckIn:
             pixel = .dbpNotificationOpened1WeekCheckIn
-        case .goToMarketFirstScan:
-            pixel = .dbpNotificationOpenedGoToMarketFirstScan
         }
         PixelKit.fire(pixel)
 

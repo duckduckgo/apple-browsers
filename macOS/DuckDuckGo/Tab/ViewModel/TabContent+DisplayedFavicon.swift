@@ -89,6 +89,8 @@ extension TabContent {
                 return DesignSystemImages.Color.Size16.duckAI
             } else if url.isEmailProtection {
                 return DesignSystemImages.Color.Size16.emailProtection
+            } else if url.isOfflineGames {
+                return NSImage(resource: .homeFavicon)
             }
 
             // For regular URLs, return the actual favicon if available

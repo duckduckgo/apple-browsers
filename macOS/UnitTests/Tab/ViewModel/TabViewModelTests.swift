@@ -424,6 +424,32 @@ final class TabViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testDisplayedFaviconForOfflineGamesIsDuckDuckGoLogo() {
+        let tabViewModel = TabViewModel.forTabWithURL(URL(string: "duck://games/?locale=en-US")!)
+
+        XCTAssertImagesEqual(tabViewModel.favicon, NSImage(resource: .homeFavicon))
+    }
+
+    @MainActor
+    func testWhenURLIsOfflineGamesThenAddressBarShowsDuckDuckGoGames() {
+        let url = URL(string: "duck://games/?locale=en-US")!
+        let tabViewModel = TabViewModel.forTabWithURL(url)
+
+        let addressBarStringExpectation = expectation(description: "Address bar string")
+
+        tabViewModel.simulateLoadingCompletion(url, in: tabViewModel.tab.webView)
+
+        tabViewModel.$addressBarString.debounce(for: 0.1, scheduler: RunLoop.main).sink { _ in
+            let shown = tabViewModel.passiveAddressBarAttributedString.string
+            XCTAssertTrue(shown.contains(UserText.duckDuckGo))
+            XCTAssertTrue(shown.contains(UserText.offlineGamesTitle))
+            XCTAssertFalse(shown.contains("duck://"))
+            addressBarStringExpectation.fulfill()
+        } .store(in: &cancellables)
+        waitForExpectations(timeout: 1, handler: nil)
+    }
+
+    @MainActor
     func testDisplayedFaviconForEmailProtectionURL() {
         let tabViewModel = TabViewModel.forTabWithURL(URL.duckDuckGoEmail)
 

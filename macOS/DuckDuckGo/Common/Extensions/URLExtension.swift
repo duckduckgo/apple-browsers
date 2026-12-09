@@ -22,6 +22,7 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import Foundation
+import OfflineGames
 import os.log
 import Persistence
 import URLPredictor
@@ -194,6 +195,10 @@ extension URL {
 
     var isHistory: Bool {
         return navigationalScheme == .duck && host == URL.history.host
+    }
+
+    var isOfflineGames: Bool {
+        return navigationalScheme == .duck && host == OfflineGame.indexURL.host
     }
 
     var isNTP: Bool {

@@ -18,6 +18,7 @@
 //
 
 import Common
+import DDGError
 import Foundation
 import FoundationExtensions
 import os.log
@@ -63,8 +64,13 @@ final class DownloadMetadataStore: @unchecked Sendable {
         let modified: Date
     }
 
-    private enum StoreError: Error {
+    private enum StoreError: DDGError {
         case unsupportedRegistry
+
+        static let errorDomain = "com.duckduckgo.downloadMetadata"
+
+        var errorCode: Int { 1 }
+        var description: String { "Unsupported download metadata registry" }
     }
 
     private struct Registry: Codable {

@@ -30,8 +30,7 @@ extension MainViewController {
     func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {
         let store = DuckAISharedContentStore.appConfigurationGroup()
         guard featureFlagger.isFeatureOn(.aiChatShareSheet) else {
-            store?.remove(contentID: sharedContentID)
-            openAIChat(fromDeepLink: true, source: source)
+            openAIChatWithSharedText(sharedContentID: sharedContentID, store: store, source: source)
             return
         }
         let instrumentation = DuckAISharePixelReporter()
@@ -57,10 +56,36 @@ extension MainViewController {
             if !content.files.isEmpty {
                 instrumentation.attachFailed(.notAttached)
             }
-            openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
+            openAIChat(withTextOf: content, source: source)
             return
         }
         openNewDuckAITab(with: content, store: store, source: source)
+    }
+
+    /// With the share sheet turned off remotely, a shared link or text still reaches Duck.ai as the prompt, and the
+    /// input says the files were left out. Nothing is reported.
+    private func openAIChatWithSharedText(sharedContentID: UUID, store: DuckAISharedContentStore?, source: AIChatEntryPointSource) {
+        guard let store, let content = try? store.load(contentID: sharedContentID) else {
+            store?.remove(contentID: sharedContentID)
+            openAIChat(fromDeepLink: true, source: source)
+            return
+        }
+        guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
+            store.remove(contentID: sharedContentID)
+            openAIChat(withTextOf: content, source: source)
+            return
+        }
+        let textOnly = DuckAISharedContent(id: content.id, createdAt: content.createdAt, files: [], text: content.text,
+                                           omittedFileCount: content.files.count + content.omittedFileCount)
+        openNewDuckAITab(with: textOnly, store: store, source: source)
+    }
+
+    /// Opens a new Duck.ai chat with the share's text as its prompt, unsent, and says when its files were left out.
+    private func openAIChat(withTextOf content: DuckAISharedContent, source: AIChatEntryPointSource) {
+        openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
+        if !content.files.isEmpty || content.omittedFileCount > 0 {
+            ActionMessageView.present(message: UserText.duckAIShareFilesNotAttached)
+        }
     }
 
     private func openNewDuckAITab(with content: DuckAISharedContent, store: DuckAISharedContentStore, source: AIChatEntryPointSource) {
@@ -78,13 +103,18 @@ extension MainViewController {
             guard let self, let tabController = self.currentTab, tabController.tabModel === tab,
                   let coordinator = self.unifiedToggleInputCoordinator else { return }
             self.applyNewChatInputRequest(of: tabController, to: coordinator)
+            // The tab was refreshed before the request existed, so it may have collapsed the input (from a Duck.ai
+            // chat, or a deep link). Every share opens with the input expanded and focused.
+            self.applyAITabRefreshBehavior(.showCollapsed(expandAfterRefresh: true), coordinator: coordinator)
         }
     }
 
     /// Reads the files off the main thread, removes the share from disk, then hands it to the input, which attaches
     /// it once the model list is ready. Called when the tab's new chat input is bound, cold launch included.
     func attachSharedContent(_ content: DuckAISharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID,
-                             instrumentation: DuckAIShareInstrumentation = DuckAISharePixelReporter()) {
+                             instrumentation: DuckAIShareInstrumentation? = nil) {
+        let instrumentation = instrumentation ?? (featureFlagger.isFeatureOn(.aiChatShareSheet)
+                                                  ? DuckAISharePixelReporter() : DuckAISharePixelReporter(pixelFiring: nil))
         guard let store = DuckAISharedContentStore.appConfigurationGroup() else {
             instrumentation.attachFailed(.contentUnavailable)
             return

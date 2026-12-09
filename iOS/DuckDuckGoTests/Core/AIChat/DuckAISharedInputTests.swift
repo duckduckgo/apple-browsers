@@ -21,6 +21,7 @@ import AIChat
 import Core
 import Foundation
 import Testing
+import UIKit
 @testable import DuckDuckGo
 
 @Suite("Ask Duck.ai shared input")
@@ -54,7 +55,11 @@ final class DuckAISharedInputTests {
         #expect(input.files.map(\.fileName) == ["Report.pdf"])
         #expect(input.files.first?.kind == .pdf)
         #expect(input.files.first?.mimeType == "application/pdf")
-        #expect(input.files.first?.data == Data("%PDF".utf8))
+        if case .data(let data) = input.files.first?.content {
+            #expect(data == Data("%PDF".utf8))
+        } else {
+            Issue.record("A PDF loads as data")
+        }
         #expect(input.text == "Summarize")
         #expect(input.unreadableFileCount == 1)
     }
@@ -63,7 +68,7 @@ final class DuckAISharedInputTests {
     @Test("A file listed with the abstract image type loads as its own format", .timeLimit(.minutes(1)))
     func loadsAbstractImageType() throws {
         let id = UUID()
-        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0])
+        let jpeg = try #require(Self.image(width: 8, height: 8).jpegData(compressionQuality: 0.9))
         let folder = containerURL.appendingPathComponent("DuckAIShare/\(id.uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try jpeg.write(to: folder.appendingPathComponent("Photo"))
@@ -75,6 +80,25 @@ final class DuckAISharedInputTests {
         #expect(input.files.first?.kind == .image)
         #expect(input.files.first?.mimeType == "image/jpeg")
         #expect(input.unreadableFileCount == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A large image is decoded at the size its attachment keeps", .timeLimit(.minutes(1)))
+    func downsamplesLargeImages() throws {
+        let id = UUID()
+        let source = containerURL.appendingPathComponent("big.png")
+        try #require(Self.image(width: 3000, height: 1500).pngData()).write(to: source)
+        let file = try store.importFile(at: source, typeIdentifier: "public.png", preferredName: nil, contentID: id)
+        let content = DuckAISharedContent(id: id, createdAt: Date(), files: [file], text: nil, omittedFileCount: 4)
+
+        let input = DuckAISharedInput.load(content, from: store)
+
+        guard case .image(let image) = input.files.first?.content else {
+            Issue.record("An image loads as an image")
+            return
+        }
+        #expect(image.size == CGSize(width: 512, height: 256))
+        #expect(input.omittedFileCount == 4)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -100,6 +124,15 @@ final class DuckAISharedInputTests {
         #expect(input([.pdf]).capableModel(in: [model("text", images: false, pdf: false)], selectedModelID: "text") == nil)
     }
 
+    private static func image(width: Int, height: Int) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+    }
+
     private func model(_ id: String, images: Bool, pdf: Bool, hasAccess: Bool = true) -> AIChatModel {
         AIChatModel(id: id, name: id, provider: .unknown, supportsImageUpload: images,
                     supportedFileTypes: pdf ? ["application/pdf"] : [], entityHasAccess: hasAccess)
@@ -108,8 +141,8 @@ final class DuckAISharedInputTests {
     private func input(_ kinds: [DuckAISharedContent.File.Kind]) -> DuckAISharedInput {
         DuckAISharedInput(files: kinds.map { kind in
             switch kind {
-            case .image: return .init(kind: .image, fileName: "a.png", mimeType: "image/png", data: Data())
-            case .pdf: return .init(kind: .pdf, fileName: "a.pdf", mimeType: "application/pdf", data: Data())
+            case .image: return .init(kind: .image, fileName: "a.png", mimeType: "image/png", content: .image(UIImage()))
+            case .pdf: return .init(kind: .pdf, fileName: "a.pdf", mimeType: "application/pdf", content: .data(Data()))
             }
         }, text: nil, unreadableFileCount: 0)
     }

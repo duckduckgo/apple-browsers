@@ -20,43 +20,86 @@
 import AIChat
 import Core
 import Foundation
+import ImageIO
+import UIKit
 
 /// A share read back from the store into memory, ready for the Duck.ai input.
 struct DuckAISharedInput: Sendable {
 
     struct File: Sendable {
+
+        enum Content: Sendable {
+            /// Already scaled down to what an attachment sends.
+            case image(UIImage)
+            case data(Data)
+        }
+
         let kind: DuckAISharedContent.File.Kind
         let fileName: String
         let mimeType: String
-        let data: Data
+        let content: Content
     }
+
+    /// The longest side an image attachment keeps (`AIChatImageAttachment` scales to it).
+    static let maximumImagePixelSize = 512
 
     let files: [File]
     let text: String?
     /// Files the manifest lists that couldn't be read.
     let unreadableFileCount: Int
+    /// Files the extension left out because the share had more than it takes.
+    var omittedFileCount: Int = 0
 
-    /// Reads every listed file. Blocks on disk, so call it off the main thread.
+    /// Reads every listed file. Blocks on disk, so call it off the main thread. Images are decoded straight to their
+    /// attachment size, so a full-size photo is never held in memory.
     static func load(_ content: DuckAISharedContent, from store: DuckAISharedContentStore) -> DuckAISharedInput {
         var files: [File] = []
         var unreadableFileCount = 0
         for listed in content.files {
             guard let url = try? store.fileURL(for: listed, contentID: content.id),
-                  let data = try? Data(contentsOf: url) else {
+                  let file = loadFile(listed, at: url) else {
                 unreadableFileCount += 1
                 continue
             }
-            // A share written by an older extension can still carry an abstract type such as `public.image`.
-            let typeIdentifier = DuckAISharedContentStore.concreteTypeIdentifier(listed.typeIdentifier, names: [listed.fileName],
-                                                                                 firstBytes: data)
-            let file = DuckAISharedContent.File(fileName: listed.fileName, typeIdentifier: typeIdentifier)
-            guard let kind = file.kind, let mimeType = file.mimeType else {
-                unreadableFileCount += 1
-                continue
-            }
-            files.append(File(kind: kind, fileName: file.fileName, mimeType: mimeType, data: data))
+            files.append(file)
         }
-        return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount)
+        return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount,
+                                 omittedFileCount: content.omittedFileCount)
+    }
+
+    private static func loadFile(_ listed: DuckAISharedContent.File, at url: URL) -> File? {
+        let firstBytes = DuckAISharedContentStore.firstBytes(of: url)
+        guard !firstBytes.isEmpty else { return nil }
+        // A share written by an older extension can still carry an abstract type such as `public.image`.
+        let typeIdentifier = DuckAISharedContentStore.concreteTypeIdentifier(listed.typeIdentifier, names: [listed.fileName],
+                                                                             firstBytes: firstBytes)
+        let resolved = DuckAISharedContent.File(fileName: listed.fileName, typeIdentifier: typeIdentifier)
+        guard let kind = resolved.kind, let mimeType = resolved.mimeType else { return nil }
+        let content: File.Content
+        switch kind {
+        case .image:
+            guard let image = downsampledImage(at: url) else { return nil }
+            content = .image(image)
+        case .pdf:
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            content = .data(data)
+        }
+        return File(kind: kind, fileName: listed.fileName, mimeType: mimeType, content: content)
+    }
+
+    /// Decodes only as many pixels as the attachment keeps, applying the photo's orientation.
+    static func downsampledImage(at url: URL, maximumPixelSize: Int = maximumImagePixelSize) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+            return nil
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
     }
 
     /// The selected model when it takes every shared file, otherwise the first model the user can pick that does.

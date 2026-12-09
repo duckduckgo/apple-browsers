@@ -3873,29 +3873,52 @@ extension UnifiedToggleInputCoordinator {
             switchModel(to: model)
             ActionMessageView.present(message: String(format: UserText.duckAIShareModelSwitched, model.shortName))
         }
-        var allAttached = true
+        var imagesOverLimit = 0
+        var otherFilesNotAttached = 0
         for file in input.files {
             let countBefore = attachmentCount
-            switch file.kind {
-            case .image:
-                if let image = UIImage(data: file.data) {
-                    addImageAttachment(image: image, fileName: file.fileName)
-                }
-            case .pdf:
-                let attachment = UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: file.data,
+            switch file.content {
+            case .image(let image):
+                addImageAttachment(image: image, fileName: file.fileName)
+            case .data(let data):
+                let attachment = UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: data,
                                                                                           fileName: file.fileName,
                                                                                           mimeType: file.mimeType)
                 addFileAttachment(attachment, source: Self.sharedFileAttachmentSource)
             }
-            if attachmentCount == countBefore {
-                allAttached = false
+            guard attachmentCount == countBefore else { continue }
+            if file.kind == .image, selectedModel?.supportsImageUpload == true {
+                imagesOverLimit += 1
+            } else {
+                otherFilesNotAttached += 1
             }
         }
         if let text = input.text {
             setText(text)
         }
-        if !allAttached {
-            pending.instrumentation.attachFailed(.notAttached)
+        // Shows what was shared, even when the input was collapsed while the model list loaded.
+        if displayState == .aiTab(.collapsed) {
+            expandIfOnExpandedInputHost()
+        }
+        reportFilesLeftOut(imagesOverLimit: imagesOverLimit, omitted: input.omittedFileCount,
+                           otherFilesNotAttached: otherFilesNotAttached, instrumentation: pending.instrumentation)
+    }
+
+    /// Files the limits turned away show the input's own limit message, as a paste over the limit does. A rejected
+    /// PDF already shows its error chip.
+    private func reportFilesLeftOut(imagesOverLimit: Int, omitted: Int, otherFilesNotAttached: Int,
+                                    instrumentation: DuckAIShareInstrumentation) {
+        if imagesOverLimit > 0 || omitted > 0 {
+            let message = (imagesOverLimit > 0 ? attachmentController.imageCapacityMessage() : nil)
+                ?? UserText.duckAIShareFilesNotAttached
+            // After the input has echoed the shared text back, which clears the banner as typing does.
+            DispatchQueue.main.async { [weak self] in
+                self?.presentRejectionBanner(message)
+            }
+            instrumentation.attachFailed(.overLimit)
+        }
+        if otherFilesNotAttached > 0 {
+            instrumentation.attachFailed(.notAttached)
         }
     }
 }

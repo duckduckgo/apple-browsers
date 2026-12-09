@@ -58,12 +58,28 @@ public struct DuckAISharedContent: Codable, Equatable, Sendable {
     public let createdAt: Date
     public let files: [File]
     public let text: String?
+    /// Files the extension left out because the share had more than it takes.
+    public let omittedFileCount: Int
 
-    public init(id: UUID, createdAt: Date, files: [File], text: String?) {
+    public init(id: UUID, createdAt: Date, files: [File], text: String?, omittedFileCount: Int = 0) {
         self.id = id
         self.createdAt = createdAt
         self.files = files
         self.text = text
+        self.omittedFileCount = omittedFileCount
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, createdAt, files, text, omittedFileCount
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        files = try container.decode([File].self, forKey: .files)
+        text = try container.decodeIfPresent(String.self, forKey: .text)
+        omittedFileCount = try container.decodeIfPresent(Int.self, forKey: .omittedFileCount) ?? 0
     }
 }
 
@@ -73,6 +89,8 @@ public enum DuckAIShareItem: Equatable {
     case file(typeIdentifier: String)
     case url
     case text
+    /// Text that comes with the link it was taken from, such as a selection shared from Safari.
+    case textAndURL
 
     /// Images and PDFs win over a link or text the same item also offers, so a shared photo isn't sent as its file URL.
     public static func classify(typeIdentifiers: [String]) -> DuckAIShareItem? {
@@ -83,13 +101,26 @@ public enum DuckAIShareItem: Equatable {
         if let image = types.first(where: { $0.conforms(to: .image) }) {
             return .file(typeIdentifier: image.identifier)
         }
-        if types.contains(where: { $0.conforms(to: .url) }) {
-            return .url
+        let hasURL = types.contains { $0.conforms(to: .url) }
+        let hasText = types.contains { $0.conforms(to: .plainText) }
+        switch (hasURL, hasText) {
+        case (true, true): return .textAndURL
+        case (true, false): return .url
+        case (false, true): return .text
+        case (false, false): return nil
         }
-        if types.contains(where: { $0.conforms(to: .plainText) }) {
-            return .text
+    }
+
+    /// The prompt for text shared with its link: the text, then the link, or just one when they're the same.
+    public static func prompt(text: String?, url: URL?) -> String? {
+        let text = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let link = url.flatMap { $0.isFileURL ? nil : $0.absoluteString }
+        switch (text?.isEmpty == false ? text : nil, link) {
+        case let (text?, link?): return text == link ? text : "\(text)\n\n\(link)"
+        case let (text?, nil): return text
+        case let (nil, link?): return link
+        case (nil, nil): return nil
         }
-        return nil
     }
 }
 
@@ -314,7 +345,8 @@ public struct DuckAISharedContentStore: Sendable {
         return nil
     }
 
-    private static func firstBytes(of url: URL) -> Data {
+    /// Empty when the file can't be read.
+    public static func firstBytes(of url: URL) -> Data {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return Data() }
         defer { try? handle.close() }
         return (try? handle.read(upToCount: sniffedByteCount)) ?? Data()

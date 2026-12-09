@@ -51,9 +51,10 @@ enum DuckAISharePixel: PixelKit.Event {
         case contentUnavailable = "content_unavailable"
         /// A shared file couldn't be read or decoded.
         case fileUnreadable = "file_unreadable"
-        /// No model takes the shared files, the attachment limits turned some away, or this iPad has no full-tab
-        /// Duck.ai chat input.
+        /// No model takes the shared files, a PDF was rejected, or this iPad has no full-tab Duck.ai chat input.
         case notAttached = "not_attached"
+        /// More images than the tier's limit, or more files than the extension takes.
+        case overLimit = "over_limit"
     }
 
     case received(DuckAISharedContent)

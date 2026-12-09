@@ -544,6 +544,9 @@
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Reasoning";
 
+/* Message shown in Duck.ai when files shared to it from the system share sheet could not be added to the chat, for example because there were too many or Duck.ai couldn't load */
+"aichat.shareSheet.filesNotAttached" = "Shared files couldn’t be attached";
+
 /* Message shown after content shared to Duck.ai from the system share sheet made the app switch to a model that can read it. %@ is the short name of the model, such as '5.6 Luna' */
 "aichat.shareSheet.modelSwitched" = "Switched to %@ to read your files";
 

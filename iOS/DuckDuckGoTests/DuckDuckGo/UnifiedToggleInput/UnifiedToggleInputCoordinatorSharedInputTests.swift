@@ -112,6 +112,30 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(sut.modelStore.persistedModelId, "text")
     }
 
+    func testWhenMoreImagesThanTheTurnLimitAreSharedThenTheLimitIsAttachedAndTheRestReported() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+
+        sut.attachSharedInput(makeInput(Array(repeating: .image, count: 5), text: nil), toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 3)
+        XCTAssertEqual(instrumentation.failures, [.overLimit])
+    }
+
+    func testWhenTheExtensionLeftFilesOutThenItIsReportedAsOverTheLimit() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+
+        var input = makeInput([.image], text: nil)
+        input.omittedFileCount = 2
+        sut.attachSharedInput(input, toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
+        XCTAssertEqual(instrumentation.failures, [.overLimit])
+    }
+
     // MARK: - Helpers
 
     private func makeCoordinator(selectedModelId: String) -> UnifiedToggleInputCoordinator {
@@ -135,9 +159,9 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
             switch kind {
             case .image:
                 return .init(kind: .image, fileName: "image-\(index).png", mimeType: "image/png",
-                             data: UIImage(systemName: "photo")!.pngData()!)
+                             content: .image(UIImage(systemName: "photo")!))
             case .pdf:
-                return .init(kind: .pdf, fileName: "file-\(index).pdf", mimeType: "application/pdf", data: makePDFData())
+                return .init(kind: .pdf, fileName: "file-\(index).pdf", mimeType: "application/pdf", content: .data(makePDFData()))
             }
         }
         return DuckAISharedInput(files: files, text: text, unreadableFileCount: 0)

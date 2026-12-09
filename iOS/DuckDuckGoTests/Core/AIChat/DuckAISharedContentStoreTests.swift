@@ -259,7 +259,31 @@ struct DuckAIShareDeepLinkTests {
         #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.url", "public.png"]) == .file(typeIdentifier: "public.png"))
         #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.url"]) == .url)
         #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.plain-text"]) == .text)
+        #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.plain-text", "public.url"]) == .textAndURL)
         #expect(DuckAIShareItem.classify(typeIdentifiers: ["public.zip-archive"]) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Text shared with its page link keeps both", .timeLimit(.minutes(1)))
+    func textAndURLPrompt() {
+        let page = URL(string: "https://example.com/article")
+        #expect(DuckAIShareItem.prompt(text: " A quote ", url: page) == "A quote\n\nhttps://example.com/article")
+        #expect(DuckAIShareItem.prompt(text: "https://example.com/article", url: page) == "https://example.com/article")
+        #expect(DuckAIShareItem.prompt(text: nil, url: page) == "https://example.com/article")
+        #expect(DuckAIShareItem.prompt(text: "A quote", url: URL(fileURLWithPath: "/tmp/a.txt")) == "A quote")
+        #expect(DuckAIShareItem.prompt(text: "  ", url: nil) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A manifest without an omitted count reads as none left out", .timeLimit(.minutes(1)))
+    func decodesOlderManifest() throws {
+        let id = UUID()
+        let json = #"{"id":"\#(id.uuidString)","createdAt":0,"files":[]}"#
+        let content = try JSONDecoder().decode(DuckAISharedContent.self, from: Data(json.utf8))
+        #expect(content.omittedFileCount == 0)
+
+        let withCount = DuckAISharedContent(id: id, createdAt: Date(timeIntervalSince1970: 0), files: [], text: nil, omittedFileCount: 3)
+        #expect(try JSONDecoder().decode(DuckAISharedContent.self, from: JSONEncoder().encode(withCount)) == withCount)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -92,6 +92,8 @@ private final class SharedContentCollector {
     private let lock = NSLock()
     private var files: [Int: DuckAISharedContent.File] = [:]
     private var texts: [Int: String] = [:]
+    /// Written only on the main queue, before the loads start.
+    private var omittedFileCount = 0
 
     init(store: DuckAISharedContentStore) {
         self.store = store
@@ -104,7 +106,10 @@ private final class SharedContentCollector {
         for (index, provider) in providers.enumerated() {
             switch DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers) {
             case .file(let typeIdentifier):
-                guard fileCount < Self.maximumFileCount else { continue }
+                guard fileCount < Self.maximumFileCount else {
+                    omittedFileCount += 1
+                    continue
+                }
                 fileCount += 1
                 group.enter()
                 provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [self] url, error in
@@ -130,8 +135,21 @@ private final class SharedContentCollector {
                     guard let text = item as? String else { return }
                     record(text: text, index: index)
                 }
+            case .textAndURL:
+                group.enter()
+                provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { [self] text, _ in
+                    provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { [self] url, _ in
+                        defer { group.leave() }
+                        guard let prompt = DuckAIShareItem.prompt(text: text as? String, url: url as? URL) else { return }
+                        record(text: prompt, index: index)
+                    }
+                }
             case nil:
-                guard fileCount < Self.maximumFileCount, provider.canLoadObject(ofClass: UIImage.self) else { continue }
+                guard provider.canLoadObject(ofClass: UIImage.self) else { continue }
+                guard fileCount < Self.maximumFileCount else {
+                    omittedFileCount += 1
+                    continue
+                }
                 fileCount += 1
                 group.enter()
                 importImageObject(from: provider, index: index) { group.leave() }
@@ -198,7 +216,8 @@ private final class SharedContentCollector {
             return nil
         }
         do {
-            try store.write(DuckAISharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text))
+            try store.write(DuckAISharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text,
+                                                omittedFileCount: omittedFileCount))
             return contentID
         } catch {
             Logger.lifecycle.error("Ask Duck.ai: manifest write failed: \(error.localizedDescription, privacy: .public)")

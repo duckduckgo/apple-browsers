@@ -65,4 +65,14 @@ struct DuckAISharePixelTests {
         ])
         #expect(pixelKit.actualFireCalls.last?.pixel.parameters == ["reason": "file_unreadable"])
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Files over the limit are reported as over_limit", .timeLimit(.minutes(1)))
+    func overLimitReason() {
+        let pixelKit = PixelKitMock()
+
+        DuckAISharePixelReporter(pixelFiring: pixelKit).attachFailed(.overLimit)
+
+        #expect(pixelKit.actualFireCalls.last?.pixel.parameters == ["reason": "over_limit"])
+    }
 }

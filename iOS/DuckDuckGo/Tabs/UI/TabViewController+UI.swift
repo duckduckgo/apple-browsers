@@ -246,9 +246,11 @@ extension TabViewController {
         let errorContentHeightConstraint = errorScrollView.contentLayoutGuide.heightAnchor.constraint(
             equalTo: errorScrollView.frameLayoutGuide.heightAnchor)
         errorContentHeightConstraint.priority = .defaultHigh
+        errorTopConstraint = error.topAnchor.constraint(equalTo: safeArea.topAnchor)
+        errorBottomConstraint = error.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor)
         NSLayoutConstraint.activate([
-            error.topAnchor.constraint(equalTo: safeArea.topAnchor),
-            error.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor),
+            errorTopConstraint,
+            errorBottomConstraint,
             error.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
             error.widthAnchor.constraint(equalTo: rootView.widthAnchor),
 
@@ -272,6 +274,17 @@ extension TabViewController {
             errorActionButton.trailingAnchor.constraint(lessThanOrEqualTo: error.trailingAnchor, constant: -32),
             errorReportBrokenSiteButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor)
         ])
+    }
+
+    /// The floating chrome sits over the tab's content: in landscape it would cover the top of the error page.
+    /// `obscuredInsets` are measured from the screen edges, the error page from the safe area.
+    func updateErrorPageInsets(for obscuredInsets: UIEdgeInsets) {
+        guard let error, let errorTopConstraint, let errorBottomConstraint else { return }
+        let safeAreaInsets = error.superview?.safeAreaInsets ?? .zero
+        let top = max(0, obscuredInsets.top - safeAreaInsets.top)
+        let bottom = -max(0, obscuredInsets.bottom - safeAreaInsets.bottom)
+        if errorTopConstraint.constant != top { errorTopConstraint.constant = top }
+        if errorBottomConstraint.constant != bottom { errorBottomConstraint.constant = bottom }
     }
 
     /// Lazily creates the `JSAlertView` on first use.

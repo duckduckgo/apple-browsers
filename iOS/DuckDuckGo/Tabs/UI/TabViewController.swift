@@ -185,6 +185,9 @@ class TabViewController: UIViewController {
 
     var privacyDashboardAnchor: UIView!
     var error: UIView!
+    /// Keep the error page clear of the floating chrome, set by `updateErrorPageInsets(for:)`.
+    var errorTopConstraint: NSLayoutConstraint!
+    var errorBottomConstraint: NSLayoutConstraint!
     
     var errorInfoImage: UIImageView!
     var errorInfoImageWidthConstraint: NSLayoutConstraint!
@@ -1569,6 +1572,7 @@ class TabViewController: UIViewController {
         webViewTopAnchorConstraint?.constant = webViewLayout.topAnchorConstant
         webViewBottomAnchorConstraint?.constant = webViewLayout.bottomAnchorConstant
         obscuredInsets = webViewLayout.obscuredContentInsets
+        updateErrorPageInsets(for: obscuredInsets)
 
         let refreshControlTopOffset = appSettings.currentAddressBarPosition == .top
             ? max(0, obscuredInsets.top - webViewContainer.safeAreaInsets.top) + Constants.floatingRefreshControlClearance

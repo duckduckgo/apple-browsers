@@ -24,11 +24,14 @@ public protocol SubscriptionAccountManaging {
     /// The user email
     var userEmail: String? { get }
 
-    /// Returns the signed-in account as the stored token describes it, without refreshing the token.
+    /// Returns the signed-in account as the stored token describes it.
     /// When no token is stored, restores it from the backup if possible.
+    /// - Parameter forceRefresh: When `true`, first refreshes the token so the account reflects what the server has now, for example
+    ///   after the user changed their email on the web. If the refresh fails, returns the account from the stored token.
     /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
     ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the stored token can't be read right now.
-    func account() async throws(SubscriptionTokenError) -> SubscriptionAccount
+    @discardableResult
+    func account(forceRefresh: Bool) async throws(SubscriptionTokenError) -> SubscriptionAccount
 
     func getCustomerPortalURL() async throws -> URL
 
@@ -52,5 +55,15 @@ extension SubscriptionAccountManaging {
     /// Signs the user out as ``signOut(notifyUI:userInitiated:)`` does, recording the sign-out as not initiated by the user.
     public func signOut(notifyUI: Bool) async {
         await signOut(notifyUI: notifyUI, userInitiated: false)
+    }
+}
+
+extension SubscriptionAccountManaging {
+
+    /// Returns the signed-in account as the stored token describes it, without refreshing the token.
+    /// - Throws: The errors of `account(forceRefresh:)`.
+    @discardableResult
+    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        try await account(forceRefresh: false)
     }
 }

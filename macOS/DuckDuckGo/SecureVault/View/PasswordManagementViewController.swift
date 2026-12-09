@@ -1084,21 +1084,7 @@ final class PasswordManagementViewController: NSViewController {
     private func doSaveCredentials(_ credentials: SecureVaultModels.WebsiteCredentials) {
         let isNew = credentials.account.id == nil
 
-        let isNoteWithoutDomain = (credentials.account.username?.isEmpty ?? true)
-            && (credentials.account.domain?.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
-
-        func showDuplicateAlert() {
-            if let window = view.window {
-                let alert = isNoteWithoutDomain ? NSAlert.passwordManagerNoteRequiresDomain() : NSAlert.passwordManagerDuplicateLogin()
-                alert.beginSheetModal(for: window)
-            }
-        }
-
         do {
-            if try secureVault?.hasAccountFor(username: credentials.account.username, domain: credentials.account.domain) == true && isNew {
-                showDuplicateAlert()
-                return
-            }
             guard let id = try secureVault?.storeWebsiteCredentials(credentials),
                   let savedCredentials = try secureVault?.websiteCredentialsFor(accountId: id) else {
                 return
@@ -1119,13 +1105,9 @@ final class PasswordManagementViewController: NSViewController {
             requestSync()
 
         } catch {
-            if case SecureStorageError.duplicateRecord = error {
-                showDuplicateAlert()
-            } else {
-                PixelKit.fire(DebugEvent(GeneralPixel.secureVaultError(error: error), error: error))
-                if let window = view.window {
-                    NSAlert.passwordManagerSaveError(errorType: error.localizedDescription).beginSheetModal(for: window)
-                }
+            PixelKit.fire(DebugEvent(GeneralPixel.secureVaultError(error: error), error: error))
+            if let window = view.window {
+                NSAlert.passwordManagerSaveError(errorType: error.localizedDescription).beginSheetModal(for: window)
             }
         }
     }

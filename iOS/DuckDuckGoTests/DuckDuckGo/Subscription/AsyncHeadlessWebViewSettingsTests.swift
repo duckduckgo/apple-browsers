@@ -77,13 +77,15 @@ final class AsyncHeadlessWebViewSettingsTests: XCTestCase {
 
     func testAdditionalDomainsAreAddedToTheDefaults() throws {
         let baseURL = try XCTUnwrap(URL(string: "https://duckduckgo.com/subscriptions"))
+        let longestLabelHost = String(repeating: "a", count: 63) + ".example.com"
 
         let result = AsyncHeadlessWebViewSettings.makeAllowedDomains(baseURL: baseURL,
                                                                      isInternalUser: false,
-                                                                     additionalDomains: ["pay.example.com", "checkout.example.org"])
+                                                                     additionalDomains: ["pay.example.com", "checkout.example.org",
+                                                                                         "pay-now.example.com", longestLabelHost])
 
         XCTAssertEqual(Set(result), ["duckduckgo.com", "checkout.stripe.com", "billing.stripe.com", "js.stripe.com",
-                                     "pay.example.com", "checkout.example.org"])
+                                     "pay.example.com", "checkout.example.org", "pay-now.example.com", longestLabelHost])
     }
 
     func testAdditionalDomainsAreTrimmedAndLowercased() throws {
@@ -119,7 +121,8 @@ final class AsyncHeadlessWebViewSettingsTests: XCTestCase {
             "pay_example.com",
             "192.168.0.1",
             "::1",
-            "bücher.example"
+            "bücher.example",
+            String(repeating: "a", count: 64) + ".example.com"
         ]
 
         let result = AsyncHeadlessWebViewSettings.makeAllowedDomains(baseURL: baseURL,

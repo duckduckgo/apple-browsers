@@ -46,6 +46,8 @@ final class TabSidebarContentAdapter {
     private var pinnedTabsCancellable: AnyCancellable?
     /// Keyed by tab; holds the view model it observes, which loading or suspending a tab can replace.
     private var tabSubscriptions: [TabIdentifier: (viewModel: AnyObject, cancellables: [AnyCancellable])] = [:]
+    /// Tabs that have painted since their load began, for the spinner's colour.
+    private var renderedTabIDs = Set<TabIdentifier>()
 
     // Changes are coalesced into one update per main-queue turn.
     private var needsRebuild = false
@@ -213,8 +215,8 @@ final class TabSidebarContentAdapter {
         let unpinned = unpinnedViewModels()
         resubscribe(to: pinned + unpinned)
 
-        let content = TabSidebarContent(pinned: pinned.map(Self.item),
-                                        tabs: unpinned.map(Self.item),
+        let content = TabSidebarContent(pinned: pinned.map(item),
+                                        tabs: unpinned.map(item),
                                         selectedID: tabCollectionViewModel.selectedTabViewModel?.tab.uuid)
         self.content = content
     }
@@ -223,11 +225,11 @@ final class TabSidebarContentAdapter {
         var content = self.content
         for id in ids {
             guard let viewModel = viewModel(for: id) else { continue }
-            let item = Self.item(viewModel)
+            let updated = item(viewModel)
             if let index = content.pinned.firstIndex(where: { $0.id == id }) {
-                content.pinned[index] = item
+                content.pinned[index] = updated
             } else if let index = content.tabs.firstIndex(where: { $0.id == id }) {
-                content.tabs[index] = item
+                content.tabs[index] = updated
             }
         }
         self.content = content
@@ -249,6 +251,7 @@ final class TabSidebarContentAdapter {
     private func resubscribe(to viewModels: [any TabBarViewModel]) {
         let current = Dictionary(viewModels.map { ($0.uuid, $0 as AnyObject) }, uniquingKeysWith: { first, _ in first })
         tabSubscriptions = tabSubscriptions.filter { current[$0.key] === $0.value.viewModel }
+        renderedTabIDs.formIntersection(current.keys)
         for viewModel in viewModels where tabSubscriptions[viewModel.uuid] == nil {
             tabSubscriptions[viewModel.uuid] = (viewModel as AnyObject, subscribe(to: viewModel))
         }
@@ -267,10 +270,31 @@ final class TabSidebarContentAdapter {
             .dropFirst()
             .removeDuplicates()
             .sink { [weak self] isShown in self?.onCrashInfoChange(id, isShown) }
-        return [changes, crashInfo]
+        // As the tab bar's spinner: green from the first paint until the next load starts.
+        let loadStarts = viewModel.isLoadingPublisher
+            .map(\.0)
+            .removeDuplicates()
+            .filter { $0 }
+            .sink { [weak self] _ in
+                guard self?.renderedTabIDs.remove(id) != nil else { return }
+                self?.setNeedsUpdate(id)
+            }
+        let paints = viewModel.renderingProgressDidChangePublisher
+            .sink { [weak self] in
+                guard self?.renderedTabIDs.insert(id).inserted == true else { return }
+                self?.setNeedsUpdate(id)
+            }
+        return [changes, crashInfo, loadStarts, paints]
     }
 
-    static func item(_ viewModel: any TabBarViewModel) -> TabSidebarItem {
+    /// The tab's preview, and whether it's selected, as the tab bar shows on hover.
+    func previewable(for id: TabIdentifier) -> (previewable: Previewable, isSelected: Bool)? {
+        guard let previewable = viewModel(for: id) as? Previewable else { return nil }
+        let isSelected = (previewable as? TabViewModel).map { $0 === tabCollectionViewModel.selectedTabViewModel } ?? false
+        return (previewable, isSelected)
+    }
+
+    func item(_ viewModel: any TabBarViewModel) -> TabSidebarItem {
         let audio: TabSidebarItem.AudioState? = switch viewModel.audioState {
         case .muted(isPlayingAudio: true): .muted
         case .unmuted(isPlayingAudio: true): .playing
@@ -278,8 +302,12 @@ final class TabSidebarContentAdapter {
         }
         return TabSidebarItem(id: viewModel.uuid,
                               title: viewModel.title,
+                              url: viewModel.url,
                               favicon: viewModel.favicon,
-                              isLoading: showsLoading(viewModel),
+                              // The tab bar's rule: a Fire window's home tab draws its template icon in the text colour.
+                              tintsFavicon: isBurner && viewModel.title == UserText.burnerTabHomeTitle,
+                              isLoading: Self.showsLoading(viewModel),
+                              hasRendered: renderedTabIDs.contains(viewModel.uuid),
                               audio: audio,
                               showsCrashIndicator: viewModel.crashIndicatorModel.isShowingIndicator)
     }

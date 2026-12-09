@@ -295,6 +295,16 @@ struct Launching: LaunchingHandling {
                                                         syncService: syncService.sync,
                                                         freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let atRiskSegmentMonitorStorage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring()
+        let atRiskSegmentInputs = AtRiskSegmentAppInputs(storage: atRiskSegmentMonitorStorage)
+        let atRiskSegmentEvaluator = AtRiskSegmentEvaluator(featureFlagger: featureFlagger,
+                                                            privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                            searchCounts: searchCountStore,
+                                                            featureUsage: featureUsageProvider,
+                                                            inputs: atRiskSegmentInputs.withDebugOverrides())
+        let atRiskSegmentMonitor = AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                                        storage: atRiskSegmentMonitorStorage,
+                                                        matchingSegments: atRiskSegmentEvaluator.matchingSegments)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -447,7 +457,11 @@ struct Launching: LaunchingHandling {
                                               usageContextProvider: usageContextProvider,
                                               promptExposureReporter: promptExposureReporter,
                                               translationModels: translationModels,
-                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(searchCounts: searchCountStore,
+                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(evaluator: atRiskSegmentEvaluator,
+                                                                                                   inputs: atRiskSegmentInputs,
+                                                                                                   searchCounts: searchCountStore,
+                                                                                                   featureUsage: featureUsageProvider,
+                                                                                                   monitorStorage: atRiskSegmentMonitorStorage,
                                                                                                    featureFlagger: featureFlagger)
         )
         launchBreadcrumb.mark(.mainCoordinator)
@@ -547,7 +561,8 @@ struct Launching: LaunchingHandling {
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
                                eventHubService: eventHubService,
-                               searchCountMonitor: searchCountMonitor
+                               searchCountMonitor: searchCountMonitor,
+                               atRiskSegmentMonitor: atRiskSegmentMonitor
         )
 
         // Clean up wide event data at launch

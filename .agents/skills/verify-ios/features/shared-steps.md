@@ -14,7 +14,7 @@
 - `open_url`: taps `searchEntry`, types the URL and submits, then waits until the tab's URL has changed and contains
   it. Opening the URL the tab already shows can't be told apart, so don't. Page text reaches the accessibility tree a
   moment after the URL changes, so pass `wait_for` before acting on it.
-- `open_fixture`: `open_url` on the fixture page with a token, then waits for `label="token: <token>"`. On load the
+- `open_fixture`: `open_url` on the fixture page with a token, then waits for `contains="<token>"`. WebKit can expose the token in its own element or include the prefix. On load the
   page writes its token to localStorage key `verify-ios`, and `#stored` shows what was there before: `empty` or
   `present`. Check the write happened before you prove a clear.
 - `new_tab`: `cmd+t` on iPad. On iPhone it taps `Browser.Toolbar.Button.TabSwitcher`, then whichever control exists of

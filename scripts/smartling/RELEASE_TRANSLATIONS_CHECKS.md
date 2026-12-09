@@ -30,6 +30,8 @@ Only values the pull request adds or changes are checked. The import shouldn't c
 | Each argument keeps its type | All | ❌ Needs a fix | `%@ item` → `%d Element` (types: integer, decimal, object, C string, pointer) |
 | Plural variables match English | `.stringsdict`, `.xcstrings` | ❌ Needs a fix | `%#@items@` → `1$#@items@` (missing) or `%#@sites@` (unknown) |
 | The plural value type matches English | `.stringsdict` | ❌ Needs a fix | `NSStringFormatValueTypeKey` `d` → `@` (`d` → `ld` passes: both are integers) |
+| Markdown links keep their target | All | ❌ Needs a fix | `[Learn More](ddgQuickLink://…)` → `[Więcej] (ddgQuickLink://…)`, or a translated URL |
+| HTML tags match English | All | ❌ Needs a fix | `Private.<br />Not this?` → `Privado. ¿No?` |
 | Bold `**` markers match English | All | ⚠️ Warning | `Get **more** today` → `Hol dir heute mehr` |
 | The translation isn't empty | All | ⚠️ Warning | `Close` → `` |
 | The translation wasn't removed | All | ⚠️ Warning | `open.in` deleted from `de.lproj` while English still has it |

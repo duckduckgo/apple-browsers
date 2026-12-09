@@ -37,7 +37,7 @@ final class UnprotectedSitesUITests: UITestCase {
         XCTContext.runActivity(named: "Disable protection from the browsing menu") { _ in
             site.open(.first, in: app)
             tapBrowsingMenuItem(disableProtection)
-            dismissToggleReportIfShown()
+            waitForProtectionDisabled()
         }
 
         XCTContext.runActivity(named: "The site is listed in Unprotected Sites") { _ in
@@ -80,11 +80,18 @@ final class UnprotectedSitesUITests: UITestCase {
         return item
     }
 
-    private func dismissToggleReportIfShown() {
+    /// Remote config decides whether the "Site not working?" sheet appears, and on slow runners it can appear
+    /// seconds late. Protection turns off, and its 3-second confirmation shows, only after that sheet is answered
+    /// or skipped, so poll for the confirmation and answer the sheet whenever it shows up.
+    private func waitForProtectionDisabled(file: StaticString = #filePath, line: UInt = #line) {
         let dontSend = app.buttons["Don't Send"]
-        if dontSend.waitForExistence(timeout: UITestTimeouts.elementExistence) {
-            dontSend.tap()
+        let confirmation = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Privacy Protection disabled for")).firstMatch
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if confirmation.exists { return }
+            if dontSend.exists { dontSend.tap() }
         }
+        XCTFail("Protection was not confirmed as disabled.", file: file, line: line)
     }
 
     private func openUnprotectedSites() {

@@ -25,7 +25,7 @@ let debugToolsSettings: [SwiftSetting] = [.define("DBP_DEBUG_TOOLS", .when(confi
 let package = Package(
     name: "DataBrokerProtection-iOS",
     platforms: [
-        .iOS(.v15)
+        .iOS(.v16)
     ],
     products: [
         .library(

@@ -23,7 +23,7 @@ import PackageDescription
 let package = Package(
     name: "URLPredictor",
     platforms: [
-        .iOS(.v15),
+        .iOS(.v16),
         .macOS("12.3"),
     ],
     products: [

@@ -28,7 +28,7 @@ let forceDebug = ProcessInfo.processInfo.environment["SPM_FORCE_DEBUG"] == "1"
 let package = Package(
     name: "WideEvent",
     platforms: [
-        .iOS("15.0"),
+        .iOS("16.0"),
         .macOS("12.3")
     ],
     products: [

@@ -21,7 +21,7 @@ import PackageDescription
 let package = Package(
     name: "WebExtensions",
     platforms: [
-        .iOS("15.0"),
+        .iOS("16.0"),
         .macOS("12.3")
     ],
     products: [

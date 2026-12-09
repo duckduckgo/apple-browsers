@@ -7,7 +7,7 @@ let package = Package(
     platforms: [
         // These are the current minimum targets for these platforms but this code will silently not
         //  work unless iOS/macOS 26 is available.
-        .iOS("15.0"),
+        .iOS("16.0"),
         .macOS("12.3"),
     ],
     products: [

@@ -23,7 +23,7 @@ let package = Package(
     name: "DebugServer",
     platforms: [
         .macOS("12.3"),
-        .iOS(.v15)
+        .iOS(.v16)
     ],
     products: [
         .library(name: "DebugServer", targets: ["DebugServer"]),

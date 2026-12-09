@@ -7,7 +7,7 @@ let package = Package(
     name: "SetDefaultBrowser",
     defaultLocalization: "en",
     platforms: [
-        .iOS("15.0")
+        .iOS("16.0")
     ],
     products: [
         .library(

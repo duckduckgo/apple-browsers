@@ -1080,11 +1080,11 @@ private extension DefaultSubscriptionPagesUseSubscriptionFeature {
     }
 }
 
-// MARK: - Stripe Checkout
+// MARK: - Stripe Checkout Instrumentation
 
 extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
-    fileprivate enum StripeCheckout {
+    private enum StripeCheckout {
         case idle
         case opened(SubscriptionPurchaseWideEventData)
         case completed
@@ -1093,16 +1093,12 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
 
     @MainActor
     func webViewDidNavigate(to url: URL) {
-        guard url.host == "checkout.stripe.com", planChangeWideEventData == nil else { return }
+        guard url.host == AsyncHeadlessWebViewSettings.stripeCheckoutHost, planChangeWideEventData == nil else { return }
         switch stripeCheckout {
         case .opened, .failed: return
         case .idle, .completed: break
         }
 
-        if let restoreData = subscriptionRestoreEmailAddressWideEventData {
-            wideEvent.discardFlow(restoreData)
-            subscriptionRestoreEmailAddressWideEventData = nil
-        }
         let data = SubscriptionPurchaseWideEventData(purchasePlatform: .stripe,
                                                      subscriptionIdentifier: nil,
                                                      freeTrialEligible: true,
@@ -1113,13 +1109,13 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
     }
 
     @MainActor
-    fileprivate func completeStripeCheckoutFromAuthTokens() {
-        guard subscriptionRestoreEmailAddressWideEventData == nil, case .opened = stripeCheckout else { return }
+    private func completeStripeCheckoutFromAuthTokens() {
+        guard case .opened = stripeCheckout else { return }
         completeStripeCheckout()
     }
 
     @MainActor
-    fileprivate func completeStripeCheckout() {
+    private func completeStripeCheckout() {
         switch stripeCheckout {
         case .completed, .failed:
             return
@@ -1138,8 +1134,8 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
     }
 
     @MainActor
-    fileprivate func failStripeCheckoutActivation(with error: Error) {
-        guard subscriptionRestoreEmailAddressWideEventData == nil, case .opened(let data) = stripeCheckout else { return }
+    private func failStripeCheckoutActivation(with error: Error) {
+        guard case .opened(let data) = stripeCheckout else { return }
 
         data.markAsFailed(at: .accountActivation, error: error)
         wideEvent.completeFlow(data, status: .failure, onComplete: { _, _ in })
@@ -1147,15 +1143,15 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
     }
 
     @MainActor
-    fileprivate func awaitStripeCheckoutActivation() {
-        guard subscriptionRestoreEmailAddressWideEventData == nil, case .opened(let data) = stripeCheckout, data.activateAccountDuration == nil else { return }
+    private func awaitStripeCheckoutActivation() {
+        guard case .opened(let data) = stripeCheckout, data.activateAccountDuration == nil else { return }
 
         data.activateAccountDuration = WideEvent.MeasuredInterval.startingNow()
         wideEvent.updateFlow(data)
     }
 
     @MainActor
-    fileprivate func discardStripeCheckout() {
+    private func discardStripeCheckout() {
         guard case .opened(let data) = stripeCheckout else { return }
 
         wideEvent.discardFlow(data)

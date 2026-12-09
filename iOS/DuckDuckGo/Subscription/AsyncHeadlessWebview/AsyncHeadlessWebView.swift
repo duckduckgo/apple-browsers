@@ -31,6 +31,8 @@ import PrivacyConfig
 /// Provide `userScriptsDependencies` if WebView is supposed to block trackers, otherwise pass nil
 ///
 struct AsyncHeadlessWebViewSettings {
+    static let stripeCheckoutHost = "checkout.stripe.com"
+
     let bounces: Bool
     let javascriptEnabled: Bool
     let allowedDomains: [String]?
@@ -60,7 +62,7 @@ struct AsyncHeadlessWebViewSettings {
         allowedDomains.insert(baseURL.host ?? "duckduckgo.com")
 
         // Allow Stripe (checkout and billing)
-        allowedDomains.insert("checkout.stripe.com")
+        allowedDomains.insert(stripeCheckoutHost)
         allowedDomains.insert("billing.stripe.com")
         allowedDomains.insert("js.stripe.com")
 

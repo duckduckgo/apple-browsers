@@ -125,7 +125,7 @@ private extension PasswordManagerPromoOfferDecider {
         guard !isInstallDeclined else {
             return nil
         }
-        let detected = detectedExtensions.extensions.map(\.rawValue)
+        let detected = detectedExtensions.extensions.keys.map(\.rawValue)
         return passwordManagers.first { detected.contains($0.identifier) }?.listing
     }
 

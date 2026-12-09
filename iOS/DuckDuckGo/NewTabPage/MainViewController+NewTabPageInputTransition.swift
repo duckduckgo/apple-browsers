@@ -31,11 +31,6 @@ extension MainViewController {
         coordinator.cacheOmnibarPlaceholderWindowX(nil, windowSize: view.window?.bounds.size)
         viewCoordinator.ensureNavContainerOwnershipForUnifiedToggleInputIfNeeded()
 
-        let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
-        let inputRisesWithKeyboard = viewCoordinator.topFocusPOCMode == .offscreen && !showsFocusedSurfaceDirectly
-        if inputRisesWithKeyboard {
-            stageTopFocusPOCRestingCardSnapshot(transitionSource: transitionSource)
-        }
         let contentContainer: UIView = viewCoordinator.unifiedInputContentContainer
         viewCoordinator.focusedStateBackground.alpha = 0
         contentContainer.alpha = 0
@@ -65,28 +60,23 @@ extension MainViewController {
         coordinator.pushContentInsets()
         let inputContainer: UIView = viewCoordinator.unifiedToggleInputContainer
         inputContainer.transform = .identity
+        let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
         transitionSource?.onFocusedModeSwitchSwipe = { [weak coordinator] mode in
             coordinator?.contentViewController.switchMode(to: mode)
         }
         let focusedPose = measureFocusedPose(coordinator: coordinator, transitionSource: transitionSource)
             ?? unmeasuredFocusedPose(coordinator: coordinator, transitionSource: transitionSource)
-        if inputRisesWithKeyboard {
-            viewCoordinator.stageTopFocusPOCInputBelowScreen()
-        } else {
-            if !showsFocusedSurfaceDirectly, !UIAccessibility.isReduceMotionEnabled, let focusedPose {
-                inputContainer.transform = focusedPose.focusedInputRestingTransform
-            }
-            inputContainer.alpha = 1
+        if !showsFocusedSurfaceDirectly, !UIAccessibility.isReduceMotionEnabled, let focusedPose {
+            inputContainer.transform = focusedPose.focusedInputRestingTransform
         }
+        inputContainer.alpha = 1
 
         let contentOffset = UIAccessibility.isReduceMotionEnabled ? 0 : InlineNTPTransitionMetrics.contentTravel
         contentContainer.transform = CGAffineTransform(translationX: 0, y: contentOffset)
         let duration = UIAccessibility.isReduceMotionEnabled ? 0 : Constants.omnibarTransitionDuration(
             isBottom: coordinator.cardPosition.isBottom, isFloatingUIEnabled: isFloatingUIEnabled)
         let animations = { [weak self] in
-            if !inputRisesWithKeyboard {
-                inputContainer.transform = .identity
-            }
+            inputContainer.transform = .identity
             self?.viewCoordinator.focusedStateBackground.alpha = 1
             contentContainer.alpha = 1
             contentContainer.transform = .identity
@@ -111,23 +101,6 @@ extension MainViewController {
         animator.startAnimation()
     }
 
-    /// POC B: the resting card leaves through the top, so the bar snapshot is the card where it sits now.
-    private func stageTopFocusPOCRestingCardSnapshot(transitionSource: NewTabPageInputTransitionSource?) {
-        guard let frame = transitionSource?.searchInputTransitionFrame(in: view),
-              let snapshot = view.resizableSnapshotView(from: frame, afterScreenUpdates: false, withCapInsets: .zero) else { return }
-        snapshot.isUserInteractionEnabled = false
-        viewCoordinator.topFocusPOCPendingEntrySnapshot = (snapshot, frame)
-    }
-
-    /// POC B: the input falls with the keyboard as a snapshot while the live card comes back down from the top into its slot.
-    private func stageTopFocusPOCCardAboveScreen(_ inputContainer: UIView, restingTransform: CGAffineTransform) {
-        viewCoordinator.prepareTopFocusPOCOffscreenDismiss()
-        viewCoordinator.discardTopFocusPOCBarSnapshotForInlineReturn()
-        let restingMaxY = inputContainer.frame.maxY + restingTransform.ty
-        inputContainer.transform = restingTransform.translatedBy(x: 0, y: -restingMaxY)
-        inputContainer.alpha = 0
-    }
-
     func holdBottomInputForNewTabOpening(coordinator: UnifiedToggleInputCoordinator) {
         guard isFloatingUIEnabled, isNewTabPageVisible, newTabTransitions.isOpeningNewTab, !keyboardShowing else { return }
         holdBottomInputAtPredictedKeyboardTop(coordinator: coordinator)
@@ -135,13 +108,12 @@ extension MainViewController {
     }
 
     private func holdBottomInputAtPredictedKeyboardTop(coordinator: UnifiedToggleInputCoordinator) {
-        topFocusPOCLogger.debug("[POC] hold check isBottom=\(coordinator.cardPosition.isBottom) minimal=\(self.isInMinimalChromeLayout) kbH=\(self.lastShownKeyboardHeight) hwKeyboard=\(GCKeyboard.coalesced != nil)")
         // The keyboard starts rising only once focus lands, after the travel has started. Following it would carry
         // the card toward the toolbar first and then up.
         // A hardware keyboard raises no on-screen keyboard to meet, so the remembered height would park the card too high.
         guard coordinator.cardPosition.isBottom, !isInMinimalChromeLayout, lastShownKeyboardHeight > 0,
               !UIAccessibility.isReduceMotionEnabled,
-              GCKeyboard.coalesced == nil || viewCoordinator.topFocusPOCMode != nil else { return }
+              GCKeyboard.coalesced == nil || viewCoordinator.isTopBarCardAtKeyboard else { return }
         holdBottomInput(distanceFromScreenBottom: lastShownKeyboardHeight, for: .focus)
     }
 
@@ -217,15 +189,14 @@ extension MainViewController {
                                       completion: (() -> Void)? = nil) {
         let inputContainer: UIView = viewCoordinator.unifiedToggleInputContainer
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
-        let cardLeftKeyboardLayout = animated && viewCoordinator.prepareTopFocusPOCSlideInlineDismiss()
+        let cardLeftKeyboardLayout = animated && viewCoordinator.prepareTopBarCardInlineDismiss()
         let measuredPose = measureFocusedPose(coordinator: coordinator, transitionSource: transitionSource)
         let restingTransform = measuredPose?.focusedInputRestingTransform ?? .identity
-        topFocusPOCLogger.debug("[POC] dismissPose measured=\(measuredPose != nil) inputOffset=\(measuredPose?.inputOffset ?? -999) slot=\(String(describing: transitionSource?.searchInputTransitionFrame(in: self.view)), privacy: .public) container=\(String(describing: inputContainer.frame), privacy: .public) containerT=\(inputContainer.transform.ty) nav=\(String(describing: self.viewCoordinator.navigationBarContainer.frame), privacy: .public) current=\(transitionSource?.focusedPose?.inputOffset ?? -999)")
         let contentContainer: UIView = viewCoordinator.unifiedInputContentContainer
         let contentOffset = UIAccessibility.isReduceMotionEnabled ? 0 : InlineNTPTransitionMetrics.contentTravel
         // The coordinator may already have reset its card position for the dismiss, so the bar position decides.
         let isInputAboveKeyboard = viewCoordinator.addressBarPosition.isBottom
-            || (viewCoordinator.topFocusPOCMode != nil && !cardLeftKeyboardLayout)
+            || (viewCoordinator.isTopBarCardAtKeyboard && !cardLeftKeyboardLayout)
         if animated, isInputAboveKeyboard, !isInMinimalChromeLayout {
             // Resigning drops the keyboard; the card travels to the slot from where it is now instead of falling with it.
             holdBottomInput(distanceFromScreenBottom: view.bounds.maxY - viewCoordinator.navigationBarContainer.frame.maxY,
@@ -269,10 +240,6 @@ extension MainViewController {
             UIView.performWithoutAnimation { transitionSource?.setFocusedPose(measuredPose) }
         }
         let focusedPose = transitionSource?.focusedPose
-        let cardEntersFromTop = viewCoordinator.topFocusPOCMode == .offscreen
-        if cardEntersFromTop {
-            stageTopFocusPOCCardAboveScreen(inputContainer, restingTransform: restingTransform)
-        }
         coordinator.beginReturnToNewTabPage(inputMode: restingMode)
 
         viewCoordinator.hideUnifiedToggleInputOmnibar(
@@ -280,9 +247,6 @@ extension MainViewController {
             contentSnapshot: focusedSnapshot,
             additionalAnimations: { [weak self, weak coordinator] in
                 inputContainer.transform = restingTransform
-                if cardEntersFromTop {
-                    inputContainer.alpha = 1
-                }
                 coordinator?.applyRenderStateForReturnTravel()
                 self?.resizeNewTabPageInputSlotForReturn()
                 outgoingContent.transform = CGAffineTransform(translationX: 0, y: contentOffset)
@@ -308,7 +272,6 @@ extension MainViewController {
                 coordinator?.viewController.deactivateInput()
             },
             completion: finish)
-        viewCoordinator.startTopFocusPOCProbe("inline dismiss")
     }
 
     func refreshFocusedNewTabPagePose(animated: Bool = true) {

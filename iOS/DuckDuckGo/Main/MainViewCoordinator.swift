@@ -19,9 +19,6 @@
 
 import DesignResourcesKit
 import UIKit
-import os
-
-let topFocusPOCLogger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "TopFocusPOC")
 
 /// Which edge the navigation bar container's bottom follows.
 enum NavigationBarContainerBottomAnchor: Equatable {
@@ -605,10 +602,6 @@ class MainViewCoordinator {
         // Re-focus supersedes dismiss: drop any snapshot, but don't restore NTP under the new focus.
         stopInFlightOmnibarDismiss(runningInterruptCleanup: false)
         removeOmnibarDismissContentSnapshot()
-        let pocOffscreenSnapshot = topFocusPOCMode == .offscreen ? (topFocusPOCPendingEntrySnapshot?.view ?? navigationBarContainer.snapshotView(afterScreenUpdates: false)) : nil
-        let pocOffscreenSnapshotFrame = topFocusPOCPendingEntrySnapshot?.frame ?? navigationBarContainer.frame
-        let pocOffscreenTravel = topFocusPOCPendingEntrySnapshot.map { $0.frame.maxY } ?? pocOffscreenSnapshotFrame.height * 0.6
-        topFocusPOCPendingEntrySnapshot = nil
         navigationBarContainer.layer.removeAllAnimations()
         navigationBarContainer.transform = .identity
         navigationBarContainer.alpha = 1
@@ -640,185 +633,96 @@ class MainViewCoordinator {
             // The switch above unpins the status background from the safe area, which a page without a reserved bar still needs.
             updateStatusBackgroundAnchors()
         }
-        if let mode = topFocusPOCMode {
-            pinContentTopForTopFocusPOC()
+        if isTopBarCardAtKeyboard {
+            pinContentTopForTopBarCard()
             // On the NTP the card travels from its inline slot, so it targets the keyboard pose straight away.
-            if mode == .slide, newTabPageInputPresentation.transition == .inlineInput {
-                applyTopFocusPOCKeyboardLayout()
+            if newTabPageInputPresentation.transition == .inlineInput {
+                applyTopBarCardKeyboardLayout()
             } else {
-                topFocusPOCAwaitingKeyboard = true
+                topBarCardAwaitingKeyboard = true
             }
-            topFocusPOCLogger.debug("[POC] showUnifiedToggleInputOmnibar expandedHeight=\(expandedHeight)")
-            startTopFocusPOCProbe("show")
         }
         constraints.navigationBarContainerHeight.constant = expandedHeight
         superview.layoutIfNeeded()
-
-        if let pocOffscreenSnapshot {
-            beginTopFocusPOCOffscreenShow(snapshot: pocOffscreenSnapshot, snapshotFrame: pocOffscreenSnapshotFrame, travel: pocOffscreenTravel)
-        }
     }
 
-    // MARK: - POC: top omnibar focus moves input above the keyboard
+    // MARK: - Top address bar: Duck.ai card above the keyboard
 
-    var topFocusPOCMode: TopOmnibarFocusPOC? {
-        didSet { TopOmnibarFocusPOC.isSessionActive = topFocusPOCMode != nil }
-    }
-    private var topFocusPOCProbe: CADisplayLink?
-    private var topFocusPOCProbeEnd: CFTimeInterval = 0
-
-    func startTopFocusPOCProbe(_ reason: String, seconds: CFTimeInterval = 1.2) {
-        topFocusPOCLogger.debug("[POC] probe start: \(reason, privacy: .public)")
-        topFocusPOCProbeEnd = CACurrentMediaTime() + seconds
-        guard topFocusPOCProbe == nil else { return }
-        let link = CADisplayLink(target: POCDisplayLinkTarget { [weak self] in self?.topFocusPOCProbeTick() }, selector: #selector(POCDisplayLinkTarget.fire))
-        link.add(to: .main, forMode: .common)
-        topFocusPOCProbe = link
-    }
-
-    private func topFocusPOCProbeTick() {
-        guard CACurrentMediaTime() < topFocusPOCProbeEnd else {
-            topFocusPOCProbe?.invalidate()
-            topFocusPOCProbe = nil
-            topFocusPOCLogger.debug("[POC] probe end")
-            return
-        }
-        let nav = navigationBarContainer.layer.presentation() ?? navigationBarContainer.layer
-        let uti = unifiedToggleInputContainer.layer.presentation() ?? unifiedToggleInputContainer.layer
-        let utiTop = nav.frame.minY + uti.frame.minY
-        let guideTop = superview.keyboardLayoutGuide.layoutFrame.minY
-        let content = unifiedInputContentContainer.layer.presentation() ?? unifiedInputContentContainer.layer
-        let line = String(format: "t=%.3f utiTop=%.1f navY=%.1f navH=%.1f navModelY=%.1f utiTy=%.1f utiA=%.2f kbGuideTop=%.1f contentY=%.1f contentH=%.1f contentA=%.2f/%.2f",
-                          CACurrentMediaTime(), utiTop, nav.frame.minY, nav.frame.height, navigationBarContainer.frame.minY,
-                          uti.transform.m42, uti.opacity, guideTop, content.frame.minY, content.frame.height, content.opacity, unifiedInputContentContainer.alpha) + " keys=\(unifiedInputContentContainer.layer.animationKeys() ?? []) \(topFocusPOCToggleProbe())"
-        topFocusPOCLogger.debug("[POC] \(line, privacy: .public)")
-    }
-    func logTopFocusPOCToggle(_ stage: String) {
-        topFocusPOCLogger.debug("[POC] toggle@\(stage, privacy: .public) \(self.topFocusPOCToggleProbe(), privacy: .public)")
-    }
-
-    private func topFocusPOCToggleProbe() -> String {
-        var stack: [UIView] = [unifiedToggleInputContainer]
-        while let view = stack.popLast() {
-            if let toggle = view as? UnifiedToggleInputToggleView, toggle.subviews.count > 1 {
-                let pill = toggle.subviews[1]
-                let p = pill.layer.presentation() ?? pill.layer
-                let tb = toggle.layer.presentation() ?? toggle.layer
-                return String(format: "pill=(%.1f,%.1f %.1fx%.1f) model=(%.1f %.1fx%.1f) toggle=(%.1fx%.1f model %.1fx%.1f)", p.frame.minX, p.frame.minY, p.frame.width, p.frame.height, pill.frame.minX, pill.frame.width, pill.frame.height, tb.bounds.width, tb.bounds.height, toggle.bounds.width, toggle.bounds.height) + String(format: " pillA=%.2f toggleA=%.2f", p.opacity, tb.opacity) + " pill:\(topFocusPOCAnimationDump(pill.layer)) toggle:\(topFocusPOCAnimationDump(toggle.layer))"
-            }
-            stack.append(contentsOf: view.subviews)
-        }
-        return "no toggle"
-    }
-    private func topFocusPOCAnimationDump(_ layer: CALayer) -> String {
-        (layer.animationKeys() ?? []).map { key in
-            guard let anim = layer.animation(forKey: key) as? CABasicAnimation else { return key }
-            return "\(key)[\(anim.fromValue.map { "\($0)" } ?? "nil")->\(anim.toValue.map { "\($0)" } ?? "nil") add=\(anim.isAdditive) d=\(anim.duration)]"
-        }.joined(separator: " ")
-    }
-    private var topFocusPOCAwaitingKeyboard = false
-    private var topFocusPOCBarSnapshot: UIView?
-    /// What the bar looks like on screen when it is not the nav container (the NTP's inline card).
-    private var topFocusPOCTopLayoutDeferred = false
-    private var topFocusPOCCardReturnedInline = false
-    var topFocusPOCPendingEntrySnapshot: (view: UIView, frame: CGRect)?
-    private var topFocusPOCInputSnapshot: UIView?
-    private var topFocusPOCRevealAnimating = false
-    private var topFocusPOCDismissFinished = false
-    private var topFocusPOCContentPin: NSLayoutConstraint?
+    /// The address bar is at the top and the focused card sits above the keyboard.
+    var isTopBarCardAtKeyboard = false
+    private var topBarCardAwaitingKeyboard = false
+    private var topBarCardTopLayoutDeferred = false
+    private var topBarCardContentPin: NSLayoutConstraint?
 
     /// Keeps the page where it was while the bar is away, so the NTP logo doesn't shift.
-    private func pinContentTopForTopFocusPOC() {
-        guard topFocusPOCContentPin == nil else { return }
+    private func pinContentTopForTopBarCard() {
+        guard topBarCardContentPin == nil else { return }
         let pin = topSlideContainer.bottomAnchor.constraint(equalTo: superview.topAnchor, constant: topSlideContainer.frame.maxY)
         constraints.topSlideContainerBottomToNavigationBarBottom.isActive = false
         pin.isActive = true
-        topFocusPOCContentPin = pin
+        topBarCardContentPin = pin
     }
 
-    private func applyTopFocusPOCKeyboardLayout() {
+    private func applyTopBarCardKeyboardLayout() {
         setAddressBarTopActive(false)
         setAddressBarBottomActive(true)
         constraints.topSlideContainerBottomToStatusBackgroundBottom.isActive = false
         setNavBarContainerBottomToKeyboard(floorAnchor: toolbar.topAnchor)
     }
 
-    private func restoreTopFocusPOCTopLayout() {
+    private func restoreTopBarCardTopLayout() {
         setNavBarContainerBottomToToolbar(active: false)
         setAddressBarBottomActive(false)
         setAddressBarTopActive(true)
-        topFocusPOCContentPin?.isActive = false
-        topFocusPOCContentPin = nil
+        topBarCardContentPin?.isActive = false
+        topBarCardContentPin = nil
     }
 
-    /// Runs the POC move inside the keyboard's own animation so both travel as one.
-    func animateTopFocusPOCAlongsideKeyboard(duration: TimeInterval, curveRaw: UInt, keyboardVisible: Bool) {
-        if !keyboardVisible {
-            animateTopFocusPOCOffscreenDismiss(duration: duration, curveRaw: curveRaw)
-            return
-        }
-        guard topFocusPOCAwaitingKeyboard, let mode = topFocusPOCMode else { return }
-        topFocusPOCAwaitingKeyboard = false
-        topFocusPOCLogger.debug("[POC] alongside keyboard show mode=\(mode.rawValue, privacy: .public) dur=\(duration) curve=\(curveRaw)")
-        startTopFocusPOCProbe("keyboard show")
+    /// Runs the card's move inside the keyboard's own animation so both travel as one.
+    func animateTopBarCardAlongsideKeyboard(duration: TimeInterval, curveRaw: UInt, keyboardVisible: Bool) {
+        guard keyboardVisible, topBarCardAwaitingKeyboard, isTopBarCardAtKeyboard else { return }
+        topBarCardAwaitingKeyboard = false
         let options = UIView.AnimationOptions(rawValue: curveRaw << 16).union([.beginFromCurrentState, .allowUserInteraction])
         UIView.animate(withDuration: max(duration, 0.25), delay: 0, options: options) {
-            switch mode {
-            case .slide:
-                self.applyTopFocusPOCKeyboardLayout()
-                self.superview.layoutIfNeeded()
-            case .offscreen:
-                self.unifiedToggleInputContainer.transform = .identity
-                self.unifiedToggleInputContainer.alpha = 1
-                self.superview.layoutIfNeeded()
-            case .off:
-                break
-            }
+            self.applyTopBarCardKeyboardLayout()
+            self.superview.layoutIfNeeded()
         }
     }
 
     /// Mode switched to Duck.ai mid-session: the focused card travels from the top bar to the keyboard.
-    /// Both POCs move the one real card here; a crossfade between two copies reads as a doubled view.
-    func moveFocusedCardToKeyboardForTopFocusPOC(_ mode: TopOmnibarFocusPOC,
-                                                 applyCardPosition: @escaping () -> CGFloat,
-                                                 alongsideCardLayout: @escaping () -> Void) {
-        topFocusPOCLogger.debug("[POC] mode switch -> keyboard mode=\(mode.rawValue, privacy: .public)")
+    /// The one real card moves here; a crossfade between two copies reads as a doubled view.
+    func moveTopBarCardToKeyboard(applyCardPosition: @escaping () -> CGFloat,
+                                  alongsideCardLayout: @escaping () -> Void) {
         let startY = onScreenMinY(of: unifiedToggleInputContainer)
-        topFocusPOCMode = mode
-        topFocusPOCAwaitingKeyboard = false
-        pinContentTopForTopFocusPOC()
-        animateTopFocusPOCModeSwitch(fromCardY: startY,
-                                     positionLayout: { self.applyTopFocusPOCKeyboardLayout() },
-                                     resize: applyCardPosition,
-                                     alongsideCardLayout: alongsideCardLayout)
-        startTopFocusPOCProbe("mode switch -> keyboard")
+        isTopBarCardAtKeyboard = true
+        topBarCardAwaitingKeyboard = false
+        pinContentTopForTopBarCard()
+        animateTopBarCardModeSwitch(fromCardY: startY,
+                                    positionLayout: { self.applyTopBarCardKeyboardLayout() },
+                                    resize: applyCardPosition,
+                                    alongsideCardLayout: alongsideCardLayout)
     }
 
     /// Mode switched to Search mid-session: the focused card travels back to the top bar.
-    func moveFocusedCardToTopForTopFocusPOC(applyCardPosition: @escaping () -> CGFloat,
-                                            alongsideCardLayout: @escaping () -> Void) {
-        guard let mode = topFocusPOCMode else { return }
-        topFocusPOCLogger.debug("[POC] mode switch -> top mode=\(mode.rawValue, privacy: .public)")
+    func moveTopBarCardToTop(applyCardPosition: @escaping () -> CGFloat,
+                             alongsideCardLayout: @escaping () -> Void) {
+        guard isTopBarCardAtKeyboard else { return }
         let startY = onScreenMinY(of: unifiedToggleInputContainer)
-        discardTopFocusPOCSnapshots()
-        topFocusPOCMode = nil
-        topFocusPOCAwaitingKeyboard = false
-        animateTopFocusPOCModeSwitch(fromCardY: startY,
-                                     positionLayout: { self.restoreTopFocusPOCTopLayout() },
-                                     resize: applyCardPosition,
-                                     alongsideCardLayout: alongsideCardLayout)
-        startTopFocusPOCProbe("mode switch -> top")
+        isTopBarCardAtKeyboard = false
+        topBarCardAwaitingKeyboard = false
+        animateTopBarCardModeSwitch(fromCardY: startY,
+                                    positionLayout: { self.restoreTopBarCardTopLayout() },
+                                    resize: applyCardPosition,
+                                    alongsideCardLayout: alongsideCardLayout)
     }
-
-    var topFocusPOCProbeExtra: (() -> String)?
 
     /// Moves the card to its destination at once, then glides it there from where it was on screen while it resizes
     /// for the new mode. A transform is immune to the other layout passes a mode change triggers (keyboard resize).
     /// `alongsideCardLayout` runs once the card has its final layout, on the same glide.
-    private func animateTopFocusPOCModeSwitch(fromCardY startY: CGFloat,
-                                              positionLayout: () -> Void,
-                                              resize: @escaping () -> CGFloat,
-                                              alongsideCardLayout: @escaping () -> Void) {
+    private func animateTopBarCardModeSwitch(fromCardY startY: CGFloat,
+                                             positionLayout: () -> Void,
+                                             resize: @escaping () -> CGFloat,
+                                             alongsideCardLayout: @escaping () -> Void) {
         UIView.performWithoutAnimation {
             navigationBarContainer.layer.removeAllAnimations()
             navigationBarContainer.transform = .identity
@@ -828,191 +732,69 @@ class MainViewCoordinator {
             superview.layoutIfNeeded()
             navigationBarContainer.transform = CGAffineTransform(translationX: 0, y: startY - onScreenMinY(of: unifiedToggleInputContainer))
         }
-        let started = CACurrentMediaTime()
-        TopOmnibarFocusPOC.animateWithCardGlide {
+        Self.animateWithCardGlide {
             self.constraints.navigationBarContainerHeight.constant = resize()
-            topFocusPOCLogger.debug("[POC] timing resize=\(Int((CACurrentMediaTime() - started) * 1000))ms")
             self.superview.layoutIfNeeded()
             self.navigationBarContainer.transform = .identity
             alongsideCardLayout()
         }
-        topFocusPOCLogger.debug("[POC] timing modeSwitch=\(Int((CACurrentMediaTime() - started) * 1000))ms")
+    }
+
+    /// The card's glide between the top bar and the keyboard; its resize for the new mode runs on the same spring.
+    private static func animateWithCardGlide(_ animations: @escaping () -> Void) {
+        UIView.animate(withDuration: 0.45, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+                       options: [.allowUserInteraction, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions],
+                       animations: animations)
     }
 
     private func onScreenMinY(of view: UIView) -> CGFloat {
         view.convert(view.bounds, to: superview).minY
     }
 
-    private func beginTopFocusPOCOffscreenShow(snapshot: UIView, snapshotFrame: CGRect, travel: CGFloat) {
-        topFocusPOCBarSnapshot?.removeFromSuperview()
-        topFocusPOCBarSnapshot = snapshot
-        snapshot.frame = snapshotFrame
-        superview.addSubview(snapshot)
-        topFocusPOCLogger.debug("[POC] offscreen show begin barFrame=\(String(describing: snapshotFrame), privacy: .public)")
-        startTopFocusPOCProbe("offscreen show begin")
-        applyTopFocusPOCKeyboardLayout()
-        superview.layoutIfNeeded()
-        stageTopFocusPOCInputBelowScreen()
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseIn, .allowUserInteraction]) {
-            snapshot.transform = CGAffineTransform(translationX: 0, y: -travel)
-            snapshot.alpha = 0
-        }
-    }
-
-    /// Without an entry snapshot (mode switched mid-session) the live bar comes back down from the top itself.
-    private func slideTopFocusPOCBarInFromTop() {
-        navigationBarContainer.transform = CGAffineTransform(translationX: 0, y: -navigationBarContainer.frame.maxY)
-        navigationBarContainer.alpha = 0
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-            self.navigationBarContainer.transform = .identity
-            self.navigationBarContainer.alpha = 1
-        }
-    }
-
-    /// The NTP card returns to its page slot on its own, so the bar needs no reveal.
-    /// POC A on the NTP: the card returns to the page slot from the top layout, kept where it is on screen.
+    /// On the NTP the card returns to its page slot from the top layout, kept where it is on screen.
     /// The return travel assumes a top-pinned card; pinned to the keyboard, its shrink would cancel the travel.
-    func prepareTopFocusPOCSlideInlineDismiss() -> Bool {
-        guard topFocusPOCMode == .slide else { return false }
+    func prepareTopBarCardInlineDismiss() -> Bool {
+        guard isTopBarCardAtKeyboard else { return false }
         let onScreenY = onScreenMinY(of: unifiedToggleInputContainer)
         UIView.performWithoutAnimation {
             unifiedToggleInputContainer.transform = .identity
-            restoreTopFocusPOCTopLayout()
+            restoreTopBarCardTopLayout()
             superview.layoutIfNeeded()
             unifiedToggleInputContainer.transform = CGAffineTransform(translationX: 0, y: onScreenY - onScreenMinY(of: unifiedToggleInputContainer))
         }
         return true
     }
 
-    func discardTopFocusPOCBarSnapshotForInlineReturn() {
-        topFocusPOCCardReturnedInline = true
-        topFocusPOCBarSnapshot?.removeFromSuperview()
-        topFocusPOCBarSnapshot = nil
-    }
-
-    /// Bottom edge at the screen bottom = where the keyboard's top edge starts, so both travel the same distance.
-    func stageTopFocusPOCInputBelowScreen() {
-        guard topFocusPOCAwaitingKeyboard else { return }
-        unifiedToggleInputContainer.alpha = 0
-        unifiedToggleInputContainer.transform = .identity
-        let restingBottom = unifiedToggleInputContainer.convert(unifiedToggleInputContainer.bounds, to: superview).maxY
-        unifiedToggleInputContainer.transform = CGAffineTransform(translationX: 0, y: superview.bounds.height - restingBottom)
-        topFocusPOCLogger.debug("[POC] stage input below screen restingBottom=\(restingBottom)")
-    }
-
-    /// Swaps the live input for a snapshot so it can ride the keyboard down while the real
-    /// container collapses invisibly underneath.
-    func prepareTopFocusPOCOffscreenDismiss() {
-        guard topFocusPOCMode == .offscreen, topFocusPOCInputSnapshot == nil,
-              let snapshot = unifiedToggleInputContainer.snapshotView(afterScreenUpdates: false) else { return }
-        snapshot.frame = unifiedToggleInputContainer.convert(unifiedToggleInputContainer.bounds, to: superview)
-        superview.addSubview(snapshot)
-        topFocusPOCInputSnapshot = snapshot
-        unifiedToggleInputContainer.alpha = 0
-        topFocusPOCDismissFinished = false
-        if let bar = topFocusPOCBarSnapshot {
-            superview.bringSubviewToFront(bar)
+    private func animateTopBarCardDismissStep() {
+        guard isTopBarCardAtKeyboard else { return }
+        // On the NTP the card travels into the page slot from the keyboard layout, so the top layout comes back at the finish.
+        topBarCardTopLayoutDeferred = isInlineInputDismissInProgress
+        if !topBarCardTopLayoutDeferred {
+            restoreTopBarCardTopLayout()
         }
     }
 
-    private func animateTopFocusPOCOffscreenDismiss(duration: TimeInterval, curveRaw: UInt) {
-        guard let inputSnapshot = topFocusPOCInputSnapshot, !topFocusPOCRevealAnimating else { return }
-        unifiedToggleInputContainer.transform = .identity
-        topFocusPOCLogger.debug("[POC] offscreen dismiss dur=\(duration) curve=\(curveRaw)")
-        startTopFocusPOCProbe("dismiss")
-        topFocusPOCRevealAnimating = true
-        let barSnapshot = topFocusPOCBarSnapshot
-        let options = UIView.AnimationOptions(rawValue: curveRaw << 16).union([.beginFromCurrentState])
-        UIView.animate(withDuration: max(duration, 0.25), delay: 0, options: options) {
-            inputSnapshot.transform = CGAffineTransform(translationX: 0, y: self.superview.bounds.height - inputSnapshot.frame.minY)
-            inputSnapshot.alpha = 0
-            barSnapshot?.transform = .identity
-            barSnapshot?.alpha = 1
-        } completion: { _ in
-            inputSnapshot.removeFromSuperview()
-            self.topFocusPOCInputSnapshot = nil
-            self.topFocusPOCRevealAnimating = false
-            self.completeTopFocusPOCRevealIfReady()
-        }
-    }
-
-    /// The live bar takes over from its snapshot only once both the reveal and the dismiss are done.
-    private func completeTopFocusPOCRevealIfReady() {
-        guard topFocusPOCDismissFinished, !topFocusPOCRevealAnimating else { return }
-        topFocusPOCDismissFinished = false
-        topFocusPOCLogger.debug("[POC] swap snapshot->bar navPresentationY=\(self.navigationBarContainer.layer.presentation()?.frame.minY ?? -1) snapshotY=\(self.topFocusPOCBarSnapshot?.frame.minY ?? -1)")
-        if let barSnapshot = topFocusPOCBarSnapshot {
-            navigationBarContainer.layer.removeAllAnimations()
-            barSnapshot.removeFromSuperview()
-            topFocusPOCBarSnapshot = nil
-            navigationBarContainer.alpha = 1
-        }
-        unifiedToggleInputContainer.alpha = 1
-    }
-
-    private func animateTopFocusPOCDismissStep() {
-        switch topFocusPOCMode {
-        case .slide:
-            // On the NTP the card travels into the page slot from the keyboard layout, so the top layout comes back at the finish.
-            topFocusPOCTopLayoutDeferred = isInlineInputDismissInProgress
-            if !topFocusPOCTopLayoutDeferred {
-                restoreTopFocusPOCTopLayout()
-            }
-        default:
-            break
-        }
-    }
-
-    private func finishTopFocusPOC(revealingOmnibar: Bool) {
-        guard let mode = topFocusPOCMode else { return }
-        topFocusPOCMode = nil
-        topFocusPOCAwaitingKeyboard = false
-        let cardReturnedInline = topFocusPOCCardReturnedInline
-        topFocusPOCCardReturnedInline = false
-        let restoresTopLayout = mode == .offscreen || topFocusPOCTopLayoutDeferred
-        topFocusPOCTopLayoutDeferred = false
+    private func finishTopBarCardAtKeyboard() {
+        guard isTopBarCardAtKeyboard else { return }
+        isTopBarCardAtKeyboard = false
+        topBarCardAwaitingKeyboard = false
+        let restoresTopLayout = topBarCardTopLayoutDeferred
+        topBarCardTopLayoutDeferred = false
         guard restoresTopLayout else { return }
         UIView.performWithoutAnimation {
-            restoreTopFocusPOCTopLayout()
+            restoreTopBarCardTopLayout()
             superview.layoutIfNeeded()
         }
         navigationBarContainer.layer.removeAllAnimations()
-        guard mode == .offscreen else { return }
-        topFocusPOCLogger.debug("[POC] finish restored top navModelY=\(self.navigationBarContainer.frame.minY) presentationY=\(self.navigationBarContainer.layer.presentation()?.frame.minY ?? -1) barSnapshotY=\(self.topFocusPOCBarSnapshot?.layer.presentation()?.frame.minY ?? -1)")
-        guard revealingOmnibar else {
-            discardTopFocusPOCSnapshots()
-            return
-        }
-        if topFocusPOCBarSnapshot != nil {
-            navigationBarContainer.alpha = 0
-        } else if !cardReturnedInline {
-            slideTopFocusPOCBarInFromTop()
-        }
-        topFocusPOCDismissFinished = true
-        if topFocusPOCInputSnapshot != nil, !topFocusPOCRevealAnimating {
-            animateTopFocusPOCOffscreenDismiss(duration: 0.3, curveRaw: 0)
-        }
-        completeTopFocusPOCRevealIfReady()
     }
 
-    private func discardTopFocusPOCSnapshots() {
-        topFocusPOCBarSnapshot?.removeFromSuperview()
-        topFocusPOCBarSnapshot = nil
-        topFocusPOCInputSnapshot?.removeFromSuperview()
-        topFocusPOCInputSnapshot = nil
-        topFocusPOCRevealAnimating = false
-        topFocusPOCDismissFinished = false
-        navigationBarContainer.alpha = 1
-    }
-
-    private func resetTopFocusPOC() {
-        guard topFocusPOCMode != nil else { return }
-        topFocusPOCMode = nil
-        topFocusPOCAwaitingKeyboard = false
+    private func resetTopBarCardAtKeyboard() {
+        guard isTopBarCardAtKeyboard else { return }
+        isTopBarCardAtKeyboard = false
+        topBarCardAwaitingKeyboard = false
         unifiedToggleInputContainer.alpha = 1
         unifiedToggleInputContainer.transform = .identity
-        discardTopFocusPOCSnapshots()
-        restoreTopFocusPOCTopLayout()
+        restoreTopBarCardTopLayout()
     }
 
     func updateUnifiedToggleInputColors(inputView: UIView?) {
@@ -1035,7 +817,7 @@ class MainViewCoordinator {
 
     @MainActor
     func restoreNavBarToKeyboardForOmnibarActive() {
-        guard addressBarPosition.isBottom || topFocusPOCMode != nil else { return }
+        guard addressBarPosition.isBottom || isTopBarCardAtKeyboard else { return }
         if !constraints.navigationBarContainerBottom.isActive {
             constraints.navigationBarContainerBottom.isActive = true
         }
@@ -1066,7 +848,7 @@ class MainViewCoordinator {
     }
 
     func hideUnifiedToggleInput() {
-        resetTopFocusPOC()
+        resetTopBarCardAtKeyboard()
         unifiedToggleInputContainer.isHidden = true
         setAITabCollapsedTopSeparatorVisible(false)
         unifiedToggleInputContainer.backgroundColor = .clear
@@ -1151,7 +933,6 @@ class MainViewCoordinator {
         }
         omnibarDismissInterruptCleanup = interruptCleanup
         isInlineInputDismissInProgress = transition == .inlineInput
-        prepareTopFocusPOCOffscreenDismiss()
         if isFloatingUIEnabled, transition == .omnibar {
             hideFocusedStateBackground()
         }
@@ -1262,7 +1043,7 @@ class MainViewCoordinator {
 
     /// Call inside an animation context — alpha swap is deferred to completion to avoid a crossfade gap.
     func animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: Bool = true) {
-        animateTopFocusPOCDismissStep()
+        animateTopBarCardDismissStep()
         if addressBarPosition.isBottom {
             if isInMinimalChromeLayout {
                 applyMinimalChromeBottomLayout(pinnedToScreenBottom: true)
@@ -1326,7 +1107,7 @@ class MainViewCoordinator {
         }
         restoreContentContainerBottomAnchorAfterUnifiedToggleInput()
         bringFloatingNavigationBarToFrontIfNeeded()
-        finishTopFocusPOC(revealingOmnibar: reattachingOmnibar && !isNavigationChromeHidden)
+        finishTopBarCardAtKeyboard()
     }
 
     private var shouldHostOmnibarInFloatingToolbarAfterUTIExit: Bool {
@@ -1802,45 +1583,4 @@ extension MainViewCoordinator {
         logoText.tintColor = theme.ddgTextTintColor
     }
 
-}
-
-// MARK: - POC
-
-enum TopOmnibarFocusPOC: String, CaseIterable {
-    case slide, offscreen, off
-
-    private static let key = "poc.topOmnibarFocusMode"
-    static var isSessionActive = false
-
-    static var current: TopOmnibarFocusPOC {
-        get { UserDefaults.standard.string(forKey: key).flatMap(TopOmnibarFocusPOC.init(rawValue:)) ?? .slide }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
-    }
-
-    var title: String {
-        switch self {
-        case .slide: return "POC A: Slide to keyboard"
-        case .offscreen: return "POC B: Bar off top, input from bottom"
-        case .off: return "POC off (stock top behavior)"
-        }
-    }
-
-    /// The card's glide between the top bar and the keyboard; its resize for the new mode runs on the same spring.
-    static func animateWithCardGlide(_ animations: @escaping () -> Void) {
-        UIView.animate(withDuration: 0.45, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
-                       options: [.allowUserInteraction, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions],
-                       animations: animations)
-    }
-
-    static func menuSection() -> UIMenu {
-        UIMenu(title: "Top focus POC", options: .displayInline, children: allCases.map { mode in
-            UIAction(title: mode.title, state: mode == current ? .on : .off) { _ in current = mode }
-        })
-    }
-}
-
-private final class POCDisplayLinkTarget: NSObject {
-    private let tick: () -> Void
-    init(_ tick: @escaping () -> Void) { self.tick = tick }
-    @objc func fire() { tick() }
 }

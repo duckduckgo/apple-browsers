@@ -212,7 +212,6 @@ extension MainViewController {
 
     /// The single way a resting pick (tap, mode, attachment) starts a session.
     func scheduleRestingNewTabPageActivation(in pickedMode: TextEntryMode? = nil) {
-        topFocusPOCLogger.debug("[POC] timing restingPick t=\(CACurrentMediaTime(), privacy: .public)")
         // The resting card never edits in place: the session runs in the chrome. The text control must finish
         // refusing focus before the input is moved there, and a mode pick arrives inside the toggle's own
         // animation, where starting the travel would animate its starting pose too.
@@ -224,13 +223,10 @@ extension MainViewController {
     private func activateRestingNewTabPageInput(in pickedMode: TextEntryMode?) {
         guard let coordinator = unifiedToggleInputCoordinator, coordinator.isParkedOnNewTabPage,
               let page = newTabPageViewController else { return }
-        let start = CACurrentMediaTime()
-        topFocusPOCLogger.debug("[POC] timing restingActivate start t=\(start, privacy: .public)")
         if let pickedMode {
             recordRestingModePick(pickedMode)
         }
         newTabPageDidRequestSearch(page, textEntryMode: pickedMode ?? coordinator.inputMode)
-        topFocusPOCLogger.debug("[POC] timing restingActivate took=\(Int((CACurrentMediaTime() - start) * 1000), privacy: .public)ms")
     }
 
     private func recordRestingModePick(_ mode: TextEntryMode) {

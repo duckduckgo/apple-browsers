@@ -1812,10 +1812,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         requestOmnibarInputFocus(isRequestValid: isFocusRequestValid, completion: onFocus, allowsInactive: allowsInactiveFocus)
     }
 
-    /// POC: fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
+    /// Fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
     var onModeChangeStarted: ((TextEntryMode) -> Void)?
 
-    /// POC: moves a focused omnibar card between the top bar and the keyboard; returns its new editing height.
+    /// Moves a focused omnibar card between the top bar and the keyboard; returns its new editing height.
     /// `inputMode` is the mode the user just picked: it commits first, so nothing (toggle pill, toolbar,
     /// "Ask" label) re-applies the previous mode mid-glide.
     func moveOmnibarCard(to position: UnifiedToggleInputCardPosition, inputMode: TextEntryMode) -> CGFloat {
@@ -3149,7 +3149,6 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeMode mode: TextEntryMode) {
-        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "TopFocusPOC").debug("[POC] timing didChangeMode t=\(CACurrentMediaTime(), privacy: .public) parked=\(self.isParkedOnNewTabPage, privacy: .public)")
         if isParkedOnNewTabPage {
             // The session applies the picked mode once the card has left the page, so the page never resizes for it.
             onNewTabPageRestingModePicked?(mode)

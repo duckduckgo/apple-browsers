@@ -437,6 +437,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/0/0/1220262271015348/f
     case unifiedToggleInputSimplifiedPromptBox
 
+    /// With the address bar at the top, moves the focused input card above the keyboard in Duck.ai mode (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomForTopBar
+
     /// Controls the attachment privacy disclosure in Duck.ai on iPad.
     /// https://app.asana.com/1/137249556945/task/1218992416130371
     case aiChatAttachmentPrivacyIPad
@@ -845,6 +849,12 @@ extension FeatureFlag: FeatureFlagDescribing {
         case treatment
     }
 
+    /// Cohorts for the `unifiedToggleInputDuckAIAtBottomForTopBar` ABN test.
+    public enum UnifiedToggleInputDuckAIAtBottomForTopBarCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
     /// Cohorts for the `blankFrameOptimizations` ABN test.
     public enum BlankFrameOptimizationsCohort: String, FeatureFlagCohortDescribing {
         case control
@@ -1143,6 +1153,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.newChatHints))
         case .unifiedToggleInputSimplifiedPromptBox:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputSimplifiedPromptBox))
+        case .unifiedToggleInputDuckAIAtBottomForTopBar:
+            Config(defaultValue: .internalOnlyWithCohort(UnifiedToggleInputDuckAIAtBottomForTopBarCohort.treatment),
+                   source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputDuckAIAtBottomForTopBar),
+                   cohortType: UnifiedToggleInputDuckAIAtBottomForTopBarCohort.self)
         case .aiChatAttachmentPrivacyIPad:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.iPadAttachmentPrivacy))
         case .freeTrialConversionWideEvent:

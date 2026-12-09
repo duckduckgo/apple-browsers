@@ -65,6 +65,27 @@ final class DuckAISharedInputTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A loaded PDF stays readable after its share is removed", .timeLimit(.minutes(1)))
+    func loadedPDFOutlivesTheShare() throws {
+        let id = UUID()
+        let bytes = Data(("%PDF-1.4\n" + String(repeating: "x", count: 64 * 1024)).utf8)
+        let source = containerURL.appendingPathComponent("large.pdf")
+        try bytes.write(to: source)
+        let pdf = try store.importFile(at: source, typeIdentifier: "com.adobe.pdf", preferredName: "Large.pdf", contentID: id)
+        let content = DuckAISharedContent(id: id, createdAt: Date(), files: [pdf], text: nil)
+
+        let input = DuckAISharedInput.load(content, from: store)
+        store.remove(contentID: id)
+
+        guard case .data(let data) = input.files.first?.content else {
+            Issue.record("A PDF loads as data")
+            return
+        }
+        #expect(data.count == bytes.count)
+        #expect(data == bytes)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A file listed with the abstract image type loads as its own format", .timeLimit(.minutes(1)))
     func loadsAbstractImageType() throws {
         let id = UUID()

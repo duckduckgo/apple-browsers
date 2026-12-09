@@ -118,7 +118,7 @@ private final class SharedContentCollector {
                 group.enter()
                 provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [self] url, error in
                     guard let url else {
-                        Logger.lifecycle.error("Ask Duck.ai: file unavailable: \(error?.localizedDescription ?? "", privacy: .public)")
+                        Logger.lifecycle.error("Ask Duck.ai: file unavailable: \(error?.localizedDescription ?? "", privacy: .private)")
                         guard provider.canLoadObject(ofClass: UIImage.self) else {
                             markUnsupported()
                             group.leave()
@@ -184,7 +184,7 @@ private final class SharedContentCollector {
         do {
             files[index] = try store.importFile(at: url, typeIdentifier: typeIdentifier, preferredName: preferredName, contentID: contentID)
         } catch {
-            Logger.lifecycle.error("Ask Duck.ai: file copy failed: \(error.localizedDescription, privacy: .public)")
+            Logger.lifecycle.error("Ask Duck.ai: file copy failed: \(error.localizedDescription, privacy: .private)")
             unsupportedItemCount += 1
         }
     }
@@ -199,7 +199,7 @@ private final class SharedContentCollector {
         provider.loadObject(ofClass: UIImage.self) { [self] object, error in
             defer { completion() }
             guard let data = (object as? UIImage)?.pngData() else {
-                Logger.lifecycle.error("Ask Duck.ai: image unavailable: \(error?.localizedDescription ?? "", privacy: .public)")
+                Logger.lifecycle.error("Ask Duck.ai: image unavailable: \(error?.localizedDescription ?? "", privacy: .private)")
                 markUnsupported()
                 return
             }
@@ -209,7 +209,7 @@ private final class SharedContentCollector {
                 files[index] = try store.importData(data, typeIdentifier: UTType.png.identifier,
                                                     preferredName: provider.suggestedName, contentID: contentID)
             } catch {
-                Logger.lifecycle.error("Ask Duck.ai: image write failed: \(error.localizedDescription, privacy: .public)")
+                Logger.lifecycle.error("Ask Duck.ai: image write failed: \(error.localizedDescription, privacy: .private)")
                 unsupportedItemCount += 1
             }
         }
@@ -245,7 +245,7 @@ private final class SharedContentCollector {
                                                 omittedFileCount: omittedFileCount, unsupportedItemCount: unsupportedItemCount))
             return contentID
         } catch {
-            Logger.lifecycle.error("Ask Duck.ai: manifest write failed: \(error.localizedDescription, privacy: .public)")
+            Logger.lifecycle.error("Ask Duck.ai: manifest write failed: \(error.localizedDescription, privacy: .private)")
             store.remove(contentID: contentID)
             return nil
         }

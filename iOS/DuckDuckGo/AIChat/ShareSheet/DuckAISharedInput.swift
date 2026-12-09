@@ -88,7 +88,10 @@ struct DuckAISharedInput: Sendable {
             guard let image = downsampledImage(at: url) else { return nil }
             content = .image(image)
         case .pdf:
-            guard let data = try? Data(contentsOf: url) else { return nil }
+            // Mapped, not read: a PDF over the size limit is rejected from its byte count without its pages ever
+            // entering memory, and one under it is read only as it's used. The store unlinks the copy but never
+            // rewrites it, so the mapping stays valid.
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
             content = .data(data)
         }
         return File(kind: kind, fileName: listed.fileName, mimeType: mimeType, content: content)

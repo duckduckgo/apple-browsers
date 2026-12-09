@@ -120,12 +120,22 @@ extension MainViewController {
         }
     }
 
+    /// Opens a chat from outside the app, such as the Recent Chats widget: its tab if one shows it, otherwise where chat history opens chats.
+    func openAIChatFromDeepLink(chatID: String, source: AIChatEntryPointSource) {
+        let url = aiChatSettings.aiChatURL.withChatID(chatID)
+        guard !selectOpenChatTab(for: url, source: source) else { return }
+        postIdleSessionInstrumentation.sessionEnded(reason: .chatSelected)
+        newTabPageSessionInstrumentation.visitEnded(terminalAction: .loadPreviousChat)
+        let reportedSource = fireAIChatEntryPointPixel(source: source, opensNewTab: aiBoundaryDecision(for: url) == .openInNewTab, hasPrompt: false)
+        loadUrlRespectingAIBoundary(url) { $0.duckAIEntrySource = reportedSource }
+    }
+
     /// Selects the tab already showing the chat, as a Duck.ai tab or in its sidebar, if there is one.
-    private func selectOpenChatTab(for url: URL) -> Bool {
+    private func selectOpenChatTab(for url: URL, source: AIChatEntryPointSource = .chatHistoryOpenChat) -> Bool {
         guard let chatID = url.duckAIChatID else { return false }
         let tabs = tabManager.currentTabsModel.tabs
         if let chatTab = tabs.first(where: { $0.isAITab && $0.link?.url.duckAIChatID == chatID }) {
-            selectChatTab(chatTab, source: .chatHistoryOpenChat)
+            selectChatTab(chatTab, source: source)
             return true
         }
         guard let sidebarTab = tabs.first(where: { $0.contextualChatURL.flatMap(URL.init(string:))?.duckAIChatID == chatID })

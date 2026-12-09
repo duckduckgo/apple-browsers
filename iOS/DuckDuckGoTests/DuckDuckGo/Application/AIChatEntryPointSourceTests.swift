@@ -40,7 +40,8 @@ struct AIChatEntryPointSourceTests {
             .quickActionsMedium: .widgetQuickActionsMedium,
             .favorite: .widgetFavorite,
             .lockscreenComplication: .widgetLockScreen,
-            .controlCenter: .widgetControlCenter
+            .controlCenter: .widgetControlCenter,
+            .recentChats: .widgetRecentChats
         ]
 
         for (widgetSource, entryPoint) in expected {

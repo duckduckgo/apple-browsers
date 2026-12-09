@@ -25,7 +25,7 @@ final class MockOverlayWindowManager: OverlayWindowManaging {
     var removeBlankSnapshotWindowCalled = false
     var removeAuthenticationCoverCalled = false
     var authenticationCover: AuthenticationViewController?
-    var isAuthenticationCoverInteractive = false
+    var authenticationCoverMode: AuthenticationCoverMode?
 
     func displayBlankSnapshotWindow() {
         displayBlankSnapshotWindowCalled = true
@@ -35,15 +35,15 @@ final class MockOverlayWindowManager: OverlayWindowManaging {
         removeBlankSnapshotWindowCalled = true
     }
 
-    func showAuthenticationCover(_ cover: AuthenticationViewController, isInteractive: Bool) {
+    func showAuthenticationCover(_ cover: AuthenticationViewController, mode: AuthenticationCoverMode) {
         authenticationCover = cover
-        isAuthenticationCoverInteractive = isInteractive
+        authenticationCoverMode = mode
     }
 
     func removeAuthenticationCover() {
         removeAuthenticationCoverCalled = true
         authenticationCover = nil
-        isAuthenticationCoverInteractive = false
+        authenticationCoverMode = nil
     }
 
 }

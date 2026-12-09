@@ -27,14 +27,21 @@ protocol OverlayWindowManaging {
     func displayBlankSnapshotWindow()
     func removeBlankSnapshotWindow()
 
-    func showAuthenticationCover(_ cover: AuthenticationViewController, isInteractive: Bool)
+    func showAuthenticationCover(_ cover: AuthenticationViewController, mode: AuthenticationCoverMode)
     func removeAuthenticationCover()
 
+}
+
+enum AuthenticationCoverMode: Equatable {
+    case interruption
+    case locked
+    case interactive
 }
 
 final class OverlayWindowPresenter {
 
     private let mainWindow: UIWindow
+    private var didChangeKeyWindow = false
     private var didHideMainWindow = false
     private let afterNextFrames: (@escaping () -> Void) -> Void
     /// A removed overlay kept on screen until the main window has drawn under it.
@@ -51,23 +58,30 @@ final class OverlayWindowPresenter {
         overlayWindow.isHidden = false
     }
 
-    func revealInteractiveWindow(_ overlayWindow: UIWindow) {
+    func revealAuthenticationWindow(_ overlayWindow: UIWindow, hideMainWindow: Bool) {
         finishPendingHide()
         overlayWindow.makeKeyAndVisible()
-        mainWindow.isHidden = true
-        didHideMainWindow = true
+        didChangeKeyWindow = true
+        if hideMainWindow {
+            mainWindow.isHidden = true
+            didHideMainWindow = true
+        }
     }
 
     func removeWindow(_ overlayWindow: UIWindow) {
         finishPendingHide()
-        guard didHideMainWindow else {
+        let needsRedraw = didHideMainWindow
+        didHideMainWindow = false
+        if didChangeKeyWindow {
+            didChangeKeyWindow = false
+            mainWindow.makeKeyAndVisible()
+        }
+        guard needsRedraw else {
             overlayWindow.isHidden = true
             return
         }
-        didHideMainWindow = false
         // A hidden window takes a frame or more to draw again. Show it under the overlay first,
         // so hiding the overlay doesn't reveal a black screen.
-        mainWindow.makeKeyAndVisible()
         windowAwaitingHide = overlayWindow
         afterNextFrames { [weak self] in
             guard self?.windowAwaitingHide === overlayWindow else { return }
@@ -161,8 +175,10 @@ final class OverlayWindowManager: OverlayWindowManaging {
         windowPresenter.revealPassiveWindow(snapshotWindow)
     }
 
-    func showAuthenticationCover(_ cover: AuthenticationViewController, isInteractive: Bool) {
-        UIView.performWithoutAnimation { _ = window.endEditing(true) }
+    func showAuthenticationCover(_ cover: AuthenticationViewController, mode: AuthenticationCoverMode) {
+        if mode != .interruption {
+            UIView.performWithoutAnimation { _ = window.endEditing(true) }
+        }
         activeReasons.insert(.authentication)
         let coverWindow = overlayWindow ?? obtainBlankSnapshotWindow() ?? makeOverlayWindow(with: cover)
         overlayWindow = coverWindow
@@ -171,10 +187,14 @@ final class OverlayWindowManager: OverlayWindowManaging {
             coverWindow.rootViewController = cover
         }
 
-        if isInteractive {
-            windowPresenter.revealInteractiveWindow(coverWindow)
-        } else {
+        switch mode {
+        case .interruption:
+            // Hide the keyboard without ending the browser's editing session.
+            windowPresenter.revealAuthenticationWindow(coverWindow, hideMainWindow: false)
+        case .locked:
             windowPresenter.revealPassiveWindow(coverWindow)
+        case .interactive:
+            windowPresenter.revealAuthenticationWindow(coverWindow, hideMainWindow: true)
         }
     }
 

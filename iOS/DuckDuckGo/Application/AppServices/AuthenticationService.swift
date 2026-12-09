@@ -48,9 +48,9 @@ final class AuthenticationService {
     // MARK: - Suspend
 
     @MainActor
-    func showCoverBeforeBackgrounding(isInAppAuthenticationInProgress: Bool) {
-        guard isUnlocked, privacyStore.authenticationEnabled, !isInAppAuthenticationInProgress else { return }
-        showPassiveCover()
+    func showCoverBeforeBackgrounding(isSystemPromptInProgress: Bool) {
+        guard isUnlocked, privacyStore.authenticationEnabled, !isSystemPromptInProgress else { return }
+        showPassiveCover(mode: .interruption)
     }
 
     @MainActor
@@ -65,14 +65,14 @@ final class AuthenticationService {
         authenticationAttempt = nil
         guard privacyStore.authenticationEnabled else { return }
         isUnlocked = false
-        showPassiveCover()
+        showPassiveCover(mode: .locked)
     }
 
     @MainActor
-    private func showPassiveCover() {
+    private func showPassiveCover(mode: AuthenticationCoverMode) {
         let cover = authenticationCover()
         cover.hideUnlockInstructions()
-        overlayWindowManager.showAuthenticationCover(cover, isInteractive: false)
+        overlayWindowManager.showAuthenticationCover(cover, mode: mode)
     }
 
 }
@@ -86,7 +86,7 @@ extension AuthenticationService: AuthenticationServiceProtocol {
             return
         }
         let cover = authenticationCover()
-        overlayWindowManager.showAuthenticationCover(cover, isInteractive: true)
+        overlayWindowManager.showAuthenticationCover(cover, mode: .interactive)
         await authenticate(with: cover)
     }
 

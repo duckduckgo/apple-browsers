@@ -211,6 +211,11 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     )
 
     @MainActor
+    var isSitePermissionAuthorizationInProgress: Bool {
+        isSitePermissionsEnabled && sitePermissionsDependencies.systemPermissionClient.isAuthorizationRequestInProgress
+    }
+
+    @MainActor
     private lazy var sitePermissionsDependencies = SitePermissionsDependencies(
         store: sitePermissionsStore,
         systemPermissionClient: SystemPermissionClient(),

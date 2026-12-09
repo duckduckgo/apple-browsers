@@ -69,7 +69,7 @@ final class AuthenticationServiceTests {
     func retainsCoverUntilUnlock() async throws {
         authenticationService.suspend()
         let cover = try #require(mockOverlayWindowManager.authenticationCover)
-        #expect(!mockOverlayWindowManager.isAuthenticationCoverInteractive)
+        #expect(mockOverlayWindowManager.authenticationCoverMode == .locked)
         #expect(!cover.isShowingUnlockInstructions)
 
         mockAuthenticator.authenticationSucceeds = false
@@ -77,7 +77,7 @@ final class AuthenticationServiceTests {
 
         #expect(mockAuthenticator.authenticateCalled)
         #expect(mockOverlayWindowManager.authenticationCover === cover)
-        #expect(mockOverlayWindowManager.isAuthenticationCoverInteractive)
+        #expect(mockOverlayWindowManager.authenticationCoverMode == .interactive)
         #expect(cover.isShowingUnlockInstructions)
 
         authenticationService.suspend()
@@ -188,10 +188,10 @@ final class AuthenticationServiceTests {
         await authenticationService.authenticate()
         mockAuthenticator.authenticateCalled = false
 
-        authenticationService.showCoverBeforeBackgrounding(isInAppAuthenticationInProgress: false)
+        authenticationService.showCoverBeforeBackgrounding(isSystemPromptInProgress: false)
         let cover = try #require(mockOverlayWindowManager.authenticationCover)
         #expect(authenticationService.isUnlocked)
-        #expect(!mockOverlayWindowManager.isAuthenticationCoverInteractive)
+        #expect(mockOverlayWindowManager.authenticationCoverMode == .interruption)
 
         if didEnterBackground {
             authenticationService.suspend()
@@ -202,17 +202,18 @@ final class AuthenticationServiceTests {
         #expect(!mockAuthenticator.authenticateCalled)
         if didEnterBackground {
             #expect(mockOverlayWindowManager.authenticationCover === cover)
+            #expect(mockOverlayWindowManager.authenticationCoverMode == .locked)
         } else {
             #expect(mockOverlayWindowManager.authenticationCover == nil)
         }
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("In-app authentication skips the early cover and still locks on backgrounding", .timeLimit(.minutes(1)))
-    func inAppAuthenticationDoesNotShowCoverUntilBackgrounding() async {
+    @Test("An in-app system prompt skips the early cover and still locks on backgrounding", .timeLimit(.minutes(1)))
+    func systemPromptDoesNotShowCoverUntilBackgrounding() async {
         await authenticationService.authenticate()
 
-        authenticationService.showCoverBeforeBackgrounding(isInAppAuthenticationInProgress: true)
+        authenticationService.showCoverBeforeBackgrounding(isSystemPromptInProgress: true)
 
         #expect(authenticationService.isUnlocked)
         #expect(mockOverlayWindowManager.authenticationCover == nil)

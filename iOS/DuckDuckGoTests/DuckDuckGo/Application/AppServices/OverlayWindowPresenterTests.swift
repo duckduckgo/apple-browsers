@@ -41,6 +41,23 @@ final class OverlayWindowPresenterTests {
     }
 
     @available(iOS 16.0, *)
+    @Test("The interruption cover returns the key window without hiding the browser", .timeLimit(.minutes(1)))
+    func interruptionCoverPreservesMainWindow() {
+        let mainWindow = WindowSpy()
+        mainWindow.isHidden = false
+        let coverWindow = WindowSpy()
+        let presenter = OverlayWindowPresenter(mainWindow: mainWindow)
+
+        presenter.revealAuthenticationWindow(coverWindow, hideMainWindow: false)
+        #expect(coverWindow.makeKeyAndVisibleCallCount == 1)
+        #expect(!mainWindow.isHidden)
+
+        presenter.removeWindow(coverWindow)
+        #expect(mainWindow.makeKeyAndVisibleCallCount == 1)
+        #expect(coverWindow.isHidden)
+    }
+
+    @available(iOS 16.0, *)
     @Test("Revealing an interactive overlay makes it key and hides the main window", .timeLimit(.minutes(1)))
     func revealInteractiveWindow() {
         let mainWindow = WindowSpy()
@@ -48,7 +65,7 @@ final class OverlayWindowPresenterTests {
         let overlayWindow = WindowSpy()
         let presenter = OverlayWindowPresenter(mainWindow: mainWindow)
 
-        presenter.revealInteractiveWindow(overlayWindow)
+        presenter.revealAuthenticationWindow(overlayWindow, hideMainWindow: true)
 
         #expect(overlayWindow.makeKeyAndVisibleCallCount == 1)
         #expect(mainWindow.isHidden)
@@ -76,7 +93,7 @@ final class OverlayWindowPresenterTests {
         mainWindow.isHidden = false
         let overlayWindow = WindowSpy()
         let presenter = OverlayWindowPresenter(mainWindow: mainWindow, afterNextFrames: { $0() })
-        presenter.revealInteractiveWindow(overlayWindow)
+        presenter.revealAuthenticationWindow(overlayWindow, hideMainWindow: true)
         mainWindow.isHidden = false
 
         presenter.removeWindow(overlayWindow)
@@ -92,7 +109,7 @@ final class OverlayWindowPresenterTests {
         let overlayWindow = WindowSpy()
         var pendingHide: (() -> Void)?
         let presenter = OverlayWindowPresenter(mainWindow: mainWindow, afterNextFrames: { pendingHide = $0 })
-        presenter.revealInteractiveWindow(overlayWindow)
+        presenter.revealAuthenticationWindow(overlayWindow, hideMainWindow: true)
 
         presenter.removeWindow(overlayWindow)
 
@@ -112,7 +129,7 @@ final class OverlayWindowPresenterTests {
         let snapshotWindow = WindowSpy()
         var pendingHide: (() -> Void)?
         let presenter = OverlayWindowPresenter(mainWindow: mainWindow, afterNextFrames: { pendingHide = $0 })
-        presenter.revealInteractiveWindow(lockWindow)
+        presenter.revealAuthenticationWindow(lockWindow, hideMainWindow: true)
         presenter.removeWindow(lockWindow)
 
         presenter.revealPassiveWindow(snapshotWindow)

@@ -49,6 +49,8 @@ final class TabSidebarListViewController: NSViewController {
     var contextMenu: (TabIdentifier) -> NSMenu? = { _ in nil }
     /// Menu for the sidebar's empty space.
     var sidebarMenu: () -> NSMenu? = { nil }
+    /// The hovered tab and its row's frame in the window, for the tab preview; nil once no row is hovered, or on scroll or drag.
+    var onHoverChange: ((id: TabIdentifier, frameInWindow: NSRect)?) -> Void = { _ in }
 
     private(set) var content = TabSidebarContent()
     private(set) var configuration: Configuration
@@ -177,6 +179,7 @@ final class TabSidebarListViewController: NSViewController {
     }
 
     @objc private func listDidScroll(_ notification: Notification) {
+        onHoverChange(nil)
         rowsDidMove()
     }
 
@@ -489,7 +492,16 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
         content.moveAction(id, by: offset)
     }
 
+    func rowHoverDidChange(_ row: TabSidebarRowView) {
+        if row.isHovered, draggingID == nil {
+            onHoverChange((row.item.id, row.convert(row.bounds, to: nil)))
+        } else if !collectionView.visibleItems().contains(where: { ($0 as? TabSidebarItemView)?.rowView.isHovered == true }) {
+            onHoverChange(nil)
+        }
+    }
+
     func rowDidBeginDrag(_ row: TabSidebarRowView, event: NSEvent) {
+        onHoverChange(nil)
         draggingID = row.item.id
         onAction(.beginDrag(row.item.id))
         let item = NSDraggingItem(pasteboardWriter: TabBarViewItemPasteboardWriter())

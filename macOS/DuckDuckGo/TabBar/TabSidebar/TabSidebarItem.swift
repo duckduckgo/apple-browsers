@@ -170,17 +170,9 @@ enum TabSidebarMetrics {
     static let railBadgeGlyphSize: CGFloat = 10
     static let accessorySpacing: CGFloat = 4
     static let insertionIndicatorHeight: CGFloat = 2
-
-    /// Loading: the favicon shrinks into a circle and a ring spins around it.
-    static let loadingFaviconScale: CGFloat = 12 / 16
-    static let loadingRingSize: CGFloat = 20
-    static let loadingRingWidth: CGFloat = 1.5
-    /// Fraction of the circle the arc covers, fading in from its tail.
-    static let loadingRingArc: CGFloat = 0.6
-    static let loadingRevolution: TimeInterval = 0.5
-    static let loadingPulse: TimeInterval = 1.2
-    static let loadingFadeDuration: TimeInterval = 0.2
-    static let loadingFadeTiming = CAMediaTimingFunction(controlPoints: 0.25, 0.1, 0.25, 1)
+    /// The tab bar's favicon view: the favicon with room for its spinner.
+    static let faviconViewSize: CGFloat = 20
+    static let titleHeight: CGFloat = 18
     static let fillFadeDuration: TimeInterval = 0.083
     static let rowMoveDuration: TimeInterval = 0.3
 

@@ -38,15 +38,17 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    path reached, such as views, view model properties, `UserText` strings and assets. Remove a
    `FeatureFlagger` parameter or property only when this flag was its last use.
    **Strings:** for every localized key you delete from code, find where it is stored and remove it
-   there once nothing in that target or package still uses it. Search the same tree the string
-   lived in (e.g. `git grep -F '"<key>"' -- macOS/DuckDuckGo`), since the other platform keeps its
-   own copy. A key that is the English text itself can also be reached through interpolation
+   there once nothing still uses it. Search the whole platform tree, not just the target (e.g.
+   `git grep -F '"<key>"' -- macOS`), because local packages can read the app's table through
+   `Bundle.main`; add `SharedPackages` when the string lives there. The other platform keeps its
+   own copy, so its uses don't count. A key that is the English text itself can also be reached through interpolation
    (`"Select \(name) Folder…"` resolves `Select %@ Folder…`), so search for its fixed parts too.
    - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`, a package's
      `Resources/` or a `SharedPackages` package): delete the key's entry, translations included.
      Builds never remove catalog entries and CI doesn't flag the leftovers.
-   - **Legacy `.strings`/`.stringsdict`** (most of iOS): run `iOS/scripts/loc_update.sh` to drop the
-     English entry. Leave the other `<lang>.lproj` files alone: a Smartling translation job removes
+   - **Legacy `.strings`/`.stringsdict`** (most of iOS): `iOS/scripts/loc_update.sh` regenerates
+     only the English `Localizable.strings` of the trees it lists, so run it for those and delete
+     the English entry by hand everywhere else, including every `.stringsdict`. Leave the other `<lang>.lproj` files alone: a Smartling translation job removes
      them, so CI's non-blocking "Orphaned Translations" warning on the PR is expected.
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both
@@ -65,5 +67,5 @@ in one line: the flag was approved (or rejected) and its conditional code is rem
 
 Done when the flag no longer appears in the target platform's code and tests (the embedded
 configuration JSON and the other platform's own flags don't count), no string catalog or English
-`.strings` file keeps a key that nothing in its target uses any more, every touched platform builds, and
+`.strings`/`.stringsdict` file keeps a key that nothing in its target uses any more, every touched platform builds, and
 the tests cover only the kept behaviour.

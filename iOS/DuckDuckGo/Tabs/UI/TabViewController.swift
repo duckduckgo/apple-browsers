@@ -146,7 +146,7 @@ class TabViewController: UIViewController {
         enum ErrorPage {
             static let tabTerminationImageSize = CGSize(width: 128, height: 96)
 
-            /// Every error page except the one that offers the reload without protections.
+            /// Every error page except the one that offers the Try Reloading Page reload.
             enum Standard {
                 static let headerFont = UIFont.systemFont(ofSize: 20, weight: .semibold)
                 static let spacingAfterHeader: CGFloat = 11
@@ -156,7 +156,7 @@ class TabViewController: UIViewController {
                 static let spacingAfterLabels: CGFloat = 8
             }
 
-            /// "This page keeps crashing.", which offers the reload without protections. Fonts follow Dynamic Type, and
+            /// "This page keeps crashing.", which offers the Try Reloading Page reload. Fonts follow Dynamic Type, and
             /// `errorPageText` scales the line heights with them.
             enum KeepsCrashing {
                 static var headerFont: UIFont { .daxTitle2() }
@@ -267,7 +267,7 @@ class TabViewController: UIViewController {
     private var shouldUseSafariOnlyUserAgentForNextMainFrameNavigation = false
     private enum ActionableErrorPage {
         case safariRedirectLoop(URL)
-        /// Kill that showed error page, sent with result pixel of reload without protections.
+        /// Kill that showed error page, sent with result pixel of the Try Reloading Page reload.
         /// `recovery`: `immediate`(foreground)/`deferred`(background). `termination`: `1`/`2`/`3-plus` kills in time window.
         case tabTermination(recovery: TerminationReloadMonitor.Recovery, termination: TerminationReloadMonitor.Termination)
     }
@@ -298,7 +298,7 @@ class TabViewController: UIViewController {
         button.addTarget(self, action: #selector(onReloadWithoutProtectionsFromErrorPage), for: .touchUpInside)
         return button
     }()
-    /// Set by the reload without protections; its load shows a toast that links to the Privacy Dashboard.
+    /// Set by the Try Reloading Page reload; its load shows a toast that links to the Privacy Dashboard.
     private var showsReducedProtectionsToastOnLoad = false
     var jsAlertContainerView: UIView!
 
@@ -2638,7 +2638,7 @@ class TabViewController: UIViewController {
                                         .underlineStyle: NSUnderlineStyle.single.rawValue])
     }
 
-    /// Users with the reduced reload get the reload without protections on sites where our protections are on.
+    /// Users with the reduced reload get the Try Reloading Page reload on sites where our protections are on.
     /// Not offered again for a page that already crashed with user scripts in the main frame only.
     private var shouldOfferReloadWithoutProtections: Bool {
         featureFlagger.isFeatureOn(.tabTerminationReducedReload)

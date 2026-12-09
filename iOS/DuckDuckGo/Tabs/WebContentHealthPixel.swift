@@ -128,7 +128,7 @@ enum WebContentHealthPixel: PixelKit.Event {
 }
 
 /// Reports how the reload after a web content process termination ended: the first navigation that finishes or
-/// fails after `begin`, or another termination before either. The reload without protections from the tab termination
+/// fails after `begin`, or another termination before either. The Try Reloading Page reload from the tab termination
 /// error page is reported the same way.
 struct TerminationReloadMonitor {
 
@@ -150,7 +150,7 @@ struct TerminationReloadMonitor {
         case normal
         /// Reloaded with only essential user scripts in subframes.
         case reduced
-        /// Reloaded with user scripts in the main frame only: the reload without protections from the error page, and
+        /// Reloaded with user scripts in the main frame only: the Try Reloading Page reload from the error page, and
         /// termination reloads of the page after it.
         case mainFrameOnly = "main_frame_only"
     }

@@ -50,7 +50,7 @@ extension TabViewController {
         }
     }
 
-    /// The error page that offers the reload without protections follows its own design; other error pages keep theirs.
+    /// The error page that offers the Try Reloading Page reload follows its own design; other error pages keep theirs.
     func applyErrorPageStyle(offersReloadWithoutProtections: Bool) {
         typealias Standard = Constants.ErrorPage.Standard
         typealias KeepsCrashing = Constants.ErrorPage.KeepsCrashing

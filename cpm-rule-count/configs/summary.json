@@ -204,6 +204,64 @@
       "compactBytes": 1450969,
       "configBytes": 1884530,
       "sha256": "c106c2a9953c4321"
+    },
+    {
+      "set": "triple-real",
+      "version": 1796750214415,
+      "state": "enabled",
+      "generic": 2733,
+      "siteSpecific": 2934,
+      "frame": 48,
+      "frameSiteSpecific": 48,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          2733
+        ],
+        "frameRuleRange": [
+          2733,
+          2781
+        ],
+        "specificRuleRange": [
+          2733,
+          5667
+        ],
+        "genericStringEnd": 12518,
+        "frameStringEnd": 12667
+      },
+      "compactBytes": 2165836,
+      "configBytes": 2599397,
+      "sha256": "c91ef9ff8cf76265"
+    },
+    {
+      "set": "quad-real",
+      "version": 1796750214416,
+      "state": "enabled",
+      "generic": 3644,
+      "siteSpecific": 3912,
+      "frame": 64,
+      "frameSiteSpecific": 64,
+      "uniqueNames": true,
+      "index": {
+        "genericRuleRange": [
+          0,
+          3644
+        ],
+        "frameRuleRange": [
+          3644,
+          3708
+        ],
+        "specificRuleRange": [
+          3644,
+          7556
+        ],
+        "genericStringEnd": 16703,
+        "frameStringEnd": 16905
+      },
+      "compactBytes": 2880027,
+      "configBytes": 3313588,
+      "sha256": "c394bf36b34638b5"
     }
   ]
 }

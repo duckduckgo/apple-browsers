@@ -1093,7 +1093,10 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         guard url.host == "checkout.stripe.com", planChangeWideEventData == nil else { return }
         if case .opened = stripeCheckout { return }
 
-        subscriptionRestoreEmailAddressWideEventData = nil
+        if let restoreData = subscriptionRestoreEmailAddressWideEventData {
+            wideEvent.discardFlow(restoreData)
+            subscriptionRestoreEmailAddressWideEventData = nil
+        }
         let data = SubscriptionPurchaseWideEventData(purchasePlatform: .stripe,
                                                      subscriptionIdentifier: nil,
                                                      freeTrialEligible: true,

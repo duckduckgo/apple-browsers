@@ -1340,7 +1340,7 @@
     },
     // Stripe
     "subscription_stripe-purchase_success": {
-        "description": "Fired once per completed Stripe checkout for a new purchase, including purchases through the win-back offer. The subscription page reports completion either by handing the app the new account's tokens after an in-app Stripe Checkout, or by confirming the payment directly; a checkout that does both fires once. Plan changes fire subscription_stripe-plan-change_success instead.",
+        "description": "Fired once per completed Stripe checkout for a new purchase, including purchases through the win-back offer. The subscription page reports completion either by handing the app the new account's tokens after an in-app Stripe Checkout, or by confirming the payment directly; a checkout that does both fires once. Not fired when the tokens arrive before the subscription is active and the page never confirms the payment; the subscription-purchase wide event records those as delayed activation. Plan changes fire subscription_stripe-plan-change_success instead.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],

@@ -291,6 +291,19 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertFalse(mockWideEvent.completions.contains { $0.0 is SubscriptionRestoreWideEventData })
     }
 
+    func testWebViewDidNavigate_ToStripeCheckout_DiscardsEmailRestoreInFlight() async {
+        let restoreData = SubscriptionRestoreWideEventData(restorePlatform: .emailAddress)
+        mockWideEvent.startFlow(restoreData)
+        sut.subscriptionRestoreEmailAddressWideEventData = restoreData
+
+        await sut.webViewDidNavigate(to: stripeCheckoutURL)
+
+        XCTAssertNil(sut.subscriptionRestoreEmailAddressWideEventData)
+        XCTAssertTrue(mockWideEvent.discarded.contains { $0.globalData.id == restoreData.globalData.id })
+        XCTAssertTrue(mockWideEvent.getAllFlowData(SubscriptionRestoreWideEventData.self).isEmpty)
+        XCTAssertFalse(mockWideEvent.completions.contains { $0.0 is SubscriptionRestoreWideEventData })
+    }
+
     func testSetAuthTokens_AfterCheckoutOpened_WhenNoSubscriptionYet_LeavesPurchasePendingActivation() async throws {
         mockSubscriptionManager.adoptResult = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
         mockSubscriptionManager.resultSubscription = nil

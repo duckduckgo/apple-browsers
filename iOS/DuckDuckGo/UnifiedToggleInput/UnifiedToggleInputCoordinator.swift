@@ -3975,24 +3975,22 @@ extension UnifiedToggleInputCoordinator {
             expandIfOnExpandedInputHost()
         }
         if hasFiles || input.unusableItemCount > 0 {
-            DispatchQueue.main.async { [weak self] in
-                self?.presentRejectionBanner(UserText.duckAIShareFilesNotAttached)
-            }
+            footerController?.showSharedFilesNotAttached(someAttached: false)
         }
     }
 
-    /// Files the limits turned away show the input's own limit message, as a paste over the limit does. Items that
-    /// never became files (`unusable`), such as a document type Duck.ai doesn't take, say the files couldn't be
-    /// attached. A rejected PDF already shows its error chip.
+    /// Images over the limit show the input's own limit message, as a paste over the limit does. Anything else left
+    /// out, such as files past the extension's cap or a document type Duck.ai doesn't take, is said in the footer.
+    /// A rejected PDF already shows its error chip.
     private func reportFilesLeftOut(imagesOverLimit: Int, omitted: Int, otherFilesNotAttached: Int, unusable: Int,
                                     unsupported: Int, instrumentation: DuckAIShareInstrumentation) {
-        if imagesOverLimit > 0 || omitted > 0 || unusable > 0 {
-            let message = (imagesOverLimit > 0 ? attachmentController.imageCapacityMessage() : nil)
-                ?? UserText.duckAIShareFilesNotAttached
+        if imagesOverLimit > 0, let message = attachmentController.imageCapacityMessage() {
             // After the input has echoed the shared text back, which clears the banner as typing does.
             DispatchQueue.main.async { [weak self] in
                 self?.presentRejectionBanner(message)
             }
+        } else if omitted > 0 || unusable > 0 || imagesOverLimit > 0 {
+            footerController?.showSharedFilesNotAttached(someAttached: attachmentCount > 0)
         }
         if imagesOverLimit > 0 || omitted > 0 {
             instrumentation.attachFailed(.overLimit)

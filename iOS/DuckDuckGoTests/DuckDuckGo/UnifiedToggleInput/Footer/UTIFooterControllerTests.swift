@@ -1828,7 +1828,7 @@ final class UTIFooterControllerTests: XCTestCase {
     }
 
     func testVisibleMatchesThePreviousRuleForEveryCombinationOfTheEarlierMessages() {
-        let earlierIDs = UTIFooterItem.ID.allCases.filter { ![.promptTooLong, .voiceUnavailable].contains($0) }
+        let earlierIDs = UTIFooterItem.ID.allCases.filter { ![.promptTooLong, .voiceUnavailable, .sharedFilesNotAttached].contains($0) }
         XCTAssertEqual(earlierIDs.count, 8)
         let message = UTIFooterMessageMapper().attachmentPrivacyMessage()
         for mask in 0..<(1 << earlierIDs.count) {
@@ -2244,5 +2244,31 @@ final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
         sut.showVoiceUnavailable("Unavailable in chats with files")
 
         XCTAssertEqual(shownIDs, [.voiceUnavailable])
+    }
+
+    func testSharedFilesNotAttachedShowsAsATemporaryErrorAndHidesOnItsOwn() {
+        sut.showSharedFilesNotAttached(someAttached: false)
+
+        XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
+        XCTAssertEqual(sut.currentMessages.first?.message.title, "Couldn’t attach files")
+        XCTAssertEqual(scheduledHides.map(\.delay), [4])
+
+        scheduledHides.last?.work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testWhenSomeSharedFilesWereAttachedThenItSaysSome() {
+        sut.showSharedFilesNotAttached(someAttached: true)
+
+        XCTAssertEqual(sut.currentMessages.first?.message.title, "Couldn’t attach some files")
+    }
+
+    func testClearingVoiceLeavesTheSharedFilesMessage() {
+        sut.showSharedFilesNotAttached(someAttached: false)
+
+        sut.syncVoiceUnavailable(nil)
+
+        XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
     }
 }

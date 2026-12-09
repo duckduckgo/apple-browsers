@@ -547,11 +547,14 @@
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Reasoning";
 
-/* Message shown in Duck.ai when files shared to it from the system share sheet could not be added to the chat, for example because there were too many or Duck.ai couldn't load */
-"aichat.shareSheet.filesNotAttached" = "Shared files couldn’t be attached";
+/* Shown briefly below the Duck.ai input when none of the files shared to it from the system share sheet could be added to the chat, for example because Duck.ai doesn't take their type or couldn't load */
+"aichat.shareSheet.filesNotAttached" = "Couldn’t attach files";
 
 /* Message shown after content shared to Duck.ai from the system share sheet made the app switch to a model that can read it. %@ is the short name of the model, such as '5.6 Luna' */
 "aichat.shareSheet.modelSwitched" = "Switched to %@ to read your files";
+
+/* Shown briefly below the Duck.ai input when some of the files shared to it from the system share sheet were added to the chat and others couldn't be, for example a photo shared with a document type Duck.ai doesn't take */
+"aichat.shareSheet.someFilesNotAttached" = "Couldn’t attach some files";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "Sync With Another Device";

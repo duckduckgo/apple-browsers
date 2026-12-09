@@ -147,6 +147,22 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
 
         XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
         XCTAssertEqual(instrumentation.failures, [.notAttached])
+        XCTAssertEqual(sut.footerItems.first { $0.id == .sharedFilesNotAttached }?.message.title, "Couldn’t attach files",
+                       "Said in the footer, not the banner")
+    }
+
+    func testWhenAPhotoIsSharedWithAFileDuckAICantTakeThenTheFooterSaysSomeWereNotAttached() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+
+        var input = makeInput([.image], text: nil)
+        input.unsupportedItemCount = 1
+        sut.attachSharedInput(input, toTab: tab, instrumentation: instrumentation)
+
+        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
+        XCTAssertEqual(instrumentation.failures, [.notAttached])
+        XCTAssertEqual(sut.footerItems.first { $0.id == .sharedFilesNotAttached }?.message.title, "Couldn’t attach some files")
     }
 
     func testWhenTheShareLandsThenItIsSettledOnceSoItsFilesCanBeDeleted() {

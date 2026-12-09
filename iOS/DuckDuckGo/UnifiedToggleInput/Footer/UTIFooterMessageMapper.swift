@@ -102,7 +102,16 @@ struct UTIFooterMessageMapper {
 
     /// Why voice can't continue this chat.
     func voiceUnavailableMessage(_ reason: String) -> UTIFooterMessage {
-        UTIFooterMessage(icon: .alert, title: reason, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
+        temporaryErrorMessage(reason)
+    }
+
+    /// Files from the share sheet that didn't make it into the input.
+    func sharedFilesNotAttachedTitle(someAttached: Bool) -> String {
+        someAttached ? UserText.duckAIShareSomeFilesNotAttached : UserText.duckAIShareFilesNotAttached
+    }
+
+    func temporaryErrorMessage(_ title: String) -> UTIFooterMessage {
+        UTIFooterMessage(icon: .alert, title: title, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
     }
 
     func multiTabPromotionMessage(title: String = UserText.aiChatMultiTabPromotion) -> UTIFooterMessage {

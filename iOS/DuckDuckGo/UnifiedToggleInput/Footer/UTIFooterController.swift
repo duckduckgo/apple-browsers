@@ -66,6 +66,8 @@ final class UTIFooterController {
     static let voiceUnavailableDisplayDuration: TimeInterval = 4
     private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
     private var voiceUnavailableHide: DispatchWorkItem?
+    private var sharedFilesNotAttached: String?
+    private var sharedFilesNotAttachedHide: DispatchWorkItem?
     private var visibleIDs: Set<UTIFooterItem.ID> = []
     private var reportedTermsOfServiceState = (isVisible: false, isInEffect: false)
     private var retainedMessageIDs: Set<UTIFooterItem.ID>?
@@ -150,6 +152,9 @@ final class UTIFooterController {
         voiceUnavailableReason = nil
         voiceUnavailableHide?.cancel()
         voiceUnavailableHide = nil
+        sharedFilesNotAttached = nil
+        sharedFilesNotAttachedHide?.cancel()
+        sharedFilesNotAttachedHide = nil
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -231,6 +236,29 @@ final class UTIFooterController {
         scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
     }
 
+    /// Files shared to Ask Duck.ai that weren't attached, said for as long as voice's reason shows: "some" when others
+    /// from the same share were. Like any temporary error it waits behind a required message, such as the file upload
+    /// privacy notice.
+    func showSharedFilesNotAttached(someAttached: Bool) {
+        let message = mapper.sharedFilesNotAttachedTitle(someAttached: someAttached)
+        sharedFilesNotAttachedHide?.cancel()
+        let hide = DispatchWorkItem { [weak self] in
+            guard let self, sharedFilesNotAttached != nil else { return }
+            sharedFilesNotAttached = nil
+            sharedFilesNotAttachedHide = nil
+            applyCurrentState()
+        }
+        sharedFilesNotAttachedHide = hide
+        scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
+        guard sharedFilesNotAttached != message else { return }
+        releaseWaitingMessages()
+        sharedFilesNotAttached = message
+        applyCurrentState()
+        if visibleIDs.contains(.sharedFilesNotAttached) {
+            UIAccessibility.post(notification: .announcement, argument: message)
+        }
+    }
+
     func syncVoiceUnavailable(_ reason: String?) {
         guard voiceUnavailableReason != nil, voiceUnavailableReason != reason else { return }
         voiceUnavailableReason = reason
@@ -247,7 +275,7 @@ final class UTIFooterController {
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable: return
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached: return
         case .modelSwitch:
             modelSwitchNotice = nil
             createImagePixelFiring.modelSwitchNoticeDismissed()
@@ -422,6 +450,17 @@ final class UTIFooterController {
         onInputBlockChanged?(blocked)
     }
 
+    private func temporaryErrors() -> [UTIFooterItem] {
+        var items: [UTIFooterItem] = []
+        if let voiceUnavailableReason {
+            items.append(.init(id: .voiceUnavailable, message: mapper.voiceUnavailableMessage(voiceUnavailableReason)))
+        }
+        if let sharedFilesNotAttached {
+            items.append(.init(id: .sharedFilesNotAttached, message: mapper.temporaryErrorMessage(sharedFilesNotAttached)))
+        }
+        return items
+    }
+
     private func applicableMessages() -> [UTIFooterItem] {
         var items: [UTIFooterItem] = []
         if isTermsOfServiceApplicable {
@@ -434,9 +473,7 @@ final class UTIFooterController {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
-        if let voiceUnavailableReason {
-            items.append(.init(id: .voiceUnavailable, message: mapper.voiceUnavailableMessage(voiceUnavailableReason)))
-        }
+        items += temporaryErrors()
         if let modelSwitchNotice { items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice))) }
         if let warning = viewModel?.warning {
             let message = mapper.message(for: warning, allowsSubscriptionUpsell: allowsSubscriptionUpsell())

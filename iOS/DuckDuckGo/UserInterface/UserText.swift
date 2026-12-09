@@ -2703,7 +2703,8 @@ public struct UserText {
 
     // MARK: - Duck.ai share sheet
 
-    public static let duckAIShareFilesNotAttached = NSLocalizedString("aichat.shareSheet.filesNotAttached", value: "Shared files couldn’t be attached", comment: "Message shown in Duck.ai when files shared to it from the system share sheet could not be added to the chat, for example because there were too many or Duck.ai couldn't load")
+    public static let duckAIShareFilesNotAttached = NSLocalizedString("aichat.shareSheet.filesNotAttached", value: "Couldn’t attach files", comment: "Shown briefly below the Duck.ai input when none of the files shared to it from the system share sheet could be added to the chat, for example because Duck.ai doesn't take their type or couldn't load")
+    public static let duckAIShareSomeFilesNotAttached = NSLocalizedString("aichat.shareSheet.someFilesNotAttached", value: "Couldn’t attach some files", comment: "Shown briefly below the Duck.ai input when some of the files shared to it from the system share sheet were added to the chat and others couldn't be, for example a photo shared with a document type Duck.ai doesn't take")
     public static let duckAIShareModelSwitched = NSLocalizedString("aichat.shareSheet.modelSwitched", value: "Switched to %@ to read your files", comment: "Message shown after content shared to Duck.ai from the system share sheet made the app switch to a model that can read it. %@ is the short name of the model, such as '5.6 Luna'")
 
     public static let aiChatHeaderNewVoiceChatTitle = NSLocalizedString("aichat.header.plusMenu.newVoiceChat", value: "New Voice Chat", comment: "Title for the New Voice Chat row in the Duck.ai tab header Plus (+) menu")

@@ -13,11 +13,11 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%2$@ ve 1 diğer site için yer işaretleriniz, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
+			<string>2$@ ve 1 diğer site için yer işaretleriniz, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
 			<key>other</key>
-			<string>%2$@ ve %1$d diğer site için yer işaretleriniz, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
+			<string>2$@ ve %1$d diğer site için yer işaretleriniz, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
 			<key>zero</key>
-			<string>%2$@ için yer işaretiniz, alanlarından biri karakter sınırını aştığı için senkronize edilemiyor.</string>
+			<string>2$@ için yer işaretiniz, alanlarından biri karakter sınırını aştığı için senkronize edilemiyor.</string>
 		</dict>
 	</dict>
 	<key>credentials.invalid.objects.present.description</key>
@@ -31,9 +31,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%2$@ ve 1 diğer site için parolalarınız, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
+			<string>2$@ ve 1 diğer site için parolalarınız, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
 			<key>other</key>
-			<string>%2$@ ve %1$d diğer site için parolalarınız, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
+			<string>2$@ ve %1$d diğer site için parolalarınız, bazı alanları karakter sınırını aştığı için senkronize edilemiyor.</string>
 			<key>zero</key>
 			<string>%2$@ için şifreniz, alanlarından biri karakter sınırını aştığı için senkronize edilemiyor.</string>
 		</dict>

@@ -31,7 +31,9 @@ public protocol DataBrokerProtectionSubscriptionManaging {
 
 public final class DataBrokerProtectionSubscriptionManager: DataBrokerProtectionSubscriptionManaging {
 
-    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding
+    let subscriptionEnvironment: SubscriptionEnvironment
+    let freeTrialEligibility: () -> Bool
     let runTypeProvider: AppRunTypeProviding
 
     #if DEBUG
@@ -65,11 +67,34 @@ public final class DataBrokerProtectionSubscriptionManager: DataBrokerProtection
     /// Returns whether the user is eligible for a free trial
     /// - Returns: `true` if the user is eligible for a free trial, `false` otherwise
     public func isUserEligibleForFreeTrial() -> Bool {
-        subscriptionManager.isUserEligibleForFreeTrial()
+        freeTrialEligibility()
     }
 
-    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing, runTypeProvider: AppRunTypeProviding) {
+    /// Creates the manager for an app, which reads the environment and the free trial eligibility from its subscription manager.
+    /// - Parameters:
+    ///   - subscriptionManager: The app's subscription manager.
+    ///   - runTypeProvider: Tells whether PIR runs in integration tests.
+    public convenience init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
+                            runTypeProvider: AppRunTypeProviding) {
+        self.init(subscriptionManager: subscriptionManager,
+                  subscriptionEnvironment: subscriptionManager.currentEnvironment,
+                  isUserEligibleForFreeTrial: { subscriptionManager.isUserEligibleForFreeTrial() },
+                  runTypeProvider: runTypeProvider)
+    }
+
+    /// Creates the manager for a process that only reads the subscription status and the access token, such as the PIR agent.
+    /// - Parameters:
+    ///   - subscriptionManager: Provides the subscription status and the access token.
+    ///   - subscriptionEnvironment: The subscription environment the process was built with.
+    ///   - isUserEligibleForFreeTrial: Returns whether the user is eligible for a free trial, read on every call.
+    ///   - runTypeProvider: Tells whether PIR runs in integration tests.
+    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding,
+                subscriptionEnvironment: SubscriptionEnvironment,
+                isUserEligibleForFreeTrial: @escaping () -> Bool,
+                runTypeProvider: AppRunTypeProviding) {
         self.subscriptionManager = subscriptionManager
+        self.subscriptionEnvironment = subscriptionEnvironment
+        self.freeTrialEligibility = isUserEligibleForFreeTrial
         self.runTypeProvider = runTypeProvider
         #if DEBUG
         self.debugAccessToken = nil
@@ -77,9 +102,11 @@ public final class DataBrokerProtectionSubscriptionManager: DataBrokerProtection
     }
 
     #if DEBUG
-    private init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing, runTypeProvider: AppRunTypeProviding, debugAccessToken: String) {
-        self.subscriptionManager = subscriptionManager
-        self.runTypeProvider = runTypeProvider
+    private init(copying manager: DataBrokerProtectionSubscriptionManager, debugAccessToken: String) {
+        self.subscriptionManager = manager.subscriptionManager
+        self.subscriptionEnvironment = manager.subscriptionEnvironment
+        self.freeTrialEligibility = manager.freeTrialEligibility
+        self.runTypeProvider = manager.runTypeProvider
         self.debugAccessToken = debugAccessToken
     }
     #endif
@@ -104,7 +131,7 @@ extension DataBrokerProtectionSubscriptionManager {
     /// The app-wide manager never reads the debug token, so only the debug runner sees it.
     public func debugRunnerManager(environment: [String: String] = ProcessInfo.processInfo.environment) -> DataBrokerProtectionSubscriptionManager {
         guard let token = environment[Self.debugAccessTokenEnvironmentKey] else { return self }
-        return DataBrokerProtectionSubscriptionManager(subscriptionManager: subscriptionManager, runTypeProvider: runTypeProvider, debugAccessToken: token)
+        return DataBrokerProtectionSubscriptionManager(copying: self, debugAccessToken: token)
     }
 
     public var isDebugAccessTokenProvided: Bool { debugAccessToken != nil }
@@ -118,7 +145,7 @@ extension DataBrokerProtectionSubscriptionManager {
     public var isSubscriptionAuthenticated: Bool { subscriptionManager.isUserAuthenticated }
 
     public var entitlementEnvironment: String {
-        subscriptionManager.currentEnvironment.serviceEnvironment.rawValue
+        subscriptionEnvironment.serviceEnvironment.rawValue
     }
 
     /// Uses the normal token policy but preserves failures instead of falling back to cached entitlements.

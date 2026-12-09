@@ -67,6 +67,51 @@
 /* Title for the control widget when enabled */
 "vpn.control.widget.on" = "VPN is ON";
 
+/* Guidance in the Duck.ai recent chats widget when the user turned Duck.ai off */
+"widget.duckai.recent-chats.disabled.message" = "Turn it on in DuckDuckGo Settings.";
+
+/* Title in the Duck.ai recent chats widget when the user turned Duck.ai off */
+"widget.duckai.recent-chats.disabled.title" = "Duck.ai is turned off";
+
+/* Shown beside a chat in the Duck.ai recent chats widget when it was edited less than a minute ago */
+"widget.duckai.recent-chats.edited.now" = "Now";
+
+/* Shown beside a chat in the Duck.ai recent chats widget when it was last edited yesterday */
+"widget.duckai.recent-chats.edited.yesterday" = "Yesterday";
+
+/* Message in the Duck.ai recent chats widget when the user has no chats yet */
+"widget.duckai.recent-chats.empty.message" = "Your recent chats will appear here";
+
+/* Button in the Duck.ai recent chats widget that starts a new chat */
+"widget.duckai.recent-chats.new-chat" = "New Chat";
+
+/* Accessibility label for the pin icon on a pinned chat in the Duck.ai recent chats widget */
+"widget.duckai.recent-chats.pinned" = "Pinned";
+
+/* Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget */
+"widget.duckai.recent-chats.sample.1" = "Weekend ideas for Lisbon";
+
+/* Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget */
+"widget.duckai.recent-chats.sample.2" = "Explain compound interest simply";
+
+/* Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget */
+"widget.duckai.recent-chats.sample.3" = "Quick dinner with salmon";
+
+/* Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget */
+"widget.duckai.recent-chats.sample.4" = "Polish my cover letter";
+
+/* Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget */
+"widget.duckai.recent-chats.sample.5" = "A 5K training plan";
+
+/* Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget */
+"widget.duckai.recent-chats.sample.6" = "Birthday gift ideas";
+
+/* Title at the top of the Duck.ai recent chats widget. Feature name */
+"widget.duckai.recent-chats.title" = "Duck.ai";
+
+/* Shown in the Duck.ai recent chats widget for a chat that has no title */
+"widget.duckai.recent-chats.untitled-chat" = "Untitled chat";
+
 /* Description of quickActions widget in widget gallery */
 "widget.gallery.customshortcuts.description" = "Pick shortcuts to your favorite actions.";
 
@@ -84,6 +129,12 @@
 
 /* Title for editing custom shortcuts */
 "widget.gallery.customshortcuts.edit.title" = "Configure Shortcuts";
+
+/* Description of the Duck.ai recent chats widget in the widget gallery */
+"widget.gallery.duckai.recent-chats.description" = "Pick up recent Duck.ai conversations.";
+
+/* Display name for the Duck.ai recent chats widget in the widget gallery */
+"widget.gallery.duckai.recent-chats.display.name" = "Duck.ai Chats";
 
 /* Label for first shortcut slot in medium widget configuration */
 "widget.gallery.medium.customshortcuts.edit.shortcut1" = "Shortcut 1";

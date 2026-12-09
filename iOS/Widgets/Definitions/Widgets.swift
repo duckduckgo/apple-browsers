@@ -233,6 +233,17 @@ struct Widgets: WidgetBundle {
 
     private func makeWidgets() -> some Widget {
         if #available(iOS 17, *) {
+            // Debug and Alpha builds only, until the widget launches.
+            #if DEBUG || ALPHA
+            return WidgetBundleBuilder.buildBlock(QuickActionsSmallWidget(),
+                                                  QuickActionsMediumWidget(),
+                                                  FavoritesWidget(),
+                                                  PasswordsWidget(),
+                                                  VPNBundle().body,
+                                                  SearchWidget(),
+                                                  DuckAIRecentChatsHomeScreenWidget(),
+                                                  lockScreenWidgets)
+            #else
             return WidgetBundleBuilder.buildBlock(QuickActionsSmallWidget(),
                                                   QuickActionsMediumWidget(),
                                                   FavoritesWidget(),
@@ -240,6 +251,7 @@ struct Widgets: WidgetBundle {
                                                   VPNBundle().body,
                                                   SearchWidget(),
                                                   lockScreenWidgets)
+            #endif
         }
         
         if #available(iOS 16.0, *) {
@@ -291,6 +303,14 @@ extension UIImage {
 extension TimelineEntry {
 
     var isAIChatEnabled: Bool {
+        AIChatSetting.isEnabled
+    }
+
+}
+
+enum AIChatSetting {
+
+    static var isEnabled: Bool {
         let userDefaults = UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults()
         if let isEnabled = userDefaults.object(forKey: AppConfigurationKeyNames.isAIChatEnabled) as? Bool {
             return isEnabled
@@ -298,5 +318,4 @@ extension TimelineEntry {
         // Respect the user decision or default to true of not made yet.
         return true
     }
-
 }

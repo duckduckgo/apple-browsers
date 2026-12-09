@@ -323,4 +323,74 @@ struct UserText {
                                                            value: "Bookmarks",
                                                            comment: "Display name shown in the widget configuration picker for the Bookmarks shortcut option")
 
+    // MARK: - Duck.ai Recent Chats
+
+    static let recentChatsGalleryDisplayName = NSLocalizedString("widget.gallery.duckai.recent-chats.display.name",
+                                        value: "Duck.ai Chats",
+                                        comment: "Display name for the Duck.ai recent chats widget in the widget gallery")
+
+    static let recentChatsGalleryDescription = NSLocalizedString("widget.gallery.duckai.recent-chats.description",
+                                        value: "Pick up recent Duck.ai conversations.",
+                                        comment: "Description of the Duck.ai recent chats widget in the widget gallery")
+
+    static let recentChatsTitle = NSLocalizedString("widget.duckai.recent-chats.title",
+                                        value: "Duck.ai",
+                                        comment: "Title at the top of the Duck.ai recent chats widget. Feature name")
+
+    static let recentChatsNewChat = NSLocalizedString("widget.duckai.recent-chats.new-chat",
+                                        value: "New Chat",
+                                        comment: "Button in the Duck.ai recent chats widget that starts a new chat")
+
+    static let recentChatsUntitledChat = NSLocalizedString("widget.duckai.recent-chats.untitled-chat",
+                                        value: "Untitled chat",
+                                        comment: "Shown in the Duck.ai recent chats widget for a chat that has no title")
+
+    static let recentChatsPinned = NSLocalizedString("widget.duckai.recent-chats.pinned",
+                                        value: "Pinned",
+                                        comment: "Accessibility label for the pin icon on a pinned chat in the Duck.ai recent chats widget")
+
+    static let recentChatsEmptyMessage = NSLocalizedString("widget.duckai.recent-chats.empty.message",
+                                        value: "Your recent chats will appear here",
+                                        comment: "Message in the Duck.ai recent chats widget when the user has no chats yet")
+
+    static let recentChatsDisabledTitle = NSLocalizedString("widget.duckai.recent-chats.disabled.title",
+                                        value: "Duck.ai is turned off",
+                                        comment: "Title in the Duck.ai recent chats widget when the user turned Duck.ai off")
+
+    static let recentChatsDisabledMessage = NSLocalizedString("widget.duckai.recent-chats.disabled.message",
+                                        value: "Turn it on in DuckDuckGo Settings.",
+                                        comment: "Guidance in the Duck.ai recent chats widget when the user turned Duck.ai off")
+
+    static let recentChatsEditedNow = NSLocalizedString("widget.duckai.recent-chats.edited.now",
+                                        value: "Now",
+                                        comment: "Shown beside a chat in the Duck.ai recent chats widget when it was edited less than a minute ago")
+
+    static let recentChatsEditedYesterday = NSLocalizedString("widget.duckai.recent-chats.edited.yesterday",
+                                        value: "Yesterday",
+                                        comment: "Shown beside a chat in the Duck.ai recent chats widget when it was last edited yesterday")
+
+    static let recentChatsSample1 = NSLocalizedString("widget.duckai.recent-chats.sample.1",
+                                        value: "Weekend ideas for Lisbon",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
+
+    static let recentChatsSample2 = NSLocalizedString("widget.duckai.recent-chats.sample.2",
+                                        value: "Explain compound interest simply",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
+
+    static let recentChatsSample3 = NSLocalizedString("widget.duckai.recent-chats.sample.3",
+                                        value: "Quick dinner with salmon",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
+
+    static let recentChatsSample4 = NSLocalizedString("widget.duckai.recent-chats.sample.4",
+                                        value: "Polish my cover letter",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
+
+    static let recentChatsSample5 = NSLocalizedString("widget.duckai.recent-chats.sample.5",
+                                        value: "A 5K training plan",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
+
+    static let recentChatsSample6 = NSLocalizedString("widget.duckai.recent-chats.sample.6",
+                                        value: "Birthday gift ideas",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
+
 }

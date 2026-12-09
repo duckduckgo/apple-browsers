@@ -593,6 +593,26 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("chrome.action.openPopup === originalOpenPopup")
     }
 
+    func testWhenAFrameInAWebsiteHasAlarms_ThenBrowserHidesThemAndChromeKeepsThem() throws {
+        try installNamespaceWithAlarms(top: "{}")
+
+        try evaluateStubScript()
+
+        try assertTrue("browser.alarms === undefined")
+        try assertTrue("!('alarms' in browser)")
+        try assertTrue("browser.runtime === chrome.runtime")
+        try assertTrue("chrome.alarms === originalAlarms")
+    }
+
+    func testWhenThePageIsTheTopFrame_ThenBrowserAlarmsIsLeftAlone() throws {
+        try installNamespaceWithAlarms(top: "globalThis")
+
+        try evaluateStubScript()
+
+        try assertTrue("browser === chrome")
+        try assertTrue("browser.alarms === originalAlarms")
+    }
+
     // MARK: - Background Page Relay
 
     func testWhenTheBackgroundPageGetsARelay_ThenWebKitsOpenPopupIsCalledWithTheOptions() throws {
@@ -2918,6 +2938,18 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             }
             return Promise.resolve(nativeAnswer);
         };
+        """)
+        try assertNoExceptions()
+    }
+
+    /// WebKit's namespace with `alarms`, exposed as both `chrome` and `browser`, in a frame whose top
+    /// frame is `top`.
+    private func installNamespaceWithAlarms(top: String) throws {
+        context.evaluateScript("""
+        chrome.alarms = { create: function() {} };
+        var originalAlarms = chrome.alarms;
+        globalThis.browser = chrome;
+        var top = \(top);
         """)
         try assertNoExceptions()
     }

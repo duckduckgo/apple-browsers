@@ -35,6 +35,8 @@ protocol TabSidebarRowDelegate: AnyObject {
     func rowMenu(for id: TabIdentifier) -> NSMenu?
     func rowMoveAction(for id: TabIdentifier, by offset: Int) -> TabSidebarAction?
     func rowDidBeginDrag(_ row: TabSidebarRowView, event: NSEvent)
+    /// The pointer entered or left the row, for the tab preview.
+    func rowHoverDidChange(_ row: TabSidebarRowView)
 }
 
 final class TabSidebarItemView: NSCollectionViewItem {
@@ -64,8 +66,9 @@ final class TabSidebarRowView: NSView {
     private(set) var isHovered = false
 
     private let plateLayer = CALayer()
-    private let faviconView = TabSidebarLoadingView()
-    private let titleView = TabSidebarTitleView()
+    /// The tab bar's favicon and title views: spinner, letter placeholder and title animations as on the tab bar.
+    private let faviconView = TabFaviconView()
+    private let titleView = TabTitleView()
     private let audioButton = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.audio, cornerRadius: TabSidebarMetrics.accessoryCornerRadius)
     private let closeButton = TabSidebarPlateButton(glyph: DesignSystemImages.Glyphs.Size16.closeSmall, cornerRadius: TabSidebarMetrics.accessoryCornerRadius)
     /// Anchors the crash explanation.
@@ -100,6 +103,7 @@ final class TabSidebarRowView: NSView {
         crashButton.label = UserText.tabCrashPopoverTitle
         railBadge.target = self
         railBadge.action = #selector(railBadgeAction)
+        titleView.font = .systemFont(ofSize: TabSidebarMetrics.titleFontSize)
         for subview in [faviconView, titleView, crashButton, audioButton, closeButton, railBadge] {
             addSubview(subview)
         }
@@ -139,19 +143,24 @@ final class TabSidebarRowView: NSView {
     }
 
     func configure(item: TabSidebarItem, state: TabSidebarRowState, style: TabSidebarStyle, animated: Bool) {
-        let isNewItem = item.id != self.item.id
+        let previous = self.item
+        let isNewItem = item.id != previous.id
         let wasCompact = self.state.isCompact
         let animated = animated && !isNewItem && window != nil
         self.item = item
         self.state = state
-        if self.style != style {
+        let styleChanged = self.style != style
+        if styleChanged {
             self.style = style
             [crashButton, audioButton, closeButton].forEach { $0.style = style }
-            faviconView.style = style
             titleView.textColor = style.color(.textPrimary)
         }
-        faviconView.configure(favicon: item.favicon, isLoading: item.isLoading, animated: animated)
-        titleView.title = title
+        if isNewItem {
+            faviconView.reset()
+            titleView.reset()
+        }
+        configureFavicon(previous: isNewItem ? nil : previous, style: style, styleChanged: styleChanged, animated: animated)
+        titleView.displayTitleIfNeeded(title: title, url: item.url, isLoading: item.isLoading, animated: animated)
         audioButton.setGlyph(item.audio == .muted ? DesignSystemImages.Glyphs.Size16.audioMute : DesignSystemImages.Glyphs.Size16.audio)
         audioButton.label = muteLabel
         configureRailBadge()
@@ -159,11 +168,45 @@ final class TabSidebarRowView: NSView {
         setAccessibilityLabel(title)
         setAccessibilityIdentifier(state.isPinned ? "TabSidebar.pinnedTab" : "TabSidebar.tab")
         if isNewItem || wasCompact != state.isCompact {
-            titleView.setShown(!state.isCompact, animated: animated && wasCompact != state.isCompact)
+            setTitleShown(!state.isCompact, animated: animated && wasCompact != state.isCompact)
         }
         updateAccessoryVisibility()
         updateFill(animated: animated)
         needsLayout = true
+    }
+
+    /// As `TabBarViewItem` drives its favicon view: crossfaded favicon or letter placeholder, spinner on load, green once painted.
+    private func configureFavicon(previous: TabSidebarItem?, style: TabSidebarStyle, styleChanged: Bool, animated: Bool) {
+        if previous?.favicon !== item.favicon || previous?.url != item.url {
+            faviconView.displayFavicon(favicon: item.favicon, url: item.url)
+        }
+        if styleChanged || previous?.tintsFavicon != item.tintsFavicon {
+            faviconView.imageTintColor = item.tintsFavicon ? style.color(.textPrimary) : nil
+        }
+        if previous?.isLoading != item.isLoading {
+            if item.isLoading {
+                faviconView.startSpinner()
+            } else {
+                faviconView.stopSpinner(animated: animated)
+            }
+        }
+        if item.isLoading {
+            faviconView.refreshSpinnerColorsIfNeeded(rendered: item.hasRendered)
+        }
+    }
+
+    /// Titles come in with the morph and leave ahead of it.
+    private func setTitleShown(_ isShown: Bool, animated: Bool) {
+        let opacity: Float = isShown ? 1 : 0
+        if animated, let layer = titleView.layer {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
+            fade.toValue = opacity
+            fade.duration = isShown ? TabSidebarMetrics.unfurlDuration : TabSidebarMetrics.titleFadeOutDuration
+            fade.timingFunction = isShown ? TabSidebarMetrics.unfurlTiming : CAMediaTimingFunction(name: .easeOut)
+            layer.add(fade, forKey: "unfurlFade")
+        }
+        titleView.alphaValue = CGFloat(opacity)
     }
 
     private var title: String { item.title.isEmpty ? UserText.tabUntitledTitle : item.title }
@@ -229,13 +272,16 @@ final class TabSidebarRowView: NSView {
         let metrics = TabSidebarMetrics.self
         let leading = state.isCompact ? railFaviconInset : metrics.rowHorizontalPadding
         let midY = bounds.height / 2
-        let ring = metrics.loadingRingSize
-        faviconView.frame = NSRect(x: leading + (metrics.faviconSize - ring) / 2, y: midY - ring / 2, width: ring, height: ring)
+        let box = metrics.faviconViewSize
+        faviconView.frame = NSRect(x: leading + (metrics.faviconSize - box) / 2, y: midY - box / 2, width: box, height: box)
 
         let titleX = leading + metrics.faviconSize + metrics.rowContentSpacing
         let accessories = accessoryWidth > 0 ? accessoryWidth + metrics.rowContentSpacing : 0
         let titleWidth = max(0, bounds.width - metrics.rowHorizontalPadding - accessories - titleX)
-        titleView.frame = NSRect(x: titleX, y: 0, width: titleWidth, height: bounds.height)
+        titleView.frame = NSRect(x: titleX, y: midY - metrics.titleHeight / 2, width: titleWidth, height: metrics.titleHeight)
+        if titleWidth > 0 {
+            titleView.gradient(width: metrics.titleFadeLength, trailingPadding: 0)
+        }
 
         let side = metrics.accessoryButtonSize
         let buttonY = midY - side / 2
@@ -299,6 +345,7 @@ final class TabSidebarRowView: NSView {
         updateAccessoryVisibility()
         updateFill(animated: true)
         needsLayout = true
+        delegate?.rowHoverDidChange(self)
     }
 
     /// Re-reads hover from the pointer, for rows that moved under a still one.
@@ -364,6 +411,11 @@ final class TabSidebarRowView: NSView {
 
     // MARK: - Accessibility
 
+    /// One button to VoiceOver: the title and favicon views' own elements stay hidden.
+    override func accessibilityChildren() -> [Any]? {
+        nil
+    }
+
     override func isAccessibilitySelected() -> Bool {
         state.isSelected
     }
@@ -400,115 +452,5 @@ final class TabSidebarRowView: NSView {
         guard let action = delegate?.rowMoveAction(for: item.id, by: offset) else { return true }
         delegate?.rowDidRequest(action)
         return true
-    }
-}
-
-/// A one-line title that fades out at its trailing edge when it doesn't fit, instead of ending in an ellipsis.
-final class TabSidebarTitleView: NSView {
-
-    var title = "" {
-        didSet {
-            guard title != oldValue else { return }
-            textSize = nil
-            needsDisplay = true
-            needsLayout = true
-        }
-    }
-    var textColor: NSColor = .labelColor { didSet { needsDisplay = true } }
-
-    private let fadeMask = TabSidebarFadeMaskLayer()
-    private var textSize: NSSize?
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layerContentsRedrawPolicy = .onSetNeedsDisplay
-        layer?.masksToBounds = true
-        setAccessibilityElement(false)
-    }
-
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        fadeMask.contentsScale = window?.backingScaleFactor ?? 2
-        fadeMask.setNeedsDisplay()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("TabSidebarTitleView: Bad initializer")
-    }
-
-    override var isFlipped: Bool { true }
-
-    static let font = NSFont.systemFont(ofSize: TabSidebarMetrics.titleFontSize)
-
-    private var measuredSize: NSSize {
-        if let textSize { return textSize }
-        let size = (title as NSString).size(withAttributes: [.font: Self.font])
-        textSize = size
-        return size
-    }
-
-    override func layout() {
-        super.layout()
-        let isTruncated = measuredSize.width > bounds.width + 0.5
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        if isTruncated, bounds.width > 0 {
-            fadeMask.frame = bounds
-            layer?.mask = fadeMask
-        } else {
-            layer?.mask = nil
-        }
-        CATransaction.commit()
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let size = measuredSize
-        (title as NSString).draw(at: NSPoint(x: 0, y: (bounds.height - size.height) / 2), withAttributes: [.font: Self.font, .foregroundColor: textColor])
-    }
-
-    /// Titles come in with the morph and leave ahead of it.
-    func setShown(_ isShown: Bool, animated: Bool) {
-        let opacity: Float = isShown ? 1 : 0
-        guard let layer else { return }
-        if animated {
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
-            fade.toValue = opacity
-            fade.duration = isShown ? TabSidebarMetrics.unfurlDuration : TabSidebarMetrics.titleFadeOutDuration
-            fade.timingFunction = isShown ? TabSidebarMetrics.unfurlTiming : CAMediaTimingFunction(name: .easeOut)
-            layer.add(fade, forKey: "unfurlFade")
-        }
-        alphaValue = CGFloat(opacity)
-    }
-}
-
-/// Opaque, then fading to clear over the last `titleFadeLength` points; drawn by Core Graphics, as SwiftUI's gradients are.
-private final class TabSidebarFadeMaskLayer: CALayer {
-
-    private static let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
-                                             colors: [NSColor.black.cgColor, NSColor.clear.cgColor] as CFArray,
-                                             locations: [0, 1])
-
-    override init() {
-        super.init()
-        needsDisplayOnBoundsChange = true
-    }
-
-    override init(layer: Any) {
-        super.init(layer: layer)
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("TabSidebarFadeMaskLayer: Bad initializer")
-    }
-
-    override func draw(in context: CGContext) {
-        let fadeStart = max(0, bounds.width - TabSidebarMetrics.titleFadeLength)
-        context.setFillColor(NSColor.black.cgColor)
-        context.fill(CGRect(x: 0, y: 0, width: fadeStart, height: bounds.height))
-        guard let gradient = Self.gradient else { return }
-        context.clip(to: CGRect(x: fadeStart, y: 0, width: bounds.width - fadeStart, height: bounds.height))
-        context.drawLinearGradient(gradient, start: CGPoint(x: fadeStart, y: 0), end: CGPoint(x: bounds.width, y: 0), options: [])
     }
 }

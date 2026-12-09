@@ -117,6 +117,7 @@ protocol TabDelegate: AnyObject {
     func tab(_ tab: TabViewController, didExtractDaxEasterEggLogoURL logoURL: String?)
 
     func tabDidRequestReportBrokenSite(tab: TabViewController, entryPoint: PrivacyDashboardEntryPoint)
+    func tabDidRequestHideToolbar(_ tab: TabViewController) -> Bool
 
     func tab(_ tab: TabViewController, didRequestToggleReportWithCompletionHandler completionHandler: @escaping (Bool) -> Void)
 

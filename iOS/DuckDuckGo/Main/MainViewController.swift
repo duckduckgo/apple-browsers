@@ -6317,6 +6317,10 @@ extension MainViewController: BrowserChromeDelegate {
         return viewCoordinator.toolbar.isHidden || viewCoordinator.toolbar.alpha < 1
     }
 
+    var isToolbarHiddenByUser: Bool {
+        chromeManager.isHiddenByUser
+    }
+
     var toolbarHeight: CGFloat {
         viewCoordinator.constraints.toolbarHeight.constant
     }
@@ -8619,6 +8623,9 @@ extension MainViewController: TabDelegate {
         }
 
         guard currentTab == tab else { return }
+        if chromeManager?.isHiddenByUser == true, !canHideBars {
+            chromeManager.reset(animated: false)
+        }
         reportDuckAISessionVisibleTab(tab.tabModel)
         refreshControls()
         themeColorManager.updateThemeColor()
@@ -8901,6 +8908,11 @@ extension MainViewController: TabDelegate {
 
     func tabDidRequestReportBrokenSite(tab: TabViewController, entryPoint: PrivacyDashboardEntryPoint) {
         segueToReportBrokenSite(entryPoint: entryPoint)
+    }
+
+    func tabDidRequestHideToolbar(_ tab: TabViewController) -> Bool {
+        guard tab === currentTab, viewIfLoaded?.window != nil else { return false }
+        return chromeManager.hideBarsByUser(in: tab.webView.scrollView)
     }
 
     func tab(_ tab: TabViewController, didRequestToggleReportWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {

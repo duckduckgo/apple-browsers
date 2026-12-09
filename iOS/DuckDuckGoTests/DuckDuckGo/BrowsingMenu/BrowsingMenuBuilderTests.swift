@@ -23,6 +23,7 @@ import BrowserServicesKitTestsUtils
 import Core
 import CoreLocation
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import PrivacyDashboard
 @testable import SitePermissions
 @_spi(Testing) import Subscription
@@ -564,6 +565,69 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         assertReportBrokenSiteEntry(isPresent: true, on: sut)
     }
 
+    @MainActor
+    func testHideToolbarFollowsFlagChangesInBothMenus() throws {
+        let url = URL(string: "https://example.com")!
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
+        let pixelKit = PixelKitMock()
+        let tab = TabViewController.fake(featureFlagger: featureFlagger, link: Link(title: nil, url: url), pixelFiring: pixelKit)
+        let delegate = MockTabDelegate()
+        tab.delegate = delegate
+        tab.url = url
+
+        func legacyEntries() -> [BrowsingMenuEntry] {
+            tab.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
+        }
+
+        func sheetEntries(context: BrowsingMenuContext = .website) -> [BrowsingMenuModel.Entry] {
+            tab.buildSheetBrowsingMenu(
+                context: context,
+                with: MockMenuBookmarksInteractor(),
+                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+                clearTabsAndData: {}
+            )?.sections.flatMap(\.items) ?? []
+        }
+
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbar" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbar" })
+
+        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        featureFlagger.triggerUpdate()
+
+        let legacyNames = legacyEntries().compactMap(\.name)
+        let legacyReportIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Report Broken Site"))
+        let legacyHideIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Hide Toolbar"))
+        XCTAssertEqual(legacyHideIndex, legacyReportIndex + 1)
+
+        let sheet = sheetEntries()
+        let sheetReportIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Report Broken Site" })
+        let sheetHideIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Hide Toolbar" })
+        XCTAssertEqual(sheetHideIndex, sheetReportIndex + 1)
+        XCTAssertFalse(sheetEntries(context: .newTabPage).contains { $0.name == "Hide Toolbar" })
+        XCTAssertFalse(sheetEntries(context: .aiChatTab).contains { $0.name == "Hide Toolbar" })
+
+        let action = sheet[sheetHideIndex].action
+        let pixelName = "browsing_menu_hide_toolbar"
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 1)
+        XCTAssertFalse(pixelKit.actualFireCalls.contains { $0.pixel.name == pixelName })
+
+        delegate.acceptsHideToolbarRequest = true
+        action()
+        let hideCalls = pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(hideCalls, [ExpectedFireCall(pixel: BrowsingMenuPixel.hideToolbar, frequency: .standard)])
+
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbar" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbar" })
+    }
+
     // MARK: - Privacy Protection toggle SERP gating
 
     func testToggleProtectionDomainIsNilOnSERP() {
@@ -855,6 +919,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     func makeReloadEntry() -> BrowsingMenuEntry? { nil }
     func makeToggleProtectionEntry() -> BrowsingMenuEntry? { nil }
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry? { nil }
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? { nil }
     func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry { .named("Delete Tabs and Data") }
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? { nil }
     func makeKeepSignInEntry() -> BrowsingMenuEntry? { nil }

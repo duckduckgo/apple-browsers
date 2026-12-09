@@ -161,7 +161,7 @@ public class WebCacheManager: WebsiteDataManaging {
          dataStoreIDManager: DataStoreIDManaging,
          dataStoreCleaner: WebsiteDataStoreCleaning = DefaultWebsiteDataStoreCleaner(),
          observationsCleaner: ObservationsDataCleaning = DefaultObservationsDataCleaner(),
-         offlineGamesSavedData: OfflineGamesSavedData = .shared,
+         offlineGamesSavedData: OfflineGamesSavedData = OfflineGamesSavedData(),
          featureFlagger: FeatureFlagger,
          memoryCacheCleaner: MemoryCacheCleaning,
          fireModeMemoryCacheCleaner: MemoryCacheCleaning) {

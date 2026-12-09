@@ -1,7 +1,7 @@
 {
-  "version": "97ff5778c762122a",
-  "sha256": "d707da4b8c5cc0fd7e03e81949f3f75d49307d7c1445cca86f477c87329cd085",
-  "source_commit": "7218f3f4873f580499e31431faee2d373c298acb",
-  "locales_version": "6fe0eecb2222b576d35ab068b03e667af78d95cd",
-  "built_at": "2026-12-07T20:01:34.886Z"
+  "version": "6c731581bbf94711",
+  "sha256": "82c8c0202ad06d4e2a28e32bdedce82865b659e5e2d27ba4f486e3a7592910dc",
+  "source_commit": "3a18e3375a59a321cd6f56bcee21dafba0000476",
+  "locales_version": "bd51f40b0bb8168c1a84b81f05a52ced4af15ae1",
+  "built_at": "2026-12-09T19:30:17.397Z"
 }

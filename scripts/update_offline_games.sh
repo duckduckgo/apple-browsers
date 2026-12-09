@@ -12,7 +12,7 @@ set -euo pipefail
 
 CDN="${OFFLINE_GAMES_CDN:-https://staticcdn.duckduckgo.com/serp-fe/games-offline}"
 MAX_BYTES=$((3 * 1024 * 1024))
-ALLOWED_EXTENSIONS="css html js json mp3 png"
+ALLOWED_EXTENSIONS="css html js json mp3 png ttf woff2"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target_dir="${repo_root}/SharedPackages/BrowserServicesKit/Sources/OfflineGames"

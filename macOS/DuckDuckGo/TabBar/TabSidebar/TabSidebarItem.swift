@@ -28,8 +28,14 @@ struct TabSidebarItem: Hashable {
 
     let id: TabIdentifier
     var title: String
+    /// Picks the favicon's letter placeholder and when a title change animates, as on the tab bar.
+    var url: URL?
     var favicon: NSImage?
+    /// Tints a template favicon, as the tab bar does for a Fire window's home tab.
+    var tintsFavicon = false
     var isLoading = false
+    /// The page has painted since loading began; the spinner turns green.
+    var hasRendered = false
     var audio: AudioState?
     /// The tab's page crashed and reloaded; as the tab bar's crash indicator.
     var showsCrashIndicator = false

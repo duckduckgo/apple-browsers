@@ -90,11 +90,13 @@ struct AIChatPromptSuggestionsProviderTests {
         provider.holdRow(set: set)
     }
 
-    private func isShowing(_ provider: AIChatPromptSuggestionsProvider, _ set: AIChatPromptSuggestionsProvider.ChipSet) -> Bool {
+    /// `holding` is the set the asking composer already shows a row for.
+    private func isShowing(_ provider: AIChatPromptSuggestionsProvider, _ set: AIChatPromptSuggestionsProvider.ChipSet,
+                           holding: AIChatPromptSuggestionsProvider.ChipSet? = nil) -> Bool {
         switch set {
-        case .image: !chipIDs(provider, [image]).isEmpty
-        case .file: !chipIDs(provider, [file]).isEmpty
-        case .createImage: !chipIDs(provider, [], createImage: true).isEmpty
+        case .image: !chipIDs(provider, [image], holding: holding).isEmpty
+        case .file: !chipIDs(provider, [file], holding: holding).isEmpty
+        case .createImage: !chipIDs(provider, [], createImage: true, holding: holding).isEmpty
         }
     }
 
@@ -153,16 +155,74 @@ struct AIChatPromptSuggestionsProviderTests {
         let cancellable = provider.changesPublisher.sink { changes += 1 }
 
         showRow(provider, .image)
-        #expect(isShowing(provider, .image))
+        #expect(isShowing(provider, .image, holding: .image))
 
         await setChatCount(9)
-        #expect(isShowing(provider, .image), "The count changing doesn't hide it either")
+        #expect(isShowing(provider, .image, holding: .image), "The count changing doesn't hide it either")
         #expect(changes == 0)
 
         provider.reportRowEnded(set: .image)
         #expect(!isShowing(provider, .image), "The next attachment finds the set latched")
         #expect(changes == 1)
         cancellable.cancel()
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A second composer can't start a row for a latched set another one still holds", .timeLimit(.minutes(1)))
+    func secondComposerIsRefused() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+        showRow(provider, .image)
+
+        #expect(isShowing(provider, .image, holding: .image))
+        #expect(!isShowing(provider, .image), "A composer that isn't showing the row finds the set latched")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Fire Window impression records nothing", .timeLimit(.minutes(1)))
+    func burnerRecordsNothing() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(5)
+
+        provider.reportShown(set: .image, surface: .addressBar, isBurner: true)
+        await setChatCount(6)
+
+        #expect(isShowing(provider, .image))
+        #expect(isShowing(makeProvider(), .image))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Chats cleared while the flag is off don't qualify a set on the old count", .timeLimit(.minutes(1)))
+    func staleCountAfterFlagOff() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(7)
+        setFlag(false)
+        storage.chats.send([])
+        setFlag(true)
+
+        provider.reportShown(set: .image, surface: .newTabPage)
+        await drainMainQueue()
+
+        #expect(isShowing(provider, .image))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A latch write that failed is retried when the row ends", .timeLimit(.minutes(1)))
+    func latchRetriedOnRowEnd() async {
+        setFlag(true)
+        let provider = makeProvider()
+        await setChatCount(4)
+        showRow(provider, .createImage)
+        store.throwOnSet = InMemoryThrowingKeyValueStore.MockError.setError
+        await setChatCount(5)
+        store.throwOnSet = nil
+
+        provider.reportRowEnded(set: .createImage)
+
+        #expect(!isShowing(makeProvider(), .createImage))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -265,7 +325,7 @@ struct AIChatPromptSuggestionsProviderTests {
         showRow(provider, .file)
         await setChatCount(5)
         await setChatCount(0)
-        #expect(isShowing(provider, .file), "Still held")
+        #expect(isShowing(provider, .file, holding: .file), "Still held")
 
         provider.reportRowEnded(set: .file)
 
@@ -405,8 +465,9 @@ struct AIChatPromptSuggestionsProviderTests {
     private func chipIDs(_ provider: AIChatPromptSuggestionsProvider,
                          _ attachments: [AIChatPanelAttachment],
                          createImage: Bool = false,
-                         text: String = "") -> [String] {
-        provider.chips(attachments: attachments, isCreateImageOn: createImage, text: text).map(\.id)
+                         text: String = "",
+                         holding: AIChatPromptSuggestionsProvider.ChipSet? = nil) -> [String] {
+        provider.chips(attachments: attachments, isCreateImageOn: createImage, text: text, holding: holding).map(\.id)
     }
 
     @available(iOS 16, macOS 13, *)

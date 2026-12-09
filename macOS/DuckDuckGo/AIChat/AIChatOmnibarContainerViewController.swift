@@ -1808,7 +1808,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
               !omnibarController.isSubmitting else { return nil }
         return promptSuggestionsProvider.suggestions(attachments: attachmentsCarouselView.attachments,
                                                      isCreateImageOn: omnibarController.isImageGenerationMode,
-                                                     text: omnibarController.currentText)
+                                                     text: omnibarController.currentText,
+                                                     holding: heldPromptSuggestionSet)
     }
 
     /// The host hid the panel without a cleanup: the next show is a new appearance of the row.
@@ -1843,7 +1844,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         if !view.isHiddenOrHasHiddenAncestor, suggestions?.set != shownPromptSuggestionSet {
             shownPromptSuggestionSet = suggestions?.set
             if let set = suggestions?.set {
-                promptSuggestionsProvider?.reportShown(set: set, surface: pixelSurface)
+                promptSuggestionsProvider?.reportShown(set: set, surface: pixelSurface, isBurner: burnerMode.isBurner)
                 if heldPromptSuggestionSet != set {
                     heldPromptSuggestionSet = set
                     promptSuggestionsProvider?.holdRow(set: set)

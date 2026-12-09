@@ -54,8 +54,12 @@ final class AIChatPromptSuggestionsProvider {
             .map { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatPromptSuggestions) }
             .prepend(featureFlagger.isFeatureOn(.aiChatPromptSuggestions))
             .removeDuplicates()
-            .map { isOn -> AnyPublisher<Int, Never> in
-                guard isOn, let chatsObserver else { return Empty().eraseToAnyPublisher() }
+            .map { [weak self] isOn -> AnyPublisher<Int, Never> in
+                guard isOn, let chatsObserver else {
+                    // A count from before observation stopped must not qualify a set when it resumes.
+                    self?.chatCount = 0
+                    return Empty().eraseToAnyPublisher()
+                }
                 return chatsObserver.chatCountPublisher().replaceError(with: 0).eraseToAnyPublisher()
             }
             .switchToLatest()
@@ -87,21 +91,24 @@ final class AIChatPromptSuggestionsProvider {
     }
 
     /// The chips for an omnibar input: the one set whose trigger applies alone, while the input is empty.
-    func suggestions(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> (set: ChipSet, chips: [Chip])? {
+    /// `holding` is the set this input already shows a row for, which stays eligible after it latches.
+    func suggestions(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String,
+                     holding: ChipSet? = nil) -> (set: ChipSet, chips: [Chip])? {
         guard text.isEmpty, featureFlagger.isFeatureOn(.aiChatPromptSuggestions),
               let set = Self.triggerSet(attachments: attachments, isCreateImageOn: isCreateImageOn),
-              !isLatched(set) || heldRows[set] != nil else { return nil }
+              !isLatched(set) || holding == set else { return nil }
         return (set, Self.chipSets.chips(for: set))
     }
 
-    func chips(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> [Chip] {
-        suggestions(attachments: attachments, isCreateImageOn: isCreateImageOn, text: text)?.chips ?? []
+    func chips(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String, holding: ChipSet? = nil) -> [Chip] {
+        suggestions(attachments: attachments, isCreateImageOn: isCreateImageOn, text: text, holding: holding)?.chips ?? []
     }
 
     // MARK: - Pixels
 
-    func reportShown(set: ChipSet, surface: AIChatPromptSuggestionsPixelSurface) {
-        recordShown(set: set)
+    /// A Fire Window impression is not recorded: it would leave a durable trace of that window.
+    func reportShown(set: ChipSet, surface: AIChatPromptSuggestionsPixelSurface, isBurner: Bool = false) {
+        if !isBurner { recordShown(set: set) }
         pixelFiring?.fire(AIChatPromptSuggestionsPixel.shown(set: set, surface: surface), frequency: .standard)
     }
 
@@ -177,7 +184,7 @@ final class AIChatPromptSuggestionsProvider {
         latchSeenSets(notify: false)
     }
 
-    /// A native row for `set` stays eligible until `reportRowEnded`, even if the set has latched meanwhile.
+    /// A native row for `set` is on screen until `reportRowEnded`; a latch made meanwhile only notifies after it ends.
     func holdRow(set: ChipSet) {
         heldRows[set, default: 0] += 1
     }
@@ -186,6 +193,7 @@ final class AIChatPromptSuggestionsProvider {
     func reportRowEnded(set: ChipSet) {
         guard let held = heldRows[set] else { return }
         heldRows[set] = held > 1 ? held - 1 : nil
+        flushPendingWrites()
         if heldRows[set] == nil && isLatched(set) { changedSubject.send(()) }
     }
 

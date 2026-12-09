@@ -90,7 +90,7 @@ final class DuckURLSchemeHandler: NSObject, WKURLSchemeHandler {
         case .error:
             handleErrorPage(urlSchemeTask: urlSchemeTask)
         case .games where featureFlagger.isFeatureOn(.offlineGames):
-            OfflineGame.serve(urlSchemeTask)
+            OfflineGame.serve(urlSchemeTask, dataStore: webView.configuration.websiteDataStore)
         case .newTab where isNTPSpecialPageSupported:
             switch requestURL.type {
             case .favicon:

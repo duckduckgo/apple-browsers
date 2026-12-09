@@ -209,49 +209,47 @@ final class WebCacheManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenOfflineGamesFlagIsOnThenClearErasesGamesDataInTheSameStore() async {
-        let dataStore = MockDataStore()
+    func testWhenOfflineGamesFlagIsOnThenClearErasesGamesData() async {
         let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
-        var clearedStores: [WebsiteDataStore] = []
+        var eraseCount = 0
         let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
-                                              websiteDataStore: dataStore,
+                                              websiteDataStore: MockDataStore(),
                                               isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
-                                              clearOfflineGamesData: { clearedStores.append($0) })
+                                              eraseOfflineGamesData: { eraseCount += 1 })
 
         await webCacheManager.clear()
 
-        XCTAssertEqual(clearedStores.count, 1)
-        XCTAssertTrue(clearedStores.first as? MockDataStore === dataStore)
+        XCTAssertEqual(eraseCount, 1)
     }
 
     @MainActor
     func testWhenOfflineGamesFlagIsOffThenClearDoesNotTouchGamesData() async {
         let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: false])
-        var clearCount = 0
+        var eraseCount = 0
         let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
                                               websiteDataStore: MockDataStore(),
                                               isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
-                                              clearOfflineGamesData: { _ in clearCount += 1 })
+                                              eraseOfflineGamesData: { eraseCount += 1 })
 
         await webCacheManager.clear()
 
-        XCTAssertEqual(clearCount, 0)
+        XCTAssertEqual(eraseCount, 0)
     }
 
     @MainActor
     func testWhenOfflineGamesFlagTurnsOffBetweenClearsThenOnlyTheFirstClearErasesGamesData() async {
         let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
-        var clearCount = 0
+        var eraseCount = 0
         let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
                                               websiteDataStore: MockDataStore(),
                                               isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
-                                              clearOfflineGamesData: { _ in clearCount += 1 })
+                                              eraseOfflineGamesData: { eraseCount += 1 })
 
         await webCacheManager.clear()
         featureFlagger.featuresStub[FeatureFlag.offlineGames.rawValue] = false
         await webCacheManager.clear()
 
-        XCTAssertEqual(clearCount, 1)
+        XCTAssertEqual(eraseCount, 1)
     }
 
     // MARK: Mocks

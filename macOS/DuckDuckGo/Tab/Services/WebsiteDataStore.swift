@@ -43,19 +43,16 @@ internal class WebCacheManager {
     private let fireproofDomains: FireproofDomains
     private let websiteDataStore: WebsiteDataStore
     private let isOfflineGamesEnabled: () -> Bool
-    private let clearOfflineGamesData: @MainActor (WebsiteDataStore) async -> Void
+    private let eraseOfflineGamesData: @MainActor () -> Void
 
     init(fireproofDomains: FireproofDomains,
          websiteDataStore: WebsiteDataStore = WKWebsiteDataStore.default(),
          isOfflineGamesEnabled: @escaping () -> Bool = { false },
-         clearOfflineGamesData: @escaping @MainActor (WebsiteDataStore) async -> Void = { dataStore in
-             guard let dataStore = dataStore as? WKWebsiteDataStore else { return }
-             await OfflineGame.clearSavedData(in: dataStore)
-         }) {
+         eraseOfflineGamesData: @escaping @MainActor () -> Void = { OfflineGamesSavedData.shared.erase() }) {
         self.fireproofDomains = fireproofDomains
         self.websiteDataStore = websiteDataStore
         self.isOfflineGamesEnabled = isOfflineGamesEnabled
-        self.clearOfflineGamesData = clearOfflineGamesData
+        self.eraseOfflineGamesData = eraseOfflineGamesData
     }
 
     func clear(baseDomains: Set<String>? = nil, dataClearingWideEventService: DataClearingWideEventService? = nil) async {
@@ -193,9 +190,9 @@ internal class WebCacheManager {
             !URL.duckduckgoDomain.contains(record.displayName) && !URL.duckAiDomain.contains(record.displayName) && !fireproofDomains.fireproofDomains.contains(record.displayName)
         }
         await websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypesExceptCookies, for: removableRecords)
-        // WebKit lists no data record for the duck://games origin, so the games' localStorage needs its own clearing.
+        // The games keep what they save in the app, not in WebKit, so no data record covers it.
         if isOfflineGamesEnabled() {
-            await clearOfflineGamesData(websiteDataStore)
+            eraseOfflineGamesData()
         }
         return .success(())
     }

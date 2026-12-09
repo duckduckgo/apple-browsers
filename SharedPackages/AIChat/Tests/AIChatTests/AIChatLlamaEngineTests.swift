@@ -237,6 +237,34 @@ struct AIChatLlamaEngineTests {
         #expect(runtime.loadCount == 2)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("shutDown returns once a stopped run has ended and the model is freed", .timeLimit(.minutes(1)))
+    func shutDownReturnsAfterTheRunEnds() async throws {
+        let engine = makeEngine()
+        runtime.model.waitsForStop = true
+        let run = Task { try await collect(engine.run(request)) }
+        try await runtime.model.waitUntilGenerating()
+
+        run.cancel()
+        await engine.shutDown()
+
+        #expect(runtime.model.stopWasSeen)
+        #expect(!engine.isModelLoaded)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("After shutDown, a run ends as cancelled without loading the model", .timeLimit(.minutes(1)))
+    func runAfterShutDownDoesNotLoadTheModel() async throws {
+        let engine = makeEngine()
+        await engine.shutDown()
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await collect(engine.run(request))
+        }
+        #expect(runtime.loadCount == 0)
+        #expect(!engine.isModelLoaded)
+    }
+
     /// iOS refuses GPU work from an app in the background, which ends a run with `decodeFailed`.
     @available(iOS 16, macOS 13, *)
     @Test("A failed GPU step mid-answer ends the run as unknown, frees the model, and the next run loads it again", .timeLimit(.minutes(1)))

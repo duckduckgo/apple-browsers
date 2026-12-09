@@ -79,9 +79,10 @@ public enum AIChatLocalModelEngineKind: String, CaseIterable, Sendable {
     case llama
 }
 
-/// A llama.cpp engine can free its model before the file is deleted.
+/// A llama.cpp engine can free its model before the file is deleted, or for good before the app quits.
 public protocol AIChatLocalModelUnloading: AnyObject {
     func unloadModel()
+    func shutDown() async
 }
 
 extension AIChatLlamaEngine: AIChatLocalModelUnloading {}
@@ -354,6 +355,13 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         }
         downloadableModel.engine.unloadModel()
         downloadableModel.installer.uninstall()
+    }
+
+    /// Ends runs and frees the downloadable model's memory before the app quits. The model stays loaded
+    /// for minutes after a run, and llama.cpp aborts the app in `exit()` while a model still holds GPU memory.
+    public func prepareForTermination() async {
+        runQueue.cancelEveryRun()
+        await downloadableModel?.engine.shutDown()
     }
 
     /// Who writes page summaries. A failed download keeps the choice, so Try Again isn't a second opt-in.

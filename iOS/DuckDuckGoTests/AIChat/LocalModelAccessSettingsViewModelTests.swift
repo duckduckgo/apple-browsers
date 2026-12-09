@@ -364,6 +364,8 @@ private final class UnloadableStubEngine: AIChatLocalModelEngine, AIChatLocalMod
     func unloadModel() {
         unloadCount += 1
     }
+
+    func shutDown() async {}
 }
 
 private final class RecordingInstaller: AIChatLocalModelInstalling {

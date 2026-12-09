@@ -29,6 +29,8 @@ public protocol ManagementViewModel: ObservableObject {
     var isAIChatSyncEnabled: Bool { get }
     var isImprovedPairingFlowEnabled: Bool { get }
     var deviceActivityAccountID: String? { get }
+    var deviceActivityNavigationRequest: UUID? { get }
+    var notificationSettings: SyncNotificationSettingsViewModel { get }
     var pendingDeviceActivity: [PendingDeviceActivity] { get }
 
     var isSyncEnabled: Bool { get }

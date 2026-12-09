@@ -404,6 +404,23 @@ final class AIChatLocalModelServiceDownloadableTests {
         #expect(service.config()?.state == .notSetUp)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Before the app quits, runs end and the model is freed, and it stays installed", .timeLimit(.minutes(1)))
+    func prepareForTerminationEndsRunsAndFreesTheModel() async throws {
+        installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
+        llama.keepsRunning = true
+        _ = try service.startRun(request(), for: page)
+        await waitUntil { !llama.runRequests.isEmpty }
+
+        await service.prepareForTermination()
+        await waitUntil { page.chunks.last?.done == true }
+
+        #expect(page.chunks.last?.status == .cancelled)
+        #expect(llama.shutDownCount == 1)
+        #expect(llama.unloadCount == 0)
+        #expect(installer.userCalls.isEmpty)
+    }
+
     // MARK: - Flag
 
     @available(iOS 16, macOS 13, *)
@@ -439,6 +456,7 @@ private final class SettableEngine: AIChatLocalModelEngine, AIChatLocalModelUnlo
     var keepsRunning = false
     private(set) var runRequests: [AIChatLocalRunRequest] = []
     private(set) var unloadCount = 0
+    private(set) var shutDownCount = 0
 
     init(model: AIChatLocalModelInfo) {
         self.model = model
@@ -456,6 +474,10 @@ private final class SettableEngine: AIChatLocalModelEngine, AIChatLocalModelUnlo
 
     func unloadModel() {
         unloadCount += 1
+    }
+
+    func shutDown() async {
+        shutDownCount += 1
     }
 }
 

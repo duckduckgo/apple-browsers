@@ -63,8 +63,8 @@ enum AssistedOptOutText {
 
     static func confirmingSubtitle(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.confirming.subtitle", bundle: .module,
-                                      value: "We're waiting for %@ to confirm it got your request.",
-                                      comment: "Panel subtitle after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.")
+                                      value: "%@ is sending a confirmation email. This can take a few minutes.",
+                                      comment: "Panel subtitle after DuckDuckGo sent the removal request, while the data broker sends its confirmation email. %@ is the data broker name.")
         return String(format: format, brokerName)
     }
 
@@ -112,7 +112,7 @@ enum AssistedOptOutText {
 
     static func unconfirmedSubtitle(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.failed.unconfirmed.subtitle", bundle: .module,
-                                      value: "%@ didn't confirm it received your request, so we stopped.",
+                                      value: "%@ didn't confirm they received the removal request, so we stopped.",
                                       comment: "Panel subtitle after an assisted removal stopped because the data broker's page never confirmed the request. %@ is the data broker name.")
         return String(format: format, brokerName)
     }

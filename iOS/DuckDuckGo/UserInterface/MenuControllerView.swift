@@ -55,27 +55,12 @@ struct MenuControllerView<Content: View>: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIHostingController<Content> {
         let coordinator = context.coordinator
-        
-        let hostingController = HostingController(rootView: content, action: action, secondaryAction: secondaryAction)
-        coordinator.responder = hostingController
-        
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(MenuCoordinator<Content>.tap))
-        hostingController.view.addGestureRecognizer(tap)
 
-        if #available(iOS 16.0, *) {
-            let editMenuDelegate = MenuControllerEditMenuDelegate(
-                menuProvider: { [weak coordinator] in
-                    coordinator?.makeEditMenu()
-                },
-                onDismiss: { [weak coordinator] in
-                    coordinator?.handleEditMenuDismiss()
-                }
-            )
-            let menu = UIEditMenuInteraction(delegate: editMenuDelegate)
-            hostingController.view.addInteraction(menu)
-            coordinator.menu = menu
-            coordinator.editMenuDelegate = editMenuDelegate
-        }
+        let hostingController = HostingController(rootView: content)
+
+        let tap = UITapGestureRecognizer(target: coordinator, action: #selector(MenuCoordinator<Content>.tap))
+        hostingController.view.addGestureRecognizer(tap)
+        hostingController.view.addInteraction(coordinator.menu)
 
         return hostingController
     }
@@ -89,9 +74,7 @@ struct MenuControllerView<Content: View>: UIViewControllerRepresentable {
         context.coordinator.onClose = onClose
     }
 
-    class MenuCoordinator<CoordinatorContent: View>: NSObject {
-        var responder: UIResponder?
-        var observer: Any?
+    class MenuCoordinator<CoordinatorContent: View>: NSObject, UIEditMenuInteractionDelegate {
         var title: String
         var secondaryTitle: String?
         var action: () -> Void
@@ -99,9 +82,7 @@ struct MenuControllerView<Content: View>: UIViewControllerRepresentable {
         var onOpen: (() -> Void)?
         var onClose: (() -> Void)?
 
-        // Define me as UIEditMenuInteraction when iOS 15 is dropped
-        var menu: NSObject?
-        var editMenuDelegate: NSObject?
+        lazy var menu = UIEditMenuInteraction(delegate: self)
 
         init(title: String, secondaryTitle: String?, action: @escaping () -> Void, secondaryAction: (() -> Void)?, onOpen: (() -> Void)?, onClose: (() -> Void)?) {
             self.title = title
@@ -114,68 +95,13 @@ struct MenuControllerView<Content: View>: UIViewControllerRepresentable {
         }
    
         @objc func tap(_ gestureRecognizer: UIGestureRecognizer) {
-            if #available(iOS 16.0, *) {
-                handleEditMenuTap(gestureRecognizer)
-            } else {
-                handleLegacyMenuTap(gestureRecognizer)
+            if gestureRecognizer.state == .ended, let view = gestureRecognizer.view {
+                menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: view.center))
             }
             onOpen?()
         }
 
-        // MARK: Private
-
-        private func handleLegacyMenuTap(_ gestureRecognizer: UIGestureRecognizer) {
-            let menu = UIMenuController.shared
-
-            guard gestureRecognizer.state == .ended, let view = gestureRecognizer.view, !menu.isMenuVisible else {
-                return
-            }
-
-            responder?.becomeFirstResponder()
-
-            menu.menuItems = [
-                UIMenuItem(title: self.title, action: #selector(HostingController<CoordinatorContent>.menuItemAction(_:)))
-            ]
-
-            if let secondaryTitle = secondaryTitle, !secondaryTitle.isEmpty, secondaryAction != nil {
-                menu.menuItems?.append(UIMenuItem(title: secondaryTitle,
-                                                  action: #selector(HostingController<CoordinatorContent>.menuItemSecondaryAction(_:))))
-            }
-
-            menu.showMenu(from: view, rect: view.bounds)
-
-            observer = NotificationCenter.default.addObserver(forName: UIMenuController.willHideMenuNotification,
-                                                              object: nil,
-                                                              queue: nil) { [weak self] _ in
-                self?.handleClose()
-            }
-        }
-
-        private func handleClose() {
-            if let observer {
-                NotificationCenter.default.removeObserver(observer)
-            }
-            responder?.resignFirstResponder()
-            onClose?()
-        }
-
-        @available(iOS 16.0, *)
-        private func handleEditMenuTap(_ gestureRecognizer: UIGestureRecognizer) {
-            guard let menuInteraction = menu as? UIEditMenuInteraction else {
-                return
-            }
-
-            guard gestureRecognizer.state == .ended, let view = gestureRecognizer.view else {
-                return
-            }
-
-            let menuConfig = UIEditMenuConfiguration.init(identifier: nil, sourcePoint: view.center)
-
-            menuInteraction.presentEditMenu(with: menuConfig)
-        }
-
-        @available(iOS 16.0, *)
-        func makeEditMenu() -> UIMenu? {
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
             var actions: [UIAction] = [.init(title: title) { [weak self] _ in
                 self?.action()
             }]
@@ -186,73 +112,28 @@ struct MenuControllerView<Content: View>: UIViewControllerRepresentable {
                 })
             }
 
-            let uiMenu: UIMenu = .init(title: "menu",
-                                       children: actions)
-
-            return uiMenu
+            return UIMenu(title: "menu", children: actions)
         }
 
-        @available(iOS 16.0, *)
-        func handleEditMenuDismiss() {
-            handleClose()
-        }
-
-        // Delete me when iOS 15 is dropped
-        deinit {
-            if let observer = observer {
-                NotificationCenter.default.removeObserver(observer)
-            }
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration, animator: any UIEditMenuInteractionAnimating) {
+            onClose?()
         }
     }
     
     class HostingController<HostedContent: View>: UIHostingController<HostedContent> {
-        private var action: (() -> Void)?
-        private var secondaryAction: (() -> Void)?
-
-        convenience init(rootView: HostedContent, action: @escaping () -> Void, secondaryAction: (() -> Void)?) {
-            self.init(rootView: rootView)
-
-            self.action = action
-            self.secondaryAction = secondaryAction
+        override init(rootView: HostedContent) {
+            super.init(rootView: rootView)
 
             preferredContentSize = view.intrinsicContentSize
             view.backgroundColor = .clear
             
             disableSafeArea()
         }
-        
-        override var canBecomeFirstResponder: Bool {
-            true
-        }
 
-        // Delete me when iOS 15 is dropped
-        @objc func menuItemAction(_ sender: Any) {
-            self.action?()
-        }
-
-        // Delete me when iOS 15 is dropped
-        @objc func menuItemSecondaryAction(_ sender: Any) {
-            self.secondaryAction?()
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
         }
     }
 
-}
-
-@available(iOS 16.0, *)
-private final class MenuControllerEditMenuDelegate: NSObject, UIEditMenuInteractionDelegate {
-    private let menuProvider: () -> UIMenu?
-    private let onDismiss: () -> Void
-
-    init(menuProvider: @escaping () -> UIMenu?, onDismiss: @escaping () -> Void) {
-        self.menuProvider = menuProvider
-        self.onDismiss = onDismiss
-    }
-
-    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
-        menuProvider()
-    }
-
-    func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration, animator: any UIEditMenuInteractionAnimating) {
-        onDismiss()
-    }
 }

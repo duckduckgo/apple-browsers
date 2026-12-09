@@ -19,6 +19,7 @@
 
 import XCTest
 @testable import DuckDuckGo
+import Core
 import FeatureFlags_iOS
 import PrivacyConfig
 
@@ -36,6 +37,20 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
             return XCTFail("Expected a disabled default")
         }
         XCTAssertTrue(flag.supportsLocalOverriding)
+    }
+
+    func testOnlyWebPagesAreEligibleWhenTheFlagIsOn() {
+        let tabs = [
+            Tab(uid: "web", link: Link(title: nil, url: URL(string: "https://example.com")!), fireTab: false),
+            Tab(uid: "home", fireTab: false),
+            Tab(uid: "chat", link: Link(title: nil, url: URL(string: "https://duck.ai")!), fireTab: false),
+        ]
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
+
+        XCTAssertEqual(feature.eligibleTabs(in: tabs).map(\.uid), ["web"])
+        flags.enabledFeatureFlags = []
+        XCTAssertTrue(feature.eligibleTabs(in: tabs).isEmpty)
     }
 
     func testAvailabilityReadsTheCurrentFlagState() {

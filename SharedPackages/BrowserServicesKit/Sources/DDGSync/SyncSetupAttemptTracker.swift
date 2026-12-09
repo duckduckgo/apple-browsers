@@ -156,10 +156,7 @@ public final class SyncSetupAttemptTracker {
     }
 
     public func recordDeviceAuthPassed(withinGracePeriod: Bool) {
-        update {
-            guard $0.deviceAuthGracePeriod == nil else { return }
-            $0.deviceAuthGracePeriod = withinGracePeriod
-        }
+        update { $0.deviceAuthGracePeriod = withinGracePeriod }
     }
 
     public func closeCodeScreen() {

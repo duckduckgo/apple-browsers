@@ -235,13 +235,13 @@ final class SyncSetupAttemptTrackerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("The first time device auth lets the user through sets device_auth_grace_period, without a step",
+    @Test("The last time device auth lets the user through sets device_auth_grace_period, without a step",
           .timeLimit(.minutes(1)),
           arguments: [(true, "true"), (false, "false")])
     func deviceAuthPassed(withinGracePeriod: Bool, expected: String) {
         start()
-        tracker.recordDeviceAuthPassed(withinGracePeriod: withinGracePeriod)
         tracker.recordDeviceAuthPassed(withinGracePeriod: !withinGracePeriod)
+        tracker.recordDeviceAuthPassed(withinGracePeriod: withinGracePeriod)
         tracker.end(.userClosed)
 
         #expect(sent.first?.parameters["feature.data.ext.device_auth_grace_period"] == expected)

@@ -66,7 +66,8 @@ enum IOSLaunchSettings {
              disableAnimations(setLaunchArgument: dependencies.setLaunchArgument)]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
-            + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
+            + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument),
+               privacyConfigFeatures(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)]
             + settingsScreen(dependencies.appSettings,
                              appDefaults: dependencies.appDefaults,
                              keyValueStore: dependencies.keyValueStore,
@@ -132,6 +133,26 @@ enum IOSLaunchSettings {
                 setLaunchArgument(cohortID, LaunchOptionsHandler.experimentArgumentKey(for: flag))
             })
         }
+    }
+
+    /// For this launch only. Stored and downloaded configs are ignored, so the states hold for the whole launch.
+    static func privacyConfigFeatures(setLaunchArgument: @escaping SetLaunchArgument,
+                                      requires requirements: [String: LaunchProfileValue]) -> LaunchSetting {
+        LaunchSetting("privacyConfig.features",
+                      summary: "Sets privacy config features to these states, such as {\"toggleReports\": \"disabled\"}, on top of the bundled config.",
+                      requires: requirements,
+                      validate: { (states: [String: String]) in
+            do {
+                _ = try AppPrivacyConfigurationDataProvider.bundledConfig(applying: states)
+            } catch {
+                throw LaunchSettingInvalidValue("\(error)")
+            }
+        }, write: { states in
+            guard let json = String(bytes: try JSONEncoder().encode(states), encoding: .utf8) else {
+                throw LaunchSettingInvalidValue("can't encode \(states) as JSON.")
+            }
+            setLaunchArgument(json, AppPrivacyConfigurationDataProvider.featureStatesLaunchArgument)
+        })
     }
 
     static func privacyConfigURL(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {

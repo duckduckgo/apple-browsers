@@ -67,12 +67,15 @@ struct DuckAISharePixelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Files over the limit are reported as over_limit", .timeLimit(.minutes(1)))
-    func overLimitReason() {
+    @Test("Each failure reports its reason", .timeLimit(.minutes(1)), arguments: [
+        (DuckAISharePixel.AttachFailure.overLimit, "over_limit"),
+        (.modelsUnavailable, "models_unavailable")
+    ])
+    func failureReasons(failure: DuckAISharePixel.AttachFailure, reason: String) {
         let pixelKit = PixelKitMock()
 
-        DuckAISharePixelReporter(pixelFiring: pixelKit).attachFailed(.overLimit)
+        DuckAISharePixelReporter(pixelFiring: pixelKit).attachFailed(failure)
 
-        #expect(pixelKit.actualFireCalls.last?.pixel.parameters == ["reason": "over_limit"])
+        #expect(pixelKit.actualFireCalls.last?.pixel.parameters == ["reason": reason])
     }
 }

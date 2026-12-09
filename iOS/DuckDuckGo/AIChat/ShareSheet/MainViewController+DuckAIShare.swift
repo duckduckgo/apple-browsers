@@ -109,8 +109,9 @@ extension MainViewController {
         }
     }
 
-    /// Reads the files off the main thread, removes the share from disk, then hands it to the input, which attaches
-    /// it once the model list is ready. Called when the tab's new chat input is bound, cold launch included.
+    /// Reads the files off the main thread, then hands them to the input, which attaches them once the model list is
+    /// ready. The share stays on disk until then, so it isn't gone before it has landed (the 24h expiry and the Fire
+    /// button clear one the app never finishes). Called when the tab's new chat input is bound, cold launch included.
     func attachSharedContent(_ content: DuckAISharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID,
                              instrumentation: DuckAIShareInstrumentation? = nil) {
         let instrumentation = instrumentation ?? (featureFlagger.isFeatureOn(.aiChatShareSheet)
@@ -121,14 +122,17 @@ extension MainViewController {
         }
         Task { @MainActor [weak coordinator] in
             let input = await Task.detached(priority: .userInitiated) {
-                let input = DuckAISharedInput.load(content, from: store)
-                store.remove(contentID: content.id)
-                return input
+                DuckAISharedInput.load(content, from: store)
             }.value
             if input.unreadableFileCount > 0 {
                 instrumentation.attachFailed(.fileUnreadable)
             }
-            coordinator?.attachSharedInput(input, toTab: tabUID, instrumentation: instrumentation)
+            let removeShare = { Task.detached(priority: .utility) { store.remove(contentID: content.id) } }
+            guard let coordinator else {
+                _ = removeShare()
+                return
+            }
+            coordinator.attachSharedInput(input, toTab: tabUID, instrumentation: instrumentation) { _ = removeShare() }
         }
     }
 }

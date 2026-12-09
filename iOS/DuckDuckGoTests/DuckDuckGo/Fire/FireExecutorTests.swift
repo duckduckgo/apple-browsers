@@ -320,6 +320,15 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(clearCount, 1)
     }
 
+    func testWhenFireModeIsBurnedThenSharedContentIsCleared() async {
+        var clearCount = 0
+        let executor = makeFireExecutor(clearSharedContent: { clearCount += 1 })
+
+        await executor.burn(request: makeFireRequest(options: .all, scope: .fireMode), applicationState: .unknown)
+
+        XCTAssertEqual(clearCount, 1)
+    }
+
     func testWhenOnlyTabsAreBurnedThenSharedContentIsKept() async {
         var clearCount = 0
         let executor = makeFireExecutor(clearSharedContent: { clearCount += 1 })

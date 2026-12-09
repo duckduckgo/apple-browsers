@@ -55,6 +55,8 @@ enum DuckAISharePixel: PixelKit.Event {
         case notAttached = "not_attached"
         /// More images than the tier's limit, or more files than the extension takes.
         case overLimit = "over_limit"
+        /// Duck.ai's model list didn't load, so the files couldn't be checked or attached.
+        case modelsUnavailable = "models_unavailable"
     }
 
     case received(DuckAISharedContent)

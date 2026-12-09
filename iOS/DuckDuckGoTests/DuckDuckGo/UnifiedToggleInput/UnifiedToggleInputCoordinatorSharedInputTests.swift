@@ -136,6 +136,67 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(instrumentation.failures, [.overLimit])
     }
 
+    func testWhenTheShareLandsThenItIsSettledOnceSoItsFilesCanBeDeleted() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.activateForTab(tab)
+        var settled = 0
+
+        sut.attachSharedInput(makeInput([.image], text: nil), toTab: tab, instrumentation: instrumentation) { settled += 1 }
+        XCTAssertEqual(settled, 0, "Kept on disk while it waits for the model list")
+
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.modelStore.onModelsUpdated?()
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertEqual(settled, 1)
+    }
+
+    func testWhenTheModelListFailsToLoadThenTheTextLandsAndModelsUnavailableIsReported() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.activateForTab(tab)
+        var settled = 0
+
+        sut.attachSharedInput(makeInput([.image], text: "Describe"), toTab: tab, instrumentation: instrumentation) { settled += 1 }
+        sut.modelStore.onModelsUpdated?()
+        XCTAssertEqual(settled, 0, "An update without models isn't a failure")
+        sut.modelStore.onModelsFetchFailed?()
+
+        XCTAssertEqual(sut.currentText, "Describe")
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(instrumentation.failures, [.modelsUnavailable])
+        XCTAssertEqual(settled, 1)
+    }
+
+    func testWhenTheModelListNeverLoadsThenTheShareGivesUpAfterTheTimeout() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.sharedInputModelsTimeout = 0.05
+        sut.activateForTab(tab)
+        let settled = expectation(description: "settled")
+
+        sut.attachSharedInput(makeInput([.pdf], text: "Summarize"), toTab: tab, instrumentation: instrumentation) { settled.fulfill() }
+        wait(for: [settled], timeout: 5)
+
+        XCTAssertEqual(sut.currentText, "Summarize")
+        XCTAssertEqual(instrumentation.failures, [.modelsUnavailable])
+
+        sut.modelStore.models = [makeModel(id: "vision", images: true, files: ["application/pdf"])]
+        sut.modelStore.onModelsUpdated?()
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty, "A share given up on doesn't land later")
+    }
+
+    func testWhenATextOnlyShareTimesOutThenNothingIsReported() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.sharedInputModelsTimeout = 0.05
+        sut.activateForTab(tab)
+        let settled = expectation(description: "settled")
+
+        sut.attachSharedInput(makeInput([], text: "https://duckduckgo.com"), toTab: tab, instrumentation: instrumentation) { settled.fulfill() }
+        wait(for: [settled], timeout: 5)
+
+        XCTAssertEqual(sut.currentText, "https://duckduckgo.com")
+        XCTAssertEqual(instrumentation.failures, [])
+    }
+
     // MARK: - Helpers
 
     private func makeCoordinator(selectedModelId: String) -> UnifiedToggleInputCoordinator {

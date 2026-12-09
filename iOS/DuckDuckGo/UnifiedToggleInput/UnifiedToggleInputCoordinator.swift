@@ -254,8 +254,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private let sessionMonitor: UTISessionMonitor
     private(set) var currentTabUID: TabUID?
     private var lastActivatedTabUID: TabUID?
-    /// Content shared from the share sheet, waiting for its tab's model list. See `attachSharedInput`.
-    private var pendingSharedInput: PendingSharedInput?
+    /// Content shared from the share sheet, by tab, waiting for the model list. See `attachSharedInput`.
+    private var pendingSharedInputs: [TabUID: PendingSharedInput] = [:]
+    /// How long a share waits for the model list before its text lands without its files.
+    var sharedInputModelsTimeout: TimeInterval = 10
     private var isApplyingState = false
     /// Raised only around the dismiss-time attachment strip, so that clear isn't mistaken for the
     /// user emptying the bar. Synchronous: `clearAttachments` calls back inline.
@@ -764,6 +766,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         modelStore.onModelsUpdated = { [weak self] in
             self?.handleModelsUpdated()
+        }
+        modelStore.onModelsFetchFailed = { [weak self] in
+            self?.settlePendingSharedInputWithoutModels()
         }
         subscribeToGeneratingState()
         subscribeToStopGeneratingTap()
@@ -3847,24 +3852,39 @@ extension AIChatVoiceInChatAvailability.Reason {
 extension UnifiedToggleInputCoordinator {
 
     struct PendingSharedInput {
+        let id = UUID()
         let input: DuckAISharedInput
         let tabUID: TabUID
         let instrumentation: DuckAIShareInstrumentation
+        /// Called once the share has landed or been given up on, so its files can be deleted.
+        let onSettled: () -> Void
     }
 
     static let sharedFileAttachmentSource = "share_sheet"
 
     /// Puts content shared from the share sheet into `tabUID`'s input, unsent. Waits for the model list, because a
     /// model update drops attachments the selected model can't take. Moves the chat to a model that takes every file
-    /// when the selected one doesn't, and says so.
-    func attachSharedInput(_ input: DuckAISharedInput, toTab tabUID: TabUID, instrumentation: DuckAIShareInstrumentation) {
-        pendingSharedInput = PendingSharedInput(input: input, tabUID: tabUID, instrumentation: instrumentation)
+    /// when the selected one doesn't, and says so. If the list fails to load, or hasn't after
+    /// `sharedInputModelsTimeout`, the text lands alone and the input says the files couldn't be attached.
+    func attachSharedInput(_ input: DuckAISharedInput, toTab tabUID: TabUID, instrumentation: DuckAIShareInstrumentation,
+                           onSettled: @escaping () -> Void = {}) {
+        if let replaced = pendingSharedInputs[tabUID] {
+            settleWithoutModels(replaced)
+        }
+        let pending = PendingSharedInput(input: input, tabUID: tabUID, instrumentation: instrumentation, onSettled: onSettled)
+        pendingSharedInputs[tabUID] = pending
         applyPendingSharedInputIfReady()
+        DispatchQueue.main.asyncAfter(deadline: .now() + sharedInputModelsTimeout) { [weak self] in
+            guard let self, let waiting = self.pendingSharedInputs[tabUID], waiting.id == pending.id else { return }
+            Logger.aiChat.error("Ask Duck.ai: the model list didn't load in time for a share")
+            self.settleWithoutModels(waiting)
+        }
     }
 
     private func applyPendingSharedInputIfReady() {
-        guard let pending = pendingSharedInput, pending.tabUID == currentTabUID, !modelStore.models.isEmpty else { return }
-        pendingSharedInput = nil
+        guard let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID], !modelStore.models.isEmpty else { return }
+        pendingSharedInputs[tabUID] = nil
+        defer { pending.onSettled() }
         let input = pending.input
         let selectedModelID = modelStore.persistedModelId
         if !input.files.isEmpty,
@@ -3902,6 +3922,37 @@ extension UnifiedToggleInputCoordinator {
         }
         reportFilesLeftOut(imagesOverLimit: imagesOverLimit, omitted: input.omittedFileCount,
                            otherFilesNotAttached: otherFilesNotAttached, instrumentation: pending.instrumentation)
+    }
+
+    /// The current tab's share, once a fetch of the model list has failed with none loaded.
+    private func settlePendingSharedInputWithoutModels() {
+        guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID] else { return }
+        Logger.aiChat.error("Ask Duck.ai: the model list failed to load for a share")
+        settleWithoutModels(pending)
+    }
+
+    /// Without the model list nothing can check the files, so only the text lands, on its tab if that is still on
+    /// screen. Nothing is lost silently: the input says so and `models_unavailable` is reported.
+    private func settleWithoutModels(_ pending: PendingSharedInput) {
+        pendingSharedInputs[pending.tabUID] = nil
+        defer { pending.onSettled() }
+        let input = pending.input
+        let hasFiles = !input.files.isEmpty || input.omittedFileCount > 0
+        if hasFiles || input.unreadableFileCount > 0 {
+            pending.instrumentation.attachFailed(.modelsUnavailable)
+        }
+        guard pending.tabUID == currentTabUID else { return }
+        if let text = input.text {
+            setText(text)
+        }
+        if displayState == .aiTab(.collapsed) {
+            expandIfOnExpandedInputHost()
+        }
+        if hasFiles {
+            DispatchQueue.main.async { [weak self] in
+                self?.presentRejectionBanner(UserText.duckAIShareFilesNotAttached)
+            }
+        }
     }
 
     /// Files the limits turned away show the input's own limit message, as a paste over the limit does. A rejected

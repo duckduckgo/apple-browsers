@@ -85,11 +85,12 @@ struct FireRequest {
         case normalMode
         case all
 
-        /// Whether the burn reaches data that belongs to no tab, such as files shared to Ask Duck.ai.
+        /// Whether the burn clears data that belongs to no tab, such as files shared to Ask Duck.ai and still waiting
+        /// to be attached. Any burn of a whole mode does, fire mode included.
         var clearsSharedContent: Bool {
             switch self {
-            case .all, .normalMode: return true
-            case .tab, .fireMode: return false
+            case .all, .normalMode, .fireMode: return true
+            case .tab: return false
             }
         }
     }

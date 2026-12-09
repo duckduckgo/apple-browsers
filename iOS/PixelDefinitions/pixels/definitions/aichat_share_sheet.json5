@@ -31,8 +31,8 @@
             {
                 "key": "reason",
                 "type": "string",
-                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, a PDF was rejected, or this iPad has no full-tab Duck.ai chat input. over_limit: more images than the tier's limit, or more than the 10 files the share sheet action takes.",
-                "enum": ["content_unavailable", "file_unreadable", "not_attached", "over_limit"]
+                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, a PDF was rejected, or this iPad has no full-tab Duck.ai chat input. over_limit: more images than the tier's limit, or more than the 10 files the share sheet action takes. models_unavailable: Duck.ai's model list didn't load in time, so only the text was kept.",
+                "enum": ["content_unavailable", "file_unreadable", "not_attached", "over_limit", "models_unavailable"]
             }
         ],
         "expires": "2027-06-30"

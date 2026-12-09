@@ -26,6 +26,8 @@ public protocol SubscriptionStatusProviding: SubscriptionAuthenticationStateProv
     /// - Parameter forceRefresh: When `true`, skips the cache and fetches the subscription from the remote backend. When `false`, returns the cached subscription if available, otherwise fetches remotely.
     /// - Returns: The subscription if available, or `nil` if no subscription exists on the backend.
     /// - Throws: `SubscriptionTokenError.noTokenAvailable` if the user is not authenticated. `SubscriptionManagerError.noLocalSubscription` if the token is invalid and no cached subscription is available.
+    /// - Note: When a forced fetch returns a subscription that differs from the cached one, the token is refreshed too, so the
+    ///   entitlements follow the new plan.
     /// - Note: This method may post `.subscriptionDidChange` notifications from an arbitrary async context. Subscribers must dispatch to the main thread if needed (e.g. `.receive(on: DispatchQueue.main)`).
     @discardableResult func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription?
 
@@ -53,11 +55,6 @@ public protocol SubscriptionStatusProviding: SubscriptionAuthenticationStateProv
     /// Returns the enabled status of all entitlements in a single token fetch.
     /// This is more efficient than calling `isFeatureEnabled` multiple times.
     func getAllEntitlementStatus() async -> EntitlementStatus
-
-    /// Refreshes the token so that it carries the entitlements the server has now, for example after a purchase or a plan change.
-    /// Posts `entitlementsDidChange` when they differ from the cached ones. A failure keeps the session, except a rejected
-    /// refresh, which goes through token recovery as any other refresh does.
-    func refreshEntitlements() async
 }
 
 extension SubscriptionStatusProviding {

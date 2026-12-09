@@ -66,7 +66,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         HostnameMatchingRule.makeExactRule(for: subscriptionManager.url(for: .baseURL)) ?? .exact(hostname: OriginDomains.duckduckgo)
     ])
 
-    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     var subscriptionPlatform: SubscriptionEnvironment.PurchasePlatform { subscriptionManager.currentEnvironment.purchasePlatform }
     let stripePurchaseFlow: any StripePurchaseFlow
     let subscriptionEventReporter: SubscriptionEventReporter
@@ -94,7 +94,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     private let pendingTransactionHandler: PendingTransactionHandling
     private let flowPerformer: any SubscriptionFlowsExecuting
 
-    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
+    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
                 subscriptionSuccessPixelHandler: SubscriptionAttributionPixelHandling = SubscriptionAttributionPixelHandler(),
                 stripePurchaseFlow: StripePurchaseFlow,
                 uiHandler: SubscriptionUIHandling,
@@ -243,7 +243,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     // MARK: -
 
     func backToSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
-        await subscriptionManager.refreshEntitlements()
+        try? await subscriptionManager.account(forceRefresh: true)
         DispatchQueue.main.async { [weak self] in
             self?.notificationCenter.post(name: .subscriptionPageCloseAndOpenPreferences, object: self)
         }

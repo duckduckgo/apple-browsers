@@ -209,6 +209,10 @@ extension MainViewController {
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .customButton)
     }
 
+    func endNewTabPageSessionWithHomeButton() {
+        newTabPageSessionInstrumentation.visitEnded(terminalAction: .homeButton)
+    }
+
     /// Ends the visit on a burn, whichever surface it was started from.
     ///
     /// Called as the burn begins rather than once it finishes, because clearing lands the user back

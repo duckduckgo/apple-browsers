@@ -102,7 +102,7 @@ struct NewTabPageSessionWideEventDataTests {
         #expect(NewTabPageSessionWideEventData.metadata.pixelName == "new_tab_page_session")
         #expect(NewTabPageSessionWideEventData.metadata.featureName == "new-tab-page-session")
         #expect(NewTabPageSessionWideEventData.metadata.type == "ios-new-tab-page-session")
-        #expect(NewTabPageSessionWideEventData.metadata.version == "1.2.1")
+        #expect(NewTabPageSessionWideEventData.metadata.version == "1.2.2")
     }
 
     @available(iOS 16, *)
@@ -228,10 +228,11 @@ struct NewTabPageSessionWideEventDataTests {
             .swipeToOtherTab,
             .deleteData,
             .customButton,
+            .homeButton,
             .menuItemSelected,
         ]
 
-        #expect(successActions.count == 12)
+        #expect(successActions.count == 13)
 
         for action in successActions {
             // No reason attached, so the sender never writes `status_reason` for a
@@ -275,6 +276,7 @@ struct NewTabPageSessionWideEventDataTests {
             (.swipeToOtherTab, "swipe_to_other_tab"),
             (.deleteData, "delete_data"),
             (.customButton, "custom_button"),
+            (.homeButton, "home_button"),
             (.menuItemSelected, "menu_item_selected"),
             (.noActionTimeout, "no_action_timeout"),
             (.maxDurationExceeded, "max_duration_exceeded"),

@@ -322,6 +322,23 @@ struct NewTabPageSessionInstrumentationTests {
     }
 
     @available(iOS 16, *)
+    @Test("visitEnded with the Home button completes as SUCCESS and records home_button", .timeLimit(.minutes(1)))
+    func visitEndedWithHomeButtonCompletesAsSuccess() {
+        let (sut, wideEvent, _) = makeSUT()
+        sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: false)
+
+        sut.visitEnded(terminalAction: .homeButton)
+
+        guard let completion = lastCompletion(wideEvent) else {
+            Issue.record("Expected a completion")
+            return
+        }
+        #expect(completion.0.terminalAction == .homeButton)
+        #expect(completion.0.terminalAction?.rawValue == "home_button")
+        #expect(completion.1 == .success(reason: nil))
+    }
+
+    @available(iOS 16, *)
     @Test("visitEnded marks first interaction when no action preceded it", .timeLimit(.minutes(1)))
     func visitEndedMarksFirstInteractionIfNotSet() {
         let (sut, wideEvent, clock) = makeSUT()

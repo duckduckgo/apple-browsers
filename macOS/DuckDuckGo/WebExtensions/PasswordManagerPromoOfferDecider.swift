@@ -22,7 +22,6 @@ import Persistence
 import PrivacyConfig
 import WebExtensions
 
-/// What to offer the user about password manager extensions.
 enum PasswordManagerPromoOffer: Equatable {
     /// Offers to add the password manager the user already has.
     case install(ChromeWebStoreListing)
@@ -56,7 +55,6 @@ struct PasswordManagerPromoOfferDecider {
         self.keyValueStore = keyValueStore
     }
 
-    /// What to offer right now, or `nil` for nothing.
     func decideOffer() -> PasswordManagerPromoOffer? {
         guard
             availability.isExtensionManagementAvailable,
@@ -81,7 +79,6 @@ struct PasswordManagerPromoOfferDecider {
             return nil
         }
 
-        // After Not Now, the install offer never comes back.
         guard !isInstallDeclined else {
             return .discover
         }

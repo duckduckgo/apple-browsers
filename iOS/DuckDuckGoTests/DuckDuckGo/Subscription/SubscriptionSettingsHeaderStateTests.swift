@@ -27,7 +27,7 @@ struct SubscriptionSettingsHeaderStateTests {
     @available(iOS 16, macOS 13, *)
     @Test("A subscription that no longer auto-renews shows the expiring state with its details", .timeLimit(.minutes(1)), arguments: [false, true])
     func notAutoRenewableIsExpiring(isTrial: Bool) {
-        let details = "Your subscription will expire on October 22, 2026."
+        let details = "Your subscription will expire on\nOctober 22, 2026."
         #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: isTrial, status: .notAutoRenewable, expiringDetails: details) == .expiring(details))
         #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: isTrial, status: .notAutoRenewable, expiringDetails: nil) == .expiring(nil))
     }

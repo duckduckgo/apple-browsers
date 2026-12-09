@@ -131,7 +131,7 @@ struct SubscriptionSettingsHeaderView: View {
     VStack(spacing: 8) {
         SubscriptionSettingsHeaderView(state: .subscribed, tierBadge: .plus)
         SubscriptionSettingsHeaderView(state: .subscribed, tierBadge: .pro)
-        SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on October 22, 2026."), tierBadge: .plus)
+        SubscriptionSettingsHeaderView(state: .expiring("Your subscription will expire on\nOctober 22, 2026."), tierBadge: .plus)
         SubscriptionSettingsHeaderView(state: .expired("Your subscription expired on April 20, 2027"))
         SubscriptionSettingsHeaderView(state: .activating)
     }

@@ -135147,6 +135147,30 @@
         }
       }
     },
+    "webExtensions.passwords-promo.subtitle" : {
+      "comment" : "Subtitle of the Passwords panel footer that points to the password manager extensions",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like 1Password now work in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "webExtensions.passwords-promo.title" : {
+      "comment" : "Title of the Passwords panel footer that points to the password manager extensions",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add your password manager"
+          }
+        }
+      }
+    },
     "webExtensions.permissions.allWebsites" : {
       "comment" : "Extension permission to access every website",
       "extractionState" : "extracted_with_value",

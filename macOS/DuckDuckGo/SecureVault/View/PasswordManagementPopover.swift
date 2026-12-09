@@ -66,7 +66,7 @@ final class PasswordManagementPopover: NSPopover {
     }
 
     private func setupContentController() {
-        let controller = PasswordManagementViewController.create(pinningManager: pinningManager)
+        let controller = PasswordManagementViewController.create(pinningManager: pinningManager, showsPasswordManagerPromo: true)
         contentViewController = controller
     }
 }

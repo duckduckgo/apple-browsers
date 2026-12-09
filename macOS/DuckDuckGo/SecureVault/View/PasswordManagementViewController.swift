@@ -43,9 +43,12 @@ protocol PasswordManagementDelegate: AnyObject {
 
 final class PasswordManagementViewController: NSViewController {
 
-    static func create(pinningManager: PinningManager, pixelFiring: (any PixelKitFiring)? = PixelKit.shared) -> Self {
+    static func create(pinningManager: PinningManager,
+                       showsPasswordManagerPromo: Bool = false,
+                       pixelFiring: (any PixelKitFiring)? = PixelKit.shared) -> Self {
         let controller = Self(nibName: nil, bundle: nil)
         controller.pinningManager = pinningManager
+        controller.showsPasswordManagerPromo = showsPasswordManagerPromo
         controller.pixelFiring = pixelFiring
         // Calling loadView() directly won't send viewDidLoad()
         _ = controller.view
@@ -70,9 +73,11 @@ final class PasswordManagementViewController: NSViewController {
         static let emptyStateButtonHeight: CGFloat = 28
         static let unlockButtonSize = CGSize(width: 170, height: 28)
         static let cornerRadius: CGFloat = 4
+        static let promoFooterHeight: CGFloat = 72
     }
 
     var pinningManager: PinningManager!
+    private var showsPasswordManagerPromo = false
 
     weak var delegate: PasswordManagementDelegate?
 
@@ -93,6 +98,8 @@ final class PasswordManagementViewController: NSViewController {
     private var searchField: SearchField!
     private var divider: NSView!
     private var emptyState: NSView!
+    private var contentStack: NSStackView!
+    private var promoFooter: NSView?
     private var emptyStateImageView: NSImageView!
     private var emptyStateTitle: NSTextField!
     private var emptyStateMessageHeight: NSLayoutConstraint!
@@ -431,8 +438,14 @@ final class PasswordManagementViewController: NSViewController {
         contentView.addSubview(divider)
         contentView.addSubview(lockScreen)
 
+        contentStack = NSStackView(views: [contentView])
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.orientation = .vertical
+        contentStack.alignment = .centerX
+        contentStack.spacing = 0
+
         view.addSubview(boxView)
-        view.addSubview(contentView)
+        view.addSubview(contentStack)
 
         emptyStateMessageHeight = emptyStateMessageContainer.heightAnchor
             .constraint(equalToConstant: LayoutConstants.emptyStateMessageHeight)
@@ -443,8 +456,8 @@ final class PasswordManagementViewController: NSViewController {
             boxView.widthAnchor.constraint(equalTo: view.widthAnchor),
             boxView.heightAnchor.constraint(equalTo: view.heightAnchor),
 
-            contentView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            contentView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            contentStack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            contentStack.topAnchor.constraint(equalTo: view.topAnchor),
             contentView.widthAnchor.constraint(equalToConstant: LayoutConstants.innerSize.width),
             contentView.heightAnchor.constraint(equalToConstant: LayoutConstants.innerSize.height),
 
@@ -722,6 +735,7 @@ final class PasswordManagementViewController: NSViewController {
         if hidden {
             divider.isHidden = true
             emptyState.isHidden = true
+            updatePromoFooter(for: nil)
         } else {
             divider.isHidden = isEditing
             updateEmptyState(state: listModel?.emptyState)
@@ -1614,6 +1628,7 @@ final class PasswordManagementViewController: NSViewController {
         } else {
             showEmptyState(category: listModel.sortDescriptor.category)
         }
+        updatePromoFooter(for: state)
     }
 
     private func showEmptyState(category: SecureVaultSorting.Category) {
@@ -1739,6 +1754,74 @@ extension PasswordManagementViewController: NSMenuItemValidation {
         guard let vault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter.shared) else { return false }
         let accounts = (try? vault.accounts()) ?? []
         return !accounts.isEmpty
+    }
+}
+
+// MARK: - Password Manager Promo Footer
+
+private extension PasswordManagementViewController {
+
+    /// Follows the data rather than the empty state view, which hides while a new item is being added.
+    func updatePromoFooter(for state: PasswordManagementItemListModel.EmptyState?) {
+        removePromoFooter()
+
+        let showsFooter = shouldShowPromoFooter(for: state)
+        updatePreferredContentSize(showsPromoFooter: showsFooter)
+
+        if showsFooter {
+            addPromoFooter()
+        }
+    }
+
+    func shouldShowPromoFooter(for state: PasswordManagementItemListModel.EmptyState?) -> Bool {
+        showsPasswordManagerPromo
+            && isEmptyForPromoFooter(state)
+            && hasPasswordManagerPromoOffer
+    }
+
+    func isEmptyForPromoFooter(_ state: PasswordManagementItemListModel.EmptyState?) -> Bool {
+        [.noData, .logins].contains(state)
+    }
+
+    /// Decided afresh on every update, so an offer declined or fulfilled elsewhere disappears.
+    var hasPasswordManagerPromoOffer: Bool {
+        let appDelegate = NSApp.delegateTyped
+        let decider = PasswordManagerPromoOfferDecider.makeDefault(availability: appDelegate.webExtensionAvailability,
+                                                                   featureFlagger: appDelegate.featureFlagger,
+                                                                   webExtensionManager: { appDelegate.webExtensionManager },
+                                                                   keyValueStore: appDelegate.keyValueStore)
+        return decider.decideOffer(for: .passwords) != .skipOffer
+    }
+
+    func addPromoFooter() {
+        let footerView = PasswordManagerPromoFooterView(onClick: { [weak self] in self?.openPasswordManagerExtensions() })
+        let hostingView = NSHostingView(rootView: footerView.environmentObject(themeManagerModel))
+        hostingView.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.addArrangedSubview(hostingView)
+
+        NSLayoutConstraint.activate([
+            hostingView.widthAnchor.constraint(equalToConstant: LayoutConstants.innerSize.width),
+            hostingView.heightAnchor.constraint(equalToConstant: LayoutConstants.promoFooterHeight),
+        ])
+
+        promoFooter = hostingView
+    }
+
+    func removePromoFooter() {
+        promoFooter?.removeFromSuperview()
+        promoFooter = nil
+    }
+
+    /// NSPopover follows its content view controller's preferredContentSize.
+    func updatePreferredContentSize(showsPromoFooter: Bool) {
+        let footerHeight = showsPromoFooter ? LayoutConstants.promoFooterHeight : 0
+        preferredContentSize = CGSize(width: LayoutConstants.contentSize.width,
+                                      height: LayoutConstants.contentSize.height + footerHeight)
+    }
+
+    func openPasswordManagerExtensions() {
+        Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
+        dismiss()
     }
 }
 

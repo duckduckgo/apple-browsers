@@ -158,3 +158,17 @@ private extension PasswordManagerPromoOfferDecider {
         }
     }
 }
+
+extension PasswordManagerPromoOfferDecider {
+
+    static func makeDefault(availability: WebExtensionAvailabilityProviding,
+                            featureFlagger: FeatureFlagger,
+                            webExtensionManager: @escaping () -> WebExtensionManaging?,
+                            keyValueStore: ThrowingKeyValueStoring) -> PasswordManagerPromoOfferDecider {
+        PasswordManagerPromoOfferDecider(availability: availability,
+                                         featureFlagger: featureFlagger,
+                                         webExtensionManager: webExtensionManager,
+                                         detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger),
+                                         keyValueStore: keyValueStore)
+    }
+}

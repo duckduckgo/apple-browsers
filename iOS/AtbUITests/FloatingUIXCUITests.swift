@@ -881,6 +881,51 @@ class FloatingUIXCUITestCase: XCTestCase {
         assertConfiguredBarPosition()
     }
 
+    func verifyToolbarTipDismissal() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/long-page", heading: Page.longHeading)
+
+        let tip = app.staticTexts["Tap to show toolbar(s)"]
+        let closeButton = app.buttons["xmark.circle.fill"]
+        let hideToolbar = app.buttons["BrowsingMenu.HideToolbar"]
+        let menuList = element(withIdentifier: "Browser.Menu.List")
+
+        func hideToolbarFromMenu() {
+            element(withIdentifier: AccessibilityID.toolbarMenu).tap()
+            XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
+            for _ in 0..<4 where !hideToolbar.isHittable {
+                menuList.swipeUp()
+            }
+            XCTAssertTrue(hideToolbar.waitForHittable(timeout: timeout))
+            hideToolbar.tap()
+            XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        }
+
+        hideToolbarFromMenu()
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        hideToolbarFromMenu()
+        XCTAssertFalse(tip.waitForExistence(timeout: 2))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        webView.swipeUp(velocity: .fast)
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout))
+        XCTAssertTrue(closeButton.waitForHittable(timeout: timeout))
+        closeButton.tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        XCTAssertFalse(searchField.isHittable)
+    }
+
     func verifyBrowsingMenuOpens() {
         element(withIdentifier: AccessibilityID.toolbarMenu).tap()
 
@@ -1998,6 +2043,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     override var barPosition: FloatingUIBarPosition { .top }
 
+    func testToolbarTipDismissal() { verifyToolbarTipDismissal() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
     func testDelegateSessionAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: true) }
     func testLegacyFindAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: false) }

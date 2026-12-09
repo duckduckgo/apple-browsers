@@ -34,9 +34,7 @@ private struct ToolbarRevealTip: Tip {
     }
 
     var options: [TipOption] {
-        if trigger == .scroll {
-            Tips.MaxDisplayCount(1)
-        }
+        Tips.MaxDisplayCount(1)
     }
 }
 
@@ -65,18 +63,27 @@ final class ToolbarRevealTipPresenter {
                 await ToolbarRevealTip(trigger: .scroll).resetEligibility()
                 await ToolbarRevealTip(trigger: .menu).resetEligibility()
                 UserDefaults.app.removeObject(forKey: Self.resetKey)
-            } else if trigger == .menu && !tip.shouldDisplay {
-                await tip.resetEligibility()
             }
 
-            guard let self, let presenter, let capsule, !Task.isCancelled,
-                  !capsule.isHidden, capsule.window != nil,
-                  presenter.presentedViewController == nil, tip.shouldDisplay else { return }
-            let popover = TipUIPopoverViewController(tip, sourceItem: capsule)
-            popover.popoverPresentationController?.passthroughViews = [capsule]
-            self.popover = popover
-            presenter.present(popover, animated: true)
+            let statusUpdates = tip.statusUpdates
+            guard !Task.isCancelled, self?.present(tip, from: presenter, anchoredTo: capsule) == true else { return }
+            for await status in statusUpdates where status == .invalidated(.tipClosed) {
+                guard !Task.isCancelled else { return }
+                self?.dismiss()
+                return
+            }
         }
+    }
+
+    @available(iOS 26.0, *)
+    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo capsule: UIView?) -> Bool {
+        guard let presenter, let capsule, !capsule.isHidden, capsule.window != nil,
+              presenter.presentedViewController == nil, tip.shouldDisplay else { return false }
+        let popover = TipUIPopoverViewController(tip, sourceItem: capsule)
+        popover.popoverPresentationController?.passthroughViews = [capsule]
+        self.popover = popover
+        presenter.present(popover, animated: true)
+        return true
     }
 
     func dismiss() {

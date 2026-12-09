@@ -314,18 +314,18 @@
 
     // Subscription Funnel Entry-Point Pixels (App Menu, App Settings)
     "m_subscription_appmenu_impression": {
-        "description": "Fired when the VPN/subscription entry is rendered in the iOS overflow menu to a non-subscriber. Gated on the vpnMenuItem feature flag, App Store products availability, and non-subscribed status. Used to count subscription-funnel entry-point exposure.",
+        "description": "Fired when the VPN/subscription entry is rendered in the iOS overflow menu to a non-subscriber. Gated on the vpnMenuItem feature flag, App Store products availability, and non-subscribed status. Used to count subscription-funnel entry-point exposure. The origin parameter distinguishes browser and Duck.ai menus.",
         "owners": ["hanyutang-sandra"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["platform", "form_factor"],
-        "parameters": ["appVersion"]
+        "parameters": ["appVersion", "subscriptionFunnelOrigin"]
     },
     "m_subscription_appmenu_subscription_click": {
-        "description": "Fired when the user taps the VPN/subscription entry in the iOS overflow menu. Used to count subscription-funnel entry-point click-through.",
+        "description": "Fired when a non-subscriber taps the VPN/subscription entry in the iOS overflow menu. Used to count subscription-funnel entry-point click-through. The origin parameter distinguishes browser and Duck.ai menus.",
         "owners": ["hanyutang-sandra"],
-        "triggers": ["user_submitted"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
-        "parameters": ["appVersion"]
+        "parameters": ["appVersion", "subscriptionFunnelOrigin"]
     },
     "m_subscription_settings_impression": {
         "description": "Fired when the Subscribe-to-DuckDuckGo row is rendered in iOS Settings to a non-subscriber. Used to count subscription-funnel entry-point exposure.",

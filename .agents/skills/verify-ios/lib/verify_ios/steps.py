@@ -95,7 +95,7 @@ def open_url(ios, url, wait_for=None):
 
 def open_fixture(ios, token):
     """Load the skill's fixture page with `token` through the address bar, and wait until its text is readable."""
-    open_url(ios, ios.fixture_url(token), wait_for=f'label="token: {token}"')
+    open_url(ios, ios.fixture_url(token), wait_for=f'contains="{token}"')
 
 
 def dismiss_address_bar(ios):

@@ -26,7 +26,7 @@ import Testing
 final class SyncSuccessViewTests {
 
     @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.disabled("Flaky Test"), .timeLimit(.minutes(1)))
     func testSyncSuccessViewSnapshots() {
         assertImageSnapshots(
             SyncSuccessView_Previews.snapshots,

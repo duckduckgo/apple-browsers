@@ -1,0 +1,69 @@
+name: 'Resolve UI Tests Label'
+description: >-
+  Finds what a "<prefix><Name>" PR label asks a UI tests run to test: all classes, or the classes in
+  the folder <tests-path>/<Name>. The caller handles its own special labels, the build and the runners.
+  The repository must be checked out (at least .github/actions and tests-path) before this action runs.
+inputs:
+  label:
+    description: 'The label that was added to the PR (github.event.label.name)'
+    required: true
+  label-prefix:
+    description: 'The text that starts every UI tests label, for example "macOS UI Tests: "'
+    required: true
+  tests-path:
+    description: 'The UI tests folder that holds one folder for each feature, for example macOS/UITests'
+    required: true
+outputs:
+  kind:
+    description: >-
+      all: "<prefix>All". folder: a folder in tests-path with test classes. none: any other label,
+      including the caller's special labels, which the caller must check with the name output.
+    value: ${{ steps.resolve.outputs.kind }}
+  name:
+    description: 'The label text after the prefix, or empty if the label does not start with the prefix'
+    value: ${{ steps.resolve.outputs.name }}
+  test-classes:
+    description: 'For kind folder: the test classes in the folder, separated by spaces. Otherwise empty.'
+    value: ${{ steps.resolve.outputs.test-classes }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Resolve the label
+      id: resolve
+      shell: bash
+      env:
+        LABEL: ${{ inputs.label }}
+        LABEL_PREFIX: ${{ inputs.label-prefix }}
+        TESTS_PATH: ${{ inputs.tests-path }}
+      run: |
+        kind=none
+        name=""
+        test_classes=""
+
+        if [[ "$LABEL" == "$LABEL_PREFIX"* ]]; then
+          name="${LABEL#"$LABEL_PREFIX"}"
+          if [[ "$name" == "All" ]]; then
+            kind=all
+          # Only simple folder names, so a label cannot point outside tests-path
+          elif [[ "$name" =~ ^[A-Za-z0-9_]+$ && -d "$TESTS_PATH/$name" ]]; then
+            # XCTest classes that inherit from UITestCase or XCTestCase, without the UITestCase base class.
+            # This does not find Swift Testing suites. The full-run class list in setup-tests
+            # (macos_ui_tests.yml) uses the same method: change both together.
+            test_classes=$(grep -rhE "class.*:.*(UITestCase|XCTestCase)" "$TESTS_PATH/$name" --include="*.swift" \
+              | sed -E 's/^[^c]*class[[:space:]]+([A-Za-z0-9_]+)[[:space:]]*:.*/\1/' \
+              | grep -vx "UITestCase" \
+              | sort -u \
+              | xargs || true)
+            # An empty list means "all classes" to the callers, so a folder with no classes is not a folder label
+            if [[ -n "$test_classes" ]]; then
+              kind=folder
+            fi
+          fi
+        fi
+
+        echo "Label '${LABEL}': kind=${kind}, name=${name}, test classes=${test_classes}"
+        {
+          echo "kind=${kind}"
+          echo "name=${name}"
+          echo "test-classes=${test_classes}"
+        } >> "$GITHUB_OUTPUT"

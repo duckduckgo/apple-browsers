@@ -12,7 +12,7 @@ Failures raise env.Failed carrying the driver's response.
 """
 import json, os, signal, subprocess, time, urllib.error, urllib.request
 
-from .env import RUNNER_DD, SKILL, HOME, Failed, port_listening, process_identity, still_ours, run
+from .env import RUNNER_DD, SKILL, HOME, Failed, device_token, port_listening, process_identity, still_ours, run
 from .vt import vtrace
 
 RUNNER_APP = "com.duckduckgo.verifyios.runner.xctrunner"
@@ -61,6 +61,12 @@ class XCUITestRunner:
     def __init__(self, udid, port, token):
         self.udid, self.port, self.token = udid, port, token
 
+    @classmethod
+    def from_record(cls, record, worktree_token):
+        udid = record.get("udid")
+        token = device_token(worktree_token, udid) if udid else worktree_token
+        return cls(udid or "-", record["port"], token)
+
     # transport -----------------------------------------------------------------
     def call(self, body, timeout=180):
         body = scoped(body)
@@ -89,7 +95,7 @@ class XCUITestRunner:
 
     # lifecycle -----------------------------------------------------------------
     def alive(self):
-        """True only for our runner: another worktree's runner on this port answers UNAUTHORIZED."""
+        """True only for the runner with this simulator's token."""
         try:
             return self.call({"op": "ping"}, timeout=3).get("ok", False)
         except Exception:
@@ -108,7 +114,7 @@ class XCUITestRunner:
 
     def _start(self):
         if port_listening(self.port):
-            raise Failed(f"port {self.port} answers but not with this worktree's runner token; refusing to drive it")
+            raise Failed(f"port {self.port} is occupied by a runner for another simulator or worktree; refusing to drive it")
         products = f"{RUNNER_DD}/Build/Products"
         xtr = sorted(f for f in os.listdir(products) if f.endswith(".xctestrun")) if os.path.isdir(products) else []
         if not xtr:

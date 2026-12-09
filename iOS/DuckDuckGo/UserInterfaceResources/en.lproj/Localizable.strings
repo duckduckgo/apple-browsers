@@ -466,6 +466,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "Hide Chats";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "New";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "Show Chats";
 
@@ -2919,6 +2922,9 @@
 
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Return to…";
+
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Return to";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Return to %1$@, %2$@";
@@ -6098,7 +6104,7 @@ Take back control of your personal information with the browser designed for dat
 "translation.download-sheet.language" = "Language: %@";
 
 /* Explains the language pack download in the translation sheet; the language is named on the line below */
-"translation.download-sheet.message.this-language" = "This one-time download lets you translate pages in this language privately on your device.";
+"translation.download-sheet.message.privately" = "This one-time download lets you translate pages privately on your device.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Download size: %@";

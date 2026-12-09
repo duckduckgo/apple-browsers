@@ -68,7 +68,8 @@ class EnumList:
 BOOL = Num(0, 1)
 COUNT = Num(0, 10_000, sig=2)
 SECONDS = Num(0, 7 * 24 * 3600, sig=2)
-DEVICES = ("iphone", "ipad", "mac")
+DEVICES = ("iphone", "ipad", "mac",   # verify-ios targets: the defaults, then the opt-in simulator matrix
+           "iphone-ios18", "iphone-ios26", "iphone-duo", "ipad-ios18", "ipad-ios26")
 
 # On every event: what started it and which toolchain, never who.
 COMMON = {

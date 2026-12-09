@@ -156,6 +156,7 @@ public extension DesignSystemImages {
         public enum Size16 {
             public static var returnTo: DesignSystemImage { .init(resource: .returnTo16) }
             public static var aiGeneral: DesignSystemImage { .init(resource: .aiGeneral16) }
+            public static var aiSummary: DesignSystemImage { .init(resource: .aiSummary16) }
             public static var priceTag: DesignSystemImage { .init(resource: .priceTag16) }
             public static var accessibility: DesignSystemImage { .init(resource: .accessibility16) }
             public static var add: DesignSystemImage { .init(resource: .add16) }
@@ -180,6 +181,7 @@ public extension DesignSystemImages {
             public static var alertRecolorable: DesignSystemImage { .init(resource: .alertRecolorable16) }
             public static var alertRecolorableDark: DesignSystemImage { .init(resource: .alertRecolorableDark16) }
             public static var announce: DesignSystemImage { .init(resource: .announce16) }
+            public static var answer: DesignSystemImage { .init(resource: .answer16) }
             public static var arrowCircleRight: DesignSystemImage { .init(resource: .arrowCircleRight16) }
             public static var arrowCircleDownLeft: DesignSystemImage { .init(resource: .arrowCircleDownLeft16) }
             public static var arrowCircleUpLeft: DesignSystemImage { .init(resource: .arrowCircleUpLeft16) }
@@ -192,6 +194,7 @@ public extension DesignSystemImages {
             public static var attach: DesignSystemImage { .init(resource: .attach16) }
             public static var audio: DesignSystemImage { .init(resource: .audio16) }
             public static var audioMute: DesignSystemImage { .init(resource: .audioMute16) }
+            public static var bellNotification: DesignSystemImage { .init(resource: .bellNotification16) }
             public static var bookmark: DesignSystemImage { .init(resource: .bookmark16) }
             public static var bookmarkAdd: DesignSystemImage { .init(resource: .bookmarkAdd16) }
             public static var bookmarkAll: DesignSystemImage { .init(resource: .bookmarkAll16) }
@@ -200,6 +203,7 @@ public extension DesignSystemImages {
             public static var bookmarkSolid: DesignSystemImage { .init(resource: .bookmarkSolid16) }
             public static var bookmarksSolid: DesignSystemImage { .init(resource: .bookmarksSolid16) }
             public static var browser: DesignSystemImage { .init(resource: .browser16) }
+            public static var bug: DesignSystemImage { .init(resource: .bug16) }
             public static var camera: DesignSystemImage { .init(resource: .camera16) }
             public static var calendarWeek: DesignSystemImage { .init(resource: .calendarWeek16) }
             public static var chatPinned: DesignSystemImage { .init(resource: .chatPinned16) }
@@ -225,9 +229,12 @@ public extension DesignSystemImages {
             public static var compose: DesignSystemImage { .init(resource: .compose16) }
             public static var copy: DesignSystemImage { .init(resource: .copy16) }
             public static var card: DesignSystemImage { .init(resource: .card16) }
+            public static var chatTranscript: DesignSystemImage { .init(resource: .chatTranscript16) }
+            public static var code: DesignSystemImage { .init(resource: .code16) }
             public static var creditCard: DesignSystemImage { .init(resource: .creditCard16) }
             public static var currency: DesignSystemImage { .init(resource: .currency16) }
             public static var cut: DesignSystemImage { .init(resource: .cut16) }
+            public static var define: DesignSystemImage { .init(resource: .define16) }
             public static var deviceAll: DesignSystemImage { .init(resource: .deviceAll16) }
             public static var deviceDesktop: DesignSystemImage { .init(resource: .deviceDesktop16) }
             public static var deviceDesktopUnlock: DesignSystemImage { .init(resource: .deviceDesktopUnlock16) }
@@ -246,6 +253,7 @@ public extension DesignSystemImages {
             public static var emailForward: DesignSystemImage { .init(resource: .emailForward16) }
             public static var emailLocked: DesignSystemImage { .init(resource: .emailLocked16) }
             public static var emailUnlocked: DesignSystemImage { .init(resource: .emailUnlocked16) }
+            public static var emoji: DesignSystemImage { .init(resource: .emoji16) }
             public static var exclamation: DesignSystemImage { .init(resource: .exclamation16) }
             public static var exclamationRecolorable: DesignSystemImage { .init(resource: .exclamationRecolorable16) }
             public static var exclamationRecolorableInvert: DesignSystemImage { .init(resource: .exclamationRecolorableInvert16) }
@@ -311,6 +319,8 @@ public extension DesignSystemImages {
             public static var menuDots: DesignSystemImage { .init(resource: .menuDots16) }
             public static var menuLines: DesignSystemImage { .init(resource: .menuLines16) }
             public static var menuLinesDot: DesignSystemImage { .init(resource: .menuLinesDot16) }
+            public static var menuList: DesignSystemImage { .init(resource: .menuList16) }
+            public static var messageShort: DesignSystemImage { .init(resource: .messageShort16) }
             public static var permissionMicrophone: DesignSystemImage { .init(resource: .microphone16) }
             public static var permissionMicrophoneSolid: DesignSystemImage { .init(resource: .microphoneSolid16) }
             public static var microphoneBlocked: DesignSystemImage { .init(resource: .microphoneBlocked16) }
@@ -483,6 +493,7 @@ public extension DesignSystemImages {
             public static var aiModelOSS: DesignSystemImage { .init(resource: .aiModelOSS24) }
             public static var aiChatSettings: DesignSystemImage { .init(resource: .aiSettings24) }
             public static var alertRecolorable: DesignSystemImage { .init(resource: .alertRecolorable24) }
+            public static var arrowCircleUp: DesignSystemImage { .init(resource: .arrowCircleUp24) }
             public static var arrowCircleUpLeft: DesignSystemImage { .init(resource: .arrowCircleUpLeft24) }
             public static var arrowDown: DesignSystemImage { .init(resource: .arrowDown24) }
             public static var arrowDownLeft: DesignSystemImage { .init(resource: .arrowDownLeft24) }

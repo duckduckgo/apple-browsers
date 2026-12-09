@@ -17,10 +17,13 @@
 //
 
 #if DEBUG
+import Foundation
 import Combine
+import UserNotifications
 
 @MainActor
 final class PreviewManagementViewModel: ManagementViewModel {
+    let notificationSettings = SyncNotificationSettingsViewModel(provider: PreviewNotificationSettings())
     let isDataSyncingAvailable: Bool
     let isConnectingDevicesAvailable: Bool
     let isAccountCreationAvailable: Bool
@@ -29,6 +32,7 @@ final class PreviewManagementViewModel: ManagementViewModel {
     let isAIChatSyncEnabled = true
     let isImprovedPairingFlowEnabled: Bool
     let deviceActivityAccountID: String? = nil
+    let deviceActivityNavigationRequest: UUID? = nil
     let pendingDeviceActivity: [PendingDeviceActivity] = []
 
     let isSyncEnabled: Bool
@@ -164,5 +168,16 @@ extension PreviewManagementViewModel {
         SyncDevice(kind: .mobile, name: "iPhone", id: "mobile-device"),
         SyncDevice(kind: .mobile, name: "Android", id: "third-party-device")
     ]
+}
+
+private final class PreviewNotificationSettings: SyncNotificationSettingsProviding {
+    let isAvailable = false
+    var isEnabled = true
+    var isPermissionCardDismissed = false
+    var settingsUpdates: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
+    var authorizationUpdates: AnyPublisher<UNAuthorizationStatus, Never> { Empty().eraseToAnyPublisher() }
+    func authorizationStatus() async -> UNAuthorizationStatus { .notDetermined }
+    func requestAuthorization() async {}
+    func openNotificationSettings() {}
 }
 #endif

@@ -58,11 +58,6 @@ def use(t):
     _tel = t
 
 
-def runtime_major():
-    m = re.search(r"iOS-(\d+)", env.RUNTIME)
-    return int(m.group(1)) if m else None
-
-
 def proof_name(path):
     """The proof's stable name, the flow key: `new-proof NAME` makes <stamp>-NAME-<hex>/proof.py, and an agent often
     makes a fresh one per attempt, so the folder's NAME is the key; any other file is keyed by its own name."""
@@ -140,7 +135,7 @@ def run_params(r, live=(), video=True, base="none", comparison=None):
     """The attempt params for one device result (harness result dict or result.json)."""
     status, stop = r.get("status"), r.get("stop") or {}
     outcome = "unsupported" if status == "error" and stop.get("error") == "Unsupported" else status
-    p = dict(device=r.get("device"), outcome=outcome, base=base, runtime=runtime_major(),
+    p = dict(device=r.get("device"), outcome=outcome, base=base, runtime=r.get("runtime"),
              comparison=COMPARISON.get(comparison))
     trace = os.path.join(r["evidence"], vtrace_file()) if r.get("evidence") else None
     if trace and os.path.exists(trace):
@@ -188,7 +183,7 @@ def proved(path, mod, results, secs, video=True, base="none", base_reproduced=Fa
     PROVED = True
     live = getattr(mod, "LIVE", []) if mod is not None else []
     pairs = [(r, run_params(r, live, video, base, (comparisons or {}).get(r.get("device"))))
-             for r in results if r.get("device") in env.PORT_OFFSET]
+             for r in results if r.get("device") in env.TARGETS and r.get("status") != "skipped"]   # skipped: no runtime
     stale = next((r["stop"] for r in results if (r.get("stop") or {}).get("phase") == "build"), None)
     if stale:
         stale_refused(stale.get("stale"))

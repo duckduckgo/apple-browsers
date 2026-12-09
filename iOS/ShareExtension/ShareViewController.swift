@@ -17,12 +17,10 @@
 //  limitations under the License.
 //
 
-import Common
-import FoundationExtensions
-import UIKit
+import AppRouting
+import InstallStatistics
 import Social
-import Core
-import os.log
+import UIKit
 
 class ShareViewController: SLComposeServiceViewController {
 
@@ -70,13 +68,13 @@ class ShareViewController: SLComposeServiceViewController {
     }
 
     private func loadText(fromTextProvider textProvider: NSItemProvider) {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
         textProvider.loadItem(forTypeIdentifier: Identifier.text, options: nil) { [weak self] (item, _) in
             guard let query = item as? String else { return }
-            guard let url = URL.makeSearchURL(query: query) else {
-                Logger.lifecycle.error("Couldn‘t form URL for query “\(query, privacy: .public)”")
-                return
+            let searchURLBuilder = SearchURLBuilder(isPad: isPad) {
+                StatisticsUserDefaults().atbWithVariant
             }
-            self?.open(url: url)
+            self?.open(url: searchURLBuilder.makeSearchURL(query: query))
         }
     }
 

@@ -27,6 +27,15 @@ enum PasswordManagerPromoOffer: Equatable {
     case install(ChromeWebStoreListing)
     /// Points to the password manager extensions in the catalog.
     case discover
+    /// Nothing to offer.
+    case none
+}
+
+enum PasswordManagerPromoPlacement {
+    /// Passwords settings and panel, where discovery stays for good.
+    case passwords
+    /// New Tab Page card and app menu item, where discovery can be dismissed.
+    case elsewhere
 }
 
 /// Decides what to offer the user about password manager extensions, if anything.
@@ -34,6 +43,7 @@ enum PasswordManagerPromoOffer: Equatable {
 struct PasswordManagerPromoOfferDecider {
 
     private let installDeclinedKey = "password-manager-promo-install-declined"
+    private let discoverDismissedKey = "password-manager-promo-discover-dismissed"
     private let availability: WebExtensionAvailabilityProviding
     private let featureFlagger: FeatureFlagger
     private let webExtensionManager: () -> WebExtensionManaging?
@@ -52,38 +62,26 @@ struct PasswordManagerPromoOfferDecider {
         self.keyValueStore = keyValueStore
     }
 
-    func decideOffer() -> PasswordManagerPromoOffer? {
+    func decideOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer {
         guard
             availability.isExtensionManagementAvailable,
             featureFlagger.isFeatureOn(.passwordManagerExtensionPromos),
             #available(macOS 15.4, *),
             let store = webExtensionManager()?.chromeWebStore
         else {
-            return nil
+            return .none
         }
 
-        // The password managers the catalog offers, in catalog order.
-        let passwordManagers = store.catalogExtensionIDs.compactMap { identifier -> (identifier: String, listing: ChromeWebStoreListing)? in
-            guard let listing = store.catalogEntry(of: identifier).flatMap(store.listing(of:)), listing.isPasswordManager else {
-                return nil
-            }
-            return (identifier, listing)
+        let passwordManagers = offeredPasswordManagers(in: store)
+        guard !passwordManagers.isEmpty, !isPasswordManagerInstalled(in: store) else {
+            return .none
         }
 
-        // Every known one counts: internal users can install some the catalog doesn't list.
-        let isOneInstalled = ChromeWebStoreID.allCases.contains { store.status(for: $0.rawValue) == .installed }
-        guard !passwordManagers.isEmpty, !isOneInstalled else {
-            return nil
+        if let listing = listingToInstall(among: passwordManagers) {
+            return .install(listing)
         }
 
-        guard !isInstallDeclined else {
-            return .discover
-        }
-
-        let detected = detectedExtensions.extensions.map(\.rawValue)
-        let offered = passwordManagers.first { detected.contains($0.identifier) }?.listing
-
-        return offered.map(PasswordManagerPromoOffer.install) ?? .discover
+        return discoverOffer(for: placement)
     }
 
     /// The user chose Not Now: the install offer never comes back, and discovery takes its place.
@@ -95,11 +93,67 @@ struct PasswordManagerPromoOfferDecider {
         }
     }
 
-    private var isInstallDeclined: Bool {
+    /// The user dismissed discovery: it only stays where passwords are managed.
+    func dismissDiscover() {
+        do {
+            try keyValueStore.set(true, forKey: discoverDismissedKey)
+        } catch {
+            Logger.webExtensions.error("Could not save the dismissed password manager discovery offer: \(error.localizedDescription)")
+        }
+    }
+}
+
+private extension PasswordManagerPromoOfferDecider {
+
+    /// The password managers the catalog offers, in catalog order.
+    @available(macOS 15.4, *)
+    func offeredPasswordManagers(in store: ChromeWebStoreManaging) -> [(identifier: String, listing: ChromeWebStoreListing)] {
+        store.catalogExtensionIDs.compactMap { identifier in
+            guard let listing = store.catalogEntry(of: identifier).flatMap(store.listing(of:)), listing.isPasswordManager else {
+                return nil
+            }
+            return (identifier, listing)
+        }
+    }
+
+    /// Every known one counts: internal users can install some the catalog doesn't list.
+    @available(macOS 15.4, *)
+    func isPasswordManagerInstalled(in store: ChromeWebStoreManaging) -> Bool {
+        ChromeWebStoreID.allCases.contains { store.status(for: $0.rawValue) == .installed }
+    }
+
+    /// The detected password manager to offer, the same in every placement until the user declines it.
+    func listingToInstall(among passwordManagers: [(identifier: String, listing: ChromeWebStoreListing)]) -> ChromeWebStoreListing? {
+        guard !isInstallDeclined else {
+            return nil
+        }
+        let detected = detectedExtensions.extensions.map(\.rawValue)
+        return passwordManagers.first { detected.contains($0.identifier) }?.listing
+    }
+
+    func discoverOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer {
+        switch placement {
+        case .passwords:
+            return .discover
+        case .elsewhere:
+            return isDiscoverDismissed ? .none : .discover
+        }
+    }
+
+    var isInstallDeclined: Bool {
         do {
             return try keyValueStore.object(forKey: installDeclinedKey) as? Bool ?? false
         } catch {
             Logger.webExtensions.error("Could not read the declined password manager install offer: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    var isDiscoverDismissed: Bool {
+        do {
+            return try keyValueStore.object(forKey: discoverDismissedKey) as? Bool ?? false
+        } catch {
+            Logger.webExtensions.error("Could not read the dismissed password manager discovery offer: \(error.localizedDescription)")
             return false
         }
     }

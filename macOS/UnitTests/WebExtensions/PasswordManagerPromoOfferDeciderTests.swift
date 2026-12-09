@@ -66,83 +66,97 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
     func testWhenExtensionManagementIsUnavailable_ThenNothingIsOffered() {
         flags.featuresStub[FeatureFlag.webExtensions.rawValue] = false
 
-        XCTAssertNil(makeDecider().decideOffer())
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .none)
     }
 
     func testWhenPromosAreOff_ThenNothingIsOffered() {
         flags.featuresStub[FeatureFlag.passwordManagerExtensionPromos.rawValue] = false
 
-        XCTAssertNil(makeDecider().decideOffer())
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .none)
     }
 
     func testWhenThereIsNoExtensionManager_ThenNothingIsOffered() {
         manager = nil
 
-        XCTAssertNil(makeDecider().decideOffer())
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .none)
     }
 
     func testWhenTheCatalogOffersNoPasswordManager_ThenNothingIsOffered() {
         store.entries = [("eimadpbcbfnmbkopoojfekhnkhdbieeh", darkReader)]
 
-        XCTAssertNil(makeDecider().decideOffer())
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .none)
     }
 
     func testWhenAPasswordManagerIsInstalled_ThenNothingIsOffered() {
         store.installedIdentifiers = [ChromeWebStoreID.bitwarden.rawValue]
         detectedExtensions.record([.onePassword])
 
-        XCTAssertNil(makeDecider().decideOffer())
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .none)
     }
 
     func testWhenNothingIsDetected_ThenDiscoveryIsOffered() {
-        XCTAssertEqual(makeDecider().decideOffer(), .discover)
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .discover)
     }
 
     func testWhenAnExtensionWasDetected_ThenItsInstallIsOffered() {
         detectedExtensions.record([.onePassword])
 
-        XCTAssertEqual(makeDecider().decideOffer(), .install(onePassword))
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .install(onePassword))
     }
 
     func testWhenSeveralExtensionsWereDetected_ThenTheFirstInTheCatalogIsOffered() {
         detectedExtensions.record([.onePassword, .bitwarden])
 
-        XCTAssertEqual(makeDecider().decideOffer(), .install(bitwarden))
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .install(bitwarden))
     }
 
     func testWhenTheDetectedPasswordManagerIsNotInTheCatalog_ThenDiscoveryIsOffered() {
         detectedExtensions.record([.lastPass])
 
-        XCTAssertEqual(makeDecider().decideOffer(), .discover)
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .discover)
     }
 
     func testWhenTheInstallIsDeclined_ThenDiscoveryTakesItsPlaceForGood() {
         detectedExtensions.record([.onePassword])
         makeDecider().declineInstall()
 
-        XCTAssertEqual(makeDecider().decideOffer(), .discover)
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .discover)
+    }
+
+    func testWhenDiscoveryIsDismissed_ThenItStaysOnlyWherePasswordsAreManaged() {
+        makeDecider().dismissDiscover()
+
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .discover)
+        XCTAssertEqual(makeDecider().decideOffer(for: .elsewhere), .none)
+    }
+
+    func testWhenDiscoveryIsDismissed_ThenADetectedInstallIsStillOffered() {
+        detectedExtensions.record([.onePassword])
+        makeDecider().dismissDiscover()
+
+        XCTAssertEqual(makeDecider().decideOffer(for: .elsewhere), .install(onePassword))
     }
 
     func testWhenPromosAreTurnedOnAndOff_ThenTheOfferFollows() {
         let decider = makeDecider()
         flags.featuresStub[FeatureFlag.passwordManagerExtensionPromos.rawValue] = false
-        XCTAssertNil(decider.decideOffer())
+        XCTAssertEqual(decider.decideOffer(for: .passwords), .none)
 
         flags.featuresStub[FeatureFlag.passwordManagerExtensionPromos.rawValue] = true
-        XCTAssertEqual(decider.decideOffer(), .discover)
+        XCTAssertEqual(decider.decideOffer(for: .passwords), .discover)
 
         flags.featuresStub[FeatureFlag.passwordManagerExtensionPromos.rawValue] = false
-        XCTAssertNil(decider.decideOffer())
+        XCTAssertEqual(decider.decideOffer(for: .passwords), .none)
     }
 
     func testWhenTheOfferedPasswordManagerGetsInstalled_ThenNothingIsOffered() {
         detectedExtensions.record([.onePassword])
         let decider = makeDecider()
-        XCTAssertEqual(decider.decideOffer(), .install(onePassword))
+        XCTAssertEqual(decider.decideOffer(for: .passwords), .install(onePassword))
 
         store.installedIdentifiers = [ChromeWebStoreID.onePassword.rawValue]
 
-        XCTAssertNil(decider.decideOffer())
+        XCTAssertEqual(decider.decideOffer(for: .passwords), .none)
     }
 
     private var detectedExtensions: DetectedPasswordManagerExtensionsStore {

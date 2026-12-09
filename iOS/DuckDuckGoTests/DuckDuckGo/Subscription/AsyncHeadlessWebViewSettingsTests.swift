@@ -122,7 +122,15 @@ final class AsyncHeadlessWebViewSettingsTests: XCTestCase {
             "192.168.0.1",
             "::1",
             "bücher.example",
-            String(repeating: "a", count: 64) + ".example.com"
+            String(repeating: "a", count: 64) + ".example.com",
+            "pa\u{0332}y.example.com",
+            "pa\u{200D}y.example.com",
+            "pa\u{FE0F}y.example.com",
+            String(repeating: "a\u{0332}", count: 63) + ".example.com",
+            "co.uk",
+            "com.au",
+            "github.io",
+            "pages.dev"
         ]
 
         let result = AsyncHeadlessWebViewSettings.makeAllowedDomains(baseURL: baseURL,

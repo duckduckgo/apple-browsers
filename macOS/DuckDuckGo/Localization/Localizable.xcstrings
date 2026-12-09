@@ -135148,7 +135148,7 @@
       }
     },
     "webExtensions.passwords-promo.install.subtitle" : {
-      "comment" : "Subtitle of the Passwords panel footer that offers to add the password manager the user has in Chrome",
+      "comment" : "Subtitle of the Passwords panel footer that offers to add the password manager the user has in another browser",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
@@ -135160,13 +135160,13 @@
       }
     },
     "webExtensions.passwords-promo.install.title" : {
-      "comment" : "Title of the Passwords panel footer that offers to add the password manager the user has in Chrome. %@ is the password manager's name, e.g. 1Password",
+      "comment" : "Title of the Passwords panel footer that offers to add the password manager the user has in another browser. %1$@ is the password manager's name, e.g. 1Password; %2$@ is the browser's name, e.g. Chrome",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You used %@ in Chrome"
+            "value" : "You used %1$@ in %2$@"
           }
         }
       }

@@ -101,13 +101,19 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
     func testWhenAnExtensionWasDetected_ThenItsInstallIsOffered() {
         detectedExtensions.record([.onePassword], in: .chrome)
 
-        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .install(onePassword))
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .install(onePassword, detectedIn: .chrome))
+    }
+
+    func testWhenAnExtensionWasDetectedInFirefox_ThenFirefoxIsOffered() {
+        detectedExtensions.record([.onePassword], in: .firefox)
+
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .install(onePassword, detectedIn: .firefox))
     }
 
     func testWhenSeveralExtensionsWereDetected_ThenTheFirstInTheCatalogIsOffered() {
         detectedExtensions.record([.onePassword, .bitwarden], in: .chrome)
 
-        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .install(bitwarden))
+        XCTAssertEqual(makeDecider().decideOffer(for: .passwords), .install(bitwarden, detectedIn: .chrome))
     }
 
     func testWhenTheDetectedPasswordManagerIsNotInTheCatalog_ThenDiscoveryIsOffered() {
@@ -134,7 +140,7 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
         detectedExtensions.record([.onePassword], in: .chrome)
         makeDecider().dismissDiscover()
 
-        XCTAssertEqual(makeDecider().decideOffer(for: .elsewhere), .install(onePassword))
+        XCTAssertEqual(makeDecider().decideOffer(for: .elsewhere), .install(onePassword, detectedIn: .chrome))
     }
 
     func testWhenPromosAreTurnedOnAndOff_ThenTheOfferFollows() {
@@ -152,7 +158,7 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
     func testWhenTheOfferedPasswordManagerGetsInstalled_ThenNothingIsOffered() {
         detectedExtensions.record([.onePassword], in: .chrome)
         let decider = makeDecider()
-        XCTAssertEqual(decider.decideOffer(for: .passwords), .install(onePassword))
+        XCTAssertEqual(decider.decideOffer(for: .passwords), .install(onePassword, detectedIn: .chrome))
 
         store.installedIdentifiers = [ChromeWebStoreID.onePassword.rawValue]
 

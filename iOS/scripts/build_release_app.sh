@@ -13,6 +13,11 @@ fi
 
 bundle exec fastlane sync_signing
 
+# Archives update strings in the Xcode build phase.
+if [[ -z "${1:-}" && -z "${SKIP_STRINGS:-}" ]]; then
+    scripts/loc_update.sh
+fi
+
 xcodebuild "${build_action[@]}" \
     -scheme "iOS Browser" \
     -sdk iphoneos \

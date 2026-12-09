@@ -93,7 +93,7 @@ No 3rd party software is required to run the script. It uses built-in command li
 
 ### Usage
 
-This script is designed to be called by the `loc_export.sh` script and is intended to be used as a Build Phase in Xcode called "Update Localizable.strings". It is not intended to be used independently.
+The localization export script, Release build script, and Xcode archives update the strings automatically. Regular builds use the checked-in strings. Run `./scripts/loc_update.sh` from `iOS/` to refresh them during development.
 
 To import localization files:
 

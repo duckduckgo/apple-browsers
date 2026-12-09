@@ -91,8 +91,25 @@ class AutofillCredentialsDebugViewController: UITableViewController {
     private let authenticator = AutofillLoginListAuthenticator(reason: UserText.autofillLoginListAuthenticationReason,
                                                                cancelTitle: UserText.autofillLoginListAuthenticationCancelButton)
 
+    init() {
+        super.init(style: .insetGrouped)
+        title = "Credentials"
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        tableView.alwaysBounceVertical = true
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = UITableView.automaticDimension
+        tableView.sectionHeaderHeight = 18
+        tableView.sectionFooterHeight = 18
+        tableView.register(CredentialsTableViewCell.self, forCellReuseIdentifier: CredentialsTableViewCell.reuseIdentifier)
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Sort", style: .plain, target: self, action: #selector(sortButtonAction(_:)))
 
         beginAuthentication()
     }
@@ -205,7 +222,7 @@ class AutofillCredentialsDebugViewController: UITableViewController {
         return cell
     }
 
-    @IBAction func sortButtonAction(_ sender: Any) {
+    @objc private func sortButtonAction(_ sender: UIBarButtonItem) {
         let alert = UIAlertController(title: "Sort By...", message: nil, preferredStyle: .actionSheet)
 
         alert.addAction(UIAlertAction(title: "ID (default)", style: .default, handler: { [weak self] _ in
@@ -234,8 +251,10 @@ class AutofillCredentialsDebugViewController: UITableViewController {
 
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
 
+        if traitCollection.horizontalSizeClass == .regular {
+            alert.popoverPresentationController?.barButtonItem = sender
+        }
         present(alert, animated: true)
-
     }
 }
 
@@ -243,6 +262,28 @@ class CredentialsTableViewCell: UITableViewCell {
 
     static let reuseIdentifier = "CredentialsTableViewCell"
 
-    @IBOutlet weak var details: UITextView!
+    let details = UITextView()
 
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+
+        details.isScrollEnabled = false
+        details.isEditable = false
+        details.backgroundColor = .systemBackground
+        details.textColor = .label
+        details.font = .systemFont(ofSize: 14)
+        details.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(details)
+
+        NSLayoutConstraint.activate([
+            details.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8),
+            details.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 8),
+            details.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -8),
+            details.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 }

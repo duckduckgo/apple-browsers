@@ -21,14 +21,38 @@ import UIKit
 
 class FileTextPreviewDebugViewController: UIViewController {
 
-    @IBOutlet weak var textView: UITextView!
+    private let text: String
 
-    var textContent: String?
+    init(text: String, title: String) {
+        self.text = text
+        super.init(nibName: nil, bundle: nil)
+        navigationItem.title = title
+        restorationIdentifier = "FileTextPreviewDebug"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        textView.text = textContent
-    }
+        view.backgroundColor = .systemBackground
+        let textView = UITextView()
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        textView.backgroundColor = .systemBackground
+        textView.textColor = .label
+        textView.font = .systemFont(ofSize: 14)
+        textView.text = text
+        view.addSubview(textView)
 
+        let safeArea = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            textView.topAnchor.constraint(equalTo: safeArea.topAnchor),
+            textView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor),
+            textView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+            textView.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor),
+        ])
+    }
 }

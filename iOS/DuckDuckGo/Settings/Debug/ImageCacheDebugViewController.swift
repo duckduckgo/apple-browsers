@@ -42,7 +42,6 @@ class ImageCacheDebugViewController: UITableViewController {
     }
 
     private enum Constants {
-        static let cellIdentifier = "ImageCacheDebugCell"
         static let fireproofCachePath = "com.onevcat.Kingfisher.ImageCache.fireproof"
         static let tabsCachePath = "com.onevcat.Kingfisher.ImageCache.tabs"
     }
@@ -61,15 +60,11 @@ class ImageCacheDebugViewController: UITableViewController {
     private var fireproofSites = [String: String]()
     private var tabs = [String: String]()
 
-    init?(coder: NSCoder,
-          bookmarksDatabase: CoreDataDatabase,
-          tabsModel: TabsModelReading,
-          fireproofing: Fireproofing) {
-
+    init(bookmarksDatabase: CoreDataDatabase, tabsModel: TabsModelReading, fireproofing: Fireproofing) {
         bookmarksContext = bookmarksDatabase.makeContext(concurrencyType: .mainQueueConcurrencyType)
         self.tabsModel = tabsModel
         self.fireproofing = fireproofing
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
     }
 
     required init?(coder: NSCoder) {
@@ -78,6 +73,13 @@ class ImageCacheDebugViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        navigationItem.title = "Image Cache"
+        tableView.alwaysBounceVertical = true
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.sectionHeaderHeight = 18
+        tableView.sectionFooterHeight = 18
+        tableView.register(ImageDebugFaviconTableViewCell.self, forCellReuseIdentifier: ImageDebugFaviconTableViewCell.reuseIdentifier)
 
         let clearCacheItem = UIBarButtonItem(image: UIImage(systemName: "trash")!,
                                              style: .done,
@@ -293,12 +295,52 @@ class ImageCacheDebugViewController: UITableViewController {
 
 }
 
-class ImageDebugFaviconTableViewCell: UITableViewCell {
+private final class ImageDebugFaviconTableViewCell: UITableViewCell {
 
     static let reuseIdentifier = "ImageDebugFaviconTableViewCell"
 
-    @IBOutlet weak var faviconImageView: UIImageView!
-    @IBOutlet weak var details: UILabel!
-    @IBOutlet weak var cacheKey: UILabel!
+    let faviconImageView = UIImageView()
+    let details = UILabel()
+    let cacheKey = UILabel()
 
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+
+        clipsToBounds = true
+        preservesSuperviewLayoutMargins = true
+        contentView.preservesSuperviewLayoutMargins = true
+        contentView.insetsLayoutMarginsFromSafeArea = false
+
+        faviconImageView.contentMode = .scaleAspectFit
+        faviconImageView.clipsToBounds = true
+        details.font = .preferredFont(forTextStyle: .callout)
+        details.numberOfLines = 0
+        details.lineBreakMode = .byWordWrapping
+        cacheKey.font = .preferredFont(forTextStyle: .footnote)
+        cacheKey.numberOfLines = 0
+
+        let faviconAndDetails = UIStackView(arrangedSubviews: [faviconImageView, details])
+        faviconAndDetails.alignment = .top
+        faviconAndDetails.spacing = 8
+
+        let stack = UIStackView(arrangedSubviews: [faviconAndDetails, cacheKey])
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(stack)
+
+        let margins = contentView.layoutMarginsGuide
+        NSLayoutConstraint.activate([
+            faviconImageView.widthAnchor.constraint(equalToConstant: 44),
+            faviconImageView.heightAnchor.constraint(equalToConstant: 44),
+            stack.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: margins.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: margins.bottomAnchor, constant: -8)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("Not implemented")
+    }
 }

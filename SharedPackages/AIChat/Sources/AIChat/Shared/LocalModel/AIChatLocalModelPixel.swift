@@ -76,7 +76,7 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
         case .availability(let engine, let systemModel, let physicalMemory):
             return ["engine": engine?.pixelValue ?? "none",
                     "system_model": systemModel.pixelValue,
-                    "memory": Self.memoryBucket(physicalMemory)]
+                    Self.largeMemory.key: String(Self.hasLargeMemory(physicalMemory))]
         case .state(let selected, let state, let availability):
             return ["selected": selected.pixelValue, "state": state.rawValue, "system_model": availability.pixelValue]
         case .promoShown(let engine), .promoClosed(let engine):
@@ -112,13 +112,21 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
         return String(Int(buckets.last { $0 <= duration } ?? 0))
     }
 
-    /// GiB. Devices report a little under what's installed, so it rounds up first: a 6 GB iPhone
-    /// counts as 6, not 4.
-    private static func memoryBucket(_ bytes: UInt64) -> String {
+    /// One memory size above what today's downloaded model needs, so it says whether a bigger model
+    /// would fit. A yes or no splits devices into two large groups, so the value can't single out a
+    /// device with unusual memory.
+    #if os(macOS)
+    private static let largeMemory = (key: "memory_16gb", gibibytes: UInt64(16))
+    #else
+    private static let largeMemory = (key: "memory_8gb", gibibytes: UInt64(8))
+    #endif
+
+    /// Devices report a little under what's installed, so it rounds up to whole GiB first: an 8 GB
+    /// iPhone counts as 8, not 7.
+    private static func hasLargeMemory(_ bytes: UInt64) -> Bool {
         let gibibyte: UInt64 = 1_073_741_824
         let gibibytes = bytes / gibibyte + (bytes % gibibyte == 0 ? 0 : 1)
-        let buckets: [UInt64] = [0, 4, 6, 8, 16, 32, 64]
-        return String(buckets.last { $0 <= gibibytes } ?? 0)
+        return gibibytes >= largeMemory.gibibytes
     }
 }
 

@@ -20,10 +20,9 @@
                 "enum": ["available", "not_enabled", "not_ready", "not_eligible", "unsupported_os"]
             },
             {
-                "key": "memory",
-                "description": "The Mac's memory in GB, rounded up, then down to the nearest of these buckets.",
-                "type": "integer",
-                "enum": [0, 4, 6, 8, 16, 32, 64]
+                "key": "memory_16gb",
+                "description": "Whether the Mac has 16 GB of memory or more, rounded up to whole GB first. Shows whether a bigger downloaded model would fit. The downloaded model runs on every 8 GB Mac, so this is one size up.",
+                "type": "boolean"
             }
         ]
     },

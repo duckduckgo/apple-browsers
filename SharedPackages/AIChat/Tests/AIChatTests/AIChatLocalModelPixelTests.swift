@@ -27,6 +27,15 @@ struct AIChatLocalModelPixelTests {
     private static let gemma = AIChatLocalModelInfo(id: "gemma-4-e2b", name: "Gemma 4 E2B")
     private static let gibibyte: Double = 1_073_741_824
 
+    // One size above what the downloaded model needs: it runs on every 8 GB Mac, and on iPhones from 6 GB.
+    #if os(macOS)
+    private static let memoryKey = "memory_16gb"
+    private static let memoryCases: [(Double, String)] = [(4, "false"), (8, "false"), (15.2, "true"), (16, "true"), (128, "true")]
+    #else
+    private static let memoryKey = "memory_8gb"
+    private static let memoryCases: [(Double, String)] = [(3.7, "false"), (5.6, "false"), (7.5, "true"), (12, "true"), (16, "true")]
+    #endif
+
     @available(iOS 16, macOS 13, *)
     @Test("The state pixel sends the choice, the state and why Apple Intelligence is missing", .timeLimit(.minutes(1)))
     func state() {
@@ -70,20 +79,21 @@ struct AIChatLocalModelPixelTests {
         let none = AIChatLocalModelPixel.availability(engine: nil, systemModel: .unsupportedOS, physicalMemory: memory)
 
         #expect(system.name == "aichat_local_model_availability")
-        #expect(system.parameters == ["engine": "system", "system_model": "available", "memory": "16"])
-        #expect(downloaded.parameters == ["engine": "downloaded", "system_model": "not_eligible", "memory": "16"])
-        #expect(none.parameters == ["engine": "none", "system_model": "unsupported_os", "memory": "16"])
+        #expect(system.parameters == ["engine": "system", "system_model": "available", Self.memoryKey: "true"])
+        #expect(downloaded.parameters == ["engine": "downloaded", "system_model": "not_eligible", Self.memoryKey: "true"])
+        #expect(none.parameters == ["engine": "none", "system_model": "unsupported_os", Self.memoryKey: "true"])
         #expect(system.frequency == .daily)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Memory rounds up to whole GiB, then falls to the bucket at or below it",
+    @Test("Memory is only whether the device reaches one size up, after rounding up to whole GiB",
           .timeLimit(.minutes(1)),
-          arguments: [(1.0, "0"), (3.7, "4"), (5.6, "6"), (7.5, "8"), (12, "8"), (16, "16"), (128, "64")])
-    func memoryBuckets(gibibytes: Double, bucket: String) {
+          arguments: memoryCases)
+    func memory(gibibytes: Double, value: String) {
         let pixel = AIChatLocalModelPixel.availability(engine: nil, systemModel: .available, physicalMemory: UInt64(gibibytes * Self.gibibyte))
 
-        #expect(pixel.parameters["memory"] == bucket)
+        #expect(pixel.parameters[Self.memoryKey] == value)
+        #expect(pixel.parameters.count == 3)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -19,10 +19,9 @@
                 "enum": ["available", "not_enabled", "not_ready", "not_eligible", "unsupported_os"]
             },
             {
-                "key": "memory",
-                "description": "The device's memory in GB, rounded up, then down to the nearest of these buckets.",
-                "type": "integer",
-                "enum": [0, 4, 6, 8, 16, 32, 64]
+                "key": "memory_8gb",
+                "description": "Whether the device has 8 GB of memory or more, rounded up to whole GB first. Shows whether a bigger downloaded model would fit. The downloaded model needs a 6 GB device, so this is one size up.",
+                "type": "boolean"
             }
         ]
     },

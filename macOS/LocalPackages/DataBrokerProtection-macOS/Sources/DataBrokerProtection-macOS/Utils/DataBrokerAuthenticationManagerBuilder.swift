@@ -28,4 +28,19 @@ final public class DataBrokerAuthenticationManagerBuilder {
                                                                           runTypeProvider: settings)
         return DataBrokerProtectionAuthenticationManager(subscriptionManager: subscriptionManager)
     }
+
+    /// Builds the authentication manager of the PIR agent, which only reads the subscription status and the access token.
+    /// - Parameters:
+    ///   - subscriptionManager: The agent's subscription stack.
+    ///   - subscriptionEnvironment: The subscription environment the agent was built with.
+    /// - Returns: An authentication manager that reports the user as not eligible for a free trial.
+    public static func buildAgentAuthenticationManager(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding,
+                                                       subscriptionEnvironment: SubscriptionEnvironment) -> DataBrokerProtectionAuthenticationManager {
+        let settings = DataBrokerProtectionSettings(defaults: .dbp)
+        let subscriptionManager = DataBrokerProtectionSubscriptionManager(subscriptionManager: subscriptionManager,
+                                                                          subscriptionEnvironment: subscriptionEnvironment,
+                                                                          isUserEligibleForFreeTrial: { false },
+                                                                          runTypeProvider: settings)
+        return DataBrokerProtectionAuthenticationManager(subscriptionManager: subscriptionManager)
+    }
 }

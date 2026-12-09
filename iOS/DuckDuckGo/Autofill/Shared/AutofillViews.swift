@@ -169,21 +169,14 @@ struct AutofillViews {
 
     struct LegacySpacerView: View {
         let height: CGFloat?
-        let legacyHeight: CGFloat?
 
-        init(height: CGFloat? = nil, legacyHeight: CGFloat? = nil) {
+        init(height: CGFloat? = nil) {
             self.height = height
-            self.legacyHeight = legacyHeight
         }
 
         var body: some View {
-            if #available(iOS 16.0, *) {
-                Spacer()
-                    .frame(height: height)
-            } else {
-                Spacer()
-                    .frame(height: legacyHeight)
-            }
+            Spacer()
+                .frame(height: height)
         }
     }
 
@@ -205,16 +198,12 @@ struct AutofillViews {
     }
 
     static func contentHeightExceedsScreenHeight(_ contentHeight: CGFloat) -> Bool {
-        if #available(iOS 16.0, *) {
-            let topSafeAreaInset = UIApplication.shared.connectedScenes
-                .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-                .first?
-                .safeAreaInsets
-                .top ?? 0.0
-            return contentHeight > UIScreen.main.bounds.size.height - topSafeAreaInset
-        } else {
-            return false
-        }
+        let topSafeAreaInset = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+            .first?
+            .safeAreaInsets
+            .top ?? 0.0
+        return contentHeight > UIScreen.main.bounds.size.height - topSafeAreaInset
     }
 
     static func maxWidthFor(title1: String, title2: String, font: UIFont) -> CGFloat {

@@ -88,11 +88,7 @@ struct SaveLoginView: View {
     private func shouldUseScrollView() -> Bool {
         var useScrollView: Bool = false
 
-        if #available(iOS 16.0, *) {
-            useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
-        } else {
-            useScrollView = viewModel.contentHeight > frame.height
-        }
+        useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
 
         return useScrollView
     }

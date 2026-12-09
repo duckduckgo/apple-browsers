@@ -68,10 +68,6 @@ struct TabCountBadge: View {
         let size = isShowingSymbol ? Metrics.symbolFontSize : Metrics.fontSize
         let weight = isShowingSymbol ? Metrics.symbolFontWeight : Metrics.fontWeight
 
-        let font = Font.system(size: size, weight: weight)
-        if #available(iOS 16.0, *) {
-            return font.width(.condensed)
-        }
-        return font
+        return Font.system(size: size, weight: weight).width(.condensed)
     }
 }

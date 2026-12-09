@@ -191,12 +191,8 @@ private extension AIFeaturesSettingsRowProviding {
         }
         .frame(maxWidth: .infinity, alignment: .center)
 
-        // Custom row: keep its separator full-width like the standard cells above/below (iOS 16+).
-        if #available(iOS 16.0, *) {
-            pickerRow.alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-        } else {
-            pickerRow
-        }
+        // Custom row: keep its separator full-width like the standard cells above/below.
+        pickerRow.alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
 
         if viewModel.aiChatSearchInputEnabledBinding.wrappedValue,
            viewModel.isDefaultOmnibarModeEnabled {

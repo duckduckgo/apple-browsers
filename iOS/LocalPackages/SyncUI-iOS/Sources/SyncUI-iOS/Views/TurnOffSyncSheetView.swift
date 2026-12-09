@@ -278,11 +278,9 @@ private extension View {
             presentationDetents(height > 0 ? [.height(height)] : [.medium])
                 .presentationDragIndicator(.visible)
                 .scrollBounceBehavior(.basedOnSize)
-        } else if #available(iOS 16, *) {
+        } else {
             presentationDetents(height > 0 ? [.height(height)] : [.medium])
                 .presentationDragIndicator(.visible)
-        } else {
-            self
         }
     }
 }

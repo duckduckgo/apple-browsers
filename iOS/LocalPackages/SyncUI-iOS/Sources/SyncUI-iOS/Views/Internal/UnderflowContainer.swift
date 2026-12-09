@@ -85,22 +85,8 @@ struct UnderflowContainer<BackgroundContent: View, ForegroundContent: View>: Vie
         }
     }
 
-    func simpleView() -> some View {
-        ScrollView {
-            VStack {
-                backgroundContent()
-                Spacer()
-                foregroundContent()
-            }
-        }
-    }
-
     var body: some View {
-        if #available(iOS 16, *) {
-            advancedView()
-        } else {
-            simpleView()
-        }
+        advancedView()
     }
 
 }

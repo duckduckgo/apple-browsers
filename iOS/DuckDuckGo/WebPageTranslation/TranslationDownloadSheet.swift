@@ -54,13 +54,9 @@ enum TranslationDownloadSheet {
         controller.disableSafeArea()
         controller.view.backgroundColor = UIColor(designSystemColor: .backgroundSheets)
         if let sheet = controller.sheetPresentationController {
-            if #available(iOS 16, *) {
-                sheet.detents = [.custom { [weak controller] context in
-                    controller?.fittingHeight(upTo: context.maximumDetentValue)
-                }]
-            } else {
-                sheet.detents = [.medium()]
-            }
+            sheet.detents = [.custom { [weak controller] context in
+                controller?.fittingHeight(upTo: context.maximumDetentValue)
+            }]
             sheet.prefersEdgeAttachedInCompactHeight = true
             sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
             if #unavailable(iOS 26) {
@@ -84,7 +80,6 @@ final class TranslationDownloadSheetController: UIHostingController<TranslationD
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updatePreferredContentSize()
-        guard #available(iOS 16, *) else { return }
         let height = contentHeight(forWidth: view.bounds.width)
         guard height != lastHeight else { return }
         lastHeight = height
@@ -142,13 +137,9 @@ struct TranslationDownloadSheetView: View {
 
     var body: some View {
         Group {
-            if #available(iOS 16, *) {
-                // Scrolls only when large text makes the content taller than the sheet can be.
-                ViewThatFits(in: .vertical) {
-                    content
-                    ScrollView { content }
-                }
-            } else {
+            // Scrolls only when large text makes the content taller than the sheet can be.
+            ViewThatFits(in: .vertical) {
+                content
                 ScrollView { content }
             }
         }

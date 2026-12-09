@@ -91,13 +91,9 @@ extension MainViewController: EmailManagerAliasPermissionDelegate {
             }
 
             if let presentationController = emailAddressPromptViewController.presentationController as? UISheetPresentationController {
-                if #available(iOS 16.0, *) {
-                    presentationController.detents = [.custom(resolver: { _ in
-                        AutofillViews.emailSignupPromptMinHeight
-                    })]
-                } else {
-                    presentationController.detents = [.medium()]
-                }
+                presentationController.detents = [.custom(resolver: { _ in
+                    AutofillViews.emailSignupPromptMinHeight
+                })]
             }
             tab?.prepareForAutofillPrompt(emailAddressPromptViewController)
             self.present(emailAddressPromptViewController, animated: true)
@@ -123,13 +119,9 @@ extension MainViewController: EmailManagerAliasPermissionDelegate {
         }
 
         if let presentationController = emailSignupPromptViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    AutofillViews.emailSignupPromptMinHeight
-                })]
-            } else {
-                presentationController.detents = [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                AutofillViews.emailSignupPromptMinHeight
+            })]
         }
 
         tab?.prepareForAutofillPrompt(emailSignupPromptViewController)

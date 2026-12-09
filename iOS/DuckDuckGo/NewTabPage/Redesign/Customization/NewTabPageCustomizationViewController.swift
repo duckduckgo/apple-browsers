@@ -63,15 +63,11 @@ final class NewTabPageCustomizationViewController: UIHostingController<NewTabPag
         super.viewDidLoad()
 
         if let sheet = sheetPresentationController {
-            if #available(iOS 16, *) {
-                let fittingDetent = UISheetPresentationController.Detent.custom(identifier: .init("fittingContent")) { [weak self] context in
-                    guard let fittingContentHeight = self?.fittingContentHeight else { return context.maximumDetentValue }
-                    return min(fittingContentHeight, context.maximumDetentValue)
-                }
-                sheet.detents = [fittingDetent]
-            } else {
-                sheet.detents = [.medium(), .large()]
+            let fittingDetent = UISheetPresentationController.Detent.custom(identifier: .init("fittingContent")) { [weak self] context in
+                guard let fittingContentHeight = self?.fittingContentHeight else { return context.maximumDetentValue }
+                return min(fittingContentHeight, context.maximumDetentValue)
             }
+            sheet.detents = [fittingDetent]
             sheet.prefersGrabberVisible = true
         }
     }
@@ -96,9 +92,7 @@ final class NewTabPageCustomizationViewController: UIHostingController<NewTabPag
         let height = ceil(listTop + collectionView.adjustedContentInset.top + lastRowBottom + Metrics.bottomPadding)
         guard abs(height - (fittingContentHeight ?? 0)) > 0.5 else { return }
         fittingContentHeight = height
-        if #available(iOS 16, *) {
-            sheetPresentationController?.invalidateDetents()
-        }
+        sheetPresentationController?.invalidateDetents()
     }
 
     override func viewDidDisappear(_ animated: Bool) {

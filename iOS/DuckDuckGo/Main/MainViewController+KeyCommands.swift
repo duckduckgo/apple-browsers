@@ -210,7 +210,7 @@ extension MainViewController {
     @objc func keyboardFindNext() {
         KeyboardShortcutPixel.fireUsed(with: pixelFiring)
         guard isMenuCommandAllowed(.findNext) else { return }
-        if #available(iOS 16, *), currentTab?.findInPageImplementation == .system,
+        if currentTab?.findInPageImplementation == .system,
            currentTab?.webView.findInteraction?.isFindNavigatorVisible == true {
             currentTab?.webView.findInteraction?.findNext()
         } else {
@@ -221,7 +221,7 @@ extension MainViewController {
     @objc func keyboardFindPrevious() {
         KeyboardShortcutPixel.fireUsed(with: pixelFiring)
         guard isMenuCommandAllowed(.findPrevious) else { return }
-        if #available(iOS 16, *), currentTab?.findInPageImplementation == .system,
+        if currentTab?.findInPageImplementation == .system,
            currentTab?.webView.findInteraction?.isFindNavigatorVisible == true {
             currentTab?.webView.findInteraction?.findPrevious()
         } else {
@@ -277,7 +277,7 @@ extension MainViewController {
     
     @objc func keyboardEscape() {
         guard tabSwitcherController == nil else { return }
-        if #available(iOS 16.0, *), currentTab?.findInPageImplementation == .system {
+        if currentTab?.findInPageImplementation == .system {
             dismissSystemFindNavigator(for: currentTab)
         } else {
             findInPageView?.done()

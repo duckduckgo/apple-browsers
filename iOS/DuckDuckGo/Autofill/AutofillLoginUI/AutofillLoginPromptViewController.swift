@@ -63,7 +63,7 @@ class AutofillLoginPromptViewController: UIViewController {
     private func setupView() {
         view.backgroundColor = UIColor(designSystemColor: .surface)
         
-        let viewModel = AutofillLoginPromptViewModel(accounts: accounts, domain: domain, isExpanded: isExpanded)
+        let viewModel = AutofillLoginPromptViewModel(accounts: accounts, domain: domain, isExpanded: true)
         viewModel.delegate = self
 
         let view = AutofillLoginPromptView(viewModel: viewModel)
@@ -80,21 +80,6 @@ class AutofillLoginPromptViewController: UIViewController {
         } else {
             PixelKit.fire(Pixel.Event.autofillLoginsFillLoginInlineManualDisplayed)
         }
-    }
-    
-    private var isExpanded: Bool {
-        if #available(iOS 16.0, *) {
-            return true
-        }
-        if let presentationController = presentationController as? UISheetPresentationController {
-            if presentationController.selectedDetentIdentifier == nil &&
-                presentationController.detents.contains(.medium()) {
-                return false
-            } else if presentationController.selectedDetentIdentifier == .medium {
-                return false
-            }
-        }
-        return true
     }
 }
 
@@ -187,11 +172,9 @@ extension AutofillLoginPromptViewController: AutofillLoginPromptViewModelDelegat
     }
 
     func autofillLoginPromptViewModelDidResizeContent(_ viewModel: AutofillLoginPromptViewModel, contentHeight: CGFloat) {
-        if #available(iOS 16.0, *) {
-            if let sheetPresentationController = self.presentationController as? UISheetPresentationController {
-                sheetPresentationController.animateChanges {
-                    sheetPresentationController.detents = [.custom(resolver: { _ in contentHeight })]
-                }
+        if let sheetPresentationController = self.presentationController as? UISheetPresentationController {
+            sheetPresentationController.animateChanges {
+                sheetPresentationController.detents = [.custom(resolver: { _ in contentHeight })]
             }
         }
     }

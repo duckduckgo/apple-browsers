@@ -265,20 +265,16 @@ final class DefaultVPNMetadataCollector: VPNMetadataCollector {
     }
 
     public func lastDisconnectError() async -> (error: VPNMetadata.LastDisconnectError, underlyingErrors: [VPNMetadata.LastDisconnectError])? {
-        if #available(iOS 16, *) {
-            guard let tunnelManager = try? await NETunnelProviderManager.loadAllFromPreferences().first else {
-                return nil
-            }
-
-            do {
-                try await tunnelManager.connection.fetchLastDisconnectError()
-                return nil
-            } catch {
-                return (error as NSError).toMetadataError()
-            }
+        guard let tunnelManager = try? await NETunnelProviderManager.loadAllFromPreferences().first else {
+            return nil
         }
 
-        return nil
+        do {
+            try await tunnelManager.connection.fetchLastDisconnectError()
+            return nil
+        } catch {
+            return (error as NSError).toMetadataError()
+        }
     }
 
     func collectVPNSettingsState() -> VPNMetadata.VPNSettingsState {

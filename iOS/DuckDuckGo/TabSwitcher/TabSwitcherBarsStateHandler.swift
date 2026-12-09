@@ -259,9 +259,7 @@ class DefaultTabSwitcherBarsStateHandler: TabSwitcherBarsStateHandling {
         guard let button = duckChatButton.customView as? BrowserChromeButton else { return }
         button.menu = menu
         button.showsMenuAsPrimaryAction = menu != nil
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
     }
 
     private func configureButtons() {

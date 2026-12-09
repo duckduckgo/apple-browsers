@@ -503,7 +503,7 @@ final class NetworkProtectionStatusViewModel: ObservableObject {
     }
 
     private func createErrorItem(fallbackMessage: String) async -> ErrorItem? {
-        if #available(iOS 16.0, *), let session = await tunnelController.activeSession() {
+        if let session = await tunnelController.activeSession() {
             let connectionError = await fetchConnectionError(from: session, fallbackMessage: fallbackMessage)
 
             if let connectionError {

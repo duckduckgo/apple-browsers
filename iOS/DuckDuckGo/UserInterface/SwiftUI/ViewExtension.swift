@@ -24,11 +24,7 @@ extension View {
     @available(iOS, deprecated: 16.0, renamed: "scrollDisabled")
     @ViewBuilder
     func withoutScroll(_ isScrollDisabled: Bool = true) -> some View {
-        if #available(iOS 16, *) {
-            scrollDisabled(isScrollDisabled)
-        } else {
-            self
-        }
+        scrollDisabled(isScrollDisabled)
     }
 }
 
@@ -83,16 +79,7 @@ extension View {
 
     @ViewBuilder
     func hideScrollContentBackground() -> some View {
-        if #available(iOS 16, *) {
-            self.scrollContentBackground(.hidden)
-        } else {
-            let originalBackgroundColor = UITableView.appearance().backgroundColor
-            self.onAppear {
-                UITableView.appearance().backgroundColor = .clear
-            }.onDisappear {
-                UITableView.appearance().backgroundColor = originalBackgroundColor
-            }
-        }
+        self.scrollContentBackground(.hidden)
     }
 }
 
@@ -100,22 +87,14 @@ extension View {
 
     @ViewBuilder
     func contextMenuWithPreviewIfAvailable<M: View, P: View>(@ViewBuilder menuItems: () -> M, @ViewBuilder preview: () -> P) -> some View {
-        if #available(iOS 16, *) {
-            contextMenu(menuItems: menuItems, preview: preview)
-        } else {
-            contextMenu(menuItems: menuItems)
-        }
+        contextMenu(menuItems: menuItems, preview: preview)
     }
 }
 
 extension View {
     @ViewBuilder
     func scrollDismissesKeyboardIfAvailable() -> some View {
-        if #available(iOS 16, *) {
-            scrollDismissesKeyboard(.immediately)
-        } else {
-            self
-        }
+        scrollDismissesKeyboard(.immediately)
     }
 
     /// Applies an accessibility identifier when one is provided.

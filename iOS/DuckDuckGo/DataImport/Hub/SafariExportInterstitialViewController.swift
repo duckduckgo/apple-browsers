@@ -78,7 +78,6 @@ final class SafariExportInterstitialViewController: UIViewController {
     }
 
     private func updateSheetHeight(_ nextHeight: CGFloat) {
-        guard #available(iOS 16.0, *) else { return }
 
         let boundedHeight = max(360, nextHeight)
         guard abs(boundedHeight - contentHeight) > 0.5 || (presentationController as? UISheetPresentationController)?.detents.isEmpty == true else {

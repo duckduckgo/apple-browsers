@@ -49,14 +49,8 @@ struct PasswordGenerationPromptView: View {
                 Spacer()
                     .frame(height: Const.Size.headlineTopPadding)
                 AutofillViews.Headline(title: UserText.autofillPasswordGenerationPromptTitle)
-                if #available(iOS 16.0, *) {
-                    passwordView
-                        .padding([.top, .bottom], passwordVerticalPadding)
-                } else {
-                    AutofillViews.LegacySpacerView()
-                    passwordView
-                    AutofillViews.LegacySpacerView()
-                }
+                passwordView
+                    .padding([.top, .bottom], passwordVerticalPadding)
                 AutofillViews.SecureDescription(text: UserText.autofillSaveLoginSecurityMessage)
                 contentViewSpacer
                 ctaView
@@ -77,11 +71,7 @@ struct PasswordGenerationPromptView: View {
     private func shouldUseScrollView() -> Bool {
         var useScrollView: Bool = false
 
-        if #available(iOS 16.0, *) {
-            useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
-        } else {
-            useScrollView = viewModel.contentHeight > frame.height + Const.Size.ios15scrollOffset
-        }
+        useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
 
         return useScrollView
     }
@@ -161,11 +151,7 @@ private extension View {
 
     @ViewBuilder
     func setKerning(_ kerning: CGFloat) -> some View {
-        if #available(iOS 16.0, *) {
-            self.kerning(kerning)
-        } else {
-            self
-        }
+        self.kerning(kerning)
     }
 
     @ViewBuilder
@@ -187,7 +173,6 @@ private enum Const {
         static let closeButtonOffsetPortraitSmallFrame: CGFloat = 16.0
         static let topPadding: CGFloat = 56.0
         static let headlineTopPadding: CGFloat = 24.0
-        static let ios15scrollOffset: CGFloat = 80.0
         static let passwordButtonSpacing: CGFloat = 10.0
         static let passwordPaddingHeight: CGFloat = 28.0
         static let passwordPaddingHeightLandscape: CGFloat = 42.0

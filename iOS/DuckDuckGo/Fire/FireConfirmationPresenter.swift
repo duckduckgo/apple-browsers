@@ -183,8 +183,7 @@ struct FireConfirmationPresenter {
 
             configureSheetDetents(popoverController.adaptiveSheetPresentationController,
                                  hostingController: hostingController,
-                                 presentingWidth: contentWidth,
-                                 limitsLandscapeWidth: limitsLandscapeWidth)
+                                 presentingWidth: contentWidth)
         }
         if let sheet = hostingController.sheetPresentationController {
             let isIpadFormSheet = DevicePlatform.isIpad && hostingController.popoverPresentationController == nil
@@ -205,8 +204,7 @@ struct FireConfirmationPresenter {
             configureSheetDetents(sheet,
                                  hostingController: hostingController,
                                  presentingWidth: isIpadFormSheet ? Constants.iPadSheetWidth : contentWidth,
-                                 additionalHeight: isIpadFormSheet ? bottomSafeAreaInset : 0,
-                                 limitsLandscapeWidth: limitsLandscapeWidth)
+                                 additionalHeight: isIpadFormSheet ? bottomSafeAreaInset : 0)
         }
     }
     
@@ -222,23 +220,14 @@ struct FireConfirmationPresenter {
     private func configureSheetDetents<Content: View>(_ sheet: UISheetPresentationController,
                                                       hostingController: UIHostingController<Content>,
                                                       presentingWidth: CGFloat,
-                                                      additionalHeight: CGFloat = 0,
-                                                      limitsLandscapeWidth: Bool) {
-        if #available(iOS 16.0, *) {
-            let contentHeight = calculateContentHeight(for: hostingController, width: presentingWidth) + additionalHeight
-            sheet.detents = [.custom { context in
-                let maxHeight = context.maximumDetentValue * Constants.maxHeightRatio
-                return min(contentHeight, maxHeight)
-            }]
-            sheet.prefersEdgeAttachedInCompactHeight = true
-            sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
-        } else {
-            sheet.detents = [.medium()]
-            if limitsLandscapeWidth {
-                sheet.prefersEdgeAttachedInCompactHeight = true
-                sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
-            }
-        }
+                                                      additionalHeight: CGFloat = 0) {
+        let contentHeight = calculateContentHeight(for: hostingController, width: presentingWidth) + additionalHeight
+        sheet.detents = [.custom { context in
+            let maxHeight = context.maximumDetentValue * Constants.maxHeightRatio
+            return min(contentHeight, maxHeight)
+        }]
+        sheet.prefersEdgeAttachedInCompactHeight = true
+        sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
         sheet.prefersGrabberVisible = false
         if #unavailable(iOS 26) {
             sheet.preferredCornerRadius = MainActor.assumeIsolated { SheetMetrics.cornerRadius }
@@ -248,15 +237,11 @@ struct FireConfirmationPresenter {
     private func calculateSheetHeight<Content: View>(for hostingController: UIHostingController<Content>,
                                                      width: CGFloat,
                                                      maxHeight: CGFloat? = nil) -> CGFloat {
-        if #available(iOS 16.0, *) {
-            let contentHeight = calculateContentHeight(for: hostingController, width: width)
-            if let maxHeight = maxHeight {
-                return min(contentHeight, maxHeight)
-            }
-            return contentHeight
-        } else {
-            return Constants.iPadSheetDefaultHeight
+        let contentHeight = calculateContentHeight(for: hostingController, width: width)
+        if let maxHeight = maxHeight {
+            return min(contentHeight, maxHeight)
         }
+        return contentHeight
     }
     
     @available(iOS 16.0, *)
@@ -298,7 +283,6 @@ private final class FireConfirmationHostingController<Content: View>: UIHostingC
 private extension FireConfirmationPresenter {
     enum Constants {
         static let iPadSheetWidth: CGFloat = 375
-        static let iPadSheetDefaultHeight: CGFloat = 520
         static let maxHeightRatio: CGFloat = 0.9
     }
 }

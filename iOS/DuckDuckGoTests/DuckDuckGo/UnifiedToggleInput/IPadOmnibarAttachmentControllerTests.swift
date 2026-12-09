@@ -72,7 +72,6 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
     }
 
     func testAttachMenuPixelsFireForTheAddressBar() throws {
-        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
         let pixels = PixelKitMock()
         let sut = IPadOmnibarAttachmentController(store: store, pixelFiring: pixels)
         store.models = [makeModel(id: "gpt-5.2", supportsImageUpload: true)]

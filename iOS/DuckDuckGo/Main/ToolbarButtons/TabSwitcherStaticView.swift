@@ -170,14 +170,9 @@ final class TabSwitcherStaticView: UIView {
         let size = isShowingSymbol ? Metrics.symbolFontSize : Metrics.fontSize
         let weight = isShowingSymbol ? Metrics.symbolFontWeight : Metrics.fontWeight
 
-        if #available(iOS 16.0, *) {
-            label.font = UIFont.systemFont(ofSize: size,
-                                           weight: weight,
-                                           width: .condensed)
-        } else {
-            label.font = UIFont.systemFont(ofSize: size,
-                                           weight: weight)
-        }
+        label.font = UIFont.systemFont(ofSize: size,
+                                       weight: weight,
+                                       width: .condensed)
     }
 
     private struct Metrics {

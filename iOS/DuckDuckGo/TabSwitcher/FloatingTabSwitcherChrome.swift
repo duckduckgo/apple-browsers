@@ -305,9 +305,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         duckChatItem.primaryAction = menu == nil
             ? UIAction(image: DesignSystemImages.Glyphs.Size24.aiChat) { [weak self] _ in self?.actions.onDuckChatTapped?() }
             : nil
-        if #available(iOS 16.0, *) {
-            duckChatItem.preferredMenuElementOrder = .fixed
-        }
+        duckChatItem.preferredMenuElementOrder = .fixed
     }
 
     func decorate(theme: Theme) {

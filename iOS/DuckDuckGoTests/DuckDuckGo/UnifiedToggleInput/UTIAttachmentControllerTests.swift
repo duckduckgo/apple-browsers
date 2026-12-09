@@ -401,9 +401,7 @@ final class UTIAttachmentControllerTests: XCTestCase {
         let toolActions = toolsSection.children.compactMap { $0 as? UIAction }
         XCTAssertEqual(toolActions.map(\.title),
                        [UserText.aiChatToolbarImageGenerationToolTitle, UserText.aiChatToolbarWebSearchToolTitle])
-        if #available(iOS 16, *) {
-            XCTAssertTrue(toolActions.allSatisfy { $0.subtitle == nil }, "Tool rows look like the attachment rows: title and icon only")
-        }
+        XCTAssertTrue(toolActions.allSatisfy { $0.subtitle == nil }, "Tool rows look like the attachment rows: title and icon only")
     }
 
     func testSimplifiedMenuOff_keepsRecentTabsAndHasNoTools() throws {
@@ -468,7 +466,6 @@ final class UTIAttachmentControllerTests: XCTestCase {
     }
 
     func testSimplifiedMenu_selectingAToolRowForwardsItsIdentifier() throws {
-        guard #available(iOS 16, *) else { throw XCTSkip("Performing a menu action needs iOS 16") }
         config.model = makeModel(supportsImageUpload: true)
         config.limits = makeLimits()
         config.usesSimplifiedAttachMenu = true
@@ -870,7 +867,6 @@ final class UTIAttachmentControllerTests: XCTestCase {
     // MARK: - Attach menu pixels
 
     func test_attachMenuItem_firesItemSelectedPixelWithReporterSurface() throws {
-        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
         config.model = makeModel(supportsImageUpload: true)
         config.limits = makeLimits()
         let controller = makeController()

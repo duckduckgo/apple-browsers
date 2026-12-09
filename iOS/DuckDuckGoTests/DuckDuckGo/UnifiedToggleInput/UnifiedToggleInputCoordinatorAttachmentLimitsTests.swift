@@ -250,15 +250,11 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
         XCTAssertFalse(actions[UserText.aiChatAttachmentOptionAskAboutPage]?.attributes.contains(.disabled) == true)
 
         let action = actions[UserText.aiChatAttachmentOptionAskAboutPage]
-        if #available(iOS 16.0, *) {
-            action?.performWithSender(nil, target: nil)
-        }
+        action?.performWithSender(nil, target: nil)
 
         XCTAssertFalse(sut.viewController.isImageButtonHidden)
         XCTAssertTrue(sut.viewController.isImageButtonEnabled)
-        if #available(iOS 16.0, *) {
-            XCTAssertEqual(attachCallCount, 1)
-        }
+        XCTAssertEqual(attachCallCount, 1)
     }
 
     func testWhenPageContextNotAttachableButOtherAttachmentsAvailableThenAskAboutPageActionIsDisabled() {

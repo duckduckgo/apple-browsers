@@ -456,9 +456,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         let reasoningButton = findButton(accessibilityIdentifier: "AIChat.Toolbar.Button.Reasoning", in: sut)
 
         XCTAssertEqual(reasoningButton?.accessibilityLabel, UserText.aiChatToolbarReasoningButtonAccessibilityLabel)
-        if #available(iOS 16.0, *) {
-            XCTAssertEqual(reasoningButton?.preferredMenuElementOrder, .fixed)
-        }
+        XCTAssertEqual(reasoningButton?.preferredMenuElementOrder, .fixed)
     }
 
     func test_modelChipButton_usesFixedMenuElementOrder() {
@@ -467,9 +465,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         let modelChipButton = findButton(accessibilityIdentifier: "AIChat.Toolbar.Button.ModelChip", in: sut)
 
         XCTAssertNotNil(modelChipButton)
-        if #available(iOS 16.0, *) {
-            XCTAssertEqual(modelChipButton?.preferredMenuElementOrder, .fixed)
-        }
+        XCTAssertEqual(modelChipButton?.preferredMenuElementOrder, .fixed)
     }
 
     func testWhenModelPickerMenuIsSetThenModelChipUsesMenuAsPrimaryAction() {
@@ -499,9 +495,7 @@ final class UnifiedToggleInputToolbarViewTests: XCTestCase {
         let attachmentButton = findButton(accessibilityLabel: UserText.aiChatToolbarAttachButtonAccessibilityLabel, in: sut)
 
         XCTAssertNotNil(attachmentButton)
-        if #available(iOS 16.0, *) {
-            XCTAssertEqual(attachmentButton?.preferredMenuElementOrder, .fixed)
-        }
+        XCTAssertEqual(attachmentButton?.preferredMenuElementOrder, .fixed)
     }
 
     // MARK: - Fitting the row

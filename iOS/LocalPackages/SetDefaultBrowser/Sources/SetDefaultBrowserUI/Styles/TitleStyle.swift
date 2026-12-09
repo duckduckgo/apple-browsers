@@ -34,11 +34,7 @@ enum DefaultBrowserPrompt {
                 .minimumScaleFactor(0.7)
                 .multilineTextAlignment(alignment)
 
-            if #available(iOS 16, *) {
-                return view.kerning(kerning)
-            } else {
-                return view
-            }
+            return view.kerning(kerning)
         }
 
     }

@@ -133,10 +133,6 @@ struct AboutViewVersion: View {
 extension View {
     
     @ViewBuilder func tintIfAvailable(_ color: Color) -> some View {
-        if #available(iOS 16.0, *) {
-            tint(color)
-        } else {
-            accentColor(color)
-        }
+        tint(color)
     }
 }

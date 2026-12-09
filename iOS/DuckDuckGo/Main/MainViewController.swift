@@ -1828,9 +1828,7 @@ class MainViewController: UIViewController {
 
         // Checked here (not `keyboardWillHide`) so the find navigator's visibility has settled: it stays visible when a
         // search is confirmed, but is gone when the user dismisses find — which also hides the keyboard.
-        if #available(iOS 16.0, *) {
-            hideChromeForConfirmedFindInPage()
-        }
+        hideChromeForConfirmedFindInPage()
     }
 
     private var isAnyAITabUTIState: Bool {
@@ -2552,11 +2550,7 @@ class MainViewController: UIViewController {
 
     /// UIKit only re-asks on a rotation, so a surface opening in landscape has to ask itself.
     private func updateSupportedOrientationsForContextualSurface() {
-        if #available(iOS 16.0, *) {
-            setNeedsUpdateOfSupportedInterfaceOrientations()
-        } else {
-            UIViewController.attemptRotationToDeviceOrientation()
-        }
+        setNeedsUpdateOfSupportedInterfaceOrientations()
     }
 
     override var shouldAutorotate: Bool {
@@ -4845,7 +4839,7 @@ class MainViewController: UIViewController {
     }
 
     func dismissSystemFindNavigator(for tab: TabViewController?) {
-        guard #available(iOS 16.0, *), tab?.findInPageImplementation == .system else { return }
+        guard tab?.findInPageImplementation == .system else { return }
         rememberFindInPageQuery(for: tab)
         tab?.webView.findInteraction?.dismissFindNavigator()
         restoreChromeIfHiddenByFindInPage()
@@ -4888,10 +4882,7 @@ class MainViewController: UIViewController {
     private var shouldKeepChromeHiddenForFindInPage: Bool {
         guard isFindInPageChromeLockActive,
               !AppWidthObserver.shared.isPad || !AppWidthObserver.shared.isLargeWidth else { return false }
-        if #available(iOS 16.0, *) {
-            return currentTab?.webView.findInteraction?.isFindNavigatorVisible == true
-        }
-        return false
+        return currentTab?.webView.findInteraction?.isFindNavigatorVisible == true
     }
 
     // Persist the current query so the find navigator can be prepopulated when reopened on this tab.
@@ -6288,8 +6279,7 @@ extension MainViewController: BrowserChromeDelegate {
         if isAddressBarMoveInProgress { return true }
         if isBottomAddressBarHiddenForWebKeyboard { return true }
         if findInPageView?.isHidden == false { return true }
-        if #available(iOS 16.0, *),
-           currentTab?.webView.findInteraction?.isFindNavigatorVisible == true {
+        if currentTab?.webView.findInteraction?.isFindNavigatorVisible == true {
             return true
         }
         return false
@@ -7131,19 +7121,15 @@ extension MainViewController: OmniBarDelegate {
 
         func configureSheetPresentationController(_ sheet: UISheetPresentationController) {
             if context == .newTabPage {
-                if #available(iOS 16.0, *) {
-                    // Medium height capped at the content, so a short menu can't be dragged taller than itself.
-                    sheet.detents = [
-                        .custom { context in
-                            let mediumHeight = UISheetPresentationController.Detent.medium().resolvedValue(in: context) ?? contentHeight
-                            return min(contentHeight, mediumHeight)
-                        },
-                        .custom { _ in contentHeight }
-                    ]
-                } else {
-                    sheet.detents = [.medium()]
-                }
-            } else if let openBookmarksVisibleHeight = initialDetentHeight, #available(iOS 16.0, *) {
+                // Medium height capped at the content, so a short menu can't be dragged taller than itself.
+                sheet.detents = [
+                    .custom { context in
+                        let mediumHeight = UISheetPresentationController.Detent.medium().resolvedValue(in: context) ?? contentHeight
+                        return min(contentHeight, mediumHeight)
+                    },
+                    .custom { _ in contentHeight }
+                ]
+            } else if let openBookmarksVisibleHeight = initialDetentHeight {
                 func mediumHeight(in context: UISheetPresentationControllerDetentResolutionContext) -> CGFloat {
                     UISheetPresentationController.Detent.medium().resolvedValue(in: context) ?? openBookmarksVisibleHeight
                 }
@@ -8468,13 +8454,9 @@ extension MainViewController: TabDelegate {
         } else {
             controller.modalPresentationStyle = .pageSheet
             if let sheet = controller.sheetPresentationController {
-                if #available(iOS 16.0, *) {
-                    let fittingWidth = self.view.bounds.width
-                    let contentHeight = controller.sizeThatFits(in: CGSize(width: fittingWidth, height: .infinity)).height
-                    sheet.detents = [.custom { _ in contentHeight }]
-                } else {
-                    sheet.detents = [.medium()]
-                }
+                let fittingWidth = self.view.bounds.width
+                let contentHeight = controller.sizeThatFits(in: CGSize(width: fittingWidth, height: .infinity)).height
+                sheet.detents = [.custom { _ in contentHeight }]
                 sheet.prefersGrabberVisible = grabberVisible
                 if #unavailable(iOS 26) {
                     sheet.preferredCornerRadius = SheetMetrics.cornerRadius
@@ -9139,7 +9121,7 @@ extension MainViewController: TabDelegate {
     }
 
     func closeFindInPage(tab: TabViewController) {
-        if #available(iOS 16.0, *), tab.findInPageImplementation == .system {
+        if tab.findInPageImplementation == .system {
             dismissSystemFindNavigator(for: tab)
             return
         }

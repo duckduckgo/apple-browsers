@@ -247,16 +247,10 @@ struct Widgets: WidgetBundle {
                                                   lockScreenWidgets)
         }
         
-        if #available(iOS 16.0, *) {
-            return WidgetBundleBuilder.buildBlock(SearchWidget(),
-                                                  PasswordsWidget(),
-                                                  FavoritesWidget(),
-                                                  lockScreenWidgets)
-        } else {
-            return WidgetBundleBuilder.buildBlock(SearchWidget(),
-                                                  PasswordsWidget(),
-                                                  FavoritesWidget())
-        }
+        return WidgetBundleBuilder.buildBlock(SearchWidget(),
+                                              PasswordsWidget(),
+                                              FavoritesWidget(),
+                                              lockScreenWidgets)
     }
 }
 

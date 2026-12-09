@@ -130,7 +130,6 @@ final class AIChatContextualSheetViewController: UIViewController {
         static let contentTopPadding: CGFloat = 8
         static let dimmingAlpha = ContextualSurfaceScrim.alpha
         static let iPadPopoverWidth: CGFloat = 375
-        static let iPadPopoverDefaultHeight: CGFloat = 520
         static let maxHeightRatio: CGFloat = 0.9
         static let initialPromptRevealFallbackDelay: TimeInterval = 1
         static let suggestedPromptFrontendReadinessTimeout: TimeInterval = 5
@@ -949,30 +948,22 @@ private extension AIChatContextualSheetViewController {
             popover.sourceView = fireButton
             popover.sourceRect = fireButton.bounds
 
-            if #available(iOS 16.0, *) {
-                let sizingController = UIHostingController(rootView: confirmationView)
-                sizingController.disableSafeArea()
-                let contentHeight = sizingController.sizeThatFits(in: CGSize(width: Constants.iPadPopoverWidth, height: .infinity)).height
-                hostingController.preferredContentSize = CGSize(width: Constants.iPadPopoverWidth, height: contentHeight)
-            } else {
-                hostingController.preferredContentSize = CGSize(width: Constants.iPadPopoverWidth, height: Constants.iPadPopoverDefaultHeight)
-            }
+            let sizingController = UIHostingController(rootView: confirmationView)
+            sizingController.disableSafeArea()
+            let contentHeight = sizingController.sizeThatFits(in: CGSize(width: Constants.iPadPopoverWidth, height: .infinity)).height
+            hostingController.preferredContentSize = CGSize(width: Constants.iPadPopoverWidth, height: contentHeight)
         }
     }
 
     private func configureIPhoneSheetPresentation<Content: View>(for hostingController: UIHostingController<Content>,
                                                                  confirmationView: Content) {
         if let sheet = hostingController.sheetPresentationController {
-            if #available(iOS 16.0, *) {
-                let sizingController = UIHostingController(rootView: confirmationView)
-                sizingController.disableSafeArea()
-                let contentHeight = sizingController.sizeThatFits(in: CGSize(width: view.frame.width, height: .infinity)).height
-                sheet.detents = [.custom { context in
-                    min(contentHeight, context.maximumDetentValue * Constants.maxHeightRatio)
-                }]
-            } else {
-                sheet.detents = [.large()]
-            }
+            let sizingController = UIHostingController(rootView: confirmationView)
+            sizingController.disableSafeArea()
+            let contentHeight = sizingController.sizeThatFits(in: CGSize(width: view.frame.width, height: .infinity)).height
+            sheet.detents = [.custom { context in
+                min(contentHeight, context.maximumDetentValue * Constants.maxHeightRatio)
+            }]
             sheet.prefersGrabberVisible = false
             if #unavailable(iOS 26) {
                 sheet.preferredCornerRadius = SheetMetrics.cornerRadius

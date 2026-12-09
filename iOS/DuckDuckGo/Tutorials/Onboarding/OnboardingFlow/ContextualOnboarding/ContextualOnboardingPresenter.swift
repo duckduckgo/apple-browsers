@@ -83,12 +83,7 @@ private extension ContextualOnboardingPresenter {
         }
 
         // Ask the Dax Dialogs Factory for a view for the given spec
-        let controller = daxDialogsFactory.makeView(for: platformSpecificSpec, delegate: vc, onSizeUpdate: { [weak vc] in
-            if #unavailable(iOS 16.0) {
-                // For iOS 15 and below invalidate the intrinsic content size manually so the UIKit view will re-size accordingly to SwiftUI view.
-                vc?.daxContextualOnboardingController?.view.invalidateIntrinsicContentSize()
-            }
-        })
+        let controller = daxDialogsFactory.makeView(for: platformSpecificSpec, delegate: vc, onSizeUpdate: {})
         controller.view.isHidden = true
         controller.view.alpha = 0
 

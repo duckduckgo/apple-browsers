@@ -97,14 +97,8 @@ struct SyncAnotherDevicePromoView: View {
 
     @ViewBuilder
     private var buttons: some View {
-        if #available(iOS 16.0, *) {
-            PromoButtonsLayout(spacing: Metrics.buttonSpacing) {
-                buttonViews(singleLine: false)
-            }
-        } else {
-            HStack(spacing: Metrics.buttonSpacing) {
-                buttonViews(singleLine: true)
-            }
+        PromoButtonsLayout(spacing: Metrics.buttonSpacing) {
+            buttonViews(singleLine: false)
         }
     }
 

@@ -602,11 +602,7 @@ private extension View {
     
     @ViewBuilder
     func setPrestentationDetents(height: CGFloat) -> some View {
-        if #available(iOS 16.0, *) {
-            presentationDetents([.height(height)])
-        } else {
-            self
-        }
+        presentationDetents([.height(height)])
     }
     
 }

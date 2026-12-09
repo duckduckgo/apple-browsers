@@ -118,9 +118,7 @@ final class ContextualDaxDialogFactory: ContextualDaxDialogsFactory {
         }
 
         let hostingController = UIHostingController(rootView: rootView)
-        if #available(iOS 16.0, *) {
-            hostingController.sizingOptions = [.intrinsicContentSize]
-        }
+        hostingController.sizingOptions = [.intrinsicContentSize]
 
         return hostingController
     }

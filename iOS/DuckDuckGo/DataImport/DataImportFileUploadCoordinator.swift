@@ -218,13 +218,9 @@ private extension DataImportFileUploadCoordinator {
         }
 
         if let presentationController = zipContentSelectionViewController.presentationController as? UISheetPresentationController {
-            if #available(iOS 16.0, *) {
-                presentationController.detents = [.custom(resolver: { _ in
-                    360.0
-                })]
-            } else {
-                presentationController.detents = [.medium()]
-            }
+            presentationController.detents = [.custom(resolver: { _ in
+                360.0
+            })]
         }
 
         DispatchQueue.main.async { [weak self] in

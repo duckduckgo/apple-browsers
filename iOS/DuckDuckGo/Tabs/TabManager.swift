@@ -494,8 +494,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
         // iPad tabs always get the Fullscreen API, matching iPad Safari. iPhone tabs get it only in
         // desktop mode (see `TabViewController.updateContentMode()`), so mobile sites keep the native player.
-        // iOS 16 is the floor because the layout restore observes `fullscreenState`, which is iOS 16+.
-        if #available(iOS 16.0, *), isPad, featureFlagger.isFeatureOn(.elementFullscreen) {
+        if isPad, featureFlagger.isFeatureOn(.elementFullscreen) {
             configuration.preferences.isElementFullscreenEnabled = true
         }
 

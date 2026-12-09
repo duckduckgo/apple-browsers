@@ -146,9 +146,7 @@ final class BrowsingMenuViewController: UIViewController {
         tableView.sectionHeaderHeight = 1
         tableView.sectionFooterHeight = 1
         tableView.backgroundColor = .systemBackground
-        if #available(iOS 11.0, *) {
-            tableView.contentInsetAdjustmentBehavior = .never
-        }
+        tableView.contentInsetAdjustmentBehavior = .never
     }
 
     private func setupHierarchy() {

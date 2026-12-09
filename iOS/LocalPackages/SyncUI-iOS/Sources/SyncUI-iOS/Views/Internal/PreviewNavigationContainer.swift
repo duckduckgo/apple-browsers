@@ -25,12 +25,7 @@ struct PreviewNavigationContainer<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if #available(iOS 16, *) {
-            NavigationStack(root: content)
-        } else {
-            NavigationView(content: content)
-                .navigationViewStyle(.stack)
-        }
+        NavigationStack(root: content)
     }
 }
 #endif

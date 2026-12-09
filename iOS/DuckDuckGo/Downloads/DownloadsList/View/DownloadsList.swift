@@ -104,13 +104,9 @@ struct DownloadsList: View {
 
     @ViewBuilder
     private var listWithBackground: some View {
-        if #available(iOS 16.0, *) {
-            list
-                .background(Color.background)
-                .scrollContentBackground(.hidden)
-        } else {
-            list
-        }
+        list
+            .background(Color.background)
+            .scrollContentBackground(.hidden)
     }
 
     private var deleteAllButton: some View {

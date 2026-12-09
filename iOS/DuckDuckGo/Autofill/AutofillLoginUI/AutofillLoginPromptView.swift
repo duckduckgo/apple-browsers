@@ -68,10 +68,8 @@ struct AutofillLoginPromptView: View {
 
         if AutofillViews.isIPad(verticalSizeClass, horizontalSizeClass) {
             useScrollView = viewModel.contentHeight > frame.height
-        } else if #available(iOS 16.0, *) {
-            useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
         } else {
-            useScrollView = viewModel.contentHeight > frame.height + Const.Size.ios15scrollOffset
+            useScrollView = AutofillViews.contentHeightExceedsScreenHeight(viewModel.contentHeight)
         }
 
         return useScrollView
@@ -83,7 +81,7 @@ struct AutofillLoginPromptView: View {
                 Spacer(minLength: Const.Size.contentSpacerHeight)
             } else {
                 if viewModel.expanded {
-                    AutofillViews.LegacySpacerView(height: Const.Size.contentSpacerHeight, legacyHeight: Const.Size.contentSpacerHeight)
+                    AutofillViews.LegacySpacerView(height: Const.Size.contentSpacerHeight)
                 } else {
                     AutofillViews.LegacySpacerView(height: Const.Size.contentSpacerHeight)
                 }
@@ -179,7 +177,6 @@ private enum Const {
         static let closeButtonOffsetPortraitSmallFrame: CGFloat = 16.0
         static let topPadding: CGFloat = 56.0
         static let headlineTopPadding: CGFloat = 24.0
-        static let ios15scrollOffset: CGFloat = 80.0
         static let contentSpacerHeight: CGFloat = 40.0
         static let contentSpacerHeightLandscape: CGFloat = 24.0
         static let buttonVerticalSpacing: CGFloat = 12.0

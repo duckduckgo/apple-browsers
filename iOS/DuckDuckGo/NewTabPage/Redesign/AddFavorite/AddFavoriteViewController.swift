@@ -48,14 +48,10 @@ final class AddFavoriteViewController: UIHostingController<AddFavoriteView> {
         }
         updateContentSize()
         if let sheet = sheetPresentationController {
-            if #available(iOS 16, *) {
-                sheet.detents = [.custom { [weak self] context in
-                    guard let self else { return nil }
-                    return min(self.preferredContentSize.height, context.maximumDetentValue)
-                }]
-            } else {
-                sheet.detents = [.medium()]
-            }
+            sheet.detents = [.custom { [weak self] context in
+                guard let self else { return nil }
+                return min(self.preferredContentSize.height, context.maximumDetentValue)
+            }]
             sheet.prefersEdgeAttachedInCompactHeight = true
             sheet.preferredCornerRadius = Metrics.sheetCornerRadius
         }
@@ -90,9 +86,7 @@ final class AddFavoriteViewController: UIHostingController<AddFavoriteView> {
         let height = ceil(sizingController.sizeThatFits(in: CGSize(width: width, height: .infinity)).height) + verticalInsets
         guard preferredContentSize.height != height else { return }
         preferredContentSize.height = height
-        if #available(iOS 16, *) {
-            sheetPresentationController?.invalidateDetents()
-        }
+        sheetPresentationController?.invalidateDetents()
     }
 }
 

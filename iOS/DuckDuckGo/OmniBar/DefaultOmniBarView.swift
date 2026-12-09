@@ -426,9 +426,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         button.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         button.titleLabel?.lineBreakMode = .byTruncatingTail
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
         return button
     }()
 
@@ -477,9 +475,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         button.isHidden = true
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
         return button
     }()
 
@@ -520,9 +516,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         button.isHidden = true
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
         return button
     }()
 
@@ -633,9 +627,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         button.isHidden = true
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
-        if #available(iOS 16.0, *) {
-            button.preferredMenuElementOrder = .fixed
-        }
+        button.preferredMenuElementOrder = .fixed
         return button
     }()
 

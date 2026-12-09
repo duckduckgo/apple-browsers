@@ -24,20 +24,12 @@ extension View {
 
     @ViewBuilder
     func hideScrollContentBackground() -> some View {
-        if #available(iOS 16, *) {
-            self.scrollContentBackground(.hidden)
-        } else {
-            self
-        }
+        self.scrollContentBackground(.hidden)
     }
 
     @ViewBuilder
     func disableScrolling() -> some View {
-        if #available(iOS 16, *) {
-            self.scrollDisabled(true)
-        } else {
-            self
-        }
+        self.scrollDisabled(true)
     }
 
     @ViewBuilder
@@ -57,11 +49,7 @@ extension View {
 
     @ViewBuilder
     func applyKerning(_ kerning: CGFloat) -> some View {
-        if #available(iOS 16.0, *) {
-            self.kerning(kerning)
-        } else {
-            self
-        }
+        self.kerning(kerning)
     }
 
     @ViewBuilder

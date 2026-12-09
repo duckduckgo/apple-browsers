@@ -26,7 +26,7 @@ public struct OnboardingGradient: View {
     public init() {}
 
     public var body: some View {
-        if #available(iOS 15, macOS 13, *) {
+        if #available(macOS 13, *) {
             gradient
         } else {
             gradientImage

@@ -6049,7 +6049,7 @@ extension TabViewController: UserContentControllerDelegate {
     }
 
     private func presentOfflineGames(onClose: (() -> Void)? = nil) {
-        let games = OfflineGameViewController()
+        let games = OfflineGameViewController(dataStore: webView.configuration.websiteDataStore)
         games.onClose = onClose
         let navigation = UINavigationController(rootViewController: games)
         navigation.modalPresentationStyle = .fullScreen

@@ -72,7 +72,24 @@ final class OfflineGamesTabTests: XCTestCase {
 
         XCTAssertEqual(policy, .cancel)
         let navigation = try XCTUnwrap(sut.presentedViewController as? UINavigationController)
-        XCTAssertTrue(navigation.viewControllers.first is OfflineGameViewController)
+        let games = try XCTUnwrap(navigation.viewControllers.first as? OfflineGameViewController)
+        games.loadViewIfNeeded()
+        XCTAssertTrue(try gamesWebView(games).configuration.websiteDataStore === sut.webView.configuration.websiteDataStore)
+    }
+
+    @MainActor
+    func testWhenTheGamesAreGivenADataStoreThenTheirWebViewUsesIt() throws {
+        let dataStore = WKWebsiteDataStore.nonPersistent()
+        let games = OfflineGameViewController(dataStore: dataStore)
+
+        games.loadViewIfNeeded()
+
+        XCTAssertTrue(try gamesWebView(games).configuration.websiteDataStore === dataStore)
+    }
+
+    @MainActor
+    private func gamesWebView(_ games: OfflineGameViewController) throws -> WKWebView {
+        try XCTUnwrap(games.view.subviews.compactMap { $0 as? WKWebView }.first)
     }
 
     @MainActor

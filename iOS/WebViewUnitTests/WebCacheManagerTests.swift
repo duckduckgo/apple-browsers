@@ -36,6 +36,7 @@ class WebCacheManagerTests: XCTestCase {
     lazy var dataStoreIDManager = DataStoreIDManager(store: keyValueStore)
     let dataStoreCleaner = MockDataStoreCleaner()
     let observationsCleaner = MockObservationsCleaner()
+    let offlineGamesCleaner = MockOfflineGamesCleaner()
     let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
     let memoryCacheCleaner = MockMemoryCacheCleaner()
     let fireModeMemoryCacheCleaner = MockMemoryCacheCleaner()
@@ -542,6 +543,37 @@ class WebCacheManagerTests: XCTestCase {
         XCTAssertEqual(memoryCacheCleaner.cancelAndWaitCount, 0)
     }
 
+    // MARK: - Offline games
+
+    func test_WhenClearingAllData_AndOfflineGamesIsOn_ThenTheGamesDataInThatStoreIsCleared() async {
+        featureFlagger.enabledFeatureFlags = [.offlineGames]
+        let dataStore = MockWebsiteDataStore()
+
+        _ = await makeWebCacheManager().clear(dataStore: dataStore)
+
+        XCTAssertEqual(offlineGamesCleaner.clearedStores.count, 1)
+        XCTAssertTrue(offlineGamesCleaner.clearedStores.first as? MockWebsiteDataStore === dataStore)
+    }
+
+    func test_WhenClearingAllData_AndOfflineGamesIsOff_ThenTheGamesDataIsLeftAlone() async {
+        featureFlagger.enabledFeatureFlags = []
+
+        _ = await makeWebCacheManager().clear(dataStore: MockWebsiteDataStore())
+
+        XCTAssertTrue(offlineGamesCleaner.clearedStores.isEmpty)
+    }
+
+    func test_WhenClearingForDomains_AndOfflineGamesIsOn_ThenTheGamesDataIsLeftAlone() async {
+        featureFlagger.enabledFeatureFlags = [.offlineGames]
+        let dataStore = MockWebsiteDataStore(httpCookieStore: MockHTTPCookieStore(),
+                                             dataRecordsOfTypesReturnValue: [MockWebsiteDataRecord(displayName: "example.com")])
+
+        _ = await makeWebCacheManager().clear(dataStore: dataStore, forDomains: ["example.com"], isFireMode: false)
+        _ = await makeWebCacheManager().clear(dataStore: dataStore, forDomains: ["example.com"], isFireMode: true)
+
+        XCTAssertTrue(offlineGamesCleaner.clearedStores.isEmpty)
+    }
+
     @MainActor
     private func makeWebCacheManager() -> WebCacheManager {
         return WebCacheManager(
@@ -550,6 +582,7 @@ class WebCacheManagerTests: XCTestCase {
             dataStoreIDManager: dataStoreIDManager,
             dataStoreCleaner: dataStoreCleaner,
             observationsCleaner: observationsCleaner,
+            offlineGamesCleaner: offlineGamesCleaner,
             featureFlagger: featureFlagger,
             memoryCacheCleaner: memoryCacheCleaner,
             fireModeMemoryCacheCleaner: fireModeMemoryCacheCleaner
@@ -581,6 +614,17 @@ class MockObservationsCleaner: ObservationsDataCleaning {
     func removeObservationsData() async -> Result<Void, Error> {
         removeObservationsDataCallCount += 1
         return .success(())
+    }
+
+}
+
+class MockOfflineGamesCleaner: OfflineGamesDataCleaning {
+
+    var clearedStores: [any DDGWebsiteDataStore] = []
+
+    @MainActor
+    func clearSavedData(in dataStore: any DDGWebsiteDataStore) async {
+        clearedStores.append(dataStore)
     }
 
 }

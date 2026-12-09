@@ -26,6 +26,17 @@ import WebKit
 final class OfflineGameViewController: UIViewController {
 
     var onClose: (() -> Void)?
+    private let dataStore: WKWebsiteDataStore
+
+    /// `dataStore` is the presenting tab's, so the Fire button erases what the games save.
+    init(dataStore: WKWebsiteDataStore) {
+        self.dataStore = dataStore
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -38,6 +49,7 @@ final class OfflineGameViewController: UIViewController {
         })
 
         let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = dataStore
         configuration.setURLSchemeHandler(OfflineGamesSchemeHandler(), forURLScheme: OfflineGame.indexURL.scheme!)
         let webView = WKWebView(frame: view.bounds, configuration: configuration)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]

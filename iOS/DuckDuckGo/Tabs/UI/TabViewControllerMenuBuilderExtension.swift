@@ -1253,10 +1253,13 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     private func buildTranslateEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
         guard pageTranslationOfferProvider?.isEnabled == true, let offer = pageTranslationOffer?.offer else { return nil }
         let state = pageTranslationState
-        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current)
+        // The small-icon entry is for the popup menu, which shows no detail text.
+        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current, languageInDetail: !useSmallIcon)
         return BrowsingMenuEntry.regular(name: content.name,
+                                         accessibilityLabel: content.accessibilityLabel,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
                                          showNotificationDot: showsTranslationMenuDot,
+                                         detailText: content.detail,
                                          isEnabled: content.isEnabled) { [weak self] in
             // The open menu can show an older page or state than the tab's; act on the tab's.
             guard let self, let offer = pageTranslationOffer?.offer else { return }

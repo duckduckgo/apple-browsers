@@ -378,6 +378,59 @@ final class DownloadMetadataStoreTests: XCTestCase {
         XCTAssertEqual(recovered.map(\.fileName), ["after-recovery.zip"])
     }
 
+    func testClearDiscardsMetadataAfterMarkerWriteFailsAndKeepsDownloadedFiles() async throws {
+        let scopes: [DownloadMetadataStore.ClearingScope] = [.all, .sites(["example.com"])]
+        for scope in scopes {
+            let fixture = try Fixture()
+            defer { fixture.cleanUp() }
+            let faults = Faults()
+            do {
+                let store = fixture.makeStore(faults: faults)
+                try fixture.save("matching.zip", to: store, origin: .regular(siteDomain: "example.com"))
+                try fixture.save("unrelated.zip", to: store, origin: .regular(siteDomain: "example.net"))
+                let before = try await store.searchableDownloads()
+                XCTAssertEqual(Set(before.map(\.fileName)), ["matching.zip", "unrelated.zip"])
+
+                faults.failMarkerWrites = true
+                try await store.clear(scope)
+                let cleared = try await store.searchableDownloads()
+                XCTAssertTrue(cleared.isEmpty)
+
+                try fixture.save("after-clear.zip", to: store)
+                let after = try await store.searchableDownloads()
+                XCTAssertEqual(after.map(\.fileName), ["after-clear.zip"])
+            }
+
+            let reopened = fixture.makeStore()
+            let results = try await reopened.searchableDownloads()
+            XCTAssertEqual(results.map(\.fileName), ["after-clear.zip"])
+            XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: fixture.downloads.path)),
+                           ["matching.zip", "unrelated.zip", "after-clear.zip"])
+        }
+    }
+
+    func testClearHidesMetadataForSessionWhenMarkerWriteAndRegistryRemovalFail() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let faults = Faults()
+        let store = fixture.makeStore(faults: faults)
+        try fixture.save("before-clear.zip", to: store)
+        let before = try await store.searchableDownloads()
+        XCTAssertEqual(before.map(\.fileName), ["before-clear.zip"])
+
+        faults.failMarkerWrites = true
+        faults.failRemoval = true
+        do {
+            try await store.clear(.all)
+            XCTFail("Expected clearing to report the registry removal error")
+        } catch {
+            XCTAssertEqual((error as NSError).code, CocoaError.fileWriteNoPermission.rawValue)
+        }
+
+        let results = try await store.searchableDownloads()
+        XCTAssertTrue(results.isEmpty)
+    }
+
     func testFullClearingAllowsInFlightFileToFinishWithoutRecordingItsMetadata() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -522,7 +575,10 @@ final class DownloadMetadataStoreTests: XCTestCase {
             }, removeRegistryFile: {
                 if faults.failRemoval { throw CocoaError(.fileWriteNoPermission) }
                 try FileManager.default.removeItem(at: registry)
-            }, clearIntentURL: storage.appendingPathComponent("DownloadMetadataClearIntent"))
+            }, clearIntentURL: storage.appendingPathComponent("DownloadMetadataClearIntent"), writeClearIntent: { url in
+                if faults.failMarkerWrites { throw CocoaError(.fileWriteOutOfSpace) }
+                try Data().write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            })
         }
 
         func save(_ name: String,
@@ -579,11 +635,17 @@ final class DownloadMetadataStoreTests: XCTestCase {
 
     private final class Faults {
         private let writes = Flag()
+        private let markerWrites = Flag()
         private let removal = Flag()
 
         var failWrites: Bool {
             get { !writes.isOn }
             set { writes.isOn = !newValue }
+        }
+
+        var failMarkerWrites: Bool {
+            get { !markerWrites.isOn }
+            set { markerWrites.isOn = !newValue }
         }
 
         var failRemoval: Bool {

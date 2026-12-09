@@ -96,6 +96,7 @@ final class DownloadMetadataStore: @unchecked Sendable {
     private let makeStore: (_ createIfNeeded: Bool) throws -> (any ThrowingKeyValueStoring)?
     private let removeRegistryFile: () throws -> Void
     private let clearIntentURL: URL?
+    private let writeClearIntent: (URL) throws -> Void
     private let isEnabled: () -> Bool
     private let observationLock = NSLock()
     private var downloadObservation: AnyCancellable?
@@ -144,12 +145,16 @@ final class DownloadMetadataStore: @unchecked Sendable {
          isEnabled: @escaping () -> Bool,
          makeStore: @escaping (_ createIfNeeded: Bool) throws -> (any ThrowingKeyValueStoring)?,
          removeRegistryFile: @escaping () throws -> Void,
-         clearIntentURL: URL?) {
+         clearIntentURL: URL?,
+         writeClearIntent: @escaping (URL) throws -> Void = {
+             try Data().write(to: $0, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+         }) {
         self.downloadsDirectory = downloadsDirectory
         self.isEnabled = isEnabled
         self.makeStore = makeStore
         self.removeRegistryFile = removeRegistryFile
         self.clearIntentURL = clearIntentURL
+        self.writeClearIntent = writeClearIntent
     }
 
     /// Drops stale metadata before a direct write and suppresses metadata for overlapping writes.
@@ -421,12 +426,17 @@ final class DownloadMetadataStore: @unchecked Sendable {
                     return
                 }
                 // The intent records only that a clear was interrupted.
-                try Data().write(to: intentURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                try writeClearIntent(intentURL)
             }
         } catch {
-            indexUnavailableForSession = true
-            fileStore = nil
-            throw error
+            // Removing the registry can still succeed without a clear intent.
+            do {
+                try discardRegistry()
+            } catch {
+                indexUnavailableForSession = true
+                throw error
+            }
+            return
         }
 
         if let sites, !interruptedClear {

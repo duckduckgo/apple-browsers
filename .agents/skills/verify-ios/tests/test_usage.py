@@ -280,6 +280,13 @@ class UsageTests(unittest.TestCase):
         usage.finished(types.SimpleNamespace(cmd="prove", base=None), 0, {}, 1)
         self.assertEqual(self.net.sent("refused"), [], "a prove that ran sent its attempts instead")
 
+    def test_matrix_targets_send_their_own_device_and_runtime_and_skipped_runs_send_nothing(self):
+        results = [dict(device="iphone-ios18", status="pass", runtime=18, checks=[], problems=[], evidence=None),
+                   dict(device="iphone-duo", status="skipped", checks=[], problems=[], evidence=None)]
+        usage.proved(os.path.join(TMP, "p.py"), None, results, 10)
+        [(_, p)] = self.net.sent("attempt")
+        self.assertEqual((p["device"], p["runtime"]), ("iphone-ios18", "18"))
+
     def test_selftest_marks_everything_it_runs_as_a_test(self):
         with mock.patch.dict(os.environ, {"VERIFY_IOS_TELEMETRY": ""}):
             usage.start("selftest")

@@ -600,6 +600,36 @@ jobs:
           echo "Markdown marker mismatches detected (see PR comment and output above)."
           exit 1
 
+      - name: Check format specifiers, links and tags
+        id: format-check
+        run: |
+          output=$(python3 scripts/translation-pr-checks/check_format_consistency.py --platform iOS 2>&1) || format_failed=1
+          echo "$output"
+          if [ "${format_failed:-0}" = "1" ]; then
+            echo "has_issues=true" >> "$GITHUB_OUTPUT"
+            EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
+            echo "message<<$EOF" >> "$GITHUB_OUTPUT"
+            echo "$output" >> "$GITHUB_OUTPUT"
+            echo "$EOF" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment on PR with format mismatches
+        if: steps.format-check.outputs.has_issues == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORMAT_MESSAGE: ${{ steps.format-check.outputs.message }}
+        run: |
+          body=$(printf '## ⚠️ Translation Format Mismatches\n\nTranslations must keep the format specifiers, markdown links and HTML tags of the English source. Fix the affected translations in Smartling.\n\n```\n%s\n```' "$FORMAT_MESSAGE")
+          gh pr comment ${{ github.event.pull_request.number }} \
+            --repo ${{ github.repository }} \
+            --body "$body"
+
+      - name: Fail if format mismatches
+        if: steps.format-check.outputs.has_issues == 'true'
+        run: |
+          echo "Translation format mismatches detected (see PR comment and output above)."
+          exit 1
+
       - name: Check for orphaned translations
         id: orphaned-translations
         run: |

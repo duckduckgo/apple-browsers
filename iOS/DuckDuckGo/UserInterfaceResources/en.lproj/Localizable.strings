@@ -466,6 +466,9 @@
 /* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
 "aiChat.history.sidebar.hide.a11y" = "Hide Chats";
 
+/* Button in the iPad Duck.ai chats sidebar that opens a menu to start a new chat, voice chat or image. */
+"aiChat.history.sidebar.new" = "New";
+
 /* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
 "aiChat.history.sidebar.show.a11y" = "Show Chats";
 

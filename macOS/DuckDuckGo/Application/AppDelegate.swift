@@ -2324,7 +2324,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 })
             },
 
-            // 9. Close windows before quitting while waiting for ⌘Q release
+            // 9. Free the downloadable local model, or llama.cpp aborts the app as it exits
+            .terminationDecider { [localModelService] _ in
+                .async(Task {
+                    await localModelService.prepareForTermination()
+                    return .next
+                })
+            },
+
+            // 10. Close windows before quitting while waiting for ⌘Q release
             .perform {
                 NSApp.visibleWindows.forEach { $0.close() }
             }

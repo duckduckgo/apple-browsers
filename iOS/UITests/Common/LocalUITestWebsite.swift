@@ -70,15 +70,8 @@ final class LocalUITestWebsite {
             ]) { try $0.write(body) }
         }
         let autoRefreshResource = Bundle(for: LocalUITestWebsite.self).url(forResource: "auto-refresh", withExtension: "html")
-        server.GET[Page.autoRefresh.path] = { _ in
-            guard let url = autoRefreshResource, let body = try? Data(contentsOf: url) else {
-                return .internalServerError
-            }
-            return .raw(200, "OK", [
-                "Cache-Control": "no-store",
-                "Content-Type": "text/html; charset=utf-8",
-                "Content-Length": String(body.count),
-            ]) { try $0.write(body) }
+        server.GET[Page.autoRefresh.path] = { request in
+            Self.autoRefreshResponse(for: request, resource: autoRefreshResource, state: state)
         }
         server.GET["/features/auto-refresh-loaded"] = { request in
             guard let token = request.queryParams.first(where: { $0.0 == "run" })?.1,
@@ -146,6 +139,27 @@ final class LocalUITestWebsite {
         server.stop()
     }
 
+    private static func autoRefreshResponse(for request: HttpRequest, resource: URL?, state: PageState) -> HttpResponse {
+        guard let runValue = request.queryParams.first(where: { $0.0 == "run" })?.1,
+              let run = UUID(uuidString: runValue),
+              let resource,
+              let template = try? String(contentsOf: resource, encoding: .utf8) else {
+            return .internalServerError
+        }
+        let generation = request.queryParams.first(where: { $0.0 == "generation" })?.1
+        guard generation.map({ UUID(uuidString: $0) != nil }) ?? true,
+              state.recordAutoRefreshRequest(for: run, generation: generation) else {
+            return .badRequest(nil)
+        }
+        let html = template.replacingOccurrences(of: "__AUTO_REFRESH_GENERATION__", with: generation ?? "")
+        let body = Array(html.utf8)
+        return .raw(200, "OK", [
+            "Cache-Control": "no-store",
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Length": String(body.count),
+        ]) { try $0.write(body) }
+    }
+
     func open(_ page: Page, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         navigate(to: page, in: app, file: file, line: line)
         app.assertPageContains(page.title, file: file, line: line)
@@ -200,6 +214,7 @@ final class LocalUITestWebsite {
         private let lock = NSLock()
         private var pending: [String: XCTestExpectation] = [:]
         private var didUpdateBrowsingPage = false
+        private var autoRefreshRequestGenerations: [UUID: Set<String>] = [:]
         private var autoRefreshLoads: [UUID: Set<String>] = [:]
         private var autoRefreshReloadGenerations: [UUID: String] = [:]
 
@@ -211,10 +226,22 @@ final class LocalUITestWebsite {
             lock.withLock { didUpdateBrowsingPage = true }
         }
 
+        func recordAutoRefreshRequest(for run: UUID, generation: String?) -> Bool {
+            lock.withLock {
+                let requestGeneration = generation ?? "initial"
+                guard requestGeneration == "initial" || autoRefreshReloadGenerations[run] == requestGeneration else {
+                    return false
+                }
+                autoRefreshRequestGenerations[run, default: []].insert(requestGeneration)
+                return true
+            }
+        }
+
         func recordAutoRefreshLoad(for run: UUID, generation: String?) {
             lock.withLock {
-                let recordedGeneration = generation ?? "initial"
-                autoRefreshLoads[run, default: []].insert(recordedGeneration)
+                let reportedGeneration = generation ?? "initial"
+                guard autoRefreshRequestGenerations[run, default: []].contains(reportedGeneration) else { return }
+                autoRefreshLoads[run, default: []].insert(reportedGeneration)
                 if autoRefreshReloadGenerations[run] == generation {
                     autoRefreshReloadGenerations.removeValue(forKey: run)
                 }

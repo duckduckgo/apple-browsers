@@ -323,9 +323,9 @@ class TabViewController: UIViewController {
     private(set) lazy var pageSignalsMonitor = PageSignalsMonitor(tld: storageCache.tld,
                                                                   eventMapping: PageSignalsEventMapper(pixelFiring: pixelFiring))
     private var hasAppliedFloatingUIScrollViewInsets = false
-    private var hasDeferredFloatingUIInsets = false
+    private(set) var hasDeferredFloatingUIInsets = false
     private var appliedViewportInsetRange: (minimum: UIEdgeInsets, maximum: UIEdgeInsets)?
-    private var isInteractiveObscuredInsetsChangeActive = false
+    private(set) var isInteractiveObscuredInsetsChangeActive = false
 
     private enum InteractiveObscuredInsetsChangeSelector {
         static let begin = NSSelectorFromString("_beginInteractiveObscuredInsetsChange")
@@ -2608,6 +2608,7 @@ class TabViewController: UIViewController {
     }
 
     @IBAction func onBottomOfScreenTapped(_ sender: UITapGestureRecognizer) {
+        chromeDelegate?.recordToolbarRevealBottomTap(from: self)
         showBars()
     }
 
@@ -2838,6 +2839,7 @@ class TabViewController: UIViewController {
     private func handleFullscreenStateChange(_ state: WKWebView.FullscreenState) {
         switch state {
         case .enteringFullscreen:
+            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             handOverWebViewLayoutToWebKit()
         case .notInFullscreen:
             restoreWebViewLayoutAfterFullscreen()
@@ -3679,6 +3681,7 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
+            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
             cancelPageTranslation()

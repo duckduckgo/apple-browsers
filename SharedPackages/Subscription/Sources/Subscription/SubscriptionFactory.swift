@@ -199,7 +199,7 @@ public enum SubscriptionFactory {
                                     userDefaults: UserDefaults,
                                     userAgent: String,
                                     pixelHandler: SubscriptionPixelHandling,
-                                    wideEvent: WideEventManaging) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing {
+                                    wideEvent: WideEventManaging) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .pirAgent,
                                        keychainType: keychainType,

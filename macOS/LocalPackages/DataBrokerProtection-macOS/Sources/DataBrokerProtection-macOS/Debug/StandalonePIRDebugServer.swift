@@ -29,11 +29,16 @@ public final class StandalonePIRDebugServer: DataBrokerProtectionDebugReadProvid
     private let settings: DataBrokerProtectionSettings
 
     @MainActor
-    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionPurchasing, featureFlagger: DBPFeatureFlagging,
+    public init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding,
+                subscriptionEnvironment: SubscriptionEnvironment,
+                featureFlagger: DBPFeatureFlagging,
                 privacyConfigManager: DBPPrivacyConfigurationManager, configuration: DebugModeLaunchConfiguration) throws {
         settings = DataBrokerProtectionSettings(defaults: .dbp, debugEnvironment: configuration.environment)
         let settings = self.settings
-        let subscription = DataBrokerProtectionSubscriptionManager(subscriptionManager: subscriptionManager, runTypeProvider: settings).debugRunnerManager()
+        let subscription = DataBrokerProtectionSubscriptionManager(subscriptionManager: subscriptionManager,
+                                                                   subscriptionEnvironment: subscriptionEnvironment,
+                                                                   isUserEligibleForFreeTrial: { false },
+                                                                   runTypeProvider: settings).debugRunnerManager()
         let authentication = DataBrokerProtectionAuthenticationManager(subscriptionManager: subscription)
         let runner = DebugModeRunner(standaloneAuthenticationManager: authentication,
                                      featureFlagger: StandaloneFeatureFlagger(fallback: featureFlagger),

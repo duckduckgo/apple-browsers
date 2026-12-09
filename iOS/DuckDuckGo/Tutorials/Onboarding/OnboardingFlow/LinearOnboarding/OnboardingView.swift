@@ -269,7 +269,10 @@ extension OnboardingView {
                 guard isCompact != isCompactLayout || isTooShort != isTooShortForTallDialogDax else { return }
                 isCompactLayout = isCompact
                 isTooShortForTallDialogDax = isTooShort
-                currentDaxAnimation = activeDaxAnimation
+                // Rotating can flip these without changing this step's Dax; don't replay it then.
+                let newDaxAnimation = activeDaxAnimation
+                guard newDaxAnimation != currentDaxAnimation else { return }
+                currentDaxAnimation = newDaxAnimation
                 daxAnimationID += 1
                 daxExiting = false
             }
@@ -307,6 +310,9 @@ extension OnboardingView {
             let isDuckAIQueryStep = if case .duckAIQueryDialog = state.type { true } else { false }
 
             return GeometryReader { geometry in
+                // Equal margins on both sides keep the dialog centered on the screen when only one side
+                // has an inset, such as the status bar column on iPhone Duo's inner screen in landscape.
+                let horizontalInset = max(geometry.safeAreaInsets.leading, geometry.safeAreaInsets.trailing)
                 let defaultTopPadding = onboardingTheme.linearOnboardingMetrics.minTopMargin + configuration.additionalTopMargin
                 // On iPad we reduce the gap between dialog and background illustration by adding extra padding to the dialog by a percentage of screen height based on orientation.
                 let platformSpecificTopPadding = OnboardingBubbleAnimationMetrics.usesTabletLayout
@@ -320,9 +326,13 @@ extension OnboardingView {
                             .animation(reduceMotion ? nil : .easeInOut(duration: OnboardingBubbleAnimationMetrics.bubbleResizeAnimationDuration), value: state.type)
                             .frame(maxWidth: onboardingTheme.linearOnboardingMetrics.bubbleMaxWidth, alignment: .center)
                             .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.horizontal, horizontalInset)
                             .frame(width: geometry.size.width, alignment: .center)
                             .padding(.top, topPadding)
                     }
+                    // Inside the scroll view, so content that overflows scrolls to the bottom edge
+                    // (such as the keyboard) instead of being cropped short of it.
+                    .padding(.bottom)
                     .frame(minHeight: geometry.size.height, alignment: .top)
                     .background {
                         GeometryReader { proxy in
@@ -338,7 +348,8 @@ extension OnboardingView {
                     dialogContentHeight = height
                 }
             }
-            .padding()
+            .padding([.horizontal, .top])
+            .ignoresSafeArea(.container, edges: .horizontal)
             .opacity(isDuckAIQueryExitTransitionActive && isDuckAIQueryStep ? 0 : 1)
         }
 

@@ -4056,6 +4056,9 @@ class MainViewController: UIViewController {
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         isUTIRotating = true
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.refreshBrowsingMenuSheetHeight()
+        }
 
         cancelMorphAnimatorIfNeedded()
 
@@ -7216,6 +7219,16 @@ extension MainViewController: OmniBarDelegate {
         }
 
         self.present(controller, animated: true)
+    }
+
+    /// The menu's height limit depends on where the reserved regions are, which rotation moves, and a sheet only
+    /// resolves its detents again when asked.
+    private func refreshBrowsingMenuSheetHeight() {
+        guard #available(iOS 16.0, *),
+              let sheet = (presentedViewController as? BrowsingMenuSheetViewController)?.sheetPresentationController else { return }
+        sheet.animateChanges {
+            sheet.invalidateDetents()
+        }
     }
 
     /// The tallest a sheet can be without its top edge running under a reserved region at the top of the screen,

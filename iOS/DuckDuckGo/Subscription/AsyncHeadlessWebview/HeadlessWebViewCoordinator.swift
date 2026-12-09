@@ -43,12 +43,6 @@ final class HeadlessWebViewCoordinator: NSObject {
         static let externalSchemes =  ["tel", "sms", "facetime"]
         static let subframeSchemes = ["https", "about"]
     }
-
-    enum NavigationDecision: Equatable {
-        case allow
-        case cancel
-        case openExternally
-    }
     
     private var webViewURLObservation: NSKeyValueObservation?
     private var webViewCanGoBackObservation: NSKeyValueObservation?
@@ -181,52 +175,48 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
         return HeadlessWebViewHTTPError(statusCode: statusCode)
     }
 
-    static func navigationDecision(for url: URL, isMainFrame: Bool, allowedDomains: [String]?) -> NavigationDecision {
-        let scheme = url.scheme?.lowercased() ?? ""
-        guard isMainFrame else {
-            return Constants.subframeSchemes.contains(scheme) ? .allow : .cancel
-        }
-        if Constants.externalSchemes.contains(scheme) {
-            return .openExternally
-        }
-        guard let allowedDomains, !allowedDomains.isEmpty else {
-            return .allow
-        }
-        return allowedDomains.contains { url.isPart(ofDomain: $0) } ? .allow : .cancel
-    }
-
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = navigationAction.request.url, url.scheme != nil else {
+        guard let url = navigationAction.request.url, let scheme = url.scheme else {
             Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) Missing URL or scheme")
             decisionHandler(.cancel)
             return
         }
-
-        let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
-        let decision = Self.navigationDecision(for: url, isMainFrame: isMainFrame, allowedDomains: settings.allowedDomains)
-
-        if decision == .openExternally {
-            if UIApplication.shared.canOpenURL(url) {
-                UIApplication.shared.open(url)
+        
+        // Subframes skip the domain allowlist but may only load https and about: pages
+        guard navigationAction.targetFrame?.isMainFrame ?? true else {
+            let isSubframeAllowed = Constants.subframeSchemes.contains(scheme)
+            if !isSubframeAllowed {
+                Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) Subframe .cancel: \(url.shortDescription)")
             }
+            decisionHandler(isSubframeAllowed ? .allow : .cancel)
+            return
+        }
+
+        // Handle custom schemes (e.g., tel:, facetime:, etc.)
+        if Constants.externalSchemes.contains(scheme), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
             Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) External scheme: \(url.shortDescription)")
             decisionHandler(.cancel)
             return
         }
 
-        guard isMainFrame else {
-            if decision == .cancel {
-                Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) Subframe .cancel: \(url.shortDescription)")
-            }
-            decisionHandler(decision == .allow ? .allow : .cancel)
-            return
-        }
-
+        // Publish the URL change
         self.onURLChange?(url)
         lastURL = url
+        
+        // Validate the URL against allowed domains list, if present
+        if let allowedDomains = settings.allowedDomains, !allowedDomains.isEmpty {
+            let isURLAllowed = allowedDomains.contains { domain in
+                url.isPart(ofDomain: domain)
+            }
 
-        Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) \(decision == .allow ? ".allow" : ".cancel"): \(url.shortDescription)")
-        decisionHandler(decision == .allow ? .allow : .cancel)
+            Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) \(isURLAllowed ? ".allow" : ".cancel"): \(url.shortDescription)")
+            decisionHandler(isURLAllowed ? .allow : .cancel)
+            return
+        }
+        
+        // Default policy: allow navigation
+        decisionHandler(.allow)
     }
     
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {

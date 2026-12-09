@@ -27,7 +27,9 @@ final class UnprotectedSitesUITests: UITestCase {
     private let enableProtection = "Enable Privacy Protection"
 
     override var additionalLaunchProfile: [String: Any] {
-        ["debug.disableAnimations": true]
+        ["debug.disableAnimations": true,
+         // No "Site not working?" sheet, so disabling protection takes effect at once.
+         "privacyConfig.features": ["toggleReports": "disabled"]]
     }
 
     func testWhenProtectionIsDisabledForSiteThenItIsListedAndRemovingItRestoresProtection() throws {
@@ -37,7 +39,7 @@ final class UnprotectedSitesUITests: UITestCase {
         XCTContext.runActivity(named: "Disable protection from the browsing menu") { _ in
             site.open(.first, in: app)
             tapBrowsingMenuItem(disableProtection)
-            dismissToggleReportIfShown()
+            waitForProtectionDisabled()
         }
 
         XCTContext.runActivity(named: "The site is listed in Unprotected Sites") { _ in
@@ -80,11 +82,10 @@ final class UnprotectedSitesUITests: UITestCase {
         return item
     }
 
-    private func dismissToggleReportIfShown() {
-        let dontSend = app.buttons["Don't Send"]
-        if dontSend.waitForExistence(timeout: UITestTimeouts.elementExistence) {
-            dontSend.tap()
-        }
+    private func waitForProtectionDisabled(file: StaticString = #filePath, line: UInt = #line) {
+        let confirmation = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Privacy Protection disabled for")).firstMatch
+        XCTAssertTrue(confirmation.waitForExistence(timeout: UITestTimeouts.elementExistence),
+                      "Protection was not confirmed as disabled.", file: file, line: line)
     }
 
     private func openUnprotectedSites() {

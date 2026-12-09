@@ -32,13 +32,66 @@ final public class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
         /// Used for automated testing to allow overriding Privacy Config with a local file
         public static let testPrivacyConfigPath = "TEST_PRIVACY_CONFIG_PATH"
     }
+
+    /// Set by the `privacyConfig.features` launch profile key, for one launch: a JSON object of feature names to states.
+    public static let featureStatesLaunchArgument = "privacyConfigFeatureStates"
+
+    public enum FeatureStatesError: Error, CustomStringConvertible {
+        case unknownFeature(String)
+
+        public var description: String {
+            switch self {
+            case .unknownFeature(let name): return "\(name) is not a feature in the bundled privacy config."
+            }
+        }
+    }
+
+    /// The feature states set for this launch. A value that isn't valid crashes, so a test never runs on the wrong config.
+    private static let featureStates: [String: String]? = {
+        guard let json = UserDefaults.standard.string(forKey: featureStatesLaunchArgument) else { return nil }
+        do {
+            let states = try JSONDecoder().decode([String: String].self, from: Data(json.utf8))
+            _ = try bundledConfig(applying: states)
+            return states
+        } catch {
+            fatalError("Invalid \(featureStatesLaunchArgument) \(json): \(error)")
+        }
+    }()
+
+    /// The bundled config with each named feature's `state` replaced.
+    public static func bundledConfig(applying states: [String: String]) throws -> Data {
+        var config = try JSONSerialization.jsonObject(with: loadEmbeddedAsData()) as? [String: Any] ?? [:]
+        var features = config["features"] as? [String: Any] ?? [:]
+        for (name, state) in states {
+            guard var feature = features[name] as? [String: Any] else { throw FeatureStatesError.unknownFeature(name) }
+            feature["state"] = state
+            features[name] = feature
+        }
+        config["features"] = features
+        return try JSONSerialization.data(withJSONObject: config)
+    }
 #endif
+
+    /// When true, this launch uses the bundled config with set feature states, and ignores stored and downloaded configs.
+    public static var overridesFeatureStates: Bool {
+#if DEBUG || ALPHA
+        return featureStates != nil
+#else
+        return false
+#endif
+    }
 
     public var embeddedDataEtag: String {
         return Constants.embeddedDataETag
     }
 
     public var embeddedData: Data {
+#if DEBUG || ALPHA
+        if let featureStates = Self.featureStates {
+            // swiftlint:disable:next force_try
+            return try! Self.bundledConfig(applying: featureStates)
+        }
+#endif
         return Self.loadEmbeddedAsData()
     }
 

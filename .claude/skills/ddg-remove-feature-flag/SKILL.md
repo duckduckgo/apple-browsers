@@ -37,11 +37,17 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    constant, and an experiment's `resolveCohort`/`assignedCohort` with the winning cohort, then simplify: collapse the `if`, inline the kept branch and delete code only the other
    path reached, such as views, view model properties, `UserText` strings and assets. Remove a
    `FeatureFlagger` parameter or property only when this flag was its last use.
-   For every string key you delete from code, also delete its entry from the string catalog
-   (`Localizable.xcstrings`) of the target or package that defined it, such as
-   `macOS/DuckDuckGo/Localization/` or a local package's `Resources/`, once
-   `git grep '"<key>"' -- '*.swift'` finds no other use. Builds don't remove catalog entries, and
-   nothing in CI flags the leftovers.
+   **Strings:** for every localized key you delete from code, find where it is stored and remove it
+   there once nothing in that target or package still uses it. Search the same tree the string
+   lived in (e.g. `git grep -F '"<key>"' -- macOS/DuckDuckGo`), since the other platform keeps its
+   own copy. A key that is the English text itself can also be reached through interpolation
+   (`"Select \(name) Folder…"` resolves `Select %@ Folder…`), so search for its fixed parts too.
+   - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`, a package's
+     `Resources/` or a `SharedPackages` package): delete the key's entry, translations included.
+     Builds never remove catalog entries and CI doesn't flag the leftovers.
+   - **Legacy `.strings`/`.stringsdict`** (most of iOS): run `iOS/scripts/loc_update.sh` to drop the
+     English entry. Leave the other `<lang>.lproj` files alone: a Smartling translation job removes
+     them, so CI's non-blocking "Orphaned Translations" warning on the PR is expected.
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both
    paths often fire the same pixel).
@@ -58,6 +64,6 @@ Title the PR `iOS: Remove <flag> feature flag` or `macOS: Remove <flag> feature 
 in one line: the flag was approved (or rejected) and its conditional code is removed.
 
 Done when the flag no longer appears in the target platform's code and tests (the embedded
-configuration JSON and the other platform's own flags don't count), no string catalog keeps a key the
-deleted code used, every touched platform builds, and
+configuration JSON and the other platform's own flags don't count), no string catalog or English
+`.strings` file keeps a key that nothing in its target uses any more, every touched platform builds, and
 the tests cover only the kept behaviour.

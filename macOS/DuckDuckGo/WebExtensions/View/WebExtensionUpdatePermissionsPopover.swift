@@ -29,6 +29,7 @@ protocol WebExtensionUpdatePermissionsPromptPresenting: AnyObject {
     var presentedIdentifier: String? { get }
 
     func present(extensionName: String,
+                 extensionIcon: NSImage?,
                  permissions: [String],
                  identifier: String,
                  relativeTo view: NSView,
@@ -57,6 +58,7 @@ final class DefaultWebExtensionUpdatePermissionsPromptPresenter: WebExtensionUpd
     }
 
     func present(extensionName: String,
+                 extensionIcon: NSImage?,
                  permissions: [String],
                  identifier: String,
                  relativeTo view: NSView,
@@ -67,6 +69,7 @@ final class DefaultWebExtensionUpdatePermissionsPromptPresenter: WebExtensionUpd
         }
 
         let popover = WebExtensionUpdatePermissionsPopoverViewController(extensionName: extensionName,
+                                                                         extensionIcon: extensionIcon,
                                                                          permissions: permissions,
                                                                          themeManager: themeManager,
                                                                          onRemove: onRemove,
@@ -85,12 +88,14 @@ final class DefaultWebExtensionUpdatePermissionsPromptPresenter: WebExtensionUpd
 final class WebExtensionUpdatePermissionsPopoverViewController: NSHostingController<WebExtensionUpdatePermissionsPopoverView> {
 
     init(extensionName: String,
+         extensionIcon: NSImage?,
          permissions: [String],
          themeManager: ThemeManager,
          onRemove: @escaping () -> Void,
          onAccept: @escaping () -> Void) {
         super.init(rootView: WebExtensionUpdatePermissionsPopoverView(title: String(format: UserText.webExtensionUpdatePermissionsTitle, extensionName),
                                                                       message: String(format: UserText.webExtensionUpdatePermissionsMessage, extensionName),
+                                                                      extensionIcon: extensionIcon,
                                                                       permissions: permissions,
                                                                       themeManager: themeManager,
                                                                       onRemove: onRemove,
@@ -119,6 +124,10 @@ struct WebExtensionUpdatePermissionsPopoverView: View {
         static let padding: CGFloat = 16
         static let sectionSpacing: CGFloat = 8
         static let illustrationSize: CGFloat = 96
+        static let extensionIconSize: CGFloat = 64
+        static let extensionIconCornerRadius: CGFloat = 4
+        static let alertBadgeSize: CGFloat = 24
+        static let alertBadgeOrigin: CGFloat = 62
         static let bodyTopPadding: CGFloat = 8
         static let bodyBottomPadding: CGFloat = 16
         static let titleToMessageSpacing: CGFloat = 12
@@ -136,6 +145,7 @@ struct WebExtensionUpdatePermissionsPopoverView: View {
 
     let title: String
     let message: String
+    let extensionIcon: NSImage?
     let permissions: [String]
     @ObservedObject var themeManager: ThemeManager
     let onRemove: () -> Void
@@ -147,8 +157,7 @@ struct WebExtensionUpdatePermissionsPopoverView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image(nsImage: DesignSystemImages.Color.Size96.browserWarn)
-                .resizable()
+            illustration
                 .frame(width: Constants.illustrationSize, height: Constants.illustrationSize)
 
             VStack(alignment: .leading, spacing: Constants.titleToMessageSpacing) {
@@ -177,6 +186,32 @@ struct WebExtensionUpdatePermissionsPopoverView: View {
         .padding(Constants.padding)
         .frame(width: Constants.width)
         .frame(minHeight: Constants.minHeight)
+    }
+
+    /// The extension's icon with an alert badge on its bottom-right corner, else the generic warning illustration.
+    @ViewBuilder
+    private var illustration: some View {
+        if let extensionIcon {
+            ZStack(alignment: .topLeading) {
+                Image(nsImage: extensionIcon)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: Constants.extensionIconSize, height: Constants.extensionIconSize)
+                    .clipShape(RoundedRectangle(cornerRadius: Constants.extensionIconCornerRadius, style: .continuous))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                Image(nsImage: DesignSystemImages.Glyphs.Size24.exclamationSolid)
+                    .renderingMode(.template)
+                    .resizable()
+                    .foregroundColor(Color(designSystemColor: .statusYellowTertiary, palette: palette))
+                    .background(Circle().fill(Color.black).padding(Constants.alertBadgeSize / 8))
+                    .frame(width: Constants.alertBadgeSize, height: Constants.alertBadgeSize)
+                    .offset(x: Constants.alertBadgeOrigin, y: Constants.alertBadgeOrigin)
+            }
+        } else {
+            Image(nsImage: DesignSystemImages.Color.Size96.browserWarn)
+                .resizable()
+        }
     }
 
     private var permissionList: some View {

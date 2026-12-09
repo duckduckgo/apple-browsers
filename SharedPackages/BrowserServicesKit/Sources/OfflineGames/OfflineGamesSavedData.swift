@@ -23,16 +23,15 @@ import WebKit
 /// What the games saved: scores, initials and mute, as the strings they write to `window.localStorage`.
 /// WebKit lists no website data record for duck://games, so the Fire button could never erase them
 /// there. The served page gets a `localStorage` stand-in that keeps them here instead.
-@MainActor
 public struct OfflineGamesSavedData {
 
     static let path = "/storage"
     private static let defaultsKey = "com.duckduckgo.offline-games.saved-data"
-    private static var inMemoryKey: UInt8 = 0
+    @MainActor private static var inMemoryKey: UInt8 = 0
 
     private let defaults: UserDefaults
 
-    nonisolated public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
 
@@ -41,7 +40,7 @@ public struct OfflineGamesSavedData {
         defaults.removeObject(forKey: Self.defaultsKey)
     }
 
-    func values(for dataStore: WKWebsiteDataStore) -> [String: String] {
+    @MainActor func values(for dataStore: WKWebsiteDataStore) -> [String: String] {
         guard dataStore.isPersistent else {
             return objc_getAssociatedObject(dataStore, &Self.inMemoryKey) as? [String: String] ?? [:]
         }
@@ -49,7 +48,7 @@ public struct OfflineGamesSavedData {
     }
 
     /// Applies one `{"key": …, "value": … or null}` write from the games page. Refuses anything else.
-    func save(_ request: URLRequest, dataStore: WKWebsiteDataStore) -> Bool {
+    @MainActor func save(_ request: URLRequest, dataStore: WKWebsiteDataStore) -> Bool {
         guard request.httpMethod == "POST",
               request.mainDocumentURL?.scheme == OfflineGame.indexURL.scheme,
               request.mainDocumentURL?.host == OfflineGame.indexURL.host,
@@ -68,7 +67,7 @@ public struct OfflineGamesSavedData {
 
     /// The page with a script ahead of the games' own that swaps `window.localStorage` for the stand-in,
     /// seeded with what was saved. The games only call getItem, setItem and removeItem on it.
-    func injectingStorage(into page: Data, dataStore: WKWebsiteDataStore) -> Data {
+    @MainActor func injectingStorage(into page: Data, dataStore: WKWebsiteDataStore) -> Data {
         guard let html = String(data: page, encoding: .utf8),
               let head = html.range(of: "<head>"),
               let json = try? JSONSerialization.data(withJSONObject: values(for: dataStore), options: [.sortedKeys]),

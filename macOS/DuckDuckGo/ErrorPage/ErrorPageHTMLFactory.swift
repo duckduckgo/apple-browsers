@@ -80,7 +80,20 @@ private extension String {
     static var offlineGamesCard: String? {
         guard let url = Bundle.main.url(forResource: "games-card", withExtension: "html"),
               let html = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        return html.replacingOccurrences(of: "$GAMES_PLAY$", with: UserText.offlineGamesCardPlay.escapedUnicodeHtmlString(), options: .literal)
+        return html
+            .replacingOccurrences(of: "$GAMES_PLAY$", with: UserText.offlineGamesCardPlay.escapedUnicodeHtmlString(), options: .literal)
+            .replacingOccurrences(of: "$GAMES_FONT$", with: offlineGamesPixelFontStyle ?? "", options: .literal)
+    }
+
+    /// Sets the link in the games' pixel font, when the font has every character of the link's text.
+    private static var offlineGamesPixelFontStyle: String? {
+        guard OfflineGamesFont.font(ofSize: 16, drawing: UserText.offlineGamesCardPlay) != nil,
+              let url = OfflineGamesFont.woff2URL,
+              let font = try? Data(contentsOf: url) else { return nil }
+        return """
+        @font-face { font-family: "Dax Pixel"; src: url(data:font/woff2;base64,\(font.base64EncodedString())); }
+        .dax-games-link { font: 16px "Dax Pixel", -apple-system, system-ui, sans-serif; }
+        """
     }
 
     func replaceThemePlaceholder(themeName: ThemeName) -> String {

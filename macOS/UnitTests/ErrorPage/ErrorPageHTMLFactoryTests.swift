@@ -123,6 +123,7 @@ class ErrorPageHTMLFactoryTests: XCTestCase {
         XCTAssertTrue(html.contains("id=\"dax-card\""))
         XCTAssertTrue(html.contains(">\(UserText.offlineGamesCardPlay)</a>"))
         XCTAssertFalse(html.contains("$GAMES_"))
+        XCTAssertTrue(html.contains("src: url(data:font/woff2;base64,"))
         XCTAssertTrue(html.contains("window.daxPlay = function() { location.href = 'duck://games/"))
     }
 

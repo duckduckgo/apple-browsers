@@ -260,26 +260,30 @@ public struct UserText {
         comment: "Error page message shown after repeated tab terminations")
     public static let tabTerminationErrorPageKeepsCrashingTitle = NSLocalizedString(
         "prompt.tab-termination-error-page.title-keeps-crashing",
-        value: "This page keeps crashing",
-        comment: "Error page title shown after repeated tab terminations, when it offers to reload the page without protections in embedded content")
-    public static let tabTerminationErrorPageReloadWithoutProtectionsMessage = NSLocalizedString(
-        "prompt.tab-termination-error-page.message-reload-without-protections-may-fix",
-        value: "Reloading without privacy protections may fix the issue.",
-        comment: "Error page message shown after repeated tab terminations, above the button that reloads the page without our protection scripts in embedded content")
-    public static let tabTerminationErrorPageTrackerBlockingStaysOn = NSLocalizedString(
-        "prompt.tab-termination-error-page.tracker-blocking-stays-on",
-        value: "Tracker blocking stays on.",
-        comment: "Sentence appended to the error page message about reloading without privacy protections, shown only on sites where our protections are on")
-    public static let tabTerminationErrorPageReloadWithoutProtectionsButton = NSLocalizedString(
-        "prompt.tab-termination-error-page.reload-without-protections",
-        value: "Reload Without Protections",
+        value: "This page keeps crashing.",
+        comment: "Error page title shown after repeated tab terminations, when it offers to reload the page with our protection scripts off in embedded content")
+    public static let tabTerminationErrorPageTryReloadingMessage = NSLocalizedString(
+        "prompt.tab-termination-error-page.message-try-reloading-with-features-off",
+        value: "Try reloading with some browser features turned off.",
+        comment: "Error page message shown after repeated tab terminations, above the button that reloads the page with our protection scripts off in embedded content")
+    public static let tabTerminationErrorPageTrackerBlockingWillStayOn = NSLocalizedString(
+        "prompt.tab-termination-error-page.tracker-blocking-will-stay-on",
+        value: "Tracker blocking will stay on.",
+        comment: "Sentence appended to the error page message about reloading with some browser features turned off, shown only on sites where our protections are on")
+    public static let tabTerminationErrorPageTryReloadingButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.try-reloading-page",
+        value: "Try Reloading Page",
         comment: "Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations")
-    public static let tabTerminationReducedProtectionsToastMessage = NSLocalizedString(
-        "prompt.tab-termination.reduced-protections-toast.message",
-        value: "Some protections are off to help this page load.",
+    public static let tabTerminationErrorPageShareFeedbackButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.share-feedback",
+        value: "Share Feedback",
+        comment: "Error page button that opens site feedback, below the button that reloads the page with some browser features turned off")
+    public static let tabTerminationReloadSucceededToastMessage = NSLocalizedString(
+        "prompt.tab-termination.reload-succeeded-toast.message",
+        value: "Page load successful!",
         comment: "Toast shown after a page that kept crashing was reloaded with our protection scripts off in embedded content")
-    public static let tabTerminationReducedProtectionsToastDetailsButton = NSLocalizedString(
-        "prompt.tab-termination.reduced-protections-toast.details",
+    public static let tabTerminationReloadSucceededToastDetailsButton = NSLocalizedString(
+        "prompt.tab-termination.reload-succeeded-toast.details",
         value: "Details",
         comment: "Toast button that opens the Privacy Dashboard after a page was reloaded with our protection scripts off in embedded content")
     public static let tabTerminationErrorPageReloadButton = NSLocalizedString(

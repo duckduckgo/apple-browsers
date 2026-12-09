@@ -157,7 +157,7 @@ class TabViewController: UIViewController {
                 static let spacingAfterLabels: CGFloat = 8
             }
 
-            /// "This page keeps crashing", which offers the reload without protections.
+            /// "This page keeps crashing.", which offers the reload without protections.
             enum KeepsCrashing {
                 static let headerFont = UIFont.systemFont(ofSize: 22, weight: .bold)
                 static let headerLineHeight: CGFloat = 28
@@ -2607,7 +2607,8 @@ class TabViewController: UIViewController {
         }
         errorActionButton.setTitle(UserText.tabTerminationErrorPageReloadButton, for: .normal)
         errorActionButton.isHidden = offersReloadWithoutProtections
-        errorReportBrokenSiteButton.setTitle(UserText.tabTerminationErrorPageSendFeedbackButton, for: .normal)
+        let feedbackTitle = offersReloadWithoutProtections ? UserText.tabTerminationErrorPageShareFeedbackButton : UserText.tabTerminationErrorPageSendFeedbackButton
+        errorReportBrokenSiteButton.setTitle(feedbackTitle, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
         errorReloadWithoutProtectionsButton.setAttributedTitle(reloadWithoutProtectionsTitle, for: .normal)
         errorReloadWithoutProtectionsButton.isHidden = !offersReloadWithoutProtections
@@ -2623,13 +2624,13 @@ class TabViewController: UIViewController {
 
     /// Says tracker blocking stays on only where our protections are on.
     private var reloadWithoutProtectionsMessage: String {
-        let message = UserText.tabTerminationErrorPageReloadWithoutProtectionsMessage
+        let message = UserText.tabTerminationErrorPageTryReloadingMessage
         guard privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host) else { return message }
-        return message + " " + UserText.tabTerminationErrorPageTrackerBlockingStaysOn
+        return message + " " + UserText.tabTerminationErrorPageTrackerBlockingWillStayOn
     }
 
     private var reloadWithoutProtectionsTitle: NSAttributedString {
-        NSAttributedString(string: UserText.tabTerminationErrorPageReloadWithoutProtectionsButton,
+        NSAttributedString(string: UserText.tabTerminationErrorPageTryReloadingButton,
                            attributes: [.font: UIFont.systemFont(ofSize: Constants.ErrorPage.reloadWithoutProtectionsFontSize),
                                         .foregroundColor: UIColor(designSystemColor: .textPrimary),
                                         .underlineStyle: NSUnderlineStyle.single.rawValue])
@@ -6101,8 +6102,8 @@ extension TabViewController: UserContentControllerDelegate {
         guard showsReducedProtectionsToastOnLoad else { return }
         showsReducedProtectionsToastOnLoad = false
         guard isTabCurrentlyPresented() else { return }
-        ActionMessageView.present(message: UserText.tabTerminationReducedProtectionsToastMessage,
-                                  actionTitle: UserText.tabTerminationReducedProtectionsToastDetailsButton,
+        ActionMessageView.present(message: UserText.tabTerminationReloadSucceededToastMessage,
+                                  actionTitle: UserText.tabTerminationReloadSucceededToastDetailsButton,
                                   presentationLocation: .withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom),
                                   onAction: { [weak self] in self?.showPrivacyDashboard() })
     }

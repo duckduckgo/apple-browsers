@@ -429,6 +429,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables attaching content from multiple open tabs in the iOS contextual AI chat sheet.
     case contextualAttachMoreTabs
 
+    /// Enables Ask Duck.ai actions for web tabs in the iOS tab switcher.
+    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1220349822138249
+    case tabSwitcherMenus
+
     /// Enables the address-bar Duck.ai menu and the floating contextual input that replaces the
     /// pre-submit contextual sheet on iPhone.
     case contextualFloatingInput

@@ -457,10 +457,13 @@ final class SubscriptionFlowViewModel: ObservableObject {
         
         urlCancellable = webViewModel.$url
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+            .sink { [weak self] url in
                 guard let strongSelf = self else { return }
                 strongSelf.state.canNavigateBack = false
                 Task { await strongSelf.setTransactionStatus(.idle) }
+                if let url {
+                    Task { await strongSelf.subFeature.webViewDidNavigate(to: url) }
+                }
 
                 if strongSelf.flowType == .firstPurchase && strongSelf.isCurrentURLMatchingPostPurchaseAddEmailFlow() {
                     strongSelf.state.viewTitle = UserText.subscriptionRestoreAddEmailTitle

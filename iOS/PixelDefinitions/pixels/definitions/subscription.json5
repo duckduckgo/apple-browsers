@@ -1340,7 +1340,7 @@
     },
     // Stripe
     "subscription_stripe-purchase_success": {
-        "description": "Fired when the subscription page reports that a Stripe checkout for a new purchase completed, including purchases through the win-back offer. Plan changes fire subscription_stripe-plan-change_success instead.",
+        "description": "Fired once per completed Stripe checkout for a new purchase, including purchases through the win-back offer. The subscription page reports completion either by handing the app the new account's tokens after an in-app Stripe Checkout, or by confirming the payment directly; a checkout that does both fires once. Plan changes fire subscription_stripe-plan-change_success instead.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -1350,6 +1350,13 @@
         "description": "Fired when the subscription page reports that a Stripe checkout for a plan change (upgrade or downgrade) completed.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "pixelSource"]
+    },
+    "subscription_stripe-checkout_opened": {
+        "description": "Fired when the in-app subscription page loads Stripe Checkout for a new purchase, including purchases through the win-back offer. Fires once per checkout, even if Checkout then fails to render. Plan changes do not fire it. Denominator for subscription_stripe-purchase_success.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },

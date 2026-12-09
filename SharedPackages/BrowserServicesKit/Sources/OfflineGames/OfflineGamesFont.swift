@@ -19,8 +19,13 @@
 import CoreText
 import Foundation
 
-/// The games' pixel font, so "Play a game?" outside the games can match them.
+/// The games' pixel font and Dax, so "Play a game?" outside the games can match them.
 public enum OfflineGamesFont {
+
+    /// Pixel Dax, 128 × 128.
+    public static var daxImageURL: URL? {
+        OfflineGame.folder?.appendingPathComponent("assets/games-dax.png")
+    }
 
     /// The smaller file, for web pages.
     public static var woff2URL: URL? {

@@ -35,6 +35,8 @@ struct OfflineGamesTests {
         #expect(OfflineGamesFont.font(ofSize: 16, drawing: "Jouer à un jeu ?") == nil)
         let woff2 = try Data(contentsOf: #require(OfflineGamesFont.woff2URL))
         #expect(woff2.starts(with: Data("wOF2".utf8)))
+        let dax = try Data(contentsOf: #require(OfflineGamesFont.daxImageURL))
+        #expect(dax.starts(with: Data([0x89, 0x50, 0x4E, 0x47])))
     }
 
     @available(iOS 16, macOS 13, *)

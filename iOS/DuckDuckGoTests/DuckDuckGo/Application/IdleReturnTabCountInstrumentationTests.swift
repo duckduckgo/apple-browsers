@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import Testing
-import Core
+import AppTelemetry
 @testable import DuckDuckGo
 
 @Suite("Idle Return Tab Count Instrumentation")

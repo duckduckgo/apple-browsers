@@ -17,11 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import VPN
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import PixelKit
 
 extension EventMapping where Event == NetworkProtectionError {

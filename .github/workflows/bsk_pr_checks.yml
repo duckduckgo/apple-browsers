@@ -31,6 +31,7 @@ on:
       - 'SharedPackages/SnapshotTestingSupport/**'
       - 'SharedPackages/UITestingSupport/**'
       - 'SharedPackages/Subscription/**'
+      - 'SharedPackages/SyncDataProviders/**'
       - 'SharedPackages/URLPredictor/**'
       - 'SharedPackages/UserScript/**'
       - 'SharedPackages/WideEvent/**'
@@ -84,6 +85,7 @@ jobs:
         SharedPackages/SnapshotTestingSupport/**
         SharedPackages/UITestingSupport/**
         SharedPackages/Subscription/**
+        SharedPackages/SyncDataProviders/**
         SharedPackages/URLPredictor/**
         SharedPackages/UserScript/**
         SharedPackages/WideEvent/**
@@ -758,6 +760,16 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: Subscription (macOS)
+          test-outcome: ${{ steps.run-unit-tests.outcome }}
+
+      - name: Process test results (SyncDataProviders)
+        if: always()
+        uses: ./.github/actions/process-test-results
+        with:
+          working-directory: SharedPackages/SyncDataProviders
+          junit-path: package-tests.xml
+          log-path: build-log.txt
+          title: SyncDataProviders (macOS)
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (URLPredictor)

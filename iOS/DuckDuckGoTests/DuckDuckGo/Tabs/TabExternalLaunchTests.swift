@@ -20,7 +20,7 @@
 import Testing
 import Foundation
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppStatistics
 
 @Suite("Tab - External Launch Properties")
 @MainActor

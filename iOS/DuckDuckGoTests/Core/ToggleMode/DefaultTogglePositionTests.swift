@@ -20,7 +20,6 @@
 import XCTest
 import AIChat
 @_spi(Testing) import Persistence
-@testable import Core
 @testable import DuckDuckGo
 
 // MARK: - TextEntryMode Display Gating

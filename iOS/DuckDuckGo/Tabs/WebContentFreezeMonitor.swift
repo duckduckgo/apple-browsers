@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppEnvironment
 import FeatureFlags_iOS
 import Persistence
 import PixelKit

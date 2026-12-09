@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "BrowserServicesKitTestsUtils", targets: ["BrowserServicesKitTestsUtils"]),
         .library(name: "DuckAiDataStore", targets: ["DuckAiDataStore"]),
         .library(name: "Bookmarks", targets: ["Bookmarks"]),
+        .library(name: "BookmarksTestsUtils", targets: ["BookmarksTestsUtils"]),
         .library(name: "BloomFilterWrapper", targets: ["BloomFilterWrapper"]),
         .library(name: "Crashes", targets: ["Crashes"]),
         .library(name: "CxxCrashHandler", targets: ["CxxCrashHandler"]),
@@ -28,7 +29,6 @@ let package = Package(
         .library(name: "RemoteMessaging", targets: ["RemoteMessaging"]),
         .library(name: "RemoteMessagingTestsUtils", targets: ["RemoteMessagingTestsUtils"]),
         .library(name: "DDGNavigation", targets: ["DDGNavigation"]),
-        .library(name: "SyncDataProviders", targets: ["SyncDataProviders"]),
         .library(name: "History", targets: ["History"]),
         .library(name: "Suggestions", targets: ["Suggestions"]),
         .library(name: "SpecialErrorPages", targets: ["SpecialErrorPages"]),
@@ -377,24 +377,6 @@ let package = Package(
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .target(
-            name: "SyncDataProviders",
-            dependencies: [
-                "Bookmarks",
-                "BrowserServicesKit",
-                .product(name: "Common", package: "Common"),
-                .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
-                "DDGSync",
-                .product(name: "GRDB", package: "SecureStorage"),
-                .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SecureStorage", package: "SecureStorage"),
-            ],
-            swiftSettings: [
-                .define("DEBUG", .when(configuration: .debug))
-            ]
-        ),
-        .target(
             name: "SpecialErrorPages",
             dependencies: [
                 .product(name: "Common", package: "Common"),
@@ -717,16 +699,6 @@ let package = Package(
                 .product(name: "Persistence", package: "Persistence"),
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
-        ),
-        .testTarget(
-            name: "SyncDataProvidersTests",
-            dependencies: [
-                "SharedObjCTestsUtils",
-                "BookmarksTestsUtils",
-                .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SecureStorage", package: "SecureStorage"),
-                "SyncDataProviders",
-            ]
         ),
         .testTarget(
             name: "PrivacyDashboardTests",

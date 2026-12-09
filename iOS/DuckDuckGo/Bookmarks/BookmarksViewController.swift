@@ -20,7 +20,9 @@
 import Common
 import FoundationExtensions
 import UIKit
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
 import DDGSync
 import Bookmarks
 import CoreData

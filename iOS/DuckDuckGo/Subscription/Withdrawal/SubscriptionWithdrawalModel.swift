@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppRouting
 import FeatureFlags_iOS
 import Networking
 import os.log

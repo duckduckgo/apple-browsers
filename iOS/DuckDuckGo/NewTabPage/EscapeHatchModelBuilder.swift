@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 import PrivacyConfig
 
 /// Builds the after-idle `EscapeHatchModel`, keeping the construction logic out of `MainViewController`.

@@ -19,7 +19,7 @@
 
 import Foundation
 import Testing
-import Core
+import AppEnvironment
 @testable import DuckDuckGo
 
 @Suite("App Return Instrumentation")

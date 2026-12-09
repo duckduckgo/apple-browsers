@@ -24,7 +24,9 @@ import BrowserServicesKitTestsUtils
 import Combine
 import Common
 import ConcurrencyExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 @_spi(Testing) import Subscription
 import XCTest

@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
 import WebKit
 import PixelKit
 

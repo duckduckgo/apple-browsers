@@ -18,7 +18,6 @@
 //
 
 import PrivacyConfig
-import Core
 import Foundation
 import PixelKit
 import Subscription

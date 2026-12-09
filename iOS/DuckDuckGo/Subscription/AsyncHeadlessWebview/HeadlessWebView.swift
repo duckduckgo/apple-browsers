@@ -22,7 +22,8 @@ import SwiftUI
 import WebKit
 import UserScript
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppTelemetry
 
 struct HeadlessWebView: UIViewRepresentable {
     weak var userScript: UserScriptMessaging?

@@ -18,6 +18,7 @@
 //
 
 import SwiftUI
+import UIKit
 import Foundation
 import DesignResourcesKit
 import DuckUI
@@ -115,7 +116,7 @@ struct SubscriptionPIRMoveToDesktopView: View {
         
         let fullString = String(format: baseStringFormat, insertString1, insertString2)
         var attributedString = AttributedString(fullString)
-        attributedString.font = .daxBodyRegular()
+        attributedString.uiKit.font = .daxBodyRegular()
                 
         if let range1 = attributedString.range(of: insertString1) {
             attributedString[range1].font = highlightFont

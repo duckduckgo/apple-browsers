@@ -19,7 +19,7 @@
 
 import XCTest
 import Combine
-import Core
+import AppEnvironment
 import VPN
 import NetworkExtension
 import VPNTestUtils

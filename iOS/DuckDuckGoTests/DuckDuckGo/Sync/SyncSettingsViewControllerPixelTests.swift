@@ -19,7 +19,8 @@
 
 import Testing
 import Foundation
-import Core
+import AppStatistics
+import AppTelemetry
 import FeatureFlags_iOS
 @testable import DuckDuckGo
 @testable import DDGSync

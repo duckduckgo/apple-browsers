@@ -20,7 +20,8 @@
 import Foundation
 import UIKit
 import Testing
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
 import Persistence
 import PrivacyConfig
 import SitePermissions

@@ -18,7 +18,8 @@
 //
 
 import Foundation
-import Core
+import AppTelemetry
+import BrowserPrivacy
 import LocalAuthentication
 import UIKit
 import PixelKit

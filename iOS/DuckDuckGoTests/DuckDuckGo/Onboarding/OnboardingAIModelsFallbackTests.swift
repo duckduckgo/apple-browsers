@@ -20,7 +20,8 @@
 import Foundation
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import Core
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import Testing
 @testable import DuckDuckGo
 

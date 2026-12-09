@@ -19,7 +19,8 @@
 
 import AIChat
 import Combine
-import Core
+import AppEnvironment
+import BrowserDataMigration
 import FeatureFlags_iOS
 import Foundation
 import FoundationExtensions

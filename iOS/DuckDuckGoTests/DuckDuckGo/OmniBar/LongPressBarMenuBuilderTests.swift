@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import UIKit
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppTelemetry
 @_spi(Testing) import PixelKit
 
 final class LongPressBarMenuBuilderTests: XCTestCase {

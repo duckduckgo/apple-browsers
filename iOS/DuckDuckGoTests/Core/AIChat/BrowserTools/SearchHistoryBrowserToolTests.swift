@@ -18,7 +18,9 @@
 //
 
 import AIChat
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import BrowserDataMigration
 import FeatureFlags_iOS
 @testable import History
 import XCTest

@@ -18,7 +18,6 @@
 //
 
 import XCTest
-import Core
 import BrowserServicesKit
 @_spi(Testing) import Persistence
 import SecureStorage

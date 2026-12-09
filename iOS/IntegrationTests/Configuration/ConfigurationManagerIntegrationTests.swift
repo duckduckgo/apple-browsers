@@ -18,7 +18,7 @@
 //
 
 import XCTest
-import Core
+import BrowserPrivacy
 @testable import Configuration
 @testable import DuckDuckGo
 import PrivacyConfig

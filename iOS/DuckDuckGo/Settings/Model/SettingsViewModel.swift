@@ -17,7 +17,14 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppEnvironment
+import AppRouting
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserUtilities
+import InstallStatistics
 import WebExtensions
 import BrowserServicesKit
 import Persistence

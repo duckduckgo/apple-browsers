@@ -20,7 +20,7 @@
 import Foundation
 import Combine
 import VPN
-import Core
+import AppTelemetry
 import PixelKit
 
 final class NetworkProtectionVPNLocationViewModel: ObservableObject {

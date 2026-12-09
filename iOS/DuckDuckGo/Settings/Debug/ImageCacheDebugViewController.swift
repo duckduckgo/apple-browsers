@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import UIKit
-import Core
+import BrowserData
+import BrowserDataMigration
 import WidgetKit
 import Bookmarks
 import CoreData

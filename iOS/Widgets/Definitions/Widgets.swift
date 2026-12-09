@@ -17,16 +17,14 @@
 //  limitations under the License.
 //
 
-import AppIntents
-import Common
-import WidgetKit
-import SwiftUI
-import Core
-import CoreData
-import Kingfisher
+import AppEnvironment
 import Bookmarks
+import BrowserData
+import Common
+import FoundationExtensions
 import Persistence
-import NetworkExtension
+import SwiftUI
+import WidgetKit
 import os.log
 
 struct Favorite {

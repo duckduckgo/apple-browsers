@@ -25,7 +25,6 @@ import BrowserServicesKitTestsUtils
 import UserScript
 
 @testable import DuckDuckGo
-@testable import Core
 
 final class DuckPlayerUserScriptPlayerTests: XCTestCase {
     

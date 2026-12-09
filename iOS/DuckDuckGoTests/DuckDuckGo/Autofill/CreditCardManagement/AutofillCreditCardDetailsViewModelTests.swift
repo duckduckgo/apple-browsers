@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import UIKit
 import XCTest
 @testable import DuckDuckGo
-import Core
+import AppAuthentication
 import BrowserServicesKit
 import Combine
 

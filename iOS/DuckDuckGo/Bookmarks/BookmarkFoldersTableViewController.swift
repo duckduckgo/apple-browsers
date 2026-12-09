@@ -18,7 +18,8 @@
 //
 
 import UIKit
-import Core
+import BrowserDataMigration
+import BrowserUtilities
 import Bookmarks
 import DesignResourcesKit
 import DesignResourcesKitIcons

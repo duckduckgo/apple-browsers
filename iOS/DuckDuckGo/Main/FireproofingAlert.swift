@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
-import Core
+import BrowserUtilities
 
 class FireproofingAlert {
 

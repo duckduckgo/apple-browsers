@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
 import PixelKit
 
 /// Whether a coordinated launch modal was already shown earlier in this session, so the Duck.ai

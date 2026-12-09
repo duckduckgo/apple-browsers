@@ -17,12 +17,14 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppEnvironment
 import Bookmarks
 import CoreData
 import Kingfisher
 import XCTest
 
-@testable import Core
+@testable import BrowserPrivacy
 @testable import DuckDuckGo
 
 class FaviconsTests: XCTestCase {
@@ -111,7 +113,7 @@ class FaviconsTests: XCTestCase {
     func testWhenGeneratingKingfisherResourceThenCorrectKeyAndURLAreGenerated() {
         
         let resource = favicons.defaultResource(forDomain: Constants.exampleDomain)
-        XCTAssertEqual(resource?.cacheKey, "\(FaviconHasher.salt)\(Constants.exampleDomain)".sha256())
+        XCTAssertEqual(resource?.cacheKey, FaviconHasher.createHash(ofDomain: Constants.exampleDomain))
         XCTAssertEqual(resource?.downloadURL, URL(string: "https://example.com/apple-touch-icon.png"))
         
     }

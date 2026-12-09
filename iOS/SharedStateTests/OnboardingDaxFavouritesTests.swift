@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import UIKit
 import XCTest
 @_spi(Testing) import Persistence
 import Bookmarks
@@ -25,10 +26,10 @@ import DDGSync
 import History
 import BrowserServicesKit
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 import DataBrokerProtection_iOS
 @testable import Configuration
-import Core
+import AppEnvironment
+import AppStatistics
 @_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo

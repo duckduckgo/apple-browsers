@@ -21,7 +21,8 @@ import VPN
 import Subscription
 import UIKit
 import NotificationCenter
-import Core
+import AppEnvironment
+import AppTelemetry
 import DDGSync
 import DataBrokerProtection_iOS
 import PixelKit

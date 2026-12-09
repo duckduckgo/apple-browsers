@@ -23,7 +23,6 @@ import Combine
 import Bookmarks
 import DDGSync
 import Persistence
-import Core
 @testable import DuckDuckGo
 
 final class SyncBookmarksAdapterTests: XCTestCase {

@@ -19,7 +19,6 @@
 
 import UIKit
 import XCTest
-@testable import Core
 @testable import DuckDuckGo
 
 final class AIChatAddressBarExperienceTests: XCTestCase {

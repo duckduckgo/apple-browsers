@@ -20,7 +20,6 @@
 import Foundation
 import BrowserServicesKit
 import VPN
-import Core
 import Subscription
 import Networking
 import Common

@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 import AIChat
 
 final class AIChatService: NSObject {

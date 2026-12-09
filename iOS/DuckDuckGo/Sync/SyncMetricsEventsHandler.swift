@@ -21,7 +21,7 @@ import Common
 import FoundationExtensions
 import SyncDataProviders
 import Foundation
-import Core
+import AppTelemetry
 import PixelKit
 
 public class SyncMetricsEventsHandler: EventMapping<MetricsEvent> {

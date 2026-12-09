@@ -20,7 +20,8 @@
 import AVFoundation
 import Bookmarks
 import BrowserServicesKitTestsUtils
-import Core
+import AppStatistics
+import BrowserDataMigration
 import CoreLocation
 @_spi(Testing) import Persistence
 import PrivacyDashboard

@@ -19,7 +19,7 @@
 
 import UIKit
 import SwiftUI
-import Core
+import BrowserData
 import Combine
 import Persistence
 import Bookmarks

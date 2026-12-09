@@ -76,7 +76,8 @@ def serve(name, body):
 def embedded_privacy_config():
     """The privacy configuration this checkout's app embeds, as a dict: a complete base to change a few features in
     and serve as privacyConfigURL."""
-    with open(os.path.join(env.ROOT, "iOS/Core/ContentBlocker/PrivacyConfiguration/ios-config.json")) as f:
+    config = "iOS/LocalPackages/BrowserPrivacy/Sources/EmbeddedPrivacyConfiguration/ios-config.json"
+    with open(os.path.join(env.ROOT, config)) as f:
         return json.load(f)
 
 

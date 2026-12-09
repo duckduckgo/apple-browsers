@@ -20,7 +20,7 @@
 import Foundation
 import UIKit
 import SwiftUI
-import Core
+import AppTelemetry
 import PixelKit
 
 protocol AutofillHeaderViewDelegate: AnyObject {

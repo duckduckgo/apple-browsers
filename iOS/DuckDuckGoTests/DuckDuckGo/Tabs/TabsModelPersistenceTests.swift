@@ -17,10 +17,12 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
+import AppStatistics
+import UIKit
 import XCTest
 @_spi(Testing) import Persistence
 @testable import DuckDuckGo
-@testable import Core
 
 class TabsModelPersistenceTests: XCTestCase {
 
@@ -89,6 +91,29 @@ class TabsModelPersistenceTests: XCTestCase {
         XCTAssertEqual(loaded?.get(tabAt: 0), firstTab)
         XCTAssertEqual(loaded?.get(tabAt: 1), secondTab)
         XCTAssertEqual(loaded?.currentIndex, 0)
+    }
+
+    func testLoadsLinksArchivedByOlderVersions() throws {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: false)
+        archiver.setClassName("Core.Link", for: Link.self)
+        archiver.encode(model, forKey: NSKeyedArchiveRootObjectKey)
+        archiver.finishEncoding()
+        try mockNormalStore.set(archiver.encodedData, forKey: "TabsModelKey")
+
+        let loaded = try XCTUnwrap(persistence.getTabsModel(for: .normal))
+        let link = try XCTUnwrap(loaded.get(tabAt: 0)?.link)
+        XCTAssertEqual(link.title, Constants.firstTitle)
+        XCTAssertEqual(link.url.absoluteString, Constants.firstUrl)
+    }
+
+    func testSavesLinksWithClassNameOlderVersionsCanRead() throws {
+        try persistence.saveSynchronously(model: model, for: .normal).get()
+
+        let data = try XCTUnwrap(mockNormalStore.object(forKey: "TabsModelKey") as? Data)
+        let archive = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        let objects = try XCTUnwrap(archive["$objects"] as? [Any])
+        let classNames = objects.compactMap { ($0 as? [String: Any])?["$classname"] as? String }
+        XCTAssertTrue(classNames.contains("Core.Link"))
     }
 
     func testWhenModelIsSavedThenGetLoadsModelWithCurrentSelection() throws {

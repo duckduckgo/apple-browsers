@@ -27,7 +27,8 @@ import PrivacyConfig
 import Suggestions
 import History
 
-@testable import Core
+@testable import AppStatistics
+@testable import BrowserDataMigration
 @testable import DuckDuckGo
 
 final class AutocompleteSuggestionsDataSourceTests: XCTestCase {

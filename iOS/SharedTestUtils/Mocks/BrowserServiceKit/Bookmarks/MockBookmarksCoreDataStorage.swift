@@ -22,7 +22,7 @@ import CoreData
 import Bookmarks
 import Persistence
 @testable import DuckDuckGo
-@testable import Core
+@testable import BrowserData
 
 class MockBookmarksDatabase {
     

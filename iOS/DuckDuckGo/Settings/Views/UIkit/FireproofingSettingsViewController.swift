@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 import WebKit
 
 class FireproofingSettingsViewController: UITableViewController {

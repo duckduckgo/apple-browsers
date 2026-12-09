@@ -19,7 +19,8 @@
 
 import Foundation
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
 import SwiftUI
 import MaliciousSiteProtection
 import PrivacyConfig

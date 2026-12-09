@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Testing
-import Core
+import AppTelemetry
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 

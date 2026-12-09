@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppStatistics
 import DesignResourcesKit
 import PrivacyConfig
 

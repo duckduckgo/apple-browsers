@@ -19,7 +19,6 @@
 
 import UIKit
 import AIChat
-import Core
 import PrivacyConfig
 import FeatureFlags_iOS
 

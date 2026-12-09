@@ -21,7 +21,8 @@ import SwiftUI
 import UIKit
 import WebKit
 import Combine
-import Core
+import AppEnvironment
+import BrowserPrivacy
 import BrowserServicesKit
 import PrivacyConfig
 import Persistence

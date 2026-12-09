@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Bookmarks
 import Combine
-import Core
+import AppEnvironment
+import AppTelemetry
 import DDGSync
 import Persistence
 import PrivacyConfig

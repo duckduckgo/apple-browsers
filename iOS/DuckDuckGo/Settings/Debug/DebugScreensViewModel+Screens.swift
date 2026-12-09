@@ -23,7 +23,8 @@ import UIKit
 import WebKit
 import BareBonesBrowserKit
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import BrowserPrivacy
 import DataBrokerProtection_iOS
 import AIChat
 import WebExtensions

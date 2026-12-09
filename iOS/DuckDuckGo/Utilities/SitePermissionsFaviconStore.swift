@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import Combine
-import Core
+import BrowserData
 import Kingfisher
 import SitePermissions
 import UIKit

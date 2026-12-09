@@ -18,7 +18,9 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
+import AppRouting
+import BrowserUtilities
 
 /// Represents the types of App Store Custom Product Pages supported by the app.
 enum AppStoreCustomProductPage: String {

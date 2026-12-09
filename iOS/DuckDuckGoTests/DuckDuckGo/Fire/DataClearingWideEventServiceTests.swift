@@ -23,7 +23,6 @@ import BrowserServicesKit
 import XCTest
 
 @testable import DuckDuckGo
-@testable import Core
 
 @MainActor
 final class DataClearingWideEventServiceTests: XCTestCase {

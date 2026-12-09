@@ -17,8 +17,8 @@
 //  limitations under the License.
 //
 
+import UIKit
 import XCTest
-import Core
 
 class UIColorExtensionTests: XCTestCase {
 

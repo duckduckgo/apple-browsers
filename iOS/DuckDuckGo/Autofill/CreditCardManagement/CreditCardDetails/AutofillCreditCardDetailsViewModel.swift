@@ -21,7 +21,8 @@ import Foundation
 import BrowserServicesKit
 import SwiftUI
 import Combine
-import Core
+import AppAuthentication
+import AppTelemetry
 import PixelKit
 
 protocol AutofillCreditCardDetailsViewModelDelegate: AnyObject {

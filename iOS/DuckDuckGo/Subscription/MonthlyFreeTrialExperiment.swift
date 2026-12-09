@@ -18,7 +18,6 @@
 //
 
 import Common
-import Core
 import Foundation
 import PrivacyConfig
 import FeatureFlags_iOS

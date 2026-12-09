@@ -20,7 +20,7 @@
 import XCTest
 import UIKit
 import UserNotifications
-@testable import Core
+@testable import AppTelemetry
 @testable import DuckDuckGo
 @_spi(Testing) import Subscription
 @_spi(Testing) import PixelKit

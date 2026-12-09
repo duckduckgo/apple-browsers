@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Onboarding
 @_spi(Testing) import Persistence
 import PrivacyConfig
@@ -25,7 +26,7 @@ import class UIKit.UIDevice
 import protocol BrowserServicesKit.VariantManager
 import FeatureFlags_iOS
 @_spi(Testing) import Subscription
-@testable import Core
+@testable import AppStatistics
 @testable import DuckDuckGo
 
 private enum OnboardingManagerVariants {

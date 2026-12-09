@@ -25,7 +25,6 @@ import PrivacyConfig
 import PrivacyConfigTestsUtils
 import TrackerRadarKit
 import ContentBlocking
-@testable import Core
 @testable import DuckDuckGo
 
 class MockNavigationDelegate: NSObject, WKNavigationDelegate {

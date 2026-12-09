@@ -19,7 +19,7 @@
 
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
+@testable import BrowserPrivacy
 import CoreData
 import Persistence
 

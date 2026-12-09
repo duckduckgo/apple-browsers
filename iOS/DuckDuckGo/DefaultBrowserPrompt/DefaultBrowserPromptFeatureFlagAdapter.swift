@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import SetDefaultBrowserCore
 

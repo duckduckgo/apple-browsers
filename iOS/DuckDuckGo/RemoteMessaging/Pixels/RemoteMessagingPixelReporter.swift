@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import RemoteMessaging
-import Core
+import AppTelemetry
 import PixelKit
 
 enum RemoteMessagePixelDismissType: String {

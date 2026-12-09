@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
 import UserScript
 import Combine
-import Core
+import AppTelemetry
 @preconcurrency import Subscription
 import PrivacyConfig
 import DataBrokerProtection_iOS

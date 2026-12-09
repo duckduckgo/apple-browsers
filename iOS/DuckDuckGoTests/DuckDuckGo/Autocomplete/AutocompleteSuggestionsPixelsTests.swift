@@ -18,7 +18,7 @@
 //
 
 import XCTest
-import Core
+import AppTelemetry
 import Suggestions
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit

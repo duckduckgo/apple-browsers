@@ -21,7 +21,7 @@ import AIChat
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import MetricBuilder

@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import SwiftUI
-import Core
+import BrowserData
 
 final class FaviconViewModel: ObservableObject {
     @Published var image = UIImage(resource: .duckduckgoFavicon128X128)

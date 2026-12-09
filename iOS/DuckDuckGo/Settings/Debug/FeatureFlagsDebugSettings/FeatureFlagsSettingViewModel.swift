@@ -20,7 +20,6 @@
 import Foundation
 import Combine
 import PrivacyConfig
-import Core
 import ContentScopeScripts
 import FeatureFlags_iOS
 

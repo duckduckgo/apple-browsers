@@ -19,7 +19,7 @@
 
 import AIChat
 import BrowserServicesKit
-import Core
+import AppStatistics
 import Foundation
 
 /// The install facts Duck.ai uses to decide whether to show the bonus limit extension offer.

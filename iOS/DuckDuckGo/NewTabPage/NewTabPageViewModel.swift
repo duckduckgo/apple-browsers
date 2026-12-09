@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 import BrowserServicesKit
 import Combine
 import PixelKit

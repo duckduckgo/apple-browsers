@@ -20,7 +20,9 @@
 import class UIKit.UIApplication
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import Foundation
 import Onboarding
 import Persistence

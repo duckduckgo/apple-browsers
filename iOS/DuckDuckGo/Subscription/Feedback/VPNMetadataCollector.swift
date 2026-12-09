@@ -19,7 +19,8 @@
 
 import Foundation
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppStatistics
 import Common
 import FoundationExtensions
 import VPN

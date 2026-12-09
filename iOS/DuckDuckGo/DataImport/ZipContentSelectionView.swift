@@ -21,7 +21,6 @@ import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import DuckUI
-import Core
 
 struct ZipContentSelectionView: View {
 

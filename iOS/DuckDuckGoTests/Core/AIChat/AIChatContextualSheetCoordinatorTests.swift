@@ -22,7 +22,7 @@ import XCTest
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 import Combine
-import Core
+import AppTelemetry
 import DuckAiDataStore
 import WebKit
 @testable import DuckDuckGo

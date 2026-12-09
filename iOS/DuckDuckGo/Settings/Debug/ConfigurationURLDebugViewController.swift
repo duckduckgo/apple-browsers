@@ -19,7 +19,7 @@
 
 import UIKit
 import WebKit
-import Core
+import AppEnvironment
 import Configuration
 import DesignResourcesKit
 import DesignResourcesKitIcons

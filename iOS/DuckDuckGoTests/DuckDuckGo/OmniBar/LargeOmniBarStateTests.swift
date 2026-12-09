@@ -22,7 +22,6 @@ import Foundation
 @_spi(Testing) import Persistence
 import UIKit
 import XCTest
-@testable import Core
 @testable import DuckDuckGo
 
 class LargeOmniBarStateTests: XCTestCase {

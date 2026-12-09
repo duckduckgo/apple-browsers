@@ -19,7 +19,7 @@
 
 import Foundation
 import SwiftUI
-import Core
+import AppTelemetry
 import AIChat
 import PixelKit
 

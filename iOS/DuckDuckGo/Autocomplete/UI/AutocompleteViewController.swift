@@ -21,7 +21,9 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import UIKit
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
 import DesignResourcesKit
 import Suggestions
 import Networking

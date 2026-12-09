@@ -17,7 +17,9 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import BrowserDataMigration
+import BrowserPrivacy
 import PrivacyConfig
 import Suggestions
 import History

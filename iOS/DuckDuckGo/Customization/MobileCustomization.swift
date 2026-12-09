@@ -22,7 +22,7 @@ import Combine
 import Persistence
 import DesignResourcesKitIcons
 import UIKit
-import Core
+import AppTelemetry
 import PixelKit
 import VPN
 

@@ -20,7 +20,10 @@
 #if DEBUG || ALPHA
 
 import AIChat
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserPrivacy
+import InstallStatistics
 import Foundation
 import LaunchProfile
 import os.log

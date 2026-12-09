@@ -23,7 +23,6 @@ import Combine
 import SwiftUI
 import Persistence
 import PrivacyConfig
-import Core
 
 /// Source for the live tabs array of a given browsing mode.
 /// Exists so `EscapeHatchModel` can stay testable / previewable without depending on the whole `TabManaging` surface.

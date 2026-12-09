@@ -108,11 +108,11 @@ and Privacy Config files embedded in the app, downloads new versions of the
 files if they appear outdated and updates relevant entries in the source code
 to reflect the metadata (ETag and SHA256 sum) of downloaded files.
 
-It may update the following files:
-* Core/ContentBlocker/AppPrivacyConfigurationDataProvider.swift
-* Core/ContentBlocker/AppTrackerDataSetProvider.swift
-* Core/ContentBlocker/ios-config.json
-* Core/ContentBlocker/trackerData.json
+It may update these files under `LocalPackages/BrowserPrivacy/Sources/`:
+* `EmbeddedPrivacyConfiguration/AppPrivacyConfigurationDataProvider.swift`
+* `EmbeddedPrivacyConfiguration/ios-config.json`
+* `BrowserPrivacy/ContentBlocker/AppTrackerDataSetProvider.swift`
+* `BrowserPrivacy/ContentBlocker/Domain/trackerData.json`
 
 ### Requirements
 

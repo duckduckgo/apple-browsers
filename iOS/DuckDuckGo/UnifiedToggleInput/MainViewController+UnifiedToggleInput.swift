@@ -17,10 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import AIChat
 import Bookmarks
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import DesignResourcesKit
 import Subscription
 import Suggestions

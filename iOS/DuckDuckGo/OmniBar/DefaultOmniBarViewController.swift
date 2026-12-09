@@ -17,12 +17,14 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import BrowserServicesKit
 import Combine
 import PrivacyDashboard
 import AIChat
-import Core
+import AppTelemetry
+import BrowserUtilities
 import FeatureFlags_iOS
 import PixelKit
 

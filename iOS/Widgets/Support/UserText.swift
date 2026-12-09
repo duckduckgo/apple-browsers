@@ -115,7 +115,7 @@ struct UserText {
 
     static func vpnWidgetSnoozingUntil(endDate: String) -> String {
         let localized = NSLocalizedString("widget.vpn.label.snoozing-until", value: "Until %@", comment: "Label for the snooze end date, e.g. 'Until 9:51 AM'")
-        return localized.format(arguments: endDate)
+        return String(format: localized, endDate)
     }
 
     // MARK: - Control Center Widget

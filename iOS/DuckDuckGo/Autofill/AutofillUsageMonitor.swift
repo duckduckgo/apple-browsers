@@ -17,7 +17,9 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import AppEnvironment
+import AppTelemetry
 import AuthenticationServices
 import BrowserServicesKit
 import PixelKit

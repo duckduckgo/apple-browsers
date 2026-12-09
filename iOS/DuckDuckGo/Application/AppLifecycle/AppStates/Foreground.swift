@@ -19,7 +19,9 @@
 
 import UIKit
 import BrowserServicesKit
-import Core
+import AppAuthentication
+import AppEnvironment
+import AppTelemetry
 import HangMetrics
 import Persistence
 import SERPSettings

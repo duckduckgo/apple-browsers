@@ -21,7 +21,8 @@ import XCTest
 
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-@testable import Core
+@testable import AppStatistics
+@testable import EmbeddedPrivacyConfiguration
 
 final class AppURLsTests: XCTestCase {
 

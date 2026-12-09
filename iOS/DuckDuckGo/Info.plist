@@ -150,6 +150,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>DuckDuckGoBuildChannel</key>
+	<string>$(DDG_BUILD_CHANNEL)</string>
 	<key>DuckDuckGoGroupIdentifierPrefix</key>
 	<string>$(GROUP_ID_PREFIX)</string>
 	<key>STATISTICS_APP_GROUP</key>

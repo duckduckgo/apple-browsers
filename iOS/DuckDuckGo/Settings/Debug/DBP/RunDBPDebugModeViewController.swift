@@ -22,7 +22,7 @@ import Combine
 import Common
 import ConcurrencyExtensions
 import ContentScopeScripts
-import Core
+import AppStatistics
 import DataBrokerProtection_iOS
 import DataBrokerProtectionCore
 import enum UserScript.UserScriptError

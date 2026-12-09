@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
 import Bookmarks
-import Core
+import AppEnvironment
+import InstallStatistics
 import Onboarding
 import Persistence
 import WebExtensions

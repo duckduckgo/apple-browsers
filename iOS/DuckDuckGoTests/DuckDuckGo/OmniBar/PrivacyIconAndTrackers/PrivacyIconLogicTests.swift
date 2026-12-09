@@ -23,7 +23,7 @@ import PrivacyDashboard
 import TrackerRadarKit
 import XCTest
 
-@testable import Core
+@testable import AppStatistics
 @testable import DuckDuckGo
 
 class PrivacyIconLogicTests: XCTestCase {

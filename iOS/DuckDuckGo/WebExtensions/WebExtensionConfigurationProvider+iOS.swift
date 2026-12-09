@@ -19,7 +19,6 @@
 
 import Foundation
 import WebExtensions
-import Core
 import Common
 import FoundationExtensions
 

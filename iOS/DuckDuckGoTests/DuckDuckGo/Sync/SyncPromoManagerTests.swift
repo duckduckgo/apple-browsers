@@ -21,7 +21,9 @@ import XCTest
 import PrivacyConfig
 import FeatureFlags_iOS
 @_spi(Testing) import Persistence
-@testable import Core
+@testable import AppEnvironment
+@testable import AppTelemetry
+@testable import EmbeddedPrivacyConfiguration
 @testable import DDGSync
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit

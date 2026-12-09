@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Common
 import SwiftUI
 import WidgetKit
 

@@ -21,7 +21,6 @@ import XCTest
 import WebKit
 import Combine
 import BrowserServicesKitTestsUtils
-@testable import Core
 @testable import DuckDuckGo
 @testable import BrowserServicesKit
 @testable import DuckPlayer

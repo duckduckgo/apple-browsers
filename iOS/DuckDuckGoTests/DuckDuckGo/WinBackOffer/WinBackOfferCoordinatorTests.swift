@@ -21,7 +21,7 @@ import XCTest
 @testable import DuckDuckGo
 @testable import BrowserServicesKit
 @testable import Subscription
-import Core
+import AppTelemetry
 
 final class WinBackOfferCoordinatorTests: XCTestCase {
 

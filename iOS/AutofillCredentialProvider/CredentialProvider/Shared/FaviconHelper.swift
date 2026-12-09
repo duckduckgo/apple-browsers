@@ -17,10 +17,10 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import Foundation
 import Common
 import FoundationExtensions
-import Core
 import UIKit
 
 struct FaviconHelper {

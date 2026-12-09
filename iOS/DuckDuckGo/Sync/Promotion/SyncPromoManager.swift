@@ -22,7 +22,11 @@ import Bookmarks
 import PrivacyConfig
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import Persistence
 import DDGSync
 import FeatureFlags_iOS

@@ -19,7 +19,8 @@
 
 import XCTest
 import PrivacyConfig
-@testable import Core
+@testable import BrowserPrivacy
+@testable import EmbeddedPrivacyConfiguration
 @testable import DuckDuckGo
 
 class ContentBlockerProtectionStoreTests: XCTestCase {

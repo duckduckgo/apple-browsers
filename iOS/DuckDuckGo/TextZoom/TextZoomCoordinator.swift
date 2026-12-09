@@ -22,7 +22,8 @@ import WebKit
 import Common
 import FoundationExtensions
 import BrowserServicesKit
-import Core
+import AppStatistics
+import AppTelemetry
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import PixelKit

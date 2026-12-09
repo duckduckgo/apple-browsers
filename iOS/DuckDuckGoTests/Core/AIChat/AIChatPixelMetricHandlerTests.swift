@@ -17,11 +17,12 @@
 //  limitations under the License.
 //
 
+import UIKit
 import FeatureFlags_iOS
 import GameController
 import XCTest
 import BrowserServicesKitTestsUtils
-@testable import Core
+@testable import AppTelemetry
 @testable import DuckDuckGo
 import AIChat
 @_spi(Testing) import PixelKit

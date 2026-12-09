@@ -17,9 +17,15 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserData
+import BrowserDataMigration
+import BrowserPrivacy
 import DDGSync
 import EventHub
 import FeatureFlags_iOS

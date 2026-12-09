@@ -18,7 +18,7 @@
 //
 
 import XCTest
-@testable import Core
+@testable import AppEnvironment
 @testable import DuckDuckGo
 @_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit

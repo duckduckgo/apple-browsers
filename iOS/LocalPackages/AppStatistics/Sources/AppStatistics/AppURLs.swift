@@ -1,0 +1,312 @@
+//
+//  AppURLs.swift
+//  DuckDuckGo
+//
+//  Copyright © 2017 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Common
+import FoundationExtensions
+import UIKit
+import AppEnvironment
+import AppTelemetry
+import InstallStatistics
+import AppRouting
+import BrowserServicesKit
+import Foundation
+import URLPredictor
+import OSLog
+
+public extension URL {
+
+    private static let base = SearchURLBuilder.defaultBaseAddress
+    private static let duckAiBase: String = ProcessInfo.processInfo.environment["DUCKAI_BASE_URL", default: "https://duck.ai"]
+    private static let staticBase: String = "https://staticcdn.duckduckgo.com"
+    static let ddg = URL(string: URL.base)!
+    static let duckAi = URL(string: URL.duckAiBase)!
+    static let duckAiSettings = URL(string: "\(URL.duckAiBase)/?settings=open")!
+
+    static let autocomplete = URL(string: "\(base)/ac/")!
+    static let emailProtection = URL(string: "\(base)/email")!
+    static let emailProtectionSignUp = URL(string: "\(base)/email/start-incontext")!
+    static let emailProtectionQuickLink = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/email"))!
+    static let emailProtectionAccountLink = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/email/settings/account"))!
+    static let emailProtectionSupportLink = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/email/settings/support"))!
+    static let emailProtectionHelpPageLink = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/duckduckgo-help-pages/email-protection/what-is-duckduckgo-email-protection/"))!
+    static let aboutLink = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/about"))!
+    static let otherDevices = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/app/devices?origin=funnel_app_ios"))!
+
+    static let settingsPath = "/settings"
+    static let embeddedGeneralSERPSettings = URL(string: "\(base)\(settingsPath)?ko=-1&embedded=1#general")!
+    static let embeddedSearchAssistSettings =  URL(string: "\(base)\(settingsPath)?ko=-1&embedded=1&hideduckai=1&highlight=kbe#aifeatures")!
+    static let embeddedHideAIGeneratedImagesSettings =  URL(string: "\(base)\(settingsPath)?ko=-1&embedded=1&hideduckai=1&highlight=kbj#aifeatures")!
+
+    static let searchSettings = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)\(settingsPath)"))!
+    static let assistSettings = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)\(settingsPath)#aifeatures"))!
+
+    static let aiFeaturesLearnMore = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/duckduckgo-help-pages/duckai/approach-to-ai"))!
+    static let autofillHelpPageLink = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/duckduckgo-help-pages/sync-and-backup/password-manager-security/"))!
+    static let maliciousSiteProtectionLearnMore = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/duckduckgo-help-pages/privacy/phishing-and-malware-protection/"))!
+    static let webTrackingProtection = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/duckduckgo-help-pages/privacy/web-tracking-protections/"))!
+    static let gpcLearnMore = URL(string: AppDeepLinkSchemes.quickLink.appending("\(ddg.host!)/duckduckgo-help-pages/privacy/gpc/"))!
+
+    static let surrogates = URL(string: "\(staticBase)/surrogates.txt")!
+
+    // The following URLs shall match the ones in update_embedded.sh.
+    // Danger checks that the URLs match on every PR. If the code changes, the regex that Danger uses may need an update.
+    static let trackerDataSet = URL(string: "\(staticBase)/trackerblocking/v5/current/ios-tds.json")!
+    static let bloomFilter = URL(string: "\(staticBase)/https/https-mobile-v2-bloom.bin")!
+    static let bloomFilterSpec = URL(string: "\(staticBase)/https/https-mobile-v2-bloom-spec.json")!
+    static let bloomFilterExcludedDomains = URL(string: "\(staticBase)/https/https-mobile-v2-false-positives.json")!
+
+    private static var devMode: String { isDebugBuild ? "?test=1" : "" }
+    static let atb = URL(string: "\(base)/atb.js\(devMode)")!
+    static let exti = URL(string: "\(base)/exti/\(devMode)")!
+    static let feedback = URL(string: "\(base)/feedback.js?type=app-feedback")!
+    static let internalFeedbackForm = URL(string: "https://internalapps.duckduckgo.com/internal-feedback/")!
+
+    static let appStore = URL(string: "https://apps.apple.com/app/duckduckgo-privacy-browser/id663592361")!
+
+    static let mac = URL(string: "\(base)/mac")!
+    static let windows = URL(string: "\(base)/windows")!
+
+    static func makeExtiURL(atb: String, isPad: Bool) -> URL {
+        URL.exti
+            .appendingParameter(name: Param.atb, value: atb)
+            .appendingParameter(name: Param.isTablet, value: isPad ? "1" : "0")
+    }
+
+    static func isDuckDuckGo(domain: String?) -> Bool {
+        guard let domain = domain, let url = URL(string: "https://\(domain)") else { return false }
+        return url.isDuckDuckGo
+    }
+
+    var isDuckDuckGo: Bool { isPart(ofDomain: URL.ddg.host!) }
+
+    var isDuckDuckGoStatic: Bool {
+        let staticPaths = ["/settings", "/params"]
+        guard isDuckDuckGo, staticPaths.contains(path) else { return false }
+        return true
+    }
+
+    var isDuckDuckGoSearch: Bool {
+        guard isDuckDuckGo, getParameter(named: Param.search) != nil else { return false }
+        return true
+    }
+
+    var isDuckDuckGoEmailProtection: Bool { absoluteString.starts(with: URL.emailProtection.absoluteString) }
+
+    var searchQuery: String? {
+        guard isDuckDuckGo else { return nil }
+        return getParameter(named: Param.search)
+    }
+
+    func applyingSearchHeaderParams() -> URL {
+        removingParameters(named: [Param.searchHeader]).appendingParameter(name: Param.searchHeader, value: ParamValue.searchHeader)
+    }
+    
+    func applyingDuckAIParams(isAIChatEnabled: Bool) -> URL {
+        var url = removingParameters(named: [Param.kbg])
+        if !isAIChatEnabled {
+            url = url.appendingParameter(name: Param.kbg, value: ParamValue.kbgDisabled)
+        }
+        return url
+    }
+
+    var hasCorrectSearchHeaderParams: Bool {
+        guard let header = getParameter(named: Param.searchHeader) else { return false }
+        return header == ParamValue.searchHeader
+    }
+    
+    func hasCorrectDuckAIParams(isDuckAIEnabled: Bool) -> Bool {
+        let kbgValue = getParameter(named: Param.kbg)
+        return isDuckAIEnabled ? (kbgValue == nil) : (kbgValue == ParamValue.kbgDisabled)
+    }
+
+    func removingInternalSearchParameters() -> URL {
+        guard isDuckDuckGoSearch else { return self }
+        return removingParameters(named: [Param.atb, Param.source, Param.searchHeader, Param.kbg])
+    }
+
+    fileprivate enum Param {
+
+        static let search = "q"
+        static let source = "t"
+        static let atb = "atb"
+        static let setAtb = "set_atb"
+        static let activityType = "at"
+        static let partialHost = "pv1"
+        static let searchHeader = "ko"
+        static let kbg = "kbg"
+        static let email = "email"
+        static let isTablet = "is_tablet"
+    }
+
+    fileprivate enum ParamValue {
+
+        static let appUsage = "app_use"
+        static let duckAI = "duckai"
+        static let searchHeader = "-1"
+        static let kbgDisabled = "-1"
+        static let emailEnabled = "1"
+        static let emailDisabled = "0"
+    }
+
+    // MARK: - StatisticsDependentURLs
+
+    private static let defaultStatisticsDependentURLFactory = StatisticsDependentURLFactory()
+
+    static func makeSearchURL(text: String) -> URL? {
+        makeSearchURL(query: text)
+    }
+
+    static func makeSearchURL(query: String, useUnifiedLogic: Bool = false, forceSearchQuery: Bool = false, queryContext: URL? = nil) -> URL? {
+
+        if useUnifiedLogic && !forceSearchQuery {
+            do {
+                switch try Classifier.classify(input: query) {
+                case .navigate(let url):
+                    return url
+                case .search(let query):
+                    return defaultStatisticsDependentURLFactory.makeSearchURL(query: query, forceSearchQuery: true, queryContext: queryContext)
+                }
+            } catch let error as Classifier.Error {
+                Logger.general.error("Failed to classify \"\(query)\" as URL or search phrase: \(error)")
+                return nil
+            } catch {
+                Logger.general.error("URL extension: Making URL from \(query) failed")
+                return nil
+            }
+        } else {
+            return defaultStatisticsDependentURLFactory.makeSearchURL(query: query, forceSearchQuery: forceSearchQuery, queryContext: queryContext)
+        }
+    }
+
+    func applyingStatsParams() -> URL { URL.defaultStatisticsDependentURLFactory.applyingStatsParams(to: self) }
+
+    static var searchAtb: URL? { defaultStatisticsDependentURLFactory.makeSearchAtbURL() }
+
+    static var appAtb: URL? { defaultStatisticsDependentURLFactory.makeAppAtbURL() }
+
+    static var duckAIAtb: URL? { defaultStatisticsDependentURLFactory.makeDuckAIAtbURL() }
+
+    var hasCorrectMobileStatsParams: Bool { URL.defaultStatisticsDependentURLFactory.hasCorrectMobileStatsParams(url: self) }
+
+    static func makePixelURL(pixelName: String, formFactor: String? = nil, includeATB: Bool = true) -> URL {
+        defaultStatisticsDependentURLFactory.makePixelURL(pixelName: pixelName, formFactor: formFactor, includeATB: includeATB)
+    }
+
+}
+
+public final class StatisticsDependentURLFactory {
+
+    private let statisticsStore: StatisticsStore
+    private let isPad: Bool
+    private let searchURLBuilder: SearchURLBuilder
+
+    var source: String {
+        searchURLBuilder.source
+    }
+
+    init(statisticsStore: StatisticsStore = StatisticsUserDefaults(), isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
+        self.statisticsStore = statisticsStore
+        self.isPad = isPad
+        self.searchURLBuilder = SearchURLBuilder(searchBaseURL: URL.ddg, isPad: isPad) {
+            statisticsStore.atbWithVariant
+        }
+    }
+
+    // MARK: Search
+
+    func makeSearchURL(text: String) -> URL? {
+        searchURLBuilder.makeSearchURL(query: text, forceSearchQuery: true)
+    }
+
+    func makeSearchURL(query: String, forceSearchQuery: Bool = false, queryContext: URL? = nil) -> URL? {
+        searchURLBuilder.makeSearchURL(query: query, forceSearchQuery: forceSearchQuery, queryContext: queryContext)
+    }
+
+    func applyingStatsParams(to url: URL) -> URL {
+        searchURLBuilder.applyingStatsParams(to: url)
+    }
+
+    // MARK: ATB
+
+    func makeSearchAtbURL() -> URL? {
+        guard let atbWithVariant = statisticsStore.atbWithVariant, let setAtb = statisticsStore.searchRetentionAtb else {
+            return nil
+        }
+        return URL.atb.appendingParameters([
+            URL.Param.atb: atbWithVariant,
+            URL.Param.setAtb: setAtb,
+            URL.Param.email: EmailManager().isSignedIn ? URL.ParamValue.emailEnabled : URL.ParamValue.emailDisabled,
+            URL.Param.isTablet: isPad ? "1" : "0",
+        ])
+    }
+
+    func makeAppAtbURL() -> URL? {
+        guard let atbWithVariant = statisticsStore.atbWithVariant, let setAtb = statisticsStore.appRetentionAtb else {
+            return nil
+        }
+        return URL.atb.appendingParameters([
+            URL.Param.activityType: URL.ParamValue.appUsage,
+            URL.Param.atb: atbWithVariant,
+            URL.Param.setAtb: setAtb,
+            URL.Param.email: EmailManager().isSignedIn ? URL.ParamValue.emailEnabled : URL.ParamValue.emailDisabled,
+            URL.Param.isTablet: isPad ? "1" : "0",
+        ])
+    }
+
+    func makeDuckAIAtbURL() -> URL? {
+        guard let atbWithVariant = statisticsStore.atbWithVariant else {
+            return nil
+        }
+
+        var params: [String: String] = [
+            URL.Param.atb: atbWithVariant,
+            URL.Param.activityType: URL.ParamValue.duckAI,
+            URL.Param.isTablet: isPad ? "1" : "0",
+        ]
+
+        // set_atb is nil for first prompt (backend identifies this as first-ever prompt)
+        if let setAtb = statisticsStore.duckAIRetentionAtb {
+            params[URL.Param.setAtb] = setAtb
+        }
+
+        return URL.atb.appendingParameters(params)
+    }
+
+    func hasCorrectMobileStatsParams(url: URL) -> Bool {
+        searchURLBuilder.hasCorrectMobileStatsParams(url: url)
+    }
+
+    // MARK: Pixel
+
+    private static let pixelBase: String = ProcessInfo.processInfo.environment["PIXEL_BASE_URL", default: "https://improving.duckduckgo.com"]
+    func makePixelURL(pixelName: String, formFactor: String? = nil, includeATB: Bool = true) -> URL {
+        var urlString = "\(Self.pixelBase)/t/\(pixelName)"
+        if let formFactor = formFactor {
+            urlString.append("_ios_\(formFactor)")
+        }
+        var url = URL(string: urlString)!
+
+        if includeATB {
+            url = url.appendingParameter(name: URL.Param.atb, value: statisticsStore.atbWithVariant ?? "")
+        }
+
+        return url
+    }
+
+}

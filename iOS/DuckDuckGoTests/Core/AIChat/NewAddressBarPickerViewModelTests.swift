@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import XCTest
 import AIChat
-import Core
+import AppTelemetry
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 

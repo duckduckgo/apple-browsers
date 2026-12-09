@@ -17,11 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import SwiftUI
 import LocalAuthentication
 import BrowserServicesKit
-import Core
+import AppAuthentication
+import AppTelemetry
 import PixelKit
 
 class AutofillLoginPromptViewController: UIViewController {

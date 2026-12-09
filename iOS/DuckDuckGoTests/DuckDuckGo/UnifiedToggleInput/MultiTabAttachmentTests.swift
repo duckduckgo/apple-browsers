@@ -19,7 +19,8 @@
 
 import AIChat
 import Combine
-import Core
+import AppStatistics
+import BrowserPrivacy
 import UIKit
 import XCTest
 import WebKit

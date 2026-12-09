@@ -19,7 +19,8 @@
 
 import AIChat
 import BrowserServicesKitTestsUtils
-import Core
+import AppStatistics
+import AppTelemetry
 import Persistence
 @_spi(Testing) import PixelKit
 import UIKit

@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppExtensionTelemetry
 import Foundation
 import BackgroundTasks
-import Core
+import AppEnvironment
+import AppTelemetry
 import BrowserServicesKit
 import Configuration
 import PixelKit

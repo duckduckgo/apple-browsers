@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import AppStatistics
 import AIChat
 
 /// Type representing the type of tab, e.g. `web` or `aiChat`

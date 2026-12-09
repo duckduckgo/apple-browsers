@@ -20,7 +20,7 @@
 import AIChat
 import BrowserServicesKit
 import Combine
-import Core
+import BrowserUtilities
 import DDGSync
 import FeatureFlags_iOS
 import os.log

@@ -19,7 +19,7 @@
 
 import UIKit
 import AVKit
-import Core
+import AppTelemetry
 import PixelKit
 
 class HomeRowInstructionsViewController: UIViewController {

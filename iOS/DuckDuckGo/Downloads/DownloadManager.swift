@@ -21,7 +21,7 @@ import Common
 import DDGError
 import FoundationExtensions
 import Foundation
-import Core
+import AppEnvironment
 import Persistence
 import WebKit
 import UniformTypeIdentifiers

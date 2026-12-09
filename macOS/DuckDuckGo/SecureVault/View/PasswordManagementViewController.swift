@@ -1783,7 +1783,15 @@ private extension PasswordManagementViewController {
     }
 
     func isEmptyForPromoFooter(_ state: PasswordManagementItemListModel.EmptyState?) -> Bool {
-        [.noData, .logins].contains(state)
+        switch state {
+        case .noData:
+            return true
+        case .logins:
+            // A search with no matches also shows the Logins empty state.
+            return listModel?.filter.isEmpty == true
+        default:
+            return false
+        }
     }
 
     func makePromoOfferDecider() -> PasswordManagerPromoOfferDecider {
@@ -1797,7 +1805,10 @@ private extension PasswordManagementViewController {
     func addPromoFooter(offer: PasswordManagerPromoOffer) {
         let footerView = PasswordManagerPromoFooterView(offer: offer,
                                                         onClick: { [weak self] in self?.openPromo(offer) },
-                                                        onDismiss: { [weak self] in self?.dismissPromo(offer) })
+                                                        onDismiss: { [weak self] in
+                                                            guard case .install = offer else { return }
+                                                            self?.declinePromoInstall()
+                                                        })
         let hostingView = NSHostingView(rootView: footerView.environmentObject(themeManagerModel))
         hostingView.translatesAutoresizingMaskIntoConstraints = false
         contentStack.addArrangedSubview(hostingView)
@@ -1834,15 +1845,9 @@ private extension PasswordManagementViewController {
     }
 
     /// The discover offer takes the declined install offer's place.
-    func dismissPromo(_ offer: PasswordManagerPromoOffer) {
-        switch offer {
-        case .install:
-            makePromoOfferDecider().declineInstall()
-            updatePromoFooter(for: listModel?.emptyState)
-        case .discover:
-            // Discovery stays for good in the Passwords panel.
-            break
-        }
+    func declinePromoInstall() {
+        makePromoOfferDecider().declineInstall()
+        updatePromoFooter(for: listModel?.emptyState)
     }
 }
 

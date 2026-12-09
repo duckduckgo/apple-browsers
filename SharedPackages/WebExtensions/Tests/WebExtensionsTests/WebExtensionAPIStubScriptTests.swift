@@ -1908,6 +1908,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         context.evaluateScript("frame.listeners.load();")
         try assertNoExceptions()
         try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
+        try assertTrue("contexts[0].frameId === 0 && contexts[0].tabId === -1 && contexts[0].windowId === -1")
     }
 
     func testWhenTheLoadingOffscreenDocumentIsReplaced_ThenGetContextsReportsTheReplacementOnceItLoads() throws {

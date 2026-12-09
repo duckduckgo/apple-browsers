@@ -1234,7 +1234,8 @@ public enum WebExtensionAPIStubScript {
                     documentId: offscreenDocumentID,
                     tabId: -1,
                     windowId: -1,
-                    frameId: -1,
+                    // The document is its own top frame, as in Chrome.
+                    frameId: 0,
                     documentUrl: offscreenDocumentURL,
                     documentOrigin: new URL(offscreenDocumentURL).origin,
                     incognito: false

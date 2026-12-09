@@ -75,7 +75,8 @@ public final class ContentBlocking {
 
         contentBlockingManager = ContentBlockerRulesManager(rulesSource: contentBlockerRulesSource,
                                                             exceptionsSource: exceptionsSource,
-                                                            lastCompiledRulesStore: lastCompiledRulesStore,
+                                                            // Rules compiled from set feature states must not become a later launch's fallback.
+                                                            lastCompiledRulesStore: ignoresStoredConfig ? nil : lastCompiledRulesStore,
                                                             errorReporting: Self.debugEvents)
 
         adClickAttributionRulesProvider = AdClickAttributionRulesProvider(config: adClickAttribution,

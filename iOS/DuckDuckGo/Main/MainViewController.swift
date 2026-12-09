@@ -421,6 +421,7 @@ class MainViewController: UIViewController {
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
+    private let toolbarRevealTipPresenter = ToolbarRevealTipPresenter()
     private let chromeMorphTraceRecorder = ProcessInfo.isRunningUITests ? ChromeMorphTraceRecorder() : nil
     /// The last true chrome-visibility fraction requested (1 = fully shown, 0 = hidden). Tracked
     /// separately from container alpha because the floating capsule morph drives chrome alpha with a
@@ -1118,6 +1119,13 @@ class MainViewController: UIViewController {
         
         chromeManager = BrowserChromeManager()
         chromeManager.delegate = self
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self, !self.featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
+                self.toolbarRevealTipPresenter.dismiss()
+            }
+            .store(in: &settingsCancellables)
         chromeManager.onUserScrolled = { [weak self] in
             self?.postIdleSessionInstrumentation.pageEngaged()
         }
@@ -2149,6 +2157,9 @@ class MainViewController: UIViewController {
                                                reduceMotion: UIAccessibility.isReduceMotionEnabled,
                                                bottomBar: viewCoordinator.isOmnibarInToolbar ? viewCoordinator.toolbar : nil,
                                                in: view)
+        if floatingDomainCapsuleController.button.isHidden {
+            toolbarRevealTipPresenter.dismiss()
+        }
         bringFindInPageToFrontIfNeeded()
     }
 
@@ -6078,13 +6089,21 @@ extension MainViewController: BrowserChromeDelegate {
         chromeManager.reset(animated: animated)
     }
     
-    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+    func setBarsVisibility(_ percent: CGFloat,
+                           animated: Bool,
+                           animationDuration: CGFloat?,
+                           hideTrigger: BrowserChromeHideTrigger?) {
         guard percent == 0 || findInPageView?.isHidden != false else { return }
-
-        applyBarsVisibility(percent, animated: animated, animationDuration: animationDuration)
+        if percent > 0 {
+            toolbarRevealTipPresenter.dismiss()
+        }
+        applyBarsVisibility(percent, animated: animated, animationDuration: animationDuration, hideTrigger: hideTrigger)
     }
 
-    private func applyBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+    private func applyBarsVisibility(_ percent: CGFloat,
+                                     animated: Bool,
+                                     animationDuration: CGFloat?,
+                                     hideTrigger: BrowserChromeHideTrigger?) {
         guard isViewLoaded,
               let viewCoordinator,
               viewCoordinator.toolbar != nil,
@@ -6129,6 +6148,7 @@ extension MainViewController: BrowserChromeDelegate {
                     // onProgress already applied the endpoint, including WebKit's final insets.
                     view.layoutIfNeeded()
                     self.postChromeVisibilityNotification(for: settled)
+                    self.showToolbarRevealTip(for: hideTrigger)
                 })
         } else if animated {
             chromeMorphAnimator.jump(to: percent)
@@ -6137,6 +6157,8 @@ extension MainViewController: BrowserChromeDelegate {
                 guard let self, let view = self.viewIfLoaded, view.window != nil else { return }
                 self.applyBarsVisibilityState(percent, postChromeVisibilityNotification: postNotification)
                 view.layoutIfNeeded()
+            } completion: { [weak self] finished in
+                self?.showToolbarRevealTip(for: hideTrigger, transitionFinished: finished)
             }
         } else {
             chromeMorphAnimator.jump(to: percent)
@@ -6152,7 +6174,14 @@ extension MainViewController: BrowserChromeDelegate {
                 // See https://app.asana.com/1/137249556945/project/414709148257752/task/1208671955053442 for details.
                 self.view.layoutIfNeeded()
             }
+            showToolbarRevealTip(for: hideTrigger)
         }
+    }
+
+    private func showToolbarRevealTip(for trigger: BrowserChromeHideTrigger?, transitionFinished: Bool = true) {
+        guard transitionFinished, let trigger, lastChromeVisibilityPercent == 0, isFloatingCapsuleActive,
+              featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
+        toolbarRevealTipPresenter.show(for: trigger, from: self, anchoredTo: floatingDomainCapsuleController.button)
     }
 
     /// Applies the chrome layout/alpha/capsule state for a given visibility `percent`. Extracted so

@@ -20,6 +20,11 @@
 import UIKit
 import WebKit
 
+enum BrowserChromeHideTrigger {
+    case scroll
+    case menu
+}
+
 protocol BrowserChromeDelegate: AnyObject {
     
     func setBarsHidden(_ hidden: Bool, animated: Bool, customAnimationDuration: CGFloat?)
@@ -28,7 +33,7 @@ protocol BrowserChromeDelegate: AnyObject {
     func setRefreshControlEnabled(_ isEnabled: Bool)
     func setUnifiedInputContentOverlaySuppressed(_ suppressed: Bool)
     
-    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?)
+    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?, hideTrigger: BrowserChromeHideTrigger?)
     
     var canHideBars: Bool { get }
 
@@ -80,6 +85,10 @@ protocol BrowserChromeDelegate: AnyObject {
 }
 
 extension BrowserChromeDelegate {
+
+    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+        setBarsVisibility(percent, animated: animated, animationDuration: animationDuration, hideTrigger: nil)
+    }
 
     var addressBarChromeView: UIView { omniBar.barView }
 
@@ -366,7 +375,7 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
               let delegate, delegate.canHideBars, !delegate.isChromeScrollInteractionDisabled,
               animator.barsState != .hidden else { return false }
         isHiddenByUser = true
-        animator.hideBars(animated: true)
+        animator.hideBars(animated: true, trigger: .menu)
         return true
     }
 

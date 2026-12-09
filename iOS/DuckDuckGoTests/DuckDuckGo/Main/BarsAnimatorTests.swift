@@ -568,6 +568,7 @@ class BarsAnimatorFloatingTests: XCTestCase {
 
         XCTAssertEqual(sut.barsState, .hidden)
         XCTAssertEqual(delegate.receivedMessages.last, .setBarsVisibility(0))
+        XCTAssertEqual(delegate.hideTriggers, [.scroll])
         XCTAssertTrue(delegate.lastVisibilityUpdateWasAnimated)
         // No explicit duration override: the delegate scales the morph duration itself from how
         // much of the transition this jump skipped, so a full-travel jump gets the full morph.
@@ -690,6 +691,7 @@ class BarsAnimatorFloatingTests: XCTestCase {
 
         sut.didFinishScrolling(in: scrollView, velocity: BarsAnimator.Metrics.floatingVelocityCommitThreshold + 0.1)
 
+        XCTAssertEqual(delegate.hideTriggers, [.scroll])
         XCTAssertEqual(sut.barsState, .hidden)
         XCTAssertEqual(delegate.receivedMessages.last, .setBarsVisibility(0.0))
     }
@@ -895,9 +897,16 @@ private class BrowserChromeDelegateMock: BrowserChromeDelegate {
     }
 
     var lastAnimationDuration: CGFloat?
+    private(set) var hideTriggers: [BrowserChromeHideTrigger] = []
     var lastVisibilityUpdateWasAnimated = false
 
-    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+    func setBarsVisibility(_ percent: CGFloat,
+                           animated: Bool,
+                           animationDuration: CGFloat?,
+                           hideTrigger: BrowserChromeHideTrigger?) {
+        if let hideTrigger {
+            hideTriggers.append(hideTrigger)
+        }
         lastAnimationDuration = animationDuration
         lastVisibilityUpdateWasAnimated = animated
         setBarsVisibility(percent, animated: animated)
@@ -1155,6 +1164,7 @@ class BarsAnimatorShortPageTests: XCTestCase {
             scrollView.contentSize.height -= 10
 
             XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0)])
+            XCTAssertEqual(delegate.hideTriggers, [.menu])
             XCTAssertFalse(manager.scrollViewShouldScrollToTop(scrollView))
             XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0), .setBarsVisibility(1)])
         }

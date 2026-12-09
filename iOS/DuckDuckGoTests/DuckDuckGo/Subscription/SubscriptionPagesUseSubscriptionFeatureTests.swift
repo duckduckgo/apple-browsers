@@ -279,6 +279,31 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertTrue(stripePurchaseCompletions().isEmpty)
     }
 
+    func testSetAuthTokens_WithEmailRestoreLeftOverFromBeforeCheckout_CountsThePurchase() async throws {
+        givenAdoptedTokensReturn(makeSubscription(platform: .stripe))
+        sut.subscriptionRestoreEmailAddressWideEventData = SubscriptionRestoreWideEventData(restorePlatform: .emailAddress)
+        await sut.webViewDidNavigate(to: stripeCheckoutURL)
+
+        _ = try await sut.setAuthTokens(params: authTokens, original: WKScriptMessage.mock())
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [checkoutOpenedPixel, purchaseSuccessPixel])
+        XCTAssertEqual(stripePurchaseCompletions(), [.success])
+        XCTAssertFalse(mockWideEvent.completions.contains { $0.0 is SubscriptionRestoreWideEventData })
+    }
+
+    func testSetAuthTokens_AfterCheckoutOpened_WhenNoSubscriptionYet_LeavesPurchasePendingActivation() async throws {
+        mockSubscriptionManager.adoptResult = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        mockSubscriptionManager.resultSubscription = nil
+        await sut.webViewDidNavigate(to: stripeCheckoutURL)
+
+        _ = try await sut.setAuthTokens(params: authTokens, original: WKScriptMessage.mock())
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [checkoutOpenedPixel])
+        XCTAssertTrue(stripePurchaseCompletions().isEmpty)
+        let pending = try XCTUnwrap(mockWideEvent.updates.last as? SubscriptionPurchaseWideEventData)
+        XCTAssertNotNil(pending.activateAccountDuration?.start)
+    }
+
     func testSetAuthTokens_AfterCheckoutOpened_WhenAdoptionFails_CompletesWideEventWithFailureAtActivation() async throws {
         mockSubscriptionManager.adoptResult = .failure(SubscriptionManagerError.noTokenAvailable)
         await sut.webViewDidNavigate(to: stripeCheckoutURL)

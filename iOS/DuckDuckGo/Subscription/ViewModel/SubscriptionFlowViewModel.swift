@@ -461,7 +461,7 @@ final class SubscriptionFlowViewModel: ObservableObject {
                 guard let strongSelf = self else { return }
                 strongSelf.state.canNavigateBack = false
                 Task { await strongSelf.setTransactionStatus(.idle) }
-                if let url {
+                if let url, strongSelf.flowType == .firstPurchase {
                     Task { await strongSelf.subFeature.webViewDidNavigate(to: url) }
                 }
 

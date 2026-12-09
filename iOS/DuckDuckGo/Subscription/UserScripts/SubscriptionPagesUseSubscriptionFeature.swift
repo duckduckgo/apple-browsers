@@ -407,13 +407,17 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             guard let subscription = try await subscriptionManager.getSubscription(forceRefresh: true) else {
                 Logger.subscription.error("No subscription found after token adoption")
                 setTransactionError(.failedToSetSubscription)
-                await failStripeCheckoutActivation(with: UseSubscriptionError.failedToSetSubscription)
+                await awaitStripeCheckoutActivation()
                 markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
                 return nil
             }
             Logger.subscription.log("Subscription retrieved: \(subscription.isActive ? "active" : "inactive", privacy: .public)")
-            if subscription.platform == .stripe, subscription.isActive {
-                await completeStripeCheckoutFromAuthTokens()
+            if subscription.platform == .stripe {
+                if subscription.isActive {
+                    await completeStripeCheckoutFromAuthTokens()
+                } else {
+                    await awaitStripeCheckoutActivation()
+                }
             }
             markEmailAddressRestoreWideEventFlowAsSuccess()
         } catch {
@@ -1089,6 +1093,7 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         guard url.host == "checkout.stripe.com", planChangeWideEventData == nil else { return }
         if case .opened = stripeCheckout { return }
 
+        subscriptionRestoreEmailAddressWideEventData = nil
         let data = SubscriptionPurchaseWideEventData(purchasePlatform: .stripe,
                                                      subscriptionIdentifier: nil,
                                                      freeTrialEligible: true,
@@ -1122,6 +1127,14 @@ extension DefaultSubscriptionPagesUseSubscriptionFeature {
         data.markAsFailed(at: .accountActivation, error: error)
         wideEvent.completeFlow(data, status: .failure, onComplete: { _, _ in })
         stripeCheckout = .idle
+    }
+
+    @MainActor
+    fileprivate func awaitStripeCheckoutActivation() {
+        guard subscriptionRestoreEmailAddressWideEventData == nil, case .opened(let data) = stripeCheckout, data.activateAccountDuration == nil else { return }
+
+        data.activateAccountDuration = WideEvent.MeasuredInterval.startingNow()
+        wideEvent.updateFlow(data)
     }
 
     @MainActor

@@ -50,24 +50,37 @@ public enum OfflineGame {
         return error.domain == NSURLErrorDomain && error.code == NSURLErrorNotConnectedToInternet
     }
 
-    /// Answers a duck://games/ request with the bundled file at its path, or a 404.
-    public static func serve(_ task: WKURLSchemeTask) {
+    /// Answers a duck://games/ request with the bundled file at its path, or a 404. The page saves to
+    /// `savedData` (see `OfflineGamesSavedData`) under `dataStore`, the store of the web view asking.
+    @MainActor public static func serve(_ task: WKURLSchemeTask,
+                                        dataStore: WKWebsiteDataStore,
+                                        savedData: OfflineGamesSavedData = .shared) {
         guard let url = task.request.url,
               let root = folder else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
+        if url.path == OfflineGamesSavedData.path {
+            let saved = savedData.save(task.request, dataStore: dataStore)
+            respond(task, url: url, status: saved ? 204 : 403)
+            return
+        }
         let path = url.path.isEmpty || url.path == "/" ? "index.html" : String(url.path.dropFirst())
         let file = root.appendingPathComponent(path).standardizedFileURL
         // Never serve a file outside the games folder, whatever "../" the path holds.
-        guard file.path.hasPrefix(root.path + "/"), let data = try? Data(contentsOf: file) else {
-            task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
-            task.didFinish()
+        guard file.path.hasPrefix(root.path + "/"), var data = try? Data(contentsOf: file) else {
+            respond(task, url: url, status: 404)
             return
         }
+        if path == "index.html" {
+            data = savedData.injectingStorage(into: data, dataStore: dataStore)
+        }
         let mimeType = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
-                                        headerFields: ["Content-Type": mimeType, "Content-Length": "\(data.count)"])!)
+        respond(task, url: url, status: 200, headers: ["Content-Type": mimeType, "Content-Length": "\(data.count)"], data: data)
+    }
+
+    private static func respond(_ task: WKURLSchemeTask, url: URL, status: Int, headers: [String: String]? = nil, data: Data = Data()) {
+        task.didReceive(HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!)
         task.didReceive(data)
         task.didFinish()
     }
@@ -76,89 +89,9 @@ public enum OfflineGame {
 /// Serves duck://games/ in a web view of its own (iOS shows the games outside the tab).
 public final class OfflineGamesSchemeHandler: NSObject, WKURLSchemeHandler {
 
-    public func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
-        OfflineGame.serve(urlSchemeTask)
+    @MainActor public func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        OfflineGame.serve(urlSchemeTask, dataStore: webView.configuration.websiteDataStore)
     }
 
     public func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
-}
-
-extension OfflineGame {
-
-    /// Erases what the games saved (scores, initials, mute) in `dataStore`.
-    /// WebKit lists no website data record for duck://games, so removing website data never reaches it.
-    @MainActor public static func clearSavedData(in dataStore: WKWebsiteDataStore) async {
-        var components = URLComponents(url: indexURL, resolvingAgainstBaseURL: false)!
-        components.query = nil
-        await SavedDataEraser(dataStore: dataStore, origin: components.url!).run()
-    }
-}
-
-/// Opens the games' origin on a blank page in a hidden web view, and clears its localStorage there.
-@MainActor
-private final class SavedDataEraser: NSObject, WKNavigationDelegate {
-
-    private let webView: WKWebView
-    private let origin: URL
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var timeout: Task<Void, Never>?
-
-    init(dataStore: WKWebsiteDataStore, origin: URL) {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = dataStore
-        configuration.setURLSchemeHandler(BlankPageSchemeHandler(), forURLScheme: origin.scheme!)
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        self.origin = origin
-    }
-
-    func run() async {
-        await withCheckedContinuation { continuation in
-            self.continuation = continuation
-            webView.navigationDelegate = self
-            webView.load(URLRequest(url: origin))
-            // Fire waits on this, so a load that never ends must not hold it up.
-            timeout = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                self?.finish()
-            }
-        }
-    }
-
-    private func finish() {
-        guard let continuation else { return }
-        self.continuation = nil
-        timeout?.cancel()
-        webView.stopLoading()
-        continuation.resume()
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.evaluateJavaScript("localStorage.clear()") { [self] _, _ in finish() }
-    }
-
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        finish()
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        finish()
-    }
-
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        finish()
-    }
-}
-
-/// Answers every request with an empty page, so clearing never loads the games.
-private final class BlankPageSchemeHandler: NSObject, WKURLSchemeHandler {
-
-    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
-        let response = HTTPURLResponse(url: urlSchemeTask.request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "text/html"])!
-        urlSchemeTask.didReceive(response)
-        urlSchemeTask.didReceive(Data())
-        urlSchemeTask.didFinish()
-    }
-
-    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
 }

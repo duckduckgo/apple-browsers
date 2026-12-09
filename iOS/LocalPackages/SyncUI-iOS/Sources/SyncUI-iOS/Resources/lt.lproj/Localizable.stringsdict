@@ -5,7 +5,7 @@
 	<key>bookmarks.invalid.objects.present.description</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@sites@</string>
+		<string>%# @sites @</string>
 		<key>sites</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

@@ -1204,6 +1204,110 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertTrue(cached!.isActive)
     }
 
+    // MARK: - Token refresh on subscription change
+
+    private func makeForcedFetchSubscription(status: DuckDuckGoSubscription.Status) -> DuckDuckGoSubscription {
+        DuckDuckGoSubscription(productId: "testProduct",
+                               name: "Test Subscription",
+                               billingPeriod: .monthly,
+                               startedAt: Date(timeIntervalSince1970: 1_000),
+                               expiresOrRenewsAt: Date(timeIntervalSince1970: 2_000_000_000),
+                               platform: .stripe,
+                               status: status,
+                               activeOffers: [],
+                               tier: nil,
+                               availableChanges: nil,
+                               pendingPlans: nil,
+                               planCountry: nil)
+    }
+
+    private func signInForForcedFetch() {
+        let tokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        mockOAuthClient.getTokensResponse = .success(tokenContainer)
+        mockOAuthClient.internalCurrentTokenContainer = tokenContainer
+        mockSubscriptionEndpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
+    }
+
+    func testForcedGetSubscription_whenTheSubscriptionChanged_refreshesTheToken() async throws {
+        signInForForcedFetch()
+        mockSubscriptionCachingService.cachedSubscription = makeForcedFetchSubscription(status: .autoRenewable)
+        mockSubscriptionEndpointService.getSubscriptionResult = .success(makeForcedFetchSubscription(status: .notAutoRenewable))
+
+        _ = try await subscriptionManager.getSubscription(forceRefresh: true)
+
+        XCTAssertEqual(mockOAuthClient.getTokensPolicies.last, .localForceRefresh)
+    }
+
+    func testForcedGetSubscription_whenNothingWasCached_refreshesTheToken() async throws {
+        signInForForcedFetch()
+        mockSubscriptionEndpointService.getSubscriptionResult = .success(makeForcedFetchSubscription(status: .autoRenewable))
+
+        _ = try await subscriptionManager.getSubscription(forceRefresh: true)
+
+        XCTAssertEqual(mockOAuthClient.getTokensPolicies.last, .localForceRefresh)
+    }
+
+    func testForcedGetSubscription_whenTheSubscriptionIsUnchanged_doesNotRefreshTheToken() async throws {
+        signInForForcedFetch()
+        let subscription = makeForcedFetchSubscription(status: .autoRenewable)
+        mockSubscriptionCachingService.cachedSubscription = subscription
+        mockSubscriptionEndpointService.getSubscriptionResult = .success(subscription)
+
+        _ = try await subscriptionManager.getSubscription(forceRefresh: true)
+
+        XCTAssertFalse(mockOAuthClient.getTokensPolicies.contains(.localForceRefresh))
+    }
+
+    func testForcedGetSubscription_whenTheFetchFallsBackToTheCache_doesNotRefreshTheToken() async throws {
+        signInForForcedFetch()
+        mockSubscriptionCachingService.cachedSubscription = makeForcedFetchSubscription(status: .autoRenewable)
+        mockSubscriptionEndpointService.getSubscriptionResult = .failure(.invalidResponseCode(.internalServerError))
+
+        _ = try await subscriptionManager.getSubscription(forceRefresh: true)
+
+        XCTAssertFalse(mockOAuthClient.getTokensPolicies.contains(.localForceRefresh))
+    }
+
+    func testGetSubscription_withoutForcing_doesNotRefreshTheToken() async throws {
+        signInForForcedFetch()
+        mockSubscriptionEndpointService.getSubscriptionResult = .success(makeForcedFetchSubscription(status: .autoRenewable))
+
+        _ = try await subscriptionManager.getSubscription(forceRefresh: false)
+
+        XCTAssertFalse(mockOAuthClient.getTokensPolicies.contains(.localForceRefresh))
+    }
+
+    func testAccount_whenForced_refreshesTheTokenFirst() async throws {
+        signInForForcedFetch()
+
+        try await subscriptionManager.account(forceRefresh: true)
+
+        XCTAssertEqual(mockOAuthClient.getTokensPolicies, [.localForceRefresh, .local])
+    }
+
+    func testAccount_whenForcedAndTheRefreshFails_returnsTheStoredAccount() async throws {
+        signInForForcedFetch()
+        let stored = OAuthTokensFactory.makeValidTokenContainer()
+        mockOAuthClient.onGetTokens = { [unowned self] in
+            mockOAuthClient.getTokensResponse = mockOAuthClient.getTokensPolicies.last == .localForceRefresh
+                ? .failure(URLError(.notConnectedToInternet))
+                : .success(stored)
+        }
+
+        let account = try await subscriptionManager.account(forceRefresh: true)
+
+        XCTAssertEqual(account, SubscriptionAccount(stored))
+        XCTAssertEqual(mockOAuthClient.getTokensPolicies, [.localForceRefresh, .local])
+    }
+
+    func testAccount_withoutForcing_readsTheStoredToken() async throws {
+        signInForForcedFetch()
+
+        try await subscriptionManager.account()
+
+        XCTAssertEqual(mockOAuthClient.getTokensPolicies, [.local])
+    }
+
     // MARK: - URL Generation Tests
 
     func testURLGeneration_ForCustomerPortal() async throws {

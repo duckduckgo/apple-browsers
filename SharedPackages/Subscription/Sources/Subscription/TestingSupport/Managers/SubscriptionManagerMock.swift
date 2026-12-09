@@ -269,9 +269,16 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         }
     }
 
-    /// When set, `account()` returns or throws its result instead of reading the token with the `.local` policy.
+    /// The `forceRefresh` value of every `account(forceRefresh:)` call, in order.
+    public private(set) var accountForceRefreshCalls: [Bool] = []
+    /// When set, `account(forceRefresh:)` returns or throws its result instead of reading the token with the `.local` policy.
     public var accountResult: Result<SubscriptionAccount, SubscriptionTokenError>?
-    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
+    @discardableResult
+    public func account(forceRefresh: Bool) async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        accountForceRefreshCalls.append(forceRefresh)
+        if forceRefresh {
+            _ = try? await getTokenContainer(policy: .localForceRefresh)
+        }
         if let accountResult {
             return try accountResult.get()
         }
@@ -285,15 +292,6 @@ public final class SubscriptionManagerMock: SubscriptionManager,
             return try entitlementsResult.get()
         }
         return try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
-    }
-
-    public private(set) var refreshEntitlementsCallCount = 0
-    /// Runs when `refreshEntitlements()` is called, before it requests the token with the `.localForceRefresh` policy.
-    public var onRefreshEntitlements: (() -> Void)?
-    public func refreshEntitlements() async {
-        refreshEntitlementsCallCount += 1
-        onRefreshEntitlements?()
-        _ = try? await getTokenContainer(policy: .localForceRefresh)
     }
 
     public func signOut(notifyUI: Bool, userInitiated: Bool) async {

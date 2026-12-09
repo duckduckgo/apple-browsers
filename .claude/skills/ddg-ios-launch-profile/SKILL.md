@@ -63,6 +63,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `debug.onboarding.userType` | `notSet`, `newUser`, `returningUser` | Saved | Onboarding treats the install as new or returning |
 | `debug.onboarding.flowType` | `default`, `duckAI` | Saved | Forces an onboarding flow |
 | `debug.duckAI.customURL` | http(s) URL | Saved | Loads Duck.ai from this URL |
+| `debug.duoSupport.verticalBarControls` | Bool | Saved | iPhone Duo hosts browser controls in the vertical status bar (default `true`), as Debug > Duo Support sets it |
 | `debug.idleReturnThresholdSeconds` | Int > 0 | Saved | Seconds in the background before the app returns to a new tab page |
 | `debug.subscription.tokenRefreshAgeSeconds` * | Int > 0 | Saved | Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days |
 | `debug.subscription.tokenRefreshRetrySeconds` * | Int > 0 | Saved | Retries a failed subscription token refresh after this many seconds, instead of 6 hours |

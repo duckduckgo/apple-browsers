@@ -128,6 +128,7 @@ class MainViewCoordinator {
 
     let constraints = Constraints()
     var toolbarHandler: ToolbarStateHandling!
+    var verticalBarControls: VerticalBarControlsView!
     private var standardStatusBackgroundColor: UIColor?
     private var statusBackgroundPresentation: StatusBackgroundPresentation = .standard
     private var statusBackgroundPresentationBeforeOmnibarEditing: StatusBackgroundPresentation?
@@ -284,6 +285,8 @@ class MainViewCoordinator {
         var navigationBarContainerBottomSafeAreaFloor: NSLayoutConstraint?
         var navigationBarContainerHeight: NSLayoutConstraint!
         var navigationBarContainerMinHeight: NSLayoutConstraint!
+        var navigationBarContainerLeft: NSLayoutConstraint!
+        var navigationBarContainerRight: NSLayoutConstraint!
         var navigationBarCollectionViewSafeAreaBottom: NSLayoutConstraint!
         var toolbarBottom: NSLayoutConstraint!
         var toolbarHeight: NSLayoutConstraint!
@@ -410,7 +413,7 @@ class MainViewCoordinator {
             omniBar.barView.alpha = 1
             omniBar.barView.isUserInteractionEnabled = true
             setNavigationBarContainerHidden(true)
-            superview.bringSubviewToFront(toolbar)
+            bringChromeToFront(toolbar)
             setContentContainerBottomAnchorMode(requesting: preferredBottomContentAnchorModeForVisibleChrome())
             isOmnibarInToolbar = true
         }
@@ -430,7 +433,7 @@ class MainViewCoordinator {
         omniBar.barView.alpha = 1
         omniBar.barView.isUserInteractionEnabled = true
         setNavigationBarContainerHidden(true)
-        superview.bringSubviewToFront(toolbar)
+        bringChromeToFront(toolbar)
         isOmnibarInToolbar = true
     }
 
@@ -979,8 +982,16 @@ class MainViewCoordinator {
     /// after focus/dismiss cycles. Inverse of `bringSubviewToFront(toolbar)` at the attach sites.
     func bringFloatingNavigationBarToFrontIfNeeded() {
         guard isFloatingUIEnabled, !isOmnibarInToolbar else { return }
-        superview.bringSubviewToFront(navigationBarContainer)
+        bringChromeToFront(navigationBarContainer)
         applyAITabCollapsedTopSeparatorVisibility()
+    }
+
+    /// The vertical bar column overlaps the full-width bars, so it stays above them to keep its buttons tappable.
+    private func bringChromeToFront(_ chrome: UIView) {
+        superview.bringSubviewToFront(chrome)
+        if let verticalBarControls {
+            superview.bringSubviewToFront(verticalBarControls)
+        }
     }
 
     // MARK: - AI Tab Chrome

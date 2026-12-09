@@ -181,6 +181,9 @@ extension OmniBarView {
 protocol ExpandableOmniBarView: OmniBarView {
     var externalRefreshButtonView: BrowserChromeButton { get }
     var isExternalRefreshButtonHidden: Bool { get set }
+    var homeButtonView: BrowserChromeButton { get }
+    var isHomeButtonHidden: Bool { get set }
+    var onHomePressed: (() -> Void)? { get set }
     var onSearchModePressed: (() -> Void)? { get set }
     var onAIChatModePressed: (() -> Void)? { get set }
     var isSearchAreaExpanded: Bool { get }

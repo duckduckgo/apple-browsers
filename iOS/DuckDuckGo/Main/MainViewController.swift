@@ -1141,6 +1141,7 @@ class MainViewController: UIViewController {
         subscribeToDeletedAIChats()
         subscribeToDuckAIChatCount()
         subscribeToRefreshButtonSettingsEvents()
+        subscribeToHomeButtonSettingsEvents()
         subscribeToCustomizationSettingsEvents()
         subscribeToDaxEasterEggLogoChanges()
 
@@ -5183,6 +5184,15 @@ class MainViewController: UIViewController {
             .store(in: &aiChatCancellables)
     }
 
+    private func subscribeToHomeButtonSettingsEvents() {
+        NotificationCenter.default.publisher(for: AppUserDefaults.Notifications.showHomeButtonOnIPadChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshOmniBar()
+            }
+            .store(in: &settingsCancellables)
+    }
+
     private func subscribeToRefreshButtonSettingsEvents() {
         NotificationCenter.default.publisher(for: AppUserDefaults.Notifications.refreshButtonSettingsChanged)
             .receive(on: DispatchQueue.main)
@@ -7646,6 +7656,11 @@ extension MainViewController: OmniBarDelegate {
         skipSERPFlow = false
     }
 
+    func onHomePressed() {
+        endNewTabPageSessionWithHomeButton()
+        replaceCurrentTabWithNewTabPage()
+    }
+
     func onRefreshPressed() {
         hideSuggestionTray()
         currentTab?.refresh()
@@ -9475,6 +9490,11 @@ extension MainViewController: TabSwitcherDelegate {
         return closedIDs
     }
 
+    func replaceCurrentTabWithNewTabPage() {
+        guard let tab = currentTab?.tabModel else { return }
+        closeTab(tab, behavior: .createEmptyTabAtSamePosition)
+    }
+
     func closeTab(_ tab: Tab,
                   behavior: TabClosingBehavior = .onlyClose,
                   clearTabHistory: Bool = true,
@@ -10787,8 +10807,7 @@ extension MainViewController {
 
         switch button {
         case .home:
-            guard let tab = self.currentTab?.tabModel else { return }
-            self.closeTab(tab, behavior: .createEmptyTabAtSamePosition)
+            self.replaceCurrentTabWithNewTabPage()
 
         case .newTab:
             self.recordUserOpenedTab()
@@ -10901,8 +10920,7 @@ extension MainViewController {
             showTextZoomEditorIfPossible()
 
         case .home:
-            guard let tab = currentTab?.tabModel else { return }
-            closeTab(tab, behavior: .createEmptyTabAtSamePosition)
+            replaceCurrentTabWithNewTabPage()
 
         case .newTab:
             recordUserOpenedTab()

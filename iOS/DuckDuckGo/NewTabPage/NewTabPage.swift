@@ -151,6 +151,8 @@ protocol NewTabPageInputTransitionSource: AnyObject {
     func settleFocusedPose()
     func focusedModulesContain(_ point: CGPoint, in view: UIView) -> Bool
     var focusedModuleViews: [UIView] { get }
+    /// The escape hatch's block, which sits right against the input card.
+    var focusedEscapeHatchView: UIView? { get }
     /// Receives a horizontal flick that starts on the focused modules, which sit outside the focused layer's touch area.
     var onFocusedModeSwitchSwipe: ((TextEntryMode) -> Void)? { get set }
 }

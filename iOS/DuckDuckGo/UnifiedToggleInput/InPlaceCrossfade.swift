@@ -27,9 +27,17 @@ enum InPlaceCrossfade {
     static let revealDuration: CFTimeInterval = 0.4
     /// The share of the reveal the new look stays hidden, so it doesn't double up with the old one.
     static let revealHoldFraction: NSNumber = 0.25
+    /// The longest a view stays hidden waiting for its new look, so a slow answer never leaves it blank.
+    static let maximumWaitForNewLook: TimeInterval = 0.5
     private static let revealKey = "inPlaceCrossfadeReveal"
 
     static func run(on view: UIView) {
+        fadeOutCurrentLook(of: view)
+        reveal(view)
+    }
+
+    /// Hides the view behind a fading bitmap of how it looks now. The view stays hidden until `reveal`.
+    static func fadeOutCurrentLook(of view: UIView) {
         guard let container = view.superview else { return }
         let snapshot = frozenSnapshot(of: view)
         UIView.performWithoutAnimation {
@@ -44,7 +52,6 @@ enum InPlaceCrossfade {
         } completion: { _ in
             snapshot.removeFromSuperview()
         }
-        reveal(view)
     }
 
     /// Keyframes hold the view hidden for a moment; a delayed `UIView.animate` would show the end value during its delay.
@@ -64,6 +71,36 @@ enum InPlaceCrossfade {
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
         }
         return UIImageView(image: image)
+    }
+}
+
+/// Keeps a view hidden while the card glides across its place, then fades it in once the card lands.
+/// Only the presentation is animated, so whatever opacity the view's owner set stays in charge.
+enum CardLandingReveal {
+
+    static let fadeInDuration: CFTimeInterval = 0.2
+    private static let holdKey = "cardLandingHold"
+    private static let fadeInKey = "cardLandingFadeIn"
+
+    static func hold(_ view: UIView) {
+        let hold = CABasicAnimation(keyPath: "opacity")
+        hold.fromValue = 0
+        hold.toValue = 0
+        hold.duration = .infinity
+        hold.isRemovedOnCompletion = false
+        view.layer.removeAnimation(forKey: fadeInKey)
+        view.layer.add(hold, forKey: holdKey)
+    }
+
+    static func release(_ view: UIView) {
+        guard view.layer.animation(forKey: holdKey) != nil else { return }
+        view.layer.removeAnimation(forKey: holdKey)
+        let fadeIn = CABasicAnimation(keyPath: "opacity")
+        fadeIn.fromValue = 0
+        fadeIn.toValue = view.layer.opacity
+        fadeIn.duration = fadeInDuration
+        fadeIn.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        view.layer.add(fadeIn, forKey: fadeInKey)
     }
 }
 

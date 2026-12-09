@@ -688,7 +688,8 @@ class MainViewCoordinator {
     /// A crossfade between two copies would read as a doubled view.
     func glideTopBarCard(to position: UnifiedToggleInputCardPosition,
                          resize: @escaping () -> CGFloat,
-                         alongside: @escaping () -> Void) {
+                         alongside: @escaping () -> Void,
+                         completion: @escaping () -> Void) {
         let applyLayout: () -> Void
         switch position {
         case .bottom:
@@ -698,11 +699,11 @@ class MainViewCoordinator {
             topBarCardPlacement = .top
             applyLayout = restoreTopBarCardTopLayout
         }
-        focusedCardMover.glide(applyLayout: applyLayout) {
+        focusedCardMover.glide(applyLayout: applyLayout, animations: {
             self.constraints.navigationBarContainerHeight.constant = resize()
             self.superview.layoutIfNeeded()
             alongside()
-        }
+        }, completion: completion)
     }
 
     /// On the NTP the card returns to its page slot from the top layout, kept where it is on screen.

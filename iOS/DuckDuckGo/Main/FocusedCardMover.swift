@@ -32,6 +32,7 @@ final class FocusedCardMover {
     /// The minimum ride, so a keyboard that reports no duration still moves the card instead of snapping it.
     private static let minimumKeyboardRide: TimeInterval = 0.25
 
+    private var glideCount = 0
     private let card: UIView
     private let input: UIView
     private let space: UIView
@@ -45,7 +46,10 @@ final class FocusedCardMover {
 
     /// Moves the card to its new layout at once, then glides it there from where it is on screen right now, even
     /// mid-glide. `animations` run on the same spring and measure the card at its final place.
-    func glide(applyLayout: () -> Void, animations: @escaping () -> Void) {
+    /// `completion` runs once the card lands, and not for a glide a newer one replaced.
+    func glide(applyLayout: () -> Void, animations: @escaping () -> Void, completion: @escaping () -> Void) {
+        glideCount += 1
+        let glideNumber = glideCount
         let startY = presentedMinY(of: input)
         UIView.performWithoutAnimation {
             card.layer.removeAnimation(forKey: Glide.transformKey)
@@ -60,6 +64,9 @@ final class FocusedCardMover {
                        options: [.allowUserInteraction, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]) {
             self.card.transform = .identity
             animations()
+        } completion: { _ in
+            guard glideNumber == self.glideCount else { return }
+            completion()
         }
     }
 

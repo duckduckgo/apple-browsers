@@ -346,6 +346,15 @@ final class UnifiedSuggestionsHost {
         viewModel.setFireTab(value)
     }
 
+    /// Hides the escape hatch while the input card glides across its place.
+    func holdEscapeHatch() {
+        viewModel.holdEscapeHatch()
+    }
+
+    func releaseEscapeHatch() {
+        viewModel.releaseEscapeHatch()
+    }
+
     /// iPhone landscape suppresses the empty state (no room) — matches the unfocused NTP.
     func setLandscape(_ value: Bool) {
         viewModel.setLandscape(value)

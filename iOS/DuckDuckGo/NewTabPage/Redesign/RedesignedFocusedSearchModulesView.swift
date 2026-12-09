@@ -32,6 +32,8 @@ struct RedesignedFocusedSearchModulesView: View {
     var isAddressBarAtBottom = false
     /// The input card sits at the bottom, so the hatch sits right above it instead of leading the content.
     var placesEscapeHatchAboveInput = false
+    /// Hidden while the input card glides across the hatch's place.
+    var isEscapeHatchHeld = false
     var inputBottomClearance: CGFloat = 0
     var contentTopInset: CGFloat = 0
     var usesScrollableEscapeHatch = true
@@ -114,7 +116,7 @@ struct RedesignedFocusedSearchModulesView: View {
             .if(!placesEscapeHatchAboveInput) { $0.modifier(EmbeddedEscapeHatchGeometryReader()) }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
-            .opacity(showsEscapeHatch ? 1 : 0)
+            .opacity(showsEscapeHatch && !isEscapeHatchHeld ? 1 : 0)
             .allowsHitTesting(showsEscapeHatch)
             .accessibilityHidden(!showsEscapeHatch)
             .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))

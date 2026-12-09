@@ -31,6 +31,11 @@ final class SearchSuggestionsLoader {
 
     @Published private(set) var result: SuggestionResult = .appEmpty
     private(set) var lastCompletedFetchQuery: String?
+    /// A query received but not answered yet, so `result` still belongs to an older one.
+    @Published private(set) var awaitedQuery: String?
+    /// The pipeline drops a repeat of the last request, so its answer is the only one such a query gets.
+    private var lastRequestedQuery: String?
+    private var lastAnsweredQuery: String?
 
     private let featureFlagger: FeatureFlagger
     private let dataSource: SuggestionLoadingDataSource
@@ -67,7 +72,9 @@ final class SearchSuggestionsLoader {
                 featureFlagger.isFeatureOn(.debounceLogic2026) && previous == current
             })
             .handleEvents(receiveOutput: { [weak self] text in
-                guard let self, self.featureFlagger.isFeatureOn(.debounceLogic2026) else { return }
+                guard let self else { return }
+                self.awaitAnswer(to: text)
+                guard self.featureFlagger.isFeatureOn(.debounceLogic2026) else { return }
                 self.latestQuery = text
             })
             .debounceSuggestions(using: featureFlagger, scheduler: scheduler)
@@ -80,15 +87,28 @@ final class SearchSuggestionsLoader {
             .store(in: &cancellables)
     }
 
+    private func awaitAnswer(to query: String) {
+        let isAnswered = query == lastRequestedQuery && query == lastAnsweredQuery
+        awaitedQuery = query.isEmpty || isAnswered ? nil : query
+    }
+
+    private func finishAwaiting(_ query: String) {
+        lastAnsweredQuery = query
+        guard awaitedQuery == query else { return }
+        awaitedQuery = nil
+    }
+
     func fetch(query: String, includeRemoteSuggestions: Bool = true) {
         let usesSeparateDebounce = featureFlagger.isFeatureOn(.debounceLogic2026)
         latestQuery = query
+        lastRequestedQuery = query
         let fetchID = UUID()
         self.fetchID = fetchID
         guard !query.isEmpty else {
             cachedRemoteResult = .appEmpty
             if result != .appEmpty { result = .appEmpty }
             lastCompletedFetchQuery = query
+            finishAwaiting(query)
             return
         }
         loader = SuggestionLoader(shouldLoadSuggestionsForUserInput: { [weak self] phrase in
@@ -96,6 +116,8 @@ final class SearchSuggestionsLoader {
         }, isUrlIgnored: { _ in false })
         loader?.getSuggestions(query: query, usingDataSource: dataSource) { [weak self] result, error in
             guard let self else { return }
+            // Cleared just before the answer is published, so both land in the same frame.
+            if includeRemoteSuggestions { self.finishAwaiting(query) }
             guard !usesSeparateDebounce || self.fetchID == fetchID,
                   self.latestQuery == query || (usesSeparateDebounce && self.result.all.isEmpty && self.latestQuery?.hasPrefix(query) == true) else { return }
             if includeRemoteSuggestions { self.lastCompletedFetchQuery = query }
@@ -119,6 +141,7 @@ final class SearchSuggestionsLoader {
         cachedRemoteResult = .appEmpty
         latestQuery = nil
         lastCompletedFetchQuery = nil
+        awaitedQuery = nil
         // Unconditional (no `!= .appEmpty` guard) to force `sectionsPublisher` to recompute
         result = .appEmpty
     }

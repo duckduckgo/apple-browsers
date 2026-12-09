@@ -661,6 +661,10 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         blocks.filter { Self.focusedModuleIDs.contains($0.id) }.compactMap { $0.viewController.view }
     }
 
+    var focusedEscapeHatchView: UIView? {
+        blocks.first { $0.id == .escapeHatch }?.viewController.view
+    }
+
     func focusedModulesContain(_ point: CGPoint, in targetView: UIView) -> Bool {
         guard focusedPose?.showsModules == true else { return false }
         return focusedModuleViews.contains { $0.convert($0.bounds, to: targetView).contains(point) }

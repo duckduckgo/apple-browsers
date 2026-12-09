@@ -155,6 +155,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var searchDeleteTask: Task<Void, Never>?
     /// The Search surface's loader; held so a Duck.ai-side URL delete can refresh it too.
     private var searchLoader: SearchSuggestionsLoader?
+    private var suggestionsSettleObservation: AnyCancellable?
     /// The Search surface's data source; held so its bookmark cache can be refreshed each session.
     private var searchDataSource: AutocompleteSuggestionsDataSource?
     /// Duck.ai sync-promo presenter; nil when there's no sync service.
@@ -382,6 +383,34 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             return
         }
         unifiedSuggestionsHost.slideContentWithCoreAnimation(changes)
+    }
+
+    /// Hides the escape hatch while the input card glides across its place.
+    func holdEscapeHatch() {
+        unifiedSuggestionsHost?.holdEscapeHatch()
+    }
+
+    func releaseEscapeHatch() {
+        unifiedSuggestionsHost?.releaseEscapeHatch()
+    }
+
+    /// Calls `perform` once the suggestions answer the current mode's query, or after `limit` if they don't by then.
+    /// A newer call replaces a pending one.
+    func whenSuggestionsSettle(within limit: TimeInterval, perform: @escaping () -> Void) {
+        suggestionsSettleObservation = suggestionsSettledPublisher()
+            .first { $0 }
+            .timeout(.seconds(limit), scheduler: DispatchQueue.main)
+            .sink(receiveCompletion: { _ in perform() }, receiveValue: { _ in })
+    }
+
+    private func suggestionsSettledPublisher() -> AnyPublisher<Bool, Never> {
+        switch switchBarHandler.currentToggleState {
+        case .search:
+            guard let searchLoader else { return Just(true).eraseToAnyPublisher() }
+            return searchLoader.$awaitedQuery.map { $0 == nil }.eraseToAnyPublisher()
+        case .aiChat:
+            return duckAIStateRelay.map { $0?.settled ?? true }.eraseToAnyPublisher()
+        }
     }
 
     func placeContentWithoutAnimation(_ changes: () -> Void) {

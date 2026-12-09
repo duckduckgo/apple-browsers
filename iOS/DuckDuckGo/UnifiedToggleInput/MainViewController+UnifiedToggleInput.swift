@@ -719,10 +719,33 @@ extension MainViewController {
     }
 
     /// The page's modules stay in place and fade in as the card glides over them, as the backdrop does.
+    /// The escape hatch sits in the card's path, so it waits for the card to land.
     private func revealNewTabPageModulesUnderGlidingCard() {
         guard let page = newTabPageViewController as? NewTabPageInputTransitionSource,
               page.focusedPose?.showsModules == true else { return }
-        page.focusedModuleViews.forEach(InPlaceCrossfade.reveal)
+        let escapeHatch = page.focusedEscapeHatchView
+        page.focusedModuleViews.filter { $0 !== escapeHatch }.forEach(InPlaceCrossfade.reveal)
+        escapeHatch.map(CardLandingReveal.hold)
+    }
+
+    private func revealEscapeHatchesAsCardLands(coordinator: UnifiedToggleInputCoordinator) {
+        coordinator.contentViewController.releaseEscapeHatch()
+        if let pageEscapeHatch = (newTabPageViewController as? NewTabPageInputTransitionSource)?.focusedEscapeHatchView {
+            CardLandingReveal.release(pageEscapeHatch)
+        }
+    }
+
+    /// The inline page shows its new look at once; the suggestions show theirs once they answer the new mode's query.
+    private func revealNewLook(of backdropView: UIView, _ backdrop: FocusedCardBackdrop, coordinator: UnifiedToggleInputCoordinator) {
+        switch backdrop {
+        case .newTabPage:
+            InPlaceCrossfade.reveal(backdropView)
+        case .focusedContent:
+            coordinator.contentViewController.whenSuggestionsSettle(within: InPlaceCrossfade.maximumWaitForNewLook) { [weak backdropView] in
+                guard let backdropView else { return }
+                InPlaceCrossfade.reveal(backdropView)
+            }
+        }
     }
 
     private func focusedCardPosition(for mode: TextEntryMode) -> UnifiedToggleInputCardPosition {
@@ -735,9 +758,11 @@ extension MainViewController {
         guard appSettings.currentAddressBarPosition == .top else { return }
         let position = focusedCardPosition(for: mode)
         guard position.isBottom != viewCoordinator.isTopBarCardAtKeyboard else { return }
-        if let backdrop = view(for: focusedCardBackdrop(coordinator: coordinator), coordinator: coordinator) {
-            InPlaceCrossfade.run(on: backdrop)
-        }
+        let backdrop = focusedCardBackdrop(coordinator: coordinator)
+        let backdropView = view(for: backdrop, coordinator: coordinator)
+        backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
+        // Unseen: the focused content is covered by its old look, or not shown at all.
+        coordinator.contentViewController.holdEscapeHatch()
         // The page's modules sit against the card, so they move to their new pose with it.
         let placeModulesWithCard: () -> Void = { [weak self] in
             self?.refreshFocusedNewTabPagePose(animated: false)
@@ -747,7 +772,15 @@ extension MainViewController {
         coordinator.contentViewController.placeContentWithoutAnimation {
             viewCoordinator.glideTopBarCard(to: position,
                                             resize: { coordinator.moveOmnibarCard(to: position, inputMode: mode) },
-                                            alongside: placeModulesWithCard)
+                                            alongside: placeModulesWithCard,
+                                            completion: { [weak self, weak coordinator] in
+                                                guard let coordinator else { return }
+                                                self?.revealEscapeHatchesAsCardLands(coordinator: coordinator)
+                                            })
+        }
+        // The glide commits the mode, so the new look is the new mode's.
+        if let backdropView {
+            revealNewLook(of: backdropView, backdrop, coordinator: coordinator)
         }
     }
 

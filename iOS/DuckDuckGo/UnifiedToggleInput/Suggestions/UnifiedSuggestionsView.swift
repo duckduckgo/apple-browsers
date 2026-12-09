@@ -102,6 +102,7 @@ struct UnifiedSuggestionsView: View {
                                                    syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,
                                                    isAddressBarAtBottom: isAddressBarAtBottom,
                                                    placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
+                                                   isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
                                                    inputBottomClearance: viewModel.inputBottomClearance,
                                                    contentTopInset: viewModel.contentTopInset,
                                                    usesScrollableEscapeHatch: usesScrollableEscapeHatch,

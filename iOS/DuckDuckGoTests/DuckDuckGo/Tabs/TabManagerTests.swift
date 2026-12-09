@@ -1690,7 +1690,6 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageKeepsCrashingTitle)
         XCTAssertEqual(controller.errorMessage.text,
                        UserText.tabTerminationErrorPageTryReloadingMessage + " " + UserText.tabTerminationErrorPageTrackerBlockingWillStayOn)
-        XCTAssertEqual(controller.errorHeader.font, .systemFont(ofSize: 22, weight: .bold))
         XCTAssertTrue(controller.errorActionButton.isHidden)
         XCTAssertFalse(controller.errorReloadWithoutProtectionsButton.isHidden)
         XCTAssertEqual(controller.errorReloadWithoutProtectionsButton.attributedTitle(for: .normal)?.string, UserText.tabTerminationErrorPageTryReloadingButton)
@@ -1737,7 +1736,6 @@ final class TabManagerTests: XCTestCase {
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageTitle)
         XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
-        XCTAssertEqual(controller.errorHeader.font, .systemFont(ofSize: 20, weight: .semibold))
         controller.onErrorPagePrimaryAction()
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)

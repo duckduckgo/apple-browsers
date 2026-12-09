@@ -145,7 +145,6 @@ class TabViewController: UIViewController {
         /// Layout of the native error page.
         enum ErrorPage {
             static let tabTerminationImageSize = CGSize(width: 128, height: 96)
-            static let reloadWithoutProtectionsFontSize: CGFloat = 16
 
             /// Every error page except the one that offers the reload without protections.
             enum Standard {
@@ -157,9 +156,13 @@ class TabViewController: UIViewController {
                 static let spacingAfterLabels: CGFloat = 8
             }
 
-            /// "This page keeps crashing.", which offers the reload without protections.
+            /// "This page keeps crashing.", which offers the reload without protections. Fonts follow Dynamic Type, and
+            /// `errorPageText` scales the line heights with them.
             enum KeepsCrashing {
-                static let headerFont = UIFont.systemFont(ofSize: 22, weight: .bold)
+                static var headerFont: UIFont { .daxTitle2() }
+                static var messageFont: UIFont { .daxCallout() }
+                static var reloadButtonFont: UIFont { .daxCallout() }
+                static var feedbackButtonFont: UIFont { .daxHeadline() }
                 static let headerLineHeight: CGFloat = 28
                 static let headerKern: CGFloat = 0.35
                 static let messageLineHeight: CGFloat = 21
@@ -168,7 +171,6 @@ class TabViewController: UIViewController {
                 static let spacingAfterMessage: CGFloat = 17
                 static let spacingAfterImage: CGFloat = 23
                 static let spacingAfterLabels: CGFloat = 42
-                static let feedbackButtonFont = UIFont.systemFont(ofSize: 17, weight: .medium)
             }
         }
     }
@@ -2599,7 +2601,7 @@ class TabViewController: UIViewController {
             errorHeader.attributedText = errorPageText(UserText.tabTerminationErrorPageKeepsCrashingTitle, font: errorHeader.font,
                                                      lineHeight: Constants.ErrorPage.KeepsCrashing.headerLineHeight,
                                                      kern: Constants.ErrorPage.KeepsCrashing.headerKern)
-            errorMessage.attributedText = errorPageText(reloadWithoutProtectionsMessage, font: errorMessage.font,
+            errorMessage.attributedText = errorPageText(reloadWithoutProtectionsMessage, font: Constants.ErrorPage.KeepsCrashing.messageFont,
                                                       lineHeight: Constants.ErrorPage.KeepsCrashing.messageLineHeight)
         } else {
             errorHeader.text = UserText.tabTerminationErrorPageTitle
@@ -2631,7 +2633,7 @@ class TabViewController: UIViewController {
 
     private var reloadWithoutProtectionsTitle: NSAttributedString {
         NSAttributedString(string: UserText.tabTerminationErrorPageTryReloadingButton,
-                           attributes: [.font: UIFont.systemFont(ofSize: Constants.ErrorPage.reloadWithoutProtectionsFontSize),
+                           attributes: [.font: Constants.ErrorPage.KeepsCrashing.reloadButtonFont,
                                         .foregroundColor: UIColor(designSystemColor: .textPrimary),
                                         .underlineStyle: NSUnderlineStyle.single.rawValue])
     }

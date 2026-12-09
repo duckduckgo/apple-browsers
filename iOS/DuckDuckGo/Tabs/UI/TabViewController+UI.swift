@@ -76,8 +76,9 @@ extension TabViewController {
 
     func errorPageText(_ string: String, font: UIFont, lineHeight: CGFloat, kern: CGFloat? = nil) -> NSAttributedString {
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.minimumLineHeight = lineHeight
-        paragraphStyle.maximumLineHeight = lineHeight
+        let scaledLineHeight = UIFontMetrics.default.scaledValue(for: lineHeight)
+        paragraphStyle.minimumLineHeight = scaledLineHeight
+        paragraphStyle.maximumLineHeight = scaledLineHeight
         paragraphStyle.alignment = .center
         let attributes: [NSAttributedString.Key: Any] = [.font: font,
                                                          .foregroundColor: UIColor(designSystemColor: .textPrimary),

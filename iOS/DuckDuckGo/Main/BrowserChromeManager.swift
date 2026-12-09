@@ -24,6 +24,8 @@ protocol BrowserChromeDelegate: AnyObject {
     
     func setBarsHidden(_ hidden: Bool, animated: Bool, customAnimationDuration: CGFloat?)
     func resetBars(animated: Bool)
+    func recordToolbarRevealBottomTap(from tab: TabViewController)
+    func interruptToolbarRevealAttempt(from tab: TabViewController)
     func setNavigationBarHidden(_ hidden: Bool)
     func setRefreshControlEnabled(_ isEnabled: Bool)
     func setUnifiedInputContentOverlaySuppressed(_ suppressed: Bool)
@@ -95,6 +97,10 @@ extension BrowserChromeDelegate {
     var currentBarsVisibility: CGFloat { isToolbarHidden ? 0 : 1 }
 
     func pinFloatingChromeMorphIfNeeded() {}
+
+    func recordToolbarRevealBottomTap(from tab: TabViewController) {}
+
+    func interruptToolbarRevealAttempt(from tab: TabViewController) {}
 }
 
 class BrowserChromeManager: NSObject, UIScrollViewDelegate {
@@ -116,12 +122,14 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
 
     var onUserScrolled: (() -> Void)?
     var onScrollStateChanged: (() -> Void)?
+    var makeToolbarRevealScrollAttempt: (() -> (() -> Void)?)?
 
     private let animator = BarsAnimator()
     
     private var observation: NSKeyValueObservation?
     private weak var attachedScrollView: UIScrollView?
     private var wasAtFloatingPageTop = false
+    private var toolbarRevealScrollAttempt: (() -> Void)?
 
     private var startZoomScale: CGFloat = 0
 
@@ -139,6 +147,9 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         attachedScrollView = scrollView
         wasAtFloatingPageTop = WebViewScrollViewInsetUpdater.isAtFloatingPageTop(scrollView)
         scrollView.delegate = self
+        if delegate?.isFloatingChromeEnabled == true {
+            scrollView.panGestureRecognizer.addTarget(self, action: #selector(observeToolbarRevealPan(_:)))
+        }
         
         observation = scrollView.observe(\.contentSize, options: .new) { [weak self] scrollView, observation in
             guard observation.newValue != observation.oldValue else { return }
@@ -147,6 +158,8 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
     }
     
     func detach() {
+        attachedScrollView?.panGestureRecognizer.removeTarget(self, action: #selector(observeToolbarRevealPan(_:)))
+        cancelToolbarRevealScrollAttempt()
         if delegate?.isFloatingChromeEnabled == true, attachedScrollView?.delegate === self {
             attachedScrollView?.delegate = nil
         }
@@ -156,6 +169,34 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
         pendingFloatingScrollEndVelocity = 0
         isFloatingUserScrollActive = false
         followedFloatingChromeBottomY = nil
+    }
+
+    func isAttached(to scrollView: UIScrollView) -> Bool {
+        scrollView === attachedScrollView && scrollView.delegate === self
+    }
+
+    func cancelToolbarRevealScrollAttempt() {
+        toolbarRevealScrollAttempt = nil
+    }
+
+    // The existing pan still reports a reveal gesture if the scroll delegate is gone.
+    @objc private func observeToolbarRevealPan(_ pan: UIPanGestureRecognizer) {
+        guard let scrollView = attachedScrollView, pan === scrollView.panGestureRecognizer else { return }
+        switch pan.state {
+        case .began:
+            toolbarRevealScrollAttempt = toolbarRevealScrollAttempt ?? makeToolbarRevealScrollAttempt?()
+        case .ended:
+            defer { toolbarRevealScrollAttempt = nil }
+            guard let attempt = toolbarRevealScrollAttempt, !scrollView.isZooming else { return }
+            let translation = pan.translation(in: scrollView)
+            guard translation.y >= BarsAnimator.Metrics.floatingTransitionTravel,
+                  translation.y > abs(translation.x), pan.velocity(in: scrollView).y >= 0 else { return }
+            attempt()
+        case .cancelled, .failed:
+            toolbarRevealScrollAttempt = nil
+        default:
+            break
+        }
     }
     
     private func scrollViewDidResizeContent(_ scrollView: UIScrollView) {
@@ -230,7 +271,12 @@ class BrowserChromeManager: NSObject, UIScrollViewDelegate {
 
         pendingFloatingScrollEndVelocity = 0
         isFloatingUserScrollActive = true
-        animator.didStartScrolling(in: scrollView, revealHiddenBars: shouldRevealHiddenFloatingBarsAtPageTop(of: scrollView))
+        let revealHiddenBars = shouldRevealHiddenFloatingBarsAtPageTop(of: scrollView)
+        // The scroll delegate can reveal the bars before the pan target sees .began.
+        if revealHiddenBars, toolbarRevealScrollAttempt == nil {
+            toolbarRevealScrollAttempt = makeToolbarRevealScrollAttempt?()
+        }
+        animator.didStartScrolling(in: scrollView, revealHiddenBars: revealHiddenBars)
     }
     
     func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {

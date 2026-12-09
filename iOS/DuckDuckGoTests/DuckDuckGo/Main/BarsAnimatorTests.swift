@@ -143,6 +143,26 @@ class BarsAnimatorTests: XCTestCase {
         XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(1)])
     }
 
+    func testChromeManagerCapturesPageTopRevealBeforeToolbarBecomesVisible() {
+        let (manager, delegate, scrollView) = makeChromeManagerWithHiddenFloatingBars()
+        scrollView.delegate = nil
+        scrollView.contentOffset.y = -scrollView.adjustedContentInset.top
+        scrollView.delegate = manager
+        var captures = 0
+        var didReport = false
+        manager.makeToolbarRevealScrollAttempt = {
+            XCTAssertTrue(delegate.receivedMessages.isEmpty)
+            captures += 1
+            return { didReport = true }
+        }
+
+        manager.scrollViewWillBeginDragging(scrollView)
+
+        XCTAssertEqual(captures, 1)
+        XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(1)])
+        XCTAssertFalse(didReport)
+    }
+
     func testChromeManagerKeepsFloatingBarsHiddenAtTheTopWhenScrollInteractionIsDisabled() {
         let (manager, delegate, scrollView) = makeChromeManagerWithHiddenFloatingBars()
         delegate.isChromeScrollInteractionDisabled = true

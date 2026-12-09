@@ -31,14 +31,18 @@ final class AIChatPromptSuggestionsProvider {
     typealias ChipSet = NewTabPageDataModel.OmnibarPromptSuggestionSet
 
     static let chatLimit = 5
-    private static let latchKey = "aiChatPromptSuggestionsHidden"
+    private static let allSets: [ChipSet] = [.image, .file, .createImage]
 
     private let keyValueStore: ThrowingKeyValueStoring
     private let featureFlagger: FeatureFlagger
     private let pixelFiring: PixelFiring?
     private let changedSubject = PassthroughSubject<Void, Never>()
     private var chatCountCancellable: AnyCancellable?
-    private var isLatchedInMemory = false
+    private var chatCount = 0
+    private var seenInMemory = Set<ChipSet>()
+    private var latchedInMemory = Set<ChipSet>()
+    /// Rows on screen per set. A set never latches while one is held, so its own "seen" can't hide it.
+    private var heldRows: [ChipSet: Int] = [:]
 
     @MainActor
     init(keyValueStore: ThrowingKeyValueStoring, featureFlagger: FeatureFlagger, chatsObserver: DuckAiNativeChatsObserving?,
@@ -58,32 +62,37 @@ final class AIChatPromptSuggestionsProvider {
             .switchToLatest()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] chatCount in
-                self?.latchIfReached(chatCount)
+                self?.chatCount = chatCount
+                self?.latchSeenSets()
             }
     }
 
+    /// The sets the NTP may show: a latched set is sent empty. Nil when the flag is off or every set is latched.
     var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions? {
-        guard featureFlagger.isFeatureOn(.aiChatPromptSuggestions), !isLatched else { return nil }
-        return Self.chipSets
+        guard featureFlagger.isFeatureOn(.aiChatPromptSuggestions) else { return nil }
+        let sets = Self.chipSets
+        let eligible = Self.allSets.filter { !isLatched($0) }
+        guard !eligible.isEmpty else { return nil }
+        return .init(image: eligible.contains(.image) ? sets.image : [],
+                     file: eligible.contains(.file) ? sets.file : [],
+                     createImage: eligible.contains(.createImage) ? sets.createImage : [])
+    }
+
+    /// The set whose trigger applies alone, whatever the input text.
+    static func triggerSet(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool) -> ChipSet? {
+        if isCreateImageOn { return attachments.isEmpty ? .createImage : nil }
+        if attachments.isEmpty { return nil }
+        if attachments.allSatisfy({ if case .image = $0 { true } else { false } }) { return .image }
+        if attachments.allSatisfy({ if case .file = $0 { true } else { false } }) { return .file }
+        return nil
     }
 
     /// The chips for an omnibar input: the one set whose trigger applies alone, while the input is empty.
     func suggestions(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> (set: ChipSet, chips: [Chip])? {
-        guard text.isEmpty, let sets = promptSuggestions else { return nil }
-        let set: ChipSet
-        if isCreateImageOn {
-            guard attachments.isEmpty else { return nil }
-            set = .createImage
-        } else if attachments.isEmpty {
-            return nil
-        } else if attachments.allSatisfy({ if case .image = $0 { true } else { false } }) {
-            set = .image
-        } else if attachments.allSatisfy({ if case .file = $0 { true } else { false } }) {
-            set = .file
-        } else {
-            return nil
-        }
-        return (set, sets.chips(for: set))
+        guard text.isEmpty, featureFlagger.isFeatureOn(.aiChatPromptSuggestions),
+              let set = Self.triggerSet(attachments: attachments, isCreateImageOn: isCreateImageOn),
+              !isLatched(set) else { return nil }
+        return (set, Self.chipSets.chips(for: set))
     }
 
     func chips(attachments: [AIChatPanelAttachment], isCreateImageOn: Bool, text: String) -> [Chip] {
@@ -93,6 +102,7 @@ final class AIChatPromptSuggestionsProvider {
     // MARK: - Pixels
 
     func reportShown(set: ChipSet, surface: AIChatPromptSuggestionsPixelSurface) {
+        recordShown(set: set, latchesNow: surface == .newTabPage)
         pixelFiring?.fire(AIChatPromptSuggestionsPixel.shown(set: set, surface: surface), frequency: .standard)
     }
 
@@ -122,36 +132,77 @@ final class AIChatPromptSuggestionsProvider {
             .eraseToAnyPublisher()
     }
 
-    private var isPersisted: Bool {
-        (try? keyValueStore.object(forKey: Self.latchKey) as? Bool) ?? false
+    // MARK: - Latches
+
+    private func key(_ kind: String, _ set: ChipSet) -> String {
+        "aiChatPromptSuggestions.\(kind).\(set.rawValue)"
     }
 
-    private var isLatched: Bool {
-        isLatchedInMemory || isPersisted
+    private func isPersisted(_ kind: String, _ set: ChipSet) -> Bool {
+        (try? keyValueStore.object(forKey: key(kind, set)) as? Bool) ?? false
     }
 
-    private func latchIfReached(_ count: Int) {
-        let wasLatched = isLatched
-        if count >= Self.chatLimit { isLatchedInMemory = true }
-        guard isLatchedInMemory, !isPersisted else {
-            if !wasLatched && isLatched { changedSubject.send(()) }
-            return
-        }
+    private func persist(_ kind: String, _ set: ChipSet) {
         do {
-            try keyValueStore.set(true, forKey: Self.latchKey)
+            try keyValueStore.set(true, forKey: key(kind, set))
         } catch {
-            Logger.newTabPageOmnibar.error("Failed to latch prompt suggestions in keyValueStore: \(error.localizedDescription)")
+            Logger.newTabPageOmnibar.error("Failed to store prompt suggestions \(kind) flag in keyValueStore: \(error.localizedDescription)")
         }
-        if !wasLatched { changedSubject.send(()) }
     }
 
-    /// Debug aid: clears the latch so the chips show again until the chat count reaches the limit.
+    private func isSeen(_ set: ChipSet) -> Bool {
+        seenInMemory.contains(set) || isPersisted("seen", set)
+    }
+
+    private func isLatched(_ set: ChipSet) -> Bool {
+        latchedInMemory.contains(set) || isPersisted("latched", set)
+    }
+
+    private func recordShown(set: ChipSet, latchesNow: Bool) {
+        guard featureFlagger.isFeatureOn(.aiChatPromptSuggestions) else { return }
+        if !isSeen(set) {
+            seenInMemory.insert(set)
+            persist("seen", set)
+        }
+        // The NTP has no row-ended signal, and republishing would clear its chips: it latches silently.
+        if latchesNow { latchSeenSets(notify: false) }
+    }
+
+    /// A native row for `set` is on screen until `reportRowEnded`, which is when the set may latch.
+    func holdRow(set: ChipSet) {
+        heldRows[set, default: 0] += 1
+    }
+
+    /// The row for `set` left the screen, because its trigger ended or the panel hid.
+    func reportRowEnded(set: ChipSet) {
+        guard let held = heldRows[set] else { return }
+        heldRows[set] = held > 1 ? held - 1 : nil
+        latchSeenSets()
+    }
+
+    private func latchSeenSets(notify: Bool = true) {
+        guard chatCount >= Self.chatLimit else { return }
+        var changed = false
+        for set in Self.allSets where heldRows[set] == nil && isSeen(set) && !isLatched(set) {
+            latchedInMemory.insert(set)
+            persist("latched", set)
+            changed = true
+        }
+        if changed && notify { changedSubject.send(()) }
+    }
+
+    /// Debug aid: clears every latch and seen flag so the chips show again.
     func resetLatch() {
-        isLatchedInMemory = false
-        do {
-            try keyValueStore.removeObject(forKey: Self.latchKey)
-        } catch {
-            Logger.newTabPageOmnibar.error("Failed to reset prompt suggestions latch in keyValueStore: \(error.localizedDescription)")
+        seenInMemory = []
+        latchedInMemory = []
+        for set in Self.allSets {
+            for kind in ["seen", "latched"] {
+                do {
+                    try keyValueStore.removeObject(forKey: key(kind, set))
+                } catch {
+                    Logger.newTabPageOmnibar.error("Failed to reset prompt suggestions \(kind) flag in keyValueStore: \(error.localizedDescription)")
+                }
+            }
         }
         changedSubject.send(())
     }

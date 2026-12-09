@@ -198,8 +198,7 @@ binary's sha256 per device as verified at launch, pinned flags, capture conditio
 each device's `app.log`, skill sha256, Xcode, simulators, live services and live hosts seen, video per device, rerun
 command), `report.md`, and per device `recording.mp4`, `transcript.jsonl`, your screenshots, `final.png`,
 `final-snapshot.txt`, `app.log`, `pixels.json`, `pixels.ndjson` (raw), `wide-events.json`, `result.json`,
-`trace.jsonl` (every step of the run with its timing, for tooling: `python3 .agents/apple-verify-trace/vtrace.py
-<trace>` sums it into stage seconds and gap counts; the run is listed in `~/.ddg-apple-verify/runs/` while it goes).
+`trace.jsonl` (step timings; `python3 .agents/apple-verify-trace/vtrace.py <trace>` sums them).
 Then PR-ready images: per device `key-frames.png` and `poster.png` (the video's last frame), `devices.png` (final
 screens side by side), with `--base` `before-after-<device>.png`; and `index.html`, the entry page (inline videos,
 key frames, checks with failures first, telemetry, details). An image not drawn is a Problem (exit 2).

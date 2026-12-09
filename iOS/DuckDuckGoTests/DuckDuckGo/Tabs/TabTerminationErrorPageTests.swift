@@ -79,7 +79,7 @@ final class TabTerminationErrorPageTests: XCTestCase {
             supportedFormFactors: [.tablet],
             formFactor: .tablet)
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
     }
 
     func testWhenFormFactorIsNotSupportedThenErrorPageIsNotShown() {
@@ -88,105 +88,104 @@ final class TabTerminationErrorPageTests: XCTestCase {
             supportedFormFactors: [.phone],
             formFactor: .tablet)
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
     }
 
     func testWhenThresholdIsReachedWithinWindowThenErrorPageIsShown() {
         let detector = makeDetector()
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
         date.addTimeInterval(30)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
         date.addTimeInterval(30)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
     }
 
     func testWhenTerminationFallsOutsideWindowThenItIsPruned() {
         let detector = makeDetector()
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
         date.addTimeInterval(61)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
     }
 
     func testWhenDifferentTabsTerminateThenHistoriesRemainIndependent() {
         let detector = makeDetector()
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .errorPage)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reload)
     }
 
     func testWhenHistoryIsRemovedThenTabStartsFresh() {
         let detector = makeDetector()
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
 
         detector.removeHistory(forTabID: "tab")
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
     }
 
     func testWhenReducedReloadIsEnabledThenTheThresholdTerminationGetsAReducedReloadBeforeTheErrorPage() {
         let detector = makeDetector(isReducedReloadEnabled: { true })
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
     }
 
     func testWhenReducedReloadTurnsOnBetweenTerminationsThenTheNextThresholdTerminationGetsIt() {
         var isEnabled = false
         let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { isEnabled })
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
         isEnabled = true
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
     }
 
     func testWhenTerminationsFallOutOfTheWindowThenTheTabCanGetAnotherReducedReload() {
         let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
         date.addTimeInterval(61)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
     }
 
     func testWhenHistoryIsRemovedAfterAReducedReloadThenTheTabCanGetAnotherReducedReload() {
         let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
 
         detector.removeHistory(forTabID: "tab")
 
-        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 0)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab"), TabTerminationRecovery(action: .reload, terminationCount: 1))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
     }
 
     func testWhenOneTabGotAReducedReloadThenAnotherTabStillGetsItsOwn() {
         let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
-        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reducedReload)
 
-        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "second"), .reducedReload)
-        XCTAssertEqual(detector.recoveryAction(forTabID: "first"), .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .errorPage)
     }
 
     func testWhenFormFactorIsNotSupportedThenReducedReloadIsNotUsed() {
         let detector = makeDetector(supportedFormFactors: [.phone], formFactor: .tablet, isReducedReloadEnabled: { true })
 
         for _ in 0..<4 {
-            XCTAssertEqual(detector.recoveryAction(forTabID: "tab"), .reload)
+            XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
         }
     }
 
@@ -283,23 +282,18 @@ final class TabTerminationErrorPageTests: XCTestCase {
     func testTerminationCountFollowsTheTerminationsWithinTheWindow() {
         let detector = makeDetector(terminationCount: 4)
 
-        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 0)
-        _ = detector.recoveryAction(forTabID: "tab")
-        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 1)
-        _ = detector.recoveryAction(forTabID: "tab")
-        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 2)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").terminationCount, 1)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").terminationCount, 2)
         date.addTimeInterval(61)
-        _ = detector.recoveryAction(forTabID: "tab")
-        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 1)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").terminationCount, 1)
     }
 
     func testWhenFormFactorIsNotSupportedThenTerminationsAreStillCounted() {
         let detector = makeDetector(supportedFormFactors: [.phone], formFactor: .tablet)
 
-        _ = detector.recoveryAction(forTabID: "tab")
-        _ = detector.recoveryAction(forTabID: "tab")
+        _ = detector.recordTermination(forTabID: "tab")
 
-        XCTAssertEqual(detector.terminationCount(forTabID: "tab"), 2)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab"), TabTerminationRecovery(action: .reload, terminationCount: 2))
     }
 
     // MARK: - Blank frame optimizations cohort

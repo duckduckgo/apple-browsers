@@ -187,6 +187,13 @@ struct TabTerminationErrorPageSettings: TabTerminationErrorPageSettingsProviding
     }
 }
 
+/// What to do with the current tab after its web content process terminated, and the tab's terminations in the
+/// time window, including this one.
+struct TabTerminationRecovery: Equatable {
+    let action: TabTerminationRecoveryAction
+    let terminationCount: Int
+}
+
 /// What to do with the current tab after its web content process terminated.
 enum TabTerminationRecoveryAction: Equatable {
     /// Reload as usual.
@@ -199,9 +206,8 @@ enum TabTerminationRecoveryAction: Equatable {
 
 @MainActor
 protocol TabTerminationErrorPageDetecting {
-    func recoveryAction(forTabID tabID: String) -> TabTerminationRecoveryAction
-    /// Terminations counted for the tab within the time window, including the last one passed to `recoveryAction`.
-    func terminationCount(forTabID tabID: String) -> Int
+    /// Records a termination of the tab and decides how to recover from it.
+    func recordTermination(forTabID tabID: String) -> TabTerminationRecovery
     func removeHistory(forTabID tabID: String)
 }
 
@@ -239,8 +245,12 @@ final class TabTerminationErrorPageDetector: TabTerminationErrorPageDetecting {
         self.date = date
     }
 
-    func recoveryAction(forTabID tabID: String) -> TabTerminationRecoveryAction {
-        let count = recordTermination(forTabID: tabID)
+    func recordTermination(forTabID tabID: String) -> TabTerminationRecovery {
+        let count = countTermination(forTabID: tabID)
+        return TabTerminationRecovery(action: recoveryAction(forTabID: tabID, terminationCount: count), terminationCount: count)
+    }
+
+    private func recoveryAction(forTabID tabID: String, terminationCount count: Int) -> TabTerminationRecoveryAction {
         if count == 1 {
             reducedReloadTabIDs.remove(tabID)
         }
@@ -251,12 +261,8 @@ final class TabTerminationErrorPageDetector: TabTerminationErrorPageDetecting {
         return .reducedReload
     }
 
-    func terminationCount(forTabID tabID: String) -> Int {
-        terminationDatesByTabID[tabID]?.count ?? 0
-    }
-
     /// Counts terminations on every form factor, so the reload pixel reports which one it follows.
-    private func recordTermination(forTabID tabID: String) -> Int {
+    private func countTermination(forTabID tabID: String) -> Int {
         let terminationDate = date()
         let timeWindow = settings.timeWindow
         var terminationDates = terminationDatesByTabID[tabID, default: []]

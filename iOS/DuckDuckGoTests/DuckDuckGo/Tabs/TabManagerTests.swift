@@ -2267,13 +2267,9 @@ private final class MockTabTerminationErrorPageDetector: TabTerminationErrorPage
         self.action = action
     }
 
-    func recoveryAction(forTabID tabID: String) -> TabTerminationRecoveryAction {
+    func recordTermination(forTabID tabID: String) -> TabTerminationRecovery {
         checkedTabIDs.append(tabID)
-        return action
-    }
-
-    func terminationCount(forTabID tabID: String) -> Int {
-        terminationCount
+        return TabTerminationRecovery(action: action, terminationCount: terminationCount)
     }
 
     func removeHistory(forTabID tabID: String) {

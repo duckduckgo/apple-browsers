@@ -964,32 +964,32 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                          reloadCurrent: Bool,
                          recovery: TerminationReloadMonitor.Recovery = .immediate) {
         if current() === controller {
-            let tabID = controller.tabModel.uid
-            // Records this kill and picks normal reload, reduced reload or error page. A kill in the background is
-            // recorded when the app becomes active. `termination` is the tab's kill count in the window, for pixels.
-            let action = reloadCurrent ? tabTerminationErrorPageDetector.recoveryAction(forTabID: tabID) : .reload
-            let termination = TerminationReloadMonitor.Termination(count: tabTerminationErrorPageDetector.terminationCount(forTabID: tabID))
-            if action == .errorPage {
+            // A kill in the background is recorded when the app becomes active.
+            guard reloadCurrent else {
+                controllerPendingTerminationRecovery = controller
+                return
+            }
+            // Records this kill and picks normal reload, reduced reload or error page. `termination` is the tab's kill
+            // count in the window, for pixels.
+            let outcome = tabTerminationErrorPageDetector.recordTermination(forTabID: controller.tabModel.uid)
+            let termination = TerminationReloadMonitor.Termination(count: outcome.terminationCount)
+            if outcome.action == .errorPage {
                 controller.showTabTerminationErrorPage(recovery: recovery, termination: termination)
                 return
             }
 
-            if reloadCurrent {
-                PixelKit.fire(Pixel.Event.webKitTerminationDidReloadCurrentTab, frequency: .dailyAndStandard)
+            PixelKit.fire(Pixel.Event.webKitTerminationDidReloadCurrentTab, frequency: .dailyAndStandard)
 
-                if controller.url?.isDuckAIURL == true {
-                    PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
-                }
-
-                // User scripts for this reload. The result pixel reports the attempt, and the reload keeps the scripts'
-                // frame scope set by `beginTerminationReload`.
-                let mode: TerminationReloadMonitor.Mode = action == .reducedReload ? .reduced : .normal
-                let attempt = TerminationReloadMonitor.Attempt(recovery: recovery, mode: mode, termination: termination)
-                controller.beginTerminationReload(attempt)
-                controller.reloadKeepingUserScriptFrameScope()
-            } else {
-                controllerPendingTerminationRecovery = controller
+            if controller.url?.isDuckAIURL == true {
+                PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
             }
+
+            // User scripts for this reload. The result pixel reports the attempt, and the reload keeps the scripts'
+            // frame scope set by `beginTerminationReload`.
+            let mode: TerminationReloadMonitor.Mode = outcome.action == .reducedReload ? .reduced : .normal
+            let attempt = TerminationReloadMonitor.Attempt(recovery: recovery, mode: mode, termination: termination)
+            controller.beginTerminationReload(attempt)
+            controller.reloadKeepingUserScriptFrameScope()
         } else {
             evictFromCache(controller, reason: .webContentProcessTermination)
         }

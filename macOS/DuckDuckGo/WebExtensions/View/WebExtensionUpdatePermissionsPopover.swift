@@ -114,7 +114,7 @@ struct WebExtensionUpdatePermissionsPopoverView: View {
 
     // Matches the "Popover-Prompt Template (Glass)" design.
     private enum Constants {
-        static let width: CGFloat = 320
+        static let width: CGFloat = 352
         static let minHeight: CGFloat = 320
         static let padding: CGFloat = 16
         static let sectionSpacing: CGFloat = 8

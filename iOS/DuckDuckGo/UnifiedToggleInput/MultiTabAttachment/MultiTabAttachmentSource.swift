@@ -38,7 +38,7 @@ struct MultiTabAttachmentCandidate: Equatable {
 /// Reads metadata from the source tab's browsing mode without materializing tab controllers.
 @MainActor
 struct MultiTabAttachmentSource {
-    let currentTabID: TabUID?
+    let currentTabID: TabUID
     let mode: BrowsingMode
     let tabsProvider: () -> [Tab]
     var tabsPublisher: AnyPublisher<[Tab], Never>?

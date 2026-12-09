@@ -5835,6 +5835,9 @@ extension TabViewController: UserContentControllerDelegate {
                                                         presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
         }
         userScripts.aiChatUserScript.connectInitialPromptSession(initialAIChatPromptSession)
+        userScripts.aiChatUserScript.setTabSwitcherAttachmentChatProvider { [weak self] in
+            self?.tabModel.startedWithTabSwitcherAttachments == true
+        }
         aiChatContextualSheetCoordinator.pageContextHandler.resubscribe()
 
         // Setup DaxEasterEgg handler only for DuckDuckGo search pages

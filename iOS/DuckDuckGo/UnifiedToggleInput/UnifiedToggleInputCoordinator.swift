@@ -2667,6 +2667,28 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         tabMentionController?.accept(candidate)
     }
 
+    func stageTabSwitcherDraft(_ attachments: [UnifiedToggleInputTabAttachment], for tabID: TabUID) {
+        guard featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus) else { return }
+        let draftAttachments = attachments.map(UnifiedToggleInputAttachment.tab)
+        if currentTabUID == tabID {
+            attachmentController.replaceAllAttachments(with: draftAttachments + viewController.currentAttachments)
+            persistDraftToStore()
+            synchronizeTabAttachmentPreparations()
+        } else {
+            var state = stateStore.state(for: tabID)
+            state.attachments = draftAttachments + state.attachments
+            stateStore.update(state, for: tabID)
+        }
+    }
+
+    private func tabSwitcherAttachmentContext(for attachments: [UnifiedToggleInputTabAttachment]) -> MultiTabAttachmentContext? {
+        guard attachments.contains(where: \.isFromTabSwitcher), featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus),
+              let currentTabUID, let source = browserTabAttachmentSourceProvider?(currentTabUID) else { return nil }
+        return MultiTabAttachmentContext(source: source, includesCurrentTab: false) { [featureFlagger] in
+            featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
+        }
+    }
+
     private func synchronizeTabAttachmentPreparations() {
         guard !isSynchronizingTabAttachments, !isApplyingState else { return }
         isSynchronizingTabAttachments = true
@@ -2677,17 +2699,26 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         for id in Array(tabAttachmentPreparations.keys) where !ids.contains(id) {
             tabAttachmentPreparations.removeValue(forKey: id)?.cancel()
         }
-        guard case .available = tabAttachmentFeature?.state,
-              host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID else { return }
+        let canPrepareBrowserAttachments = isTabAttachmentFeatureAvailable
+            && (host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID)
+        let switcherContext = tabSwitcherAttachmentContext(for: attachments)
+        guard canPrepareBrowserAttachments || switcherContext != nil else { return }
+        viewController.tabAttachmentsRequirePromptText = viewController.tabAttachmentsRequirePromptText || switcherContext != nil
         if let currentTabUID, tabsPreparingInitialPrompt.contains(currentTabUID) { return }
         let draftTabID = currentTabUID
         let candidateIDs = Set(tabAttachmentSource?.candidates().map(\.tabId) ?? [])
         for attachment in attachments where tabAttachmentPreparations[attachment.id] == nil && !transferredTabAttachmentIDs.contains(attachment.id) {
-            guard candidateIDs.contains(attachment.tabId) else {
-                removeAttachment(id: attachment.id)
-                continue
+            let context: MultiTabAttachmentContext?
+            if attachment.isFromTabSwitcher {
+                context = switcherContext
+            } else {
+                guard candidateIDs.contains(attachment.tabId) else {
+                    removeAttachment(id: attachment.id)
+                    continue
+                }
+                context = canPrepareBrowserAttachments ? tabAttachmentContext : nil
             }
-            let preparation = tabAttachmentContext?.prepare(attachment) { [weak self] updated in
+            let preparation = context?.prepare(attachment) { [weak self] updated in
                 guard let self, self.currentTabUID == draftTabID,
                       self.viewController.currentAttachments.contains(where: { $0.id == attachment.id }) else { return }
                 if let updated {
@@ -2712,12 +2743,15 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func takeTabAttachmentRequest() -> MultiTabAttachmentRequest? {
-        guard case .available = tabAttachmentFeature?.state else { return nil }
+        let attachments = viewController.currentAttachments.compactMap(\.tabAttachment)
+        let switcherContext = tabSwitcherAttachmentContext(for: attachments)
+        guard isTabAttachmentFeatureAvailable || switcherContext != nil else { return nil }
         synchronizeTabAttachmentPreparations()
         let preparations = viewController.currentAttachments.compactMap { tabAttachmentPreparations[$0.id] }
         transferredTabAttachmentIDs.formUnion(preparations.map { $0.attachment.id })
         tabAttachmentPreparations.removeAll()
-        return tabAttachmentContext?.makeRequest(
+        let requestContext = isTabAttachmentFeatureAvailable ? tabAttachmentContext ?? switcherContext : switcherContext
+        return requestContext?.makeRequest(
             preparations: preparations,
             didDispatch: pixelReporter.makeTabSubmissionReporter(requestedTabCount: preparations.count))
     }

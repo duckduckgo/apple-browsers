@@ -405,7 +405,7 @@ extension TabSwitcherViewController {
 
     func openAIChatWithTabs(_ tabs: [Tab]) {
         guard !isProcessingUpdates, !isBeingDismissed, presentedViewController == nil,
-              aiChatMenusFeature.isAvailable, aiChatSettings.isAIChatEnabled,
+              aiChatMenusFeature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true,
               tabs.allSatisfy({ tab in tabsModel.tabs.contains(where: { $0 === tab }) }) else { return }
         let eligibleTabs = aiChatMenusFeature.eligibleTabs(in: tabs)
         guard !eligibleTabs.isEmpty else { return }
@@ -447,7 +447,7 @@ extension TabSwitcherViewController {
 
     private func multiSelectionAIChatTabs() -> [Tab] {
         let feature = aiChatMenusFeature
-        guard isEditing, feature.isAvailable, aiChatSettings.isAIChatEnabled else { return [] }
+        guard isEditing, feature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
         let orderedTabs = selectedTabs.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
         return feature.eligibleMultiSelection(in: orderedTabs, isPhone: DevicePlatform.isIphone)
     }

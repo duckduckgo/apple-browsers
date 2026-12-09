@@ -5695,6 +5695,9 @@
 /* Subtitle in header when the subscription has been cancelled but is still active until it expires */
 "subscription.expiring" = "Platnosť sa končí";
 
+/* Text in the Subscription Settings header when the subscription has been cancelled but is still active until it expires. Parameter is the expiration date. This reads as 'Your subscription will expire on (date).' */
+"subscription.expiring.header.caption" = "Platnosť tvojho predplatného vyprší dňa %@.";
+
 /* FAQ Button */
 "subscription.faq" = "Často kladené otázky a podpora";
 

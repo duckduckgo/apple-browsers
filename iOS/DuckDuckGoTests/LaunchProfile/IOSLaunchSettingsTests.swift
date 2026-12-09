@@ -142,6 +142,22 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func privacyConfigFeaturesBecomeALaunchArgumentThatChangesTheBundledConfig() throws {
+        let unknown = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"notAFeature": "disabled"}}}"#)
+        #expect(!unknown.isSuccess)
+        #expect(launchArguments.isEmpty)
+
+        let valid = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"toggleReports": "disabled"}}}"#)
+        #expect(valid.isSuccess)
+
+        let json = try #require(launchArguments[AppPrivacyConfigurationDataProvider.featureStatesLaunchArgument])
+        let states = try JSONDecoder().decode([String: String].self, from: Data(json.utf8))
+        let config = try PrivacyConfigurationData(data: AppPrivacyConfigurationDataProvider.bundledConfig(applying: states))
+        #expect(config.features[PrivacyFeature.toggleReports.rawValue]?.state == "disabled")
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func tabsAreRestoredWithTheLastOneSelected() throws {
         _ = try tabsPersistence.saveSynchronously(model: TabsModel(desktop: false, mode: .fire), for: .fire).get()
 

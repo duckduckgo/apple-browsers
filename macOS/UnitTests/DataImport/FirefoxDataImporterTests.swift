@@ -16,11 +16,15 @@
 //  limitations under the License.
 //
 
+import FeatureFlags_macOS
 import Foundation
 import GRDB
 import History
+@_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit
+import PrivacyConfig
 import SharedTestUtilities
+import WebExtensions
 import XCTest
 
 @testable import BrowserServicesKit
@@ -111,6 +115,19 @@ class FirefoxDataImporterTests: XCTestCase {
         XCTAssertTrue(pixelKit.actualFireCalls.isEmpty)
     }
 
+    func testWhenImporting_ThenPasswordManagerExtensionsOfTheProfileAreRecordedForFirefox() async throws {
+        let profileURL = try makeProfile(files: ["places.sqlite"])
+        try FileManager.default.createDirectory(at: profileURL.appendingPathComponent("extensions"), withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: profileURL.appendingPathComponent("extensions/support@lastpass.com.xpi").path, contents: Data("data".utf8))
+        let flags = MockFeatureFlagger(featuresStub: [FeatureFlag.passwordManagerExtensionPromos.rawValue: true])
+        let store = DetectedPasswordManagerExtensionsStore(keyValueStore: InMemoryThrowingKeyValueStore(), featureFlagger: flags)
+        let importer = makeImporter(profileURL: profileURL, detectedPasswordManagerExtensions: store)
+
+        _ = await importer.importData(types: [.history])
+
+        XCTAssertEqual(store.extensions, [.lastPass: .firefox])
+    }
+
     @MainActor
     func testWhenImportingBookmarks_FaviconsAreHandledAsBitmaps_IncludingSVGsThatCrashCoreSVG() async throws {
         let profileURL = try makeProfileWithFavicons(["https://svg.example": Data(FaviconTestFixtures.recursiveFilterSVG.utf8),
@@ -176,7 +193,8 @@ class FirefoxDataImporterTests: XCTestCase {
         faviconRasterizer: FaviconRasterizer = FaviconTestFixtures.makeRasterizer(),
         historyReader: FirefoxHistoryVisitsReaderProtocol = MockFirefoxHistoryVisitsReader(),
         historyImporter: HistoryImporterProtocol = MockHistoryImporter(),
-        pixelFiring: PixelFiring? = nil
+        pixelFiring: PixelFiring? = nil,
+        detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore? = nil
     ) -> FirefoxDataImporter {
         FirefoxDataImporter(profile: .init(browser: .firefox, profileURL: profileURL),
                             primaryPassword: nil,
@@ -186,7 +204,8 @@ class FirefoxDataImporterTests: XCTestCase {
                             faviconRasterizer: faviconRasterizer,
                             historyReader: historyReader,
                             historyImporter: historyImporter,
-                            pixelFiring: pixelFiring)
+                            pixelFiring: pixelFiring,
+                            detectedPasswordManagerExtensions: detectedPasswordManagerExtensions)
     }
 
     private func visit(url: String) -> HistoryImport.Visit {

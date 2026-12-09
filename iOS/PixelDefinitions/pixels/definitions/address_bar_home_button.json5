@@ -1,0 +1,9 @@
+{
+    "address-bar_home-button_pressed": {
+        "description": "Fires when the user taps the Home button in the iPad address bar, which replaces the current tab with a New Tab Page.",
+        "owners": ["dus7"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    }
+}

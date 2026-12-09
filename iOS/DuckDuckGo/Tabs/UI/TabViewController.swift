@@ -5096,7 +5096,7 @@ extension TabViewController {
 
     private var downloadOrigin: DownloadOrigin {
         guard !tabModel.fireTab else { return .fire }
-        let host = webView.backForwardList.currentItem?.url.host
+        let host = webView.backForwardList.currentItem?.safeURL?.host
         return .regular(siteDomain: DownloadMetadataStore.normalizedSite(host))
     }
 

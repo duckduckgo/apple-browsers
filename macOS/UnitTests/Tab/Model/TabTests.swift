@@ -285,6 +285,53 @@ final class TabTests: XCTestCase {
 
     @available(macOS 15.4, *)
     @MainActor
+    func testWhenExtensionPageNavigatesToNonWebURLThenOwningTabStaysUnchanged() async throws {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let extensionView = WebView(frame: .zero, configuration: schemeHandler.webViewConfiguration(), featureFlagger: MockFeatureFlagger())
+        extensionView.uiDelegate = tab
+        let frame = WKFrameInfo.mock(for: extensionView)
+        let delegate = WebExtensionInternalSiteNavigationDelegate()
+
+        for value in [
+            "data:text/html,<h1>Blocked</h1>",
+            "DaTa:text/html,<h1>Blocked</h1>",
+            "blob:https://example.com/0D6A3D0E-6E0B-4E9B-9C8D-1F2A3B4C5D6E",
+            "file:///tmp/extension-navigation.html",
+            "javascript:alert(1)",
+            "about:blank",
+            "mailto:test@example.com",
+            "custom-scheme://example/page"
+        ] {
+            let url = try XCTUnwrap(URL(string: value))
+            let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame)
+
+            let policy = await delegate.webView(extensionView, decidePolicyFor: action)
+
+            XCTAssertEqual(policy, .cancel, value)
+            XCTAssertEqual(tab.content, .none, value)
+            XCTAssertNil(tab.webView.url, value)
+            XCTAssertFalse(tab.webView.isLoading, value)
+        }
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageNavigatesToWebURLWithUppercaseSchemeThenOwningTabChanges() async throws {
+        for value in ["HTTP://example.com/", "HTTPS://example.com/", "hTtPs://example.com/"] {
+            tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+            let frame = WKFrameInfo.mock(for: tab.webView)
+            let url = try XCTUnwrap(URL(string: value))
+            let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame)
+
+            let policy = await WebExtensionInternalSiteNavigationDelegate().webView(tab.webView, decidePolicyFor: action)
+
+            XCTAssertEqual(policy, .cancel, value)
+            XCTAssertEqual(tab.content, .url(url, source: .ui), value)
+        }
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
     func testWhenExtensionPageHasNoOwnerThenExternalNavigationIsCancelled() async {
         let webView = WebView(frame: .zero, configuration: schemeHandler.webViewConfiguration(), featureFlagger: MockFeatureFlagger())
         let frame = WKFrameInfo.mock(for: webView)

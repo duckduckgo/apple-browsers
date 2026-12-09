@@ -59,7 +59,9 @@ final class WebExtensionInternalSiteNavigationDelegate: NSObject, WKNavigationDe
             return .cancel
         }
 
-        guard let tab = webView.uiDelegate as? Tab else {
+        // This handoff starts a native load, so only allow web URLs from extension pages.
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let tab = webView.uiDelegate as? Tab else {
             return .cancel
         }
 

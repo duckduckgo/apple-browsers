@@ -21,6 +21,7 @@
 import AppKit
 import AuthenticationServices
 import Common
+import Network
 import os.log
 import WebKit
 
@@ -114,17 +115,25 @@ protocol WebExtensionPasskeyAssertionProviding: AnyObject {
 ///
 /// The app makes the request itself, with the browser passkey entitlement. The client data names the
 /// extension's Chrome origin, because the service checks it against the origins it knows. Only the
-/// extensions and RP IDs in `allowedRelyingParties` can use this: an extension that could ask for any
-/// RP ID could sign in to any website as the user.
+/// extensions in `allowedExtensionIdentifiers`, installed from the Chrome Web Store, can use this. They may
+/// ask for any RP ID that is a domain, because their service can be self-hosted on any domain. A server
+/// that checks the client data origin accepts the assertion only if it trusts the extension's origin.
 @available(macOS 15.4, *)
 @MainActor
 final class WebExtensionPasskeyMessageHandler: NSObject, WKScriptMessageHandlerWithReply {
 
-    /// The RP IDs each extension, by its Chrome Web Store identifier, may ask for.
-    static let allowedRelyingParties: [String: Set<String>] = [
-        // Bitwarden's US and EU cloud servers.
-        ChromeWebStoreID.bitwarden.rawValue: ["bitwarden.com", "vault.bitwarden.com", "bitwarden.eu", "vault.bitwarden.eu"]
+    /// The Chrome Web Store identifiers of the extensions that may ask for passkeys.
+    static let allowedExtensionIdentifiers: Set<String> = [
+        // Bitwarden, for its cloud servers and self-hosted ones.
+        ChromeWebStoreID.bitwarden.rawValue
     ]
+
+    /// Whether `identifier` can be an RP ID: a domain, not an IP address or anything with a scheme, a port or a path.
+    static func isValidRelyingPartyIdentifier(_ identifier: String) -> Bool {
+        guard !identifier.isEmpty, identifier.rangeOfCharacter(from: CharacterSet(charactersIn: "[]:")) == nil,
+              URL(string: "https://\(identifier)/")?.host == identifier else { return false }
+        return IPv4Address(identifier) == nil && IPv6Address(identifier) == nil
+    }
 
     enum ReplyError: String, Error {
         /// The request is malformed.
@@ -151,7 +160,8 @@ final class WebExtensionPasskeyMessageHandler: NSObject, WKScriptMessageHandlerW
               let context = contextForFrame(message.frameInfo),
               let webView = message.webView, let window = presentationWindow(webView),
               isExtensionPage(webView, in: context),
-              let storeIdentifier = chromeWebStoreIdentifier(context) else {
+              let storeIdentifier = chromeWebStoreIdentifier(context),
+              Self.allowedExtensionIdentifiers.contains(storeIdentifier) else {
             replyHandler(nil, ReplyError.notAllowed.rawValue)
             return
         }
@@ -159,8 +169,8 @@ final class WebExtensionPasskeyMessageHandler: NSObject, WKScriptMessageHandlerW
             replyHandler(nil, ReplyError.invalidRequest.rawValue)
             return
         }
-        guard Self.allowedRelyingParties[storeIdentifier]?.contains(request.relyingPartyIdentifier) == true else {
-            Logger.webExtensions.error("Refused a passkey request for an RP ID the extension may not use")
+        guard Self.isValidRelyingPartyIdentifier(request.relyingPartyIdentifier) else {
+            Logger.webExtensions.error("Refused a passkey request for an RP ID that isn't a domain")
             replyHandler(nil, ReplyError.notAllowed.rawValue)
             return
         }

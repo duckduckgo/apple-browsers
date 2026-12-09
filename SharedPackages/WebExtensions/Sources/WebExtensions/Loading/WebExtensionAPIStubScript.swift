@@ -310,7 +310,7 @@ public enum WebExtensionAPIStubScript {
 
         // WebKit refuses a passkey request from an extension page, because a `webkit-extension:` origin
         // matches no RP ID. `navigator.credentials.get` sends a request that names an RP ID to the app,
-        // which makes it only for the RP IDs it allows the extension. The answer is shaped like a
+        // which makes it only for the extensions it allows. The answer is shaped like a
         // `PublicKeyCredential` and passes `instanceof`. A conditional (autofill) request, or one without
         // an RP ID, goes to WebKit as before. An abort signal doesn't cancel a request already sent.
         // The method is replaced on `CredentialsContainer.prototype`: WebKit can discard the wrapper of

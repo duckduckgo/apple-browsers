@@ -155,11 +155,29 @@ final class WebExtensionPasskeyMessageHandlerTests: XCTestCase {
         XCTAssertEqual(values["own"] as? [String], [])
     }
 
-    func testRelyingPartyOutsideTheExtensionsServiceIsRefused() async throws {
-        let result = try await requestPasskey(rpId: "example.com")
+    func testBitwardenGetsASelfHostedServersPasskey() async throws {
+        let credential = try await requestPasskey(rpId: "vault.example.com")
+
+        XCTAssertEqual(credential["isCredential"] as? Bool, true)
+        XCTAssertEqual(provider.requests.first?.request.relyingPartyIdentifier, "vault.example.com")
+        XCTAssertEqual(provider.requests.first?.origin, "chrome-extension://nngceckbapebfimnlniiiahkandclblb")
+    }
+
+    func testRelyingPartyThatIsNotADomainIsRefused() async throws {
+        let result = try await requestPasskey(rpId: "192.168.1.10")
 
         XCTAssertEqual(result["error"] as? String, "NotAllowedError")
         XCTAssertTrue(provider.requests.isEmpty)
+    }
+
+    func testOnlyDomainsAreValidRelyingPartyIdentifiers() {
+        for identifier in ["bitwarden.com", "vault.example.com", "localhost", "xn--bcher-kva.example"] {
+            XCTAssertTrue(WebExtensionPasskeyMessageHandler.isValidRelyingPartyIdentifier(identifier), identifier)
+        }
+        for identifier in ["", "192.168.1.10", "::1", "[::1]", "https://bitwarden.com", "bitwarden.com:443",
+                           "bitwarden.com/path", "user@bitwarden.com", "bitwarden .com"] {
+            XCTAssertFalse(WebExtensionPasskeyMessageHandler.isValidRelyingPartyIdentifier(identifier), identifier)
+        }
     }
 
     func testExtensionNotInstalledFromTheStoreIsRefused() async throws {
@@ -171,7 +189,7 @@ final class WebExtensionPasskeyMessageHandlerTests: XCTestCase {
         XCTAssertTrue(provider.requests.isEmpty)
     }
 
-    func testOtherStoreExtensionIsRefusedBitwardensRelyingParty() async throws {
+    func testOtherStoreExtensionIsRefused() async throws {
         storeIdentifier = "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
 
         let result = try await requestPasskey(rpId: "vault.bitwarden.com")

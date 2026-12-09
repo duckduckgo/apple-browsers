@@ -73,6 +73,35 @@ final class TabSidebarContentAdapterTests {
     }
 
     @available(macOS 13, *)
+    @Test("Rows carry their tab's URL, for the letter placeholder", .timeLimit(.minutes(1)))
+    func carriesURL() {
+        #expect(content.tabs.map(\.url) == [URL(string: "https://example.com/1"), URL(string: "https://example.com/2"), URL(string: "https://example.com/3")])
+    }
+
+    @available(macOS 13, *)
+    @Test("A tab's first paint turns its row's spinner green", .timeLimit(.minutes(1)))
+    func firstPaintMarksRendered() async {
+        #expect(content.tabs.first?.hasRendered == false)
+        first.webViewRenderingProgressDidChangePublisher.send()
+        await waitUntil { content.tabs.first?.hasRendered == true }
+        #expect(content.tabs.first?.hasRendered == true)
+        #expect(content.tabs.dropFirst().allSatisfy { !$0.hasRendered })
+    }
+
+    @available(macOS 13, *)
+    @Test("Only a Fire window's home tab tints its favicon, as on the tab bar", .timeLimit(.minutes(1)))
+    func fireHomeTintsFavicon() {
+        let fire = BurnerMode(isBurner: true)
+        let fireWindow = TabCollectionViewModel(tabCollection: TabCollection(tabs: [Tab(content: .newtab, burnerMode: fire),
+                                                                                  Tab(content: .url(URL(string: "https://example.com")!, source: .link), burnerMode: fire)]),
+                                                pinnedTabsManagerProvider: PinnedTabsManagerProvidingMock(),
+                                                burnerMode: fire)
+        let fireAdapter = TabSidebarContentAdapter(tabCollectionViewModel: fireWindow) { _ in }
+        #expect(fireAdapter.content.tabs.map(\.tintsFavicon) == [true, false])
+        #expect(content.tabs.allSatisfy { !$0.tintsFavicon })
+    }
+
+    @available(macOS 13, *)
     @Test("A page title change shows up in its row", .timeLimit(.minutes(1)))
     func liveTitle() async {
         first.title = "Updated title"

@@ -118,7 +118,7 @@ final class WebExtensionDownloadMessageHandler: NSObject, WKScriptMessageHandler
         let frame = message.frameInfo
         let origin = frame.securityOrigin
         guard message.name == WebExtensionAPIStubScript.downloadMessageHandlerName, message.world == .page,
-              frame.isMainFrame, [URL.NavigationalScheme.webkitExtension.rawValue, "safari-web-extension"].contains(origin.protocol),
+              frame.isMainFrame, URL.NavigationalScheme(rawValue: origin.protocol).isWebExtension,
               !origin.host.isEmpty,
               let url = frame.request.url, url.scheme == origin.protocol,
               url.host?.caseInsensitiveCompare(origin.host) == .orderedSame else { return nil }

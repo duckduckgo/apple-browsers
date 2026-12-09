@@ -2580,8 +2580,6 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
-    /// Opens an offscreen document the way Bitwarden does, leaving the pending call in `createResult`
-    /// and the appended iframe in `frame`.
     private func getOffscreenContexts(filter: String) throws {
         context.evaluateScript("""
         var contexts = 'pending';
@@ -2596,6 +2594,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try createOffscreenDocument(closingTheCurrentOne: true)
     }
 
+    /// Opens an offscreen document the way Bitwarden does, leaving the pending call in `createResult`
+    /// and the appended iframe in `frame`.
     private func createOffscreenDocument(closingTheCurrentOne: Bool = false) throws {
         context.evaluateScript("""
         \(closingTheCurrentOne ? "chrome.offscreen.closeDocument();" : "")
@@ -3135,10 +3135,6 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     private func firePolls() {
         scheduledIntervals.forEach { $0.callback.call(withArguments: []) }
-    }
-
-    private func fireFirstScheduledTimer() {
-        scheduledTimers.removeFirst().callback.call(withArguments: [])
     }
 
     private func fireScheduledTimers() {

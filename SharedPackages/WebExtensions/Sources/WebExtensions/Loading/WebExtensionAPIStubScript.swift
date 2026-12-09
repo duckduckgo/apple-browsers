@@ -686,14 +686,6 @@ public enum WebExtensionAPIStubScript {
             "BATTERY_STATUS", "MATCH_MEDIA", "GEOLOCATION"
         ];
 
-        // `chrome.offscreen` is the one stub that does real work. Bitwarden copies to the clipboard
-        // by opening an offscreen document, sending it a message and closing it again, so a no-op
-        // `createDocument` makes "copy password" do nothing at all. An extension iframe inside the
-        // background page is itself an extension page with the full API: the offscreen page's
-        // `runtime.onMessage` listeners run there and messages from the background page reach them.
-        // Whether the clipboard write from that hidden frame is allowed under WebKit has not been
-        // measured — this turns a silent no-op into a real attempt whose outcome shows up in the
-        // extension's own logs.
         // URL of the offscreen document this page opened, which `runtime.getContexts` reports, and the
         // promise `runtime.getContexts` waits for: it settles once that document loads, times out or closes.
         var offscreenDocumentURL = null;
@@ -704,6 +696,14 @@ public enum WebExtensionAPIStubScript {
         var offscreenDocumentID = null;
         var offscreenDocumentCount = 0;
 
+        // `chrome.offscreen` is the one stub that does real work. Bitwarden copies to the clipboard
+        // by opening an offscreen document, sending it a message and closing it again, so a no-op
+        // `createDocument` makes "copy password" do nothing at all. An extension iframe inside the
+        // background page is itself an extension page with the full API: the offscreen page's
+        // `runtime.onMessage` listeners run there and messages from the background page reach them.
+        // Whether the clipboard write from that hidden frame is allowed under WebKit has not been
+        // measured — this turns a silent no-op into a real attempt whose outcome shows up in the
+        // extension's own logs.
         function makeOffscreen() {
             var documentFrame = null;
             var loadTimeoutInMilliseconds = 5000;

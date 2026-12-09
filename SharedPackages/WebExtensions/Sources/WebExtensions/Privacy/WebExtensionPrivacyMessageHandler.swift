@@ -18,6 +18,7 @@
 
 #if os(macOS)
 
+import Common
 import Foundation
 import WebKit
 
@@ -29,7 +30,6 @@ import WebKit
 @available(macOS 15.4, *)
 final class WebExtensionPrivacyMessageHandler: NSObject, WKScriptMessageHandlerWithReply {
 
-    private static let extensionSchemes: Set = ["webkit-extension", "safari-web-extension"]
     private static let rejectedReason = "Not a loaded extension page"
     private static let invalidReason = "Invalid privacy setting request"
 
@@ -61,7 +61,7 @@ final class WebExtensionPrivacyMessageHandler: NSObject, WKScriptMessageHandlerW
 
     @MainActor
     func answer(body: Any, originProtocol: String, originHost: String) -> (reply: Any?, error: String?) {
-        guard Self.extensionSchemes.contains(originProtocol),
+        guard URL.NavigationalScheme(rawValue: originProtocol).isWebExtension,
               !originHost.isEmpty,
               let url = URL(string: "\(originProtocol)://\(originHost)/"),
               let identifier = extensionIdentifier(url),

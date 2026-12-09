@@ -52,7 +52,7 @@ final class WebExtensionClipboardReadMessageHandler: NSObject, WKScriptMessageHa
 
     private func contextForFrame(_ frame: WKFrameInfo) -> WKWebExtensionContext? {
         let origin = frame.securityOrigin
-        guard [URL.NavigationalScheme.webkitExtension.rawValue, "safari-web-extension"].contains(origin.protocol),
+        guard URL.NavigationalScheme(rawValue: origin.protocol).isWebExtension,
               !origin.host.isEmpty else { return nil }
 
         guard let url = frame.request.url,

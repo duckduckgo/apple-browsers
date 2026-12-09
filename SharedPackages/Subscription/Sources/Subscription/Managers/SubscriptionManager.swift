@@ -108,11 +108,6 @@ public protocol SubscriptionManager: SubscriptionStatusProviding,
     @discardableResult
     func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer
 
-    /// Refreshes the token so that it carries the entitlements the server has now, for example after a purchase or a plan change.
-    /// Posts `entitlementsDidChange` when they differ from the cached ones. A failure keeps the session, except a rejected
-    /// refresh, which goes through token recovery as any other refresh does.
-    func refreshEntitlements() async
-
     // MARK: - Token recovery
 
     /// Restores the current token from the backup when none is stored, then refreshes the cached subscription.
@@ -372,9 +367,20 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     @discardableResult
     public func getSubscription(forceRefresh: Bool = false) async throws -> DuckDuckGoSubscription? {
-        try await requestCoalescer.coalesce(forceRefresh: forceRefresh) { [self] in
-            try await fetchSubscription(forceRefresh: forceRefresh)
+        guard forceRefresh else {
+            return try await requestCoalescer.coalesce(forceRefresh: false) { [self] in
+                try await fetchSubscription(forceRefresh: false)
+            }
         }
+
+        let previousSubscription = await subscriptionCachingService.get()
+        let subscription = try await requestCoalescer.coalesce(forceRefresh: true) { [self] in
+            try await fetchSubscription(forceRefresh: true)
+        }
+        if subscription != previousSubscription {
+            await refreshEntitlements()
+        }
+        return subscription
     }
 
     /// The actual subscription-fetching logic, invoked at most once per `forceRefresh` value
@@ -1097,15 +1103,21 @@ extension DefaultSubscriptionManager: SubscriptionAccessTokenProviding {
 
 extension DefaultSubscriptionManager {
 
-    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
-        SubscriptionAccount(try await getTokenContainer(policy: .local))
+    @discardableResult
+    public func account(forceRefresh: Bool) async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        if forceRefresh {
+            await refreshEntitlements()
+        }
+        return SubscriptionAccount(try await getTokenContainer(policy: .local))
     }
 
     public func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement] {
         try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
     }
 
-    public func refreshEntitlements() async {
+    /// Refreshes the token so that it carries the entitlements the server has now. A failure keeps the session, except a rejected
+    /// refresh, which goes through token recovery as any other refresh does.
+    func refreshEntitlements() async {
         _ = try? await getTokenContainer(policy: .localForceRefresh)
     }
 }

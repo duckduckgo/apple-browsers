@@ -772,7 +772,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     func backToSettings(params: Any, original: WKScriptMessage) async -> Encodable? {
         Logger.subscription.log("Back to settings")
-        await subscriptionManager.refreshEntitlements()
+        try? await subscriptionManager.account(forceRefresh: true)
         onBackToSettings?()
         return nil
     }
@@ -804,7 +804,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         setTransactionStatus(isPlanChange ? .planChangePolling : .polling)
 
         subscriptionManager.clearSubscriptionCache()
-        await subscriptionManager.refreshEntitlements()
+        _ = try? await subscriptionManager.getSubscription(forceRefresh: true)
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
         let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
         pixelFiring?.fire(successPixel, frequency: .dailyAndCount)

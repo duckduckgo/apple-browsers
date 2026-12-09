@@ -243,7 +243,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     // MARK: -
 
     func backToSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
-        await subscriptionManager.refreshEntitlements()
+        try? await subscriptionManager.account(forceRefresh: true)
         DispatchQueue.main.async { [weak self] in
             self?.notificationCenter.post(name: .subscriptionPageCloseAndOpenPreferences, object: self)
         }

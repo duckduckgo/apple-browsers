@@ -5843,6 +5843,18 @@ extension TabViewController: UIGestureRecognizerDelegate {
     }
 
     func refresh() {
+        requeryLogic.onRefresh()
+        let url = reloadPage()
+
+        refreshCountSinceLoad += 1
+        if let url {
+            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
+        }
+    }
+
+    /// Reloads the page, or retries the failed one, without counting it as a user refresh.
+    @discardableResult
+    private func reloadPage() -> URL? {
         userDidRequestNavigation()
         let url: URL?
         if isError || webView.url == nil {
@@ -5850,19 +5862,14 @@ extension TabViewController: UIGestureRecognizerDelegate {
         } else {
             url = webView.url
         }
-        
-        requeryLogic.onRefresh()
+
         if isError || webView.url == nil, let url = url {
             let retriesInitialPrompt = initialAIChatPromptSession.willRetryFailedNavigation()
             load(url: url, shouldCancelPendingAIChatTabAttachmentPrompt: webView.url != nil && !retriesInitialPrompt)
         } else {
             reload()
         }
-
-        refreshCountSinceLoad += 1
-        if let url {
-            AppDependencyProvider.shared.pageRefreshMonitor.register(for: url)
-        }
+        return url
     }
 
     func zoomIn() {
@@ -6018,7 +6025,7 @@ extension TabViewController: UserContentControllerDelegate {
             tabTerminationErrorPageInstrumentation.reloadSelected()
             refresh()
         case .offlineGame:
-            presentOfflineGames { [weak self] in self?.refresh() }
+            presentOfflineGames { [weak self] in self?.reloadPage() }
         case nil:
             return
         }
@@ -6030,6 +6037,9 @@ extension TabViewController: UserContentControllerDelegate {
             duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
             return
         }
+        // Only a load the app started (address bar, bookmark) opens the games, never a page navigating here.
+        guard pendingNativeLoadURL?.scheme == url.scheme, pendingNativeLoadURL?.host == url.host else { return }
+        pendingNativeLoadURL = nil
         // Like a URL tabURLInterceptor cancels: keep the tab's page, or close a tab that has none.
         self.url = webView.url
         presentOfflineGames { [weak self] in
@@ -6057,7 +6067,7 @@ extension TabViewController: UserContentControllerDelegate {
             SafariRedirectPixel.reportBrokenSiteFromErrorPage.fireDailyAndCount()
             entryPoint = .errorPage
         case .offlineGame:
-            presentOfflineGames { [weak self] in self?.refresh() }
+            presentOfflineGames { [weak self] in self?.reloadPage() }
             return
         case nil:
             return

@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import OfflineGames
 import WebKit
 import XCTest
 @testable import Core
@@ -41,6 +42,63 @@ final class OfflineGamesTabTests: XCTestCase {
         failWithoutConnection(sut)
 
         XCTAssertTrue(sut.errorReportBrokenSiteButton.isHidden)
+    }
+
+    @MainActor
+    func testWhenAPageNavigatesToTheGamesThenTheGamesDoNotOpen() async throws {
+        let (sut, window) = try makeTabInWindow()
+        defer { window.isHidden = true }
+
+        let policy = await decidePolicy(sut, for: OfflineGame.indexURL)
+
+        XCTAssertEqual(policy, .cancel)
+        XCTAssertNil(sut.presentedViewController)
+    }
+
+    @MainActor
+    func testWhenTheAppLoadsTheGamesThenTheGamesOpen() async throws {
+        let (sut, window) = try makeTabInWindow()
+        defer { window.isHidden = true }
+        let webView = try XCTUnwrap(sut.webView as? MockWebView)
+
+        sut.load(url: OfflineGame.indexURL)
+        let loaded = expectation(description: "The tab hands the load to the web view")
+        func waitForLoad() {
+            if webView.loadCallCount > 0 { loaded.fulfill() } else { DispatchQueue.main.async(execute: waitForLoad) }
+        }
+        waitForLoad()
+        await fulfillment(of: [loaded], timeout: 2)
+        let policy = await decidePolicy(sut, for: OfflineGame.indexURL)
+
+        XCTAssertEqual(policy, .cancel)
+        let navigation = try XCTUnwrap(sut.presentedViewController as? UINavigationController)
+        XCTAssertTrue(navigation.viewControllers.first is OfflineGameViewController)
+    }
+
+    @MainActor
+    private func makeTabInWindow() throws -> (TabViewController, UIWindow) {
+        let sut = TabViewController.fake(customWebView: { MockWebView(frame: .zero, configuration: $0) },
+                                         featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.offlineGames]))
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = sut
+        window.makeKeyAndVisible()
+        return (sut, window)
+    }
+
+    @MainActor
+    private func decidePolicy(_ sut: TabViewController, for url: URL) async -> WKNavigationActionPolicy? {
+        var request = URLRequest(url: url)
+        request.mainDocumentURL = url
+        let action = MockNavigationAction(request: request, navigationType: .other,
+                                          targetFrame: .mock(isMainFrame: true, securityOriginHost: "", request: request))
+        var decision: WKNavigationActionPolicy?
+        let decided = expectation(description: "Policy decided")
+        sut.webView(sut.webView, decidePolicyFor: action) { policy in
+            decision = policy
+            decided.fulfill()
+        }
+        await fulfillment(of: [decided], timeout: 2)
+        return decision
     }
 
     @MainActor

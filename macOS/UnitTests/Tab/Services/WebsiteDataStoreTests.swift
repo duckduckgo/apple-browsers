@@ -17,7 +17,9 @@
 //
 
 import Common
+import FeatureFlags_macOS
 import FoundationExtensions
+import PrivacyConfig
 import SharedTestUtilities
 import WebKit
 import XCTest
@@ -204,6 +206,52 @@ final class WebCacheManagerTests: XCTestCase {
         wait(for: [expect], timeout: 5.0)
 
         XCTAssertEqual(dataStore.removeDataCalledCount, 2)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOnThenClearErasesGamesDataInTheSameStore() async {
+        let dataStore = MockDataStore()
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        var clearedStores: [WebsiteDataStore] = []
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: dataStore,
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              clearOfflineGamesData: { clearedStores.append($0) })
+
+        await webCacheManager.clear()
+
+        XCTAssertEqual(clearedStores.count, 1)
+        XCTAssertTrue(clearedStores.first as? MockDataStore === dataStore)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOffThenClearDoesNotTouchGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: false])
+        var clearCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              clearOfflineGamesData: { _ in clearCount += 1 })
+
+        await webCacheManager.clear()
+
+        XCTAssertEqual(clearCount, 0)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagTurnsOffBetweenClearsThenOnlyTheFirstClearErasesGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        var clearCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              clearOfflineGamesData: { _ in clearCount += 1 })
+
+        await webCacheManager.clear()
+        featureFlagger.featuresStub[FeatureFlag.offlineGames.rawValue] = false
+        await webCacheManager.clear()
+
+        XCTAssertEqual(clearCount, 1)
     }
 
     // MARK: Mocks

@@ -20,6 +20,7 @@ import Common
 import FoundationExtensions
 import WebKit
 import GRDB
+import OfflineGames
 import Subscription
 import os.log
 
@@ -41,10 +42,20 @@ internal class WebCacheManager {
 
     private let fireproofDomains: FireproofDomains
     private let websiteDataStore: WebsiteDataStore
+    private let isOfflineGamesEnabled: () -> Bool
+    private let clearOfflineGamesData: @MainActor (WebsiteDataStore) async -> Void
 
-    init(fireproofDomains: FireproofDomains, websiteDataStore: WebsiteDataStore = WKWebsiteDataStore.default()) {
+    init(fireproofDomains: FireproofDomains,
+         websiteDataStore: WebsiteDataStore = WKWebsiteDataStore.default(),
+         isOfflineGamesEnabled: @escaping () -> Bool = { false },
+         clearOfflineGamesData: @escaping @MainActor (WebsiteDataStore) async -> Void = { dataStore in
+             guard let dataStore = dataStore as? WKWebsiteDataStore else { return }
+             await OfflineGame.clearSavedData(in: dataStore)
+         }) {
         self.fireproofDomains = fireproofDomains
         self.websiteDataStore = websiteDataStore
+        self.isOfflineGamesEnabled = isOfflineGamesEnabled
+        self.clearOfflineGamesData = clearOfflineGamesData
     }
 
     func clear(baseDomains: Set<String>? = nil, dataClearingWideEventService: DataClearingWideEventService? = nil) async {
@@ -182,6 +193,10 @@ internal class WebCacheManager {
             !URL.duckduckgoDomain.contains(record.displayName) && !URL.duckAiDomain.contains(record.displayName) && !fireproofDomains.fireproofDomains.contains(record.displayName)
         }
         await websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypesExceptCookies, for: removableRecords)
+        // WebKit lists no data record for the duck://games origin, so the games' localStorage needs its own clearing.
+        if isOfflineGamesEnabled() {
+            await clearOfflineGamesData(websiteDataStore)
+        }
         return .success(())
     }
 

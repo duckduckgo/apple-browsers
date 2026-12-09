@@ -28,7 +28,9 @@ public struct SubscriptionWebViewAllowedDomainsProvider {
     }
 
     public var additionalAllowedDomains: [String] {
-        guard let settingsString = privacyConfigurationManager.privacyConfig.settings(for: PrivacyProSubfeature.subscriptionWebViewAllowedDomains),
+        let privacyConfig = privacyConfigurationManager.privacyConfig
+        guard privacyConfig.isSubfeatureEnabled(PrivacyProSubfeature.subscriptionWebViewAllowedDomains),
+              let settingsString = privacyConfig.settings(for: PrivacyProSubfeature.subscriptionWebViewAllowedDomains),
               let settingsData = settingsString.data(using: .utf8),
               let settings = try? JSONDecoder().decode(Settings.self, from: settingsData) else {
             return []

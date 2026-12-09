@@ -42,7 +42,8 @@ final class SubscriptionWebViewAllowedDomainsProviderTests: XCTestCase {
         super.tearDown()
     }
 
-    func testDomainsComeFromSettings() {
+    func testDomainsComeFromSettingsWhenSubfeatureIsEnabled() {
+        setSubfeatureEnabled(true)
         privacyConfig.subfeatureSettings = """
         { "additionalAllowedDomains": ["pay.example.com", "checkout.example.org"] }
         """
@@ -50,7 +51,79 @@ final class SubscriptionWebViewAllowedDomainsProviderTests: XCTestCase {
         XCTAssertEqual(provider.additionalAllowedDomains, ["pay.example.com", "checkout.example.org"])
     }
 
+    func testDomainsAreEmptyWhenSubfeatureIsDisabled() {
+        setSubfeatureEnabled(false)
+        privacyConfig.subfeatureSettings = """
+        { "additionalAllowedDomains": ["pay.example.com"] }
+        """
+
+        XCTAssertEqual(provider.additionalAllowedDomains, [])
+    }
+
+    func testDomainsFollowTheSubfeatureStateOnEachRead() {
+        privacyConfig.subfeatureSettings = """
+        { "additionalAllowedDomains": ["pay.example.com"] }
+        """
+
+        setSubfeatureEnabled(true)
+        XCTAssertEqual(provider.additionalAllowedDomains, ["pay.example.com"])
+
+        setSubfeatureEnabled(false)
+        XCTAssertEqual(provider.additionalAllowedDomains, [])
+
+        setSubfeatureEnabled(true)
+        XCTAssertEqual(provider.additionalAllowedDomains, ["pay.example.com"])
+    }
+
     func testDomainsComeFromThePrivacyProSubfeatureInAFullConfig() throws {
+        let provider = try makeProvider(subfeatureState: "enabled")
+
+        XCTAssertEqual(provider.additionalAllowedDomains, ["pay.example.com"])
+    }
+
+    func testDomainsAreEmptyWhenThePrivacyProSubfeatureIsDisabledInAFullConfig() throws {
+        let provider = try makeProvider(subfeatureState: "disabled")
+
+        XCTAssertEqual(provider.additionalAllowedDomains, [])
+    }
+
+    func testDomainsAreEmptyWhenSettingsAreAbsent() {
+        setSubfeatureEnabled(true)
+        privacyConfig.subfeatureSettings = nil
+
+        XCTAssertEqual(provider.additionalAllowedDomains, [])
+    }
+
+    func testDomainsAreEmptyWhenSettingsAreNotValidJSON() {
+        setSubfeatureEnabled(true)
+        privacyConfig.subfeatureSettings = "not json"
+
+        XCTAssertEqual(provider.additionalAllowedDomains, [])
+    }
+
+    func testDomainsAreEmptyWhenSettingsCarryNoDomains() {
+        setSubfeatureEnabled(true)
+        privacyConfig.subfeatureSettings = "{}"
+
+        XCTAssertEqual(provider.additionalAllowedDomains, [])
+    }
+
+    func testDomainsAreEmptyWhenDomainsAreNotStrings() {
+        setSubfeatureEnabled(true)
+        privacyConfig.subfeatureSettings = """
+        { "additionalAllowedDomains": [1, "pay.example.com"] }
+        """
+
+        XCTAssertEqual(provider.additionalAllowedDomains, [])
+    }
+
+    private func setSubfeatureEnabled(_ isEnabled: Bool) {
+        privacyConfig.isSubfeatureEnabledCheck = { subfeature, _ in
+            (subfeature as? PrivacyProSubfeature) == .subscriptionWebViewAllowedDomains && isEnabled
+        }
+    }
+
+    private func makeProvider(subfeatureState: String) throws -> SubscriptionWebViewAllowedDomainsProvider {
         let json = """
         {
             "features": {
@@ -59,7 +132,7 @@ final class SubscriptionWebViewAllowedDomainsProviderTests: XCTestCase {
                     "exceptions": [],
                     "features": {
                         "subscriptionWebViewAllowedDomains": {
-                            "state": "enabled",
+                            "state": "\(subfeatureState)",
                             "settings": { "additionalAllowedDomains": ["pay.example.com"] }
                         }
                     }
@@ -72,36 +145,8 @@ final class SubscriptionWebViewAllowedDomainsProviderTests: XCTestCase {
                                              identifier: "",
                                              localProtection: MockDomainsProtectionStore(),
                                              internalUserDecider: MockInternalUserDecider())
-        let provider = SubscriptionWebViewAllowedDomainsProvider(
+        return SubscriptionWebViewAllowedDomainsProvider(
             privacyConfigurationManager: MockPrivacyConfigurationManager(privacyConfig: config)
         )
-
-        XCTAssertEqual(provider.additionalAllowedDomains, ["pay.example.com"])
-    }
-
-    func testDomainsAreEmptyWhenSettingsAreAbsent() {
-        privacyConfig.subfeatureSettings = nil
-
-        XCTAssertEqual(provider.additionalAllowedDomains, [])
-    }
-
-    func testDomainsAreEmptyWhenSettingsAreNotValidJSON() {
-        privacyConfig.subfeatureSettings = "not json"
-
-        XCTAssertEqual(provider.additionalAllowedDomains, [])
-    }
-
-    func testDomainsAreEmptyWhenSettingsCarryNoDomains() {
-        privacyConfig.subfeatureSettings = "{}"
-
-        XCTAssertEqual(provider.additionalAllowedDomains, [])
-    }
-
-    func testDomainsAreEmptyWhenDomainsAreNotStrings() {
-        privacyConfig.subfeatureSettings = """
-        { "additionalAllowedDomains": [1, "pay.example.com"] }
-        """
-
-        XCTAssertEqual(provider.additionalAllowedDomains, [])
     }
 }

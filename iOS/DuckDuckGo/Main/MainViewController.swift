@@ -2285,9 +2285,9 @@ class MainViewController: UIViewController {
         } else {
             animateAccessoryChange = false
         }
-        viewCoordinator.animateTopBarCardAlongsideKeyboard(duration: keyboard.duration,
-                                                           curveRaw: keyboard.animationCurve.rawValue,
-                                                           keyboardVisible: view.convert(keyboard.frame, from: nil).minY < view.bounds.maxY)
+        viewCoordinator.rideKeyboardWithTopBarCard(duration: keyboard.duration,
+                                                   keyboardCurve: keyboard.animationCurve.rawValue,
+                                                   keyboardVisible: view.convert(keyboard.frame, from: nil).minY < view.bounds.maxY)
         adjustUI(withKeyboardFrame: keyboard.frame,
                  in: animateAccessoryChange ? 0.25 : keyboard.duration,
                  animationCurve: animateAccessoryChange ? .curveEaseInOut : keyboard.animationCurve,

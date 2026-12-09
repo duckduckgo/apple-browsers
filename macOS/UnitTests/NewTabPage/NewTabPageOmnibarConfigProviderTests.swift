@@ -1219,7 +1219,13 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         XCTAssertNotNil(provider.promptSuggestions)
 
         sendChats(5, through: storage)
-        XCTAssertNil(provider.promptSuggestions)
+        XCTAssertNotNil(provider.promptSuggestions, "No set was seen, so none latches")
+
+        provider.promptSuggestionsShown(set: .file)
+        let sets = try XCTUnwrap(provider.promptSuggestions)
+        XCTAssertTrue(sets.file.isEmpty)
+        XCTAssertFalse(sets.image.isEmpty)
+        XCTAssertFalse(sets.createImage.isEmpty)
     }
 
     @MainActor

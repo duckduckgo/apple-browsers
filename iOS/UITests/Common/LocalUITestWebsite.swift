@@ -33,6 +33,7 @@ final class LocalUITestWebsite {
         static let second = Page(path: "/second-test-page", title: "Second test page")
         static let child = Page(path: "/child-test-page", title: "Child test page")
         static let browsing = Page(path: "/browsing-test", title: "Browsing test page")
+        static let autoRefresh = Page(path: "/features/auto-refresh.html", title: "Website that refreshes every 3 seconds.")
 
         static func bookmark(_ index: Int) -> Page {
             Page(path: "/bookmark-\(index)", title: "Bookmark test page \(index)")
@@ -67,6 +68,25 @@ final class LocalUITestWebsite {
                 "Content-Type": "text/html; charset=utf-8",
                 "Content-Length": String(body.count),
             ]) { try $0.write(body) }
+        }
+        let autoRefreshResource = Bundle(for: LocalUITestWebsite.self).url(forResource: "auto-refresh", withExtension: "html")
+        server.GET[Page.autoRefresh.path] = { _ in
+            guard let url = autoRefreshResource, let body = try? Data(contentsOf: url) else {
+                return .internalServerError
+            }
+            return .raw(200, "OK", [
+                "Cache-Control": "no-store",
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Length": String(body.count),
+            ]) { try $0.write(body) }
+        }
+        server.GET["/features/auto-refresh-loaded"] = { request in
+            guard let token = request.queryParams.first(where: { $0.0 == "run" })?.1,
+                  let run = UUID(uuidString: token) else {
+                return .badRequest(nil)
+            }
+            state.recordAutoRefreshLoad(for: run)
+            return .raw(204, "No Content", ["Cache-Control": "no-store"], nil)
         }
         for download in Download.all {
             server[download.path] = { request in
@@ -133,6 +153,14 @@ final class LocalUITestWebsite {
         state.updateBrowsingPage()
     }
 
+    func autoRefreshURL(run: UUID) -> String {
+        "http://\(hostAndPort)\(Page.autoRefresh.path)?run=\(run.uuidString)"
+    }
+
+    func autoRefreshLoadCount(for run: UUID) -> Int {
+        state.autoRefreshLoadCount(for: run)
+    }
+
     @discardableResult
     func startDownload(_ download: Download,
                        in app: XCUIApplication,
@@ -152,6 +180,7 @@ final class LocalUITestWebsite {
         private let lock = NSLock()
         private var pending: [String: XCTestExpectation] = [:]
         private var didUpdateBrowsingPage = false
+        private var autoRefreshLoads: [UUID: Int] = [:]
 
         var browsingHeading: String {
             lock.withLock { didUpdateBrowsingPage ? LocalUITestWebsite.refreshedHeading : Page.browsing.title }
@@ -159,6 +188,16 @@ final class LocalUITestWebsite {
 
         func updateBrowsingPage() {
             lock.withLock { didUpdateBrowsingPage = true }
+        }
+
+        func recordAutoRefreshLoad(for run: UUID) {
+            lock.withLock {
+                autoRefreshLoads[run, default: 0] += 1
+            }
+        }
+
+        func autoRefreshLoadCount(for run: UUID) -> Int {
+            lock.withLock { autoRefreshLoads[run, default: 0] }
         }
 
         func expectRequest(for path: String) -> XCTestExpectation {

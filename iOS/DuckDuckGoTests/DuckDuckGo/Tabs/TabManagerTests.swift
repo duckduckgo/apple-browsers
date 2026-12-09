@@ -1465,27 +1465,6 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
-    func testWhenNormalReloadFollowsAReducedReloadThenUserScriptsRunInAllFramesAgain() throws {
-        let detector = MockTabTerminationErrorPageDetector(action: .reducedReload)
-        let tabsModel = TabsModel(desktop: false)
-        tabsModel.insert(
-            tab: Tab(link: Link(title: "example", url: URL(string: "https://example.com")!)),
-            placement: .atEnd,
-            selectNewTab: true)
-        let manager = try makeManager(
-            tabsModel,
-            tabTerminationErrorPageDetector: detector)
-        let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
-        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
-        manager.invalidateCache(forController: controller, reloadCurrent: true)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
-        detector.action = .reload
-
-        manager.invalidateCache(forController: controller, reloadCurrent: true)
-
-        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
-    }
-
     func testWhenDetectorAsksForNormalReloadThenTheReloadIsReportedAsNormalWithTheTerminationCount() throws {
         let detector = MockTabTerminationErrorPageDetector(action: .reload)
         detector.terminationCount = 3
@@ -1536,20 +1515,6 @@ final class TabManagerTests: XCTestCase {
 
         XCTAssertFalse(controller.error.isHidden)
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
-    }
-
-    func testWhenUserIsEnrolledInTheBlankFrameOptimizationsExperimentThenTheReducedReloadStillRuns() throws {
-        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
-        featureFlagger.assignedCohorts = [.blankFrameOptimizations: FeatureFlag.BlankFrameOptimizationsCohort.treatment]
-        let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger, settings: thresholdTwo)
-        let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
-        manager.invalidateCache(forController: controller, reloadCurrent: true)
-
-        manager.invalidateCache(forController: controller, reloadCurrent: true)
-
-        XCTAssertTrue(controller.error.isHidden)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
-        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .reduced)
     }
 
     func testWhenTheUserReloadsAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() throws {

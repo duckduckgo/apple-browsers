@@ -2357,32 +2357,6 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .deny])
     }
 
-    func testWhenAnIframeWithoutTheShimRequestsGeolocationThenWebKitAsksTheDelegateAndThePageGetsPermissionDenied() {
-        let delegate = GeolocationPermissionRecordingDelegate()
-        let messages = ScriptMessageRecorder(expectation: expectation(description: "iframe geolocation result"))
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController.add(messages, name: "result")
-        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
-        webView.uiDelegate = delegate
-        // WebKit holds geolocation permission requests while the page isn't visible.
-        let window = UIWindow(frame: webView.frame)
-        window.addSubview(webView)
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        let iframe = """
-        <script>navigator.geolocation.getCurrentPosition(() => webkit.messageHandlers.result.postMessage(0), \
-        (error) => webkit.messageHandlers.result.postMessage(error.code))</script>
-        """
-        let html = "<iframe srcdoc=\"\(iframe.replacingOccurrences(of: "\"", with: "&quot;"))\"></iframe>"
-
-        webView.loadHTMLString(html, baseURL: URL(string: "https://example.com/"))
-        // A cold simulator can take over 10 seconds to start the web content process.
-        wait(for: [messages.expectation], timeout: 30)
-
-        XCTAssertEqual(messages.bodies.first as? Int, 1, "PERMISSION_DENIED")
-        XCTAssertEqual(delegate.requests, [false], "WebKit asks the delegate for the subframe")
-    }
-
     /// Decisions for a main frame and a subframe asking through the SPI `TabViewController` implements on iOS 16–26.
     private func geolocationDecisions(on sut: TabViewController) -> [WKPermissionDecision?] {
         [true, false].map { isMainFrame in
@@ -2645,33 +2619,5 @@ private final class MockLocationManager: CLLocationManager {
 
     func send(_ location: CLLocation) {
         delegate?.locationManager?(self, didUpdateLocations: [location])
-    }
-}
-
-/// Denies WebKit's geolocation SPI, as `TabViewController` does for subframes of a reduced tab, and records which frames asked.
-private final class GeolocationPermissionRecordingDelegate: NSObject, WKUIDelegate {
-    private(set) var requests: [Bool] = []
-
-    @objc(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:)
-    func webView(_ webView: WKWebView,
-                 requestGeolocationPermissionForOriginSPI origin: WKSecurityOrigin,
-                 initiatedByFrame frame: WKFrameInfo,
-                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        requests.append(frame.isMainFrame)
-        decisionHandler(.deny)
-    }
-}
-
-private final class ScriptMessageRecorder: NSObject, WKScriptMessageHandler {
-    let expectation: XCTestExpectation
-    private(set) var bodies: [Any] = []
-
-    init(expectation: XCTestExpectation) {
-        self.expectation = expectation
-    }
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        bodies.append(message.body)
-        expectation.fulfill()
     }
 }

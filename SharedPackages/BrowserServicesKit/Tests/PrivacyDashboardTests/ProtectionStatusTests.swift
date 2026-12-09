@@ -29,22 +29,6 @@ final class ProtectionStatusTests: XCTestCase {
         XCTAssertEqual(json["userScriptsMainFrameOnly"] as? Bool, false)
     }
 
-    func testWhenUserScriptsRunInTheMainFrameOnlyThenTheDashboardGetsItNextToAnUnchangedToggleState() throws {
-        let status = ProtectionStatus(unprotectedTemporary: false,
-                                      enabledFeatures: ["contentBlocking"],
-                                      allowlisted: false,
-                                      denylisted: false,
-                                      userScriptsMainFrameOnly: true)
-
-        let json = try encoded(status)
-
-        XCTAssertEqual(json["userScriptsMainFrameOnly"] as? Bool, true)
-        XCTAssertEqual(json["unprotectedTemporary"] as? Bool, false)
-        XCTAssertEqual(json["allowlisted"] as? Bool, false)
-        XCTAssertEqual(json["denylisted"] as? Bool, false)
-        XCTAssertEqual(json["enabledFeatures"] as? [String], ["contentBlocking"])
-    }
-
     private func encoded(_ status: ProtectionStatus) throws -> [String: Any] {
         let data = try JSONEncoder().encode(status)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])

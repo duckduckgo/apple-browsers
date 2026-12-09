@@ -67,32 +67,27 @@ final class WebContentHealthPixelTests: XCTestCase {
 
     func testTerminationReloadResultReportsTheAttemptAndTheBlankFrameOptimizationsCohort() {
         let pixelFiring = MockWebContentHealthPixelFiring()
-        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring, isReducedReloadOn: { true }) { .treatment }
+        var cohort = BlankFrameOptimizationsCohort.treatment
+        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring, isReducedReloadOn: { true }) { cohort }
 
         tracker.begin(.init(recovery: .deferred, mode: .reduced, termination: .second))
         tracker.didFinish()
-
-        XCTAssertEqual(pixelFiring.calls.first?.event.parameters, ["outcome": "finished",
-                                                                   "recovery": "deferred",
-                                                                   "mode": "reduced",
-                                                                   "termination": "2",
-                                                                   "reduced_reload": "true",
-                                                                   "blank_frame_optimizations": "treatment"])
-    }
-
-    func testTheReloadWithoutProtectionsIsReportedAsMainFrameOnly() {
-        let pixelFiring = MockWebContentHealthPixelFiring()
-        var tracker = TerminationReloadMonitor(pixelFiring: pixelFiring, isReducedReloadOn: { true }) { .control }
-
+        cohort = .control
         tracker.begin(.init(recovery: .immediate, mode: .mainFrameOnly, termination: .thirdOrLater))
         tracker.didTerminate()
 
-        XCTAssertEqual(pixelFiring.calls.first?.event.parameters, ["outcome": "terminated",
-                                                                   "recovery": "immediate",
-                                                                   "mode": "main_frame_only",
-                                                                   "termination": "3-plus",
-                                                                   "reduced_reload": "true",
-                                                                   "blank_frame_optimizations": "control"])
+        XCTAssertEqual(pixelFiring.calls.map { $0.event.parameters }, [["outcome": "finished",
+                                                                         "recovery": "deferred",
+                                                                         "mode": "reduced",
+                                                                         "termination": "2",
+                                                                         "reduced_reload": "true",
+                                                                         "blank_frame_optimizations": "treatment"],
+                                                                        ["outcome": "terminated",
+                                                                         "recovery": "immediate",
+                                                                         "mode": "main_frame_only",
+                                                                         "termination": "3-plus",
+                                                                         "reduced_reload": "true",
+                                                                         "blank_frame_optimizations": "control"]])
     }
 
     func testTheLastReloadIsKeptForTheNextErrorPageOnly() {

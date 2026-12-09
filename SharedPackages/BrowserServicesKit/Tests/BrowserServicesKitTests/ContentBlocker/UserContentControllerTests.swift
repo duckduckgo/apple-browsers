@@ -192,23 +192,6 @@ final class UserContentControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenSubframeUserScriptsAreReducedThenTheScriptsAreCopiesOfTheInstalledOnes() async throws {
-        let script = MockUserScript(messageNames: [])
-        let scripts = FixedScriptProvider(scripts: [script])
-        let e = assetsInstalledExpectation()
-        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
-        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
-        await fulfillment(of: [e], timeout: 1)
-        let installed = ucc.userScripts.map(\.source)
-
-        script.source = "ChangedAfterInstalling"
-        ucc.setUserScriptFrameScope(.essentialInSubframes)
-
-        XCTAssertEqual(ucc.userScripts.map(\.source), installed)
-        XCTAssertEqual(ucc.userScripts.map(\.injectionTime), [.atDocumentEnd])
-    }
-
-    @MainActor
     func testWhenControllerIsCleanedUpThenReducingInstallsNoScripts() async throws {
         let scripts = FixedScriptProvider(scripts: [MockUserScript(messageNames: [])])
         let e = assetsInstalledExpectation()

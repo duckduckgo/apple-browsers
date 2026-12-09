@@ -33,6 +33,8 @@ final class OfflineGamesTabTests: XCTestCase {
 
         XCTAssertFalse(sut.errorReportBrokenSiteButton.isHidden)
         XCTAssertEqual(sut.errorReportBrokenSiteButton.title(for: .normal), UserText.offlineGamesPlayButton)
+        sut.errorReportBrokenSiteButton.updateConfiguration()
+        XCTAssertEqual(sut.errorReportBrokenSiteButton.titleLabel?.font.familyName, "Dax Pixel")
     }
 
     @MainActor

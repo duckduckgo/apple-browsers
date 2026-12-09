@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import CoreText
 import DesignResourcesKit
 import DuckUI
+import OfflineGames
 import UIKit
 
 extension TabViewController {
@@ -31,20 +33,24 @@ extension TabViewController {
         var buttonConfiguration = UIButton.Configuration.plain()
         buttonConfiguration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary)
         buttonConfiguration.contentInsets = .zero
-        buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var transformed = incoming
-            transformed.font = UIFont.daxBodyRegular()
-            return transformed
-        }
         errorReportBrokenSiteButton.configuration = buttonConfiguration
         errorReportBrokenSiteButton.contentHorizontalAlignment = .center
-        errorReportBrokenSiteButton.configurationUpdateHandler = { button in
+        errorReportBrokenSiteButton.configurationUpdateHandler = { [weak self] button in
             guard var configuration = button.configuration else { return }
             configuration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary).withAlphaComponent(button.isHighlighted ? 0.7 : 1)
             configuration.background.backgroundColor = .clear
+            let font = (self?.isOfferingOfflineGame == true ? Self.offlineGamesButtonFont : nil) ?? UIFont.daxBodyRegular()
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var transformed = incoming
+                transformed.font = font
+                return transformed
+            }
             button.configuration = configuration
         }
     }
+
+    /// The games' pixel font, when it can draw the button's title.
+    private static let offlineGamesButtonFont = OfflineGamesFont.font(ofSize: 16, drawing: UserText.offlineGamesPlayButton).map { $0 as UIFont }
 
     func configureRootView() {
         class RootView: UIView { }

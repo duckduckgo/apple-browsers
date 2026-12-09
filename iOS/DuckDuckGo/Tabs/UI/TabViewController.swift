@@ -236,7 +236,13 @@ class TabViewController: UIViewController {
         case tabTermination
         case offlineGame
     }
-    private var actionableErrorPage: ActionableErrorPage?
+    private var actionableErrorPage: ActionableErrorPage? {
+        didSet { errorReportBrokenSiteButton.setNeedsUpdateConfiguration() }
+    }
+    var isOfferingOfflineGame: Bool {
+        guard case .offlineGame = actionableErrorPage else { return false }
+        return true
+    }
     private var isAfterTabTermination: Bool {
         guard case .tabTermination = actionableErrorPage else { return false }
         return true

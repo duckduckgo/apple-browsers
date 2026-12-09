@@ -40,15 +40,17 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    **Strings:** for every localized key you delete from code, find where it is stored and remove it
    there once nothing still uses it. Search the whole platform tree, not just the target (e.g.
    `git grep -F '"<key>"' -- macOS`), because local packages can read the app's table through
-   `Bundle.main`; add `SharedPackages` when the string lives there. The other platform keeps its
-   own copy, so its uses don't count. A key that is the English text itself can also be reached through interpolation
+   `Bundle.main`. The other platform keeps its own copy, so its uses don't count, except for a
+   string in `SharedPackages`: both platforms read that catalog, so search `iOS`, `macOS` and
+   `SharedPackages`. A key that is the English text itself can also be reached through interpolation
    (`"Select \(name) Folder…"` resolves `Select %@ Folder…`), so search for its fixed parts too.
    - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`, a package's
      `Resources/` or a `SharedPackages` package): delete the key's entry, translations included.
      Builds never remove catalog entries and CI doesn't flag the leftovers.
    - **Legacy `.strings`/`.stringsdict`** (most of iOS): `iOS/scripts/loc_update.sh` regenerates
-     only the English `Localizable.strings` of the trees it lists, so run it for those and delete
-     the English entry by hand everywhere else, including every `.stringsdict`. Leave the other `<lang>.lproj` files alone: a Smartling translation job removes
+     only the English `Localizable.strings` of the trees it lists, so run it for those, check it deleted
+     only the keys you removed (a package can read the app's table through `Bundle.main`), and
+     delete the English entry by hand everywhere else, including every `.stringsdict`. Leave the other `<lang>.lproj` files alone: a Smartling translation job removes
      them, so CI's non-blocking "Orphaned Translations" warning on the PR is expected.
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both

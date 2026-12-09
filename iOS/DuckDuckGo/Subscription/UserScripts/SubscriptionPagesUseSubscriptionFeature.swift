@@ -279,6 +279,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     lazy var messageOriginPolicy: MessageOriginPolicy = .only(rules: [
         HostnameMatchingRule.makeExactRule(for: subscriptionManager.url(for: .baseURL)) ?? .exact(hostname: OriginDomains.duckduckgo)
     ])
+    let messageFramePolicy: MessageFramePolicy = .mainFrame
 
     var originalMessage: WKScriptMessage?
     

@@ -28,7 +28,7 @@ final class OfflineGameViewController: UIViewController {
     var onClose: (() -> Void)?
     private let dataStore: WKWebsiteDataStore
 
-    /// `dataStore` is the presenting tab's, so the Fire button erases what the games save.
+    /// `dataStore` is the presenting tab's, so games in Fire mode keep what they save only in memory.
     init(dataStore: WKWebsiteDataStore) {
         self.dataStore = dataStore
         super.init(nibName: nil, bundle: nil)

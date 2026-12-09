@@ -49,7 +49,7 @@ public protocol DDGWebsiteDataRecord {
 
 public struct WebsiteDataStoreWrapper: DDGWebsiteDataStore {
 
-    public let wrapped: WKWebsiteDataStore
+    let wrapped: WKWebsiteDataStore
 
     public init(wrapped: WKWebsiteDataStore) {
         self.wrapped = wrapped

@@ -2608,7 +2608,6 @@ class TabViewController: UIViewController {
     }
 
     @IBAction func onBottomOfScreenTapped(_ sender: UITapGestureRecognizer) {
-        chromeDelegate?.recordToolbarRevealBottomTap(from: self)
         showBars()
     }
 
@@ -2839,7 +2838,6 @@ class TabViewController: UIViewController {
     private func handleFullscreenStateChange(_ state: WKWebView.FullscreenState) {
         switch state {
         case .enteringFullscreen:
-            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             handOverWebViewLayoutToWebKit()
         case .notInFullscreen:
             restoreWebViewLayoutAfterFullscreen()
@@ -3681,7 +3679,6 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
-            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
             cancelPageTranslation()

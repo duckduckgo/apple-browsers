@@ -116,6 +116,79 @@ class BarsAnimatorTests: XCTestCase {
         XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(1)])
     }
 
+    func testChromeManagerRevealsHiddenFloatingBarsWhenThePageJumpsToItsRoundedTop() {
+        let (manager, delegate, scrollView) = makeChromeManagerWithHiddenFloatingBars(topInset: 44.0005)
+        let top = -scrollView.adjustedContentInset.top
+
+        scrollView.contentOffset.y = top + 20
+        manager.scrollViewDidScroll(scrollView)
+        XCTAssertTrue(delegate.receivedMessages.isEmpty)
+
+        scrollView.contentOffset.y = -44
+        XCTAssertGreaterThan(scrollView.contentOffset.y, top)
+        manager.scrollViewDidScroll(scrollView)
+
+        XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(1)])
+    }
+
+    func testChromeManagerRevealsHiddenFloatingBarsWhenDraggingStartsAtTheTopWithoutBounce() {
+        let (manager, delegate, scrollView) = makeChromeManagerWithHiddenFloatingBars()
+        scrollView.bounces = false
+        scrollView.delegate = nil
+        scrollView.contentOffset.y = -scrollView.adjustedContentInset.top
+        scrollView.delegate = manager
+
+        manager.scrollViewWillBeginDragging(scrollView)
+
+        XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(1)])
+    }
+
+    func testChromeManagerKeepsFloatingBarsHiddenAtTheTopWhenScrollInteractionIsDisabled() {
+        let (manager, delegate, scrollView) = makeChromeManagerWithHiddenFloatingBars()
+        delegate.isChromeScrollInteractionDisabled = true
+
+        scrollView.contentOffset.y = -scrollView.adjustedContentInset.top
+        manager.scrollViewDidScroll(scrollView)
+        manager.scrollViewWillBeginDragging(scrollView)
+
+        XCTAssertTrue(delegate.receivedMessages.isEmpty)
+    }
+
+    func testChromeManagerKeepsFloatingBarsHiddenAtTheTopInMinimalChromeLayout() {
+        let (manager, delegate, scrollView) = makeChromeManagerWithHiddenFloatingBars()
+        delegate.isInMinimalChromeLayout = true
+
+        scrollView.contentOffset.y = -scrollView.adjustedContentInset.top
+        manager.scrollViewDidScroll(scrollView)
+        manager.scrollViewWillBeginDragging(scrollView)
+
+        XCTAssertTrue(delegate.receivedMessages.isEmpty)
+    }
+
+    private func makeChromeManagerWithHiddenFloatingBars(topInset: CGFloat = 44) -> (BrowserChromeManager, BrowserChromeDelegateMock, UIScrollView) {
+        let manager = BrowserChromeManager()
+        let delegate = BrowserChromeDelegateMock()
+        delegate.isFloatingChromeEnabled = true
+        delegate.canHideBars = true
+        manager.delegate = delegate
+        let scrollView = mockTallScrollView()
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.contentInset.top = topInset
+        scrollView.contentOffset.y = 300
+        manager.attach(to: scrollView)
+
+        manager.scrollViewWillBeginDragging(scrollView)
+        var targetOffset = scrollView.contentOffset
+        manager.scrollViewWillEndDragging(scrollView, withVelocity: CGPoint(x: 0, y: 1), targetContentOffset: &targetOffset)
+        manager.scrollViewDidEndDecelerating(scrollView)
+        XCTAssertEqual(delegate.receivedMessages, [.setBarsVisibility(0)])
+        delegate.currentBarsVisibility = 0
+        delegate.isToolbarHidden = true
+        delegate.receivedMessages.removeAll()
+        manager.scrollViewDidScroll(scrollView)
+        return (manager, delegate, scrollView)
+    }
+
     func testClassicChromeKeepsScrollDelegateAfterDetach() {
         let manager = BrowserChromeManager()
         let delegate = BrowserChromeDelegateMock()

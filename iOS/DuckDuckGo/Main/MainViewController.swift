@@ -413,24 +413,8 @@ class MainViewController: UIViewController {
     private var settingsCancellables = Set<AnyCancellable>()
     private var webViewViewportRefreshCancellable: AnyCancellable?
     private lazy var floatingDomainCapsuleController = FloatingDomainCapsuleController { [weak self] in
-        guard let self else { return }
-        if let tab = self.currentTab {
-            self.beginToolbarRevealAttempt(from: tab)
-        }
-        self.chromeManager.reset(animated: true)
+        self?.chromeManager.reset(animated: true)
     }
-    private lazy var toolbarRevealInstrumentation: ToolbarRevealInstrumentation = {
-#if DEBUG
-        let isSampled: Bool? = ProcessInfo.isRunningUITests ? true : nil
-#else
-        let isSampled: Bool? = nil
-#endif
-        return ToolbarRevealInstrumentation(
-            isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.toolbarRevealTelemetry) },
-            pixelFiring: pixelFiring,
-            isSampled: isSampled
-        )
-    }()
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
@@ -442,7 +426,6 @@ class MainViewController: UIViewController {
     private(set) var isTabSwitcherTransitionOwningToolbar = false
 
     func beginTabSwitcherToolbarOwnership() {
-        interruptToolbarRevealAttempt()
         isTabSwitcherTransitionOwningToolbar = true
     }
 
@@ -1133,9 +1116,6 @@ class MainViewController: UIViewController {
         }
         chromeManager.onScrollStateChanged = { [weak self] in
             self?.currentTab?.applyDeferredFloatingUIInsetsIfNeeded()
-        }
-        chromeManager.makeToolbarRevealScrollAttempt = { [weak self] in
-            self?.makeToolbarRevealScrollAttempt()
         }
         initTabButton()
         initBookmarksButton()
@@ -2063,7 +2043,6 @@ class MainViewController: UIViewController {
     }
 
     @objc private func onAppDidEnterBackground() {
-        interruptToolbarRevealAttempt()
         retractStagedNewTabPageFocusAndCancelPendingAppOpenKeyboard()
         if newTabPagePresentation.hasPresentedPage, let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
             ntpAfterIdleInstrumentation.appBackgroundedFromNTP(afterIdle: tab.openedAfterIdle)
@@ -2090,7 +2069,6 @@ class MainViewController: UIViewController {
     }
 
     @objc func onAddressBarPositionChanged() {
-        interruptToolbarRevealAttempt()
         revealFloatingChromeImmediately()
         if !isAnyAITabUTIState {
             viewCoordinator.moveAddressBarToPosition(appSettings.currentAddressBarPosition)
@@ -2364,9 +2342,6 @@ class MainViewController: UIViewController {
         let safeAreaFrame = view.safeAreaLayoutGuide.layoutFrame.insetBy(dx: 0, dy: -additionalSafeAreaInsets.bottom)
         let intersection = safeAreaFrame.intersection(keyboardFrameInView)
         let keyboardVisible = intersection.height > 0
-        if keyboardVisible && !isKeyboardOverlappingContent {
-            interruptToolbarRevealAttempt()
-        }
         isKeyboardOverlappingContent = keyboardVisible
         keyboardHeight = keyboardFrameInView.height
         updateOnScreenKeyboardVisibility(view.bounds.intersection(keyboardFrameInView).height)
@@ -2885,7 +2860,6 @@ class MainViewController: UIViewController {
                                       sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen) {
         reportDuckAISessionCurrentTab()
         guard !autoClearInProgress else { return }
-        interruptToolbarRevealAttempt()
 
         if tabManager.currentTabsModel.tabs.isEmpty && tabManager.currentTabsModel.allowsEmpty {
             showTabSwitcher()
@@ -3731,7 +3705,6 @@ class MainViewController: UIViewController {
     }
 
     private func attachTab(tab: TabViewController) {
-        interruptToolbarRevealAttempt()
         // Navigating away from the NTP ends this page's lifetime; switching to another tab does not.
         newTabPageControllerStore.removePage(for: tab.tabModel)
         reportDuckAISessionVisibleTab(tab.tabModel)
@@ -6095,68 +6068,6 @@ extension MainViewController: BrowserChromeDelegate {
     func resetBars(animated: Bool) {
         chromeManager.reset(animated: animated)
     }
-
-    func recordToolbarRevealBottomTap(from tab: TabViewController) {
-        beginToolbarRevealAttempt(from: tab)
-    }
-
-    func interruptToolbarRevealAttempt(from tab: TabViewController) {
-        guard currentTab === tab else { return }
-        interruptToolbarRevealAttempt()
-    }
-
-    private func interruptToolbarRevealAttempt() {
-        chromeManager?.cancelToolbarRevealScrollAttempt()
-        toolbarRevealInstrumentation.interrupt()
-    }
-
-    private func makeToolbarRevealScrollAttempt() -> (() -> Void)? {
-        guard toolbarRevealInstrumentation.canBeginAttempt,
-              let tab = currentTab,
-              let state = toolbarRevealState(for: tab), !state.isVisible else { return nil }
-        return { [weak self, weak tab] in
-            guard let self, let tab else { return }
-            self.beginToolbarRevealAttempt(from: tab, initialState: state)
-        }
-    }
-
-    private func beginToolbarRevealAttempt(from tab: TabViewController,
-                                           initialState: ToolbarRevealInstrumentation.State? = nil) {
-        guard toolbarRevealInstrumentation.canBeginAttempt,
-              let currentState = toolbarRevealState(for: tab) else { return }
-        toolbarRevealInstrumentation.begin(state: initialState ?? currentState) { [weak self, weak tab] in
-            guard let self, let tab else { return nil }
-            return self.toolbarRevealState(for: tab)
-        }
-    }
-
-    private func toolbarRevealState(for tab: TabViewController) -> ToolbarRevealInstrumentation.State? {
-        guard #available(iOS 26, *), isFloatingUIEnabled, currentTab === tab, !tab.isAITab,
-              !isInMinimalChromeLayout, !isTabSwitcherTransitionOwningToolbar, tabSwitcherController == nil,
-              presentedViewController == nil, unifiedToggleInputCoordinator?.isActive != true,
-              !keyboardShowing, !isKeyboardOverlappingContent, !isKeyboardHiding,
-              findInPageView?.isHidden != false, !isFindInPageChromeLockActive,
-              let window = viewIfLoaded?.window, window.windowScene?.activationState == .foregroundActive,
-              let webView = tab.webView, !tab.isLoading, !webView.isHidden, webView.window === window,
-              webView.fullscreenState == .notInFullscreen, webView.findInteraction?.isFindNavigatorVisible != true,
-              let toolbar = viewCoordinator.toolbar, let navigationBar = viewCoordinator.navigationBarContainer else { return nil }
-
-        func renderedAlpha(of view: UIView) -> CGFloat {
-            guard !view.isHidden, view.window === window, window.bounds.intersects(view.convert(view.bounds, to: window)) else { return 0 }
-            return view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
-        }
-
-        let toolbarAlpha = renderedAlpha(of: toolbar)
-        let omnibarContainer: UIView = viewCoordinator.isOmnibarInToolbar ? toolbar : navigationBar
-        let omnibarAlpha = min(renderedAlpha(of: omnibarContainer), renderedAlpha(of: omniBar.barView))
-        let isVisible = currentBarsVisibility == 1 && toolbarAlpha >= 0.99 && omnibarAlpha >= 0.99
-
-        let scrollView = webView.scrollView
-        return .init(isVisible: isVisible,
-                     animating: chromeMorphAnimator.isAnimating,
-                     scrolling: scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating,
-                     delegateAttached: chromeManager.isAttached(to: scrollView))
-    }
     
     func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
         guard percent == 0 || findInPageView?.isHidden != false else { return }
@@ -6304,9 +6215,6 @@ extension MainViewController: BrowserChromeDelegate {
 
     private func postChromeVisibilityNotification(for percent: CGFloat) {
         guard percent == 0 || percent == 1 else { return }
-        if toolbarRevealInstrumentation.hasPendingAttempt, let tab = currentTab, let state = toolbarRevealState(for: tab) {
-            toolbarRevealInstrumentation.didUpdate(state: state)
-        }
         NotificationCenter.default.post(
             name: .browserChromeVisibilityChanged,
             object: nil,

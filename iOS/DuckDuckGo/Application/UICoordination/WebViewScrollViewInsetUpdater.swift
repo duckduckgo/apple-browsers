@@ -46,13 +46,17 @@ enum WebViewScrollViewInsetUpdater {
 
     static func shouldDeferDuringTopBounce(_ scrollView: UIScrollView) -> Bool {
         (scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating)
-            && scrollView.contentOffset.y + scrollView.adjustedContentInset.top <= topPositionTolerance
+            && isAtFloatingPageTop(scrollView)
+    }
+
+    static func isAtFloatingPageTop(_ scrollView: UIScrollView) -> Bool {
+        scrollView.contentOffset.y + scrollView.adjustedContentInset.top <= topPositionTolerance
     }
 
     static func update(_ scrollView: UIScrollView, insets: UIEdgeInsets, isFloatingUIEnabled: Bool = false, animated: Bool = false) {
         if scrollView.contentInset != insets {
             let isPinnedToTop = isFloatingUIEnabled
-                ? scrollView.contentOffset.y + scrollView.adjustedContentInset.top <= topPositionTolerance
+                ? isAtFloatingPageTop(scrollView)
                 : scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top
             scrollView.contentInset = insets
             if isPinnedToTop {

@@ -252,6 +252,9 @@ extension LocalStatisticsStore {
     /// Debug helper: clears install-attribution state so the next launch re-runs first-launch logic
     /// (variant assignment from xattr, ATB request, install pixel). Bypasses the property-setter
     /// assertions on `atb` / `installDate` since this clearing is intentional.
+    ///
+    /// Call it on an instance that has a private pixel data store, not `LocalPixelDataStore.shared`. Then the running
+    /// app keeps the values, and `StatisticsLoader` does not request install statistics again before the next launch.
     func resetInstallAttributionState() {
         pixelDataStore.removeValue(forKey: Keys.atb)
         pixelDataStore.removeValue(forKey: Keys.variant)

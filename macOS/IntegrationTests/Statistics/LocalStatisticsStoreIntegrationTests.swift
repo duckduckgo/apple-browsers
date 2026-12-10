@@ -74,4 +74,32 @@ final class LocalStatisticsStoreIntegrationTests: XCTestCase {
         XCTAssertEqual(variant, testVariant)
     }
 
+    /// The debug reset must change only the database. If it also emptied the shared cache, the statistics loader would
+    /// request install statistics again at the next page load, and the next launch would not be a first launch.
+    @MainActor
+    func testWhenInstallStatisticsAreReset_ThenTheDatabaseIsClearedAndTheRunningAppKeepsTheValues() {
+        LocalStatisticsStore().variant = testVariant
+        XCTAssertTrue(waitForVariantInDatabase(toBe: testVariant))
+
+        Application.appDelegate.resetInstallStatistics()
+
+        XCTAssertTrue(waitForVariantInDatabase(toBe: nil))
+        XCTAssertEqual(LocalStatisticsStore().variant, testVariant)
+    }
+
+    /// Runs the main run loop until a new store on the app's database reads the given variant. The database writes
+    /// are asynchronous, and a new store reads the database, not the shared cache.
+    @MainActor
+    private func waitForVariantInDatabase(toBe expectedVariant: String?, timeout: TimeInterval = 5) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            let databaseStore = LocalPixelDataStore(database: Application.appDelegate.database.db)
+            if LocalStatisticsStore(pixelDataStore: databaseStore).variant == expectedVariant {
+                return true
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        } while Date() < deadline
+        return false
+    }
+
 }

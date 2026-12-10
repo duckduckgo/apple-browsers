@@ -23,6 +23,12 @@ import Persistence
 import PrivacyConfig
 import WebExtensions
 
+/// A password manager extension detected in another browser during an import.
+struct DetectedPasswordManagerExtension: Codable, Equatable {
+    let extensionID: ChromeWebStoreID
+    let browser: DataImport.Source
+}
+
 /// Remembers which password manager extensions were detected in other browsers during an import.
 struct DetectedPasswordManagerExtensionsStore {
 
@@ -35,42 +41,30 @@ struct DetectedPasswordManagerExtensionsStore {
         self.featureFlagger = featureFlagger
     }
 
-    /// The browser each extension was last detected in.
-    var extensions: [ChromeWebStoreID: DataImport.Source] {
-        var extensions: [ChromeWebStoreID: DataImport.Source] = [:]
-        for (identifier, source) in storedExtensions {
-            guard let identifier = ChromeWebStoreID(rawValue: identifier), let source = DataImport.Source(rawValue: source) else {
-                continue
-            }
-            extensions[identifier] = source
-        }
-        return extensions
-    }
-
-    /// Adds to what earlier imports detected. An extension detected again keeps only the latest browser.
-    /// Does nothing while the promos are off.
-    func record(_ detected: Set<ChromeWebStoreID>, in source: DataImport.Source) {
-        guard featureFlagger.isFeatureOn(.passwordManagerExtensionPromos) else { return }
-
-        var stored = storedExtensions
-        for identifier in detected {
-            stored[identifier.rawValue] = source.rawValue
-        }
-
+    /// Most recently detected first, each with the browser it was last detected in.
+    var extensions: [DetectedPasswordManagerExtension] {
         do {
-            try keyValueStore.set(stored, forKey: key)
-        } catch {
-            Logger.webExtensions.error("Could not save the detected password manager extensions: \(error.localizedDescription)")
-        }
-    }
-
-    /// Extension IDs mapped to the import source they were last detected in.
-    private var storedExtensions: [String: String] {
-        do {
-            return try keyValueStore.object(forKey: key) as? [String: String] ?? [:]
+            guard let data = try keyValueStore.object(forKey: key) as? Data else { return [] }
+            return try JSONDecoder().decode([DetectedPasswordManagerExtension].self, from: data)
         } catch {
             Logger.webExtensions.error("Could not read the detected password manager extensions: \(error.localizedDescription)")
-            return [:]
+            return []
+        }
+    }
+
+    /// Puts the detected extensions first. An extension detected again moves to the front with the latest browser.
+    /// Does nothing while the promos are off.
+    func record(_ detected: Set<ChromeWebStoreID>, in browser: DataImport.Source) {
+        guard featureFlagger.isFeatureOn(.passwordManagerExtensionPromos) else { return }
+
+        // A Set has no order, so the catalog order keeps each import's entries stable.
+        let latest = ChromeWebStoreID.allCases.filter(detected.contains).map { DetectedPasswordManagerExtension(extensionID: $0, browser: browser) }
+        let earlier = extensions.filter { !detected.contains($0.extensionID) }
+
+        do {
+            try keyValueStore.set(try JSONEncoder().encode(latest + earlier), forKey: key)
+        } catch {
+            Logger.webExtensions.error("Could not save the detected password manager extensions: \(error.localizedDescription)")
         }
     }
 }

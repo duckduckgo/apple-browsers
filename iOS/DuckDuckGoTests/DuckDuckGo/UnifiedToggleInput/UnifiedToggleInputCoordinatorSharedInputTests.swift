@@ -20,6 +20,7 @@
 import AIChat
 import Combine
 import Core
+@_spi(Testing) import PixelKit
 import UIKit
 import XCTest
 @testable import DuckDuckGo
@@ -43,6 +44,20 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(sut.currentText, "What is this?")
         XCTAssertEqual(sut.modelStore.persistedModelId, "vision")
         XCTAssertEqual(instrumentation.failures, [])
+    }
+
+    func testWhenSharedImagesAttachThenEachIsReportedAsFromTheShareSheet() {
+        let pixelKit = PixelKitMock()
+        let sut = makeCoordinator(selectedModelId: "vision", pixelKit: pixelKit)
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+
+        sut.attachSharedInput(makeInput([.image, .image], text: nil), toTab: tab, instrumentation: instrumentation)
+
+        let sources = pixelKit.actualFireCalls
+            .filter { $0.pixel.name == Pixel.Event.unifiedToggleInputImageAttached.name }
+            .compactMap { $0.additionalParameters?["source"] }
+        XCTAssertEqual(sources, ["share_sheet", "share_sheet"])
     }
 
     func testWhenSelectedModelCannotTakeImagesThenTheChatMovesToOneThatCan() {
@@ -269,11 +284,12 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeCoordinator(selectedModelId: String) -> UnifiedToggleInputCoordinator {
+    private func makeCoordinator(selectedModelId: String, pixelKit: PixelKitMock = PixelKitMock()) -> UnifiedToggleInputCoordinator {
         let preferences = StubAIChatPreferences()
         preferences.selectedModelId = selectedModelId
         let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true, preferences: preferences,
-                                                        duckAIWideEventInstrumentation: nil)
+                                                        duckAIWideEventInstrumentation: nil,
+                                                        pixelFiring: UTIPixelFiring(pixelKit: { pixelKit }))
         coordinator.modelStore.attachmentLimits = AIChatAttachmentTierLimits(
             files: AIChatAttachmentFileLimits(maxPerConversation: 3, maxFileSizeMB: 5, maxTotalFileSizeBytes: 5_242_880, maxPagesPerFile: 8),
             images: AIChatAttachmentImageLimits(maxPerTurn: 3, maxPerConversation: 5, maxInputCharsWithAttachments: 4500)

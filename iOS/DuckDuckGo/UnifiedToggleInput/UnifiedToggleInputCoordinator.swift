@@ -3956,7 +3956,13 @@ extension UnifiedToggleInputCoordinator {
             case .file(let attachment):
                 addFileAttachment(attachment, source: Self.sharedFileAttachmentSource)
             }
-            guard attachmentCount == countBefore else { continue }
+            guard attachmentCount == countBefore else {
+                // PDFs report theirs as they're added; images added here don't.
+                if file.kind == .image {
+                    pixelReporter.reportImageAttached(source: Self.sharedFileAttachmentSource)
+                }
+                continue
+            }
             if file.kind == .image, selectedModel?.supportsImageUpload == true {
                 imagesOverLimit += 1
             } else {

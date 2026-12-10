@@ -39,6 +39,7 @@ struct RedesignedFocusedSearchModulesView: View {
     /// Hidden while the input card glides across the hatch's place.
     var isEscapeHatchHeld = false
     var inputBottomClearance: CGFloat = 0
+    var topBarBottomInWindow: CGFloat = 0
     var contentTopInset: CGFloat = 0
     var usesScrollableEscapeHatch = true
     var onEscapeHatchGeometryChange: ((EmbeddedEscapeHatchGeometry?) -> Void)?
@@ -122,7 +123,8 @@ struct RedesignedFocusedSearchModulesView: View {
                                escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
                                showsEscapeHatch: showsEscapeHatch,
                                isEscapeHatchHeld: isEscapeHatchHeld,
-                               inputBottomClearance: inputBottomClearance)
+                               inputBottomClearance: inputBottomClearance,
+                               topBarBottomInWindow: topBarBottomInWindow)
     }
 
     private func escapeHatchView(_ escapeHatch: EscapeHatchModel) -> some View {

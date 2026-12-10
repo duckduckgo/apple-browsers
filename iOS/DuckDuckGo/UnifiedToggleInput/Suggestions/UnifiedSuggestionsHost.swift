@@ -425,6 +425,17 @@ final class UnifiedSuggestionsHost {
         applyCombinedInsets()
     }
 
+    /// Content fading out with a leaving card keeps its place instead of recentring in the space the card frees.
+    private func updateWelcomeBand() {
+        if viewModel.inputBottomClearance != contentInsets.bottom {
+            viewModel.inputBottomClearance = contentInsets.bottom
+        }
+        let topBarBottom = (hostingController?.view.window?.safeAreaInsets.top ?? 0) + FocusedInputTopBarView.height
+        if viewModel.topBarBottomInWindow != topBarBottom {
+            viewModel.topBarBottomInWindow = topBarBottom
+        }
+    }
+
     private func applyCombinedInsets() {
         let top = escapeHatchTopInset + contentInsets.top
         let contentTopInset = usesScrollableEscapeHatch ? top : 0
@@ -439,8 +450,8 @@ final class UnifiedSuggestionsHost {
             if viewModel.chromeInsetTop != top {
                 viewModel.chromeInsetTop = top
             }
-            if viewModel.inputBottomClearance != contentInsets.bottom {
-                viewModel.inputBottomClearance = contentInsets.bottom
+            if !viewModel.isFadingOut {
+                updateWelcomeBand()
             }
             withAnimation(animation) {
                 if viewModel.contentTopInset != contentTopInset {

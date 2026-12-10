@@ -21,28 +21,37 @@ import DesignResourcesKit
 import SwiftUI
 import UIKit
 
-/// Duck.ai's empty state while its input card sits at the bottom.
-/// Laid out from the top, so the keyboard moving the card never moves the welcome; it shows only where it fits whole.
+/// Duck.ai's empty state while its input card sits at the bottom: centred between `bandTopInWindow` and the view's
+/// bottom edge, and shown only where it fits whole.
 struct DuckAIWelcomeView: View {
 
-    var topInset: CGFloat = 0
+    /// Taken in window coordinates, because the view's own top can sit above the screen when its parent overflows.
+    var bandTopInWindow: CGFloat = 0
+
+    @State private var welcomeHeight: CGFloat?
 
     var body: some View {
-        if #available(iOS 16, *) {
-            ViewThatFits(in: .vertical) {
-                placedWelcome
-                Color.clear
-            }
-        } else {
-            placedWelcome
+        // A reader never outgrows the space it is offered, so a welcome that doesn't fit can't push the view around.
+        GeometryReader { space in
+            let band = band(in: space.frame(in: .global))
+            welcome
+                .fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { Color.clear.preference(key: WelcomeHeightKey.self, value: $0.size.height) })
+                .onPreferenceChange(WelcomeHeightKey.self) { welcomeHeight = $0 }
+                .opacity(fits(in: band.height) ? 1 : 0)
+                .position(x: band.midX, y: band.midY)
         }
     }
 
-    private var placedWelcome: some View {
-        welcome
-            .padding(.top, topInset)
-            .padding(.bottom, Metrics.bottomGap)
-            .frame(maxHeight: .infinity, alignment: .top)
+    /// The part of the view below the band's top, in the view's own coordinates.
+    private func band(in frame: CGRect) -> CGRect {
+        let top = min(max(bandTopInWindow - frame.minY, 0), frame.height)
+        return CGRect(x: 0, y: top, width: frame.width, height: frame.height - top)
+    }
+
+    private func fits(in height: CGFloat) -> Bool {
+        guard let welcomeHeight else { return false }
+        return welcomeHeight + 2 * Metrics.minimumGap <= height
     }
 
     private var welcome: some View {
@@ -56,8 +65,7 @@ struct DuckAIWelcomeView: View {
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, Metrics.horizontalMargin + Metrics.messageHorizontalPadding)
-        .padding(.top, Metrics.logoTopPadding)
-        .frame(maxWidth: .infinity, minHeight: Metrics.welcomeHeight, alignment: .top)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
@@ -76,15 +84,18 @@ struct DuckAIWelcomeView: View {
     }
 
     private enum Metrics {
-        static let welcomeHeight: CGFloat = 162
-        static let logoTopPadding: CGFloat = 22
         static let logoSize: CGFloat = 64
         static let messageFontSize: CGFloat = 22
         static let logoToMessageSpacing: CGFloat = 16
         static let horizontalMargin: CGFloat = 16
         static let messageHorizontalPadding: CGFloat = 10
-        static let bottomGap: CGFloat = 8
+        static let minimumGap: CGFloat = 8
     }
+}
+
+private struct WelcomeHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 /// Duck.ai's backdrop above a bottom input card: the page's sections stacked up from the card, or the welcome when there are none.
@@ -97,6 +108,8 @@ struct DuckAIWelcomeStackView: View {
     var isEscapeHatchHeld = false
     /// The card's height above the host's bottom edge.
     var inputBottomClearance: CGFloat = 0
+    /// Where the focused top bar ends, in window coordinates.
+    var topBarBottomInWindow: CGFloat = 0
 
     var body: some View {
         if let messagesModel {
@@ -112,8 +125,9 @@ struct DuckAIWelcomeStackView: View {
                                                                      hasMessages: hasMessages)
         return Group {
             if layout.showsLogo {
-                DuckAIWelcomeView(topInset: Metrics.topBarClearance)
-                    .padding(.bottom, inputBottomClearance + Metrics.gapAboveInput)
+                // Centred between the top bar and the card, which the clearance places where the keyboard ends up.
+                DuckAIWelcomeView(bandTopInWindow: topBarBottomInWindow)
+                    .padding(.bottom, inputBottomClearance)
             } else {
                 sections(layout.sectionsBottomUp)
             }

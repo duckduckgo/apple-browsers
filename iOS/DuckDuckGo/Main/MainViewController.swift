@@ -7177,20 +7177,21 @@ extension MainViewController: OmniBarDelegate {
 
         let isiPad = UIDevice.current.userInterfaceIdiom == .pad
         controller.modalPresentationStyle = isiPad ? .popover : .pageSheet
-        let menuWidth: CGFloat = 391
+        let menuSize = CGSize(width: 391, height: contentHeight)
 
         if let popoverController = controller.popoverPresentationController {
             popoverController.sourceView = omniBar.barView.menuButton
-            controller.preferredContentSize = CGSize(width: menuWidth, height: contentHeight)
+            controller.preferredContentSize = menuSize
 
             configureSheetPresentationController(popoverController.adaptiveSheetPresentationController)
         }
 
 #if canImport(UIKit, _version: 9127.0.85)
-        if #available(iOS 27.1, *), traitCollection.verticalBarEdge != .unspecified {
-            // On iPhone Duo's inner screen a page sheet spans the fold; a form sheet keeps the menu's width beside the vertical bar
+        if #available(iOS 27.1, *), !isiPad,
+           traitCollection.horizontalSizeClass == .regular, traitCollection.verticalSizeClass == .regular {
+            // On iPhone Duo's inner screen a page sheet spans the whole width; a form sheet keeps the menu at its own width, on the right
             controller.modalPresentationStyle = .formSheet
-            controller.preferredContentSize = CGSize(width: menuWidth, height: contentHeight)
+            controller.preferredContentSize = menuSize
             controller.sheetPresentationController?.preferredPlacement = .trailing
         }
 #endif
@@ -7213,7 +7214,9 @@ extension MainViewController: OmniBarDelegate {
             .map(\.maxY)
             .max()
         guard let lowestTopRegionEdge else { return nil }
-        return view.bounds.height - view.safeAreaInsets.bottom - lowestTopRegionEdge
+        // The status items sit at the bottom of the region, so leave a gap rather than letting the sheet touch them
+        let gapBelowRegion: CGFloat = 8
+        return view.bounds.height - view.safeAreaInsets.bottom - lowestTopRegionEdge - gapBelowRegion
 #else
         return nil
 #endif

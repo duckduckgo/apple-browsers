@@ -81,7 +81,6 @@ struct Background: BackgroundHandling {
         services.reportingService.suspend()
         services.eventHubService.suspend()
 
-        appDependencies.launchSourceManager.endForeground()
         appDependencies.mainCoordinator.onBackground()
 
         cleanScreenTimeDataOniOS26()
@@ -144,6 +143,8 @@ extension Background {
     /// Use this method to revert any actions performed in `willLeave` (if applicable).
     func didReturn() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
+        // Here rather than in `onTransition`, so an activation that iOS aborts back to background also drops its intent mark.
+        appDependencies.launchSourceManager.endForeground()
     }
 
 }

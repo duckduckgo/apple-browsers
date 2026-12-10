@@ -32,6 +32,11 @@ public final class LaunchOptionsHandler {
     /// Set for one launch by `debug.disableAnimations` in a launch profile. Read only in UI test mode.
     public static let disableAnimations = "disableAnimations"
     public static let autoClearFiveMinuteDelay = "autoClearFiveMinuteDelay"
+    public static let protectionFeedback = "uiTestProtectionFeedback"
+
+    public var usesProtectionFeedbackOverride: Bool {
+        isUITesting && userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.protectionFeedback] as? String == "true"
+    }
 
     public var usesShortAutoClearDelay: Bool {
         isUITesting && userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.autoClearFiveMinuteDelay] as? String == "true"

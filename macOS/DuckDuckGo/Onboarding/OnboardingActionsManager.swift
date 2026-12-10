@@ -258,6 +258,31 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
     }
 
+    /// The steps of each download reason macOS supports, without the ones this user can't be shown.
+    private var downloadReasonPaths: OnboardingPaths {
+        let reasons: [OnboardingDownloadReason] = [.browserPrivately, .privateAIChat, .noAI, .blockAds]
+        let paths = reasons.map { reason in
+            (reason.rawValue, OnboardingPath(steps: Self.steps(for: reason).filter(isStepActive).map(\.rawValue)))
+        }
+        return OnboardingPaths(downloadReason: Dictionary(uniqueKeysWithValues: paths))
+    }
+
+    private static func steps(for reason: OnboardingDownloadReason) -> [OnboardingSteps] {
+        switch reason {
+        case .browserPrivately:
+            return [.makeDefaultSingle, .systemSettings, .customize, .topSitesPicker, .addressBarMode, .searchOrChat]
+        case .privateAIChat:
+            return [.makeDefaultSingle, .aiModel, .systemSettings, .customize, .newTabMode, .searchOrChat]
+        case .noAI:
+            return [.makeDefaultSingle, .aiSearchSettings, .systemSettings, .customize, .topSitesPicker, .keepDuckAI, .searchOrChat]
+        case .blockAds:
+            return [.makeDefaultSingle, .adBlocking, .systemSettings, .customize, .topSitesPicker, .addressBarMode, .searchOrChat]
+        case .vpn:
+            // Not offered on macOS.
+            return []
+        }
+    }
+
     /// Whether the page may show `step`; the page decides the order.
     private func isStepActive(_ step: OnboardingSteps) -> Bool {
         switch step {

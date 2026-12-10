@@ -1,0 +1,94 @@
+//
+//  ActionViewController.swift
+//  DuckDuckGo
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Core
+import UIKit
+import UniformTypeIdentifiers
+import os.log
+
+/// "Ask Duck.ai" in the share sheet. Has no UI: copies the shared images and PDFs into the app-configuration
+/// group container, keeps any text or link, then opens the app on a new Duck.ai chat with them waiting, unsent.
+final class ActionViewController: UIViewController {
+
+    private enum Constants {
+        static let openURLSelector = "openURL:"
+    }
+
+    private var hasStarted = false
+
+    /// The containing app's: this extension's bundle identifier without its last component.
+    private static var appBundleIdentifier: String {
+        let identifier = Bundle.main.bundleIdentifier ?? ""
+        return identifier.components(separatedBy: ".").dropLast().joined(separator: ".")
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard !hasStarted else { return }
+        hasStarted = true
+
+        let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        guard let store = AIChatSharedContentStore.appConfigurationGroup() else {
+            Logger.lifecycle.error("Ask Duck.ai: app group container unavailable")
+            done()
+            return
+        }
+        AIChatSharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
+            guard let self else { return }
+            guard let contentID else {
+                self.done()
+                return
+            }
+            self.openApp(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: Self.appBundleIdentifier)) { opened in
+                // Nothing will read a share the app never opened for.
+                if !opened {
+                    store.remove(contentID: contentID)
+                }
+                self.done()
+            }
+        }
+    }
+
+    /// Same responder-chain route as the Share extension: extensions can't call `UIApplication.shared`. `completion`
+    /// gets whether the app opened, on the main queue. Before iOS 18 the route can't tell, so it reports true.
+    private func openApp(_ url: URL, completion: @escaping (Bool) -> Void) {
+        let selector = sel_registerName(Constants.openURLSelector)
+        var responder = self as UIResponder?
+        while let current = responder {
+            if #available(iOS 18.0, *) {
+                if let application = current as? UIApplication {
+                    application.open(url, options: [:]) { opened in
+                        DispatchQueue.main.async { completion(opened) }
+                    }
+                    return
+                }
+            } else if current.responds(to: selector) {
+                _ = current.perform(selector, with: url, with: {})
+                completion(true)
+                return
+            }
+            responder = current.next
+        }
+        completion(false)
+    }
+
+    private func done() {
+        extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+    }
+}

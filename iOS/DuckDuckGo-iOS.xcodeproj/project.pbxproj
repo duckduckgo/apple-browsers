@@ -15,6 +15,7 @@
 		02025664298818B200E694E7 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 02025663298818B100E694E7 /* NetworkExtension.framework */; };
 		0238E44F29C0FAA100615E30 /* FindInPageIOSJSSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 0238E44E29C0FAA100615E30 /* FindInPageIOSJSSupport */; };
 		0CEF7424DF47598D800EB920 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = 3E0D167D2CFCE3C99849696D /* WideEvent */; };
+		1706FF683D12EE6D5DF76FB4 /* Core.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F143C2E41E4A4CD400CFDE3A /* Core.framework */; };
 		1997D54770CA9237FEF0782A /* UITestingSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 028550FF94FC586352ECCAB2 /* UITestingSupport */; };
 		1E1D8B632995143200C96994 /* OHHTTPStubs in Frameworks */ = {isa = PBXBuildFile; productRef = 1E1D8B622995143200C96994 /* OHHTTPStubs */; };
 		1E1D8B652995143200C96994 /* OHHTTPStubsSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 1E1D8B642995143200C96994 /* OHHTTPStubsSwift */; };
@@ -231,6 +232,13 @@
 			remoteGlobalIDString = 02025661298818B100E694E7;
 			remoteInfo = PacketTunnelProvider;
 		};
+		4A6CA5984BD26F2A7D206546 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 84E3418A1E2F7EFB00BDBA6F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 297F1174550B82098F2EFEFF;
+			remoteInfo = AskDuckAiShareExtension;
+		};
 		4B470EE6299C6DFB0086EBDC /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 84E3418A1E2F7EFB00BDBA6F /* Project object */;
@@ -425,6 +433,7 @@
 		9F9845142E8D35C4004D5C9B /* SystemFrameworksExtensions */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = SystemFrameworksExtensions; path = ../SharedPackages/Infrastructure/SystemFrameworksExtensions; sourceTree = SOURCE_ROOT; };
 		A64F1A010000000000000001 /* FeatureFlags-iOS */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = "FeatureFlags-iOS"; sourceTree = "<group>"; };
 		B0DB60133086A90500B8B79C /* SnapshotHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SnapshotHelper.swift; path = fastlane/SnapshotHelper.swift; sourceTree = "<group>"; };
+		B5365D1F0E3E1B55944B068F /* AskDuckAiShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AskDuckAiShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB631D142DE0D8B70099977D /* DesignResourcesKitIcons */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = DesignResourcesKitIcons; path = ../SharedPackages/Infrastructure/DesignResourcesKitIcons; sourceTree = SOURCE_ROOT; };
 		BBD9C3942E9D71F50060A6E8 /* SERPSettings */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = SERPSettings; path = ../SharedPackages/SERPSettings; sourceTree = SOURCE_ROOT; };
 		BD7008D32E1F1EED00CF9C3E /* DataBrokerProtection-iOS.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; name = "DataBrokerProtection-iOS.xctestplan"; path = "LocalPackages/DataBrokerProtection-iOS/Tests/DataBrokerProtection-iOS.xctestplan"; sourceTree = "<group>"; };
@@ -660,6 +669,13 @@
 			);
 			target = 98E5643D2DE8DDA200E6E75F /* SharedStateTests */;
 		};
+		CC58688EA57028068EA8B73B /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 297F1174550B82098F2EFEFF /* AskDuckAiShareExtension */;
+		};
 		FF204FAADFC540C083B7C6C3 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -671,6 +687,7 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		6EE729930F1BDE3E93FEF5B1 /* AskDuckAiShareExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (CC58688EA57028068EA8B73B /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = AskDuckAiShareExtension; sourceTree = "<group>"; };
 		84E341A91E2F7EFB00BDBA6F /* UnitTests */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (3EFBA6B53C30E4ABC9A4B73C /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 69DCFF2AA8FE23A51E4169B2 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 8518DCD45549B181CA3E07EC /* PBXFileSystemSynchronizedBuildFileExceptionSet */, B832966BFF95DD4C0F298A1F /* PBXFileSystemSynchronizedBuildFileExceptionSet */, BE843F4301EC8770EE307021 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (AppRatingPrompt_v1, MockFiles, ); name = UnitTests; path = DuckDuckGoTests; sourceTree = "<group>"; };
 		966FCBFD3080C462009807C4 /* Core */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (966FCC4B3080C463009807C4 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Core; sourceTree = "<group>"; };
 		966FDB203081097A009807C4 /* ShareExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (966FDB233081097A009807C4 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = ShareExtension; sourceTree = "<group>"; };
@@ -993,6 +1010,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FB38D6DFBA97CE2DFAC977A3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1706FF683D12EE6D5DF76FB4 /* Core.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -1048,6 +1073,7 @@
 				966FDB203081097A009807C4 /* ShareExtension */,
 				966FDB4B308109CE009807C4 /* Instruments */,
 				966FDB43308109B8009807C4 /* OpenAction */,
+				6EE729930F1BDE3E93FEF5B1 /* AskDuckAiShareExtension */,
 				966FFAFE30823AD4009807C4 /* Widgets */,
 				966FFB6C30823AD6009807C4 /* PacketTunnelProvider */,
 				84E341A91E2F7EFB00BDBA6F /* UnitTests */,
@@ -1078,6 +1104,7 @@
 				7F6EEC9D78144B7DA2E63C91 /* UI Tests.xctest */,
 				98A54A8122AFCB2C00E541F4 /* Instruments.instrdst */,
 				85482D882462DCD100EDEDD1 /* OpenAction.appex */,
+				B5365D1F0E3E1B55944B068F /* AskDuckAiShareExtension.appex */,
 				8512EA4D24ED30D20073EE19 /* WidgetsExtension.appex */,
 				85D33FCB25C97B6E002B91A6 /* IntegrationTests.xctest */,
 				9825F9D7293F2DE900F220F2 /* PerformanceTests.xctest */,
@@ -1172,6 +1199,26 @@
 			productReference = 7F6EEC9D78144B7DA2E63C91 /* UI Tests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		297F1174550B82098F2EFEFF /* AskDuckAiShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C61DDE0155DC07B40868E4B5 /* Build configuration list for PBXNativeTarget "AskDuckAiShareExtension" */;
+			buildPhases = (
+				AFD889246DB8079C1812F6D1 /* Sources */,
+				FB38D6DFBA97CE2DFAC977A3 /* Frameworks */,
+				0815E6D46B278A3B97B116F6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6EE729930F1BDE3E93FEF5B1 /* AskDuckAiShareExtension */,
+			);
+			name = AskDuckAiShareExtension;
+			productName = AskDuckAiShareExtension;
+			productReference = B5365D1F0E3E1B55944B068F /* AskDuckAiShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		8390446B20BDCE10006461CD /* ShareExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 8390447720BDCE10006461CD /* Build configuration list for PBXNativeTarget "ShareExtension" */;
@@ -1212,6 +1259,7 @@
 				F10307651E7D5B2C0059FEC7 /* Copy Frameworks */,
 				83E282AC20BC1840005FBE88 /* Embed App Extensions */,
 				EE9286812A812BD2002B7818 /* Embed PacketTunnelProvider */,
+				BE66047BC77B4AD38CAC95C8 /* Embed AskDuckAiShareExtension */,
 				4B2E756D2DF784B20055FC53 /* iOS 18.4+ simulator WebKit workaround */,
 				962CA6B57A21983FB11C26A7 /* Strip Unused ContentScopeScripts Pages */,
 				4513829C1A50E4254CBB3148 /* Validate VPN Embeds */,
@@ -1225,6 +1273,7 @@
 				8512EA5C24ED30D30073EE19 /* PBXTargetDependency */,
 				02FFD7BC2A1FC8BE007BD7D1 /* PBXTargetDependency */,
 				C1EF5B2D2CC0457B002980E6 /* PBXTargetDependency */,
+				E660C36F8223EDDEDA5618AA /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				96EB11C4308240E600712DCF /* DuckDuckGo */,
@@ -1803,6 +1852,7 @@
 				84E341911E2F7EFB00BDBA6F /* DuckDuckGo */,
 				8390446B20BDCE10006461CD /* ShareExtension */,
 				85482D872462DCD100EDEDD1 /* OpenAction */,
+				297F1174550B82098F2EFEFF /* AskDuckAiShareExtension */,
 				8512EA4C24ED30D20073EE19 /* WidgetsExtension */,
 				02025661298818B100E694E7 /* PacketTunnelProvider */,
 				C1EF5B202CC0457B002980E6 /* AutofillCredentialProvider */,
@@ -1821,6 +1871,13 @@
 
 /* Begin PBXResourcesBuildPhase section */
 		02025660298818B100E694E7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0815E6D46B278A3B97B116F6 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -2092,6 +2149,25 @@
 			shellPath = /bin/sh;
 			shellScript = "\"${SRCROOT}/../scripts/swiftlint.sh\" --modified-only\n";
 		};
+		BE66047BC77B4AD38CAC95C8 /* Embed AskDuckAiShareExtension */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed AskDuckAiShareExtension";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Embeds the Ask Duck.ai share extension in Alpha builds, and in Debug builds for local testing, while it is a proof of concept.\n# Release builds the extension unsigned and leaves it out of the app.\n\nif [ \"${CONFIGURATION}\" = \"Alpha\" ] || [ \"${CONFIGURATION}\" = \"Alpha Debug\" ] || [ \"${CONFIGURATION}\" = \"Debug\" ]; then\n    rsync -r --copy-links \"${CONFIGURATION_BUILD_DIR}/AskDuckAiShareExtension.appex\" \"${CONFIGURATION_BUILD_DIR}/${PLUGINS_FOLDER_PATH}\"\nfi\n";
+		};
 		CBCCF59B29940C3800C02DFE /* Assert Xcode version */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -2237,6 +2313,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AFD889246DB8079C1812F6D1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C1EF5B1D2CC0457B002980E6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -2336,6 +2419,11 @@
 			target = C1EF5B202CC0457B002980E6 /* AutofillCredentialProvider */;
 			targetProxy = C1EF5B2C2CC0457B002980E6 /* PBXContainerItemProxy */;
 		};
+		E660C36F8223EDDEDA5618AA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 297F1174550B82098F2EFEFF /* AskDuckAiShareExtension */;
+			targetProxy = 4A6CA5984BD26F2A7D206546 /* PBXContainerItemProxy */;
+		};
 		F143C2EA1E4A4CD400CFDE3A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = F143C2E31E4A4CD400CFDE3A /* Core */;
@@ -2416,6 +2504,38 @@
 			};
 			name = Release;
 		};
+		036E07E577A8887A9D635C02 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ActionIcons;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = AskDuckAiShareExtension/AskDuckAiShareExtension.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Distribution";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = HKE973VLUW;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				INFOPLIST_FILE = AskDuckAiShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).AskDuckAiShareExtension";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		0398232F13584E77B4349A2F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -2441,6 +2561,68 @@
 				TEST_TARGET_NAME = DuckDuckGo;
 			};
 			name = Release;
+		};
+		0F80D7CA6BEDFED9BD2A3569 /* Alpha Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ActionIcons;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = AskDuckAiShareExtension/AskDuckAiShareExtension.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				INFOPLIST_FILE = AskDuckAiShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).AskDuckAiShareExtension";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = "Alpha Debug";
+		};
+		23CD8EA7376AED08D0289F10 /* Experimental */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ActionIcons;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = AskDuckAiShareExtension/AskDuckAiShareExtension.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Distribution";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = HKE973VLUW;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				INFOPLIST_FILE = AskDuckAiShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).AskDuckAiShareExtension";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Experimental;
 		};
 		4B4A6CF52F0EBA640074444F /* Experimental */ = {
 			isa = XCBuildConfiguration;
@@ -3372,6 +3554,36 @@
 			};
 			name = Release;
 		};
+		85E9BE5BFCB716158A944156 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ActionIcons;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = AskDuckAiShareExtension/AskDuckAiShareExtension.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				INFOPLIST_FILE = AskDuckAiShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).AskDuckAiShareExtension";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		85F21DB4210F5E32002631A6 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -4277,6 +4489,39 @@
 			};
 			name = "Alpha Debug";
 		};
+		EBF2AB8977669512E61BCD88 /* Alpha */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ActionIcons;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = AskDuckAiShareExtension/AskDuckAiShareExtension.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Distribution";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = HKE973VLUW;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				INFOPLIST_FILE = AskDuckAiShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).AskDuckAiShareExtension";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.duckduckgo.mobile.ios.alpha.AskDuckAiShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "match AppStore com.duckduckgo.mobile.ios.alpha.AskDuckAiShareExtension";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Alpha;
+		};
 		EE5A7C462A82BBB700387C84 /* Alpha */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = EEB8FDB92A990AEE00EBEDCF /* Configuration-Alpha.xcconfig */;
@@ -4914,6 +5159,18 @@
 				C1EF5B312CC0457B002980E6 /* Alpha */,
 				4B4A6CFB2F0EBA640074444F /* Experimental */,
 				C1EF5B322CC0457B002980E6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C61DDE0155DC07B40868E4B5 /* Build configuration list for PBXNativeTarget "AskDuckAiShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				85E9BE5BFCB716158A944156 /* Debug */,
+				0F80D7CA6BEDFED9BD2A3569 /* Alpha Debug */,
+				EBF2AB8977669512E61BCD88 /* Alpha */,
+				23CD8EA7376AED08D0289F10 /* Experimental */,
+				036E07E577A8887A9D635C02 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

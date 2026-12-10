@@ -969,27 +969,9 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                 controllerPendingTerminationRecovery = controller
                 return
             }
-            // Records this kill and picks normal reload, reduced reload or error page. `termination` is the tab's kill
-            // count in the window, for pixels.
+            // Records this kill and picks normal reload, reduced reload or error page.
             let outcome = tabTerminationErrorPageDetector.recordTermination(forTabID: controller.tabModel.uid)
-            let termination = TerminationReloadMonitor.Termination(count: outcome.terminationCount)
-            if outcome.action == .errorPage {
-                controller.showTabTerminationErrorPage(recovery: recovery, termination: termination)
-                return
-            }
-
-            PixelKit.fire(Pixel.Event.webKitTerminationDidReloadCurrentTab, frequency: .dailyAndStandard)
-
-            if controller.url?.isDuckAIURL == true {
-                PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
-            }
-
-            // User scripts for this reload. The result pixel reports the attempt, and the reload keeps the scripts'
-            // frame scope set by `beginTerminationReload`.
-            let mode: TerminationReloadMonitor.Mode = outcome.action == .reducedReload ? .reduced : .normal
-            let attempt = TerminationReloadMonitor.Attempt(recovery: recovery, mode: mode, termination: termination)
-            controller.beginTerminationReload(attempt)
-            controller.reloadKeepingUserScriptFrameScope()
+            controller.recoverFromTermination(outcome, recovery: recovery)
         } else {
             evictFromCache(controller, reason: .webContentProcessTermination)
         }

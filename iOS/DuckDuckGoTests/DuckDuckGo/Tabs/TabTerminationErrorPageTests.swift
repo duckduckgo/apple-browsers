@@ -21,7 +21,6 @@ import FeatureFlags_iOS
 import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import WebKit
 import XCTest
 @testable import DuckDuckGo
 
@@ -226,55 +225,6 @@ final class TabTerminationErrorPageTests: XCTestCase {
         let manager = MockPrivacyConfigurationManager()
         manager.privacyConfig = configuration
         return TabTerminationErrorPageSettings(privacyConfigurationManager: manager)
-    }
-
-    // MARK: - Reduced reload scope
-
-    private let reloadedPage = URL(string: "https://example.com/page?id=1")
-    private let otherPage = URL(string: "https://example.com/other")
-
-    func testWhenNavigationStaysOnThePageThenReducedReloadScopeIsKept() {
-        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
-
-        XCTAssertFalse(scope.endsOnNavigation(type: .reload, isSameDocument: false, targetURL: reloadedPage, targetSite: "example.com"))
-        XCTAssertFalse(scope.endsOnNavigation(type: .linkActivated, isSameDocument: true, targetURL: reloadedPage, targetSite: "example.com"))
-        XCTAssertFalse(scope.endsOnNavigation(type: .backForward, isSameDocument: true, targetURL: reloadedPage, targetSite: "example.com"))
-    }
-
-    func testWhenScriptNavigationStaysOnTheSiteThenReducedReloadScopeIsKept() {
-        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
-
-        XCTAssertFalse(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: URL(string: "https://www.example.com/next"), targetSite: "example.com"))
-    }
-
-    func testWhenScriptNavigationGoesToAnotherSiteThenReducedReloadScopeEnds() {
-        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
-
-        XCTAssertTrue(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: URL(string: "https://other.com/"), targetSite: "other.com"))
-        XCTAssertTrue(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: nil, targetSite: nil))
-    }
-
-    func testWhenTheReloadedPageHasNoSiteThenScriptNavigationToASiteEndsTheReducedReloadScope() {
-        let scope = ReducedTerminationReloadScope(site: nil, url: nil)
-
-        XCTAssertTrue(scope.endsOnNavigation(type: .other, isSameDocument: false, targetURL: otherPage, targetSite: "example.com"))
-    }
-
-    func testWhenUserNavigatesToAnotherDocumentThenReducedReloadScopeEnds() {
-        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
-
-        for type: WKNavigationType in [.linkActivated, .formSubmitted, .formResubmitted, .backForward] {
-            let endsScope = scope.endsOnNavigation(type: type, isSameDocument: false, targetURL: otherPage, targetSite: "example.com")
-            XCTAssertTrue(endsScope, "\(type.rawValue)")
-        }
-    }
-
-    func testWhenWebKitReloadsTheTerminatedPageAsBackForwardThenReducedReloadScopeIsKept() {
-        let scope = ReducedTerminationReloadScope(site: "example.com", url: reloadedPage)
-        let samePageWithFragment = URL(string: "https://example.com/page?id=1#top")
-
-        XCTAssertFalse(scope.endsOnNavigation(type: .backForward, isSameDocument: false, targetURL: reloadedPage, targetSite: "example.com"))
-        XCTAssertFalse(scope.endsOnNavigation(type: .backForward, isSameDocument: false, targetURL: samePageWithFragment, targetSite: "example.com"))
     }
 
     // MARK: - Termination count

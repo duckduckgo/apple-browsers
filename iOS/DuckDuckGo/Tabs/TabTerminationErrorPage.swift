@@ -21,7 +21,6 @@ import Foundation
 import PixelKit
 import PrivacyConfig
 import UIKit
-import WebKit
 import FeatureFlags_iOS
 
 protocol TabTerminationErrorPageInstrumenting {
@@ -276,33 +275,4 @@ final class TabTerminationErrorPageDetector: TabTerminationErrorPageDetecting {
         terminationDatesByTabID[tabID] = nil
         reducedReloadTabIDs.remove(tabID)
     }
-}
-
-/// The site a reduced termination reload applies to, and which main-frame navigations end it.
-struct ReducedTerminationReloadScope {
-
-    /// Registrable domain of the page that was reloaded.
-    let site: String?
-    /// URL of the page that was reloaded.
-    let url: URL?
-
-    /// Same-document navigations and reloads keep the page. WebKit reloads a page whose web content process
-    /// terminated as a back/forward navigation to the current item, so back/forward to the same page keeps it too.
-    /// Redirects and script navigations arrive as `.other` and keep it while they stay on the same site.
-    /// Other navigations (links, forms, back/forward to another page) leave it.
-    func endsOnNavigation(type: WKNavigationType, isSameDocument: Bool, targetURL: URL?, targetSite: String?) -> Bool {
-        guard !isSameDocument else { return false }
-        switch type {
-        case .reload:
-            return false
-        case .backForward:
-            guard let url, let targetURL else { return url != targetURL }
-            return !TabViewController.isSamePage(targetURL, as: url)
-        case .other:
-            return targetSite != site
-        default:
-            return true
-        }
-    }
-
 }

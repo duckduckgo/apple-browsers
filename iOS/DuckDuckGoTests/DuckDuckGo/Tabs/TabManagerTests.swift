@@ -1434,11 +1434,14 @@ final class TabManagerTests: XCTestCase {
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
 
         manager.invalidateCache(forController: controller, reloadCurrent: true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames, "The limit waits for the reload's policy decision")
+        allowReload(in: controller)
 
         XCTAssertTrue(controller.error.isHidden)
         XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
 
         controller.load(url: URL(string: "https://example.com/other")!)
+        allowMainFrameNavigation(in: controller, type: .other, to: "https://example.com/other")
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
@@ -1456,11 +1459,14 @@ final class TabManagerTests: XCTestCase {
         let controller = try XCTUnwrap(manager.current(createIfNeeded: true))
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
+        allowReload(in: controller)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
         detector.action = .errorPage
         manager.invalidateCache(forController: controller, reloadCurrent: true)
         XCTAssertFalse(controller.error.isHidden)
 
         controller.onErrorPagePrimaryAction()
+        allowReload(in: controller, type: .other)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
@@ -1483,6 +1489,7 @@ final class TabManagerTests: XCTestCase {
 
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt,
                        .init(recovery: .immediate, mode: .normal, termination: .thirdOrLater))
+        allowReload(in: controller)
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
@@ -1523,9 +1530,11 @@ final class TabManagerTests: XCTestCase {
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
+        allowReload(in: controller)
         XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
 
         controller.refresh()
+        allowReload(in: controller, type: .reload)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
@@ -1550,6 +1559,8 @@ final class TabManagerTests: XCTestCase {
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
         manager.invalidateCache(forController: controller, reloadCurrent: true)
+        allowReload(in: controller)
+        controller.userScriptScope.navigationCommitted(item: controller.webView.backForwardList.currentItem)
         XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
 
         manager.invalidateCache(forController: controller, reloadCurrent: true)
@@ -1560,19 +1571,27 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .reduced, "No main-frame-only reload starts")
     }
 
-    func testWhenTheProtectionsToggleChangesAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
+    func testWhenTheProtectionsToggleChangesForThePageAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
-        let userScripts = try XCTUnwrap(userContentController.contentBlockingAssets?.userScripts)
-        let tdsKey = DefaultContentBlockerRulesListsSource.Constants.trackerDataSetRulesListName
-        let updateEvent = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [tdsKey: .unprotectedSites], completionTokens: [])
+        let privacyConfig = try XCTUnwrap(controller.privacyConfigurationManager.privacyConfig as? PrivacyConfigurationMock)
+        privacyConfig.protectedDomains = []
+        privacyConfig.userUnprotected = ["example.com"]
 
-        controller.userContentController(userContentController,
-                                         didInstallContentRuleLists: [:],
-                                         userScripts: userScripts,
-                                         updateEvent: updateEvent)
+        try await installUnprotectedSitesUpdate(in: controller, userContentController)
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .reload, isMainFrame: true)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+    }
+
+    func testWhenProtectionsChangeForAnotherSiteAfterTheReducedReloadThenThePageReloadsWithItsLimit() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+
+        try await installUnprotectedSitesUpdate(in: controller, userContentController)
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .reload, isMainFrame: true)
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
     }
 
     func testWhenTheUserReloadsFromTheMenuAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
@@ -1584,6 +1603,7 @@ final class TabManagerTests: XCTestCase {
         guard case .regular(_, _, _, _, _, _, _, _, _, _, _, let action) = entry else { return XCTFail("Not a regular entry") }
 
         action()
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .reload, isMainFrame: true)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
@@ -1597,14 +1617,14 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
-    func testWhenASubframeNavigatesOrTheSiteRedirectsAfterTheReducedReloadThenSubframeUserScriptsStayReduced() async throws {
+    func testWhenASubframeNavigatesAfterTheReducedReloadThenSubframeUserScriptsStayReducedButAMainFrameRedirectGetsThemAll() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
 
         try await allowNavigation(in: controller, to: "https://ads.other.com/frame", type: .linkActivated, isMainFrame: false)
         XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
         try await allowNavigation(in: controller, to: "https://www.example.com/next", type: .other, isMainFrame: true)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenALinkIsReissuedWithAModifiedRequestAfterTheReducedReloadThenUserScriptsRunInAllFramesAgain() async throws {
@@ -1617,6 +1637,9 @@ final class TabManagerTests: XCTestCase {
         let policy = try await decidePolicy(in: controller, for: request, type: .linkActivated, isMainFrame: true)
 
         XCTAssertEqual(policy?.rawValue, WKNavigationActionPolicy.cancel.rawValue)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes, "The displayed page is still the limited one")
+        // the tab loads the request again, which reaches the delegate as `.other`
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .other, isMainFrame: true)
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
@@ -1633,18 +1656,54 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(inSubframes.map(\.source), [contentScope.source])
     }
 
-    func testWhenUserScriptsAreLimitedToTheMainFrameThenNoUserScriptStaysInSubframesUntilTheTabLeavesThePage() async throws {
+    func testWhenUserScriptsAreLimitedToTheMainFrameThenNoUserScriptStaysInSubframesUntilTheNextNavigation() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
 
-        controller.limitUserScripts(to: .mainFrameOnly)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertTrue(userContentController.userScripts.allSatisfy(\.isForMainFrameOnly))
-        try await allowNavigation(in: controller, to: "https://example.com/page", type: .reload, isMainFrame: true)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+    }
+
+    func testWhenANavigationFromALimitedPageFailsThenThePageKeepsItsLimit() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
+        try await allowNavigation(in: controller, to: "https://unreachable.example/", type: .other, isMainFrame: true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+
+        controller.webView(controller.webView, didFailProvisionalNavigation: nil, withError: NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled))
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, true)
+        controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
+        XCTAssertTrue(controller.errorReloadWithoutProtectionsButton.isHidden, "Not offered again for a page that crashed without subframe scripts")
+    }
+
+    func testWhenTheWebContentProcessTerminatesDuringANavigationFromALimitedPageThenThePageKeepsItsLimit() async throws {
+        let (controller, userContentController) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+
+        controller.webViewWebContentProcessDidTerminate(controller.webView)
+
+        XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
+    }
+
+    func testWhenAPageCommitsDuringANavigationThenThePrivacyDashboardDescribesTheDisplayedPage() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
+
+        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, true)
+
+        controller.webView(controller.webView, didCommit: nil)
+        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
     }
 
     func testWhenReloadWithoutProtectionsIsTappedOnTheErrorPageThenUserScriptsRunInTheMainFrameOnly() async throws {
@@ -1661,6 +1720,8 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(controller.errorReportBrokenSiteButton.title(for: .normal), UserText.tabTerminationErrorPageShareFeedbackButton)
 
         controller.onReloadWithoutProtectionsFromErrorPage()
+        // the error page loads the page again
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .other, isMainFrame: true)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertTrue(userContentController.userScripts.allSatisfy(\.isForMainFrameOnly))
@@ -1702,6 +1763,7 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageTitle)
         XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
         controller.onErrorPagePrimaryAction()
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .reload, isMainFrame: true)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
         let reload = pixelFiring.actualFireCalls.first { $0.pixel.name == "tab-termination_error-page_reload" }
@@ -1718,7 +1780,7 @@ final class TabManagerTests: XCTestCase {
 
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
         XCTAssertEqual(controller.errorHeader.textColor.resolvedColor(with: traits), designColor)
-        controller.limitUserScripts(to: .mainFrameOnly)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
 
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageTitle)
@@ -1734,20 +1796,23 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
         controller.onErrorPagePrimaryAction()
 
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .other, isMainFrame: true)
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
-        controller.limitUserScripts(to: .mainFrameOnly)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
         XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
     }
 
     func testWhenAPageWithUserScriptsInTheMainFrameOnlyIsTerminatedAgainThenItsReloadKeepsThem() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
-        controller.limitUserScripts(to: .mainFrameOnly)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
 
         controller.beginTerminationReload(.init(recovery: .immediate, mode: .normal, termination: .first))
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
         XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt, .init(recovery: .immediate, mode: .mainFrameOnly, termination: .first))
         controller.beginTerminationReload(.init(recovery: .deferred, mode: .reduced, termination: .second))
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
         XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt, .init(recovery: .deferred, mode: .mainFrameOnly, termination: .second))
     }
@@ -1758,7 +1823,7 @@ final class TabManagerTests: XCTestCase {
         let reducedReloadStatus = try protectionStatusJSON(of: controller)
         XCTAssertEqual(reducedReloadStatus["userScriptsMainFrameOnly"] as? Bool, false)
 
-        controller.limitUserScripts(to: .mainFrameOnly)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
 
         let mainFrameOnlyStatus = try protectionStatusJSON(of: controller)
         XCTAssertEqual(mainFrameOnlyStatus["userScriptsMainFrameOnly"] as? Bool, true)
@@ -1766,6 +1831,7 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(mainFrameOnlyStatus["unprotectedTemporary"] as? Bool, false)
         XCTAssertEqual(mainFrameOnlyStatus["denylisted"] as? Bool, false)
         try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
+        controller.webView(controller.webView, didCommit: nil)
         XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
     }
 
@@ -1782,31 +1848,31 @@ final class TabManagerTests: XCTestCase {
         let popupUserContentController = try XCTUnwrap(popup.webView.configuration.userContentController as? UserContentController)
         XCTAssertFalse(popupUserContentController === openerUserContentController)
         XCTAssertEqual(popupUserContentController.userScriptFrameScope, .allFrames)
-        XCTAssertNil(popup.reducedTerminationReloadScope)
+        XCTAssertEqual(popup.userScriptScope.committed, .allFrames)
         XCTAssertEqual(openerUserContentController.userScriptFrameScope, .essentialInSubframes)
     }
 
-    func testWhenTheTabGoesBackToAPageLoadedWithUserScriptsInTheMainFrameOnlyThenTheyAreLimitedAgain() async throws {
+    func testWhenTheTabGoesBackToAPageLoadedWithUserScriptsInTheMainFrameOnlyThenItsNewLoadGetsAllUserScripts() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
-        controller.limitUserScripts(to: .mainFrameOnly)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
         try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
+        controller.webView(controller.webView, didCommit: nil)
 
         try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
 
-        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
-        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, true)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     func testWhenAPageCrashesWithUserScriptsInTheMainFrameOnlyThenTheErrorPageReloadsWithAllUserScripts() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController()
         defer { controller.prepareForDataClearing() }
-        controller.limitUserScripts(to: .mainFrameOnly)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
 
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .thirdOrLater)
         XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageTitle)
         controller.onErrorPagePrimaryAction()
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .other, isMainFrame: true)
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
@@ -1820,18 +1886,6 @@ final class TabManagerTests: XCTestCase {
 
         XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .normal)
-    }
-
-    func testWhenTheUserReloadedALimitedPageThenGoingBackToItKeepsUserScriptsInAllFrames() async throws {
-        let (controller, userContentController) = try await makeReducedReloadTabViewController()
-        defer { controller.prepareForDataClearing() }
-        controller.limitUserScripts(to: .mainFrameOnly)
-        controller.reload()
-        try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
-
-        try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
-
-        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
     }
 
     private func protectionStatusJSON(of controller: TabViewController) throws -> [String: Any] {
@@ -1863,11 +1917,46 @@ final class TabManagerTests: XCTestCase {
         }
         let userContentController = try XCTUnwrap(controller.webView.configuration.userContentController as? UserContentController)
         try await installContentBlockingAssets(assets, in: userContentController)
-        // The mock web view loads nothing, so set the page the reduced reload is for.
+        // The mock web view loads nothing, so set the page the reduced reload is for; commits keep it.
+        try XCTUnwrap(controller.webView as? MockWebView).setCurrentURL(link.url)
         controller.url = link.url
         controller.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        // WebKit reloads a terminated page as back/forward to it.
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .backForward, isMainFrame: true)
+        controller.webView(controller.webView, didCommit: nil)
         XCTAssertEqual(userContentController.userScriptFrameScope, .essentialInSubframes)
         return (controller, userContentController)
+    }
+
+    /// Reloads the tab's page with `frameScope` and commits it.
+    private func loadLimitedPage(_ frameScope: UserContentController.UserScriptFrameScope, in controller: TabViewController) async throws {
+        controller.limitNextReload(to: frameScope)
+        try await allowNavigation(in: controller, to: "https://example.com/page", type: .reload, isMainFrame: true)
+        controller.webView(controller.webView, didCommit: nil)
+    }
+
+    private func installUnprotectedSitesUpdate(in controller: TabViewController, _ userContentController: UserContentController) async throws {
+        let userScripts = try XCTUnwrap(userContentController.contentBlockingAssets?.userScripts)
+        let tdsKey = DefaultContentBlockerRulesListsSource.Constants.trackerDataSetRulesListName
+        let updateEvent = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [tdsKey: .unprotectedSites], completionTokens: [])
+        controller.userContentController(userContentController,
+                                         didInstallContentRuleLists: [:],
+                                         userScripts: userScripts,
+                                         updateEvent: updateEvent)
+    }
+
+    /// The policy decision of the termination reload a `TabManager` test starts. Its web view waits for content blocking.
+    private func allowReload(in controller: TabViewController, type: WKNavigationType = .backForward) {
+        allowMainFrameNavigation(in: controller, type: type, to: controller.url?.absoluteString ?? "")
+    }
+
+    private func allowMainFrameNavigation(in controller: TabViewController, type: WKNavigationType, to urlString: String) {
+        let scope = controller.userScriptScope
+        scope.navigationAllowed(decision: scope.beginDecision(),
+                                type: type,
+                                isSameDocument: false,
+                                targetItem: controller.webView.backForwardList.currentItem,
+                                url: URL(string: urlString))
     }
 
     private func installContentBlockingAssets(_ assets: PassthroughSubject<ContentBlockingUpdating.NewContent, Never>,

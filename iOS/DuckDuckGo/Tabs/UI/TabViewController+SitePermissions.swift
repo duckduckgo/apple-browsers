@@ -616,7 +616,7 @@ extension TabViewController {
 
     /// `.prompt` is WebKit's own flow, as without these methods.
     private func geolocationPermissionDecision(for frame: WKFrameInfo) -> WKPermissionDecision {
-        reducedTerminationReloadScope != nil && !frame.isMainFrame ? .deny : .prompt
+        isSitePermissionsEnabled && userScriptScope.limitsSubframes && !frame.isMainFrame ? .deny : .prompt
     }
 
     private func showSitePermissionGrantAnimation(for permissionTypes: Set<SitePermissionType>) {

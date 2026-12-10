@@ -2353,8 +2353,29 @@ final class TabViewControllerMediaCapturePermissionRoutingTests: XCTestCase {
         defer { sut.closeSitePermissions() }
 
         sut.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .prompt], "Not before the reload is allowed")
+        let scope = sut.userScriptScope
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .backForward, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: sut.url)
 
         XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .deny])
+        scope.navigationCommitted(item: sut.webView.backForwardList.currentItem)
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .linkActivated, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: URL(string: "https://other.example/"))
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .deny], "Frames of the displayed limited page stay denied")
+    }
+
+    func testWhenSitePermissionsAreOffThenAReducedTerminationReloadKeepsWebKitGeolocationPromptInEveryFrame() {
+        let sut = makeSUT(featureEnabled: false)
+        defer { sut.closeSitePermissions() }
+
+        sut.beginTerminationReload(.init(recovery: .immediate, mode: .reduced, termination: .second))
+        let scope = sut.userScriptScope
+        scope.navigationAllowed(decision: scope.beginDecision(), type: .backForward, isSameDocument: false,
+                                targetItem: sut.webView.backForwardList.currentItem, url: sut.url)
+
+        XCTAssertTrue(scope.limitsSubframes)
+        XCTAssertEqual(geolocationDecisions(on: sut), [.prompt, .prompt])
     }
 
     /// Decisions for a main frame and a subframe asking through the SPI `TabViewController` implements on iOS 16–26.

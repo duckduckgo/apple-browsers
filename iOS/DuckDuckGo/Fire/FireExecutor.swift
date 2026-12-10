@@ -440,6 +440,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChat(chatID: chatID, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: [chatID], isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 
@@ -452,6 +453,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChats(chatIDs: chatIDs, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: Set(chatIDs), isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 

@@ -936,5 +936,25 @@
 			<string>%1$d сл.</string>
 		</dict>
 	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%2$d новая</string>
+			<key>few</key>
+			<string>%2$d новых</string>
+			<key>many</key>
+			<string>%2$d новых</string>
+			<key>other</key>
+			<string>%2$d новых</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

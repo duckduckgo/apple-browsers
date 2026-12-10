@@ -39,6 +39,8 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
     static let freeSpaceMargin: Int64 = 500_000_000
 
     static let installRequestKey = "aichat.localModel.installRequested"
+    /// When the user asked for the model, for the setup duration. Kept across launches like the request.
+    static let installRequestedAtKey = "aichat.localModel.installRequestedAt"
 
     public let spec: AIChatLocalModelSpec
     public private(set) var state: AIChatLocalModelInstallState {
@@ -66,16 +68,21 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
     private var isVerifying = false
     private let networkAvailable: AnyPublisher<Void, Never>
     private var networkSubscription: AnyCancellable?
+    private let instrumentation: AIChatLocalModelInstrumentation?
+    private let now: () -> Date
 
     /// - Parameters:
     ///   - networkAvailable: Fires when the network comes back, to retry without waiting.
+    ///   - instrumentation: Gets the setup pixels. Only the downloader knows each attempt and how it ends.
     public init(spec: AIChatLocalModelSpec,
                 directory: URL,
                 session: URLSession = .makeLocalModelDownloads(),
                 defaults: UserDefaults = .standard,
                 availableCapacity: @escaping (URL) -> Int64? = AIChatLocalModelDownloader.availableCapacity(at:),
                 retryDelays: [TimeInterval] = AIChatLocalModelDownloader.defaultRetryDelays,
-                networkAvailable: AnyPublisher<Void, Never> = AIChatLocalModelDownloader.networkAvailablePublisher()) {
+                networkAvailable: AnyPublisher<Void, Never> = AIChatLocalModelDownloader.networkAvailablePublisher(),
+                instrumentation: AIChatLocalModelInstrumentation? = nil,
+                now: @escaping () -> Date = Date.init) {
         self.spec = spec
         self.directory = directory
         self.session = session
@@ -83,6 +90,8 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
         self.availableCapacity = availableCapacity
         self.retryDelays = retryDelays
         self.networkAvailable = networkAvailable
+        self.instrumentation = instrumentation
+        self.now = now
 
         if let installed = Self.installedFileURL(in: directory, spec: spec) {
             state = .installed(installed)
@@ -91,6 +100,7 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
                                  totalBytes: spec.bytes)
         } else {
             defaults.removeObject(forKey: Self.installRequestKey)
+            defaults.removeObject(forKey: Self.installRequestedAtKey)
             state = .notInstalled
         }
         stateSubject = CurrentValueSubject(state)
@@ -133,6 +143,11 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
 
     public func install() {
         guard !state.isInstalled, download == nil, !isWaitingToRetry, !isVerifying else { return }
+        // A paused download that Install continues is the same setup, with its first start date.
+        if !state.isDownloading {
+            defaults.set(now(), forKey: Self.installRequestedAtKey)
+            instrumentation?.fire(.setupStarted(model: spec.info))
+        }
         defaults.set(spec.sha256, forKey: Self.installRequestKey)
         failedAttempts = 0
         removeModelFiles(keeping: [spec.fileName, spec.fileName + ".part"])
@@ -143,6 +158,7 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
         guard !state.isInstalled else { return }
         stopDownload()
         defaults.removeObject(forKey: Self.installRequestKey)
+        defaults.removeObject(forKey: Self.installRequestedAtKey)
         removeModelFiles()
         state = .notInstalled
     }
@@ -150,6 +166,7 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
     public func uninstall() {
         stopDownload()
         defaults.removeObject(forKey: Self.installRequestKey)
+        defaults.removeObject(forKey: Self.installRequestedAtKey)
         removeModelFiles()
         state = .notInstalled
     }
@@ -291,6 +308,7 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
                 try FileManager.default.moveItem(at: partURL, to: destination)
                 self.defaults.removeObject(forKey: Self.installRequestKey)
                 self.networkSubscription = nil
+                self.reportSetupFinished()
                 self.state = .installed(destination)
             } catch {
                 Logger.aiChat.error("[LocalModel] Can't move the model into place: \(error.localizedDescription, privacy: .public)")
@@ -305,7 +323,17 @@ public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
         stopDownload()
         networkSubscription = nil
         defaults.removeObject(forKey: Self.installRequestKey)
+        defaults.removeObject(forKey: Self.installRequestedAtKey)
+        instrumentation?.fire(.setupFailed(model: spec.info, error: error))
         state = .failed(error)
+    }
+
+    /// A download an older version started has no start date, so it sends nothing.
+    private func reportSetupFinished() {
+        if let requestedAt = defaults.object(forKey: Self.installRequestedAtKey) as? Date {
+            instrumentation?.fire(.setupFinished(model: spec.info, duration: now().timeIntervalSince(requestedAt)))
+        }
+        defaults.removeObject(forKey: Self.installRequestedAtKey)
     }
 
     // MARK: - Files

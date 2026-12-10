@@ -128,6 +128,12 @@ struct Launching: LaunchingHandling {
         // Pre-mark existing installs (before statistics load) so first_prompt_new_install can only fire on brand-new installs.
         DuckAIFirstPromptNewInstallCohort.assignIfNeeded(statisticsStore: StatisticsUserDefaults())
 
+        // Mark brand-new installs (before statistics load) so the redesigned New Tab Page rollout can target them separately.
+        NewTabPageRedesignNewUserCohort.assignIfNeeded(
+            storage: appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring(),
+            statisticsStore: StatisticsUserDefaults()
+        )
+
         // MARK: - Service Initialization (continued)
         // Create and initialize remaining core services
         // These services are instantiated early in the app lifecycle for two main reasons:
@@ -255,8 +261,7 @@ struct Launching: LaunchingHandling {
 
         let daxDialogs = DaxDialogs(
             entityProviding: contentBlocking.contentBlockingManager,
-            timeLimit: ContextualOnboardingTimeLimit(featureFlagger: featureFlagger,
-                                                     privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
+            timeLimit: ContextualOnboardingTimeLimit(privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager),
             timeLimitReporter: reportingService.onboardingPixelReporter
         )
 
@@ -290,6 +295,16 @@ struct Launching: LaunchingHandling {
                                                         syncService: syncService.sync,
                                                         freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore)
+        let atRiskSegmentMonitorStorage: any ThrowingKeyedStoring<AtRiskSegmentMonitorKeys> = appKeyValueFileStoreService.keyValueFilesStore.throwingKeyedStoring()
+        let atRiskSegmentInputs = AtRiskSegmentAppInputs(storage: atRiskSegmentMonitorStorage)
+        let atRiskSegmentEvaluator = AtRiskSegmentEvaluator(featureFlagger: featureFlagger,
+                                                            privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
+                                                            searchCounts: searchCountStore,
+                                                            featureUsage: featureUsageProvider,
+                                                            inputs: atRiskSegmentInputs.withDebugOverrides())
+        let atRiskSegmentMonitor = AtRiskSegmentMonitor(featureFlagger: featureFlagger,
+                                                        storage: atRiskSegmentMonitorStorage,
+                                                        matchingSegments: atRiskSegmentEvaluator.matchingSegments)
         let remoteMessagingService = RemoteMessagingService(bookmarksDatabase: configuration.persistentStoresConfiguration.bookmarksDatabase,
                                                             database: configuration.persistentStoresConfiguration.database,
                                                             appSettings: appSettings,
@@ -445,12 +460,17 @@ struct Launching: LaunchingHandling {
                                               whatsNewRepository: whatsNewRepository,
                                               sharedSecureVault: configuration.persistentStoresConfiguration.sharedSecureVault,
                                               wideEvent: appDependencies.wideEvent,
+                                              subscriptionExpirationReminderScheduler: AppDependencyProvider.shared.subscriptionExpirationReminderScheduler,
                                               onboardingManager: onboardingManager,
                                               eventHub: eventHubService.eventHub,
                                               usageContextProvider: usageContextProvider,
                                               promptExposureReporter: promptExposureReporter,
                                               translationModels: translationModels,
-                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(searchCounts: searchCountStore,
+                                              atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport(evaluator: atRiskSegmentEvaluator,
+                                                                                                   inputs: atRiskSegmentInputs,
+                                                                                                   searchCounts: searchCountStore,
+                                                                                                   featureUsage: featureUsageProvider,
+                                                                                                   monitorStorage: atRiskSegmentMonitorStorage,
                                                                                                    featureFlagger: featureFlagger)
         )
         launchBreadcrumb.mark(.mainCoordinator)
@@ -550,7 +570,8 @@ struct Launching: LaunchingHandling {
                                aiChatService: aiChatService,
                                applicationShortcutItemsService: applicationShortcutItemsService,
                                eventHubService: eventHubService,
-                               searchCountMonitor: searchCountMonitor
+                               searchCountMonitor: searchCountMonitor,
+                               atRiskSegmentMonitor: atRiskSegmentMonitor
         )
 
         // Clean up wide event data at launch

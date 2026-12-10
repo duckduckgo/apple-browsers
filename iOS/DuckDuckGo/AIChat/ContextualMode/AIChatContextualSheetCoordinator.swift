@@ -1703,12 +1703,12 @@ extension AIChatContextualSheetCoordinator: AIChatContextualSheetViewControllerD
     func aiChatContextualSheetViewController(_ viewController: AIChatContextualSheetViewController,
                                              didSubmitPrompt prompt: String,
                                              termsAccepted: Bool,
-                                             localTask: AIChatLocalModelTask?) {
+                                             suggestionId: String?) {
         let hasPageContext: Bool
         if case .attached = sessionState.chipState { hasPageContext = true } else { hasPageContext = false }
         sheetViewController?.notifyInitialNativePromptSubmitted(hasPageContext: hasPageContext)
         selectionJourneyInstrumentation.promptSubmitted()
-        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, localTask: localTask)
+        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, suggestionId: suggestionId)
         delegate?.aiChatContextualSheetCoordinator(self, didSubmitDuckAIPromptWithOrigin: .contextualChat)
     }
 

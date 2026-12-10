@@ -243,7 +243,7 @@
             "pixelSource",
             {
                 "key": "suggestionId",
-                "description": "Catalog key of the selected suggestion (e.g. summarize-page, translate-page, ask-about-page). Bounded and PII-free.",
+                "description": "Catalog key of the selected suggestion (e.g. summarize-page, translate-page, ask-about-page). With sidebar skills on, a bundled skill name, or custom for a skill the user added. Bounded and PII-free.",
                 "type": "string"
             },
             {

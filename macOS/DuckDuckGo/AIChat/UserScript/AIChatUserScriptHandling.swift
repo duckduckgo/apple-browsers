@@ -1462,7 +1462,7 @@ extension AIChatUserScriptHandler: AIChatMetricReportingHandling {
         case .userDidSelectSuggestion:
             pixelFiring?.fire(
                 AIChatPixel.aiChatSuggestionSelected(
-                    suggestionId: metric.suggestionId ?? "",
+                    suggestionId: AIChatPixel.suggestionPixelID(metric.suggestionId ?? "", isSkillsEnabled: featureFlagger.isFeatureOn(.aiChatSidebarSkills)),
                     pageType: metric.pageType ?? "none"
                 ),
                 frequency: .dailyAndStandard
@@ -1557,7 +1557,7 @@ extension AIChatUserScriptHandler {
             return ExecuteClientToolResponse.invalidRequest(rawParams: params)
         }
         // A name or version this app has never shipped; a known tool turned off remotely is not one.
-        guard (ClientToolCapability.browserTools + [.requestAccess]).contains(request.capability) else {
+        guard (ClientToolCapability.browserTools + [.requestAccess, .loadUserSkill]).contains(request.capability) else {
             if reportsProtocolErrors {
                 pixelFiring?.fire(BrowserToolsPixel.protocolError(.unknownCapability, tool: request.capability.name))
             }

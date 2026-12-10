@@ -1,5 +1,5 @@
 {
-  "originHash" : "eb69819633c3602565c164be3e08e685dd5a120f338b78eddc4007a9bee62740",
+  "originHash" : "87f0fb50db37ba57a57be560d95f998cb03c73171edd05a38537d221af905934",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "79ceaba4c372c32430329ee0f68001e05662121a",
-        "version" : "24.2.0"
+        "branch" : "pr-releases/bartosz/ios-site-permissions-features",
+        "revision" : "042c971c5421969c164f040042632917ab0485c3"
       }
     },
     {

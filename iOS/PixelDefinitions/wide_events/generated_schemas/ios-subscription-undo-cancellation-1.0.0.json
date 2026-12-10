@@ -1,0 +1,162 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sent once per tap on Keep Subscription in Subscription Settings, shown to App Store subscribers whose subscription is set to expire. The app re-purchases the current plan in-app; if the account check fails, this device's Apple ID does not own the plan, the plan is not in the App Store product list, or the App Store purchase fails, it opens the App Store subscription management screen instead (method becomes store). It ends as SUCCESS when renewal is seen back on: after the in-app re-purchase is confirmed by the backend, when the App Store screen closes, or on a later app launch or foreground. It ends as CANCELLED when the user closes the App Store purchase sheet. A failed backend confirmation or a purchase waiting for approval leaves it open. It ends unresolved 10 minutes after the purchase or the App Store fallback (timeout), or when the user taps Keep Subscription again (retried): as FAILURE if the account check, locating the plan or the App Store purchase failed, otherwise as UNKNOWN.",
+    "$comment": "{\"owners\":[\"hanyutang-sandra\"]}",
+    "type": "object",
+    "required": ["meta", "global", "feature", "app"],
+    "additionalProperties": false,
+    "properties": {
+        "meta": {
+            "type": "object",
+            "required": ["type", "version"],
+            "additionalProperties": false,
+            "properties": { "type": { "const": "ios-subscription-undo-cancellation" }, "version": { "const": "1.0.0" } }
+        },
+        "app": {
+            "type": "object",
+            "required": ["name", "version"],
+            "additionalProperties": false,
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "The name of the application",
+                    "enum": ["DuckDuckGo", "DuckDuckGo-Alpha", "DuckDuckGo-Experimental", "PacketTunnelProvider"]
+                },
+                "version": { "type": "string", "description": "The version of the application", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+                "form_factor": { "type": "string", "description": "The form factor of the device", "enum": ["phone", "tablet"] },
+                "dev_mode": {
+                    "type": "boolean",
+                    "description": "Whether the event came from a non-production build (debug, alpha, review or experimental). Only included when true, and only in the POST payload."
+                }
+            }
+        },
+        "global": {
+            "type": "object",
+            "required": ["platform", "type", "sample_rate"],
+            "additionalProperties": false,
+            "properties": {
+                "platform": { "type": "string", "description": "The platform the app is running on", "enum": ["iOS"] },
+                "type": { "type": "string", "description": "The type of application", "enum": ["app"] },
+                "sample_rate": { "type": "number", "description": "Sample rate for this event", "minimum": 0, "maximum": 1 },
+                "is_first_daily_occurrence": {
+                    "type": "boolean",
+                    "description": "Whether this is the first occurrence of this event today. Only included when true."
+                }
+            }
+        },
+        "feature": {
+            "type": "object",
+            "required": ["name", "status", "data"],
+            "additionalProperties": false,
+            "properties": {
+                "name": { "type": "string", "description": "The feature name for this event", "enum": ["subscription-undo-cancellation"] },
+                "status": {
+                    "type": "string",
+                    "description": "The overall status of the operation",
+                    "enum": ["SUCCESS", "FAILURE", "CANCELLED", "UNKNOWN"]
+                },
+                "data": {
+                    "type": "object",
+                    "required": ["ext"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "ext": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "status_reason": {
+                                    "type": "string",
+                                    "description": "Why the journey ended on UNKNOWN: `timeout` (10 minutes passed since the purchase or the App Store fallback, or since the tap if neither happened) or `retried` (the user tapped Keep Subscription again). Not sent otherwise.",
+                                    "enum": ["timeout", "retried"]
+                                },
+                                "plan": {
+                                    "type": "string",
+                                    "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us."
+                                },
+                                "free_trial": {
+                                    "type": "boolean",
+                                    "description": "Whether the subscription had an active free trial offer at the tap."
+                                },
+                                "method": {
+                                    "type": "string",
+                                    "description": "`in_app` while the in-app re-purchase is used; `store` once the App Store subscription management screen opens as a fallback.",
+                                    "enum": ["in_app", "store"]
+                                },
+                                "days_to_expiry": {
+                                    "type": "string",
+                                    "description": "Days between the tap and the subscription's expiry date, bucketed.",
+                                    "enum": ["d0", "d1_to_d3", "d4_to_d7", "d8_plus"]
+                                },
+                                "failing_step": {
+                                    "type": "string",
+                                    "description": "The step that failed: `check_eligibility` (reading the signed-in account), `locate_product` (finding the current plan in the App Store product list loaded at launch), `billing_flow_purchase` (the App Store purchase, which opens and confirms the sheet in one call on iOS), `confirm_purchase` (backend confirmation). A failed `confirm_purchase` leaves the flow open.",
+                                    "enum": ["check_eligibility", "locate_product", "billing_flow_purchase", "confirm_purchase"]
+                                },
+                                "activation_latency_ms_bucketed": {
+                                    "type": "string",
+                                    "description": "Duration from the App Store purchase result (or the App Store fallback) to renewal being back on, in milliseconds, bucketed using the lower bucket boundary. For an in-app undo confirmed by the backend this is 0, because the purchase and the confirm finish in one call on iOS.",
+                                    "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                                },
+                                "error": {
+                                    "type": "object",
+                                    "description": "Shared wide-event error details",
+                                    "properties": {
+                                        "domain": { "type": "string", "description": "The top level error domain" },
+                                        "code": { "type": "integer", "description": "The top level error code" },
+                                        "error_description": { "type": "string", "description": "Additional error description" },
+                                        "underlying_domain": { "type": "string", "description": "The underlying error domain" },
+                                        "underlying_code": { "type": "integer", "description": "The underlying error code" },
+                                        "underlying_domain2": {
+                                            "type": "string",
+                                            "description": "The second nested underlying error domain"
+                                        },
+                                        "underlying_code2": { "type": "integer", "description": "The second nested underlying error code" },
+                                        "underlying_domain3": {
+                                            "type": "string",
+                                            "description": "The third nested underlying error domain"
+                                        },
+                                        "underlying_code3": { "type": "integer", "description": "The third nested underlying error code" },
+                                        "underlying_domain4": {
+                                            "type": "string",
+                                            "description": "The fourth nested underlying error domain"
+                                        },
+                                        "underlying_code4": { "type": "integer", "description": "The fourth nested underlying error code" },
+                                        "underlying_domain5": {
+                                            "type": "string",
+                                            "description": "The fifth nested underlying error domain"
+                                        },
+                                        "underlying_code5": { "type": "integer", "description": "The fifth nested underlying error code" },
+                                        "underlying_domain6": {
+                                            "type": "string",
+                                            "description": "The sixth nested underlying error domain"
+                                        },
+                                        "underlying_code6": { "type": "integer", "description": "The sixth nested underlying error code" },
+                                        "underlying_domain7": {
+                                            "type": "string",
+                                            "description": "The seventh nested underlying error domain"
+                                        },
+                                        "underlying_code7": {
+                                            "type": "integer",
+                                            "description": "The seventh nested underlying error code"
+                                        },
+                                        "underlying_domain8": {
+                                            "type": "string",
+                                            "description": "The eighth nested underlying error domain"
+                                        },
+                                        "underlying_code8": { "type": "integer", "description": "The eighth nested underlying error code" },
+                                        "underlying_domain9": {
+                                            "type": "string",
+                                            "description": "The ninth nested underlying error domain"
+                                        },
+                                        "underlying_code9": { "type": "integer", "description": "The ninth nested underlying error code" }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

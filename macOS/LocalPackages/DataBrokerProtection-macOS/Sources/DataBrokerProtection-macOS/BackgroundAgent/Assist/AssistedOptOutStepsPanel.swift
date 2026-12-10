@@ -583,7 +583,10 @@ private struct AssistedOptOutRevealModifier: ViewModifier {
             .offset(isHidden ? offset : .zero)
             .opacity(isHidden ? 0 : 1)
             .onAppear {
-                guard let animation, !reduceMotion else { return }
+                guard let animation, !reduceMotion else {
+                    isRevealed = true
+                    return
+                }
                 // Wait a runloop so the hidden frame commits before the animation starts.
                 DispatchQueue.main.async {
                     withAnimation(animation) { isRevealed = true }

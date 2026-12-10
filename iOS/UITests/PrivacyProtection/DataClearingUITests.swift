@@ -23,7 +23,11 @@ import UITestingSupport
 final class DataClearingUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
-        ["featureFlags.slideToDelete": false]
+        // Avoid XCTest's repeated animation-idle timeouts while filling the WebKit cookie form.
+        [
+            "debug.disableAnimations": true,
+            "featureFlags.slideToDelete": false,
+        ]
     }
 
     override func setUpWithError() throws {

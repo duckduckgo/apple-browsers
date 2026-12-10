@@ -1569,7 +1569,7 @@ final class TabManagerTests: XCTestCase {
         XCTAssertFalse(controller.error.isHidden)
     }
 
-    func testWhenTheSiteIsUnprotectedThenTheKillAfterTheReducedReloadShowsTheErrorPage() throws {
+    func testWhenTheSiteIsUnprotectedThenTheKillAfterTheReducedReloadOffersTryReloadingPageWithoutTheTrackerBlockingNote() throws {
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.tabTerminationReducedReload])
         let (manager, controller) = try makeManagerForTerminations(featureFlagger: featureFlagger,
                                                                    settings: thresholdTwo,
@@ -1583,8 +1583,10 @@ final class TabManagerTests: XCTestCase {
 
         manager.invalidateCache(forController: controller, reloadCurrent: true)
         XCTAssertFalse(controller.error.isHidden)
-        XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
-        XCTAssertTrue(controller.errorReloadWithoutProtectionsButton.isHidden)
+        XCTAssertEqual(controller.errorHeader.text, UserText.tabTerminationErrorPageKeepsCrashingTitle)
+        XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageTryReloadingMessage)
+        XCTAssertFalse(controller.errorReloadWithoutProtectionsButton.isHidden)
+        XCTAssertTrue(controller.errorActionButton.isHidden)
         XCTAssertNotEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .reduced, "No main-frame-only reload starts")
     }
@@ -1808,18 +1810,19 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(controller.errorMessage.font, TabViewController.Constants.ErrorPage.Standard.messageFont)
     }
 
-    func testWhenTheSiteIsUnprotectedThenTheErrorPageOffersNoReloadWithoutProtections() async throws {
+    func testWhenTryReloadingPageIsTappedOnAnUnprotectedSiteThenUserScriptsRunInTheMainFrameOnlyWithoutTheDashboardNote() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController(isSiteProtected: false)
         defer { controller.prepareForDataClearing() }
 
         controller.showTabTerminationErrorPage(recovery: .immediate, termination: .second)
-        XCTAssertEqual(controller.errorMessage.text, UserText.tabTerminationErrorPageMessage)
-        controller.onErrorPagePrimaryAction()
+        controller.onReloadWithoutProtectionsFromErrorPage()
 
         try await allowNavigation(in: controller, to: "https://example.com/page", type: .other, isMainFrame: true)
-        XCTAssertEqual(userContentController.userScriptFrameScope, .allFrames)
-        try await loadLimitedPage(.mainFrameOnly, in: controller)
-        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
+        XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
+        XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .mainFrameOnly)
+        controller.webView(controller.webView, didCommit: nil)
+        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false,
+                       "The dashboard shows protections off, without the note")
     }
 
     func testWhenAPageWithUserScriptsInTheMainFrameOnlyIsTerminatedAgainThenItsReloadKeepsThem() async throws {

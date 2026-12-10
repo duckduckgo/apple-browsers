@@ -666,8 +666,6 @@ class MainViewCoordinator {
 
     /// Sits where the card was at the top, with the controls the card hands over while it rests above the keyboard.
     func installFocusedInputTopBar(_ bar: FocusedInputTopBarView) {
-        bar.alpha = 0
-        bar.isUserInteractionEnabled = false
         superview.addSubview(bar)
         NSLayoutConstraint.activate([
             bar.topAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.topAnchor),
@@ -677,17 +675,14 @@ class MainViewCoordinator {
         focusedInputTopBar = bar
     }
 
-    /// Fades in step with the content behind the card, which crossfades rather than moves.
+    /// Appears as the card leaves the top, in step with the content behind the card, which crossfades rather than moves.
     private func showFocusedInputTopBar(_ visible: Bool) {
-        guard let bar = focusedInputTopBar, bar.isUserInteractionEnabled != visible else { return }
-        bar.isUserInteractionEnabled = visible
+        guard let bar = focusedInputTopBar, bar.isShown != visible else { return }
         if visible {
             // Focus re-stacks the full-screen focused layers, so the bar goes back above them.
             superview.insertSubview(bar, aboveSubview: topSlideContainer)
         }
-        UIView.animate(withDuration: InPlaceCrossfade.fadeOutDuration, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
-            bar.alpha = visible ? 1 : 0
-        }
+        bar.setShown(visible)
     }
 
     /// The focus session placed the card above the keyboard, wherever its layout is right now.

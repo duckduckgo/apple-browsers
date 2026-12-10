@@ -51,14 +51,30 @@ final class FocusedInputTopBarView: UIView {
         static let tabBadgeSize: CGFloat = 36
     }
 
+    /// Read off the design prototype: Chats slides out from under Back in about 0.12 s with a small overshoot.
+    private enum Motion {
+        static let fadeDuration: TimeInterval = 0.15
+        static let chatsSlideDuration: TimeInterval = 0.25
+        static let chatsSlideBounce: CGFloat = 0.35
+        /// On the way out Chats is back under Back before the bar fades.
+        static let fadeOutDelay: TimeInterval = 0.1
+    }
+
     private let usesFloatingAIChrome: Bool
     private let tabSwitcherView = TabSwitcherStaticView()
+    private lazy var chatsPill = makePill(for: .chats)
+
+    /// Interactive only while shown.
+    var isShown: Bool { isUserInteractionEnabled }
 
     init(usesFloatingAIChrome: Bool) {
         self.usesFloatingAIChrome = usesFloatingAIChrome
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         setUpLayout()
+        alpha = 0
+        isUserInteractionEnabled = false
+        chatsPill.transform = chatsUnderBack
     }
 
     required init?(coder: NSCoder) {
@@ -71,8 +87,51 @@ final class FocusedInputTopBarView: UIView {
         tabSwitcherView.isFireMode = isFireMode
     }
 
+    /// Appearing, the bar fades in while Chats slides out from under Back to its slot; leaving, Chats slides back
+    /// under Back, then the bar fades.
+    func setShown(_ shown: Bool) {
+        guard shown != isShown else { return }
+        isUserInteractionEnabled = shown
+        slideChats(to: shown ? .identity : chatsUnderBack)
+        if shown {
+            UIView.animate(withDuration: Motion.fadeDuration, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+                self.alpha = 1
+            }
+        } else {
+            fadeOutAfterChatsSlide()
+        }
+    }
+
+    /// Where Chats sits stacked under Back: one button and its spacing towards the leading edge.
+    private var chatsUnderBack: CGAffineTransform {
+        let distance = Metrics.buttonSize + Metrics.buttonSpacing
+        let towardsLeading = effectiveUserInterfaceLayoutDirection == .rightToLeft ? distance : -distance
+        return CGAffineTransform(translationX: towardsLeading, y: 0)
+    }
+
+    private func slideChats(to transform: CGAffineTransform) {
+        let options: UIView.AnimationOptions = [.beginFromCurrentState, .allowUserInteraction]
+        if #available(iOS 17.0, *) {
+            UIView.animate(springDuration: Motion.chatsSlideDuration, bounce: Motion.chatsSlideBounce, initialSpringVelocity: 0,
+                           delay: 0, options: options) { self.chatsPill.transform = transform }
+        } else {
+            UIView.animate(withDuration: Motion.chatsSlideDuration, delay: 0, usingSpringWithDamping: 1 - Motion.chatsSlideBounce,
+                           initialSpringVelocity: 0, options: options) { self.chatsPill.transform = transform }
+        }
+    }
+
+    /// Keyframes hold the bar visible through the delay; a delayed `UIView.animate` can show the end value during it.
+    private func fadeOutAfterChatsSlide() {
+        let duration = Motion.fadeOutDelay + Motion.fadeDuration
+        UIView.animateKeyframes(withDuration: duration, delay: 0, options: [.beginFromCurrentState]) {
+            UIView.addKeyframe(withRelativeStartTime: Motion.fadeOutDelay / duration, relativeDuration: Motion.fadeDuration / duration) {
+                self.alpha = 0
+            }
+        }
+    }
+
     private func setUpLayout() {
-        let leftStack = UIStackView(arrangedSubviews: [makePill(for: .back), makePill(for: .chats)])
+        let leftStack = UIStackView(arrangedSubviews: [makePill(for: .back), chatsPill])
         leftStack.axis = .horizontal
         leftStack.spacing = Metrics.buttonSpacing
         leftStack.translatesAutoresizingMaskIntoConstraints = false

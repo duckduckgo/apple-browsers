@@ -152,14 +152,23 @@ final class TabManagementUITests: UITestCase {
         }
     }
 
-    func testWhenTabsAreSelectedThenSelectionStateUpdatesAndSelectedTabCanBeClosed() throws {
-        let site = try localWebsite()
-        XCTContext.runActivity(named: "Create two tabs") { _ in
+    func testWhenTabsAreSelectedThenSelectionStateUpdatesAndSelectedTabCanBeClosed() {
+        let tabs = XCTContext.runActivity(named: "Create two content tabs") { _ in
             app.dismissAddressBarEditing()
+            app.openURL("https://privacy-test-pages.site", expecting: "Privacy Test Pages")
+            app.webViews.firstMatch.swipeDown()
             app.openNewTab()
-            site.open(.first, in: app)
+            app.openURL("https://www.search-company.site", expecting: "Search engine")
+            app.webViews.firstMatch.swipeDown()
             app.openTabSwitcher()
             app.assertTabCount(2)
+            let privateTabCount = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", "2 Private Tabs"))
+                .firstMatch
+            XCTAssertTrue(privateTabCount.waitForExistence(timeout: UITestTimeouts.elementExistence))
+            let privacyTab = app.tabCell(at: 0)
+            XCTAssertTrue(privacyTab.buttons["TabSwitcher.Tab.Open"].label.contains("Privacy Test Pages"))
+            return (privacy: privacyTab, search: app.tabCell(at: 1))
         }
 
         XCTContext.runActivity(named: "Enter selection mode") { _ in
@@ -177,28 +186,36 @@ final class TabManagementUITests: UITestCase {
         }
 
         XCTContext.runActivity(named: "Close one selected tab") { _ in
-            let selectedTab = app.tabCell(at: 0)
-            let remainingTab = app.tabCell(at: 1)
-            selectedTab.buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
+            tabs.privacy.buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
             app.assertTabSwitcherTitle("1 Selected")
 
             app.buttons["TabSwitcher.Button.More"].tapWhenHittable(in: app)
             app.buttons["TabSwitcher.Menu.CloseSelected"].tapWhenHittable(in: app)
 
-            app.buttons
-                .matching(identifier: "TabSwitcher.CloseTabs.Confirm")
-                .firstMatch
-                .tapWhenHittable(in: app)
+            let alert = app.alerts["Close tab?"]
+            XCTAssertTrue(alert.waitForExistence(timeout: UITestTimeouts.elementExistence))
+            // UIKit can expose nested buttons for the same alert action.
+            alert.buttons.matching(identifier: "TabSwitcher.CloseTabs.Confirm").firstMatch.tapWhenHittable(in: app)
 
             app.assertTabCount(1)
             app.assertTabSwitcherTitle("1 Private Tab")
             XCTAssertTrue(
-                selectedTab.wait(for: NSPredicate(format: "exists == false"), timeout: UITestTimeouts.elementExistence),
+                tabs.privacy.wait(for: NSPredicate(format: "exists == false"), timeout: UITestTimeouts.elementExistence),
                 "The selected tab remained after it was closed.")
-            XCTAssertTrue(remainingTab.exists, "The unselected tab did not survive closing the selected tab.")
+            XCTAssertTrue(tabs.search.exists, "The unselected tab did not survive closing the selected tab.")
         }
 
         XCTContext.runActivity(named: "Exit selection mode") { _ in
+            app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
+            XCTAssertTrue(app.buttons["TabSwitcher.Button.ViewStyle"].waitForExistence(timeout: UITestTimeouts.elementExistence))
+        }
+
+        XCTContext.runActivity(named: "Long-press the remaining content tab to select it") { _ in
+            let searchTab = tabs.search.buttons["TabSwitcher.Tab.Open"]
+            XCTAssertEqual(searchTab.label, #"Open "Ad Click Flow" at www.search-company.site"#)
+            searchTab.press(forDuration: 1)
+            app.buttons["TabSwitcher.Menu.SelectTab"].tapWhenHittable(in: app)
+            app.assertTabSwitcherTitle("1 Selected")
             app.buttons["TabSwitcher.Button.Done"].tapWhenHittable(in: app)
             XCTAssertTrue(app.buttons["TabSwitcher.Button.ViewStyle"].waitForExistence(timeout: UITestTimeouts.elementExistence))
         }

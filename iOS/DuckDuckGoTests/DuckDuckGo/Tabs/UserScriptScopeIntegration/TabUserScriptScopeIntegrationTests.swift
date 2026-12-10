@@ -631,6 +631,28 @@ final class TabUserScriptScopeIntegrationTests: XCTestCase {
                        "The new tab's subframes run scripts that aren't essential")
     }
 
+    // MARK: - Geolocation
+
+    /// WebKit reads which methods its UI delegate has only when `uiDelegate` is set. The tab sets it with all scripts in
+    /// every frame, so WebKit asks it for a subframe's location only after the tab sets it again for the limit.
+    func testWebKitAsksTheTabForTheLocationOnlyWhileSubframesRunWithoutOurScripts() async throws {
+        let spy = GeolocationPermissionCallSpy()
+        defer { spy.restore() }
+        _ = try await open(FixtureSite.pageURL("a"))
+        XCTAssertFalse(tab.responds(to: spy.selector))
+
+        let page = try await openLimitedPage()
+        XCTAssertTrue(tab.responds(to: spy.selector))
+        try await assertLateFrame(in: page, runs: catalog.essentialInSubframes)
+        try await assertLateFrameIsDeniedTheLocation(in: page)
+        XCTAssertEqual(spy.subframeRequests, 1, "WebKit asked the tab, not its own location flow")
+
+        tab.reload()
+        let reloaded = try await probe.waitForPage(after: page)
+        try await assertFrames(of: reloaded, subframes: catalog.allInSubframes)
+        XCTAssertFalse(tab.responds(to: spy.selector))
+    }
+
     // MARK: - Protections changes
 
     func testAProtectionsChangeForAnotherSiteReloadsTheLimitedPageWithItsLimit() async throws {
@@ -910,6 +932,45 @@ final class TabUserScriptScopeIntegrationTests: XCTestCase {
         let userScripts = try XCTUnwrap(userContentController.contentBlockingAssets?.userScripts)
         let updateEvent = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: changes, completionTokens: [])
         tab.userContentController(userContentController, didInstallContentRuleLists: [:], userScripts: userScripts, updateEvent: updateEvent)
+    }
+
+}
+
+/// Counts WebKit's calls of the tab's geolocation permission method, which its own location flow doesn't make.
+@MainActor
+private final class GeolocationPermissionCallSpy {
+
+    private typealias Implementation = @convention(c) (AnyObject, Selector, WKWebView, WKSecurityOrigin, WKFrameInfo,
+                                                       @escaping @convention(block) (WKPermissionDecision) -> Void) -> Void
+    private typealias Replacement = @convention(block) (AnyObject, WKWebView, WKSecurityOrigin, WKFrameInfo,
+                                                        @escaping @convention(block) (WKPermissionDecision) -> Void) -> Void
+
+    let selector: Selector
+    private(set) var subframeRequests = 0
+    private let method: Method
+    private let original: IMP
+
+    init() {
+        if #available(iOS 27.0, *) {
+            selector = NSSelectorFromString("webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")
+        } else {
+            selector = NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")
+        }
+        method = class_getInstanceMethod(TabViewController.self, selector)!
+        original = method_getImplementation(method)
+        let callOriginal = unsafeBitCast(original, to: Implementation.self)
+        let selector = selector
+        let replacement: Replacement = { [weak self] tab, webView, origin, frame, decisionHandler in
+            MainActor.assumeIsolated {
+                if !frame.isMainFrame { self?.subframeRequests += 1 }
+            }
+            callOriginal(tab, selector, webView, origin, frame, decisionHandler)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(replacement))
+    }
+
+    func restore() {
+        method_setImplementation(method, original)
     }
 
 }

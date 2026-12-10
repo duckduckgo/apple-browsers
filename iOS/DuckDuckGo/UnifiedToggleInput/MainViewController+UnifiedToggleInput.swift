@@ -760,6 +760,12 @@ extension MainViewController {
         coordinator.pushContentInsets()
     }
 
+    /// Orientation is an input to the card's placement, so a rotation places it again as a mode switch does.
+    func placeFocusedCardForCurrentOrientation() {
+        guard let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession else { return }
+        moveTopBarCardIfNeeded(for: coordinator.inputMode, coordinator: coordinator)
+    }
+
     /// The card glides between the top bar and the keyboard while the content behind it crossfades in place.
     private func moveTopBarCardIfNeeded(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
         guard appSettings.currentAddressBarPosition == .top else { return }

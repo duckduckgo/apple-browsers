@@ -4170,6 +4170,7 @@ class MainViewController: UIViewController {
         }
 
         ViewHighlighter.updatePositions()
+        placeFocusedCardForCurrentOrientation()
         // iOS reframes the keyboard post-rotation with no animation, so the UTI height can only
         // be corrected now; ease it so it settles into place instead of hard-snapping.
         UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseInOut) {

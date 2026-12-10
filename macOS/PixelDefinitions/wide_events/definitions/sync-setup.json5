@@ -4,7 +4,7 @@
         "owners": ["pballart"],
         "meta": {
             "type": "macos-sync-setup",
-            "version": "0.0"
+            "version": "0.1"
         },
         "feature": {
             "name": "sync-setup",

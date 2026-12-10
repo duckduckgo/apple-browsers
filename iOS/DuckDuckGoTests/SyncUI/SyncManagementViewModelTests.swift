@@ -161,6 +161,8 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
 
     func syncSetupDeviceAuthWillAppear() {}
 
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool) {}
+
     func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {}
 
     func authenticateUser() async throws {

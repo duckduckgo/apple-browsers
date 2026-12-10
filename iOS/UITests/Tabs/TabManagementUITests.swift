@@ -67,6 +67,60 @@ final class TabManagementUITests: UITestCase {
         }
     }
 
+    func testWhenNewWindowLinkOpensChildThenCloseAndBackReturnToParent() {
+        let done = app.buttons["TabSwitcher.Button.Done"]
+        let parentHeading = "A link that opens in a new window"
+        let newWindowLink = app.webViews.links["Opens in new window"]
+        let closeLink = app.webViews.links["Close"]
+
+        app.openURL("https://privacy-test-pages.site", expecting: "Privacy Test Pages")
+        let exampleLink = app.webViews.links["Links Open in New Window"]
+        app.webViews.firstMatch.swipeUpToReveal(exampleLink, timeout: UITestTimeouts.navigation)
+        exampleLink.tapWhenHittable(in: app)
+        XCTAssertTrue(newWindowLink.waitForExistence(timeout: UITestTimeouts.navigation))
+        app.openTabSwitcher()
+        assertPrivateTabSwitcherCount("1 Private Tab")
+        done.tapWhenHittable(in: app)
+
+        XCTContext.runActivity(named: "Close the child using the page's Close link") { _ in
+            newWindowLink.tapWhenHittable(in: app)
+            XCTAssertTrue(closeLink.waitForExistence(timeout: UITestTimeouts.navigation))
+            app.openTabSwitcher()
+            assertPrivateTabSwitcherCount("2 Private Tabs")
+            done.tapWhenHittable(in: app)
+
+            XCTAssertTrue(closeLink.waitForExistence(timeout: UITestTimeouts.elementExistence))
+            let closeFrame = closeLink.frame
+            XCTAssertFalse(closeFrame.isEmpty)
+            XCTAssertTrue(app.browserWindow.frame.contains(closeFrame))
+            // XCTest can report the JavaScript link as non-hittable in a page-opened child tab.
+            closeLink.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            app.assertPageContains(parentHeading)
+        }
+
+        XCTContext.runActivity(named: "Reopen the child and close it using browser Back") { _ in
+            newWindowLink.tapWhenHittable(in: app)
+            XCTAssertTrue(closeLink.waitForExistence(timeout: UITestTimeouts.navigation))
+            app.openTabSwitcher()
+            assertPrivateTabSwitcherCount("2 Private Tabs")
+            done.tapWhenHittable(in: app)
+
+            app.buttons["Browser.Toolbar.Button.Back"].tapWhenHittable(in: app)
+            app.assertPageContains(parentHeading)
+            app.openTabSwitcher()
+            assertPrivateTabSwitcherCount("1 Private Tab")
+            done.tapWhenHittable(in: app)
+        }
+    }
+
+    private func assertPrivateTabSwitcherCount(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        // Fire Mode exposes the same count label on the normal-tabs badge instead of the text title.
+        let count = app.browserWindow.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", label)).firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: UITestTimeouts.elementExistence),
+                      "Expected the tab switcher to display '\(label)'.", file: file, line: line)
+    }
+
     func testWhenBackIsTappedInChildTabThenChildClosesAndParentIsSelected() throws {
         let site = try localWebsite()
         let tabs = XCTContext.runActivity(named: "Create parent and reference tabs") { _ in

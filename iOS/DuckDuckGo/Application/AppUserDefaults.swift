@@ -151,7 +151,7 @@ public class AppUserDefaults: AppSettings {
 
     lazy var featureFlagger = AppDependencyProvider.shared.featureFlagger
 
-    init(groupName: String = "group.com.duckduckgo.app") {
+    init(groupName: String = Global.appSettingsGroupName) {
         self.groupName = groupName
     }
 
@@ -207,14 +207,6 @@ public class AppUserDefaults: AppSettings {
             userDefaults?.setValue(newValue.rawValue, forKey: Keys.currentThemeStyleKey)
         }
         
-    }
-
-    /// Clears the Fire preferences that UI-test launch profiles can save in the app defaults suite.
-    func resetFirePreferences() {
-        guard let userDefaults else { return }
-        userDefaults.removeObject(forKey: Keys.autoClearActionKey)
-        userDefaults.removeObject(forKey: Keys.autoClearTimingKey)
-        userDefaults.removeObject(forKey: Keys.currentFireButtonAnimationKey)
     }
 
     var autoClearAction: FireRequest.Options {

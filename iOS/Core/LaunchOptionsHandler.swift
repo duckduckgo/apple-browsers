@@ -220,10 +220,9 @@ extension LaunchOptionsHandler {
 extension LaunchOptionsHandler {
 
     /// `-clearAllDefaults` wipes saved state. Called first at launch, so a launch profile and every service start from it.
-    public func resetAppStateIfNeeded(additionalReset: () -> Void = {}) {
+    public func resetAppStateIfNeeded() {
         guard arguments.contains("-clearAllDefaults") else { return }
         AppStateReset(userDefaults: userDefaults).reset()
-        additionalReset()
     }
 
     /// The argument that overrides `flag`, as `-ff.<flag> true` would.

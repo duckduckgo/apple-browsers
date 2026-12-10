@@ -124,7 +124,14 @@ public final class AssistedOptOutQueue {
                                             record: AssistedOptOut.Record(candidate.job.extractedProfile),
                                             steps: AssistedOptOutSteps(actions: actions),
                                             instrumentation: instrumentation, now: now)
-        session.onBeginRequested = { [weak self] in self?.begin($0, candidate: candidate) }
+        session.onBeginRequested = { [weak self] session in
+            guard let self else { return }
+            guard self.config.isEnabled(forBrokerURL: session.broker.url), !self.dependencies.isPausedForRevokedSigningKey else {
+                self.failBeforeRunning(session)
+                return
+            }
+            Task { @MainActor in await self.beginWithCurrentRecord(session) }
+        }
         session.onUserTurnStarted = { [weak self] in self?.presenter?.userTurnStarted(in: $0) }
         session.onCancelRequested = { [weak self] in self?.cancel($0.id) }
         self.session = session
@@ -162,12 +169,43 @@ public final class AssistedOptOutQueue {
         runningTask?.cancel()
     }
 
+    /// Loads the record again, so Try again follows the current record cap and broker steps.
+    private func beginWithCurrentRecord(_ session: AssistedOptOutSession) async {
+        invalidate()
+        let snapshot: Snapshot?
+        do {
+            snapshot = try await availableSnapshot()
+        } catch {
+            guard self.session === session, runningTask == nil else { return }
+            failBeforeRunning(session)
+            return
+        }
+        guard self.session === session, runningTask == nil else { return }
+        guard config.isEnabled(forBrokerURL: session.broker.url), !dependencies.isPausedForRevokedSigningKey else {
+            failBeforeRunning(session)
+            return
+        }
+        guard let candidate = snapshot?.candidates.first(where: { $0.id == session.id && needsUser($0) }),
+              let actions = candidate.data.dataBroker.optOutStep()?.actions else {
+            session.finish(outcome: .cancelled)
+            self.session = nil
+            presenter?.dismiss(session)
+            return
+        }
+        session.update(steps: AssistedOptOutSteps(actions: actions))
+        begin(session, candidate: candidate)
+    }
+
+    private func failBeforeRunning(_ session: AssistedOptOutSession) {
+        session.finish(outcome: .failed)
+        session.markFailed()
+        presenter?.userTurnStarted(in: session)
+    }
+
     private func begin(_ session: AssistedOptOutSession, candidate: Candidate) {
         guard self.session === session, runningTask == nil else { return }
         guard config.isEnabled(forBrokerURL: session.broker.url), !dependencies.isPausedForRevokedSigningKey else {
-            session.finish(outcome: .failed)
-            session.markFailed()
-            presenter?.userTurnStarted(in: session)
+            failBeforeRunning(session)
             return
         }
         let cancellation = AttemptCancellation()

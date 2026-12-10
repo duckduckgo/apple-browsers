@@ -36,7 +36,7 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     public let id: AssistedOptOutID
     public let broker: AssistedOptOut.DataBroker
     public let record: AssistedOptOut.Record?
-    public let steps: AssistedOptOutSteps
+    @Published public private(set) var steps: AssistedOptOutSteps
 
     @Published public private(set) var phase: AssistedAttemptPhase = .ready
     @Published public private(set) var currentStepIndex = 0
@@ -98,6 +98,8 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
                               state: AssistedOptOut.State(phase: phase, isWindowKey: isWindowKey),
                               step: step)
     }
+
+    func update(steps: AssistedOptOutSteps) { self.steps = steps }
 
     /// Called when the user presses start in the window, or Try again after the run failed.
     public func begin() {

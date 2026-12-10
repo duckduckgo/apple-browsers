@@ -218,6 +218,33 @@ struct AssistedOptOutQueueTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func tryAgainRunsTheBrokerStepsAsTheyAreNow() async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        var runs = 0
+        var ended = XCTestExpectation(description: "First run ended")
+        metrics.onEnd = { ended.fulfill() }
+        fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = {
+            runs += 1
+            if runs == 1 { throw DataBrokerProtectionError.unknown("failed") }
+        }
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        #expect(session.steps.titles.isEmpty)
+
+        try fixture.setOptOutActions(#"[{"id":"assist","actionType":"userAssist","step":"Verify you're human"}]"#)
+        ended = XCTestExpectation(description: "Second run ended")
+        session.begin()
+        #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+        #expect(runs == 2)
+        #expect(session.steps.titles == ["Verify you're human"])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
     func cancelAllClosesAWindowThatIsNotRunning(afterFailure: Bool) async throws {
         let fixture = Fixture()
@@ -304,11 +331,11 @@ struct AssistedOptOutQueueTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)), arguments: [Ineligibility.outsideTheCap, .noLongerNeedsTheUser])
-    func startingAFailedRecordThatIsNoLongerEligibleClosesItsWindowInsteadOfRunningIt(reason: Ineligibility) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [Ineligibility.outsideTheCap, .noLongerNeedsTheUser], [RetryRoute.dashboard, .window])
+    func retryingAFailedRecordThatIsNoLongerEligibleClosesItsWindowInsteadOfRunningIt(reason: Ineligibility, route: RetryRoute) async throws {
         let fixture = Fixture()
         let metrics = Metrics()
-        let ended = XCTestExpectation(description: "Run ended")
+        var ended = XCTestExpectation(description: "Run ended")
         metrics.onEnd = { ended.fulfill() }
         var runs = 0
         fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = {
@@ -328,10 +355,18 @@ struct AssistedOptOutQueueTests {
         case .outsideTheCap: fixture.setSettings(#"{"enabledBrokers":["testbroker.com"],"maxAssistedRecords":0}"#)
         case .noLongerNeedsTheUser: fixture.setHistory(.optOutSubmittedAndAwaitingEmailConfirmation, preferredRunDate: .distantFuture)
         }
-        try await queue.start(id: fixture.id)
+        switch route {
+        case .dashboard:
+            try await queue.start(id: fixture.id)
+            #expect(metrics.starts == 1)
+            #expect(session.phase == .failed)
+        case .window:
+            ended = XCTestExpectation(description: "Retry ended")
+            session.begin()
+            #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+            #expect(metrics.outcomes == [.failed, .cancelled])
+        }
         #expect(runs == 1)
-        #expect(metrics.starts == 1)
-        #expect(session.phase == .failed)
         #expect(queue.activeSessions.isEmpty)
         #expect(presenter.dismissals.count == 1)
         #expect(presenter.dismissals.first === session)
@@ -617,6 +652,8 @@ struct AssistedOptOutQueueTests {
 
     enum Ineligibility: Sendable { case outsideTheCap, noLongerNeedsTheUser }
 
+    enum RetryRoute: Sendable { case dashboard, window }
+
     enum Ending: Sendable {
         case cancelled, flagOff, revoked, timedOut, failed, runnerCancelled, submitted
 
@@ -696,6 +733,19 @@ private struct Fixture {
             return BrokerProfileQueryData(dataBroker: broker, profileQuery: profile, scanJobData: .mock, optOutJobData: jobs)
         }
         database.optOutToReturn = database.brokerProfileQueryDataToReturn.first?.optOutJobData.first
+    }
+
+    func setOptOutActions(_ json: String) throws {
+        guard let data = database.brokerProfileQueryDataToReturn.first else { return }
+        let objects = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]] ?? []
+        let old = data.dataBroker
+        let broker = DataBroker(id: old.id, name: old.name, url: old.url,
+                                steps: [Step(type: .scan, actions: []), Step(type: .optOut, actions: try Step.parse(objects))],
+                                version: old.version, schedulingConfig: old.schedulingConfig, optOutUrl: old.optOutUrl,
+                                eTag: old.eTag, removedAt: nil)
+        database.dataBrokersToReturn = [broker]
+        database.brokerProfileQueryDataToReturn = [.init(dataBroker: broker, profileQuery: data.profileQuery,
+                                                        scanJobData: data.scanJobData, optOutJobData: data.optOutJobData)]
     }
 
     func setHistory(_ history: HistoryEvent.EventType, preferredRunDate: Date?) {

@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import Core
 
 /// Per-tab unified address-bar AI configuration. Persisted with the tab via
 /// NSCoding so reopening the app restores the tab's selected model/reasoning/tool
@@ -38,10 +39,12 @@ public struct UnifiedInputTabState: Equatable {
     }
 }
 
-/// One-shot: a Duck.ai tab opened for a new chat starts with its input focused, optionally with a tool picked.
+/// One-shot: a Duck.ai tab opened for a new chat starts with its input focused, optionally with a tool picked
+/// or with content shared from the share sheet waiting in it.
 struct DuckAINewChatInputRequest: Equatable {
     var tool: AIChatRAGTool?
     var createImageEntryPoint: CreateImageEntryPoint?
+    var sharedContent: AIChatSharedContent?
 }
 
 protocol UnifiedInputTabStateProviding: AnyObject {

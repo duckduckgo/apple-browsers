@@ -45,15 +45,23 @@ struct UTIFooterMessageMapper {
 
     static let privacyTermsURL = URL(string: "https://duckduckgo.com/duckai/privacy-terms")!
 
+    /// Create Image says why the model moved. A share's files need no reason, as they're in the input, unless the move
+    /// gave up Zero Provider Visibility.
     func message(for notice: CreateImageModelSwitchNotice) -> UTIFooterMessage {
-        let subtitleFormat = notice.previousModelHasExtraPrivacyProtections
-            ? UserText.utiCreateImageModelSwitchPrivacyPreservingSubtitle
-            : UserText.utiCreateImageModelSwitchSubtitle
+        let subtitleFormat: String?
+        switch notice.reason {
+        case .imageCreation:
+            subtitleFormat = notice.previousModelHasExtraPrivacyProtections
+                ? UserText.utiCreateImageModelSwitchPrivacyPreservingSubtitle
+                : UserText.utiCreateImageModelSwitchSubtitle
+        case .sharedFiles:
+            subtitleFormat = notice.leavesExtraPrivacyProtections ? UserText.aiChatShareModelSwitchPrivacyPreservingSubtitle : nil
+        }
 
         return UTIFooterMessage(
             icon: .modelSwitch,
             title: String(format: UserText.utiCreateImageModelSwitchTitle, notice.newModelShortName),
-            subtitle: String(format: subtitleFormat, notice.previousModelShortName),
+            subtitle: subtitleFormat.map { String(format: $0, notice.previousModelShortName) },
             primaryAction: nil,
             isDismissible: true,
             link: nil
@@ -100,9 +108,9 @@ struct UTIFooterMessageMapper {
 
     static let duckAISettingsURL = AIChatURLParameters.settingsOpenURL(from: URL(string: "https://duck.ai")!)
 
-    /// Why voice can't continue this chat.
-    func voiceUnavailableMessage(_ reason: String) -> UTIFooterMessage {
-        UTIFooterMessage(icon: .alert, title: reason, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
+    /// A short-lived error, such as why voice can't continue this chat.
+    func temporaryErrorMessage(_ title: String) -> UTIFooterMessage {
+        UTIFooterMessage(icon: .alert, title: title, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
     }
 
     func multiTabPromotionMessage(title: String = UserText.aiChatMultiTabPromotion) -> UTIFooterMessage {

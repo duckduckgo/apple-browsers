@@ -84,6 +84,15 @@ struct FireRequest {
         // Note: this case is not currently invoked in production code paths.
         case normalMode
         case all
+
+        /// Whether the burn clears data that belongs to no tab, such as files shared to Ask Duck.ai and still waiting
+        /// to be attached. Any burn of a whole mode does, fire mode included.
+        var clearsSharedContent: Bool {
+            switch self {
+            case .all, .normalMode, .fireMode: return true
+            case .tab: return false
+            }
+        }
     }
     
     enum Source: String {
@@ -159,6 +168,7 @@ class FireExecutor: FireExecuting {
     private let idManager: DataStoreIDManaging
     private let fireModeStorageController: FireModeNativeStorageController?
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
+    private let clearSharedContent: (FireRequest.Trigger) -> Void
 
     weak var delegate: FireExecutorDelegate?
     private(set) var burnInProgress = false
@@ -200,8 +210,12 @@ class FireExecutor: FireExecuting {
          backgroundTask: FireBackgroundTasking = FireBackgroundTask(),
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
+         },
+         clearSharedContent: @escaping (FireRequest.Trigger) -> Void = { trigger in
+             AIChatSharedContentStore.allGroups().forEach { AIChatSharedContentClearing.clear(for: trigger, store: $0) }
          }) {
         self.backgroundTask = backgroundTask
+        self.clearSharedContent = clearSharedContent
         self.tabManager = tabManager
         self.downloadManager = downloadManager
         self.favicons = favicons
@@ -368,6 +382,12 @@ class FireExecutor: FireExecuting {
         }
 
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
+
+        // Files shared to Ask Duck.ai and not attached yet belong to no tab yet, and may land in either mode. They are
+        // both stored data and Duck.ai content, so clearing either clears them.
+        if shouldBurnData || request.options.contains(.aiChats), request.scope.clearsSharedContent {
+            clearSharedContent(request.trigger)
+        }
 
         // Notify delegate that we finished
         await didFinishBurning(fireRequest: request)

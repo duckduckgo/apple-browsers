@@ -1058,6 +1058,9 @@ extension MainViewController {
         if let tool = request.tool {
             coordinator.selectTool(tool, createImageEntryPoint: request.createImageEntryPoint)
         }
+        if let sharedContent = request.sharedContent {
+            attachSharedContent(sharedContent, to: coordinator, tabUID: tab.tabModel.uid)
+        }
     }
 
     func ensureStandardChromeVisibleForAITabRefresh() {

@@ -708,6 +708,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/0/0/1217878433324673/f
     case voiceInExistingChat
 
+    /// iOS only. "Ask Duck.ai" in the share sheet opens a new Duck.ai chat with the shared content waiting.
+    case shareSheet
+
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button (macOS).
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449
     case offerTranslationAndSummarize

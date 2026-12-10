@@ -200,7 +200,8 @@ final class FireExecutorTests: XCTestCase {
         pixelsReporter: DataClearingPixelsReporter = DataClearingPixelsReporter(pixelFiring: nil),
         dataStoreWarmUp: @escaping DataStoreWarmupWorker.WarmUp = { _, _ in true },
         backgroundTask: FireBackgroundTasking = MockFireBackgroundTask(),
-        clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {}
+        clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {},
+        clearSharedContent: @escaping (FireRequest.Trigger) -> Void = { _ in }
     ) -> FireExecutor {
         let executor = FireExecutor(
             tabManager: mockTabManager,
@@ -231,7 +232,8 @@ final class FireExecutorTests: XCTestCase {
             wideEvent: wideEventMock,
             dataStoreWarmupWorker: DataStoreWarmupWorker(warmUp: dataStoreWarmUp),
             backgroundTask: backgroundTask,
-            clearAppSwitcherSnapshots: clearAppSwitcherSnapshots
+            clearAppSwitcherSnapshots: clearAppSwitcherSnapshots,
+            clearSharedContent: clearSharedContent
         )
         executor.delegate = mockDelegate
         return executor
@@ -307,6 +309,62 @@ final class FireExecutorTests: XCTestCase {
 
         XCTAssertTrue(didClearSnapshots)
         XCTAssertTrue(mockDelegate.didFinishBurningCalled)
+    }
+
+    // MARK: - Ask Duck.ai shared content
+
+    func testWhenAllDataIsBurnedThenSharedContentIsCleared() async {
+        var clearCount = 0
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
+
+        await executor.burn(request: makeFireRequest(options: .all), applicationState: .unknown)
+
+        XCTAssertEqual(clearCount, 1)
+    }
+
+    func testWhenFireModeIsBurnedThenSharedContentIsCleared() async {
+        var clearCount = 0
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
+
+        await executor.burn(request: makeFireRequest(options: .all, scope: .fireMode), applicationState: .unknown)
+
+        XCTAssertEqual(clearCount, 1)
+    }
+
+    func testWhenAutoClearBurnsThenSharedContentIsClearedForItsTrigger() async {
+        var triggers: [FireRequest.Trigger] = []
+        let executor = makeFireExecutor(clearSharedContent: { triggers.append($0) })
+
+        await executor.burn(request: makeFireRequest(options: .all, trigger: .autoClearOnLaunch), applicationState: .unknown)
+
+        XCTAssertEqual(triggers, [.autoClearOnLaunch])
+    }
+
+    func testWhenAIChatsAreBurnedWithoutDataThenSharedContentIsCleared() async {
+        var clearCount = 0
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
+
+        await executor.burn(request: makeFireRequest(options: [.tabs, .aiChats]), applicationState: .unknown)
+
+        XCTAssertEqual(clearCount, 1)
+    }
+
+    func testWhenOnlyTabsAreBurnedThenSharedContentIsKept() async {
+        var clearCount = 0
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
+
+        await executor.burn(request: makeFireRequest(options: .tabs), applicationState: .unknown)
+
+        XCTAssertEqual(clearCount, 0)
+    }
+
+    func testWhenASingleTabIsBurnedThenSharedContentIsKept() async {
+        var clearCount = 0
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
+
+        await executor.burn(request: makeFireRequest(options: .all, scope: .tab(viewModel: makeTabViewModel())), applicationState: .unknown)
+
+        XCTAssertEqual(clearCount, 0)
     }
 
     // MARK: - Data store warm-up

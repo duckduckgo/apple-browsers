@@ -151,7 +151,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     }
 
     private var isShowingDuckAIList: Bool {
-        content == .list(.duckAI) || content == .list(.recents)
+        content == .list(.duckAI) || content.showsRecentChats
     }
 
     private func reportDuckAISuggestionsShownIfNeeded(hasDuckAIRows: Bool) {
@@ -286,7 +286,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
 
     private static func sameCategory(_ lhs: UnifiedSuggestionsContentKind, _ rhs: UnifiedSuggestionsContentKind) -> Bool {
         switch (lhs, rhs) {
-        case (.list, .list), (.favorites, .favorites), (.logo, .logo): return true
+        case (.list, .list), (.favorites, .favorites), (.logo, .logo), (.duckAIWelcome, .duckAIWelcome): return true
         default: return false
         }
     }
@@ -379,7 +379,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
         switch kind {
         case .search:
             return listViewModel
-        case .recents where content != .list(.recents):
+        case .recents where !content.showsRecentChats:
             return emptyListViewModel
         case .duckAI, .recents:
             return duckAIListViewModel ?? emptyListViewModel

@@ -31,6 +31,25 @@ enum UnifiedSuggestionsContentKind: Hashable {
     case list(SuggestionsListSourceKind)
     case favorites
     case logo
+    /// Duck.ai's welcome with its input card at the bottom, and recent chats under it when there are any.
+    case duckAIWelcome(showsRecentChats: Bool)
+
+    var showsRecentChats: Bool {
+        self == .list(.recents) || self == .duckAIWelcome(showsRecentChats: true)
+    }
+
+    var isDuckAIWelcome: Bool {
+        if case .duckAIWelcome = self { return true }
+        return false
+    }
+}
+
+/// What Duck.ai shows while the user isn't typing.
+enum DuckAIEmptyState: Hashable {
+    /// Recent chats as a list, or the logo when there are none.
+    case recentsOrLogo
+    /// The welcome, with recent chats under it.
+    case welcome
 }
 
 enum FocusedContentPlacement {
@@ -47,6 +66,7 @@ struct UnifiedSuggestionsInputs: Equatable {
     let hasMessages: Bool
     let hasRecents: Bool
     let resultsPending: Bool
+    var duckAIEmptyState: DuckAIEmptyState = .recentsOrLogo
 }
 
 /// Pure decision table. `previous` lets us hold the prior presentation while
@@ -75,10 +95,11 @@ enum UnifiedSuggestionsContentResolver {
                                      content: UnifiedSuggestionsContentKind) -> Bool {
         guard !isFireTab else { return false }
         guard usesScrollableEscapeHatch else {
-            return usesRedesignedNewTabPageLayout ? showsRedesignedSearchModules : content == .favorites
+            guard usesRedesignedNewTabPageLayout else { return content == .favorites }
+            return showsRedesignedSearchModules || content.isDuckAIWelcome
         }
         switch content {
-        case .favorites, .logo, .list(.recents):
+        case .favorites, .logo, .list(.recents), .duckAIWelcome:
             // Pending Duck.ai results keep recents in this scroll view until the typing list is ready.
             return true
         case .list(.search), .list(.duckAI):
@@ -96,14 +117,19 @@ enum UnifiedSuggestionsContentResolver {
             return .list(.search)
 
         case .aiChat:
-            guard inputs.isTyping else {
-                return inputs.hasRecents ? .list(.recents) : .logo
-            }
+            guard inputs.isTyping else { return duckAIEmptyContent(inputs) }
             if inputs.resultsPending {
                 if let previous, case .list = previous { return previous }
                 return .list(.duckAI)
             }
             return .list(.duckAI)
+        }
+    }
+
+    private static func duckAIEmptyContent(_ inputs: UnifiedSuggestionsInputs) -> UnifiedSuggestionsContentKind {
+        switch inputs.duckAIEmptyState {
+        case .recentsOrLogo: return inputs.hasRecents ? .list(.recents) : .logo
+        case .welcome: return .duckAIWelcome(showsRecentChats: inputs.hasRecents)
         }
     }
 }

@@ -80,6 +80,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             updateSingleHostTopOffset()
             unifiedSuggestionsHost?.setIsAddressBarAtBottom(!isUsingTopBarPosition)
             syncEscapeHatchAboveInput()
+            duckAIPlacementChanged.send()
         }
     }
     private var isAdjustedForTopBar: Bool
@@ -148,6 +149,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     /// Stable merge input for the inputs publisher; the surface's state is relayed into it while
     /// attached, and it reverts to nil on detach (the merger treats nil as no recents / nothing pending).
     private let duckAIStateRelay = CurrentValueSubject<UnifiedSuggestionsInputsMerger.DuckAIState?, Never>(nil)
+    /// Re-resolves Duck.ai's empty state when the bar position or orientation can move its card.
+    private let duckAIPlacementChanged = PassthroughSubject<Void, Never>()
     /// Bridges `duckAISurface.statePublisher → duckAIStateRelay`; cleared on detach.
     private var duckAIRelayCancellables = Set<AnyCancellable>()
     /// In-flight search history-delete task; cancelled on deinit so its post-delete refetch can't
@@ -883,18 +886,26 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             Publishers.CombineLatest(switchBarHandler.currentTextPublisher,
                                      switchBarHandler.hasUserInteractedWithTextPublisher),
             duckAIStateRelay,
-            searchStateChanged.prepend(())
+            searchStateChanged.prepend(()).merge(with: duckAIPlacementChanged)
         )
-        .map { mode, textState, duckAIState, _ -> UnifiedSuggestionsInputs in
+        .map { [weak self] mode, textState, duckAIState, _ -> UnifiedSuggestionsInputs in
             let (text, hasUserInteractedWithText) = textState
             return UnifiedSuggestionsInputsMerger.merge(
                 mode: mode,
                 text: text,
                 hasUserInteractedWithText: hasUserInteractedWithText,
                 search: .init(hasFavorites: hasFavorites(), hasMessages: hasMessages()),
-                duckAI: duckAIState)
+                duckAI: duckAIState,
+                duckAIEmptyState: mode == .aiChat ? self?.duckAIEmptyState ?? .recentsOrLogo : .recentsOrLogo)
         }
         .eraseToAnyPublisher()
+    }
+
+    /// Read only in Duck.ai mode, so the placement experiment enrolls only users who switch to Duck.ai.
+    private var duckAIEmptyState: DuckAIEmptyState {
+        guard !forceBottomBarLayout else { return .recentsOrLogo }
+        return DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
+            .duckAIEmptyState(addressBarPosition: appSettings.currentAddressBarPosition, isPhoneLandscape: isLandscapeOrientation)
     }
 
     /// Lazily builds `DuckAISuggestionsSurfaceProvider`, relays its state into the merge input, and attaches

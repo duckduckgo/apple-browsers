@@ -49,7 +49,8 @@ enum UnifiedSuggestionsInputsMerger {
                       text: String,
                       hasUserInteractedWithText: Bool,
                       search: SearchState,
-                      duckAI: DuckAIState?) -> UnifiedSuggestionsInputs {
+                      duckAI: DuckAIState?,
+                      duckAIEmptyState: DuckAIEmptyState = .recentsOrLogo) -> UnifiedSuggestionsInputs {
         let isTyping = isTyping(text: text, hasUserInteractedWithText: hasUserInteractedWithText)
         switch mode {
         case .search:
@@ -59,7 +60,8 @@ enum UnifiedSuggestionsInputsMerger {
                 hasFavorites: search.hasFavorites,
                 hasMessages: search.hasMessages,
                 hasRecents: false,
-                resultsPending: false
+                resultsPending: false,
+                duckAIEmptyState: duckAIEmptyState
             )
         case .aiChat:
             return UnifiedSuggestionsInputs(
@@ -68,7 +70,8 @@ enum UnifiedSuggestionsInputsMerger {
                 hasFavorites: false,
                 hasMessages: false,
                 hasRecents: duckAI?.hasRecents ?? false,
-                resultsPending: isTyping && (duckAI.map { !$0.settled } ?? false)
+                resultsPending: isTyping && (duckAI.map { !$0.settled } ?? false),
+                duckAIEmptyState: duckAIEmptyState
             )
         }
     }

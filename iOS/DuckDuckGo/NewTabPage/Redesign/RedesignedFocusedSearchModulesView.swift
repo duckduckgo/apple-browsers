@@ -25,6 +25,8 @@ struct RedesignedFocusedSearchModulesView: View {
     /// Set when no live page sits behind the editor (a loaded web page), so this view draws the modules itself.
     var embeddedModules: EmbeddedModules?
     var recentChats: SuggestionsListViewModel?
+    /// Duck.ai's welcome, shown above a bottom input card.
+    var duckAIWelcome: DuckAIWelcome?
     var escapeHatch: EscapeHatchModel?
     /// Whether the escape hatch shows here. It stays laid out while hidden, so a mode switch never animates it in.
     var showsEscapeHatch = true
@@ -95,7 +97,9 @@ struct RedesignedFocusedSearchModulesView: View {
         }
         // The reader spans the whole area above the input; the scroll view only spans its content.
         .overlay(alignment: .bottom) {
-            if let escapeHatch, placesEscapeHatchAboveInput {
+            if let duckAIWelcome {
+                welcomeAboveInput(duckAIWelcome)
+            } else if let escapeHatch, placesEscapeHatchAboveInput {
                 escapeHatchAboveInput(escapeHatch)
             }
         }
@@ -108,6 +112,22 @@ struct RedesignedFocusedSearchModulesView: View {
             .frame(maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea(.container, edges: .bottom)
             .transition(.identity)
+    }
+
+    /// The welcome's top clearance lives inside its scroll content, so a tight space above the hatch scrolls the welcome
+    /// instead of overflowing the stack and pushing it up.
+    private func welcomeAboveInput(_ duckAIWelcome: DuckAIWelcome) -> some View {
+        VStack(spacing: 0) {
+            DuckAIWelcomeView(recentChats: duckAIWelcome.recentChats,
+                              isAddressBarAtBottom: isAddressBarAtBottom,
+                              topInset: Metrics.welcomeTopClearance)
+            if let escapeHatch, placesEscapeHatchAboveInput {
+                escapeHatchView(escapeHatch)
+                    .transition(.identity)
+            }
+        }
+        .padding(.bottom, inputBottomClearance + Metrics.escapeHatchGapAboveInput)
+        .ignoresSafeArea(.container, edges: .bottom)
     }
 
     private func escapeHatchView(_ escapeHatch: EscapeHatchModel) -> some View {
@@ -133,10 +153,16 @@ struct RedesignedFocusedSearchModulesView: View {
         /// The UTI card's 8pt bottom margin plus the container's 4pt top bar clearance.
         static let topBarInputBottomMargin: CGFloat = 12
         static let escapeHatchGapAboveInput: CGFloat = 8
+        /// Puts the welcome where the design places it below the status bar.
+        static let welcomeTopClearance: CGFloat = 70
     }
 }
 
 extension RedesignedFocusedSearchModulesView {
+
+    struct DuckAIWelcome {
+        let recentChats: SuggestionsListViewModel?
+    }
 
     /// The favorites and messages drawn inside the focused layer.
     struct EmbeddedModules {

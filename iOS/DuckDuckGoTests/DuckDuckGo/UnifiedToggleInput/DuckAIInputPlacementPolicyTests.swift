@@ -94,6 +94,20 @@ struct DuckAIInputPlacementPolicyTests {
         #expect(!flagger.didCallResolveCohort)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func duckAIGreetsWithTheWelcomeOnlyWhenItsCardMovesDown() {
+        let treatment = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: true, cohort: .treatment))
+        let flagOff = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: false, cohort: .treatment))
+        let control = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: true, cohort: .control))
+
+        #expect(treatment.duckAIEmptyState(addressBarPosition: .top, isPhoneLandscape: false) == .welcome)
+        #expect(treatment.duckAIEmptyState(addressBarPosition: .top, isPhoneLandscape: true) == .recentsOrLogo)
+        #expect(treatment.duckAIEmptyState(addressBarPosition: .bottom, isPhoneLandscape: false) == .recentsOrLogo)
+        #expect(flagOff.duckAIEmptyState(addressBarPosition: .top, isPhoneLandscape: false) == .recentsOrLogo)
+        #expect(control.duckAIEmptyState(addressBarPosition: .top, isPhoneLandscape: false) == .recentsOrLogo)
+    }
+
     private func makeFlagger(isOn: Bool, cohort: Cohort) -> MockFeatureFlagger {
         let flagger = MockFeatureFlagger(enabledFeatureFlags: isOn ? [Self.flag] : [])
         flagger.cohorts = [Self.flag: cohort]

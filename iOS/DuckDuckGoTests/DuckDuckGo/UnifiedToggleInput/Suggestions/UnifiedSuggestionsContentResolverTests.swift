@@ -27,13 +27,75 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
                         hasFavorites: Bool = false,
                         hasMessages: Bool = false,
                         hasRecents: Bool = false,
-                        resultsPending: Bool = false) -> UnifiedSuggestionsInputs {
+                        resultsPending: Bool = false,
+                        duckAIEmptyState: DuckAIEmptyState = .recentsOrLogo) -> UnifiedSuggestionsInputs {
         UnifiedSuggestionsInputs(mode: mode,
                                  isTyping: isTyping,
                                  hasFavorites: hasFavorites,
                                  hasMessages: hasMessages,
                                  hasRecents: hasRecents,
-                                 resultsPending: resultsPending)
+                                 resultsPending: resultsPending,
+                                 duckAIEmptyState: duckAIEmptyState)
+    }
+
+    // MARK: - Duck.ai welcome (input card at the bottom)
+
+    func test_duckAIWelcome_noRecents_isWelcomeAlone() {
+        let kind = UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .aiChat, hasRecents: false, duckAIEmptyState: .welcome), previous: nil)
+        XCTAssertEqual(kind, .duckAIWelcome(showsRecentChats: false))
+        XCTAssertFalse(kind.showsRecentChats)
+    }
+
+    func test_duckAIWelcome_withRecents_showsRecentChatsUnderTheWelcome() {
+        let kind = UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .aiChat, hasRecents: true, duckAIEmptyState: .welcome), previous: nil)
+        XCTAssertEqual(kind, .duckAIWelcome(showsRecentChats: true))
+        XCTAssertTrue(kind.showsRecentChats)
+    }
+
+    func test_duckAIWelcome_typing_isDuckAIList() {
+        let kind = UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .aiChat, isTyping: true, hasRecents: true, duckAIEmptyState: .welcome), previous: nil)
+        XCTAssertEqual(kind, .list(.duckAI))
+    }
+
+    func test_duckAIWelcome_typingWithPendingResults_leavesTheWelcomeForTheList() {
+        let kind = UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .aiChat, isTyping: true, resultsPending: true, duckAIEmptyState: .welcome),
+            previous: .duckAIWelcome(showsRecentChats: true))
+        XCTAssertEqual(kind, .list(.duckAI))
+    }
+
+    func test_duckAIWelcome_clearingTheQuery_returnsToTheWelcome() {
+        let kind = UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .aiChat, isTyping: false, hasRecents: true, duckAIEmptyState: .welcome),
+            previous: .list(.duckAI))
+        XCTAssertEqual(kind, .duckAIWelcome(showsRecentChats: true))
+    }
+
+    func test_duckAIWelcome_doesNotChangeSearch() {
+        XCTAssertEqual(UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .search, hasFavorites: true, duckAIEmptyState: .welcome), previous: nil), .favorites)
+        XCTAssertEqual(UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .search, duckAIEmptyState: .welcome), previous: nil), .logo)
+    }
+
+    func test_duckAIWelcome_isEmbeddedContentOnTheRedesignedSurfaces() {
+        for usesScrollableEscapeHatch in [true, false] {
+            XCTAssertTrue(UnifiedSuggestionsContentResolver.showsEmbeddedContent(
+                usesScrollableEscapeHatch: usesScrollableEscapeHatch,
+                usesRedesignedNewTabPageLayout: true,
+                showsRedesignedSearchModules: false,
+                isFireTab: false,
+                content: .duckAIWelcome(showsRecentChats: false)))
+        }
+        XCTAssertFalse(UnifiedSuggestionsContentResolver.showsEmbeddedContent(
+            usesScrollableEscapeHatch: true,
+            usesRedesignedNewTabPageLayout: true,
+            showsRedesignedSearchModules: false,
+            isFireTab: true,
+            content: .duckAIWelcome(showsRecentChats: true)))
     }
 
     func test_searchEmpty_withFavorites_isFavorites() {

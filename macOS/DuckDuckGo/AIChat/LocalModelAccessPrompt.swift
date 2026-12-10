@@ -39,7 +39,8 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
     private weak var translateOffers: BrowserToolPermissionPromptPresenter?
     private var popover: NSPopover?
     private var answer: AIChatLocalModelAccessReply.Result?
-    private var isInstallPrompt = false
+    /// The engine the pop-up on screen offers, for its pixels.
+    private var shownEngine: AIChatLocalModelEngineKind?
     private var waiting: [CheckedContinuation<AIChatLocalModelAccessReply.Result, Never>] = []
 
     init(themeManager: ThemeManager,
@@ -56,12 +57,8 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
             // A second request while the pop-up is up, from a double click or another window, gets the same answer.
             guard popover == nil else { return }
             if show(from: webView, request: request) {
-                // The pixels only know Apple Intelligence so far, so an Install pop-up would count as its offer.
-                if case .install = request {
-                    isInstallPrompt = true
-                } else {
-                    instrumentation.fire(.promoShown)
-                }
+                shownEngine = request.engineKind
+                instrumentation.fire(.promoShown(engine: request.engineKind))
             } else {
                 finish(.declined)
             }
@@ -117,7 +114,7 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
         translateOffers?.localModelPromptDidClose()
         popover = nil
         answer = nil
-        isInstallPrompt = false
+        shownEngine = nil
         for continuation in waiting {
             continuation.resume(returning: result)
         }
@@ -129,8 +126,8 @@ extension LocalModelAccessPrompt: NSPopoverDelegate {
     /// Every way the pop-up closes ends here, so Escape or a click outside answers `declined`.
     func popoverDidClose(_ notification: Notification) {
         let result = answer ?? .declined
-        if result == .declined, !isInstallPrompt {
-            instrumentation.fire(.promoClosed)
+        if result == .declined, let shownEngine {
+            instrumentation.fire(.promoClosed(engine: shownEngine))
         }
         finish(result)
     }

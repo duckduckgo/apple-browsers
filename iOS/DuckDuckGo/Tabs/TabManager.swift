@@ -20,6 +20,7 @@
 import Common
 import FoundationExtensions
 import Core
+import FaviconCache
 import DDGSync
 import EventHub
 import FeatureFlags_iOS
@@ -152,6 +153,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     private let contextualOnboardingLogic: ContextualOnboardingLogic
     private let onboardingPixelReporter: OnboardingPixelReporting
     private let featureFlagger: FeatureFlagger
+    private let downloadMetadataStore: DownloadMetadataStore?
     private let isFloatingUIFeatureEnabledForCurrentLaunch: Bool
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
     private let pageTranslationOfferProvider: PageTranslationOfferProvider?
@@ -193,6 +195,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     @MainActor private(set) lazy var browserToolsService = AIChatBrowserToolsService(
         featureFlagger: featureFlagger,
         historyManager: historyManager,
+        downloadMetadataStore: downloadMetadataStore,
         bookmarksDatabase: bookmarksDatabase,
         bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
         sitePermissionsStore: sitePermissionsStore,
@@ -209,6 +212,11 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         store: sitePermissionsStore,
         isEnabled: isSitePermissionsEnabled
     )
+
+    @MainActor
+    var isSitePermissionAuthorizationInProgress: Bool {
+        isSitePermissionsEnabled && sitePermissionsDependencies.systemPermissionClient.isAuthorizationRequestInProgress
+    }
 
     @MainActor
     private lazy var sitePermissionsDependencies = SitePermissionsDependencies(
@@ -258,6 +266,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
          contextualOnboardingLogic: ContextualOnboardingLogic,
          onboardingPixelReporter: OnboardingPixelReporting,
          featureFlagger: FeatureFlagger,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          isFloatingUIFeatureEnabledForCurrentLaunch: Bool? = nil,
          sitePermissionsEnabled: Bool = AppDependencyProvider.shared.isSitePermissionsEnabled,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
@@ -312,6 +321,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.contextualOnboardingLogic = contextualOnboardingLogic
         self.onboardingPixelReporter = onboardingPixelReporter
         self.featureFlagger = featureFlagger
+        self.downloadMetadataStore = downloadMetadataStore
         self.isFloatingUIFeatureEnabledForCurrentLaunch = isFloatingUIFeatureEnabledForCurrentLaunch
             ?? featureFlagger.isFloatingUIFeatureEnabled()
         self.isSitePermissionsEnabled = sitePermissionsEnabled
@@ -556,6 +566,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.downloadMetadataStore = downloadMetadataStore
         controller.pageTranslationOfferProvider = pageTranslationOfferProvider
         controller.pageTranslator = pageTranslator
         controller.browserToolScopeFactory = { [weak self, weak tab] in
@@ -716,6 +727,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.downloadMetadataStore = downloadMetadataStore
         controller.pageTranslationOfferProvider = pageTranslationOfferProvider
         controller.pageTranslator = pageTranslator
         let owner = controller.tabModel
@@ -1110,9 +1122,11 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
         DispatchQueue.global(qos: .background).async { [weak self] in
             guard let self = self,
-                  let tabsCacheUrl = FaviconsCacheType.tabs.cacheLocation()?.appendingPathComponent(Favicons.Constants.tabsCachePath),
-                  let contents = try? FileManager.default.contentsOfDirectory(at: tabsCacheUrl, includingPropertiesForKeys: nil, options: []),
-                    !contents.isEmpty else { return }
+                  let cacheUrl = FaviconsCacheType.tabs.cacheLocation(bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return }
+
+            let tabsCacheUrl = cacheUrl.appendingPathComponent(Favicons.Constants.tabsCachePath)
+            guard let contents = try? FileManager.default.contentsOfDirectory(at: tabsCacheUrl, includingPropertiesForKeys: nil, options: []),
+                  !contents.isEmpty else { return }
 
             let imageDomainURLs = contents.compactMap({ $0.filename })
 

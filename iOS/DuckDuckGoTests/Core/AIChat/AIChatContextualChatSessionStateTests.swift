@@ -903,22 +903,22 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         XCTAssertTrue(termsAccepted)
     }
 
-    /// The effect reaches the sheet a main-queue hop later, so the mark has to travel inside it.
-    func testWhenASummaryIsSubmittedThenSubmitPromptEffectCarriesTheLocalTask() {
+    /// The effect reaches the sheet a main-queue hop later, so the id has to travel inside it.
+    func testWhenASummaryIsSubmittedThenSubmitPromptEffectCarriesItsSuggestionId() {
         var receivedEffect: SheetEffect?
         sessionState.effects
             .sink { receivedEffect = $0 }
             .store(in: &cancellables)
 
-        sessionState.handlePromptSubmission("Summarize this page.", localTask: .summarize)
+        sessionState.handlePromptSubmission("Summarize this page.", suggestionId: "summarize-page")
 
-        guard case .submitPrompt(_, _, _, let localTask) = receivedEffect else {
+        guard case .submitPrompt(_, _, _, let suggestionId) = receivedEffect else {
             return XCTFail("Expected submitPrompt effect")
         }
-        XCTAssertEqual(localTask, .summarize)
+        XCTAssertEqual(suggestionId, "summarize-page")
     }
 
-    func testWhenAPromptIsSubmittedWithoutALocalTaskThenSubmitPromptEffectHasNone() {
+    func testWhenAPromptIsSubmittedWithoutASuggestionIdThenSubmitPromptEffectHasNone() {
         var receivedEffect: SheetEffect?
         sessionState.effects
             .sink { receivedEffect = $0 }
@@ -926,10 +926,10 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
 
         sessionState.handlePromptSubmission("Summarize this page.")
 
-        guard case .submitPrompt(_, _, _, let localTask) = receivedEffect else {
+        guard case .submitPrompt(_, _, _, let suggestionId) = receivedEffect else {
             return XCTFail("Expected submitPrompt effect")
         }
-        XCTAssertNil(localTask)
+        XCTAssertNil(suggestionId)
     }
 
     func testEffectsPublisherEmitsSubmitPromptWithContext() {

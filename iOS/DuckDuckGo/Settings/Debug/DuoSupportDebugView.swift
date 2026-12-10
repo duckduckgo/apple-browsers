@@ -30,7 +30,7 @@ struct DuoSupportDebugView: View {
         List {
             Section(footer: Text(verbatim: "Moves back, forward, Fire, tabs and the menu into the vertical status bar on iPhone Duo.")) {
                 Toggle(isOn: Binding(
-                    get: { storage.verticalBarControls ?? true },
+                    get: { storage.verticalBarControls ?? false },
                     set: {
                         storage.verticalBarControls = $0
                         NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)

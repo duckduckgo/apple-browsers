@@ -4337,7 +4337,8 @@ class MainViewController: UIViewController {
     /// so it uses the minimal chrome layout without moving the controls into the address bar.
     private var shouldHostControlsInVerticalBar: Bool {
         !AppWidthObserver.shared.isPad
-            && VerticalBarControlsView.hasVerticalBar(in: view)
+            // The controller's traits update before its view's, so the vertical bar trait change handler sees the new state.
+            && VerticalBarControlsView.hasVerticalBar(traits: traitCollection)
             && duoSupportSettings.hostsControlsInVerticalBar
     }
 

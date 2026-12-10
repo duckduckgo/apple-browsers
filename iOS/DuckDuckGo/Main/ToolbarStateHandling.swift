@@ -63,7 +63,9 @@ protocol ToolbarStateHandling {
 
 final class ToolbarHandler: ToolbarStateHandling {
     weak var toolbar: BrowserToolbarView?
-    weak var verticalBarControls: VerticalBarControlsView?
+    weak var verticalBarControls: VerticalBarControlsView? {
+        didSet { verticalBarControls?.overflowAction = Self.overflowAction(for:) }
+    }
 
     /// iPhone Duo: the buttons live in the vertical status bar instead of the toolbar.
     private(set) var hostsButtonsInVerticalBar = false
@@ -202,6 +204,20 @@ final class ToolbarHandler: ToolbarStateHandling {
     }
 
     // MARK: - Private Methods
+
+    private static func overflowAction(for view: UIView) -> UIAction? {
+        if let tabSwitcher = view as? TabSwitcherButton {
+            return UIAction(title: UserText.tabSwitcherAccessibilityLabel, image: DesignSystemImages.Glyphs.Size24.tabNew) { _ in
+                tabSwitcher.delegate?.showTabSwitcher(tabSwitcher)
+            }
+        }
+        guard let button = view as? UIButton else { return nil }
+        return UIAction(title: button.accessibilityLabel ?? "",
+                        image: button.configuration?.image ?? button.currentImage,
+                        attributes: button.isEnabled ? [] : .disabled) { _ in
+            button.sendActions(for: .touchUpInside)
+        }
+    }
 
     private func updateNavigationButtonsWithState(_ state: ToolbarContentState) {
         let currentTab: Navigatable? = {

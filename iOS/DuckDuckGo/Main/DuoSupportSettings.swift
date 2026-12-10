@@ -35,8 +35,8 @@ extension Notification.Name {
 
 extension KeyedStoring where Keys == DuoSupportDebugKeys {
 
-    /// Browser controls move into the vertical status bar unless turned off in the Debug menu.
+    /// Browser controls move into the vertical status bar only when turned on in the Debug menu.
     var hostsControlsInVerticalBar: Bool {
-        self.verticalBarControls ?? true
+        self.verticalBarControls ?? false
     }
 }

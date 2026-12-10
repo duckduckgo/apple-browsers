@@ -1350,7 +1350,8 @@ extension MainViewController {
         NSLayoutConstraint.activate([
             keyboardBottomConstraint,
             inputTopConstraint,
-            floatingVC.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            // The safe area keeps the key over the input on iPhone Duo, rather than in the vertical bar.
+            floatingVC.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
         ])
         floatingVC.didMove(toParent: self)
         floatingVC.view.isHidden = true

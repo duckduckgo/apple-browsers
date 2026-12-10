@@ -6136,6 +6136,9 @@ Take back control of your personal information with the browser designed for dat
 /* Toast shown after the user successfully adds a contact from a .vcf contact link to their Contacts */
 "vcard.contact-added" = "Contact added";
 
+/* Accessibility label for the button that lists the browser controls hidden while the keyboard is showing on iPhone Duo */
+"vertical-bar.more-controls" = "More Controls";
+
 /* Voice search toggle option for searching on the web */
 "voice-search-toggle-serp-option" = "Search";
 

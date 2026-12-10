@@ -29,6 +29,7 @@ final class FocusedCardMover {
     private static let transformAnimationKey = "transform"
 
     private static let appearDuration: TimeInterval = 0.2
+    private static let sinkDuration: TimeInterval = 0.3
 
     private let card: UIView
     private let input: UIView
@@ -85,6 +86,32 @@ final class FocusedCardMover {
                        options: [.curveEaseOut, .allowUserInteraction, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]) {
             self.card.alpha = 1
         }
+    }
+
+    /// Mirrors `appear`: a copy of the card sinks by `distance` and fades, while the card itself takes its new
+    /// layout unseen, so what replaces it can fade in there.
+    func sinkAway(by distance: CGFloat, applyLayout: () -> Void) {
+        let copy = card.snapshotView(afterScreenUpdates: false)
+        UIView.performWithoutAnimation {
+            if let copy {
+                copy.frame = card.frame
+                copy.isUserInteractionEnabled = false
+                card.superview?.insertSubview(copy, aboveSubview: card)
+            }
+            card.layer.removeAnimation(forKey: Self.transformAnimationKey)
+            card.transform = .identity
+            input.alpha = 0
+            applyLayout()
+            space.layoutIfNeeded()
+        }
+        UIView.animate(withDuration: Self.sinkDuration, delay: 0,
+                       options: [.curveEaseIn, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions],
+                       animations: {
+            copy?.transform = CGAffineTransform(translationX: 0, y: distance)
+            copy?.alpha = 0
+        }, completion: { _ in
+            copy?.removeFromSuperview()
+        })
     }
 
     /// Applies a new layout while the input stays where it is on screen, for a transition that moves it from there.

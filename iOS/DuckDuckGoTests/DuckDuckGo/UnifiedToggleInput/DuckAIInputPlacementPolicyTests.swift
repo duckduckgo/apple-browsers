@@ -105,9 +105,9 @@ struct DuckAIInputPlacementPolicyTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func cardOpeningAtTheKeyboardTravelsOnlyFromThePageInlineInput() {
-        #expect(TopBarCardFocusEntry(newTabPageTransition: .inlineInput) == .travelsFromPage)
-        #expect(TopBarCardFocusEntry(newTabPageTransition: .omnibar) == .appearsAtKeyboard)
+    func cardAtTheKeyboardTravelsOnlyWithThePageInlineInput() {
+        #expect(TopBarCardKeyboardSlotMotion(newTabPageTransition: .inlineInput) == .travelsWithPage)
+        #expect(TopBarCardKeyboardSlotMotion(newTabPageTransition: .omnibar) == .staysAtKeyboard)
     }
 
     private func makeFlagger(isOn: Bool, cohort: Cohort) -> MockFeatureFlagger {

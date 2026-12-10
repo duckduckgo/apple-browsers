@@ -707,10 +707,10 @@ class MainViewCoordinator {
 
     /// The card takes the keyboard pose straight away and rises with the keyboard from there.
     private func enterTopBarCardAtKeyboard() {
-        switch TopBarCardFocusEntry(newTabPageTransition: newTabPageInputPresentation.transition) {
-        case .travelsFromPage:
+        switch topBarCardKeyboardSlotMotion {
+        case .travelsWithPage:
             applyTopBarCardKeyboardLayout()
-        case .appearsAtKeyboard:
+        case .staysAtKeyboard:
             focusedCardMover.appear(applyLayout: applyTopBarCardKeyboardLayout)
         }
         topBarCardPlacement = .aboveKeyboard
@@ -754,10 +754,26 @@ class MainViewCoordinator {
         return true
     }
 
-    /// Runs inside the dismiss animation, so the card travels back to the top bar with it.
+    private var topBarCardKeyboardSlotMotion: TopBarCardKeyboardSlotMotion {
+        TopBarCardKeyboardSlotMotion(newTabPageTransition: newTabPageInputPresentation.transition)
+    }
+
+    /// Runs inside the dismiss animation, which then takes the card back to the top bar or fades the omnibar in there.
     private func returnTopBarCardForDismiss() {
-        guard topBarCardPlacement == .awaitingKeyboard || topBarCardPlacement == .aboveKeyboard else { return }
-        restoreTopBarCardTopLayout()
+        guard topBarCardPlacement.showsFocusedInputTopBar else { return }
+        switch topBarCardKeyboardSlotMotion {
+        case .travelsWithPage:
+            restoreTopBarCardTopLayout()
+        case .staysAtKeyboard:
+            focusedCardMover.sinkAway(by: superview.bounds.maxY - navigationBarContainer.frame.maxY) {
+                restoreTopBarCardTopLayout()
+                constraints.navigationBarContainerHeight.constant = standardNavigationBarContainerHeight
+                omniBar?.barView.restoreBarChrome()
+            }
+            if !isNavigationChromeHidden {
+                navigationBarCollectionView.alpha = 1
+            }
+        }
         topBarCardPlacement = .returning
     }
 

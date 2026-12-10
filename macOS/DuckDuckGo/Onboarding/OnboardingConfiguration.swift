@@ -28,6 +28,17 @@ struct OnboardingConfiguration: Codable, Equatable {
     /// The OS region as an ISO 3166-1 alpha-2 code; the top sites picker uses it for regional site URLs
     var region: String?
     var platform: OnboardingPlatform
+    /// The steps of each option of a branching step; sent to the segmented onboarding treatment only
+    var paths: OnboardingPaths?
+}
+
+/// Keyed by the step that branches, then by the option picked there
+struct OnboardingPaths: Codable, Equatable {
+    var downloadReason: [String: OnboardingPath]
+}
+
+struct OnboardingPath: Codable, Equatable {
+    var steps: [String]
 }
 
 /// Defines the onboarding steps desired

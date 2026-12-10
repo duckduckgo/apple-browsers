@@ -47,7 +47,12 @@ final class DataClearingUITests: UITestCase {
         web.textFields["Cookie name"].typeText("TestName")
         web.textFields["Cookie value"].tapWhenHittable(in: app)
         web.textFields["Cookie value"].typeText("TestValue")
-        app.buttons["Done"].tapWhenHittable(in: app)
+        // WebKit's keyboard accessory exposes the Done checkmark as "selected" on iOS 27.
+        let keyboardDone = app.toolbars["Toolbar"].buttons.matching(
+            NSPredicate(format: "label IN %@", ["Done", "selected"])
+        ).element
+        keyboardDone.tapWhenHittable(in: app)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: UITestTimeouts.elementExistence))
         let submit = web.buttons["Submit"]
         web.firstMatch.swipeUpToReveal(submit)
         submit.tapWhenHittable(in: app)
@@ -60,7 +65,7 @@ final class DataClearingUITests: UITestCase {
 
         app.openURL(url, expecting: pageTitle)
         app.assertPageContains("TestName = TestValue")
-        app.openBrowsingMenuItem("Remove Fireproofing")
+        selectFireproofingMenuItem("Remove Fireproofing")
         clearWithFire()
 
         app.openURL(url, expecting: pageTitle)
@@ -99,7 +104,7 @@ final class DataClearingUITests: UITestCase {
         XCTAssertTrue(parentCookie.waitForExistence(timeout: UITestTimeouts.navigation))
         XCTAssertFalse(hostOnlyCookie.exists)
 
-        app.openBrowsingMenuItem("Remove Fireproofing")
+        selectFireproofingMenuItem("Remove Fireproofing")
         clearWithFire()
 
         app.openURL(firstPartyURL, expecting: pageTitle)
@@ -115,9 +120,12 @@ final class DataClearingUITests: UITestCase {
         app.enterSearchText("privacy blogs\r")
 
         let web = app.webViews
-        let safeSearch = web.descendants(matching: .any)["Safe search"]
-        let safeSearchOff = web.descendants(matching: .any)["Safe search: off"]
-        XCTAssertTrue(safeSearch.waitForExistence(timeout: UITestTimeouts.navigation) || safeSearchOff.exists)
+        let safeSearch = web.otherElements["Safe search"]
+        let safeSearchOff = web.otherElements["Safe search: off"]
+        let safeSearchFilter = web.otherElements.matching(
+            NSPredicate(format: "label IN %@", ["Safe search", "Safe search: off"])
+        ).element
+        XCTAssertTrue(safeSearchFilter.waitForExistence(timeout: UITestTimeouts.navigation))
         if safeSearchOff.exists {
             // Fire preserves DuckDuckGo settings cookies across app launches.
             safeSearchOff.tapWhenHittable(in: app)
@@ -126,22 +134,31 @@ final class DataClearingUITests: UITestCase {
         safeSearch.tapWhenHittable(in: app)
         XCTAssertFalse(safeSearchOff.exists)
         web.descendants(matching: .any)["Off"].tapWhenHittable(in: app)
-        app.assertPageContains("Safe search: off")
+        XCTAssertTrue(safeSearchOff.waitForExistence(timeout: UITestTimeouts.navigation))
 
         clearWithFire()
         app.dismissAddressBarEditing()
         clearWithFire()
 
         app.enterSearchText("creepy trackers\r")
-        app.assertPageContains("Safe search: off")
+        XCTAssertTrue(safeSearchOff.waitForExistence(timeout: UITestTimeouts.navigation))
     }
 
     private func fireproofSite(domain: String, file: StaticString = #filePath, line: UInt = #line) {
-        app.openBrowsingMenuItem("Fireproof This Site", file: file, line: line)
+        selectFireproofingMenuItem("Fireproof This Site", file: file, line: line)
         app.sheets.buttons["Fireproof"].tapWhenHittable(in: app, file: file, line: line)
         XCTAssertTrue(
             app.staticTexts["\(domain) is now Fireproof"].waitForExistence(timeout: UITestTimeouts.elementExistence),
             "Expected the Fireproof confirmation for \(domain).", file: file, line: line)
+    }
+
+    private func selectFireproofingMenuItem(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        app.dismissAddressBarEditing(file: file, line: line)
+        app.browserWindow.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app, file: file, line: line)
+        let menu = app.descendants(matching: .any)["Browser.Menu.List"]
+        let item = menu.buttons[label]
+        menu.swipeUpToReveal(item, timeout: UITestTimeouts.navigation, file: file, line: line)
+        item.tapWhenHittable(in: app, file: file, line: line)
     }
 
     private func clearWithFire(file: StaticString = #filePath, line: UInt = #line) {

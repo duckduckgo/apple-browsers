@@ -78,25 +78,26 @@ def plural_group(path: Path_) -> Optional[Path_]:
     return None
 
 
-def variable_position(path: Path_, english: Dict[Path_, str]) -> int:
-    """Return the argument position of the plural variable a variant belongs to, read from the English format key, or 1
-    for anything else. A stringsdict variant's path starts with its variable, an xcstrings one with its substitution."""
+def variable_positions(path: Path_, english: Dict[Path_, str]) -> Set[int]:
+    """Return the argument positions of the plural variable a variant belongs to, read from the English format key, or
+    {1} for anything else. A stringsdict variant's path starts with its variable, an xcstrings one with its
+    substitution. A variable used twice formats its variant once for each of its arguments."""
     if path[:1] == ('substitutions',) and len(path) > 1:
         variable = path[1]
     elif len(path) == 2 and is_plural(path):
         variable = path[0]
     else:
-        return 1
-    return next((min(positions) for value in english.values() if (positions := specifiers(value)[1].get(variable))), 1)
+        return {1}
+    return next((positions for value in english.values() if (positions := specifiers(value)[1].get(variable))), {1})
 
 
-def binding_problem(translation: str, english: List[str]) -> Optional[str]:
+def binding_problem(translation: str, english: List[str], first_position: int = 1) -> Optional[str]:
     """Describe a plural variable the translation binds to an argument that English doesn't bind it to."""
     english_variables: Dict[str, Set[int]] = {}
     for value in english:
-        for variable, positions in specifiers(value)[1].items():
+        for variable, positions in specifiers(value, first_position)[1].items():
             english_variables.setdefault(variable, set()).update(positions)
-    for variable, positions in sorted(specifiers(translation)[1].items()):
+    for variable, positions in sorted(specifiers(translation, first_position)[1].items()):
         extra = positions - english_variables.get(variable, positions)
         if extra:
             english_positions = ' or '.join(str(position) for position in sorted(english_variables[variable]))
@@ -218,8 +219,9 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
         return [finding(False, 'Empty translation')] if english_text.strip() else []
 
     findings = []
-    problem = (placeholder_problem(translation, english_specifiers, is_plural(path), variable_position(path, english))
-               or binding_problem(translation, english_specifiers))
+    problem = next((problem for position in sorted(variable_positions(path, english))
+                    if (problem := placeholder_problem(translation, english_specifiers, is_plural(path), position)
+                        or binding_problem(translation, english_specifiers, position))), None)
     if problem:
         findings.append(finding(True, problem))
     findings.extend(finding(True, problem) for problem in (link_problem(translation, english_text),

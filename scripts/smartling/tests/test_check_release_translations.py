@@ -202,6 +202,21 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(CHECK.binding_problem('%1$#@count@ von %3$#@count@', [english]),
                          'Plural variable count is argument 3, English has 1 or 2')
 
+    def testWhenAVariantReadsOnePositionAsTwoTypesThenItNeedsAFix(self):
+        self.assertEqual(CHECK.placeholder_problem('%2$@, %d neu', ['%d new'], plural=True, first_position=2),
+                         'Argument 2 is object and integer, English has integer')
+
+    def testWhenAReusedVariantReadsOneArgumentThenItNeedsAFix(self):
+        findings = check({
+            ENGLISH_STRINGSDICT: stringsdict('%2$#@count@ of %3$#@count@', {'one': '%d item', 'other': '%d items'}),
+            CZECH_STRINGSDICT: stringsdict('%2$#@count@ z %3$#@count@', {'one': '%2$d položka', 'other': '%2$d položek'}),
+        })
+
+        self.assertEqual([(f.needs_fix, f.problem) for f in findings], [(True, 'Extra integer argument 2')] * 2)
+
+    def testWhenANestedVariableIsNumberedThenItMatchesTheEnclosingPosition(self):
+        self.assertIsNone(CHECK.binding_problem('%2$#@rest@ neu', ['%#@rest@ new'], first_position=2))
+
     def testWhenAPluralVariableIsNamedArgThenItsBindingIsChecked(self):
         self.assertEqual(CHECK.binding_problem('%1$#@arg@', ['%2$#@arg@']), 'Plural variable arg is argument 1, English has 2')
 

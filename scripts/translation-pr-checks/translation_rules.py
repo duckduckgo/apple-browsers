@@ -45,7 +45,8 @@ def specifiers(value: str, first_position: int = 1) -> Tuple[Dict[int, str], Dic
             if not match['position']:
                 sequence += 1
             position = int(match['position']) if match['position'] else sequence
-            positions[position] = SPECIFIER_TYPES.get(match['type'], match['type'])
+            kind = SPECIFIER_TYPES.get(match['type'], match['type'])
+            positions[position] = kind if positions.get(position, kind) == kind else f'{positions[position]} and {kind}'
     return positions, variables
 
 

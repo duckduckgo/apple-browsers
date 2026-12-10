@@ -255,6 +255,46 @@ final class AppStoreSubscriptionProductTests: XCTestCase {
         // Then
         XCTAssertTrue(subscriptionProduct.isEligibleForFreeTrial)
     }
+
+    // MARK: - Latest Will Auto Renew
+
+    func testLatestWillAutoRenew_NoRenewals() {
+        XCTAssertNil(Product.latestWillAutoRenew(for: "com.test.monthly", in: []))
+    }
+
+    func testLatestWillAutoRenew_OnlyOtherProductRenewals() {
+        let renewals = [StoreKitRenewal(productID: "com.test.yearly", purchaseDate: Date(timeIntervalSince1970: 100), willAutoRenew: true)]
+
+        XCTAssertNil(Product.latestWillAutoRenew(for: "com.test.monthly", in: renewals))
+    }
+
+    func testLatestWillAutoRenew_IgnoresOtherProductRenewals() {
+        let renewals = [
+            StoreKitRenewal(productID: "com.test.yearly", purchaseDate: Date(timeIntervalSince1970: 200), willAutoRenew: true),
+            StoreKitRenewal(productID: "com.test.monthly", purchaseDate: Date(timeIntervalSince1970: 100), willAutoRenew: false)
+        ]
+
+        XCTAssertEqual(Product.latestWillAutoRenew(for: "com.test.monthly", in: renewals), false)
+    }
+
+    func testLatestWillAutoRenew_SeveralRenewalsForProduct() {
+        let renewals = [
+            StoreKitRenewal(productID: "com.test.monthly", purchaseDate: Date(timeIntervalSince1970: 100), willAutoRenew: true),
+            StoreKitRenewal(productID: "com.test.monthly", purchaseDate: Date(timeIntervalSince1970: 300), willAutoRenew: false),
+            StoreKitRenewal(productID: "com.test.monthly", purchaseDate: Date(timeIntervalSince1970: 200), willAutoRenew: true)
+        ]
+
+        XCTAssertEqual(Product.latestWillAutoRenew(for: "com.test.monthly", in: renewals), false)
+    }
+
+    func testLatestWillAutoRenew_EqualPurchaseDates() {
+        let renewals = [
+            StoreKitRenewal(productID: "com.test.monthly", purchaseDate: Date(timeIntervalSince1970: 100), willAutoRenew: false),
+            StoreKitRenewal(productID: "com.test.monthly", purchaseDate: Date(timeIntervalSince1970: 100), willAutoRenew: true)
+        ]
+
+        XCTAssertEqual(Product.latestWillAutoRenew(for: "com.test.monthly", in: renewals), false)
+    }
 }
 
 // MARK: - Mock Implementations
@@ -303,6 +343,10 @@ private class MockStoreProduct: StoreProduct {
 
     func purchase(options: Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult {
         fatalError("Not implemented for mock")
+    }
+
+    func willAutoRenew() async -> Bool? {
+        nil
     }
 }
 

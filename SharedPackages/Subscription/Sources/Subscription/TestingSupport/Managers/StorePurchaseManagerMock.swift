@@ -75,6 +75,14 @@ public final class StorePurchaseManagerMock: StorePurchaseManager {
         return hasActiveSubscriptionResult
     }
 
+    public var willAutoRenewResult: Bool?
+    public private(set) var willAutoRenewProductIDs: [String] = []
+
+    public func willAutoRenew(productID: String) async -> Bool? {
+        willAutoRenewProductIDs.append(productID)
+        return willAutoRenewResult
+    }
+
     public func purchaseSubscription(with identifier: String, externalID: String) async -> Result<PurchasedTransaction, StorePurchaseManagerError> {
         purchaseSubscriptionCalled = true
         return purchaseSubscriptionResult!

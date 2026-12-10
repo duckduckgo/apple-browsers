@@ -172,6 +172,10 @@ public protocol StorePurchaseManager {
     @MainActor func updatePurchasedProducts() async
     @MainActor func mostRecentTransaction() async -> String?
     @MainActor func hasActiveSubscription() async -> Bool
+    /// Reads from StoreKit on this device whether Apple will renew the subscription to `productID`:
+    /// `true` if renewal is on, `false` if it is off, or `nil` if the product is not in the cached product list,
+    /// there is no subscription to it on this device's Apple ID, or its renewal info is unavailable.
+    @MainActor func willAutoRenew(productID: String) async -> Bool?
     /// Checks if the user is eligible for a free trial subscription offer.
     /// - Returns: `true` if the user is eligible for a free trial, `false` otherwise.
     func isUserEligibleForFreeTrial() -> Bool
@@ -498,6 +502,11 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
         }
         Logger.subscriptionStorePurchaseManager.log("hasActiveSubscription fetched \(transactions.count) transactions")
         return !transactions.isEmpty
+    }
+
+    @MainActor
+    public func willAutoRenew(productID: String) async -> Bool? {
+        await availableProducts.first(where: { $0.id == productID })?.willAutoRenew()
     }
 
     /// Checks if the user is eligible for a free trial subscription offer.

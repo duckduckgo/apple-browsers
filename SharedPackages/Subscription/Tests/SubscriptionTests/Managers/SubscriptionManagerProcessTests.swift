@@ -27,8 +27,6 @@ final class SubscriptionManagerProcessTests: XCTestCase {
     private var oAuthClient: MockOAuthClient!
     private var pixelHandler: RecordingPixelHandler!
     private var userDefaults: UserDefaults!
-    private var signOutNotifications = 0
-    private var signOutObserver: NSObjectProtocol?
 
     override func setUp() {
         super.setUp()
@@ -37,17 +35,9 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         pixelHandler = RecordingPixelHandler()
         userDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionProcessTests.\(UUID().uuidString)")!
         userDefaults.set(true, forKey: Self.isUserAuthenticatedKey)
-        signOutNotifications = 0
-        signOutObserver = NotificationCenter.default.addObserver(forName: .accountDidSignOut, object: nil, queue: nil) { [weak self] _ in
-            self?.signOutNotifications += 1
-        }
     }
 
     override func tearDown() {
-        if let signOutObserver {
-            NotificationCenter.default.removeObserver(signOutObserver)
-        }
-        signOutObserver = nil
         oAuthClient = nil
         pixelHandler = nil
         userDefaults = nil
@@ -144,6 +134,7 @@ final class SubscriptionManagerProcessTests: XCTestCase {
     }
 
     private func assertTokenKeptAndNotSignedOut(_ manager: DefaultSubscriptionManager, file: StaticString = #filePath, line: UInt = #line) async {
+        let recorder = SubscriptionUpdateRecorder(manager)
         do {
             _ = try await manager.getTokenContainer(policy: .localValid)
             XCTFail("Error expected", file: file, line: line)
@@ -157,7 +148,8 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         XCTAssertEqual(oAuthClient.logoutCallCount, 0, file: file, line: line)
         XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey), file: file, line: line)
         XCTAssertNil(automaticSignOutPixel(), file: file, line: line)
-        XCTAssertEqual(signOutNotifications, 0, file: file, line: line)
+        await recorder.settle()
+        XCTAssertEqual(recorder.signOuts, 0, file: file, line: line)
     }
 
     private func automaticSignOutPixel() -> SubscriptionPixelType? {

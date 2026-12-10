@@ -610,7 +610,7 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
         installCoordinator(backupResult: .failure(TokenBackupError.expired), appStoreSucceeds: true)
         mockPixelHandler.handledPixels = []
-        let entitlementsChanged = expectation(forNotification: .entitlementsDidChange, object: subscriptionManager)
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         do {
             _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
@@ -619,7 +619,8 @@ class SubscriptionManagerTests: XCTestCase {
             XCTAssertEqual(error, .noTokenAvailable)
         }
 
-        await fulfillment(of: [entitlementsChanged], timeout: 1)
+        await recorder.settle()
+        XCTAssertGreaterThanOrEqual(recorder.entitlementChanges, 1)
         XCTAssertTrue(subscriptionManager.cachedUserEntitlements.isEmpty)
         XCTAssertEqual(mockPixelHandler.handledPixels, [.backupRestoreFailed(.missingToken, .expired, TokenBackupError.expired)])
         guard case .backupRestoreFailed(_, _, let reportedError) = mockPixelHandler.handledPixels.first else {
@@ -700,11 +701,12 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.getTokensResponse = .success(restored)
         mockSubscriptionEndpointService.getSubscriptionResult = .failure(.noData)
         installCoordinator(backupResult: .success(restored), appStoreSucceeds: true)
-        let signedIn = expectation(forNotification: .accountDidSignIn, object: subscriptionManager)
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         await subscriptionManager.restoreMissingTokenIfPossible()
 
-        await fulfillment(of: [signedIn], timeout: 1)
+        await recorder.settle()
+        XCTAssertEqual(recorder.signIns, 1)
         XCTAssertEqual(mockOAuthClient.restoreFromBackupCalls.count, 1)
         XCTAssertTrue(subscriptionManager.isUserAuthenticated)
         XCTAssertFalse(mockAppStoreRestoreFlowV2.restoreSubscriptionAfterExpiredRefreshTokenCalled)
@@ -716,12 +718,13 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeTokenContainer(refreshToken: "deadR")
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         installCoordinator(backupResult: .success(restored), appStoreSucceeds: false)
-        let entitlementsChanged = expectation(forNotification: .entitlementsDidChange, object: subscriptionManager)
-        let signedIn = expectation(forNotification: .accountDidSignIn, object: subscriptionManager)
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         _ = try await subscriptionManager.getTokenContainer(policy: .localValid)
 
-        await fulfillment(of: [entitlementsChanged, signedIn], timeout: 1)
+        await recorder.settle()
+        XCTAssertGreaterThanOrEqual(recorder.entitlementChanges, 1)
+        XCTAssertEqual(recorder.signIns, 1)
         XCTAssertTrue(subscriptionManager.isUserAuthenticated)
     }
 
@@ -1133,11 +1136,11 @@ class SubscriptionManagerTests: XCTestCase {
         XCTAssertTrue(result!.isActive)
     }
 
-    /// When the token is unavailable, the cache must be cleared but no `.subscriptionDidChange`
-    /// notification is posted — even if a subscription was previously cached.
-    /// This documents a known asymmetry: the `noData` path posts a notification on state change,
+    /// When the token is unavailable, the cache must be cleared but no `.subscriptionChanged`
+    /// update is delivered — even if a subscription was previously cached.
+    /// This documents a known asymmetry: the `noData` path delivers an update on state change,
     /// while the `noToken` path does not, which can leave the UI stale until the next refresh.
-    func testGetSubscription_NoToken_WithCachedSubscription_ClearsCacheButDoesNotPostNotification() async throws {
+    func testGetSubscription_NoToken_WithCachedSubscription_ClearsCacheButDoesNotDeliverAnUpdate() async throws {
         let cachedSubscription = DuckDuckGoSubscription(
             productId: "testProduct",
             name: "Test Subscription",
@@ -1156,19 +1159,15 @@ class SubscriptionManagerTests: XCTestCase {
         mockOAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
         mockOAuthClient.internalCurrentTokenContainer = nil
 
-        let notificationExpectation = XCTestExpectation(description: "subscriptionDidChange must NOT fire")
-        notificationExpectation.isInverted = true
-        let observer = NotificationCenter.default.addObserver(forName: .subscriptionDidChange, object: nil, queue: nil) { _ in
-            notificationExpectation.fulfill()
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         do {
             _ = try await subscriptionManager.getSubscription(forceRefresh: true)
             XCTFail("Expected SubscriptionTokenError.noTokenAvailable")
         } catch SubscriptionTokenError.noTokenAvailable {}
 
-        await fulfillment(of: [notificationExpectation], timeout: 0.1)
+        await recorder.settle()
+        XCTAssertEqual(recorder.subscriptionChanges, 0)
         XCTAssertTrue(mockSubscriptionCachingService.resetCalled, "Cache must be cleared when token is unavailable")
         XCTAssertNil(mockSubscriptionCachingService.cachedSubscription, "Cached subscription must be nil after token loss")
     }

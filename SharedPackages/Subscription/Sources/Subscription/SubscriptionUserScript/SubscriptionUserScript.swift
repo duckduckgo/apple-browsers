@@ -197,22 +197,15 @@ final class SubscriptionUserScriptHandler: SubscriptionUserScriptHandling {
     }
 
     private func setupSubscriptionEventObservers() {
-        NotificationCenter.default.publisher(for: .subscriptionDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.handleSubscriptionChanged()
+        subscriptionManager.subscriptionUpdatesPublisher()
+            .filter { update in
+                switch update.event {
+                case .subscriptionChanged, .authenticationChanged:
+                    return true
+                case .current, .entitlementsChanged:
+                    return false
+                }
             }
-            .store(in: &cancellables)
-
-        NotificationCenter.default.publisher(for: .accountDidSignIn)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.handleSubscriptionChanged()
-            }
-            .store(in: &cancellables)
-
-        NotificationCenter.default.publisher(for: .accountDidSignOut)
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.handleSubscriptionChanged()
             }

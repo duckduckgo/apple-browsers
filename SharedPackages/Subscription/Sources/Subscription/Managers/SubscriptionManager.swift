@@ -641,20 +641,17 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             return events
         }
 
-        // Send notification when the login changes
         switch (currentCachedIsAuthenticated, newValue) {
         case (false, true):
             Logger.subscription.log("Login detected")
-            NotificationCenter.default.post(name: .accountDidSignIn, object: self, userInfo: nil)
         case (true, false):
             Logger.subscription.log("Logout detected")
-            NotificationCenter.default.post(name: .accountDidSignOut, object: self, userInfo: nil)
         default:
             Logger.subscription.log("Login state unchanged - Current: \(currentCachedIsAuthenticated, privacy: .public), new: \(newValue, privacy: .public)")
         }
 
         if let entitlementsChange {
-            postEntitlementsDidChange(entitlementsChange, userInitiated: userInitiated)
+            logEntitlementsChange(entitlementsChange)
         }
     }
 
@@ -669,7 +666,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             return entitlementsChange == nil ? [] : [.entitlementsChanged(userInitiated: userInitiated)]
         }
         if let entitlementsChange {
-            postEntitlementsDidChange(entitlementsChange, userInitiated: userInitiated)
+            logEntitlementsChange(entitlementsChange)
         }
     }
 
@@ -683,24 +680,16 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         return (currentCachedUserEntitlements, newEntitlements)
     }
 
-    /// Posts `entitlementsDidChange` for a change of the cached entitlements.
-    /// - Parameters:
-    ///   - change: The old and new entitlements.
-    ///   - userInitiated: Whether a user action caused the change.
-    private func postEntitlementsDidChange(_ change: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement]), userInitiated: Bool) {
+    /// Logs a change of the cached entitlements.
+    /// - Parameter change: The old and new entitlements.
+    private func logEntitlementsChange(_ change: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])) {
         Logger.subscription.log("Entitlements changed - New \(String(describing: change.new), privacy: .public) Old \(String(describing: change.old), privacy: .public)")
-        let payload = EntitlementsDidChangePayload(entitlements: change.new)
-        var userInfo = payload.notificationUserInfo
-        userInfo[EntitlementsDidChangePayload.userInitiatedEntitlementChangeKey] = userInitiated
-        NotificationCenter.default.post(name: .entitlementsDidChange, object: self, userInfo: userInfo)
     }
 
-    /// Delivers a change of the cached subscription to the update streams and posts `subscriptionDidChange`.
+    /// Delivers a change of the cached subscription to the update streams.
     /// - Parameter subscription: The new subscription, or nil when the cached one was removed.
     private func notifySubscriptionDidChange(_ subscription: DuckDuckGoSubscription?) {
         updateBroadcaster.update { [.subscriptionChanged(subscription)] }
-        let userInfo: [AnyHashable: Any]? = subscription.map { [UserDefaultsCacheKey.subscription: $0] }
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: self, userInfo: userInfo)
     }
 
     public func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate> {

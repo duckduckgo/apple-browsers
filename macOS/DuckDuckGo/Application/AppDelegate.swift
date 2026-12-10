@@ -994,6 +994,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         subscriptionManager = defaultSubscriptionManager
         freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: wideEvent,
+            subscriptionStatusProvider: defaultSubscriptionManager,
             pixelHandler: FreeTrialPixelHandler(),
             subscriptionFetcher: { try? await defaultSubscriptionManager.getSubscription() },
             isFeatureEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.freeTrialConversionWideEvent) }

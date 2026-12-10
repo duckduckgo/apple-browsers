@@ -30,10 +30,6 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
     private var cachingService: SubscriptionCachingServiceMock!
     private var restoreFlow: AppStoreRestoreFlowMock!
     private var pixelHandler: RecordingPixelHandler!
-    private var signInNotifications = 0
-    private var signOutNotifications = 0
-    private var entitlementNotifications = 0
-    private var observers: [NSObjectProtocol] = []
 
     override func setUp() {
         super.setUp()
@@ -42,25 +38,9 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         cachingService = SubscriptionCachingServiceMock()
         restoreFlow = AppStoreRestoreFlowMock()
         pixelHandler = RecordingPixelHandler()
-        signInNotifications = 0
-        signOutNotifications = 0
-        entitlementNotifications = 0
-        observers = [
-            NotificationCenter.default.addObserver(forName: .accountDidSignIn, object: nil, queue: nil) { [weak self] _ in
-                self?.signInNotifications += 1
-            },
-            NotificationCenter.default.addObserver(forName: .accountDidSignOut, object: nil, queue: nil) { [weak self] _ in
-                self?.signOutNotifications += 1
-            },
-            NotificationCenter.default.addObserver(forName: .entitlementsDidChange, object: nil, queue: nil) { [weak self] _ in
-                self?.entitlementNotifications += 1
-            }
-        ]
     }
 
     override func tearDown() {
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
         oAuthClient = nil
         userDefaults = nil
         cachingService = nil
@@ -79,15 +59,17 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         XCTAssertTrue(manager.isUserAuthenticated)
     }
 
-    func testWhenRemoveLocalAccountThenUserStaysSignedInAndNoNotificationIsPosted() throws {
+    func testWhenRemoveLocalAccountThenUserStaysSignedInAndNoSignOutIsDelivered() async throws {
         oAuthClient.internalCurrentTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         let manager = makeManager()
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         try manager.removeLocalAccount()
 
+        await recorder.settle()
         XCTAssertNil(oAuthClient.internalCurrentTokenContainer)
         XCTAssertTrue(manager.isUserAuthenticated)
-        XCTAssertEqual(signOutNotifications, 0)
+        XCTAssertEqual(recorder.signOuts, 0)
     }
 
     // MARK: - Upgrade reconcile
@@ -100,7 +82,6 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
 
         XCTAssertTrue(manager.isUserAuthenticated)
         XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
-        XCTAssertEqual(signInNotifications, 0)
     }
 
     func testWhenUpgradingWithFlagTrueAndNoTokenThenUserStaysSignedIn() {
@@ -146,13 +127,15 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         let deadToken = oAuthClient.internalCurrentTokenContainer
         oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         installCoordinator(on: manager, backup: .failure(URLError(.timedOut)), appStoreError: URLError(.timedOut))
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         await assertThrowsRetrievalFailure { try await manager.getTokenContainer(policy: .localValid) }
 
+        await recorder.settle()
         XCTAssertEqual(oAuthClient.internalCurrentTokenContainer, deadToken)
         XCTAssertEqual(oAuthClient.removeLocalAccountCallCount, 0)
         XCTAssertTrue(manager.isUserAuthenticated)
-        XCTAssertEqual(signOutNotifications, 0)
+        XCTAssertEqual(recorder.signOuts, 0)
     }
 
     func testWhenRefreshIsRejectedAndRecoveryIsUnrecoverableThenUserIsSignedOut() async {
@@ -183,29 +166,32 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         let manager = await makeSignedInManager()
         loseToken()
         installCoordinator(on: manager, backup: nil, appStoreError: nil)
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         await assertThrowsNoTokenAvailable { try await manager.getTokenContainer(policy: .localValid) }
 
+        await recorder.settle()
         XCTAssertFalse(manager.isUserAuthenticated)
-        XCTAssertEqual(signOutNotifications, 1)
+        XCTAssertEqual(recorder.signOuts, 1)
     }
 
     func testWhenMissingTokenRestoreIsDeferredThenUserStaysSignedInAndEntitlementsAreKept() async {
         let manager = await makeSignedInManager()
         let entitlements = manager.cachedUserEntitlements
-        let entitlementNotificationsAfterSignIn = entitlementNotifications
         loseToken()
         installCoordinator(on: manager, backup: .failure(URLError(.timedOut)), appStoreError: nil)
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         await assertThrowsRetrievalFailure { try await manager.getTokenContainer(policy: .localValid) }
         await assertThrowsRetrievalFailure { try await manager.getTokenContainer(policy: .localValid) }
 
+        await recorder.settle()
         XCTAssertEqual(oAuthClient.restoreFromBackupCalls.count, 1)
         XCTAssertTrue(manager.isUserAuthenticated)
         XCTAssertFalse(entitlements.isEmpty)
         XCTAssertEqual(manager.cachedUserEntitlements, entitlements)
-        XCTAssertEqual(entitlementNotifications, entitlementNotificationsAfterSignIn)
-        XCTAssertEqual(signOutNotifications, 0)
+        XCTAssertEqual(recorder.entitlementChanges, 0)
+        XCTAssertEqual(recorder.signOuts, 0)
     }
 
     func testWhenMissingTokenRestoreFailsTemporarilyThenSubscriptionCacheIsKept() async throws {
@@ -241,12 +227,13 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         let strategy = SigningOutStrategy()
         strategy.manager = manager
         manager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [strategy], missingTokenStrategies: [strategy])
-        let signInsBefore = signInNotifications
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         await assertThrowsNoTokenAvailable { try await manager.getTokenContainer(policy: .localValid) }
 
+        await recorder.settle()
         XCTAssertFalse(manager.isUserAuthenticated)
-        XCTAssertEqual(signInNotifications, signInsBefore)
+        XCTAssertEqual(recorder.signIns, 0)
     }
 
     func testWhenUserSignsInDuringAnUnrecoverableRestoreThenTheNewSessionIsKept() async {
@@ -257,13 +244,15 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
             oAuthClient?.internalCurrentTokenContainer = newToken
             return .failed(TokenBackupError.expired)
         }])
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         let result = try? await manager.getTokenContainer(policy: .localValid)
 
+        await recorder.settle()
         XCTAssertEqual(result, newToken)
         XCTAssertEqual(oAuthClient.internalCurrentTokenContainer, newToken)
         XCTAssertTrue(manager.isUserAuthenticated)
-        XCTAssertEqual(signOutNotifications, 0)
+        XCTAssertEqual(recorder.signOuts, 0)
     }
 
     func testWhenTokenCantBeReadRightAfterARestoreThenUserStaysSignedIn() async {
@@ -273,11 +262,13 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
             oAuthClient?.currentTokenContainerError = NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed))
             return .recovered
         }])
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         await assertThrowsRetrievalFailure { try await manager.getTokenContainer(policy: .localValid) }
 
+        await recorder.settle()
         XCTAssertTrue(manager.isUserAuthenticated)
-        XCTAssertEqual(signOutNotifications, 0)
+        XCTAssertEqual(recorder.signOuts, 0)
         XCTAssertEqual(oAuthClient.removeLocalAccountCallCount, 0)
     }
 
@@ -314,22 +305,26 @@ final class SubscriptionManagerAuthenticationStateTests: XCTestCase {
         let manager = await makeSignedInManager()
         oAuthClient.internalCurrentTokenContainer = nil
         installCoordinator(on: manager, backup: nil, appStoreError: nil)
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         await manager.restoreMissingTokenIfPossible()
 
+        await recorder.settle()
         XCTAssertFalse(manager.isUserAuthenticated)
-        XCTAssertEqual(signOutNotifications, 1)
+        XCTAssertEqual(recorder.signOuts, 1)
     }
 
     func testWhenForegroundRestoreIsPendingThenUserStaysSignedIn() async {
         let manager = await makeSignedInManager()
         oAuthClient.internalCurrentTokenContainer = nil
         installCoordinator(on: manager, backup: .failure(URLError(.timedOut)), appStoreError: nil)
+        let recorder = SubscriptionUpdateRecorder(manager)
 
         await manager.restoreMissingTokenIfPossible()
 
+        await recorder.settle()
         XCTAssertTrue(manager.isUserAuthenticated)
-        XCTAssertEqual(signOutNotifications, 0)
+        XCTAssertEqual(recorder.signOuts, 0)
     }
 
     // MARK: - Helpers

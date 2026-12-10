@@ -17,7 +17,6 @@
 //
 
 import Foundation
-import Networking
 
 public extension NSNotification.Name {
 
@@ -29,40 +28,7 @@ public extension NSNotification.Name {
     static let userDidPurchaseSubscription = Notification.Name("com.duckduckgo.subscription.UserDidPurchase")
 }
 
-extension NSNotification.Name {
-
-    static let accountDidSignIn = Notification.Name("com.duckduckgo.subscription.AccountDidSignIn")
-    static let accountDidSignOut = Notification.Name("com.duckduckgo.subscription.AccountDidSignOut")
-    /// Subscription features or user entitlements did change.
-    /// Note: do not use the entitlements in userInfo as source of truth but always fetch new ones
-    static let entitlementsDidChange = Notification.Name("com.duckduckgo.subscription.EntitlementsDidChange")
-    static let subscriptionDidChange = Notification.Name("com.duckduckgo.subscription.SubscriptionDidChange")
-}
-
 public enum UserDidPurchaseSubscriptionUserInfoKey {
     /// `Bool`, whether the purchase started a free trial. Absent when unknown.
     public static let isFreeTrial = "isFreeTrial"
-}
-
-struct EntitlementsDidChangePayload {
-
-    private let entitlementsKey = "entitlements"
-    static let userInitiatedEntitlementChangeKey = "userInitiatedEntitlementChange"
-
-    let entitlements: [SubscriptionEntitlement]
-    var notificationUserInfo: [AnyHashable: Any] {
-        return [entitlementsKey: entitlements]
-    }
-
-    init(entitlements: [SubscriptionEntitlement]) {
-        self.entitlements = entitlements
-    }
-
-    init?(notificationUserInfo: [AnyHashable: Any]) {
-        guard let entitlements = notificationUserInfo[entitlementsKey] as? [SubscriptionEntitlement] else {
-                  assertionFailure("Missing required payload entitlements")
-                  return nil
-              }
-        self.entitlements = entitlements
-    }
 }

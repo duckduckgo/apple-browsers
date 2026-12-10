@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import Foundation
 import Common
 import FoundationExtensions
@@ -68,7 +69,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private let timeBeforeOfferAvailability: TimeInterval
 
     private var hasActiveSubscription: Bool = false
-    private var observer: NSObjectProtocol?
+    private var subscriptionObservation: AnyCancellable?
 
     public init(subscriptionManager: any SubscriptionStatusProviding,
                 winbackOfferStore: any WinbackOfferStoring,
@@ -85,12 +86,6 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
 
         observeSubscriptionDidChange()
         checkCachedSubscription()
-    }
-
-    deinit {
-        if let observer {
-            NotificationCenter.default.removeObserver(observer)
-        }
     }
 
     public var shouldShowUrgencyMessage: Bool {
@@ -189,11 +184,11 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private func observeSubscriptionDidChange() {
         guard isFeatureEnabled else { return }
 
-        observer = NotificationCenter.default.addObserver(forName: .subscriptionDidChange, object: nil, queue: .main) { [weak self] notification in
-            guard let self else { return }
+        subscriptionObservation = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard let self, case .subscriptionChanged(let subscription) = update.event else { return }
 
-            // nil userInfo means subscription was cleared (no subscription on backend)
-            guard let newSubscription = notification.userInfo?[UserDefaultsCacheKey.subscription] as? DuckDuckGoSubscription else {
+            // A nil subscription means it was cleared (no subscription on backend)
+            guard let newSubscription = subscription else {
                 hasActiveSubscription = false
                 return
             }

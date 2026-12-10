@@ -273,15 +273,9 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         let newSubscription = createMockSubscription(status: .expired, expiryDate: expiryDate)
 
         // When
-        NotificationCenter.default.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [
-                UserDefaultsCacheKey.subscription: newSubscription
-            ]
-        )
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(newSubscription))
 
-        // Give time for async notification handling
+        // Give time for the update to be delivered
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         // Then
@@ -295,15 +289,9 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         let newSubscription = createMockSubscription(status: .expired, expiryDate: expiryDate)
 
         // When
-        NotificationCenter.default.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [
-                UserDefaultsCacheKey.subscription: newSubscription
-            ]
-        )
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(newSubscription))
 
-        // Give time for async notification handling
+        // Give time for the update to be delivered
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         // Then
@@ -329,15 +317,9 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         let newSubscription = createMockSubscription(status: .expired, expiryDate: expiryDate)
 
         // When
-        NotificationCenter.default.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [
-                UserDefaultsCacheKey.subscription: newSubscription
-            ]
-        )
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(newSubscription))
 
-        // Give time for async notification handling
+        // Give time for the update to be delivered
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         // Then
@@ -352,15 +334,9 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         let newSubscription = createMockSubscription(status: .gracePeriod)
 
         // When
-        NotificationCenter.default.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [
-                UserDefaultsCacheKey.subscription: newSubscription
-            ]
-        )
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(newSubscription))
 
-        // Give time for async notification handling
+        // Give time for the update to be delivered
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         // Then
@@ -378,15 +354,9 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         let newSubscription = createMockSubscription(status: .expired)
 
         // When
-        NotificationCenter.default.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [
-                UserDefaultsCacheKey.subscription: newSubscription
-            ]
-        )
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(newSubscription))
 
-        // Give time for async notification handling
+        // Give time for the update to be delivered
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         // Then
@@ -406,15 +376,9 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         let newSubscription = createMockSubscription(status: .expired)
 
         // When
-        NotificationCenter.default.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [
-                UserDefaultsCacheKey.subscription: newSubscription
-            ]
-        )
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(newSubscription))
 
-        // Give time for async notification handling
+        // Give time for the update to be delivered
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         // Then

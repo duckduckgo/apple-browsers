@@ -418,11 +418,12 @@ final class SubscriptionTokenErrorTests: XCTestCase {
         oAuthService.refreshAccessTokenResponse = .success(OAuthTokensFactory.makeValidOAuthTokenResponse())
         let refreshed = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         await refresher.setTestingDecodedTokenContainers([refreshed])
-        let entitlementsChanged = expectation(forNotification: .entitlementsDidChange, object: subscriptionManager)
+        let recorder = SubscriptionUpdateRecorder(subscriptionManager)
 
         await subscriptionManager.refreshEntitlements()
 
-        await fulfillment(of: [entitlementsChanged], timeout: 1)
+        await recorder.settle()
+        XCTAssertGreaterThanOrEqual(recorder.entitlementChanges, 1)
         XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 1)
         XCTAssertEqual(try primaryStorage.getTokenContainer(), refreshed)
     }

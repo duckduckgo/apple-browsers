@@ -19,7 +19,7 @@
 import XCTest
 import Common
 @_spi(Testing) import WideEvent
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 
 // MARK: - Service Tests
 
@@ -28,16 +28,16 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
     private var sut: DefaultFreeTrialConversionInstrumentationService!
     private var mockWideEvent: WideEventMock!
     private var mockPixelHandler: MockFreeTrialPixelHandler!
-    private var notificationCenter: NotificationCenter!
+    private var subscriptionUpdates: SubscriptionManagerMock!
 
     override func setUp() {
         super.setUp()
         mockWideEvent = WideEventMock()
         mockPixelHandler = MockFreeTrialPixelHandler()
-        notificationCenter = NotificationCenter()
+        subscriptionUpdates = SubscriptionManagerMock()
         sut = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: mockWideEvent,
-            notificationCenter: notificationCenter,
+            subscriptionStatusProvider: subscriptionUpdates,
             pixelHandler: mockPixelHandler,
             subscriptionFetcher: { nil }
         )
@@ -48,7 +48,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         sut = nil
         mockWideEvent = nil
         mockPixelHandler = nil
-        notificationCenter = nil
+        subscriptionUpdates = nil
         super.tearDown()
     }
 
@@ -98,11 +98,11 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         // Given
         let customWideEvent = WideEventMock()
         let customPixelHandler = MockFreeTrialPixelHandler()
-        let customNotificationCenter = NotificationCenter()
+        let customSubscriptionUpdates = SubscriptionManagerMock()
         let trialSubscription = makeSubscription(status: .autoRenewable, hasTrialOffer: true)
         let customSut = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: customWideEvent,
-            notificationCenter: customNotificationCenter,
+            subscriptionStatusProvider: customSubscriptionUpdates,
             pixelHandler: customPixelHandler,
             subscriptionFetcher: { trialSubscription }
         )
@@ -111,7 +111,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         customWideEvent.onStart = { _ in startExpectation.fulfill() }
 
         // When
-        customNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        customSubscriptionUpdates.sendUpdate(.subscriptionChanged(nil))
 
         // Then
         wait(for: [startExpectation], timeout: 1.0)
@@ -123,12 +123,12 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         // Given
         let customWideEvent = WideEventMock()
         let customPixelHandler = MockFreeTrialPixelHandler()
-        let customNotificationCenter = NotificationCenter()
+        let customSubscriptionUpdates = SubscriptionManagerMock()
         let payloadSubscription = makeSubscription(status: .autoRenewable, hasTrialOffer: true)
         var fallbackCallCount = 0
         let customSut = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: customWideEvent,
-            notificationCenter: customNotificationCenter,
+            subscriptionStatusProvider: customSubscriptionUpdates,
             pixelHandler: customPixelHandler,
             subscriptionFetcher: {
                 fallbackCallCount += 1
@@ -140,11 +140,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         customWideEvent.onStart = { _ in startExpectation.fulfill() }
 
         // When
-        customNotificationCenter.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [UserDefaultsCacheKey.subscription: payloadSubscription]
-        )
+        customSubscriptionUpdates.sendUpdate(.subscriptionChanged(payloadSubscription))
 
         // Then
         wait(for: [startExpectation], timeout: 1.0)
@@ -156,10 +152,10 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         // Given
         let customWideEvent = WideEventMock()
         let customPixelHandler = MockFreeTrialPixelHandler()
-        let customNotificationCenter = NotificationCenter()
+        let customSubscriptionUpdates = SubscriptionManagerMock()
         let customSut = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: customWideEvent,
-            notificationCenter: customNotificationCenter,
+            subscriptionStatusProvider: customSubscriptionUpdates,
             pixelHandler: customPixelHandler,
             subscriptionFetcher: { nil }
         )
@@ -169,7 +165,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         customWideEvent.onStart = { _ in startExpectation.fulfill() }
 
         // When
-        customNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        customSubscriptionUpdates.sendUpdate(.subscriptionChanged(nil))
 
         // Then
         wait(for: [startExpectation], timeout: 0.2)
@@ -182,13 +178,13 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         // Given
         let customWideEvent = WideEventMock()
         let customPixelHandler = MockFreeTrialPixelHandler()
-        let customNotificationCenter = NotificationCenter()
+        let customSubscriptionUpdates = SubscriptionManagerMock()
         let trialSubscription = makeSubscription(status: .autoRenewable, hasTrialOffer: true)
         let paidSubscription = makeSubscription(status: .autoRenewable, hasTrialOffer: false)
         var useTrialFallback = true
         let customSut = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: customWideEvent,
-            notificationCenter: customNotificationCenter,
+            subscriptionStatusProvider: customSubscriptionUpdates,
             pixelHandler: customPixelHandler,
             subscriptionFetcher: {
                 if useTrialFallback {
@@ -201,7 +197,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         let startExpectation = expectation(description: "Flow started from fallback trial")
         customWideEvent.onStart = { _ in startExpectation.fulfill() }
 
-        customNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        customSubscriptionUpdates.sendUpdate(.subscriptionChanged(nil))
         wait(for: [startExpectation], timeout: 1.0)
         XCTAssertEqual(customWideEvent.started.count, 1)
 
@@ -210,7 +206,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         useTrialFallback = false
 
         // When
-        customNotificationCenter.post(name: .subscriptionDidChange, object: nil)
+        customSubscriptionUpdates.sendUpdate(.subscriptionChanged(nil))
 
         // Then
         wait(for: [completeExpectation], timeout: 1.0)
@@ -374,10 +370,10 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         // Given
         let disabledMockWideEvent = WideEventMock()
         let disabledPixelHandler = MockFreeTrialPixelHandler()
-        let disabledNotificationCenter = NotificationCenter()
+        let disabledSubscriptionUpdates = SubscriptionManagerMock()
         let disabledSut = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: disabledMockWideEvent,
-            notificationCenter: disabledNotificationCenter,
+            subscriptionStatusProvider: disabledSubscriptionUpdates,
             pixelHandler: disabledPixelHandler,
             subscriptionFetcher: { nil },
             isFeatureEnabled: { false }
@@ -392,11 +388,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
         disabledMockWideEvent.onStart = { _ in startExpectation.fulfill() }
 
         // When
-        disabledNotificationCenter.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [UserDefaultsCacheKey.subscription: subscription]
-        )
+        disabledSubscriptionUpdates.sendUpdate(.subscriptionChanged(subscription))
 
         // Then
         wait(for: [startExpectation], timeout: 0.2)
@@ -556,11 +548,7 @@ final class FreeTrialConversionInstrumentationServiceTests: XCTestCase {
     }
 
     private func postSubscriptionChange(_ subscription: DuckDuckGoSubscription) {
-        notificationCenter.post(
-            name: .subscriptionDidChange,
-            object: nil,
-            userInfo: [UserDefaultsCacheKey.subscription: subscription]
-        )
+        subscriptionUpdates.sendUpdate(.subscriptionChanged(subscription))
     }
 }
 

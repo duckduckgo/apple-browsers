@@ -82,6 +82,7 @@ class Ios:
         self.flags = dict(flags or {})
         self.profile = dict(profile or {})
         self.profile_applied = False             # reset() must apply PROFILE first; launch() reapplies it
+        self.onboarding = False                  # the proof starts on onboarding (steps.fresh_start(onboarding=...))
         self.language = dict(language or env.LANGUAGE)
         self.checks, self.unverified_items, self.notes, self.warnings = [], [], [], []
         self.shots = []   # screenshot files in the order taken: the key frames
@@ -124,14 +125,18 @@ class Ios:
                 f.write(json.dumps(entry, default=str) + "\n")
 
     # session ---------------------------------------------------------------------
-    def reset(self):
-        """Reinstall and launch: no app data, one blank tab, per-site permissions and daily pixel state cleared."""
-        out = self._session("reset", lambda: self.d.reset(flags=self.flags, language=self.language, profile=self.profile))
+    def reset(self, onboarding=False):
+        """Reinstall and launch: no app data, one blank tab, per-site permissions and daily pixel state cleared.
+        `onboarding`: leave onboarding showing instead of skipping it; later launch() calls then don't skip it either."""
+        self.onboarding = onboarding
+        out = self._session("reset", lambda: self.d.reset(flags=self.flags, language=self.language, profile=self.profile,
+                                                           onboarding=onboarding))
         self.profile_applied = True
         return out
 
     def launch(self):
-        return self._session("launch", lambda: self.d.launch(flags=self.flags, language=self.language, profile=self.profile))
+        return self._session("launch", lambda: self.d.launch(flags=self.flags, language=self.language, profile=self.profile,
+                                                             onboarding=self.onboarding))
 
     def _session(self, action, fn):
         """A launch that fails is setup trouble (build identity, readiness, runner), not the behavior under proof."""

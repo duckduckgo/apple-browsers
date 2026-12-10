@@ -44,12 +44,35 @@ def tap_first_present(ios, locators, timeout=1.5):
 
 
 # ---------------------------------------------------------------- session and pages
-def fresh_start(ios):
+# The launch profile keys each onboarding start sets. The restore prompt shows only to returning users.
+ONBOARDING = {
+    "newUser": {"debug.onboarding.userType": "newUser"},
+    "returningUser": {"debug.onboarding.userType": "returningUser"},
+    "returningUserRestore": {"debug.onboarding.userType": "returningUser",
+                             "debug.onboarding.forceRestorePromptEligible": True},
+}
+# What each onboarding start shows first, once the intro's typing animation has finished.
+ONBOARDING_INTRO = {"newUser": 'label="Let’s get started!"', "returningUser": 'label="I’ve been here before"',
+                    "returningUserRestore": 'label="Restore My Stuff"'}
+
+
+def fresh_start(ios, onboarding=None):
     """Known state: reinstalled app, onboarding skipped, pinned flags, default capture conditions (light, default text
     size, portrait, live status bar), one blank tab (or the proof's PROFILE), address bar not focused.
-    (A fresh tab sometimes opens with the bar focused and sometimes not; this always leaves it unfocused.)"""
-    ios.reset()
+    (A fresh tab sometimes opens with the bar focused and sometimes not; this always leaves it unfocused.)
+
+    `onboarding` ("newUser", "returningUser", "returningUserRestore") starts on the onboarding intro instead, as that
+    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md."""
+    if onboarding is not None and onboarding not in ONBOARDING:
+        raise ValueError(f"fresh_start: onboarding must be one of {sorted(ONBOARDING)} or None, not {onboarding!r}")
+    for key in {k for keys in ONBOARDING.values() for k in keys}:   # an earlier fresh_start's choice
+        ios.profile.pop(key, None)
+    ios.profile.update(ONBOARDING.get(onboarding, {}))
+    ios.reset(onboarding=bool(onboarding))
     ios.default_capture_conditions()
+    if onboarding:
+        ios.wait(ONBOARDING_INTRO[onboarding], "visible", 30)
+        return
     dismiss_address_bar(ios)
     ios.expect_keyboard(shown=False)
 

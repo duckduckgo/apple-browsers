@@ -63,6 +63,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `duckAI.pageSummariesModel` | `duckAI`, `appleIntelligence` | Saved | Model that summarizes pages |
 | `debug.onboarding.userType` | `notSet`, `newUser`, `returningUser` | Saved | Onboarding treats the install as new or returning |
 | `debug.onboarding.flowType` | `default`, `duckAI` | Saved | Forces an onboarding flow |
+| `debug.onboarding.forceRestorePromptEligible` | Bool | Saved | Shows the sync restore prompt without a preserved sync account; needs `debug.onboarding.userType` `returningUser` |
 | `debug.duckAI.customURL` | http(s) URL | Saved | Loads Duck.ai from this URL |
 | `debug.idleReturnThresholdSeconds` | Int > 0 | Saved | Seconds in the background before the app returns to a new tab page |
 | `debug.subscription.tokenRefreshAgeSeconds` * | Int > 0 | Saved | Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days |

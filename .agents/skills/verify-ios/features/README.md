@@ -17,7 +17,9 @@ so the steps can be ported to Swift from this map when the app's XCUITest UI tes
 - The app build is current (`$V build --app-only` after app changes; `prove` refuses a stale build). `prove` creates
   the simulator it needs and deletes it when it ends.
 - Every proof starts from a known state with `steps.fresh_start(ios)`: reinstalled app, onboarding skipped, one
-  blank tab with the address bar not focused, no site data or permissions, daily pixel state cleared.
+  blank tab with the address bar not focused, no site data or permissions, daily pixel state cleared. A proof of
+  onboarding passes `onboarding="newUser"`, `"returningUser"` or `"returningUserRestore"` instead, and starts on the
+  intro or the sync restore prompt ([onboarding](onboarding.md)).
 - Feature flags are pinned, never taken from the live privacy configuration: every launch pins
   `env.PINNED_FLAGS` (`newTabPageRedesign: true`; the iPhone new-tab page's Duck.ai button `Browser.OmniBar.Button.AIChat`
   exists only with it). The unified toggle input (`UnifiedToggleInput.*`, `AIChat.Toolbar.Button.Submit`) is not
@@ -74,6 +76,8 @@ before a proof uses a step, and update it when you change one.
     deleting a chat; native input on iPhone, web input on iPad (examples t8, t12).
   - [Contextual chat](./duck-ai-contextual.md): Duck.ai over a web page with the page attached; floating
     input then sheet on iPhone, sheet on iPad (example t11).
+- [Onboarding](./onboarding.md): the intro as a new or returning user, the sync restore prompt, and skipping to the
+  "Got it! I’ll skip the other tips." dialog (example t14).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
 
@@ -83,4 +87,5 @@ before a proof uses a step, and update it when you change one.
 t3 and t9 the address bar, page reads and focus, t4 tabs, t5 a long-press menu, t6 a permission sheet and an iOS
 alert, t7 the Fire button with pixels and a wide event, t10 capture conditions. `selftest` runs t7 on each device
 because it needs no live service. t8 is the Duck.ai proof, t11 the contextual chat proof, and t12 deletes a chat and
-reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)).
+reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a returning user and
+skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).

@@ -56,7 +56,10 @@ final class DataClearingUITests: UITestCase {
         let submit = web.buttons["Submit"]
         web.firstMatch.swipeUpToReveal(submit)
         submit.tapWhenHittable(in: app)
-        app.assertPageContains("TestName = TestValue")
+        let sentCookie = web.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Set-Cookie: TestName=TestValue;")
+        ).firstMatch
+        XCTAssertTrue(sentCookie.waitForExistence(timeout: UITestTimeouts.navigation))
 
         fireproofSite(domain: "setcookie.net")
         clearWithFire()

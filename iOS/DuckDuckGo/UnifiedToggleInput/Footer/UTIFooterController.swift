@@ -237,6 +237,22 @@ final class UTIFooterController {
         scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
     }
 
+    /// A share's card names the model it moved to, so it goes once the chat is on another one (New Chat, a manual pick).
+    func clearSharedFilesModelSwitchNotice(ifNotUsing modelShortName: String?) {
+        guard let notice = modelSwitchNotice, notice.reason == .sharedFiles, notice.newModelShortName != modelShortName else { return }
+        modelSwitchNotice = nil
+        applyCurrentState()
+    }
+
+    /// The share's error belongs to the tab it landed on.
+    func clearSharedFilesNotAttached() {
+        sharedFilesNotAttachedHide?.cancel()
+        sharedFilesNotAttachedHide = nil
+        guard sharedFilesNotAttached != nil else { return }
+        sharedFilesNotAttached = nil
+        applyCurrentState()
+    }
+
     /// Files shared to Ask Duck.ai that weren't attached, said for as long as voice's reason shows. Like any temporary
     /// error it waits behind a required message, such as the file upload privacy notice.
     func showSharedFilesNotAttached() {

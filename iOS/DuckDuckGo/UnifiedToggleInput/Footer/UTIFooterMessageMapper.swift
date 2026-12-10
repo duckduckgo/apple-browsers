@@ -45,7 +45,8 @@ struct UTIFooterMessageMapper {
 
     static let privacyTermsURL = URL(string: "https://duckduckgo.com/duckai/privacy-terms")!
 
-    /// Create Image says why the model moved. A share's files need no reason: they're in the input.
+    /// Create Image says why the model moved. A share's files need no reason, as they're in the input, unless the move
+    /// gave up Zero Provider Visibility.
     func message(for notice: CreateImageModelSwitchNotice) -> UTIFooterMessage {
         let subtitleFormat: String?
         switch notice.reason {
@@ -54,7 +55,9 @@ struct UTIFooterMessageMapper {
                 ? UserText.utiCreateImageModelSwitchPrivacyPreservingSubtitle
                 : UserText.utiCreateImageModelSwitchSubtitle
         case .sharedFiles:
-            subtitleFormat = nil
+            subtitleFormat = notice.previousModelHasExtraPrivacyProtections
+                ? UserText.duckAIShareModelSwitchPrivacyPreservingSubtitle
+                : nil
         }
 
         return UTIFooterMessage(

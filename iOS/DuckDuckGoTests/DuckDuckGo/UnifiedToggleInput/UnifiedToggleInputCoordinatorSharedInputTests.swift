@@ -167,6 +167,32 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
                        "Said in the footer, not the banner")
     }
 
+    func testWhenTheChatLeavesTheSharesModelThenItsCardGoes() {
+        let sut = makeCoordinator(selectedModelId: "text")
+        sut.modelStore.models = [makeModel(id: "text", images: false), makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+        sut.attachSharedInput(makeInput([.image], text: nil), toTab: tab, instrumentation: instrumentation)
+        XCTAssertNotNil(sut.footerItems.first { $0.id == .modelSwitch })
+
+        sut.modelStore.endChatOnlyModel()
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertNil(sut.footerItems.first { $0.id == .modelSwitch }, "New Chat or a manual pick left the shared model")
+    }
+
+    func testWhenAnotherTabComesForwardThenTheSharesErrorStaysBehind() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.activateForTab(tab)
+        sut.attachSharedInput(DuckAISharedInput(files: [], text: nil, unreadableFileCount: 1), toTab: tab,
+                              instrumentation: instrumentation)
+        XCTAssertNotNil(sut.footerItems.first { $0.id == .sharedFilesNotAttached })
+
+        sut.activateForTab("other-tab")
+
+        XCTAssertNil(sut.footerItems.first { $0.id == .sharedFilesNotAttached })
+    }
+
     func testWhenFireRemovesTheShareWhileItWaitsThenNothingLandsAndItIsSettled() {
         let sut = makeCoordinator(selectedModelId: "vision")
         sut.activateForTab(tab)

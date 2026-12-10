@@ -2703,6 +2703,7 @@ public struct UserText {
 
     // MARK: - Duck.ai share sheet
 
+    public static let duckAIShareModelSwitchPrivacyPreservingSubtitle = NSLocalizedString("aichat.shareSheet.modelSwitch.privacyPreserving.subtitle", value: "%@ can't read these files. Zero Provider Visibility won't apply until you switch back.", comment: "Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma'")
     public static let duckAIShareFilesNotAttached = NSLocalizedString("aichat.shareSheet.filesNotAttached", value: "Couldn’t attach files", comment: "Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read")
 
     public static let aiChatHeaderNewVoiceChatTitle = NSLocalizedString("aichat.header.plusMenu.newVoiceChat", value: "New Voice Chat", comment: "Title for the New Voice Chat row in the Duck.ai tab header Plus (+) menu")

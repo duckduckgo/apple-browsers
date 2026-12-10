@@ -1418,6 +1418,17 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertTrue(createImagePixelFiring.isEmpty)
     }
 
+    func test_whenSharedFilesMovedOffAZeroProviderVisibilityModel_thenTheNoticeSaysSo() {
+        sut.showModelSwitchNotice(CreateImageModelSwitchNotice(previousModel: model(shortName: "Gemma", provider: .oss),
+                                                               newModel: model(shortName: "5.6 Luna", provider: .openAI),
+                                                               reason: .sharedFiles))
+
+        sut.footerVisibilityChanged(isVisible: true)
+
+        XCTAssertEqual(sut.currentMessages.first?.message.subtitle,
+                       "Gemma can't read these files. Zero Provider Visibility won't apply until you switch back.")
+    }
+
     func test_createImagePixels_whenTheNoticeIsClearedAutomatically_reportsNothing() {
         sut.showModelSwitchNotice(modelSwitchNotice())
 

@@ -212,7 +212,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     @MainActor
     private func repurchase(productID: String, retryRepurchase: Bool) async {
         let result = await appStorePurchaseFlow.keepSubscription(productID: productID)
-        undoCancellationInstrumentation.keepSubscriptionFinished(with: result)
+        undoCancellationInstrumentation.purchaseFlowReturned(with: result)
         switch result {
         case .success:
             let didRefresh = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
@@ -222,7 +222,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                state.subscriptionInfo?.status == .notAutoRenewable {
                 await repurchase(productID: productID, retryRepurchase: false)
             } else if didRefresh, let refreshedSubscription = state.subscriptionInfo {
-                undoCancellationInstrumentation.inAppPurchaseRefreshed(subscription: refreshedSubscription)
+                undoCancellationInstrumentation.subscriptionRefreshedAfterPurchase(refreshedSubscription)
             }
         case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
             break

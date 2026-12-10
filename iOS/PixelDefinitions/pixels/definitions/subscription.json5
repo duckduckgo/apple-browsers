@@ -807,7 +807,7 @@
         ]
     },
     "m_ios_wide_subscription_undo_cancellation": {
-        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when renewal is seen back on (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), when the in-app re-purchase is confirmed but the refreshed subscription still has renewal off (FAILURE), or when the tap is left unresolved, on the first app launch or foreground at least 10 minutes after the tap (timeout) or when the user taps Keep Subscription again (retried): FAILURE if preparing the App Store purchase or the purchase itself failed, otherwise UNKNOWN",
+        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when the subscription is seen auto-renewing again, a grace period not counting (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), when preparing the App Store purchase or the purchase fails, or the in-app re-purchase is confirmed but the refreshed subscription still has renewal off (FAILURE), or when the tap is left unresolved, on the first app launch or foreground at least 10 minutes after the tap (timeout) or when the user taps Keep Subscription again (retried) (UNKNOWN)",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
@@ -1322,7 +1322,7 @@
         "parameters": ["appVersion", "pixelSource", "freeTrial"]
     },
     "subscription_settings_undo_cancellation_success": {
-        "description": "Fired when the app sees renewal turned back on after the user tapped Keep Subscription: when the subscription refreshed after an in-app re-purchase confirmed by the backend shows renewal on (method=in_app), when the subscription refreshed after the App Store subscription management screen opened as a fallback closes shows renewal on (method=store), or on a later app launch or foreground. Sent once per tap, together with a SUCCESS subscription-undo-cancellation wide event.",
+        "description": "Fired when the app sees the subscription auto-renewing again after the user tapped Keep Subscription (a grace period does not count): when the subscription refreshed after an in-app re-purchase confirmed by the backend is auto-renewing (method=in_app), when the subscription refreshed after the App Store subscription management screen, opened because this device's Apple ID does not own the plan, closes is auto-renewing (method=store), or on a later app launch or foreground. Sent once per tap, together with a SUCCESS subscription-undo-cancellation wide event.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -1333,7 +1333,7 @@
             {
                 "key": "method",
                 "type": "string",
-                "description": "How renewal was turned back on: in_app for the in-app re-purchase, store for the App Store subscription management screen opened as a fallback",
+                "description": "How renewal was turned back on: in_app for the in-app re-purchase, store for the App Store subscription management screen opened because this device's Apple ID does not own the plan",
                 "enum": ["in_app", "store"]
             }
         ]

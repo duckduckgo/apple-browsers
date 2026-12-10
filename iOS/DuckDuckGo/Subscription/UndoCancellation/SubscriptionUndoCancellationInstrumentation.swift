@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import Common
 import Foundation
 import PixelKit
 import Subscription
@@ -26,8 +25,8 @@ import WideEvent
 protocol SubscriptionUndoCancellationInstrumenting: AnyObject {
     func keepSubscriptionShown(subscription: DuckDuckGoSubscription)
     func keepSubscriptionTapped(subscription: DuckDuckGoSubscription, productID: String)
-    func keepSubscriptionFinished(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>)
-    func inAppPurchaseRefreshed(subscription: DuckDuckGoSubscription)
+    func purchaseFlowReturned(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>)
+    func subscriptionRefreshedAfterPurchase(_ subscription: DuckDuckGoSubscription)
 }
 
 enum SubscriptionUndoCancellationError: Error {
@@ -40,36 +39,16 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
 
     private let pixelFiring: PixelFiring?
     private let wideEvent: WideEventManaging?
-    private let notificationCenter: NotificationCenter
     private let now: () -> Date
     private var hasFiredShown = false
     private var flow: SubscriptionUndoCancellationWideEventData?
-    private var subscriptionObserver: NSObjectProtocol?
 
     init(pixelFiring: PixelFiring? = PixelKit.shared,
          wideEvent: WideEventManaging? = nil,
-         notificationCenter: NotificationCenter = .default,
          now: @escaping () -> Date = Date.init) {
         self.pixelFiring = pixelFiring
         self.wideEvent = wideEvent
-        self.notificationCenter = notificationCenter
         self.now = now
-    }
-
-    deinit {
-        if let subscriptionObserver {
-            notificationCenter.removeObserver(subscriptionObserver)
-        }
-    }
-
-    func startObservingSubscriptionChanges() {
-        guard subscriptionObserver == nil else { return }
-        subscriptionObserver = notificationCenter.addObserver(forName: .subscriptionDidChange, object: nil, queue: nil) { [weak self] notification in
-            guard SubscriptionUndoCancellationWideEventData.isRenewalOn(notification.userInfo?[UserDefaultsCacheKey.subscription] as? DuckDuckGoSubscription) else {
-                return
-            }
-            self?.endPendingFlowsAsRenewed()
-        }
     }
 
     func keepSubscriptionShown(subscription: DuckDuckGoSubscription) {
@@ -98,7 +77,7 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
         wideEvent?.startFlow(data)
     }
 
-    func keepSubscriptionFinished(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>) {
+    func purchaseFlowReturned(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>) {
         guard let flow else { return }
 
         switch result {
@@ -108,41 +87,24 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
             endFlow(flow, status: .cancelled)
         case .failure(.confirmationFailed(let confirmationError)):
             recordStepFailure(flow, reason: Self.confirmationFailureReason(for: confirmationError), error: AppStorePurchaseFlowError.confirmationFailed(confirmationError))
-        case .failure(let error):
+        case .failure(.productNotOwned):
             flow.method = .store
-            recordStepFailure(flow, reason: Self.storeFailureReason(for: error), error: error)
+            recordStepFailure(flow, reason: .productNotOwned, error: AppStorePurchaseFlowError.productNotOwned)
+        case .failure(let error):
+            endFlowAsFailure(flow, reason: Self.storeFailureReason(for: error), error: error)
         }
     }
 
-    func inAppPurchaseRefreshed(subscription: DuckDuckGoSubscription) {
+    func subscriptionRefreshedAfterPurchase(_ subscription: DuckDuckGoSubscription) {
         guard let flow else { return }
         if SubscriptionUndoCancellationWideEventData.isRenewalOn(subscription) {
-            endFlowAsRenewed(flow)
+            endFlowAsSuccess(flow)
         } else if subscription.status == .notAutoRenewable {
-            recordStepFailure(flow, reason: .renewalNotRestored, error: SubscriptionUndoCancellationError.renewalNotRestored)
-            endFlow(flow, status: .failure)
+            endFlowAsFailure(flow, reason: .renewalNotRestored, error: SubscriptionUndoCancellationError.renewalNotRestored)
         }
     }
 
-    func checkPendingFlows(subscriptionChecker: @escaping () async throws -> DuckDuckGoSubscription?) async {
-        guard let wideEvent else { return }
-        for data in wideEvent.getAllFlowData(SubscriptionUndoCancellationWideEventData.self) {
-            data.subscriptionChecker = subscriptionChecker
-            guard case .complete(let status) = await data.completionDecision(for: .appLaunch), isPending(data) else { continue }
-            if case .success = status {
-                fireSuccessPixel(for: data)
-            }
-            _ = try? await wideEvent.completeFlow(data, status: status)
-        }
-    }
-
-    private func endPendingFlowsAsRenewed() {
-        for data in wideEvent?.getAllFlowData(SubscriptionUndoCancellationWideEventData.self) ?? [] {
-            endFlowAsRenewed(data)
-        }
-    }
-
-    private func endFlowAsRenewed(_ flow: SubscriptionUndoCancellationWideEventData) {
+    private func endFlowAsSuccess(_ flow: SubscriptionUndoCancellationWideEventData) {
         guard isPending(flow) else {
             self.flow = nil
             return
@@ -150,6 +112,13 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
         flow.endActivation(at: now())
         fireSuccessPixel(for: flow)
         endFlow(flow, status: .success())
+    }
+
+    private func endFlowAsFailure(_ flow: SubscriptionUndoCancellationWideEventData,
+                                  reason: SubscriptionUndoCancellationFailureReason,
+                                  error: Error) {
+        recordStepFailure(flow, reason: reason, error: error)
+        endFlow(flow, status: .failure)
     }
 
     private func fireSuccessPixel(for flow: SubscriptionUndoCancellationWideEventData) {
@@ -193,8 +162,6 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
 
     private static func storeFailureReason(for error: AppStorePurchaseFlowError) -> SubscriptionUndoCancellationFailureReason {
         switch error {
-        case .productNotOwned:
-            return .productNotOwned
         case .internalError:
             return .accountUnavailable
         case .noProductsFound:

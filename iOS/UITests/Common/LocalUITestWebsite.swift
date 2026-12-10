@@ -33,6 +33,7 @@ final class LocalUITestWebsite {
         static let second = Page(path: "/second-test-page", title: "Second test page")
         static let child = Page(path: "/child-test-page", title: "Child test page")
         static let browsing = Page(path: "/browsing-test", title: "Browsing test page")
+        static let storage = Page(path: "/storage-test", title: "Storage test page")
 
         static func bookmark(_ index: Int) -> Page {
             Page(path: "/bookmark-\(index)", title: "Bookmark test page \(index)")
@@ -67,6 +68,43 @@ final class LocalUITestWebsite {
                 "Content-Type": "text/html; charset=utf-8",
                 "Content-Length": String(body.count),
             ]) { try $0.write(body) }
+        }
+        // Cookies are shared across ports. Give each fixture server its own counter cookie.
+        let storageCookie = "storageCounter-\(UUID().uuidString)"
+        let storageHTML = """
+            <!doctype html>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>\(Page.storage.title)</title>
+            <h1>\(Page.storage.title)</h1>
+            <button id="increment" type="button">Manual Increment</button>
+            <p id="storage-counter"></p>
+            <p id="cookie-counter"></p>
+            <script>
+              const cookiePrefix = '\(storageCookie)=';
+              function showCounters() {
+                const cookie = document.cookie.split('; ').find(value => value.startsWith(cookiePrefix));
+                document.getElementById('storage-counter').textContent =
+                  'Storage Counter: ' + (localStorage.getItem('counter') ?? 'undefined');
+                document.getElementById('cookie-counter').textContent =
+                  'Cookie Counter: ' + (cookie?.slice(cookiePrefix.length) ?? '');
+              }
+              document.getElementById('increment').addEventListener('click', () => {
+                const count = Number(localStorage.getItem('counter')) + 1;
+                localStorage.setItem('counter', count);
+                document.cookie = cookiePrefix + count + '; Path=/';
+                showCounters();
+              });
+              showCounters();
+            </script>
+            """
+        let storageBody = Array(storageHTML.utf8)
+        server[Page.storage.path] = { _ in
+            state.receivedRequest(for: Page.storage.path)
+            return .raw(200, "OK", [
+                "Cache-Control": "no-store",
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Length": String(storageBody.count),
+            ]) { try $0.write(storageBody) }
         }
         for download in Download.all {
             server[download.path] = { request in

@@ -936,5 +936,25 @@ Ja sam ih blokirao!
 			<string>%1$d riječi</string>
 		</dict>
 	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Novo: %2$d</string>
+			<key>few</key>
+			<string>Novo: %2$d</string>
+			<key>many</key>
+			<string>Novo: %2$d</string>
+			<key>other</key>
+			<string>Novo: %2$d</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

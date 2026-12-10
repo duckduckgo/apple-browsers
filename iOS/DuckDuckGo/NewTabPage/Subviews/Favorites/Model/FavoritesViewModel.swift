@@ -22,6 +22,7 @@ import Bookmarks
 import Combine
 import SwiftUI
 import Core
+import FaviconCache
 import PixelKit
 import WidgetKit
 

@@ -1,8 +1,7 @@
 //
-//  FaviconHasher.swift
-//  DuckDuckGo
+//  OnboardingPersonalizationSetting.swift
 //
-//  Copyright © 2024 DuckDuckGo. All rights reserved.
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
 //  Licensed under the Apache License, Version 2.0 (the "License");
 //  you may not use this file except in compliance with the License.
@@ -17,15 +16,13 @@
 //  limitations under the License.
 //
 
-
-import Foundation
-import Kingfisher
-
-public struct FaviconHasher {
-
-    static let salt = "DDGSalt:"
-    public static func createHash(ofDomain domain: String) -> String {
-        return "\(Self.salt)\(domain)".sha256()
-    }
-
+/// The on/off settings the onboarding page can change, one per `setX` message.
+enum OnboardingPersonalizationSetting: CaseIterable {
+    case searchAssist
+    case hideAIImages
+    case duckAI
+    case newTabOpensDuckAI
+    case youTubeAdBlocking
+    case cookiePopUpProtection
+    case acceptSomeCookies
 }

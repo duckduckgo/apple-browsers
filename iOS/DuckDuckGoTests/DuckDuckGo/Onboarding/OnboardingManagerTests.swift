@@ -728,6 +728,27 @@ struct OnboardingDownloadReasonFlowTests {
         #expect(result == OnboardingStepsHelper.expectedRemainingSteps(for: reason, isIphone: isIphone))
     }
 
+    @Test(
+        "On iPad, selectDownloadReason returns the reason-tailored steps without Address Bar Position and Add to Dock",
+        arguments: [
+            (.browserPrivately, [.setDefaultBrowser, .searchExperienceSelection, .appIconSelection, .duckAIQuerySelection]),
+            (.vpn, [.setDefaultBrowser, .tryVPN, .tryVPNFollowUp, .searchExperienceSelection, .appIconSelection, .duckAIQuerySelection]),
+            (.privateAIChat, [.setDefaultBrowser, .aiModelSelection, .toggleInputModeSelection, .appIconSelection, .duckAIQuerySelection]),
+            (.noAI, [.setDefaultBrowser, .aiSearchSettingsSelection, .keepDuckAISelection, .appIconSelection, .duckAIQuerySelection]),
+            (.blockAds, [.setDefaultBrowser, .adBlockingPersonalization, .searchExperienceSelection, .appIconSelection, .duckAIQuerySelection])
+        ] as [(OnboardingDownloadReason, [OnboardingIntroStep])]
+    )
+    func iPadSelectDownloadReasonReturnsLiteralSteps(_ reason: OnboardingDownloadReason, expectedSteps: [OnboardingIntroStep]) {
+        // GIVEN
+        let sut = makeManager(isIphone: false)
+
+        // WHEN
+        let result = sut.selectDownloadReason(reason)
+
+        // THEN
+        #expect(result == expectedSteps)
+    }
+
     // MARK: - Add to Dock promo
 
     @Test("iPhone users who completed onboarding without a download reason have seen the Add to Dock promo")

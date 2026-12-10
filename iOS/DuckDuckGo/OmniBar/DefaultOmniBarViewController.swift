@@ -535,9 +535,6 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         let movesRefresh = shouldMoveRefreshIntoAddressField(in: layoutMode, for: state)
 
         omniBarView.isHomeButtonHidden = !shouldShowHomeButton(in: layoutMode, for: state)
-        if movesRefresh {
-            omniBarView.isHomeButtonSeparatorHidden = true
-        }
 
         guard !isExpandedPhone else { return }
         omniBarView.isExternalRefreshButtonHidden = !state.showRefreshOutsideAddressBar || movesRefresh

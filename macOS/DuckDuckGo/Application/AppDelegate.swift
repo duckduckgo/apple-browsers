@@ -563,6 +563,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }()
 
+    @MainActor
+    private(set) lazy var extensionsAutofillSettingsPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
+
+    /// Each extensions promo needs its own: an instance tracks a single showing.
+    @MainActor
+    private func makeExtensionsPromoDelegate() -> ExtensionsPromoDelegate {
+        ExtensionsPromoDelegate(
+            decider: PasswordManagerPromoOfferDecider(
+                availability: webExtensionAvailability,
+                featureFlagger: featureFlagger,
+                webExtensionManager: { [weak self] in self?.webExtensionManager },
+                detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger)
+            ),
+            offerChanges: featureFlagger.updatesPublisher
+                .merge(with: NotificationCenter.default.publisher(for: .chromeWebStoreExtensionChanged).asVoid())
+                .merge(with: NotificationCenter.default.publisher(for: .dataImportComplete).asVoid())
+                .eraseToAnyPublisher()
+        )
+    }
+
     lazy var vpnUpsellUserDefaultsPersistor: VPNUpsellUserDefaultsPersistor = {
         return VPNUpsellUserDefaultsPersistor(keyValueStore: keyValueStore)
     }()
@@ -1842,7 +1862,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bookmarksBarSyncPromoDelegate: bookmarksBarSyncPromoDelegate,
             bookmarkAddedSyncPromoDelegate: bookmarkAddedSyncPromoDelegate,
             bookmarksEmptyStatePromoDelegate: bookmarksEmptyStatePromoDelegate,
-            autofillEmptyStatePromoDelegate: autofillEmptyStatePromoDelegate
+            autofillEmptyStatePromoDelegate: autofillEmptyStatePromoDelegate,
+            extensionsAutofillSettingsPromoDelegate: extensionsAutofillSettingsPromoDelegate
         )
         promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)
         NotificationCenter.default.post(name: .promoServiceAppLaunched, object: nil)

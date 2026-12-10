@@ -2469,6 +2469,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .removeDuplicates()
             .eraseToAnyPublisher()
 
+        let adBlockingAllUsersScriptsPublisher = featureFlagger.updatesPublisher
+            .compactMap { [weak featureFlagger] in
+                featureFlagger?.isFeatureOn(.adBlockingExtensionAllUsersScripts)
+            }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+
         youTubeAdBlockingCancellable = NotificationCenter.default
             .publisher(for: YouTubeAdBlockingPreferences.youTubeAdBlockingEnabledDidChangeNotification)
             .sink { [weak self] _ in
@@ -2482,6 +2489,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             embeddedExtensionFlagPublisher: embeddedExtensionPublisher,
             adBlockingExtensionFlagPublisher: adBlockingExtensionPublisher,
             adBlockingDefaultsFlagPublisher: adBlockingDefaultsPublisher,
+            adBlockingAllUsersScriptsFlagPublisher: adBlockingAllUsersScriptsPublisher,
             onEmbeddedExtensionFlagEnabled: { [weak self] in
                 await self?.syncEmbeddedExtensions()
             },
@@ -2489,6 +2497,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await self?.syncEmbeddedExtensions()
             },
             onAdBlockingDefaultsFlagChanged: { [weak self] in
+                await self?.syncEmbeddedExtensions()
+            },
+            onAdBlockingAllUsersScriptsFlagChanged: { [weak self] in
                 await self?.syncEmbeddedExtensions()
             }
         )
@@ -2529,6 +2540,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             initialLoadGateEnabledProvider: { [weak self] in
                 self?.featureFlagger.isFeatureOn(.webExtensionStateRestorationGate) == true
             },
+            adBlockingStateProvider: { [adBlockingAvailability] in
+                AdBlockingExtensionState(availability: adBlockingAvailability)
+            },
             pixelFiring: MacOSWebExtensionPixelFiring()
         ) { [weak self] in
             self?.enabledEmbeddedExtensionTypes() ?? []
@@ -2567,7 +2581,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if darkReaderFeatureSettings?.isForceDarkModeEnabled == true {
             enabledTypes.insert(.darkReader)
         }
-        if adBlockingAvailability.isEnabled {
+        if adBlockingAvailability.shouldInstallExtension {
             enabledTypes.insert(.adBlockingExtension)
         }
         return enabledTypes

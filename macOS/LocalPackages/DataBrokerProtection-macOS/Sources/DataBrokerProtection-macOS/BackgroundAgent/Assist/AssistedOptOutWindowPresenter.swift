@@ -183,7 +183,6 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             close: { [weak self] in self?.window?.performClose(nil) },
             stop: { [weak self] in self?.confirmStopping() }
         )))
-        let celebration = AssistedOptOutPassthroughHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutCelebration(session: session)))
         // A separator's orientation comes from its initial frame. A zero frame makes it horizontal, and its height then collapses the window.
         let divider = NSBox(frame: NSRect(x: 0, y: 0, width: 1, height: 100))
         divider.boxType = .separator
@@ -192,7 +191,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         panelWidths = [(panelWidth, Self.panelWidth), (dividerWidth, 1)]
 
         for (view, superview) in [(coverView, pageView), (pageView, content), (lockView, content),
-                                  (divider, content), (panel, content), (celebration, content)] as [(NSView, NSView)] {
+                                  (divider, content), (panel, content)] as [(NSView, NSView)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             superview.addSubview(view)
         }
@@ -209,7 +208,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             panel.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             panel.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             panelWidth
-        ] + pinned(coverView, to: pageView) + pinned(lockView, to: pageView) + pinned(celebration, to: content))
+        ] + pinned(coverView, to: pageView) + pinned(lockView, to: pageView))
         panelViews = [divider, panel]
         return content
     }

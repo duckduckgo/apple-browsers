@@ -21,7 +21,6 @@ import DesignResourcesKit
 import DesignResourcesKitIcons
 import SwiftUI
 import SwiftUIExtensions
-import UIComponents
 
 /// How far the record has got, shown by the marker beside it in the side panel.
 enum AssistedOptOutRecordState: Equatable {
@@ -596,29 +595,5 @@ private struct AssistedOptOutRevealModifier: ViewModifier {
 private extension View {
     func assistedOptOutReveal(_ animation: Animation?, offset: CGSize = .zero, rotation: Angle = .zero, scale: CGFloat = 1) -> some View {
         modifier(AssistedOptOutRevealModifier(animation: animation, offset: offset, rotation: rotation, scale: scale))
-    }
-}
-
-@MainActor
-struct AssistedOptOutCelebration: View {
-    private static let configuration = ConfettiView.Configuration(particleCount: 140, duration: 3.2)
-
-    @ObservedObject var session: AssistedOptOutSession
-    @State private var isBursting = false
-
-    var body: some View {
-        ZStack {
-            if isBursting {
-                ConfettiView(configuration: Self.configuration)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(false)
-        .task(id: session.phase == .submitted) {
-            isBursting = false
-            guard session.phase == .submitted else { return }
-            try? await Task.sleep(nanoseconds: 450_000_000)
-            isBursting = !Task.isCancelled
-        }
     }
 }

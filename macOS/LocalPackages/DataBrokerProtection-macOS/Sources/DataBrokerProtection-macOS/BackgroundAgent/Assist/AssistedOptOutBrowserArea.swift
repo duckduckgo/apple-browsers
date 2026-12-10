@@ -117,24 +117,6 @@ final class AssistedOptOutBackgroundView: NSView {
 }
 
 @MainActor
-final class AssistedOptOutPassthroughHostingView<Content: View>: NSHostingView<Content> {
-    required init(rootView: Content) {
-        super.init(rootView: rootView)
-        if #available(macOS 13.0, *) {
-            sizingOptions = []
-        }
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        nil
-    }
-}
-
 struct AssistedOptOutAppearanceRoot<Content: View>: View {
     let content: Content
 

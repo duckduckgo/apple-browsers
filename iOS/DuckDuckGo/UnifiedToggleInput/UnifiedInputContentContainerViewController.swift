@@ -580,6 +580,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             mode: switchBarHandler.currentToggleState,
             isTyping: UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
                                                               hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText),
+            duckAIEmptyState: duckAIEmptyState,
             isFireTab: switchBarHandler.isFireTab,
             hasEscapeHatch: hasPresentableEscapeHatch,
             showsSyncPromo: isSyncPromoCardVisible)

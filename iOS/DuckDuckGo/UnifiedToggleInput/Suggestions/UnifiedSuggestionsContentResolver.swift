@@ -43,11 +43,11 @@ enum UnifiedSuggestionsContentKind: Hashable {
     }
 }
 
-/// What Duck.ai shows while the user isn't typing.
+/// What Duck.ai shows behind its input.
 enum DuckAIEmptyState: Hashable {
-    /// Recent chats as a list, or the logo when there are none.
+    /// Recent chats as a list, or the logo when there are none; typing shows suggestions.
     case recentsOrLogo
-    /// The welcome alone.
+    /// The welcome with the page's sections, typing included: the card stands in for the chat composer, as on Android.
     case welcome
 }
 
@@ -77,10 +77,12 @@ enum UnifiedSuggestionsContentResolver {
                                        showsRedesignedSearchModules: Bool,
                                        mode: TextEntryMode,
                                        isTyping: Bool,
+                                       duckAIEmptyState: DuckAIEmptyState = .recentsOrLogo,
                                        isFireTab: Bool,
                                        hasEscapeHatch: Bool,
                                        showsSyncPromo: Bool) -> (escapeHatch: FocusedContentPlacement, syncPromo: FocusedContentPlacement) {
-        guard !isTyping, !isFireTab else { return (.hidden, .hidden) }
+        let showsTypingSuggestions = showsTypingSuggestions(mode: mode, duckAIEmptyState: duckAIEmptyState)
+        guard !(isTyping && showsTypingSuggestions), !isFireTab else { return (.hidden, .hidden) }
         let embedsHatch = usesScrollableEscapeHatch || (usesRedesignedNewTabPageLayout && showsRedesignedSearchModules)
         let hatchPlacement: FocusedContentPlacement = embedsHatch ? .embedded : .pinned
         let promoPlacement: FocusedContentPlacement = usesScrollableEscapeHatch ? .embedded : .pinned
@@ -116,13 +118,19 @@ enum UnifiedSuggestionsContentResolver {
             return .list(.search)
 
         case .aiChat:
-            guard inputs.isTyping else { return duckAIEmptyContent(inputs) }
+            guard inputs.isTyping, showsTypingSuggestions(mode: inputs.mode, duckAIEmptyState: inputs.duckAIEmptyState) else {
+                return duckAIEmptyContent(inputs)
+            }
             if inputs.resultsPending {
                 if let previous, case .list = previous { return previous }
                 return .list(.duckAI)
             }
             return .list(.duckAI)
         }
+    }
+
+    private static func showsTypingSuggestions(mode: TextEntryMode, duckAIEmptyState: DuckAIEmptyState) -> Bool {
+        mode == .search || duckAIEmptyState == .recentsOrLogo
     }
 
     private static func duckAIEmptyContent(_ inputs: UnifiedSuggestionsInputs) -> UnifiedSuggestionsContentKind {

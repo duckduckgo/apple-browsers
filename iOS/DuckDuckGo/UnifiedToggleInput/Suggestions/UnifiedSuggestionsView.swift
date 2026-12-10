@@ -82,6 +82,11 @@ struct UnifiedSuggestionsView: View {
                      isVisible: showsRedesignedSearchModules)
     }
 
+    /// The welcome stands in for the page, so it carries the page's messages; favorites give way to it.
+    private var welcomeMessages: NewTabPageMessagesModel? {
+        viewModel.content.isDuckAIWelcome ? favoritesPresentation.viewController?.messagesModel : nil
+    }
+
     private var showsRecentChatsList: Bool {
         usesScrollableEscapeHatch && mode == .aiChat && !viewModel.content.isDuckAIWelcome
     }
@@ -102,6 +107,7 @@ struct UnifiedSuggestionsView: View {
                 RedesignedFocusedSearchModulesView(embeddedModules: embeddedModules,
                                                    recentChats: showsRecentChatsList ? viewModel.listViewModel(for: .recents) : nil,
                                                    showsDuckAIWelcome: viewModel.content.isDuckAIWelcome,
+                                                   welcomeMessages: welcomeMessages,
                                                    escapeHatch: escapeHatch,
                                                    showsEscapeHatch: showsFocusedLayerEscapeHatch,
                                                    syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,

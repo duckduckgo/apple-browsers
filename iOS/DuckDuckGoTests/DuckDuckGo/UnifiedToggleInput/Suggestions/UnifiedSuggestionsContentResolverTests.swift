@@ -49,17 +49,40 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
         }
     }
 
-    func test_duckAIWelcome_typing_isDuckAIList() {
-        let kind = UnifiedSuggestionsContentResolver.resolve(
-            inputs(mode: .aiChat, isTyping: true, hasRecents: true, duckAIEmptyState: .welcome), previous: nil)
-        XCTAssertEqual(kind, .list(.duckAI))
+    func test_duckAIWelcome_typing_keepsTheWelcomeInsteadOfSuggestions() {
+        for resultsPending in [false, true] {
+            let kind = UnifiedSuggestionsContentResolver.resolve(
+                inputs(mode: .aiChat, isTyping: true, hasRecents: true, resultsPending: resultsPending, duckAIEmptyState: .welcome),
+                previous: .duckAIWelcome)
+            XCTAssertEqual(kind, .duckAIWelcome)
+        }
     }
 
-    func test_duckAIWelcome_typingWithPendingResults_leavesTheWelcomeForTheList() {
-        let kind = UnifiedSuggestionsContentResolver.resolve(
-            inputs(mode: .aiChat, isTyping: true, resultsPending: true, duckAIEmptyState: .welcome),
-            previous: .duckAIWelcome)
-        XCTAssertEqual(kind, .list(.duckAI))
+    func test_duckAIWelcome_typing_keepsTheEscapeHatch() {
+        let placement = UnifiedSuggestionsContentResolver.resolveChromePlacement(usesScrollableEscapeHatch: false,
+                                                                                usesRedesignedNewTabPageLayout: true,
+                                                                                showsRedesignedSearchModules: false,
+                                                                                mode: .aiChat,
+                                                                                isTyping: true,
+                                                                                duckAIEmptyState: .welcome,
+                                                                                isFireTab: false,
+                                                                                hasEscapeHatch: true,
+                                                                                showsSyncPromo: false)
+        XCTAssertNotEqual(placement.escapeHatch, .hidden)
+    }
+
+    func test_duckAIWelcome_doesNotKeepSearchSuggestionsOrHatchFromTyping() {
+        XCTAssertEqual(UnifiedSuggestionsContentResolver.resolve(
+            inputs(mode: .search, isTyping: true, duckAIEmptyState: .welcome), previous: nil), .list(.search))
+        XCTAssertEqual(UnifiedSuggestionsContentResolver.resolveChromePlacement(usesScrollableEscapeHatch: false,
+                                                                               usesRedesignedNewTabPageLayout: true,
+                                                                               showsRedesignedSearchModules: true,
+                                                                               mode: .search,
+                                                                               isTyping: true,
+                                                                               duckAIEmptyState: .welcome,
+                                                                               isFireTab: false,
+                                                                               hasEscapeHatch: true,
+                                                                               showsSyncPromo: false).escapeHatch, .hidden)
     }
 
     func test_duckAIWelcome_clearingTheQuery_returnsToTheWelcome() {

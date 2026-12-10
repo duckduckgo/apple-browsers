@@ -27,6 +27,8 @@ struct RedesignedFocusedSearchModulesView: View {
     var recentChats: SuggestionsListViewModel?
     /// Duck.ai's welcome, shown above a bottom input card.
     var showsDuckAIWelcome = false
+    /// The page's messages, stacked above the escape hatch under the welcome.
+    var welcomeMessages: NewTabPageMessagesModel?
     var escapeHatch: EscapeHatchModel?
     /// Whether the escape hatch shows here. It stays laid out while hidden, so a mode switch never animates it in.
     var showsEscapeHatch = true
@@ -117,6 +119,10 @@ struct RedesignedFocusedSearchModulesView: View {
     private var welcomeAboveInput: some View {
         VStack(spacing: 0) {
             DuckAIWelcomeView(topInset: Metrics.welcomeTopClearance)
+            if let welcomeMessages {
+                RedesignedNewTabPageMessagesView(messagesModel: welcomeMessages)
+                    .padding(.bottom, RedesignedNewTabPageModulesView.Metrics.moduleGap)
+            }
             if let escapeHatch, placesEscapeHatchAboveInput {
                 escapeHatchView(escapeHatch)
                     .transition(.identity)

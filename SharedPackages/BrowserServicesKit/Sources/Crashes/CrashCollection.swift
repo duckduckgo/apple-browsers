@@ -360,6 +360,16 @@ public final class CrashCollection {
         return (String(string[firstRange]), String(string[secondRange]))
     }
 
+    // MARK: - Uncaught Exception Crash Detection
+
+    /// Uncaught NSException/C++ exceptions always terminate the process via `abort()`, i.e. with `SIGABRT`.
+    /// Reports for other signals (e.g. a segfault in a crash loop right after an exception crash) must not get
+    /// the saved exception diagnostics attached. An unknown signal is not used to reject the report.
+    static func canBeUncaughtExceptionCrash(signal: Int?) -> Bool {
+        guard let signal else { return true }
+        return signal == Int(SIGABRT)
+    }
+
     // MARK: - Call Stack Tree Depth Limiting
 
     /// Limits the depth of a call stack tree structure using an iterative approach.
@@ -369,14 +379,6 @@ public final class CrashCollection {
     ///   - tree: The call stack tree dictionary to process
     ///   - maxDepth: Maximum depth to preserve (nodes deeper than this will be truncated)
     /// - Returns: A new dictionary with depth limited to maxDepth
-    /// Uncaught NSException/C++ exceptions always terminate the process via `abort()`, i.e. with `SIGABRT`.
-    /// Reports for other signals (e.g. a segfault in a crash loop right after an exception crash) must not get
-    /// the saved exception diagnostics attached. An unknown signal is not used to reject the report.
-    static func canBeUncaughtExceptionCrash(signal: Int?) -> Bool {
-        guard let signal else { return true }
-        return signal == Int(SIGABRT)
-    }
-
     static func limitCallStackTreeDepth(_ tree: [AnyHashable: Any], maxDepth: Int) -> [AnyHashable: Any] {
         guard maxDepth > 0 else { return [:] }
 

@@ -388,6 +388,55 @@ final class CrashLogMessageExtractorTests: XCTestCase {
         XCTAssertEqual(r?.timestamp, formatter.date(from: "2026-10-19T11:20:39Z"))
     }
 
+    // A known pid is bounded by the report time: ReportCrash may write the report late (up to `maxCrashReportDelay`),
+    // but a reused pid must not pick up an old diagnostic, and a diagnostic cannot be written after the report.
+    func testWhenPidIsKnown_diagnosticOfThePidMustBeWithinTheReportDelayWindow() {
+        let report = formatter.date(from: "2026-11-30T12:48:30Z")!
+
+        fileManager.contents = ["2026-11-30T11:48:30Z-4321.log"] // -1h
+        XCTAssertEqual(extractor.crashDiagnostic(for: report, pid: 4321)?.pid, 4321)
+        fileManager.contents = ["2026-11-30T11:48:29Z-4321.log"] // -1h 1s
+        XCTAssertNil(extractor.crashDiagnostic(for: report, pid: 4321))
+        fileManager.contents = ["2026-11-30T12:49:00Z-4321.log"] // +30s
+        XCTAssertEqual(extractor.crashDiagnostic(for: report, pid: 4321)?.pid, 4321)
+        fileManager.contents = ["2026-11-30T12:49:01Z-4321.log"] // +31s
+        XCTAssertNil(extractor.crashDiagnostic(for: report, pid: 4321))
+    }
+
+    func testWhenPidIsReusedAfterDays_oldDiagnosticOfThePidIsNotChosen() {
+        fileManager.contents = ["2026-11-25T09:00:00Z-4321.log"]
+
+        XCTAssertNil(extractor.crashDiagnostic(for: formatter.date(from: "2026-11-30T12:48:30Z"), pid: 4321))
+    }
+
+    func testWhenDiagnosticOfThePidIsWrittenAnHourAfterTheReport_itIsNotChosen() {
+        fileManager.contents = ["2026-11-30T13:48:30Z-4321.log"]
+
+        XCTAssertNil(extractor.crashDiagnostic(for: formatter.date(from: "2026-11-30T12:48:30Z"), pid: 4321))
+    }
+
+    func testWhenReportIsWrittenTenMinutesAfterTheCrash_diagnosticOfThePidIsChosen() {
+        fileManager.contents = [
+            "2026-11-30T12:38:00Z-4321.log", // <- the crash
+            "2026-11-30T12:47:50Z-4400.log", // another process crashed right before the late report was written
+        ]
+
+        let r = extractor.crashDiagnostic(for: formatter.date(from: "2026-11-30T12:48:30Z"), pid: 4321)
+
+        XCTAssertEqual(r?.pid, 4321)
+    }
+
+    func testWhenPidHasSeveralDiagnosticsAndOnlyOldOnesAreOutsideTheWindow_theOneInsideIsChosen() {
+        fileManager.contents = [
+            "2026-11-25T09:00:00Z-4321.log", // reused pid, days ago
+            "2026-11-30T12:47:55Z-4321.log", // <- the crash
+        ]
+
+        let r = extractor.crashDiagnostic(for: formatter.date(from: "2026-11-30T12:48:30Z"), pid: 4321)
+
+        XCTAssertEqual(r?.timestamp, formatter.date(from: "2026-11-30T12:47:55Z"))
+    }
+
     func testWhenOnlyTimestampIsKnown_windowEdges() {
         let report = formatter.date(from: "2026-11-30T12:48:00Z")!
 

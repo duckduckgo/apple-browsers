@@ -139,6 +139,27 @@ struct CrashReportTests {
         #expect(!content.contains("boom"))
     }
 
+    @Test("IPS crash report written minutes after the crash still gets the message of its pid", .timeLimit(.minutes(1)))
+    func ipsReportWrittenLateIsMatchedByPid() throws {
+        // diagnostic at 12:39:05 +0600 is 10 minutes older than the report time
+        let fixture = try report(fileExtension: "ips", content: Self.ips(pid: 4504, timestamp: "2026-12-01 12:49:11.00 +0600"), diagnostics: [Self.diagnostic(written: "2026-12-01T06:39:05Z")])
+        defer { fixture.cleanup() }
+
+        let content = try #require(JSONCrashReport(url: fixture.url, fileManager: fixture.fileManager, crashLogMessageExtractor: fixture.extractor).content)
+
+        #expect(content.contains(#""message":"boom""#))
+    }
+
+    @Test("IPS crash report does not get the message of a diagnostic written days ago by a process with the same pid", .timeLimit(.minutes(1)))
+    func ipsReportDoesNotGetAnOldDiagnosticOfAReusedPid() throws {
+        let fixture = try report(fileExtension: "ips", content: Self.ips(pid: 4504), diagnostics: [Self.diagnostic(written: "2026-11-26T06:49:05Z")])
+        defer { fixture.cleanup() }
+
+        let content = try #require(JSONCrashReport(url: fixture.url, fileManager: fixture.fileManager, crashLogMessageExtractor: fixture.extractor).content)
+
+        #expect(!content.contains("boom"))
+    }
+
     @Test("IPS crash report without a pid gets the diagnostic written shortly before the report", .timeLimit(.minutes(1)))
     func ipsReportWithoutPidIsMatchedByTime() throws {
         let fixture = try report(fileExtension: "ips", content: Self.ips(pid: nil), diagnostics: [Self.diagnostic()])

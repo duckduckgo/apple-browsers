@@ -206,6 +206,10 @@ public struct CrashLogMessageExtractor {
     /// The diagnostic file is written right *before* the process aborts and its name is truncated to whole seconds,
     /// so the file timestamp may precede the real crash time by a little more than a second.
     static let diagnosticFileTimestampSlack: TimeInterval = 2
+    /// How long before the crash report timestamp the diagnostic of a known pid may have been written. ReportCrash
+    /// writes the report (and its timestamp) after the crash: 0-23 s in 383 local reports, minutes on a loaded host.
+    /// The bound lets a late report keep its pid match while a reused pid cannot pick up an old diagnostic.
+    static let maxCrashReportDelay: TimeInterval = 60 * 60
     /// `MXDiagnosticPayload.timeStampBegin` is the time MetricKit processed the crash report truncated to the minute
     /// (a crash at 12:48:47 reported right away is 12:48:00), so the diagnostic file written before that is never
     /// newer than the end of that minute.
@@ -213,20 +217,23 @@ public struct CrashLogMessageExtractor {
 
     /// Find saved crash diagnostics message for a macOS crash report (`.ips`/`.crash`).
     /// - Parameters:
-    ///   - timestamp: time the crash report was written, close after the crash.
+    ///   - timestamp: time the crash report was written, after the crash.
     ///   - pid: PID of the *crashed* process, if known.
-    /// - Returns: when `pid` is known, the diagnostic written by that process or `nil`: a crash that did not go
-    ///   through the exception handlers (e.g. `fatalError`) writes no diagnostic and must not get the one of another
-    ///   process crashed shortly before. When `pid` is unknown, the diagnostic closest to `timestamp` within
-    ///   `crashTimestampTolerance` (plus `diagnosticFileTimestampSlack` before it).
+    /// - Returns: when `pid` is known, the diagnostic written by that process up to `maxCrashReportDelay` before
+    ///   `timestamp` (or `crashTimestampTolerance` after it), else `nil`: a crash that did not go through the
+    ///   exception handlers (e.g. `fatalError`) writes no diagnostic and must not get the one of another process
+    ///   crashed shortly before, nor one of a process that had the same pid long ago. When `pid` is unknown, the
+    ///   diagnostic closest to `timestamp` within `crashTimestampTolerance` (plus `diagnosticFileTimestampSlack`
+    ///   before it). When `timestamp` is unknown, the latest diagnostic of `pid`.
     public func crashDiagnostic(for timestamp: Date?, pid: pid_t?) -> CrashDiagnostic? {
         guard timestamp != nil || pid != nil, let crashLogs = loadCrashDiagnostics() else { return nil }
 
-        // the pid identifies the crashed process; the time window is only used when the pid is unknown
-        var candidates = crashLogs.filter { $0.pid == pid }
-        if pid == nil, let timestamp {
-            let window = -(Self.crashTimestampTolerance + Self.diagnosticFileTimestampSlack)...Self.crashTimestampTolerance
-            candidates = crashLogs.filter { window.contains($0.timestamp.timeIntervalSince(timestamp)) }
+        // the pid identifies the crashed process, the time window only bounds how old its diagnostic may be
+        var candidates = crashLogs.filter { pid == nil || $0.pid == pid }
+        if let timestamp {
+            let lookback = pid == nil ? Self.crashTimestampTolerance + Self.diagnosticFileTimestampSlack : Self.maxCrashReportDelay
+            let window = -lookback...Self.crashTimestampTolerance
+            candidates = candidates.filter { window.contains($0.timestamp.timeIntervalSince(timestamp)) }
         }
         // closest to the crash time first (when known), latest first otherwise
         func distance(_ log: CrashDiagnostic) -> TimeInterval {

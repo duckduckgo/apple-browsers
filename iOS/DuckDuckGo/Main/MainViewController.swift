@@ -7186,7 +7186,9 @@ extension MainViewController: OmniBarDelegate {
             .map(\.maxY)
             .max()
         guard let lowestTopRegionEdge else { return nil }
-        return view.bounds.height - view.safeAreaInsets.bottom - lowestTopRegionEdge
+        // The status items sit at the bottom of the region, so leave a gap rather than letting the sheet touch them
+        let gapBelowRegion: CGFloat = 8
+        return view.bounds.height - view.safeAreaInsets.bottom - lowestTopRegionEdge - gapBelowRegion
 #else
         return nil
 #endif

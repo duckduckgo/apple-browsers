@@ -2635,12 +2635,11 @@ class TabViewController: UIViewController {
                                         .underlineStyle: NSUnderlineStyle.single.rawValue])
     }
 
-    /// Users with the reduced reload get the Try Reloading Page reload on sites where our protections are on.
-    /// Not offered again for a page that already crashed with user scripts in the main frame only.
+    /// Users with the reduced reload get the Try Reloading Page reload, whether or not our protections are on for the site:
+    /// other user scripts run in subframes either way. Not offered again for a page that already crashed with user scripts
+    /// in the main frame only.
     private var shouldOfferReloadWithoutProtections: Bool {
-        featureFlagger.isFeatureOn(.tabTerminationReducedReload)
-            && privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
-            && userScriptScope.committed != .mainFrameOnly
+        featureFlagger.isFeatureOn(.tabTerminationReducedReload) && userScriptScope.committed != .mainFrameOnly
     }
 
     private func setNativeErrorPageVisible(_ isVisible: Bool) {
@@ -2832,8 +2831,7 @@ class TabViewController: UIViewController {
                                 enabledFeatures: enabledFeatures,
                                 allowlisted: isAllowlisted,
                                 denylisted: false,
-                                userScriptsMainFrameOnly: userScriptScope.committed == .mainFrameOnly
-                                    && config.isProtected(domain: host))
+                                userScriptsMainFrameOnly: userScriptScope.committed == .mainFrameOnly)
     }
  
     private func onPrivacyInfoChanged() {

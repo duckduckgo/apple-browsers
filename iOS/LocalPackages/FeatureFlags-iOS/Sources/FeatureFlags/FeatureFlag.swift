@@ -625,10 +625,6 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220491676775829?focus=true
     case aiChatNativeInputIPad
 
-    /// The app writes recent Duck.ai chats for the Recent Chats home-screen widget, which only Debug and Alpha builds offer.
-    /// https://app.asana.com/1/137249556945/project/1208671677432066/task/1216093539586789
-    case aiChatRecentChatsWidget
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218934499511214?focus=true
     case utiDuckAIWarnings
 
@@ -1278,8 +1274,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.iPadContextualSidebar))
         case .aiChatNativeInputIPad:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.iPadNativeChatInput))
-        case .aiChatRecentChatsWidget:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.recentChatsWidget))
         case .floatingUIiOS26:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.floatingUIiOS26))
         case .floatingUIiOS27:

@@ -35,8 +35,7 @@ struct DuckAIRecentChatsWidgetAvailability {
     let aiChatSettings: AIChatSettingsProvider
 
     var isAvailable: Bool {
-        featureFlagger.isFeatureOn(.aiChatRecentChatsWidget)
-            && featureFlagger.isFeatureOn(.aiChatNativeStorage)
+        featureFlagger.isFeatureOn(.aiChatNativeStorage)
             && aiChatSettings.isAIChatEnabled
     }
 }

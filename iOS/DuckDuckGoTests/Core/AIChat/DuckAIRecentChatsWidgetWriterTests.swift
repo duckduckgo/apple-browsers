@@ -386,20 +386,16 @@ final class DuckAIRecentChatsSnapshotMappingTests: XCTestCase {
 
 final class DuckAIRecentChatsWidgetAvailabilityTests: XCTestCase {
 
-    func testWhenEveryGateIsOnThenTheWidgetMayShowChats() {
-        XCTAssertTrue(availability(flags: [.aiChatRecentChatsWidget, .aiChatNativeStorage], isAIChatEnabled: true).isAvailable)
-    }
-
-    func testWhenTheWidgetFlagIsOffThenTheWidgetMayNotShowChats() {
-        XCTAssertFalse(availability(flags: [.aiChatNativeStorage], isAIChatEnabled: true).isAvailable)
+    func testWhenNativeStorageAndDuckAIAreOnThenTheWidgetMayShowChats() {
+        XCTAssertTrue(availability(flags: [.aiChatNativeStorage], isAIChatEnabled: true).isAvailable)
     }
 
     func testWhenNativeStorageIsOffThenTheWidgetMayNotShowChats() {
-        XCTAssertFalse(availability(flags: [.aiChatRecentChatsWidget], isAIChatEnabled: true).isAvailable)
+        XCTAssertFalse(availability(flags: [], isAIChatEnabled: true).isAvailable)
     }
 
     func testWhenDuckAIIsTurnedOffThenTheWidgetMayNotShowChats() {
-        XCTAssertFalse(availability(flags: [.aiChatRecentChatsWidget, .aiChatNativeStorage], isAIChatEnabled: false).isAvailable)
+        XCTAssertFalse(availability(flags: [.aiChatNativeStorage], isAIChatEnabled: false).isAvailable)
     }
 
     private func availability(flags: [FeatureFlag], isAIChatEnabled: Bool) -> DuckAIRecentChatsWidgetAvailability {

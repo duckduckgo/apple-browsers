@@ -645,9 +645,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220491676775829?focus=true
     case iPadNativeChatInput
 
-    /// iOS: the app keeps the Recent Chats home-screen widget's copy of the user's recent chats up to date.
-    case recentChatsWidget
-
     /// Enables moving the AI Chat native-storage container from the shared App
     /// Group into the app's Application Support directory on iOS. Off keeps the
     /// legacy App Group path.

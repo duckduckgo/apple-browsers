@@ -206,10 +206,8 @@ final class AutofillPreferencesModel: ObservableObject {
                 }
             }
 
-        extensionsPromoCancellable = self.extensionsPromo.visibleOfferPublisher
-            .sink { [weak self] offer in
-                self?.extensionsPromoOffer = offer
-            }
+        self.extensionsPromo.visibleOfferPublisher
+            .assign(to: &$extensionsPromoOffer)
 
         userSettingsCancellable = notificationCenter.publisher(for: .autofillUserSettingsDidChange)
             .receive(on: DispatchQueue.main)
@@ -229,7 +227,6 @@ final class AutofillPreferencesModel: ObservableObject {
     private let syncPromoManager: SyncPromoManaging
     private var syncPromoCancellable: AnyCancellable?
     private let extensionsPromo: ExtensionsPromoDelegate
-    private var extensionsPromoCancellable: AnyCancellable?
     private let windowControllersManager: WindowControllersManagerProtocol
     private var userSettingsCancellable: AnyCancellable?
     let areWebExtensionsSupported: Bool

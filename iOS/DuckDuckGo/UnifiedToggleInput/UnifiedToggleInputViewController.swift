@@ -252,9 +252,9 @@ final class UnifiedToggleInputViewController: UIViewController {
         set { inputBarView.handlerIsTopBarPosition = newValue }
     }
 
-    var isToolbarAIVoiceChatActive: Bool {
-        get { inputBarView.isToolbarAIVoiceChatActive }
-        set { inputBarView.isToolbarAIVoiceChatActive = newValue }
+    var toolbarVoiceButton: UnifiedToggleInputVoiceButton {
+        get { inputBarView.toolbarVoiceButton }
+        set { inputBarView.toolbarVoiceButton = newValue }
     }
 
     var isSubmitBlockedByRecoveryCard: Bool {
@@ -505,8 +505,16 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingShowPose()
     }
 
-    func applyOmnibarEditingDismissPose() {
-        inputBarView.applyOmnibarEditingDismissPose()
+    func applyOmnibarEditingDismissPose(matchingPill: UnifiedToggleInputView.OmnibarMatchedInsets?) {
+        inputBarView.applyOmnibarEditingDismissPose(matchingPill: matchingPill)
+    }
+
+    func transitionGlassToEmbeddedOmnibar(backgroundColor: UIColor) {
+        inputBarView.transitionGlassToEmbeddedOmnibar(backgroundColor: backgroundColor)
+    }
+
+    func restoreGlassAfterOmnibarTransition() {
+        inputBarView.restoreGlassAfterOmnibarTransition()
     }
 
     func finalizeOmnibarEditingDismiss(restingOnNewTabPage: Bool = false) {

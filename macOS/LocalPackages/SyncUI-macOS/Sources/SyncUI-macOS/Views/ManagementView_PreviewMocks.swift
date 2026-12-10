@@ -17,17 +17,22 @@
 //
 
 #if DEBUG
+import Foundation
 import Combine
+import UserNotifications
 
 @MainActor
 final class PreviewManagementViewModel: ManagementViewModel {
+    let notificationSettings = SyncNotificationSettingsViewModel(provider: PreviewNotificationSettings())
     let isDataSyncingAvailable: Bool
     let isConnectingDevicesAvailable: Bool
     let isAccountCreationAvailable: Bool
     let isAccountRecoveryAvailable = true
     let isAppVersionNotSupported: Bool
     let isAIChatSyncEnabled = true
-    let isImprovedPairingFlowEnabled: Bool
+    let deviceActivityAccountID: String? = nil
+    let deviceActivityNavigationRequest: UUID? = nil
+    let pendingDeviceActivity: [PendingDeviceActivity] = []
 
     let isSyncEnabled: Bool
     let isSyncPaused: Bool
@@ -71,7 +76,6 @@ final class PreviewManagementViewModel: ManagementViewModel {
         syncPausedTitle: String? = nil,
         syncPausedMessage: String? = nil,
         syncPausedButtonTitle: String? = nil,
-        isImprovedPairingFlowEnabled: Bool = false,
         isDataSyncingAvailable: Bool = true,
         isConnectingDevicesAvailable: Bool = true,
         isAccountCreationAvailable: Bool = true,
@@ -83,7 +87,6 @@ final class PreviewManagementViewModel: ManagementViewModel {
         self.syncPausedTitle = syncPausedTitle
         self.syncPausedMessage = syncPausedMessage
         self.syncPausedButtonTitle = syncPausedButtonTitle
-        self.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
         self.isDataSyncingAvailable = isDataSyncingAvailable
         self.isConnectingDevicesAvailable = isConnectingDevicesAvailable
         self.isAccountCreationAvailable = isAccountCreationAvailable
@@ -93,7 +96,8 @@ final class PreviewManagementViewModel: ManagementViewModel {
 
     func presentDeleteAccount() async {}
     func presentDeviceDetails(_ device: SyncDevice) async {}
-    func presentRemoveDevice(_ device: SyncDevice) {}
+    func makeDeviceActivityViewModel(dismissing ids: Set<String>) -> DeviceActivityViewModel? { nil }
+    func dismissPendingDeviceActivity(withIDs ids: Set<String>, for accountID: String) {}
     func saveRecoveryPDF() {}
     func refreshDevices() {}
     func manageBookmarks() {}
@@ -104,7 +108,6 @@ final class PreviewManagementViewModel: ManagementViewModel {
     func syncWithAnotherDevicePressed() async {}
     func syncWithServerPressed() async {}
     func recoverDataPressed() async {}
-    func turnOffSyncPressed() {}
 }
 
 extension PreviewManagementViewModel {
@@ -160,5 +163,16 @@ extension PreviewManagementViewModel {
         SyncDevice(kind: .mobile, name: "iPhone", id: "mobile-device"),
         SyncDevice(kind: .mobile, name: "Android", id: "third-party-device")
     ]
+}
+
+private final class PreviewNotificationSettings: SyncNotificationSettingsProviding {
+    let isAvailable = false
+    var isEnabled = true
+    var isPermissionCardDismissed = false
+    var settingsUpdates: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
+    var authorizationUpdates: AnyPublisher<UNAuthorizationStatus, Never> { Empty().eraseToAnyPublisher() }
+    func authorizationStatus() async -> UNAuthorizationStatus { .notDetermined }
+    func requestAuthorization() async {}
+    func openNotificationSettings() {}
 }
 #endif

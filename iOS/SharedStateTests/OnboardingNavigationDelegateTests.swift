@@ -28,7 +28,7 @@ import DataBrokerProtection_iOS
 import RemoteMessagingTestsUtils
 @testable import Configuration
 import Combine
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 @testable import Core
@@ -88,7 +88,6 @@ final class OnboardingNavigationDelegateTests: XCTestCase {
             remoteMessagingSurfacesProvider: DefaultRemoteMessagingSurfacesProvider(),
             duckPlayerStorage: MockDuckPlayerStorage(),
             configurationURLProvider: MockConfigurationURLProvider(),
-            syncService: MockDDGSyncing(authState: .inactive, isSyncInProgress: false),
             winBackOfferService: .mocked,
             freemiumPIREligibilityChecker: DefaultFreemiumPIREligibilityChecker(
                 featureFlagger: MockFeatureFlagger(),
@@ -99,7 +98,8 @@ final class OnboardingNavigationDelegateTests: XCTestCase {
             freemiumDBPUserStateManager: freemiumDBPUserStateManager,
             profileStateManager: profileStateManager,
             idleReturnEligibilityManager: MockIdleReturnEligibilityManager(),
-            aiChatBonusStateProvider: MockAIChatBonusStateProvider()
+            aiChatBonusStateProvider: MockAIChatBonusStateProvider(),
+            featureUsageProvider: StubFeatureUsageProvider()
         )
         let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(), subscriptionDataReporter: MockSubscriptionDataReporter())
         let tabsModel = TabsModel(desktop: true)
@@ -131,7 +131,6 @@ final class OnboardingNavigationDelegateTests: XCTestCase {
             fireproofing: MockFireproofing(),
             textZoomCoordinator: MockTextZoomCoordinator(),
             websiteDataManager: MockWebsiteDataManager(),
-            appDidFinishLaunchingStartTime: nil,
             maliciousSiteProtectionManager: MockMaliciousSiteProtectionManager(),
             maliciousSiteProtectionPreferencesManager: MockMaliciousSiteProtectionPreferencesManager(),
             aiChatSettings: aiChatSettings,
@@ -249,3 +248,15 @@ final class OnboardingNavigationDelegateTests: XCTestCase {
 }
 
 // swiftlint:enable force_try
+
+private struct StubFeatureUsageProvider: FeatureUsageProviding {
+    var bookmarksCount = 0
+    var isSyncEnabled = false
+    var isSubscriber = false
+    var hasUsedDuckPlayer = false
+    var didActivateFreemiumPIR = false
+    var hasUsedDuckAI = false
+    var hasUsedPasswords: Bool? = false
+    var isEmailProtectionSignedIn: Bool? = false
+    var hasTappedAddToDock: Bool? = false
+}

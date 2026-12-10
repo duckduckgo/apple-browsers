@@ -20,9 +20,8 @@ import XCTest
 import Testing
 import SharedTestUtilities
 import PrivacyDashboard
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @_spi(Testing) import Persistence
-import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor

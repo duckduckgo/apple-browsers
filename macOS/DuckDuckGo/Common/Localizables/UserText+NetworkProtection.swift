@@ -297,6 +297,8 @@ extension UserText {
 
     static let vpnExcludedDomainsTitle = NSLocalizedString("vpn.excluded.domains.title", value: "Excluded Websites", comment: "Title for the excluded sites view")
 
+    static let vpnExcludedDomainsReconnectNotice = NSLocalizedString("vpn.excluded.domains.reconnect.notice", value: "Changes will take effect in a few minutes. Restart the VPN to apply now.", comment: "Note in the excluded websites view explaining that changes may take time to apply and that restarting the VPN applies them now")
+
     // MARK: - Add Excluded Domain
 
     static let vpnAddExcludedDomainTitle = NSLocalizedString("vpn.setting.add.excluded.domain.title", value: "Exclude Website From VPN", comment: "Add excluded domain title")

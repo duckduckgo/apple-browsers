@@ -81,6 +81,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
     private static let textPlaceholder = DynamicColor(lightColor: x1F1F1F.opacity(0.4), darkColor: .tint(0.4))
 
     // Container
+    private static let containerFillTertiary = DynamicColor(lightColor: x000000.opacity(0.04), darkColor: xFFFFFF.opacity(0.09))
     private static let containerBorderPrimary = DynamicColor(lightColor: x000000.opacity(0.06), darkColor: xFFFFFF.opacity(0.09))
 
     // System
@@ -121,6 +122,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
     private static let accentPrimary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60, darkColor: RebrandingColor.Pondwater.pondwater40)
     private static let accentGlowSecondary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.12), darkColor: RebrandingColor.Pondwater.pondwater40.opacity(0.12))
     private static let accentGlowPrimary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.2), darkColor: RebrandingColor.Pondwater.pondwater40.opacity(0.2))
+    private static let accentAltPrimary = DynamicColor(lightHex: 0xD6EEFF, darkHex: 0x184775)
     private static let accentAltGlowPrimary = DynamicColor(lightColor: Color(0xA1CFF7).opacity(0.16), darkColor: Color(0xA1CFF7).opacity(0.12))
     private static let accentAltContentPrimary = DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater90, darkColor: RebrandingColor.Pondwater.pondwater0)
 
@@ -201,6 +203,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
         case .iconsSecondary: return iconsSecondary
         case .iconsTertiary: return iconsTertiary
         case .textPrimary: return textPrimary
+        case .containerFillTertiary: return containerFillTertiary
         case .containerBorderPrimary: return containerBorderPrimary
         case .lines: return lines
         case .shadowPrimary: return shadowPrimary
@@ -227,6 +230,7 @@ struct DefaultColorPalette: ColorPaletteDefinition {
         case .accentPrimary: return accentPrimary
         case .accentGlowPrimary: return accentGlowPrimary
         case .accentGlowSecondary: return accentGlowSecondary
+        case .accentAltPrimary: return accentAltPrimary
         case .accentAltGlowPrimary: return accentAltGlowPrimary
         case .accentAltContentPrimary: return accentAltContentPrimary
         case .accentBrandPrimary: return accentBrandPrimary
@@ -363,9 +367,9 @@ struct DefaultColorPalette: ColorPaletteDefinition {
         case .duckAIVoiceCellBackground: return duckAIVoiceCellBackground
         case .duckAIVoiceModeBackground: return duckAIVoiceModeBackground
         case .newTabPageModuleTint:
-            return DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.03), darkColor: .tint(0.06))
+            return DynamicColor(lightColor: RebrandingColor.Pondwater.pondwater60.opacity(0.03), darkColor: RebrandingColor.Pondwater.pondwater70.opacity(0.35))
         case .newTabPageSearchCardBackground:
-            return DynamicColor(lightColor: surfaceSecondary.lightColor, darkColor: RebrandingColor.Pondwater.pondwater100)
+            return DynamicColor(lightColor: surfaceSecondary.lightColor, darkColor: RebrandingColor.Pondwater.pondwater80)
         case .confettiMandarinFill:
             return DynamicColor(staticColor: RebrandingColor.Mandarin.mandarin50)
         case .confettiMandarinStroke:

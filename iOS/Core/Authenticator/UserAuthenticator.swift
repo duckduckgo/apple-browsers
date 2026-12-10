@@ -26,6 +26,20 @@ open class UserAuthenticator {
     public enum AuthError: Error, Equatable {
         case noAuthAvailable
         case failedToAuthenticate
+        case systemError(NSError)
+
+        public init(evaluationError: Error?) {
+            guard let laError = evaluationError as? LAError else {
+                self = .failedToAuthenticate
+                return
+            }
+            switch laError.code {
+            case .userCancel, .appCancel, .systemCancel, .userFallback, .authenticationFailed:
+                self = .failedToAuthenticate
+            default:
+                self = .systemError(laError as NSError)
+            }
+        }
     }
 
     public enum AuthenticationState {
@@ -37,6 +51,8 @@ open class UserAuthenticator {
     }
 
     private var context = LAContext()
+    private static let evaluationLock = NSLock()
+    private static var activeEvaluations = 0
     private var reason: String
     private var cancelTitle: String
     @Published public private(set) var state = AuthenticationState.loggedOut
@@ -62,6 +78,20 @@ open class UserAuthenticator {
         return canAuthenticate
     }
 
+    public static var isAuthenticationInProgress: Bool {
+        evaluationLock.withLock { activeEvaluations > 0 }
+    }
+
+    public static func evaluateDeviceOwnerAuthentication(using context: LAContext,
+                                                         localizedReason: String,
+                                                         reply: @escaping (Bool, Error?) -> Void) {
+        evaluationLock.withLock { activeEvaluations += 1 }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: localizedReason) { success, error in
+            evaluationLock.withLock { activeEvaluations -= 1 }
+            reply(success, error)
+        }
+    }
+
     open func authenticate(completion: ((AuthError?) -> Void)? = nil) {
 
         if state == .loggedIn {
@@ -76,7 +106,7 @@ open class UserAuthenticator {
 
         if canAuthenticate() {
             let reason = reason
-            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason ) { [weak self] success, error in
+            Self.evaluateDeviceOwnerAuthentication(using: context, localizedReason: reason) { [weak self] success, error in
 
                 DispatchQueue.main.async {
                     if success {
@@ -84,7 +114,7 @@ open class UserAuthenticator {
                         completion?(nil)
                     } else {
                         Logger.general.error("Failed to authenticate: \(error?.localizedDescription ?? "nil", privacy: .public)")
-                        completion?(.failedToAuthenticate)
+                        completion?(AuthError(evaluationError: error))
                     }
                 }
             }

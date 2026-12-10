@@ -66,7 +66,7 @@ extension MainViewController {
     func isMenuTabSelectionAvailable(_ command: UICommand?) -> Bool {
         guard command?.action == #selector(keyboardSelectTab(_:)),
               let keyCommand = command as? UIKeyCommand, let input = keyCommand.input, let number = Int(input) else { return true }
-        return MainMenuSpec.tabIndex(number: number, count: tabManager.currentTabsModel.count, menuEnabled: true) != nil
+        return MainMenuSpec.tabIndex(number: number, count: tabManager.currentTabsModel.count) != nil
     }
 
     @objc func menuVoiceSearch() {

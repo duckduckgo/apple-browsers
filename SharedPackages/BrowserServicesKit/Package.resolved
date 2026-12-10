@@ -1,13 +1,13 @@
 {
-  "originHash" : "8b5d5d84ce2bcec02fad62fba0de7f29e8952e3e1cc837a866df1d3310e025ee",
+  "originHash" : "8a1bb9c7055809b2232bfe3d54707856cb0d99676db5f319bdbce233acc48c52",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "branch" : "pr-releases/bartosz/ios-site-permissions-svg",
-        "revision" : "0b96e1de27b5381a9d5fea745766fe5ec3226829"
+        "revision" : "79ceaba4c372c32430329ee0f68001e05662121a",
+        "version" : "24.2.0"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "4d5848619462c863d6bb7553cb090fc74b172be2",
-        "version" : "19.2.1"
+        "revision" : "064b1f4075d3655e526e2a68de664f41feb72a3a",
+        "version" : "19.3.0"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "dba9831bb93b9d01425fa1d65ad28f0596cad4c6",
-        "version" : "9.12.0"
+        "revision" : "a6cf527b218b39fad618387f8bb087fa067c9b0e",
+        "version" : "9.12.1"
       }
     },
     {

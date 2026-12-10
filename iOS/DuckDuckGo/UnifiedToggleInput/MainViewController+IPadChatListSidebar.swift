@@ -20,8 +20,10 @@
 import AIChat
 import Combine
 import Common
+import Core
 import DesignResourcesKit
 import DesignResourcesKitIcons
+import PixelKit
 import UIKit
 
 /// iPad's full-tab Duck.ai chat shows the iPhone Chats list as a column beside the chat, in place of
@@ -64,17 +66,46 @@ extension MainViewController {
         tab.installChatListSidebar(sidebar.navigationController,
                                    isOpen: iPadChatListSidebarState.isOpen,
                                    onToggle: { [weak self] in self?.toggleIPadChatListSidebar(from: .chatsButton) },
-                                   onNewChat: { [weak self] in
-                                       self?.iPadChatListSidebarState.instrumentation.floatingNewChatTapped()
-                                       self?.startNewChatFromIPadChatListSidebar()
-                                   },
+                                   newMenu: makeIPadChatListFloatingNewMenu(),
+                                   onUpgrade: { [weak self] in self?.presentUpgradeFromIPadChatListSidebar(sidebar: .closed) },
+                                   onOutsideTap: { [weak self] in self?.closeIPadChatListSidebar(from: .outsideTap) },
                                    onTabWidthChange: { [weak self] in self?.updateIPadChatListButtonPlacement() })
         sidebar.followCurrentChat(of: tab)
+        applyIPadChatListSidebarUpgrade()
+        // The iPhone header refresh that resolves the subscription doesn't run for the iPad input.
+        refreshAIChatTabChatHeaderSubscriptionState()
         // Identified actions replace each other, so installing on every Duck.ai tab adds just one.
         unifiedToggleInputCoordinator?.viewController.aiTabChatsButton.addAction(UIAction(identifier: .iPadChatListInputButton) { [weak self] _ in
             self?.toggleIPadChatListSidebar(from: .inputChatsButton)
         }, for: .touchUpInside)
         updateIPadChatListButtonPlacement()
+    }
+
+    /// The floating button stands in for the list's "New" while it's closed; its Chat keeps the floating button's pixel.
+    private func makeIPadChatListFloatingNewMenu() -> UIMenu {
+        AIChatHistoryViewController.makeSidebarNewMenu(
+            onImage: { [weak self] in self?.startNewImageChatFromIPadChatListSidebar(sidebar: .closed) },
+            onVoiceChat: { [weak self] in self?.startVoiceChatFromIPadChatListSidebar(sidebar: .closed) },
+            onChat: { [weak self] in
+                self?.iPadChatListSidebarState.instrumentation.newMenuItemSelected(.chat, sidebar: .closed)
+                self?.iPadChatListSidebarState.instrumentation.floatingNewChatTapped()
+                self?.startNewChatFromIPadChatListSidebar()
+            })
+    }
+
+    /// Free users see Upgrade, as the iPhone header's "Free Plan / Upgrade" plate; `nil` keeps the last known subscription.
+    func updateIPadChatListSidebarUpgrade(isSubscriptionActive: Bool? = nil, allowsSubscriptionUpsell: Bool) {
+        if let isSubscriptionActive {
+            iPadChatListSidebarState.isSubscriptionActive = isSubscriptionActive
+        }
+        iPadChatListSidebarState.allowsSubscriptionUpsell = allowsSubscriptionUpsell
+        applyIPadChatListSidebarUpgrade()
+    }
+
+    private func applyIPadChatListSidebarUpgrade() {
+        let showsUpgrade = iPadChatListSidebarState.showsUpgrade
+        iPadChatListSidebarState.sidebar?.historyViewController.showsUpgradeButton = showsUpgrade
+        iPadChatListSidebarTab?.chatListSidebarContainer?.setShowsUpgradeButton(showsUpgrade)
     }
 
     /// The floating Chats button covers the page's text in narrow windows, so there the input carries it instead.
@@ -84,9 +115,12 @@ extension MainViewController {
         // Voice and Duck.ai's `hideChatInput` hide the input, and its button with it.
         let isInputShown = tab?.fullTabChatInputContainer?.isHidden == false
         let isBesideInput = container?.floatingButtonCoversPage == true && isInputShown
-        container?.setFloatingButtonsHidden(isBesideInput)
-        guard let coordinator = unifiedToggleInputCoordinator else { return }
-        coordinator.viewController.setFlankingAccessoriesVisible(isBesideInput && coordinator.isAITabCollapsed ? .chats : [])
+        let isInputExpanded = isInputShown && unifiedToggleInputCoordinator?.isAITabCollapsed == false
+        // In narrow windows Chats goes beside the collapsed input; while typing there it steps aside entirely.
+        let isChatsInInput = isBesideInput && !isInputExpanded
+        // The expanded input reaches the tab's leading edge, over New and Upgrade.
+        container?.setFloatingButtonsHidden(chats: isBesideInput, bottom: isBesideInput || isInputExpanded)
+        unifiedToggleInputCoordinator?.viewController.setFlankingAccessoriesVisible(isChatsInInput ? .chats : [])
     }
 
     /// Loads that skip `addTab`/`loadUrl` (background tabs, links, history) still carry `sidebar=open`.
@@ -117,12 +151,18 @@ extension MainViewController {
     }
 
     /// Closes that follow a new chat or a picked chat go through `setIPadChatListSidebarOpen` and aren't reported.
-    fileprivate func closeIPadChatListSidebarFromCloseButton() {
+    fileprivate func closeIPadChatListSidebar(from source: AIChatHistorySidebarPixel.CloseSource, endsEditing: Bool = true) {
         if iPadChatListSidebarState.isOpen, let tab = iPadChatListSidebarTab {
-            iPadChatListSidebarState.instrumentation.sidebarClosed(source: .closeButton,
+            iPadChatListSidebarState.instrumentation.sidebarClosed(source: source,
                                                                   layout: iPadChatListSidebarLayout(tabWidth: tab.view.bounds.width))
         }
-        setIPadChatListSidebarOpen(false)
+        setIPadChatListSidebarOpen(false, endsEditing: endsEditing)
+    }
+
+    /// Focusing the chat's input is a tap on the chat beside the list, so it closes and the keyboard stays up.
+    func closeIPadChatListSidebarForInputFocus() {
+        guard iPadChatListSidebarState.isOpen else { return }
+        closeIPadChatListSidebar(from: .outsideTap, endsEditing: false)
     }
 
     private var iPadChatListSidebarTab: TabViewController? {
@@ -133,11 +173,13 @@ extension MainViewController {
         IPadChatListSidebarContainerView.isOverlay(forTabWidth: tabWidth) ? .overlay : .column
     }
 
-    func setIPadChatListSidebarOpen(_ isOpen: Bool) {
+    func setIPadChatListSidebarOpen(_ isOpen: Bool, endsEditing: Bool = true) {
         iPadChatListSidebarState.isOpen = isOpen
         guard let tab = iPadChatListSidebarState.sidebar?.navigationController.parent as? TabViewController else { return }
         // Opening the list means switching or starting a chat, so the keyboard goes down either way.
-        tab.view.endEditing(true)
+        if endsEditing {
+            tab.view.endEditing(true)
+        }
         tab.setChatListSidebarOpen(isOpen, animated: true)
     }
 
@@ -167,6 +209,30 @@ extension MainViewController {
         }
         beginNewChatFromHistory(in: tab)
         unifiedToggleInputCoordinator?.showExpanded(inputMode: .aiChat)
+    }
+
+    fileprivate func startNewImageChatFromIPadChatListSidebar(sidebar: AIChatHistorySidebarPixel.SidebarState) {
+        guard let tab = currentTab, tab.isAITab else { return }
+        iPadChatListSidebarState.instrumentation.newMenuItemSelected(.image, sidebar: sidebar)
+        PixelKit.fire(Pixel.Event.aiChatNewImageTapped, frequency: .dailyAndCount)
+        startNewChatFromIPadChatListSidebar()
+        unifiedToggleInputCoordinator?.selectTool(.imageGeneration, createImageEntryPoint: .sidebarNewImage)
+    }
+
+    /// Voice opens over a new tab, as it does from the iPhone header, so the list closes first.
+    fileprivate func startVoiceChatFromIPadChatListSidebar(sidebar: AIChatHistorySidebarPixel.SidebarState) {
+        iPadChatListSidebarState.instrumentation.newMenuItemSelected(.voiceChat, sidebar: sidebar)
+        if iPadChatListSidebarState.isOpen {
+            setIPadChatListSidebarOpen(false)
+        }
+        startDuckAIVoiceMode(from: .duckAI, entrySource: .chatHistoryNewChat)
+    }
+
+    /// The same purchase flow as the iPhone header's Upgrade, attributed to the sidebar this list replaces.
+    fileprivate func presentUpgradeFromIPadChatListSidebar(sidebar: AIChatHistorySidebarPixel.SidebarState) {
+        guard let policy = unifiedToggleInputCoordinator?.subscriptionUpsellPolicy, policy.isPurchaseEligible else { return }
+        iPadChatListSidebarState.instrumentation.upgradeTapped(sidebar: sidebar)
+        DuckAISubscriptionUpsellPresenter(policy: policy).presentPurchaseFlow(origin: .duckAIAiSidebar)
     }
 
     /// Deleting the open chat from the list leaves the tab on a fresh chat rather than on a chat that's gone.
@@ -227,6 +293,13 @@ final class IPadChatListSidebarState {
     fileprivate(set) var sidebar: IPadChatListSidebar?
     fileprivate(set) var isOpen = false
     fileprivate var pendingChatOpen: Task<Void, Never>?
+    /// `nil` until resolved, so paying users never see Upgrade flash in.
+    fileprivate var isSubscriptionActive: Bool?
+    fileprivate var allowsSubscriptionUpsell = true
+
+    fileprivate var showsUpgrade: Bool {
+        isSubscriptionActive == false && allowsSubscriptionUpsell
+    }
 
     init(instrumentation: AIChatHistorySidebarInstrumentation = DefaultAIChatHistorySidebarInstrumentation()) {
         self.instrumentation = instrumentation
@@ -300,7 +373,19 @@ extension IPadChatListSidebar: AIChatHistoryViewModelDelegate {
         host?.openChatFromIPadChatListSidebar(chatId: chatId)
     }
 
+    /// The sidebar's list never reports a blank chat, so it never asks for this.
+    func viewModelDidRequestReturnToCurrentChat() {}
+
+    /// The sidebar's list never reports a Duck.ai tab, so it never asks for this.
+    func viewModelDidDeleteAllChatsOverDuckAI() {}
+
+    func viewModelDidRequestDuckAISettings() {
+        chatHistorySidebarDidRequestDuckAISettings()
+    }
+
     func viewModelDidRequestChatProtection() {
+        // Opens in the page, like Duck.ai settings, so the list gets out of the way.
+        host?.setIPadChatListSidebarOpen(false)
         host?.currentTab?.submitOpenChatProtectionAction()
     }
 
@@ -332,17 +417,35 @@ extension IPadChatListSidebar: AIChatHistorySidebarDelegate {
     }
 
     func chatHistorySidebarDidRequestClose() {
-        host?.closeIPadChatListSidebarFromCloseButton()
+        host?.closeIPadChatListSidebar(from: .closeButton)
     }
 
     func chatHistorySidebarDidRequestSyncSettings() {
         host?.iPadChatListSidebarState.instrumentation.menuActionSelected(.syncSettings)
-        host?.segueToSettingsSync()
+        host?.segueToSettingsSync(with: SyncSettingsViewController.SourceConstants.aiChatHistory)
     }
 
     func chatHistorySidebarDidRequestDuckAISettings() {
         host?.iPadChatListSidebarState.instrumentation.menuActionSelected(.duckAISettings)
+        // Settings open in the page, which the list would otherwise cover.
+        host?.setIPadChatListSidebarOpen(false)
         host?.currentTab?.submitOpenSettingsAction()
+    }
+
+    func chatHistorySidebarDidRequestUpgrade() {
+        host?.presentUpgradeFromIPadChatListSidebar(sidebar: .open)
+    }
+
+    func chatHistorySidebarDidChooseNewChat() {
+        host?.iPadChatListSidebarState.instrumentation.newMenuItemSelected(.chat, sidebar: .open)
+    }
+
+    func chatHistorySidebarDidRequestNewImage() {
+        host?.startNewImageChatFromIPadChatListSidebar(sidebar: .open)
+    }
+
+    func chatHistorySidebarDidRequestNewVoiceChat() {
+        host?.startVoiceChatFromIPadChatListSidebar(sidebar: .open)
     }
 }
 
@@ -369,29 +472,51 @@ final class IPadChatListSidebarContainerView: UIView {
         accessibilityLabel: UserText.aiChatHistorySidebarShowAccessibilityLabel)
     fileprivate let newChatButton = IPadChatListSidebarContainerView.makeFloatingButton(
         image: DesignSystemImages.Glyphs.Size24.compose,
-        accessibilityLabel: UserText.actionNewAIChat)
+        accessibilityLabel: UserText.aiChatHistorySidebarNewTitle)
+    fileprivate let upgradeButton = IPadChatListSidebarContainerView.makeFloatingButton(
+        image: DesignSystemImages.Glyphs.Size24.arrowCircleUp,
+        accessibilityLabel: UserText.aiChatHeaderUpgrade)
     fileprivate let widthProbe = WidthProbeView()
 
     fileprivate var leadingConstraint: NSLayoutConstraint?
     fileprivate var columnWidthConstraint: NSLayoutConstraint?
     fileprivate var overlayWidthConstraint: NSLayoutConstraint?
     fileprivate var onToggle: (() -> Void)?
-    fileprivate var onNewChat: (() -> Void)?
+    fileprivate var onUpgrade: (() -> Void)?
+    fileprivate var onOutsideTap: (() -> Void)?
+    /// A tap on the chat beside the open column closes it; the tap still reaches the page.
+    fileprivate lazy var outsideTap: UITapGestureRecognizer = {
+        let recognizer = UITapGestureRecognizer(target: self, action: #selector(outsideTapped))
+        recognizer.cancelsTouchesInView = false
+        recognizer.delegate = self
+        return recognizer
+    }()
+    /// The view whose taps count as outside the list: the tab's web view.
+    fileprivate var outsideTapArea: (() -> UIView?)?
     fileprivate var onTabWidthChange: (() -> Void)?
     fileprivate(set) var isOpen = false
     fileprivate(set) var isOverlay = false
     private var tabWidth: CGFloat = 0
-    private var areFloatingButtonsHidden = false
+    private var isFloatingChatsButtonHidden = false
+    private var areFloatingBottomButtonsHidden = false
+    private var showsUpgradeButton = false
+
+    func setShowsUpgradeButton(_ shows: Bool) {
+        guard shows != showsUpgradeButton else { return }
+        showsUpgradeButton = shows
+        applyOpenState(isOpen)
+    }
 
     /// Measured on the tab, which the chat fills whenever the floating button shows.
     var floatingButtonCoversPage: Bool {
         tabWidth > 0 && tabWidth < Constants.minimumChatWidthForFloatingButton
     }
 
-    /// The input carries Chats in narrow windows, in the slot New Chat would take.
-    func setFloatingButtonsHidden(_ isHidden: Bool) {
-        guard isHidden != areFloatingButtonsHidden else { return }
-        areFloatingButtonsHidden = isHidden
+    /// Narrow windows move Chats into the collapsed input, and New and Upgrade give way to the input at the bottom.
+    func setFloatingButtonsHidden(chats: Bool, bottom: Bool) {
+        guard chats != isFloatingChatsButtonHidden || bottom != areFloatingBottomButtonsHidden else { return }
+        isFloatingChatsButtonHidden = chats
+        areFloatingBottomButtonsHidden = bottom
         applyOpenState(isOpen)
     }
 
@@ -414,7 +539,7 @@ final class IPadChatListSidebarContainerView: UIView {
             separator.widthAnchor.constraint(equalToConstant: 1.0 / UIScreen.main.scale),
         ])
         showChatsButton.addTarget(self, action: #selector(showChatsTapped), for: .touchUpInside)
-        newChatButton.addTarget(self, action: #selector(newChatTapped), for: .touchUpInside)
+        upgradeButton.addTarget(self, action: #selector(upgradeTapped), for: .touchUpInside)
         widthProbe.onWidthChange = { [weak self] width in
             self?.applyLayoutMode(forTabWidth: width)
             self?.onTabWidthChange?()
@@ -436,13 +561,17 @@ final class IPadChatListSidebarContainerView: UIView {
         leadingConstraint?.constant = isOpen ? 0 : closedOffset
         showChatsButton.alpha = isOpen ? 0 : 1
         newChatButton.alpha = isOpen ? 0 : 1
+        upgradeButton.alpha = isOpen ? 0 : 1
         accessibilityElementsHidden = !isOpen
-        showChatsButton.isHidden = areFloatingButtonsHidden
-        showChatsButton.isAccessibilityElement = !isOpen && !areFloatingButtonsHidden
+        showChatsButton.isHidden = isFloatingChatsButtonHidden
+        showChatsButton.isAccessibilityElement = !isOpen && !isFloatingChatsButtonHidden
         // A narrow window's input spans the tab under the button.
-        let hidesNewChatButton = isOverlay || areFloatingButtonsHidden
+        let hidesNewChatButton = isOverlay || areFloatingBottomButtonsHidden
         newChatButton.isHidden = hidesNewChatButton
         newChatButton.isAccessibilityElement = !isOpen && !hidesNewChatButton
+        let hidesUpgradeButton = hidesNewChatButton || !showsUpgradeButton
+        upgradeButton.isHidden = hidesUpgradeButton
+        upgradeButton.isAccessibilityElement = !isOpen && !hidesUpgradeButton
     }
 
     static func isOverlay(forTabWidth tabWidth: CGFloat) -> Bool {
@@ -468,8 +597,12 @@ final class IPadChatListSidebarContainerView: UIView {
         onToggle?()
     }
 
-    @objc private func newChatTapped() {
-        onNewChat?()
+    @objc private func upgradeTapped() {
+        onUpgrade?()
+    }
+
+    @objc private func outsideTapped() {
+        onOutsideTap?()
     }
 
     fileprivate static func animate(_ changes: @escaping () -> Void, completion: @escaping (Bool) -> Void) {
@@ -493,30 +626,38 @@ final class IPadChatListSidebarContainerView: UIView {
                                                    constant: -IPadChatListNavigationController.inputPillCenterHeight),
             newChatButton.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
             newChatButton.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
+            upgradeButton.leadingAnchor.constraint(equalTo: newChatButton.leadingAnchor),
+            upgradeButton.bottomAnchor.constraint(equalTo: newChatButton.topAnchor, constant: -Constants.buttonInset),
+            upgradeButton.widthAnchor.constraint(equalToConstant: Constants.buttonSize),
+            upgradeButton.heightAnchor.constraint(equalToConstant: Constants.buttonSize),
         ]
     }
 
+    /// Just the icon over the page; the button keeps its full size so the touch area stays the same.
     private static func makeFloatingButton(image: UIImage, accessibilityLabel: String) -> UIButton {
-        let button: UIButton
-        if #available(iOS 26, *) {
-            var configuration = UIButton.Configuration.glass()
-            configuration.image = image
-            configuration.cornerStyle = .capsule
-            button = UIButton(configuration: configuration)
-        } else {
-            button = UIButton(type: .system)
-            button.setImage(image, for: .normal)
-            button.backgroundColor = UIColor(designSystemColor: .surface)
-            button.layer.cornerRadius = Constants.buttonSize / 2
-            button.layer.shadowColor = UIColor.black.cgColor
-            button.layer.shadowOpacity = 0.12
-            button.layer.shadowRadius = 8
-            button.layer.shadowOffset = CGSize(width: 0, height: 2)
-        }
+        var configuration = UIButton.Configuration.plain()
+        configuration.image = image
+        let button = UIButton(configuration: configuration)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.tintColor = UIColor(designSystemColor: .icons)
         button.accessibilityLabel = accessibilityLabel
         return button
+    }
+}
+
+extension IPadChatListSidebarContainerView: UIGestureRecognizerDelegate {
+
+    /// An overlay list covers the whole tab, so only the open column has a chat beside it to tap.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === outsideTap, isOpen, !isOverlay,
+              let area = outsideTapArea?(), let touched = touch.view else { return false }
+        return touched.isDescendant(of: area)
+    }
+
+    /// The web view's own gestures (scrolling, links, selection) keep working alongside it.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        gestureRecognizer === outsideTap
     }
 }
 
@@ -587,11 +728,15 @@ extension TabViewController {
     func installChatListSidebar(_ listViewController: UIViewController,
                                 isOpen: Bool,
                                 onToggle: @escaping () -> Void,
-                                onNewChat: @escaping () -> Void,
+                                newMenu: UIMenu,
+                                onUpgrade: @escaping () -> Void,
+                                onOutsideTap: @escaping () -> Void,
                                 onTabWidthChange: @escaping () -> Void) {
         if let chatListSidebarContainer, listViewController.parent === self {
             chatListSidebarContainer.onToggle = onToggle
-            chatListSidebarContainer.onNewChat = onNewChat
+            AIChatHistoryViewController.attachSidebarNewMenu(newMenu, to: chatListSidebarContainer.newChatButton)
+            chatListSidebarContainer.onUpgrade = onUpgrade
+            chatListSidebarContainer.onOutsideTap = onOutsideTap
             chatListSidebarContainer.onTabWidthChange = onTabWidthChange
             bringChatListSidebarControlsToFront()
             if chatListSidebarContainer.isOpen != isOpen {
@@ -605,12 +750,17 @@ extension TabViewController {
         let container = IPadChatListSidebarContainerView()
         container.translatesAutoresizingMaskIntoConstraints = false
         container.onToggle = onToggle
-        container.onNewChat = onNewChat
+        AIChatHistoryViewController.attachSidebarNewMenu(newMenu, to: container.newChatButton)
+        container.onUpgrade = onUpgrade
+        container.onOutsideTap = onOutsideTap
+        container.outsideTapArea = { [weak self] in self?.webView }
         container.onTabWidthChange = onTabWidthChange
+        view.addGestureRecognizer(container.outsideTap)
         view.insertSubview(container.widthProbe, at: 0)
         view.addSubview(container)
         view.addSubview(container.showChatsButton)
         view.addSubview(container.newChatButton)
+        view.addSubview(container.upgradeButton)
 
         addChild(listViewController)
         let listView: UIView = listViewController.view
@@ -653,8 +803,10 @@ extension TabViewController {
             child.view.removeFromSuperview()
             child.removeFromParent()
         }
+        view.removeGestureRecognizer(container.outsideTap)
         container.showChatsButton.removeFromSuperview()
         container.newChatButton.removeFromSuperview()
+        container.upgradeButton.removeFromSuperview()
         container.widthProbe.removeFromSuperview()
         container.removeFromSuperview()
         chatListSidebarContainer = nil
@@ -689,5 +841,6 @@ extension TabViewController {
         view.bringSubviewToFront(container)
         view.bringSubviewToFront(container.showChatsButton)
         view.bringSubviewToFront(container.newChatButton)
+        view.bringSubviewToFront(container.upgradeButton)
     }
 }

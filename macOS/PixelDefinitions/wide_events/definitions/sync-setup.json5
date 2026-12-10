@@ -4,7 +4,7 @@
         "owners": ["pballart"],
         "meta": {
             "type": "macos-sync-setup",
-            "version": "0.0"
+            "version": "0.1"
         },
         "feature": {
             "name": "sync-setup",
@@ -77,7 +77,6 @@
                             "host_awaiting_joiner",
                             "account_created",
                             "sync_this_device_offer",
-                            "error_screen",
                             "recovery_code_shown",
                             "success_screen_shown"
                         ]

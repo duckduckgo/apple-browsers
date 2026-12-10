@@ -21,11 +21,9 @@ import Combine
 
 @MainActor
 public protocol ManagementDialogModelDelegate: AnyObject {
-    func turnOffSync()
     func updateDeviceName(_ name: String)
     func presentRemoveDeviceConfirmation(_ device: SyncDevice)
     func removeDeviceConfirmed(_ device: SyncDevice)
-    func deleteAccount()
     func turnOffSyncRemoveDeviceSelected()
     func turnOffSyncDeleteServerDataSelected()
     func turnOffSyncDeleteServerDataConfirmed()
@@ -64,7 +62,7 @@ public final class ManagementDialogModel: ObservableObject {
     @Published public var isConnectingThisDeviceOnly: Bool = false
     @Published public var isConnectingAnotherDevice: Bool = false
     @Published public var isAuthenticating: Bool = false
-    @Published public var isImprovedPairingFlowEnabled: Bool = false
+    @Published public var isSyncPairingUrlEnabled: Bool = false
     @Published public var authenticationCancelledPromptOffersRetry: Bool = false
 
     public var thisDeviceName: String?

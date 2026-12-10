@@ -409,6 +409,8 @@ def parser():
     cli.add_argument("--platform", choices=("ios", "macos"), required=True)
     cli.add_argument("--config", type=Path, help="scenario JSON, required for run")
     cli.add_argument("--device", choices=("iphone", "ipad"), default="iphone")
+    cli.add_argument("--target", default="local",
+                     help="macOS build, selftest, run and scheduler seed: local (default), vm (first free VM) or a VM's ssh Host, such as vm-1")
     cli.add_argument("--evidence-dir", type=Path, default=Path.home() / "pir-evidence", help="parent directory outside checkout; each attempt gets a unique child")
     token = cli.add_mutually_exclusive_group()
     token.add_argument("--token-file", type=Path, help="read token from this file; never place credentials in config")
@@ -456,6 +458,8 @@ def rerun_command(args):
     if args.scheduler_mode:
         command.append(args.scheduler_mode)
     command += ["--platform", args.platform]
+    if args.target != "local":
+        command += ["--target", args.target]
     if args.platform == "ios":
         command += ["--device", args.device]
     command += ["--evidence-dir", str(args.evidence_dir.expanduser().resolve())]
@@ -574,6 +578,12 @@ def execute(args, runtime_factory=None):
                                                args.scheduler_since, args.scheduler_jobs, args.scheduler_timeout,
                                                args.scheduler_brokers, args.scheduler_simulator)) or args.scheduler_reset_delivery:
         raise ValueError("scheduler mode and options apply only to the scheduler command")
+    if args.target != "local":
+        if args.platform != "macos" or not (args.command in ("build", "run", "selftest")
+                                            or args.scheduler_mode in ("seed", "reseed")):
+            raise ValueError("--target applies only to macOS build, run, selftest and scheduler seed or reseed")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.target):
+            raise ValueError("--target must be local, vm or an ssh Host name")
     if is_selftest and (args.config or args.token_file or args.token_env or args.check_config or args.keep):
         raise ValueError("selftest does not accept scenario, credential, check-config or keep options")
     token = None
@@ -648,6 +658,10 @@ def execute(args, runtime_factory=None):
                 raise ValueError("scheduler profile JSON must be at most 65536 bytes")
             profile_json = json.dumps(validate_profile(json.loads(profile.decode())))
             context.write("pir-inputs.json", dict(profile=dict(reference=str(seed.profile_path), sha256=sha256(profile))))
+            if runtime_factory is None and args.target != "local":
+                import functools
+                import vm
+                runtime_factory = functools.partial(vm.VMRuntime, target=args.target)
             if runtime_factory is None:
                 from runtime import Runtime
                 runtime_factory = Runtime
@@ -658,7 +672,8 @@ def execute(args, runtime_factory=None):
             scope = scheduler.receipt_scope(runtime.scheduler_receipt(), seed, instance)
             client = Client(evidence, port, None, redactor)
             listener = launch["product"] if seed.platform == "macos" else launch["process"]
-            context.result.update(scheduler.observe(context, client, scope, expected_executable=listener["executable"]))
+            context.result.update(scheduler.observe(context, client, scope, expected_executable=listener["executable"],
+                                                    identify=getattr(runtime, "listener_identity", None)))
         elif upgrade:
             context.result.update(schedulerMode="upgrade", schedulerBrokers=list(upgrade.brokers))
             context.result["cleanup"] = {"mode": "managed-browser" if upgrade.platform == "macos" else "kept-simulator"}
@@ -691,6 +706,10 @@ def execute(args, runtime_factory=None):
                 context.write("pir-inputs.json", dict(references=inputs["references"], policy=opt_out,
                                                      authentication=authentication))
                 (evidence / "pir-broker.json").write_bytes(inputs["brokerBytes"])
+            if runtime_factory is None and args.target != "local":
+                import functools
+                import vm
+                runtime_factory = functools.partial(vm.VMRuntime, target=args.target)
             if runtime_factory is None:
                 from runtime import Runtime
                 runtime_factory = Runtime

@@ -1,4 +1,20 @@
 {
+    "data-clearing-started-by-legacy-ui": {
+        "description": "Fires when an accepted manual burn starts from the standard Fire confirmation without the Slide To Delete All control.",
+        "owners": ["brindy"],
+        "expires": "2027-01-15",
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "data-clearing-started-by-slide-ui": {
+        "description": "Fires when an accepted manual burn starts from the standard Fire confirmation with the Slide To Delete All control. Includes Delete This Tab from the same confirmation.",
+        "owners": ["brindy"],
+        "expires": "2027-01-15",
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
     "fire_animation-completed": {
         "description": "Fires when an animation finishes naturally for an accepted manual burn, whether clearing finished before it or is still running. Excludes disabled or unavailable animations, interrupted playback and dropped burns. The count leg is the denominator for the fraction of burns outlasting their animation; the daily leg counts devices with an animated burn. Daily parameters describe the first occurrence that day, so use count events for parameter breakdowns.",
         "owners": ["brindy"],
@@ -228,7 +244,7 @@
         "parameters": ["appVersion"]
     },
     "fire_single-tab-burn_requested": {
-        "description": "Single-tab burn reached the executor, including requests dropped because another burn is in progress. Sent with either optimization flag state.",
+        "description": "Single-tab burn reached the executor, including requests dropped because another burn is in progress.",
         "owners": ["brindy"],
         "expires": "2027-01-22",
         "triggers": ["user_interaction", "feature_lifecycle"],
@@ -238,7 +254,7 @@
             {
                 "key": "optimization_enabled",
                 "type": "boolean",
-                "description": "singleTabBurnOptimization flag state when the executor receives the request."
+                "description": "Whether the burn uses the optimized path. Always true after flag removal."
             },
             {
                 "key": "dropped",
@@ -248,7 +264,7 @@
         ]
     },
     "fire_single-tab-burn_finished": {
-        "description": "Single-tab executor finished all requested cleanup and delegate callbacks. Completion does not imply every cleanup operation succeeded. Sent with either optimization flag state.",
+        "description": "Single-tab executor finished all requested cleanup and delegate callbacks. Completion does not imply every cleanup operation succeeded.",
         "owners": ["brindy"],
         "expires": "2027-01-22",
         "triggers": ["feature_lifecycle"],
@@ -258,7 +274,7 @@
             {
                 "key": "optimization_enabled",
                 "type": "boolean",
-                "description": "singleTabBurnOptimization flag state when the executor receives the request."
+                "description": "Whether the burn uses the optimized path. Always true after flag removal."
             },
             {
                 "key": "duration_ms",

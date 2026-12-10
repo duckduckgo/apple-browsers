@@ -1,5 +1,5 @@
 {
-  "originHash" : "eb194c9e13691242e9848256cd776f2b819657d9e828f1d17ec3c0e27bc962a6",
+  "originHash" : "ce1ef30bfe0973c59c187d6978a5d0fa3945f923d4afb5c847a12fb153acde11",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "branch" : "pr-releases/bartosz/ios-site-permissions-svg",
-        "revision" : "0b96e1de27b5381a9d5fea745766fe5ec3226829"
+        "revision" : "79ceaba4c372c32430329ee0f68001e05662121a",
+        "version" : "24.2.0"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "4d5848619462c863d6bb7553cb090fc74b172be2",
-        "version" : "19.2.1"
+        "revision" : "064b1f4075d3655e526e2a68de664f41feb72a3a",
+        "version" : "19.3.0"
       }
     },
     {

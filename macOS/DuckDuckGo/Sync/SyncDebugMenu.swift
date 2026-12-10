@@ -43,6 +43,16 @@ final class SyncDebugMenu: NSMenu {
                 .withAccessibilityIdentifier("SyncDebugMenu.ensureAccountInfoKey")
             NSMenuItem(title: "Validate account_info key", action: #selector(validateAccountInfoKey), target: self)
                 .withAccessibilityIdentifier("SyncDebugMenu.validateAccountInfoKey")
+            NSMenuItem(title: "Fetch decoded audit log", action: #selector(fetchAuditLogDump), target: self)
+                .withAccessibilityIdentifier("SyncDebugMenu.fetchAuditLog")
+            NSMenuItem(title: "Schedule background audit poll") {
+                let action = #selector(scheduleBackgroundAuditLogPoll(_:))
+                NSMenuItem(title: "10 seconds", action: action, target: self, representedObject: 10.0)
+                NSMenuItem(title: "30 seconds", action: action, target: self, representedObject: 30.0)
+                NSMenuItem(title: "1 minute", action: action, target: self, representedObject: 60.0)
+                NSMenuItem(title: "5 minutes", action: action, target: self, representedObject: 300.0)
+                NSMenuItem(title: "Custom delay…", action: action, target: self)
+            }.withAccessibilityIdentifier("SyncDebugMenu.scheduleBackgroundAuditLogPoll")
             NSMenuItem.separator()
 
             NSMenuItem(title: "Reset Favicons Fetcher Onboarding Dialog", action: #selector(resetFaviconsFetcherOnboardingDialog), target: self)
@@ -200,11 +210,88 @@ final class SyncDebugMenu: NSMenu {
         }
     }
 
+    @objc private func fetchAuditLogDump() {
+        Task { @MainActor [weak self] in
+            guard let self, let syncService = NSApp.delegateTyped.syncService else { return }
+            do {
+                let report = try await syncService.auditLogDumpForDebug()
+                await showAuditLog(report)
+            } catch {
+                await showAlert(title: "Unable to Fetch Decoded Audit Log", message: String(reflecting: error))
+            }
+        }
+    }
+
+    @MainActor
+    @objc private func scheduleBackgroundAuditLogPoll(_ sender: NSMenuItem) {
+        guard let scheduler = NSApp.delegateTyped.auditLogBackgroundScheduler,
+              let delay = sender.representedObject as? TimeInterval ?? customBackgroundPollDelay() else { return }
+        scheduler.scheduleDebugPoll(after: delay)
+        Task {
+            await showAlert(title: "Background poll request queued",
+                            message: "Requested delay: \(delay) seconds. Keep DuckDuckGo running. macOS decides when the poll runs. Normal eligibility rules still apply.")
+        }
+    }
+
+    @MainActor
+    private func customBackgroundPollDelay() -> TimeInterval? {
+        let alert = NSAlert()
+        alert.messageText = "Background poll delay"
+        alert.informativeText = "Enter minutes and seconds."
+        alert.addButton(withTitle: "Schedule")
+        alert.addButton(withTitle: "Cancel")
+        let minutes = NSTextField()
+        minutes.placeholderString = "Minutes"
+        let seconds = NSTextField()
+        seconds.placeholderString = "Seconds"
+        let fields = NSStackView(views: [minutes, seconds])
+        fields.distribution = .fillEqually
+        fields.frame = NSRect(x: 0, y: 0, width: 240, height: 24)
+        alert.accessoryView = fields
+        alert.window.initialFirstResponder = minutes
+
+        while alert.runModal() == .alertFirstButtonReturn {
+            if let minutes = Double(minutes.stringValue.isEmpty ? "0" : minutes.stringValue),
+               let seconds = Double(seconds.stringValue.isEmpty ? "0" : seconds.stringValue),
+               minutes >= 0, seconds >= 0 {
+                let delay = minutes * 60 + seconds
+                if delay.isFinite, delay > 0 { return delay }
+            }
+            alert.informativeText = "Enter a positive delay in minutes or seconds."
+        }
+        return nil
+    }
+
     @MainActor
     private func showAlert(title: String, message: String) async {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        await alert.runModal()
+    }
+
+    @MainActor
+    private func showAuditLog(_ report: String) async {
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 560, height: 360))
+        scrollView.hasVerticalScroller = true
+        scrollView.borderType = .bezelBorder
+
+        let textView = NSTextView(frame: scrollView.contentView.bounds)
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        textView.string = report
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.containerSize = NSSize(width: scrollView.contentView.bounds.width, height: .greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
+        scrollView.documentView = textView
+
+        let alert = NSAlert()
+        alert.messageText = "Decoded Audit Log Entries"
+        alert.accessoryView = scrollView
         alert.addButton(withTitle: "OK")
         await alert.runModal()
     }

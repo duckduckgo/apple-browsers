@@ -806,7 +806,10 @@ final class NavigationBarViewController: NSViewController {
                                                            container: menuButtons,
                                                            isPrivateWindow: tabCollectionViewModel.isBurner,
                                                            selectedTabProvider: { [weak self] in self?.tabCollectionViewModel.selectedTabViewModel?.tab },
-                                                           nativeMessagingAlertPresenter: makeNativeMessagingAlertPresenter())
+                                                           nativeMessagingAlertPresenter: makeNativeMessagingAlertPresenter(),
+                                                           updatePermissionsPromptPresenter: DefaultWebExtensionUpdatePermissionsPromptPresenter(
+                                                               presentingViewController: self,
+                                                               themeManager: appThemeManager))
             updater.startUpdating()
             webExtensionNavigationBarUpdater = updater
             subscribeToWebExtensionInstalls(updater: updater)
@@ -2577,7 +2580,7 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedStartSync(_ menu: NSMenu) {
         pixelFiring?.fire(SyncPromoPixelKitEvent.syncPromoConfirmed, options: .parameters(["source": SyncDeviceButtonTouchpoint.moreMenu.rawValue]))
-        DeviceSyncCoordinator()?.startDeviceSyncFlow(source: .moreMenu, completion: nil)
+        DeviceSyncCoordinator()?.startSyncSetupFlow(source: .moreMenu)
     }
 
     func optionsButtonMenuRequestedNetworkProtectionPopover(_ menu: NSMenu) {

@@ -7,12 +7,16 @@ A step that looks for something and doesn't find it raises with runner code NOT_
 the driver does, so `prove --base` can take that miss for the base build's expected failure inside `on_base("fail")`.
 """
 import ast
+import hashlib
 import json
+import os
 import re
 import time
+import urllib.parse
 
 from . import env
 from .env import Failed
+from .vt import note_gap, vtrace
 
 IDS = {
     "iphone": dict(dismiss="id=UnifiedToggleInput.Button.Dismiss", fire="id=Browser.Toolbar.Button.Fire",
@@ -50,6 +54,33 @@ def fresh_start(ios):
     ios.expect_keyboard(shown=False)
 
 
+def serve(name, body):
+    """Serve `body` (a dict as JSON, or str/bytes) on the fixture server and return its URL, which the simulator reaches.
+
+    Setup, not a user action: call it at the top of the proof file to build PROFILE, e.g.
+    `PROFILE = {"internalUser": True, "privacyConfigURL": steps.serve("config.json", config)}`. The file sits under a
+    folder named by its content, so two proofs serving different files under one name never collide."""
+    if os.path.basename(name) != name or name in (".", ".."):
+        raise ValueError(f"serve: name must be a plain file name, not {name!r}")
+    data = json.dumps(body, indent=1).encode() if isinstance(body, dict) else body.encode() if isinstance(body, str) else body
+    folder = os.path.join(env.served_dir(), hashlib.sha256(data).hexdigest()[:16])
+    path = os.path.join(folder, name)
+    if not os.path.exists(path):   # same content, same path: never rewrite a file the server may be reading
+        os.makedirs(folder, exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    return f"http://127.0.0.1:{env.fixture_port()}/served/{os.path.basename(folder)}/{urllib.parse.quote(name)}"
+
+
+def embedded_privacy_config():
+    """The privacy configuration this checkout's app embeds, as a dict: a complete base to change a few features in
+    and serve as privacyConfigURL."""
+    with open(os.path.join(env.ROOT, "iOS/Core/ContentBlocker/PrivacyConfiguration/ios-config.json")) as f:
+        return json.load(f)
+
+
 def open_url(ios, url, wait_for=None):
     """Type `url` into the address bar and submit (the user path), then wait until the tab shows that URL and it
     differs from what the tab showed before. Opening the URL the tab already shows can't be told apart: avoid it."""
@@ -64,7 +95,7 @@ def open_url(ios, url, wait_for=None):
 
 def open_fixture(ios, token):
     """Load the skill's fixture page with `token` through the address bar, and wait until its text is readable."""
-    open_url(ios, ios.fixture_url(token), wait_for=f'label="token: {token}"')
+    open_url(ios, ios.fixture_url(token), wait_for=f'contains="{token}"')
 
 
 def dismiss_address_bar(ios):
@@ -571,3 +602,61 @@ def recover_with_code(ios, code):
             return False
     raise Failed("recovery showed neither the success screen nor \"Sync failed.\" within 60 s",
                  runner=dict(code="TIMEOUT"))
+
+
+# ---------------------------------------------------------------- tracing (no effect outside a traced device run)
+NOT_STEPS = {"ids"}   # helpers that take `ios` but aren't a user action
+
+
+def _feature_maps():
+    """{step name: feature map name} from ../../features/. A step belongs to the feature whose step bullets
+    ("- **Send.** `steps.send_duckai_prompt(ios, prompt)` …") name it, preferring a map that writes it as a call;
+    otherwise to shared-steps when shared-steps.md documents it. A step no map names has no entry."""
+    folder = os.path.join(env.SKILL, "features")
+    called, named, shared = {}, {}, set()
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not name.endswith(".md") or name == "README.md":
+            continue
+        with open(os.path.join(folder, name)) as f:
+            text = f.read()
+        if name == "shared-steps.md":
+            shared.update(re.findall(r"steps\.(\w+)", text))
+            for bullet in re.findall(r"^- `.*", text, re.M):   # "- `tab_count`, `expect_tab_count`: …"
+                shared.update(re.findall(r"`(\w+)`", bullet.split(":", 1)[0]))
+            continue
+        for bullet in re.findall(r"^- \*\*.*(?:\n  .*)*", text, re.M):
+            for step in re.findall(r"steps\.(\w+)\(", bullet):
+                called.setdefault(step, name[:-3])
+            for step in re.findall(r"steps\.(\w+)", bullet):
+                named.setdefault(step, name[:-3])
+    return {**{step: "shared-steps" for step in shared}, **named, **called}
+
+
+def _traced_step(fn, maps):
+    import functools
+
+    @functools.wraps(fn)
+    def step(*args, **kw):
+        if vtrace.current() is None:
+            return fn(*args, **kw)
+        if not vtrace.inside("step"):   # a step called by another step is part of that one
+            vtrace.count("step_call", step=fn.__name__)
+        with vtrace.span("step", fn.__name__, map=maps.get(fn.__name__)):
+            try:
+                return fn(*args, **kw)
+            except Exception as e:
+                note_gap(e)
+                raise
+    return step
+
+
+def _trace_steps():
+    import inspect
+    maps = _feature_maps()
+    for name, fn in list(globals().items()):
+        if (inspect.isfunction(fn) and fn.__module__ == __name__ and not name.startswith("_") and name not in NOT_STEPS
+                and list(inspect.signature(fn).parameters)[:1] == ["ios"]):
+            globals()[name] = _traced_step(fn, maps)
+
+
+_trace_steps()

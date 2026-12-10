@@ -26,7 +26,7 @@ import Common
 import ConcurrencyExtensions
 import Core
 import PrivacyConfig
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 import WebExtensions
 import WebExtensionsTestSupport
@@ -132,6 +132,23 @@ final class TabManagerTests: XCTestCase {
         manager.remove(tab: exampleTab)
         // We expect the new current index to be the previous index
         XCTAssertEqual(0, tabsModel.currentIndex)
+    }
+
+    func testBackgroundTabsShowingDeletedChatsExcludeSelectedTabAndOtherChats() throws {
+        func chatTab(_ chatID: String) -> Tab {
+            Tab(link: Link(title: "chat", url: URL(string: "https://duckduckgo.com/?q=DuckDuckGo+AI+Chat&ia=chat&duckai=4&chatID=\(chatID)")!))
+        }
+        let deletedInBackground = chatTab("deleted")
+        let otherChat = chatTab("other")
+        let website = Tab(link: Link(title: "example", url: URL(string: "https://example.com")!))
+        let deletedSelected = chatTab("deleted")
+        let tabsModel = TabsModel(tabs: [deletedInBackground, otherChat, website, deletedSelected], desktop: false)
+        tabsModel.select(tab: deletedSelected)
+        let manager = try makeManager(tabsModel)
+
+        let tabs = manager.backgroundTabs(showingChatIDs: ["deleted"], in: .normal)
+
+        XCTAssertEqual(tabs, [deletedInBackground])
     }
 
     func testWhenTabRemovedThenAppSwitcherSnapshotsAreCleared() async throws {

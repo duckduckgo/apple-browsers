@@ -1,4 +1,7 @@
 name: macOS - UI Tests
+# PR runs are started by a label, so show the label first to tell parallel runs apart.
+# For other events the value is empty, so GitHub keeps its default run name.
+run-name: ${{ github.event_name == 'pull_request' && format('{0} | {1}', github.event.label.name, github.event.pull_request.title) || '' }}
 
 defaults:
   run:
@@ -61,19 +64,17 @@ on:
     paths:
       - 'SharedPackages/BrowserServicesKit/**'
       - 'SharedPackages/SecureStorage/**'
+      - 'SharedPackages/Subscription/**'
       - 'SharedPackages/UserScript/**'
       - 'macOS/**'
+  # UI tests do not run on PRs automatically. Adding a label to a PR starts a run:
+  # - "macOS UI Tests: <Folder>" runs the test classes in macOS/UITests/<Folder>
+  # - "macOS UI Tests: All" runs every class plus the App Store sandbox test (a full run)
+  # - "macOS UI Tests: App Store Sandbox" builds the App Store app only and runs AppStoreSandboxUITests
+  # Every label sends its own event, so each label starts its own run. Other labels are skipped.
+  # There is no path filter: GitHub also applies it to labeled events, so a label on a PR that does not change a listed file would start nothing.
   pull_request:
-    # opened, synchronize, reopened are the default triggering events for a pull request
-    # We're also adding ready_for_review to run checks when a draft PR becomes ready for review.
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/macos_ui_tests.yml'
-      - '.github/workflows/macos_build_notarized.yml'
-      - '.github/workflows/macos_run_ui_test.yml'
-      - '.github/workflows/should_run_pr_checks.yml'
-      - '.github/actions/**'
-      - '.xcode-version'
+    types: [labeled]
 
 concurrency:
   # When this workflow is called by another workflow (e.g. code freeze), `github.workflow` contains the name of the calling workflow,
@@ -81,23 +82,105 @@ concurrency:
   # from being run concurrently. We're adding a suffix here to tell PR Checks and UI Tests apart and allow for running the two
   # side by side in the code freeze workflow.
   # `github.event_name` keeps scheduled runs out of the push group, so a merge to main doesn't cancel the nightly run.
-  group: ${{ github.workflow }}-${{ github.ref }}-ui-tests-${{ inputs.build-type }}-${{ github.event_name }}
+  # On PRs, `github.ref` is refs/pull/<number>/merge and the label name is added, so there is one group per PR and label:
+  # a different label never cancels a run in progress, and the same label added again cancels that label's previous run.
+  group: ${{ github.workflow }}-${{ github.ref }}-ui-tests-${{ inputs.build-type }}-${{ github.event_name }}${{ github.event.label.name && format('-{0}', github.event.label.name) || '' }}
   cancel-in-progress: true
 
 jobs:
+  # Decides whether the run continues, and for a labelled PR run, what it tests.
+  # Non-PR events always run with their inputs. A PR run continues only for a recognised label
+  # (draft PRs included); for any other label every later job is skipped.
   should-run-checks:
     name: Determine if checks should run
-    uses: ./.github/workflows/should_run_pr_checks.yml
+    runs-on: ubuntu-latest
+
+    env:
+      LABEL_PREFIX: "macOS UI Tests: "
+
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+      # The build type to use: the build-type input, or "appstore" for the App Store Sandbox label
+      build-type: ${{ steps.check.outputs.build-type }}
+      # Space-separated test classes: the single_test_class input, or the classes of a folder label.
+      # Empty means all classes.
+      test-classes: ${{ steps.check.outputs.test-classes }}
+
+    steps:
+      # Labels without the prefix, and labels on closed PRs, are decided without a checkout.
+      - name: Check out the UI tests
+        id: checkout-ui-tests
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.state == 'open' &&
+          startsWith(github.event.label.name, env.LABEL_PREFIX)
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            .github/actions
+            macOS/UITests
+
+      - name: Resolve the label
+        id: resolve-ui-tests-label
+        if: steps.checkout-ui-tests.outcome == 'success'
+        uses: ./.github/actions/resolve-ui-tests-label
+        with:
+          label: ${{ github.event.label.name }}
+          label-prefix: ${{ env.LABEL_PREFIX }}
+          tests-path: macOS/UITests
+
+      - name: Evaluate run conditions
+        id: check
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          LABEL: ${{ github.event.label.name }}
+          PR_STATE: ${{ github.event.pull_request.state }}
+          LABEL_KIND: ${{ steps.resolve-ui-tests-label.outputs.kind }}
+          LABEL_NAME: ${{ steps.resolve-ui-tests-label.outputs.name }}
+          LABEL_TEST_CLASSES: ${{ steps.resolve-ui-tests-label.outputs.test-classes }}
+          BUILD_TYPE: ${{ inputs.build-type || 'dmg' }}
+          SINGLE_TEST_CLASS: ${{ inputs.single_test_class }}
+        run: |
+          should_run=true
+          build_type="$BUILD_TYPE"
+          test_classes="$SINGLE_TEST_CLASS"
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$PR_STATE" != "open" ]]; then
+              # GitHub also sends labeled events for closed and merged PRs
+              should_run=false
+              echo "::warning::Skipping the UI tests: the PR is ${PR_STATE}."
+            elif [[ "$LABEL_KIND" == "all" ]]; then
+              echo "Running all test classes"
+            elif [[ "$LABEL_KIND" == "folder" ]]; then
+              test_classes="$LABEL_TEST_CLASSES"
+              echo "Running the test classes in macOS/UITests/${LABEL_NAME}: ${test_classes}"
+            elif [[ "$LABEL_NAME" == "App Store Sandbox" ]]; then
+              build_type=appstore
+              echo "Running the App Store test case: AppStoreSandboxUITests"
+            else
+              should_run=false
+              echo "::warning::Skipping the UI tests: '${LABEL}' is not a macOS UI tests label. Use '${LABEL_PREFIX}<Folder>' with a folder in macOS/UITests that has test classes, '${LABEL_PREFIX}All' or '${LABEL_PREFIX}App Store Sandbox'."
+            fi
+          fi
+
+          {
+            echo "should_run=${should_run}"
+            echo "build-type=${build_type}"
+            echo "test-classes=${test_classes}"
+          } >> "$GITHUB_OUTPUT"
 
   create-notarized-app:
-    name: Build Notarized Review app (${{ inputs.build-type }})
+    name: Build Notarized Review app (${{ needs.should-run-checks.outputs.build-type }})
 
     needs: should-run-checks
     if: needs.should-run-checks.outputs.should_run == 'true'
 
     uses: ./.github/workflows/macos_build_notarized.yml
     with:
-      release-type: "${{ inputs.build-type == 'appstore' && 'sandbox-review' || 'review' }}" # Use sandbox-review release-type for App Store UI Tests
+      release-type: "${{ needs.should-run-checks.outputs.build-type == 'appstore' && 'sandbox-review' || 'review' }}" # Use sandbox-review release-type for App Store UI Tests
       create-dmg: false
       branch: ${{ inputs.branch || github.sha }}
       skip-notify: true
@@ -110,7 +193,7 @@ jobs:
     name: Build Notarized Review app (appstore)
 
     needs: should-run-checks
-    if: needs.should-run-checks.outputs.should_run == 'true' && (inputs.build-type || 'dmg') == 'dmg' && !inputs.single_test_class
+    if: needs.should-run-checks.outputs.should_run == 'true' && needs.should-run-checks.outputs.build-type == 'dmg' && !needs.should-run-checks.outputs.test-classes
 
     uses: ./.github/workflows/macos_build_notarized.yml
     with:
@@ -137,6 +220,8 @@ jobs:
       test: ${{ steps.list-tests.outputs.test }}
       # Test plan passed to xcodebuild; empty means the scheme's default test plan
       test-plan: ${{ steps.list-tests.outputs.test-plan }}
+      # Build type of the tested app, as decided by should-run-checks
+      build-type: ${{ needs.should-run-checks.outputs.build-type }}
       all-os-versions: ${{ steps.define-runners.outputs.all-os-versions }}
       start-timestamp: ${{ steps.start-duration.outputs.start-timestamp }}
       # The UI Tests matrix runs each user mode as a separate job (ui-tests-production /
@@ -215,8 +300,8 @@ jobs:
         id: list-tests
         run: |
           # Check if one or more test classes were specified
-          single_test_class="${{ inputs.single_test_class }}"
-          build_type="${{ inputs.build-type || 'dmg' }}"
+          single_test_class="${{ needs.should-run-checks.outputs.test-classes }}"
+          build_type="${{ needs.should-run-checks.outputs.build-type }}"
           # App Store only test case; its test plan is the default one of the App Store UI Tests schemes
           appstore_test_class="AppStoreSandboxUITests"
           test_plan=""
@@ -247,6 +332,8 @@ jobs:
 
             # Extract test class names that inherit from UITestCase
             # The App Store test case runs in the separate ui-tests-appstore job
+            # .github/actions/resolve-ui-tests-label finds the classes of a folder label in the same way:
+            # change both together (for example, to find Swift Testing suites).
             test_names=$(grep -rh "class.*:.*UITestCase" UITests --include="*.swift" \
               | sed -E 's/^[^c]*class[[:space:]]+([A-Za-z0-9_]+)[[:space:]]*:.*/\1/' \
               | grep -vx "$appstore_test_class" \
@@ -292,7 +379,7 @@ jobs:
       ruby-version: ${{ matrix.config.ruby-version }}
       test: ${{ matrix.test }}
       user-mode: production
-      build-type: ${{ inputs.build-type || 'dmg' }}
+      build-type: ${{ needs.setup-tests.outputs.build-type }}
       test-plan: ${{ needs.setup-tests.outputs.test-plan }}
       branch: ${{ inputs.branch || github.sha }}
     secrets: inherit
@@ -316,7 +403,7 @@ jobs:
       ruby-version: ${{ matrix.config.ruby-version }}
       test: ${{ matrix.test }}
       user-mode: internal
-      build-type: ${{ inputs.build-type || 'dmg' }}
+      build-type: ${{ needs.setup-tests.outputs.build-type }}
       test-plan: ${{ needs.setup-tests.outputs.test-plan }}
       branch: ${{ inputs.branch || github.sha }}
     secrets: inherit
@@ -382,7 +469,33 @@ jobs:
         mode: stop
         scope: workflow
         start-timestamp: ${{ needs.setup-tests.outputs.start-timestamp }}
-        pixel-name: ${{ (needs.setup-tests.outputs.all-os-versions == 'true') && 'm_ci_apple_duration_macos_ui_tests_all' || 'm_ci_apple_duration_macos_ui_tests_latest' }}
+        # PR runs test only the classes of their label, so they send no pixel; it would make full runs look faster.
+        # An empty name makes the action skip the pixel.
+        pixel-name: ${{ github.event_name != 'pull_request' && ((needs.setup-tests.outputs.all-os-versions == 'true') && 'm_ci_apple_duration_macos_ui_tests_all' || 'm_ci_apple_duration_macos_ui_tests_latest') || '' }}
+
+  # Remove the label when the run finishes, pass or fail; the result stays in the PR checks. Add the label again to rerun.
+  # A cancelled run keeps it, because the run that replaced it uses the same label.
+  # Removing a label with GITHUB_TOKEN does not start a workflow.
+  remove-label:
+    name: Remove the UI tests label
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.should-run-checks.outputs.should_run == 'true' }}
+    needs: [should-run-checks, test-report]
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Remove the label from the PR
+      working-directory: .
+      env:
+        GH_TOKEN: ${{ github.token }}
+        LABEL: ${{ github.event.label.name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        encoded_label=$(jq -rn --arg label "$LABEL" '$label | @uri')
+        if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/${encoded_label}" > /dev/null; then
+          echo "Removed '$LABEL' from PR #${PR_NUMBER}"
+        else
+          echo "::warning::Could not remove '$LABEL' from PR #${PR_NUMBER}. It may have been removed already; remove it by hand if it is still there."
+        fi
 
   notify-failure:
     name: Notify on failure (${{ matrix.leg }})

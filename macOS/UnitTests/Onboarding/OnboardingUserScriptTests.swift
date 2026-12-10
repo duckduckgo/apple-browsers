@@ -17,6 +17,7 @@
 //
 
 import BrowserServicesKitTestsUtils
+import Onboarding
 import WebKit
 import XCTest
 
@@ -110,6 +111,90 @@ final class OnboardingUserScriptTests: XCTestCase {
         let result = try await handler([""], WKScriptMessage.mock())
         XCTAssertTrue(mockManager.installChromeExtensionCalled)
         XCTAssertNil(result)
+    }
+
+    @MainActor
+    func testPersonalizationMessages_ChangeTheMatchingSetting() async throws {
+        let messages: [String: OnboardingPersonalizationSetting] = [
+            "setSearchAssist": .searchAssist,
+            "setHideAIImages": .hideAIImages,
+            "setDuckAiEnabled": .duckAI,
+            "setNewTabOpensDuckAi": .newTabOpensDuckAI,
+            "setAdBlocking": .youTubeAdBlocking,
+            "setCookiePopUpProtection": .cookiePopUpProtection,
+            "setAcceptSomeCookies": .acceptSomeCookies
+        ]
+        XCTAssertEqual(Set(messages.values), Set(OnboardingPersonalizationSetting.allCases))
+
+        for (message, setting) in messages {
+            for enabled in [true, false] {
+                let handler = try XCTUnwrap(script.handler(forMethodNamed: message), message)
+
+                let result = try await handler(["enabled": enabled], WKScriptMessage.mock())
+
+                XCTAssertNil(result)
+                XCTAssertEqual(mockManager.personalizationChanges.last?.setting, setting, message)
+                XCTAssertEqual(mockManager.personalizationChanges.last?.enabled, enabled, message)
+            }
+        }
+    }
+
+    @MainActor
+    func testSetDownloadReason_PassesTheReason() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setDownloadReason"))
+
+        let result = try await handler(["reason": "noAI"], WKScriptMessage.mock())
+
+        XCTAssertNil(result)
+        XCTAssertEqual(mockManager.downloadReasons, [.noAI])
+    }
+
+    @MainActor
+    func testSetDownloadReason_WithUnknownReason_IsIgnored() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setDownloadReason"))
+
+        _ = try await handler(["reason": "somethingNew"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockManager.downloadReasons.isEmpty)
+    }
+
+    @MainActor
+    func testRequestAISearchSettings_ReturnsTheManagersValues() async throws {
+        mockManager.aiSearchSettingsToReturn = .init(searchAssist: false, hideAIImages: true)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestAISearchSettings"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.AISearchSettings, .init(searchAssist: false, hideAIImages: true))
+    }
+
+    @MainActor
+    func testRequestAdBlockingSettings_ReturnsTheManagersValues() async throws {
+        mockManager.adBlockingSettingsToReturn = .init(youTubeAdBlocking: true, cookiePopUpProtection: false, acceptSomeCookies: false)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestAdBlockingSettings"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.AdBlockingSettings, .init(youTubeAdBlocking: true, cookiePopUpProtection: false, acceptSomeCookies: false))
+    }
+
+    @MainActor
+    func testRequestSearchOrChatMode_ReturnsTheManagersMode() async throws {
+        mockManager.searchOrChatModeToReturn = .init(mode: .duckAi)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "requestSearchOrChatMode"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? OnboardingUserScript.SearchOrChatMode, .init(mode: .duckAi))
+    }
+
+    @MainActor
+    func testPersonalizationMessage_WithoutEnabled_ChangesNothing() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setSearchAssist"))
+
+        _ = try await handler(["enabled": "yes"], WKScriptMessage.mock())
+
+        XCTAssertTrue(mockManager.personalizationChanges.isEmpty)
     }
 
     @MainActor
@@ -256,6 +341,44 @@ final class OnboardingUserScriptTests: XCTestCase {
 
         _ = try await handler(params, WKScriptMessage.mock())
         XCTAssertNil(mockManager.submittedQuery)
+    }
+
+    @MainActor
+    func testShouldShowTopSitesPicker_ReturnsManagerAnswer() async throws {
+        mockManager.topSitesPickerAnswerStub = TopSitesPickerAnswer(show: true)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "shouldShowTopSitesPicker"))
+
+        let result = try await handler([:], WKScriptMessage.mock())
+
+        XCTAssertEqual(result as? TopSitesPickerAnswer, TopSitesPickerAnswer(show: true))
+    }
+
+    @MainActor
+    func testAddFavorites_CallsAddFavorites_WithPickedSites() async throws {
+        let params = ["favorites": [["id": "youtube", "url": "https://www.youtube.com/", "title": "YouTube"]]]
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "addFavorites"))
+
+        _ = try await handler(params, WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.addedFavorites, [.init(id: "youtube", url: URL(string: "https://www.youtube.com/")!, title: "YouTube")])
+    }
+
+    @MainActor
+    func testAddFavorites_DropsNonWebSites_AndFallsBackToHostForMissingTitles() async throws {
+        let params = ["favorites": [
+            ["id": "evil", "url": "javascript:alert(1)", "title": "Evil"],
+            ["id": "broken", "url": "not a url", "title": "Broken"],
+            ["id": "newSite", "url": "https://new.example/path"],
+            ["url": "http://blank.example/", "title": " "]
+        ]]
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "addFavorites"))
+
+        _ = try await handler(params, WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.addedFavorites, [
+            .init(id: "newSite", url: URL(string: "https://new.example/path")!, title: "new.example"),
+            .init(id: "", url: URL(string: "http://blank.example/")!, title: "blank.example")
+        ])
     }
 
 }

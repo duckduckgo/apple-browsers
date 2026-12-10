@@ -16,12 +16,18 @@
 //  limitations under the License.
 //
 
+import Common
 import WebKit
 
 @available(macOS 15.4, *)
 final class WebExtensionInternalSiteNavigationDelegate: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        // A link with a `download` attribute, such as Dashlane's recovery key, saves a file rather than
+        // opening its often short-lived `blob:` URL in the tab.
+        if navigationAction.shouldPerformDownload {
+            return .download
+        }
         guard navigationAction.targetFrame?.isMainFrame == true else {
             return .allow
         }
@@ -54,12 +60,28 @@ final class WebExtensionInternalSiteNavigationDelegate: NSObject, WKNavigationDe
             return .cancel
         }
 
-        guard let tab = webView.uiDelegate as? Tab else {
+        guard canNavigateToBrowserTab(url),
+              let tab = webView.uiDelegate as? Tab else {
             return .cancel
         }
 
         tab.setContent(.url(url, source: .ui), request: navigationAction.request)
         return .cancel
+    }
+
+    private func canNavigateToBrowserTab(_ url: URL) -> Bool {
+        // This handoff starts a native load, so only allow web URLs from extension pages.
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return URL.NavigationalScheme(rawValue: scheme).isHypertextScheme
+    }
+
+    /// Saves the page's download as a website's download in the tab would be saved.
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        guard let downloads = (webView.uiDelegate as? Tab)?.downloads else {
+            download.cancel()
+            return
+        }
+        downloads.enqueueDownload(download)
     }
 
 }

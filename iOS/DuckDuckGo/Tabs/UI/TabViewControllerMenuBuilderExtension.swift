@@ -34,6 +34,7 @@ import UIComponents
 import FeatureFlags_iOS
 import PixelKit
 import AIChat
+import WebPageTranslation
 
 extension TabViewController {
 
@@ -74,13 +75,12 @@ extension TabViewController {
         return entries
     }
 
-    func buildShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsEntries(state: .newTab)
+    func buildShortcutsMenu(clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
+        buildShortcutsEntries(state: .newTab) + [.separator, buildClearDataEntry(clearTabsAndData: clearTabsAndData)]
     }
 
     func buildSheetBrowsingMenu(context: BrowsingMenuContext,
                                 with bookmarksInterface: MenuBookmarksInteracting,
-                                mobileCustomization: MobileCustomization,
                                 browsingMenuSheetCapability: BrowsingMenuSheetCapable,
                                 clearTabsAndData: @escaping () -> Void) -> BrowsingMenuModel? {
         
@@ -90,16 +90,19 @@ extension TabViewController {
         return builder.buildMenu(
             context: context,
             bookmarksInterface: bookmarksInterface,
-            mobileCustomization: mobileCustomization,
             clearTabsAndData: clearTabsAndData
         )
     }
 
     func buildBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                           mobileCustomization: MobileCustomization,
                            clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         
         var entries = [BrowsingMenuEntry]()
+
+        if let translateEntry = buildTranslateEntry(useSmallIcon: true) {
+            entries.append(translateEntry)
+            entries.append(.separator)
+        }
 
         let linkEntries = buildLinkEntries(with: bookmarksInterface)
         entries.append(contentsOf: linkEntries)
@@ -118,10 +121,8 @@ extension TabViewController {
         }
 
         if link != nil {
-            if mobileCustomization.isEnabled && !mobileCustomization.hasFireButton {
-                entries.append(.separator)
-                entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
-            }
+            entries.append(.separator)
+            entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
         }
 
         // Do not add separator if there are no entries so far
@@ -258,10 +259,13 @@ extension TabViewController {
 
     private func buildDownloadsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         let downloadManager = AppDependencyProvider.shared.downloadManager
+        let unseenDownloadsCount = featureFlagger.isFeatureOn(.downloadsCountBadge) ? downloadManager.unseenDownloadsCount : 0
 
         return .regular(name: UserText.actionDownloads,
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.downloads : DesignSystemImages.Glyphs.Size24.downloads,
                         showNotificationDot: downloadManager.hasDownloadsNeedingAttention,
+                        detailCount: unseenDownloadsCount > 0 ? unseenDownloadsCount : nil,
+                        accessibilityIdentifier: "Browser.Menu.Downloads",
                         action: { [weak self] in
             self?.onOpenDownloadsAction()
         })
@@ -1070,10 +1074,6 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         return link
     }
     
-    func makeShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsMenu()
-    }
-    
     func makeAITabMenu() -> [BrowsingMenuEntry] {
         buildAITabMenu(useSmallIcon: false,
                        includeSettings: unifiedToggleInputFeature.isAvailable,
@@ -1091,10 +1091,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
     
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                          mobileCustomization: MobileCustomization,
                           clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         buildBrowsingMenu(with: bookmarksInterface,
-                         mobileCustomization: mobileCustomization,
                          clearTabsAndData: clearTabsAndData)
     }
     
@@ -1175,9 +1173,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         buildOpenBookmarksEntry(useSmallIcon: false)
     }
 
-    func makeClearDataEntry(mobileCustomization: MobileCustomization, clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry? {
-        guard mobileCustomization.isEnabled && !mobileCustomization.hasFireButton else { return nil }
-        return buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
+    func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry {
+        buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
     }
     
     
@@ -1247,6 +1244,31 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     func makeKeepSignInEntry() -> BrowsingMenuEntry? {
         guard let link = validLink else { return nil }
         return buildKeepSignInEntry(forLink: link, useSmallIcon: false)
+    }
+
+    func makeTranslateEntry() -> BrowsingMenuEntry? {
+        buildTranslateEntry(useSmallIcon: false)
+    }
+
+    private func buildTranslateEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        guard pageTranslationOfferProvider?.isEnabled == true, let offer = pageTranslationOffer?.offer else { return nil }
+        let state = pageTranslationState
+        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current)
+        return BrowsingMenuEntry.regular(name: content.name,
+                                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
+                                         showNotificationDot: showsTranslationMenuDot,
+                                         isEnabled: content.isEnabled) { [weak self] in
+            // The open menu can show an older page or state than the tab's; act on the tab's.
+            guard let self, let offer = pageTranslationOffer?.offer else { return }
+            switch pageTranslationState {
+            case .idle:
+                translatePageFromMenu(offer)
+            case .translating:
+                break
+            case .partiallyTranslated, .fullyTranslated:
+                showOriginalPage()
+            }
+        }
     }
 
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry? {

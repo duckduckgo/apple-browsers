@@ -125,7 +125,9 @@
                     "address_bar",
                     "widget",
                     "shortcut",
-                    "notification"
+                    "notification",
+                    "subscription_onboarding",
+                    "app_onboarding"
                 ]
             },
             {

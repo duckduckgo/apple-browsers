@@ -152,7 +152,9 @@ extension NewTabPageActionsManager {
             availableModelsProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.lastFetchedModels ?? [] },
             newChatDefaults: omnibarModelsProvider.newChatDefaults,
             isTrialEligibleProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.isEligibleForFreeTrial ?? false },
-            allowsSubscriptionUpsellProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.allowsSubscriptionUpsell ?? false }
+            allowsSubscriptionUpsellProvider: { [weak omnibarModelsProvider] in omnibarModelsProvider?.allowsSubscriptionUpsell ?? false },
+            aiChatTabOpener: NSApp.delegateTyped.aiChatTabOpener,
+            promptSuggestionsProvider: NSApp.delegateTyped.aiChatPromptSuggestionsProvider
         )
         omnibarActionHandler.onCustomizeResponsesChanged = { [weak omnibarConfigProvider] in
             omnibarConfigProvider?.notifyCustomizeResponsesChanged()

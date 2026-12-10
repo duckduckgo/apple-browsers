@@ -140,5 +140,54 @@
         "triggers": ["other"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "channel", "errorDomain", "errorCode", "underlyingErrorCode", "underlyingErrorDomain"]
+    },
+    "onboarding_thats-duckai_trigger_macos": {
+        "description": "Fired on the contextual onboarding Duck.ai path when the \"That's Duck.ai!\" dialog shows, with what ended the wait before it: Duck.ai's first answer, or the timeout.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["impression"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "trigger",
+                "type": "string",
+                "description": "What ended the wait: Duck.ai's first answer, or the timeout",
+                "enum": ["answer", "timeout"]
+            }
+        ]
+    },
+    "onboarding_duckai-chat_reopened_macos": {
+        "description": "Fired when a window opens while the contextual onboarding Duck.ai path waits for Fire (for example after a relaunch), and the app reopens the onboarding chat with the user's prompt.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["feature_lifecycle"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "onboarding_duckai-path_search-fallback_macos": {
+        "description": "Fired when a window opens while the contextual onboarding Duck.ai path waits for Fire, but Duck.ai is off or the prompt is gone, so onboarding continues on the search path instead.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["feature_lifecycle"],
+        "parameters": ["appVersion", "pixelSource", "channel"]
+    },
+    "onboarding_top-sites-picker_site-picked_macos": {
+        "description": "Temporary, for the onboarding favorites step experiment: fired once for each site the user picks on the Top Sites Picker step when they add favorites, only while the onboardingFavoritesStepSitePixels subfeature is on. Sent once per site per install, with no count or onboarding parameters, so the picks of one install can't be joined back together. Privacy triage: https://app.asana.com/1/137249556945/task/1221070872437730",
+        "owners": ["andremartingo"],
+        "triggers": ["user_interaction"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "site",
+                "type": "string",
+                "description": "Id of the site the user picked, from the picker's fixed list. Ids outside the list are reported as other",
+                "enum": ["gmail", "outlook", "yahooMail", "youtube", "reddit", "facebook", "netflix", "wikipedia", "amazon", "other"]
+            },
+            {
+                "key": "petal",
+                "description": "Routes the pixel through the PETAL timestamp-randomization pipeline",
+                "enum": ["randomize"]
+            }
+        ],
+        "expires": "2027-03-31"
     }
 }

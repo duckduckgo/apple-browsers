@@ -108,6 +108,8 @@ public enum AIChatConversationSource: String, CaseIterable {
     case contextualSummarize = "contextual-summarize"
     case contextualTranslate = "contextual-translate"
     case contextualAttachSelection = "contextual-attach-selection"
+    /// A selection skill other than Summarize or Translate, such as Explain or Fix Grammar.
+    case contextualSelectionSkill = "contextual-selection-skill"
 
     case serp = "serp"
     case sidebarHandoff = "sidebar-handoff"

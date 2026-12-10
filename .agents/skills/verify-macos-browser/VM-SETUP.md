@@ -27,7 +27,7 @@ System Settings:
 |---|---|
 | General → Sharing | **Remote Login** on (only this one; Remote Management and Remote Application Scripting stay off) |
 | Users & Groups | "Automatically log in as" → your VM user. Greyed out means FileVault is on |
-| Lock Screen | Screen saver → Never · Turn display off → Never · Require password → Never |
+| Lock Screen | Start Screen Saver when inactive → Never · Turn display off → Never · Require password → Never |
 | Privacy & Security → Accessibility | add `/usr/libexec/sshd-keygen-wrapper` |
 | Privacy & Security → Screen & System Audio Recording | add `/usr/libexec/sshd-keygen-wrapper` |
 
@@ -116,6 +116,7 @@ From your Mac, each line must pass:
 ```bash
 ssh vm-1 true                                    # no prompt
 ssh vm-1 'pmset -g | grep displaysleep'          # 0
+ssh vm-1 'defaults -currentHost read com.apple.screensaver idleTime'   # 0
 ssh vm-1 'sysadminctl -screenLock status'        # off
 ssh vm-1 'defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser'   # your VM user
 ```

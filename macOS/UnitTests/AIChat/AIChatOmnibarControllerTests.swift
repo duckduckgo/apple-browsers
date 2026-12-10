@@ -22,9 +22,8 @@ import AIChat
 import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 @MainActor
 final class AIChatOmnibarControllerTests: XCTestCase {
@@ -163,6 +162,62 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(mockDelegate.didRequestNavigationToURLCalled)
         XCTAssertNotNil(mockDelegate.lastNavigationURL)
         XCTAssertEqual(mockDelegate.lastNavigationURL?.host, "github.com")
+    }
+
+    // MARK: - Prompt suggestion pixels
+
+    func testWhenPromptIsSentAfterChipFilledInput_ThenSuggestionIsReportedEvenIfTextWasEdited() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("Summarize this file in French")
+        controller.submit()
+
+        XCTAssertEqual(reported, [PromptSuggestionRef(set: .file, id: "summarize")])
+        XCTAssertNil(controller.filledPromptSuggestion)
+    }
+
+    func testWhenTabSwitchesAwayAndBackOrCleanupRuns_ThenChipAttributionStaysWithTheDraft() {
+        let ref = PromptSuggestionRef(set: .file, id: "summarize")
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: ref)
+
+        tabCollectionViewModel.appendNewTab()
+        XCTAssertNil(controller.filledPromptSuggestion, "Tab 2's draft was not filled by a chip")
+        tabCollectionViewModel.select(at: .unpinned(0))
+        controller.cleanup()
+        tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.updateText("Summarize this file")
+
+        XCTAssertEqual(controller.filledPromptSuggestion, ref)
+        controller.submit()
+        XCTAssertEqual(reported, [ref])
+    }
+
+    func testWhenInputIsClearedAfterChipFilledIt_ThenPromptIsNotReportedAsFromSuggestion() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.fillPrompt("Summarize this file", selecting: NSRange(location: 19, length: 0), from: PromptSuggestionRef(set: .file, id: "summarize"))
+        controller.updateText("")
+        controller.updateText("something else")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    func testWhenPromptIsTyped_ThenNoSuggestionIsReported() {
+        let controller = makeController(isBurner: false)
+        var reported: [PromptSuggestionRef] = []
+        controller.onPromptSubmittedFromSuggestion = { reported.append($0) }
+
+        controller.updateText("what is privacy")
+        controller.submit()
+
+        XCTAssertTrue(reported.isEmpty)
     }
 
     // MARK: - Terms of Service
@@ -1141,6 +1196,405 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         let sharedState = tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState
         XCTAssertTrue(sharedState?.aiChatFileAttachments.isEmpty ?? false,
                       "File attachments are cleared from shared state after a successful submit")
+    }
+
+    // MARK: - Pasted text
+
+    private func enablePasteText() {
+        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatOmnibarTools, .aiChatPasteText]
+    }
+
+    private var activeSharedState: AddressBarSharedTextState? {
+        tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState
+    }
+
+    func testWhenPasteReachesThreshold_ThenItBecomesAPastedTextAndTypedTextIsKept() {
+        enablePasteText()
+        controller.updateText("summarize this")
+        let paste = String(repeating: "a", count: 4_000)
+
+        XCTAssertTrue(controller.attachPastedTextIfLong(paste))
+
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts.map(\.content), [paste])
+        XCTAssertEqual(controller.currentText, "summarize this")
+    }
+
+    func testWhenPastedTextIsEdited_ThenItsContentIsReplacedInPlaceAndTheFooterMeasuresThePrompt() throws {
+        enablePasteText()
+        controller.updateText(String(repeating: "t", count: 12_000))
+        XCTAssertTrue(controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000)))
+        XCTAssertTrue(controller.attachPastedTextIfLong(String(repeating: "b", count: 4_000)))
+        let first = try XCTUnwrap(controller.activePastedTexts.first)
+        let viewModel = try XCTUnwrap(controller.pastedTextEditorViewModel(id: first.id))
+
+        viewModel.text = String(repeating: "c", count: 4_500)
+        XCTAssertEqual(viewModel.excess, 4_500)
+        XCTAssertEqual(controller.activePastedTexts.map(\.content), [first.content, String(repeating: "b", count: 4_000)], "editing alone keeps the paste")
+
+        viewModel.save()
+        XCTAssertEqual(controller.activePastedTexts.map(\.content), [String(repeating: "c", count: 4_500), String(repeating: "b", count: 4_000)])
+        XCTAssertEqual(controller.activePastedTexts.first?.id, first.id, "the chip keeps its place")
+    }
+
+    func testWhenPasteIsBelowThreshold_ThenItIsLeftForInlinePaste() {
+        enablePasteText()
+
+        XCTAssertFalse(controller.attachPastedTextIfLong(String(repeating: "a", count: 3_999)))
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts, [])
+    }
+
+    func testWhenPasteIsOnlyWhitespace_ThenItIsLeftForInlinePaste() {
+        enablePasteText()
+
+        XCTAssertFalse(controller.attachPastedTextIfLong(String(repeating: " \n", count: 2_000)))
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts, [])
+    }
+
+    func testWhenPasteCountsSurroundingWhitespace_ThenItIsAttachedVerbatim() {
+        enablePasteText()
+        let paste = String(repeating: "a", count: 3_990) + String(repeating: "\n", count: 10)
+
+        XCTAssertTrue(controller.attachPastedTextIfLong(paste))
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts.map(\.content), [paste])
+    }
+
+    func testWhenPasteTextFlagIsOff_ThenLongPasteIsLeftForInlinePaste() {
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools]
+        XCTAssertFalse(controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000)))
+
+        featureFlagger.enabledFeatureFlags = [.aiChatPasteText]
+        XCTAssertFalse(controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000)))
+
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts, [])
+    }
+
+    func testWhenPastedTextIsRemoved_ThenOnlyThatChipLeaves() {
+        enablePasteText()
+        let first = String(repeating: "a", count: 4_000)
+        let second = String(repeating: "b", count: 4_000)
+        _ = controller.attachPastedTextIfLong(first)
+        _ = controller.attachPastedTextIfLong(second)
+
+        controller.removePastedTextFromActiveTab(id: controller.activePastedTexts[0].id)
+
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts.map(\.content), [second])
+    }
+
+    func testWhenSubmittedWithTwoPastes_ThenQueryCarriesThemInPasteOrderAndChipsAreCleared() async {
+        enablePasteText()
+        let first = "  first\n" + String(repeating: "a", count: 4_000) + "\n"
+        let second = String(repeating: "b", count: 4_000)
+        _ = controller.attachPastedTextIfLong(first)
+        _ = controller.attachPastedTextIfLong(second)
+        controller.updateText("compare these")
+
+        controller.submit()
+        await Task.yield()
+
+        let query = submittedQuery()
+        XCTAssertEqual(query?.prompt, "compare these")
+        XCTAssertEqual(query?.attachments.textPasted?.map(\.content), [first, second])
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts, [])
+        XCTAssertEqual(activeSharedState?.aiChatPanelAttachments, [])
+    }
+
+    func testWhenPastesAreAttached_ThenEachFiresTheAttachedPixel() {
+        enablePasteText()
+
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        _ = controller.attachPastedTextIfLong("short")
+
+        XCTAssertEqual(pixelHandler.events.filter { $0 == .pastedTextAttached }.count, 1)
+    }
+
+    func testWhenPastedTextIsSaved_ThenEditedFiresOnlyIfContentChanged() throws {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let id = try XCTUnwrap(controller.activePastedTexts.first?.id)
+
+        try XCTUnwrap(controller.pastedTextEditorViewModel(id: id)).save()
+        XCTAssertFalse(pixelHandler.events.contains(.pastedTextEdited))
+
+        let viewModel = try XCTUnwrap(controller.pastedTextEditorViewModel(id: id))
+        viewModel.text = String(repeating: "b", count: 4_000)
+        viewModel.save()
+        XCTAssertEqual(pixelHandler.events.filter { $0 == .pastedTextEdited }.count, 1)
+    }
+
+    func testWhenChipIsGoneBeforeSave_ThenEditedDoesNotFire() throws {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let id = try XCTUnwrap(controller.activePastedTexts.first?.id)
+        let viewModel = try XCTUnwrap(controller.pastedTextEditorViewModel(id: id))
+        controller.removePastedTextFromActiveTab(id: id)
+
+        viewModel.text = String(repeating: "b", count: 4_000)
+        viewModel.save()
+
+        XCTAssertFalse(pixelHandler.events.contains(.pastedTextEdited))
+    }
+
+    func testWhenSubmittedWithPastes_ThenSubmitWithPastedTextCarriesTheCount() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        _ = controller.attachPastedTextIfLong(String(repeating: "b", count: 4_000))
+        controller.updateText("compare these")
+
+        controller.submit()
+        await Task.yield()
+
+        XCTAssertTrue(pixelHandler.events.contains(.submittedWithPastedText(count: 2)))
+        XCTAssertFalse(pixelHandler.events.contains(.pastedTextRemoved), "a submit is not a removal")
+    }
+
+    func testWhenSubmittedWithoutPastes_ThenNoSubmitWithPastedTextPixel() async {
+        enablePasteText()
+        controller.updateText("what is a duck")
+
+        controller.submit()
+        await Task.yield()
+
+        XCTAssertFalse(pixelHandler.events.contains { if case .submittedWithPastedText = $0 { true } else { false } })
+    }
+
+    func testWhenSubmittedWithoutPastes_ThenQueryJSONHasNoTextPastedKey() async throws {
+        enablePasteText()
+        controller.updateText("what is a duck")
+
+        controller.submit()
+        await Task.yield()
+
+        let query = try XCTUnwrap(submittedQuery())
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(query)) as? [String: Any])
+        XCTAssertNil(json["textPasted"])
+    }
+
+    func testWhenOnlyAPasteIsStaged_ThenEmptyPromptCanBeSubmitted() async {
+        enablePasteText()
+        let paste = String(repeating: "a", count: 4_000)
+        _ = controller.attachPastedTextIfLong(paste)
+        controller.updateText("")
+
+        XCTAssertTrue(controller.hasSendableAttachments)
+
+        controller.submit()
+        await Task.yield()
+
+        XCTAssertTrue(mockTabOpener.openAIChatTabCalled)
+        let query = submittedQuery()
+        XCTAssertEqual(query?.prompt, "")
+        XCTAssertEqual(query?.attachments.textPasted?.map(\.content), [paste])
+    }
+
+    func testWhenAPasteIsStagedAndTheTextIsAURL_ThenItIsSentToDuckAIInsteadOfNavigating() async {
+        enablePasteText()
+        let paste = String(repeating: "a", count: 4_000)
+        _ = controller.attachPastedTextIfLong(paste)
+        controller.updateText("example.com")
+
+        controller.submit()
+        await Task.yield()
+
+        XCTAssertFalse(mockDelegate.didRequestNavigationToURLCalled)
+        XCTAssertTrue(mockTabOpener.openAIChatTabCalled)
+        let query = submittedQuery()
+        XCTAssertEqual(query?.prompt, "example.com")
+        XCTAssertEqual(query?.attachments.textPasted?.map(\.content), [paste])
+    }
+
+    func testWhenSwitchingTabsAndBack_ThenPastedTextStaysOnItsTab() {
+        enablePasteText()
+        let paste = String(repeating: "a", count: 4_000)
+        _ = controller.attachPastedTextIfLong(paste)
+
+        tabCollectionViewModel.appendNewTab()
+        XCTAssertEqual(controller.activePastedTexts, [], "The new tab has no pasted text")
+
+        tabCollectionViewModel.select(at: .unpinned(0))
+        XCTAssertEqual(controller.activePastedTexts.map(\.content), [paste])
+    }
+
+    func testWhenPasteTextFlagTurnsOff_ThenStagedPastedTextsAreCleared() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let sharedState = activeSharedState
+        let cleared = expectation(description: "Pasted texts cleared")
+        let cancellable = sharedState?.$aiChatPastedTexts
+            .dropFirst()
+            .sink { if $0.isEmpty { cleared.fulfill() } }
+
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools]
+        featureFlagger.triggerUpdate()
+
+        await fulfillment(of: [cleared], timeout: 1)
+        XCTAssertEqual(sharedState?.aiChatPanelAttachments, [])
+        cancellable?.cancel()
+    }
+
+    func testWhenReturningToATabAfterPasteTextFlagTurnedOff_ThenItsPastedTextsAreCleared() {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let firstTabState = activeSharedState
+        tabCollectionViewModel.appendNewTab()
+
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools]
+        tabCollectionViewModel.select(at: .unpinned(0))
+
+        XCTAssertEqual(firstTabState?.aiChatPastedTexts, [])
+        XCTAssertEqual(controller.activePastedTexts, [])
+    }
+
+    func testWhenTabChangesWhileSubmitting_ThenOnlyTheSubmittedPastesLeaveTheirTab() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        let submittingTabState = activeSharedState
+        let waiting = expectation(description: "Submit waits for attachments")
+        var release: CheckedContinuation<Void, Never>?
+        controller.waitForAttachmentsReady = {
+            await withCheckedContinuation { continuation in
+                release = continuation
+                waiting.fulfill()
+            }
+        }
+
+        controller.submit()
+        await fulfillment(of: [waiting], timeout: 1)
+        tabCollectionViewModel.appendNewTab()
+        let unsent = String(repeating: "b", count: 4_000)
+        _ = controller.attachPastedTextIfLong(unsent)
+        let otherTabState = activeSharedState
+        release?.resume()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+        XCTAssertEqual(submittingTabState?.aiChatPastedTexts, [])
+        XCTAssertEqual(otherTabState?.aiChatPastedTexts.map(\.content), [unsent])
+    }
+
+    func testWhileASubmitWaitsForAttachments_ThenTheEmptyInputIsMarkedAsSubmitting() async {
+        controller.updateText("hello there")
+        let waiting = expectation(description: "Submit waits for attachments")
+        var release: CheckedContinuation<Void, Never>?
+        controller.waitForAttachmentsReady = {
+            await withCheckedContinuation { continuation in
+                release = continuation
+                waiting.fulfill()
+            }
+        }
+
+        controller.submit()
+        await fulfillment(of: [waiting], timeout: 1)
+
+        XCTAssertEqual(controller.currentText, "")
+        XCTAssertTrue(controller.isSubmitting)
+
+        release?.resume()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+        XCTAssertFalse(controller.isSubmitting)
+    }
+
+    // MARK: - Prompt length limit
+
+    func testWhenTypedAndPastedTextReachExactlyTheLimit_ThenThePromptIsSent() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        controller.updateText(String(repeating: "b", count: 12_000))
+
+        XCTAssertEqual(controller.promptLength, AIChatPromptLength(count: 16_000, limit: 16_000))
+        XCTAssertNil(controller.promptOverLimitExcess)
+
+        controller.submit()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+    }
+
+    func testWhenTypedAndPastedTextGoOneOverTheLimit_ThenNeitherEnterNorSendSubmits() async {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        controller.updateText(String(repeating: "b", count: 12_001))
+
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+
+        controller.submit()
+        controller.submit(sentWithAsk: true)
+        for _ in 0..<100 { await Task.yield() }
+        XCTAssertFalse(mockDelegate.didSubmitCalled)
+        XCTAssertEqual(activeSharedState?.aiChatPastedTexts.count, 1, "The paste stays staged")
+    }
+
+    func testWhenOnlyTypedTextIsOverTheLimit_ThenThePromptIsOver() {
+        enablePasteText()
+        controller.updateText(String(repeating: "b", count: 16_001))
+
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+    }
+
+    func testWhenTextHasEmoji_ThenEachCountsAsTwoCharacters() {
+        enablePasteText()
+        controller.updateText(String(repeating: "😀", count: 8_000))
+        XCTAssertNil(controller.promptOverLimitExcess)
+
+        controller.updateText(String(repeating: "😀", count: 8_000) + "a")
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+    }
+
+    func testWhenRemovingAPasteBringsThePromptUnderTheLimit_ThenItIsNoLongerOver() {
+        enablePasteText()
+        _ = controller.attachPastedTextIfLong(String(repeating: "a", count: 4_000))
+        controller.updateText(String(repeating: "b", count: 12_001))
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+
+        controller.removePastedTextFromActiveTab(id: controller.activePastedTexts[0].id)
+
+        XCTAssertNil(controller.promptOverLimitExcess)
+    }
+
+    func testWhenPasteTextFlagIsOff_ThenALongPromptHasNoLimitAndIsSent() async {
+        controller.updateText(String(repeating: "b", count: 16_001))
+
+        XCTAssertNil(controller.promptLength)
+
+        controller.submit()
+        for _ in 0..<100 where !mockDelegate.didSubmitCalled { await Task.yield() }
+        XCTAssertTrue(mockDelegate.didSubmitCalled)
+    }
+
+    func testWhenAnImageIsAttachedAndItsLimitIsLower_ThenTheLowerLimitAppliesUntilTheImageIsRemoved() async {
+        enablePasteText()
+        await loadVisionModel(limits: makeAttachmentLimits(maxInputCharsWithAttachments: 10_000))
+        let image = makeAttachment()
+        XCTAssertTrue(controller.addImageAttachmentToActiveTab(image))
+        controller.updateText(String(repeating: "b", count: 10_001))
+
+        XCTAssertEqual(controller.promptLength?.limit, 10_000)
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+
+        controller.removeImageAttachmentFromActiveTab(id: image.id)
+
+        XCTAssertEqual(controller.promptLength?.limit, 16_000)
+        XCTAssertNil(controller.promptOverLimitExcess)
+    }
+
+    func testWhenAnImageIsAttachedAndItsLimitIsHigher_ThenTheSharedLimitApplies() async {
+        enablePasteText()
+        await loadVisionModel(limits: makeAttachmentLimits(maxInputCharsWithAttachments: 20_000))
+        XCTAssertTrue(controller.addImageAttachmentToActiveTab(makeAttachment()))
+        controller.updateText(String(repeating: "b", count: 16_001))
+
+        XCTAssertEqual(controller.promptOverLimitExcess, 1)
+    }
+
+    func testWhenFilesAndTabsAreAttached_ThenTheLimitIsNotLowered() async {
+        enablePasteText()
+        await loadPDFModel(limits: makeAttachmentLimits(maxInputCharsWithAttachments: 10_000))
+        controller.addFileAttachmentToActiveTab(makeFileAttachment())
+        controller.toggleTabAttachment(makeTabAttachment())
+        controller.updateText(String(repeating: "b", count: 16_000))
+
+        XCTAssertEqual(controller.promptLength?.limit, 16_000)
+        XCTAssertNil(controller.promptOverLimitExcess)
     }
 
     // MARK: - Submit-time file re-validation
@@ -3031,7 +3485,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         maxPerConversation: Int = 5,
         maxFileSizeMB: Int = 5,
         maxTotalFileSizeBytes: Int = 20_000_000,
-        maxPagesPerFile: Int = 15
+        maxPagesPerFile: Int = 15,
+        maxInputCharsWithAttachments: Int = 10_000
     ) -> AIChatAttachmentLimits {
         let tier = AIChatAttachmentTierLimits(
             files: AIChatAttachmentFileLimits(
@@ -3040,7 +3495,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
                 maxTotalFileSizeBytes: maxTotalFileSizeBytes,
                 maxPagesPerFile: maxPagesPerFile
             ),
-            images: AIChatAttachmentImageLimits(maxPerTurn: 3, maxPerConversation: 3, maxInputCharsWithAttachments: 10_000)
+            images: AIChatAttachmentImageLimits(maxPerTurn: 3, maxPerConversation: 3,
+                                                maxInputCharsWithAttachments: maxInputCharsWithAttachments)
         )
         return AIChatAttachmentLimits(free: tier, plus: tier, pro: tier)
     }
@@ -3053,6 +3509,12 @@ final class AIChatOmnibarControllerTests: XCTestCase {
             [makeRemoteModel(id: "pdf-model", supportedFileTypes: ["application/pdf"], entityHasAccess: true)],
             tier: nil
         )
+    }
+
+    private func loadVisionModel(limits: AIChatAttachmentLimits) async {
+        mockModelsService.attachmentLimitsToReturn = limits
+        mockPreferences.selectedModelId = "vision-model"
+        await loadModels([makeRemoteModel(id: "vision-model", supportsImageUpload: true)], tier: nil)
     }
 
     /// Loads `models` and resolves the user's tier + trial eligibility, mirroring a real fetch.
@@ -3724,6 +4186,143 @@ extension AIChatOmnibarControllerTests {
 
         XCTAssertEqual(mockPreferences.selectedModelId, "terra")
         XCTAssertEqual(tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.aiChatModelPick, .empty)
+    }
+}
+
+// MARK: - Default Model Nudge
+
+extension AIChatOmnibarControllerTests {
+
+    private func makeNudgeController(isBurner: Bool = false,
+                                     userDefaultStorage: DuckAiNativeStorageHandling? = try! DuckAiNativeStorageHandler(.memory()),
+                                     nudgeKeyValueStore: MockKeyValueStore = MockKeyValueStore()) -> AIChatOmnibarController {
+        featureFlagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
+        featureFlagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = true
+        mockModelsService.modelsToReturn = [makeRemoteModel(id: "luna"), makeRemoteModel(id: "terra"), makeRemoteModel(id: "sol")]
+        mockModelsService.newChatDefaultToReturn = .model(id: "terra", reasoningEffort: nil)
+        return AIChatOmnibarController(
+            aiChatTabOpener: mockTabOpener,
+            surface: .addressBar,
+            draftSource: TabPromptDraftSource(tabCollectionViewModel: tabCollectionViewModel),
+            origin: WindowPromptOrigin(tabCollectionViewModel: tabCollectionViewModel),
+            pixelHandler: pixelHandler,
+            featureFlagger: featureFlagger,
+            searchPreferencesPersistor: searchPreferencesPersistor,
+            isBurner: isBurner,
+            preferences: mockPreferences,
+            modelsService: mockModelsService,
+            subscriptionManager: mockSubscriptionManager,
+            subscriptionUpsellPresenter: mockSubscriptionUpsellPresenter,
+            userDefaultModelStorage: userDefaultStorage,
+            defaultModelNudgeStore: DuckAiDefaultModelNudgeStore(keyValueStore: nudgeKeyValueStore)
+        )
+    }
+
+    private func openInput(_ controller: AIChatOmnibarController) async {
+        controller.onOmnibarActivated()
+        await waitForModels()
+    }
+
+    /// Sends a prompt on `modelId` and closes the input, as the window does once a prompt is submitted.
+    private func sendChat(on modelId: String, from controller: AIChatOmnibarController) async {
+        controller.updateSelectedModel(modelId)
+        controller.updateText("hello")
+        controller.submit()
+        await waitForModels()
+        controller.cleanup()
+    }
+
+    /// The card puts the nudge on screen whenever it should show.
+    private func showNudgeIfDue(_ controller: AIChatOmnibarController) -> Bool {
+        let shouldShow = controller.defaultModelNudge.shouldShow
+        controller.defaultModelNudge.displayChanged(isDisplayed: shouldShow)
+        return shouldShow
+    }
+
+    func testTheNudgeWeighsTheSelectedModelAgainstTheNewChatDefault() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .newChatDefault(modelId: "terra"))
+    }
+
+    func testWhenTheUserSetTheirOwnDefaultThenTheNudgeStaysAway() async throws {
+        let controller = makeNudgeController(userDefaultStorage: try makeUserDefaultStorage("luna"))
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
+    }
+
+    func testWithoutNativeStorageThenTheNudgeStaysAwayAsTheUsersDefaultCannotBeRead() async {
+        let controller = makeNudgeController(userDefaultStorage: nil)
+        await openInput(controller)
+
+        XCTAssertEqual(controller.defaultModelNudgeBaseline, .userDefault)
+    }
+
+    func testWhenAChatWasSentOnAModelOtherThanTheDefaultThenPickingItForTheNextChatShowsTheNudge() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+
+        await openInput(controller)
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow, "The next chat starts on the default")
+        controller.updateSelectedModel("sol")
+
+        XCTAssertTrue(showNudgeIfDue(controller))
+    }
+
+    func testWhenTheInputIsHiddenWithTheNudgeUpThenItIsGoneOnReopen() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        // Esc and a click into the page.
+        controller.inputHidden()
+        await openInput(controller)
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
+    func testWhenTheUserMovesToAnotherTabWithTheNudgeUpThenItDoesNotFollow() async {
+        let controller = makeNudgeController()
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        tabCollectionViewModel.appendNewTab()
+        controller.updateSelectedModel("sol")
+
+        XCTAssertFalse(controller.defaultModelNudge.shouldShow)
+    }
+
+    func testWhenTheNudgeIsSentWithItsChatThenThatChatDoesNotCount() async {
+        let nudgeStore = MockKeyValueStore()
+        let controller = makeNudgeController(nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+        await sendChat(on: "sol", from: controller)
+        await openInput(controller)
+        controller.updateSelectedModel("sol")
+        XCTAssertTrue(showNudgeIfDue(controller))
+
+        await sendChat(on: "sol", from: controller)
+
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
+    }
+
+    func testInAFireWindowThenChatsAreNotCounted() async {
+        let nudgeStore = MockKeyValueStore()
+        let controller = makeNudgeController(isBurner: true, nudgeKeyValueStore: nudgeStore)
+        await openInput(controller)
+
+        await sendChat(on: "sol", from: controller)
+
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: nudgeStore).state.streakChats, 0)
     }
 }
 

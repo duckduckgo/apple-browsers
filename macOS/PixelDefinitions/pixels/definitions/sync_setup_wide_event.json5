@@ -128,6 +128,11 @@
                 "description": "Whether the device auth prompt appeared."
             },
             {
+                "key": "feature.data.ext.device_auth_grace_period",
+                "type": "boolean",
+                "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through."
+            },
+            {
                 "key": "feature.data.ext.sync_this_device_fallback",
                 "type": "boolean",
                 "description": "Whether the sync this device only offer appeared after the user closed pairing."

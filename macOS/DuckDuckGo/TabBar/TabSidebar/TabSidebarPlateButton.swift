@@ -54,12 +54,12 @@ enum TabSidebarFill {
     }
 }
 
-/// A glyph on a rounded plate whose fill follows rest, hover and press; New Tab and the row accessories.
+/// A glyph on a rounded plate whose fill follows rest, hover and press; the sidebar's New Tab button.
 final class TabSidebarPlateButton: NSView {
 
     var style: TabSidebarStyle? { didSet { updateColors(animated: false) } }
     var restColor: DesignSystemColor?
-    var hoverColor: DesignSystemColor = .controlsFillSecondary
+    private let hoverColor: DesignSystemColor = .controlsFillSecondary
     private let pressedColor: DesignSystemColor = .controlsFillTertiary
     var action: () -> Void = {}
 
@@ -88,7 +88,7 @@ final class TabSidebarPlateButton: NSView {
         fatalError("TabSidebarPlateButton: Bad initializer")
     }
 
-    func setGlyph(_ glyph: NSImage) {
+    private func setGlyph(_ glyph: NSImage) {
         let image = glyph.copy() as? NSImage
         image?.isTemplate = true
         glyphView.image = image

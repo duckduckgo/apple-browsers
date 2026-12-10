@@ -2504,6 +2504,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
 
+        let adBlockingManifestWriter = AdBlockingExtensionManifestWriter { [adBlockingAvailability] in
+            AdBlockingExtensionState(availability: adBlockingAvailability)
+        }
+
         // Create manager synchronously so it's available during state restoration.
         // Tabs restored before the manager exists won't have webExtensionController attached.
         let webExtensionManager = WebExtensionManagerFactory.makeManager(
@@ -2512,7 +2516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             autoconsentPreferences: cookiePopupProtectionPreferences,
             themeManager: themeManager,
             darkReaderExcludedDomainsProvider: darkReaderSettings,
-            scriptletConfiguration: makeScriptletConfiguration(),
+            scriptletConfiguration: makeScriptletConfiguration(adBlockingManifestWriter: adBlockingManifestWriter),
             eventHub: eventHubIntegration.eventHub,
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in webExtensionAvailability.isAppleSurrogateRedirectionEnabled }
         )
@@ -2540,9 +2544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             initialLoadGateEnabledProvider: { [weak self] in
                 self?.featureFlagger.isFeatureOn(.webExtensionStateRestorationGate) == true
             },
-            adBlockingStateProvider: { [adBlockingAvailability] in
-                AdBlockingExtensionState(availability: adBlockingAvailability)
-            },
+            adBlockingManifestWriter: adBlockingManifestWriter,
             pixelFiring: MacOSWebExtensionPixelFiring()
         ) { [weak self] in
             self?.enabledEmbeddedExtensionTypes() ?? []
@@ -2589,7 +2591,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @available(macOS 15.4, *)
     @MainActor
-    private func makeScriptletConfiguration() -> ScriptletConfiguration {
+    private func makeScriptletConfiguration(adBlockingManifestWriter: AdBlockingExtensionManifestWriting) -> ScriptletConfiguration {
         let scriptletsDirectory = URL.sandboxApplicationSupportURL
             .appendingPathComponent("Scriptlets", isDirectory: true)
 
@@ -2598,7 +2600,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             apiService: DefaultAPIService(),
             baseDirectory: scriptletsDirectory,
             pixelFiring: MacOSWebExtensionPixelFiring(),
-            isProduction: !StandardApplicationBuildType().isDebugBuild
+            isProduction: !StandardApplicationBuildType().isDebugBuild,
+            adBlockingManifestWriter: adBlockingManifestWriter
         )
     }
 

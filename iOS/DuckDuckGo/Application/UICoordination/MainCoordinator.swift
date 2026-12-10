@@ -512,13 +512,16 @@ final class MainCoordinator {
     private func initializeWebExtensions() {
         guard let privacyConfigurationManager else { return }
 
+        let adBlockingManifestWriter = AdBlockingExtensionManifestWriter { [adBlockingAvailability = controller.adBlockingAvailability] in
+            AdBlockingExtensionState(availability: adBlockingAvailability)
+        }
         let webExtensionManager = WebExtensionManagerFactory.makeManager(
             mainViewController: controller,
             featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyConfigurationManager,
             autoconsentPreferences: AppUserDefaults(),
             darkReaderExcludedDomainsProvider: darkReaderFeatureSettings,
-            scriptletConfiguration: makeScriptletConfiguration(),
+            scriptletConfiguration: makeScriptletConfiguration(adBlockingManifestWriter: adBlockingManifestWriter),
             eventHub: eventHub,
             isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in
                 webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
@@ -533,9 +536,7 @@ final class MainCoordinator {
             initialLoadGateEnabledProvider: { [weak self] in
                 self?.featureFlagger.isFeatureOn(.webExtensionStateRestorationGate) == true
             },
-            adBlockingStateProvider: { [adBlockingAvailability = controller.adBlockingAvailability] in
-                AdBlockingExtensionState(availability: adBlockingAvailability)
-            },
+            adBlockingManifestWriter: adBlockingManifestWriter,
             pixelFiring: iOSWebExtensionPixelFiring()
         ) { [weak self] in
             self?.enabledEmbeddedExtensionTypes() ?? []
@@ -624,7 +625,7 @@ final class MainCoordinator {
     }
 
     @available(iOS 18.4, *)
-    private func makeScriptletConfiguration() -> ScriptletConfiguration {
+    private func makeScriptletConfiguration(adBlockingManifestWriter: AdBlockingExtensionManifestWriting) -> ScriptletConfiguration {
         let scriptletsDirectory = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)
             .first!
@@ -635,7 +636,8 @@ final class MainCoordinator {
             apiService: DefaultAPIService(),
             baseDirectory: scriptletsDirectory,
             pixelFiring: iOSWebExtensionPixelFiring(),
-            isProduction: !isDebugBuild
+            isProduction: !isDebugBuild,
+            adBlockingManifestWriter: adBlockingManifestWriter
         )
     }
 

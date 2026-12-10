@@ -28,18 +28,21 @@ public struct ScriptletConfiguration {
     public let installer: ScriptletInstalling
     public let pixelFiring: WebExtensionPixelFiring
     public let cacheRootDirectory: URL
+    public let adBlockingManifestWriter: AdBlockingExtensionManifestWriting?
 
     public init(
         provider: ScriptletProviding,
         installationTracker: ScriptletInstallationTracking,
         installer: ScriptletInstalling = ScriptletInstaller(),
         pixelFiring: WebExtensionPixelFiring = NoOpWebExtensionPixelFiring(),
-        cacheRootDirectory: URL
+        cacheRootDirectory: URL,
+        adBlockingManifestWriter: AdBlockingExtensionManifestWriting? = nil
     ) {
         self.provider = provider
         self.installationTracker = installationTracker
         self.installer = installer
         self.pixelFiring = pixelFiring
         self.cacheRootDirectory = cacheRootDirectory
+        self.adBlockingManifestWriter = adBlockingManifestWriter
     }
 }

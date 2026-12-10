@@ -198,6 +198,64 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
                        "V1 should record version 1.0 (captured at publish time), not 999.0 (current provider version)")
     }
 
+    // MARK: - Ad blocking manifest
+
+    func testWhenAdBlockingScriptletsAreInstalledThenTheManifestIsWrittenBeforeTheReload() async {
+        let writer = MockAdBlockingExtensionManifestWriter()
+        var reloadsBeforeWrite: Int?
+        writer.onWrite = { [mockPathResolver] in reloadsBeforeWrite = mockPathResolver?.reloadCallCount }
+        let sut = await makeCoordinator(adBlockingManifestWriter: writer)
+        mockProvider.scriptletsMap[testType] = testScriptlets
+        mockProvider.versionMap[testType] = "1.0"
+
+        await sut.onExtensionEnabled(for: testType)
+
+        XCTAssertEqual(writer.writtenDirectories, [installationDirectory])
+        XCTAssertEqual(reloadsBeforeWrite, 0)
+        XCTAssertEqual(mockPathResolver.reloadCallCount, 1)
+        XCTAssertEqual(mockStore.installedVersion(for: testType), "1.0")
+    }
+
+    // The installation is retried with the next scriptlet update.
+    func testWhenWritingTheManifestFailsThenTheInstallationIsNotRecordedOrReloaded() async {
+        let writer = MockAdBlockingExtensionManifestWriter()
+        writer.error = WebExtensionError.invalidManifest
+        let sut = await makeCoordinator(adBlockingManifestWriter: writer)
+        mockProvider.scriptletsMap[testType] = testScriptlets
+        mockProvider.versionMap[testType] = "1.0"
+
+        await sut.onExtensionEnabled(for: testType)
+
+        XCTAssertNil(mockStore.installedVersion(for: testType))
+        XCTAssertEqual(mockPathResolver.reloadCallCount, 0)
+    }
+
+    func testWhenOtherExtensionScriptletsAreInstalledThenNoManifestIsWritten() async {
+        let writer = MockAdBlockingExtensionManifestWriter()
+        let sut = await makeCoordinator(adBlockingManifestWriter: writer)
+        mockPathResolver.paths[.darkReader] = installationDirectory
+        mockProvider.scriptletsMap[.darkReader] = testScriptlets
+        mockProvider.versionMap[.darkReader] = "1.0"
+
+        await sut.onExtensionEnabled(for: .darkReader)
+
+        XCTAssertEqual(mockInstaller.installCallCount, 1)
+        XCTAssertTrue(writer.writtenDirectories.isEmpty)
+    }
+
+    private func makeCoordinator(adBlockingManifestWriter: AdBlockingExtensionManifestWriting) async -> WebExtensionScriptletCoordinator {
+        let sut = WebExtensionScriptletCoordinator(
+            scriptletProvider: mockProvider,
+            installationTracker: mockStore,
+            installer: mockInstaller,
+            cacheRootDirectory: cacheRootDirectory,
+            installationPathResolver: mockPathResolver,
+            adBlockingManifestWriter: adBlockingManifestWriter
+        )
+        await sut.initialLoadDidFinish()
+        return sut
+    }
+
     // MARK: - Held until the initial load
 
     func testWhenExtensionEnabledBeforeInitialLoadThenInstallAndReloadAreHeldUntilItFinishes() async {

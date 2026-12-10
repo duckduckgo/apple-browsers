@@ -25,11 +25,17 @@ import Foundation
 /// or `/etc/passwd` would cause writes to escape the intended directory.
 enum ScriptletPathSafety {
 
-    /// Rejects names that are empty, absolute, contain `.` / `..` segments, or contain a NUL byte.
+    /// Top-level files a scriptlet must not replace: the app writes the ad blocking extension's `manifest.json`
+    /// (see `AdBlockingExtensionManifestWriter`), and its `background.js` comes with the bundled package.
+    private static let reservedNames: Set<String> = ["manifest.json", "background.js"]
+
+    /// Rejects names that are empty, absolute, contain `.` / `..` segments, contain a NUL byte, or are reserved.
     static func validateName(_ name: String) throws {
+        // Compared lowercased, as the file system is usually case-insensitive.
         guard !name.isEmpty,
               !name.hasPrefix("/"),
-              !name.contains("\0") else {
+              !name.contains("\0"),
+              !reservedNames.contains(name.lowercased()) else {
             throw ScriptletError.invalidName(name: name)
         }
 

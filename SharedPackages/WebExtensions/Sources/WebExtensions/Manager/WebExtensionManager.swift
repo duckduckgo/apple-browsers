@@ -499,7 +499,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                 installer: scriptletConfiguration.installer,
                 pixelFiring: scriptletConfiguration.pixelFiring,
                 cacheRootDirectory: scriptletConfiguration.cacheRootDirectory,
-                installationPathResolver: self
+                installationPathResolver: self,
+                adBlockingManifestWriter: scriptletConfiguration.adBlockingManifestWriter
             )
             self.scriptletCoordinator = coordinator
         }

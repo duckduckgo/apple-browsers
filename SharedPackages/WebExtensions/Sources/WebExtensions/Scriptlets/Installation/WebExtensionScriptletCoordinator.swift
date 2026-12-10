@@ -52,6 +52,7 @@ public final class WebExtensionScriptletCoordinator {
     private let installer: ScriptletInstalling
     private let pixelFiring: WebExtensionPixelFiring
     private let cacheRootDirectory: URL
+    private let adBlockingManifestWriter: AdBlockingExtensionManifestWriting?
 
     public weak var installationPathResolver: (any WebExtensionInstallationPathResolving)?
 
@@ -70,7 +71,8 @@ public final class WebExtensionScriptletCoordinator {
         installer: ScriptletInstalling,
         pixelFiring: WebExtensionPixelFiring = NoOpWebExtensionPixelFiring(),
         cacheRootDirectory: URL,
-        installationPathResolver: any WebExtensionInstallationPathResolving
+        installationPathResolver: any WebExtensionInstallationPathResolving,
+        adBlockingManifestWriter: AdBlockingExtensionManifestWriting? = nil
     ) {
         self.scriptletProvider = scriptletProvider
         self.installationTracker = installationTracker
@@ -78,6 +80,7 @@ public final class WebExtensionScriptletCoordinator {
         self.pixelFiring = pixelFiring
         self.cacheRootDirectory = cacheRootDirectory
         self.installationPathResolver = installationPathResolver
+        self.adBlockingManifestWriter = adBlockingManifestWriter
     }
 
     public func onExtensionEnabled(for type: DuckDuckGoWebExtensionType) async {
@@ -183,6 +186,11 @@ public final class WebExtensionScriptletCoordinator {
             try await installer.installScriptlets(scriptlets, cacheRootDirectory: cacheRootDirectory, to: installationDirectory)
 
             guard !Task.isCancelled, enabledTypes.contains(type) else { return }
+
+            if type == .adBlockingExtension, let adBlockingManifestWriter {
+                // The scriptlets include the signed manifest, so the manifest is written again from it.
+                _ = try await adBlockingManifestWriter.writeManifest(in: installationDirectory)
+            }
 
             installationTracker.setInstalledVersion(version, for: type)
             pixelFiring.fire(.scriptletInstalled(type: type, version: version))

@@ -90,6 +90,11 @@ extension WebExtensionMetadata {
     /// Unlike `WKWebExtension.metadata(from:)`, this doesn't make WebKit unzip the whole archive
     /// on the main thread, and it runs off the main actor.
     static func fromZip(at url: URL) async throws -> WebExtensionMetadata {
+        WebExtensionMetadata(manifest: try manifest(inZipAt: url))
+    }
+
+    /// Reads the `manifest.json` at the root of a zipped extension.
+    static func manifest(inZipAt url: URL) throws -> [String: Any] {
         let archive = try Archive(url: url, accessMode: .read)
         guard let entry = archive["manifest.json"] else {
             throw WebExtensionError.invalidManifest
@@ -101,7 +106,7 @@ extension WebExtensionMetadata {
         guard let manifest = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw WebExtensionError.invalidManifest
         }
-        return WebExtensionMetadata(manifest: manifest)
+        return manifest
     }
 }
 

@@ -690,108 +690,126 @@ final class WebExtensionLifecycleCoordinatorTests: XCTestCase {
         XCTAssertEqual(spy.notLoadedTypes, [.embedded, .darkReader])
     }
 
-    // MARK: - Ad blocking state
+    // MARK: - Ad blocking manifest
+
+    private let adBlockingExtensionPath = URL(fileURLWithPath: "/tmp/cbe")
 
     @MainActor
     private func makeAdBlockingSUT(manager: RecordingWebExtensionManager,
-                                   state: @escaping @MainActor () -> AdBlockingExtensionState) async -> WebExtensionLifecycleCoordinator {
+                                   writer: MockAdBlockingExtensionManifestWriter) -> WebExtensionLifecycleCoordinator {
         manager.stubbedInstalledAdBlockingExtension = InstalledWebExtension(uniqueIdentifier: "cbe", filename: "cbe.zip", name: nil, version: nil,
                                                                             embeddedType: .adBlockingExtension)
+        manager.stubbedAdBlockingExtensionPath = adBlockingExtensionPath
         manager.stubbedLoadedTypes = [.adBlockingExtension]
-        let sut = WebExtensionLifecycleCoordinator(manager: manager,
-                                                   adBlockingStateProvider: state,
-                                                   enabledTypesProvider: { [.adBlockingExtension] })
+        writer.onWrite = { [weak manager] in manager?.recordManifestWrite() }
+        return WebExtensionLifecycleCoordinator(manager: manager,
+                                                adBlockingManifestWriter: writer,
+                                                enabledTypesProvider: { [.adBlockingExtension] })
+    }
+
+    // The state may have changed since the last launch, so the extension must load with a manifest written for it.
+    @MainActor
+    func testLoadAndSyncWritesTheManifestBeforeTheLoadAndAfterTheSync() async {
+        let manager = RecordingWebExtensionManager()
+        let writer = MockAdBlockingExtensionManifestWriter()
+        let sut = makeAdBlockingSUT(manager: manager, writer: writer)
+
         await sut.loadAndSync().value
-        return sut
+
+        XCTAssertEqual(manager.finished, [.syncCPM(false), .writeManifest, .load, .sync([.adBlockingExtension]), .writeManifest])
+        XCTAssertEqual(writer.writtenDirectories, [adBlockingExtensionPath, adBlockingExtensionPath])
+    }
+
+    // A new installation loads the bundled manifest, which the sync's write replaces.
+    @MainActor
+    func testWhenLoadAndSyncWritesTheManifestAfterTheSyncThenItReloadsTheExtension() async {
+        let manager = RecordingWebExtensionManager()
+        let writer = MockAdBlockingExtensionManifestWriter()
+        writer.wroteManifest = true
+        let sut = makeAdBlockingSUT(manager: manager, writer: writer)
+
+        await sut.loadAndSync().value
+
+        XCTAssertEqual(manager.finished, [.syncCPM(false), .writeManifest, .load, .sync([.adBlockingExtension]),
+                                          .writeManifest, .reloadExtension("cbe")])
     }
 
     @MainActor
-    func testWhenAdBlockingStateChangesWhileTheExtensionStaysLoadedThenSyncReloadsIt() async {
+    func testWhenSyncWritesTheManifestThenItReloadsTheExtension() async {
         let manager = RecordingWebExtensionManager()
-        var state = AdBlockingExtensionState(adBlocking: true, allUsers: true)
-        let sut = await makeAdBlockingSUT(manager: manager, state: { state })
+        let writer = MockAdBlockingExtensionManifestWriter()
+        let sut = makeAdBlockingSUT(manager: manager, writer: writer)
+        await sut.loadAndSync().value
 
-        state = AdBlockingExtensionState(adBlocking: false, allUsers: true)
+        writer.wroteManifest = true
         await sut.sync().value
 
-        XCTAssertEqual(manager.finished, [.syncCPM(false), .load, .sync([.adBlockingExtension]),
-                                          .sync([.adBlockingExtension]), .reloadExtension("cbe")])
+        XCTAssertEqual(Array(manager.finished.suffix(3)), [.sync([.adBlockingExtension]), .writeManifest, .reloadExtension("cbe")])
     }
 
     @MainActor
-    func testWhenAllUsersStateChangesThenSyncReloadsTheExtension() async {
+    func testWhenTheManifestIsUnchangedThenSyncDoesNotReloadTheExtension() async {
         let manager = RecordingWebExtensionManager()
-        var state = AdBlockingExtensionState(adBlocking: true, allUsers: false)
-        let sut = await makeAdBlockingSUT(manager: manager, state: { state })
-
-        state = AdBlockingExtensionState(adBlocking: true, allUsers: true)
-        await sut.sync().value
-
-        XCTAssertEqual(manager.finished.last, .reloadExtension("cbe"))
-    }
-
-    @MainActor
-    func testWhenAdBlockingStateIsUnchangedThenSyncDoesNotReloadTheExtension() async {
-        let manager = RecordingWebExtensionManager()
-        let sut = await makeAdBlockingSUT(manager: manager, state: { AdBlockingExtensionState(adBlocking: true, allUsers: false) })
+        let writer = MockAdBlockingExtensionManifestWriter()
+        let sut = makeAdBlockingSUT(manager: manager, writer: writer)
+        await sut.loadAndSync().value
 
         await sut.sync().value
 
-        XCTAssertFalse(manager.finished.contains(.reloadExtension("cbe")))
+        XCTAssertEqual(Array(manager.finished.suffix(2)), [.sync([.adBlockingExtension]), .writeManifest])
     }
 
-    // A new installation loads with the current state.
+    // The written manifest takes effect when the extension loads.
     @MainActor
-    func testWhenTheExtensionIsReinstalledThenSyncDoesNotReloadIt() async {
+    func testWhenTheExtensionIsNotLoadedThenSyncWritesTheManifestWithoutReloading() async {
         let manager = RecordingWebExtensionManager()
-        var state = AdBlockingExtensionState(adBlocking: true, allUsers: false)
-        let sut = await makeAdBlockingSUT(manager: manager, state: { state })
-
-        state = AdBlockingExtensionState(adBlocking: false, allUsers: true)
-        manager.stubbedInstalledAdBlockingExtension = InstalledWebExtension(uniqueIdentifier: "cbe-2", filename: "cbe.zip", name: nil, version: nil,
-                                                                            embeddedType: .adBlockingExtension)
-        await sut.sync().value
-
-        XCTAssertFalse(manager.finished.contains { if case .reloadExtension = $0 { return true } else { return false } })
-    }
-
-    @MainActor
-    func testWhenTheExtensionIsNotLoadedThenSyncDoesNotReloadIt() async {
-        let manager = RecordingWebExtensionManager()
-        var state = AdBlockingExtensionState(adBlocking: true, allUsers: false)
-        let sut = await makeAdBlockingSUT(manager: manager, state: { state })
+        let writer = MockAdBlockingExtensionManifestWriter()
+        let sut = makeAdBlockingSUT(manager: manager, writer: writer)
+        await sut.loadAndSync().value
 
         manager.stubbedLoadedTypes = []
-        state = AdBlockingExtensionState(adBlocking: false, allUsers: true)
+        writer.wroteManifest = true
         await sut.sync().value
 
-        XCTAssertFalse(manager.finished.contains(.reloadExtension("cbe")))
+        XCTAssertEqual(Array(manager.finished.suffix(2)), [.sync([.adBlockingExtension]), .writeManifest])
     }
 
-    // The state seen while the extension was uninstalled is not the state its new installation loaded with.
     @MainActor
-    func testWhenTheExtensionWasUninstalledInBetweenThenSyncDoesNotReloadIt() async {
+    func testWhenTheExtensionIsNotInstalledThenNoManifestIsWritten() async {
         let manager = RecordingWebExtensionManager()
-        var state = AdBlockingExtensionState(adBlocking: true, allUsers: false)
-        let sut = await makeAdBlockingSUT(manager: manager, state: { state })
-        let installed = manager.stubbedInstalledAdBlockingExtension
-
+        let writer = MockAdBlockingExtensionManifestWriter()
+        writer.wroteManifest = true
+        let sut = makeAdBlockingSUT(manager: manager, writer: writer)
         manager.stubbedInstalledAdBlockingExtension = nil
-        state = AdBlockingExtensionState(adBlocking: false, allUsers: false)
+        manager.stubbedAdBlockingExtensionPath = nil
+
+        await sut.loadAndSync().value
         await sut.sync().value
 
-        manager.stubbedInstalledAdBlockingExtension = installed
-        state = AdBlockingExtensionState(adBlocking: true, allUsers: false)
+        XCTAssertTrue(writer.writtenDirectories.isEmpty)
+        XCTAssertFalse(manager.finished.contains(.reloadExtension("cbe")))
+    }
+
+    @MainActor
+    func testWhenWritingTheManifestFailsThenSyncDoesNotReloadTheExtension() async {
+        let manager = RecordingWebExtensionManager()
+        let writer = MockAdBlockingExtensionManifestWriter()
+        let sut = makeAdBlockingSUT(manager: manager, writer: writer)
+        await sut.loadAndSync().value
+
+        writer.wroteManifest = true
+        writer.error = WebExtensionError.invalidManifest
         await sut.sync().value
 
         XCTAssertFalse(manager.finished.contains(.reloadExtension("cbe")))
     }
 
     @MainActor
-    func testWithoutAdBlockingStateProviderSyncNeverReloadsTheExtension() async {
+    func testWithoutAManifestWriterSyncNeverReloadsTheExtension() async {
         let manager = RecordingWebExtensionManager()
         manager.stubbedInstalledAdBlockingExtension = InstalledWebExtension(uniqueIdentifier: "cbe", filename: "cbe.zip", name: nil, version: nil,
                                                                             embeddedType: .adBlockingExtension)
+        manager.stubbedAdBlockingExtensionPath = adBlockingExtensionPath
         manager.stubbedLoadedTypes = [.adBlockingExtension]
         let sut = WebExtensionLifecycleCoordinator(manager: manager, enabledTypesProvider: { [.adBlockingExtension] })
 
@@ -813,6 +831,7 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
         case sync(Set<DuckDuckGoWebExtensionType>)
         case reload
         case reloadExtension(String)
+        case writeManifest
         case unload
     }
 
@@ -838,6 +857,7 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     var stubbedAdBlockingScriptletsFetched = false
     /// The installed ad blocking extension, the only embedded installation the coordinator looks up.
     var stubbedInstalledAdBlockingExtension: InstalledWebExtension?
+    var stubbedAdBlockingExtensionPath: URL?
 
     private func begin(_ op: Operation) {
         started.append(op)
@@ -881,6 +901,11 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
         begin(.unload); end(.unload)
     }
 
+    /// Records a manifest write in order with the lifecycle operations.
+    func recordManifestWrite() {
+        begin(.writeManifest); end(.writeManifest)
+    }
+
     func resumeLoad() {
         loadContinuation?.resume()
         loadContinuation = nil
@@ -922,7 +947,9 @@ private final class RecordingWebExtensionManager: WebExtensionManaging {
     func installedEmbeddedExtension(for type: DuckDuckGoWebExtensionType) -> InstalledWebExtension? {
         type == .adBlockingExtension ? stubbedInstalledAdBlockingExtension : nil
     }
-    func installedExtensionPath(for type: DuckDuckGoWebExtensionType) -> URL? { nil }
+    func installedExtensionPath(for type: DuckDuckGoWebExtensionType) -> URL? {
+        type == .adBlockingExtension ? stubbedAdBlockingExtensionPath : nil
+    }
     @MainActor func reloadExtension(identifier: String) async throws {
         begin(.reloadExtension(identifier)); end(.reloadExtension(identifier))
     }

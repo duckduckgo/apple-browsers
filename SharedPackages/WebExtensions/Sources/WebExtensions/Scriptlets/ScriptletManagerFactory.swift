@@ -30,7 +30,8 @@ public enum ScriptletManagerFactory {
         pixelFiring: WebExtensionPixelFiring = NoOpWebExtensionPixelFiring(),
         isProduction: Bool = true,
         defaults: UserDefaults = .standard,
-        installer: ScriptletInstalling = ScriptletInstaller()
+        installer: ScriptletInstalling = ScriptletInstaller(),
+        adBlockingManifestWriter: AdBlockingExtensionManifestWriting? = nil
     ) -> ScriptletConfiguration {
 
         let configProvider = ScriptletConfigProvider(
@@ -62,7 +63,8 @@ public enum ScriptletManagerFactory {
             installationTracker: store,
             installer: installer,
             pixelFiring: pixelFiring,
-            cacheRootDirectory: baseDirectory
+            cacheRootDirectory: baseDirectory,
+            adBlockingManifestWriter: adBlockingManifestWriter
         )
     }
 }

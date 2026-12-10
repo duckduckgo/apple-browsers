@@ -23,6 +23,7 @@ import BrowserServicesKit
 import Cocoa
 import Combine
 import Common
+import DesignResourcesKit
 import FoundationExtensions
 import DataBrokerProtection_macOS
 import FeatureFlags_macOS
@@ -670,6 +671,26 @@ final class BrowserTabViewController: NSViewController {
     private func addWebViewToViewHierarchy(_ webView: WebView, tab: Tab) {
         let container = WebViewContainerView(tab: tab, webView: webView, frame: view.bounds)
         self.webViewContainer = container
+        // WebKit paints a fresh web view white until the page's first frame, which flashes in dark mode.
+        // Keep it transparent over a dark-aware background until its first load ends (same as the Duck.ai sidebar).
+        if !tab.hasCommittedContent {
+            webView.setValue(false, forKey: "drawsBackground")
+            container.wantsLayer = true
+            let background = NSColor(singleUseColor: .duckAIWebViewBackground)
+            container.effectiveAppearance.performAsCurrentDrawingAppearance {
+                container.layer?.backgroundColor = background.cgColor
+            }
+            // Retains itself until the first load ends, so switching tabs mid-load still restores the default.
+            var firstLoadCancellable: AnyCancellable?
+            firstLoadCancellable = webView.publisher(for: \.isLoading)
+                .drop(while: { !$0 })
+                .first(where: { !$0 })
+                .sink { [weak webView] _ in
+                    webView?.setValue(true, forKey: "drawsBackground")
+                    _ = firstLoadCancellable
+                    firstLoadCancellable = nil
+                }
+        }
         self.webViewContainer?.setContentHuggingPriority(.defaultLow, for: .vertical)
         self.webViewContainer?.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
         containerStackView.orientation = .vertical

@@ -225,15 +225,16 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let activeSteps = steps(for: resolveSegmentedCohort())
+        let flow = stepsAndPaths(for: resolveSegmentedCohort())
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
-                                       steps: activeSteps.map(\.rawValue),
+                                       steps: flow.steps.map(\.rawValue),
                                        order: "v4",
                                        env: env,
                                        locale: preferredLocale,
                                        region: regionCode(),
-                                       platform: platform)
+                                       platform: platform,
+                                       paths: flow.paths)
     }
 
     /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
@@ -242,20 +243,25 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
     }
 
-    private func steps(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> [OnboardingSteps] {
-        let standardSteps = OnboardingSteps.allCases.filter { !OnboardingSteps.segmentedSteps.contains($0) && isStepActive($0) }
+    /// The steps and paths the page gets for the segmented onboarding cohort.
+    private func stepsAndPaths(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> (steps: [OnboardingSteps], paths: OnboardingPaths?) {
         switch cohort {
         case .treatment:
             Logger.general.debug("Segmented onboarding cohort: treatment")
-            // Same steps as control until the download reason steps are added.
-            return standardSteps
+            // The rest of the steps come from the path of the reason the user picks.
+            return ([.welcome, .getStarted, .downloadReason], downloadReasonPaths)
         case .control:
             Logger.general.debug("Segmented onboarding cohort: control")
-            return standardSteps
+            return (standardSteps, nil)
         case nil:
             Logger.general.debug("Segmented onboarding cohort: not enrolled")
-            return standardSteps
+            return (standardSteps, nil)
         }
+    }
+
+    /// Today's onboarding steps.
+    private var standardSteps: [OnboardingSteps] {
+        OnboardingSteps.allCases.filter { !OnboardingSteps.segmentedSteps.contains($0) && isStepActive($0) }
     }
 
     /// The steps of each download reason macOS supports, without the ones this user can't be shown.

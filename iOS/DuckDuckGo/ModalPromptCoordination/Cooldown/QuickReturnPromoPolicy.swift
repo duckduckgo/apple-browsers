@@ -23,11 +23,15 @@ import PrivacyConfig
 
 /// Keeps launch modals away when the user comes back soon after leaving, for example after copying a password
 /// in another app. Measured from the stored last background date, so it also holds after the system closed the app.
+/// `now` is when the foreground began, so time spent on authentication doesn't count as time away.
 struct QuickReturnPromoPolicy {
 
     private enum Constants {
         static let defaultMinTimeAway: TimeInterval = 30 * 60
-        static let minTimeAwaySecondsKey = "minTimeAwaySeconds"
+    }
+
+    private struct Settings: Decodable {
+        let minTimeAwaySeconds: Double?
     }
 
     let featureFlagger: FeatureFlagger
@@ -44,12 +48,10 @@ struct QuickReturnPromoPolicy {
     /// Read from the `skipPromosOnQuickReturn` subfeature settings, falling back to the default when absent or malformed.
     private var minTimeAway: TimeInterval {
         guard let json = privacyConfigurationManager.privacyConfig.settings(for: iOSBrowserConfigSubfeature.skipPromosOnQuickReturn),
-              let data = json.data(using: .utf8),
-              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let value = dict[Constants.minTimeAwaySecondsKey] as? NSNumber,
-              value.doubleValue > 0 else {
+              let settings = try? JSONDecoder().decode(Settings.self, from: Data(json.utf8)),
+              let value = settings.minTimeAwaySeconds, value > 0 else {
             return Constants.defaultMinTimeAway
         }
-        return value.doubleValue
+        return value
     }
 }

@@ -137,6 +137,7 @@ struct Foreground: ForegroundHandling {
         configureAppearance()
 
         let launchSourceManager = appDependencies.launchSourceManager
+        launchSourceManager.beginForeground(at: Date())
         switch launchAction {
         case .openURL, .handleShortcutItem, .handleUserActivity:
             launchSourceManager.markOpenedWithIntent()

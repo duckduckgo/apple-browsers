@@ -104,7 +104,8 @@ enum PromoCoordinationFactory {
         let quickReturnPolicy = QuickReturnPromoPolicy(
             featureFlagger: dependency.featureFlagger,
             privacyConfigurationManager: dependency.privacyConfigurationManager,
-            lastBackgroundDate: dependency.lastBackgroundDateProvider
+            lastBackgroundDate: dependency.lastBackgroundDateProvider,
+            now: { [launchSourceManager = dependency.launchSourceManager] in launchSourceManager.foregroundStartDate ?? Date() }
         )
 
         return PromoCoordinationService(

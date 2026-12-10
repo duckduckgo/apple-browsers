@@ -693,6 +693,77 @@ final class AIChatUserScriptTests: XCTestCase {
                       "Pre-arm messages must not be counted: one post-arm message should still leave the handshake pending")
     }
 
+    @MainActor func testOpenSettingsHandshakePushesTheRequestedParams() async throws {
+        let webView = try await pushOpenSettings(params: .defaultModelPicker)
+
+        let script = try XCTUnwrap(webView.evaluatedScripts.first)
+        XCTAssertEqual(webView.evaluatedScripts.count, 1)
+        XCTAssertTrue(script.contains(AIChatUserScriptMessages.submitOpenSettingsAction.rawValue))
+        XCTAssertTrue(script.contains("\"section\":\"chats\""), script)
+        XCTAssertTrue(script.contains("\"action\":\"openDefaultModelPicker\""), script)
+    }
+
+    @MainActor func testOpenSettingsHandshakeWithoutParamsPushesNone() async throws {
+        let webView = try await pushOpenSettings(params: nil)
+
+        let script = try XCTUnwrap(webView.evaluatedScripts.first)
+        XCTAssertTrue(script.contains(AIChatUserScriptMessages.submitOpenSettingsAction.rawValue))
+        XCTAssertFalse(script.contains("openDefaultModelPicker"), script)
+    }
+
+    /// Arms the handshake and lets the page's two messages through, as a freshly loaded Duck.ai tab would.
+    @MainActor private func pushOpenSettings(params: AIChatOpenSettingsParams?) async throws -> ClientToolsDocumentWebView {
+        let broker = UserScriptMessageBroker(context: "open-settings-tests", requiresRunInPageContentWorld: true)
+        userScript.broker = broker
+        let webView = ClientToolsDocumentWebView()
+        webView.documentURL = URL(string: "https://duck.ai/chat")
+        userScript.webView = webView
+
+        userScript.requestOpenSettingsAction(params: params)
+        withExtendedLifetime(broker) {
+            _ = userScript.handler(forMethodNamed: AIChatUserScriptMessages.getAIChatNativeConfigValues.rawValue)
+            _ = userScript.handler(forMethodNamed: AIChatUserScriptMessages.getAIChatNativePrompt.rawValue)
+        }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        return webView
+    }
+
+    @MainActor func testWhenTheDuckAIPageIsLoadedThenOpenSettingsIsPushedStraightAway() async {
+        let pushes = await pushOpenSettingsIfLoaded(url: URL(string: "https://duck.ai/chat"), isLoading: false)
+
+        XCTAssertEqual(pushes.didPush, true)
+        XCTAssertEqual(pushes.scripts.count, 1)
+        XCTAssertTrue(pushes.scripts.first?.contains("openDefaultModelPicker") == true)
+    }
+
+    @MainActor func testWhenThePageIsLoadingOrNotDuckAIThenOpenSettingsIsNotPushed() async {
+        for (url, isLoading) in [(URL(string: "https://duck.ai/chat"), true), (URL(string: "https://example.com"), false), (nil, false)] {
+            let pushes = await pushOpenSettingsIfLoaded(url: url, isLoading: isLoading)
+
+            XCTAssertEqual(pushes.didPush, false, "\(String(describing: url)), loading: \(isLoading)")
+            XCTAssertTrue(pushes.scripts.isEmpty)
+        }
+    }
+
+    @MainActor private func pushOpenSettingsIfLoaded(url: URL?, isLoading: Bool) async -> (didPush: Bool, scripts: [String]) {
+        let broker = UserScriptMessageBroker(context: "open-settings-tests", requiresRunInPageContentWorld: true)
+        userScript.broker = broker
+        let webView = ClientToolsDocumentWebView()
+        webView.documentURL = url
+        webView.documentIsLoading = isLoading
+        userScript.webView = webView
+
+        let didPush = withExtendedLifetime(broker) {
+            userScript.submitOpenSettingsActionIfPageIsLoaded(params: .defaultModelPicker)
+        }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        return (didPush, webView.evaluatedScripts)
+    }
+
     @MainActor func testOpenSettingsHandshakeIsOneShot() {
         userScript.requestOpenSettingsAction()
         _ = userScript.handler(forMethodNamed: AIChatUserScriptMessages.getAIChatNativeConfigValues.rawValue)

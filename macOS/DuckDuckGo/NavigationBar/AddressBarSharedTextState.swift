@@ -78,6 +78,7 @@ final class AddressBarSharedTextState: ObservableObject {
 
     /// The Duck.ai model and effort picked on this tab, kept until a prompt is sent. In memory only.
     private(set) var aiChatModelPick: DuckAIModelPick = .empty
+    var filledPromptSuggestion: PromptSuggestionRef?
 
     /// Resets the shared state to initial values.
     /// - Parameter clearingDuckAIState: Pass `false` from tab-switch restore paths. Tab switches must not
@@ -198,6 +199,7 @@ final class AddressBarSharedTextState: ObservableObject {
             hasUserInteractedWithTextAfterSwitchingModes = true
         }
 
+        if newText.isEmpty { filledPromptSuggestion = nil }
         text = newText
         selectionRange = selectionRange.clamped(toTextLength: newText.count)
     }

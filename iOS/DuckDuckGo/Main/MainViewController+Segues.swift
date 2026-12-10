@@ -426,6 +426,34 @@ extension MainViewController {
         }
     }
 
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool {
+        guard let tab = currentTab, tab.tabModel.uid == ownerTabID else { return true }
+
+        let presenter = topMostPresentedViewController(startingFrom: self)
+        if let navigationController = presenter as? UINavigationController,
+           navigationController.viewControllers.first is UIHostingController<SettingsBrowserAccessView>,
+           !navigationController.isBeingDismissed {
+            return true
+        }
+
+        let service = tabManager.browserToolsService
+        guard aiChatSettings.isAIChatEnabled, !service.catalog.enabledTools.isEmpty,
+              presenter === self || presenter === tab.aiChatContextualSheetCoordinator.sheetViewController,
+              !presenter.isBeingPresented, !presenter.isBeingDismissed else { return false }
+
+        hideAllHighlightsIfNeeded()
+        let browserAccess = SettingsBrowserAccessView(service: service, aiChatSettings: aiChatSettings)
+        let controller = UIHostingController(rootView: browserAccess)
+        let navigationController = UINavigationController(rootViewController: controller)
+        navigationController.modalPresentationStyle = .pageSheet
+        navigationController.navigationBar.tintColor = UIColor(designSystemColor: .textPrimary)
+        controller.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak navigationController] _ in
+            navigationController?.dismiss(animated: true)
+        })
+        presenter.present(navigationController, animated: true)
+        return true
+    }
+
     func segueToSettingsDataClearing() {
         Logger.lifecycle.debug(#function)
         hideAllHighlightsIfNeeded()
@@ -452,12 +480,12 @@ extension MainViewController {
                                    syncSetupAttemptTracker: syncSetupAttemptTracker)
     }
 
-    func segueToSettingsSync(with source: String? = nil, pairingInfo: PairingInfo? = nil) {
+    func segueToSettingsSync(with source: String? = nil, pairingInfo: PairingInfo? = nil, showDeviceActivity: Bool = false) {
         let launchSync: (SettingsViewModel) -> Void = { settingsViewModel in
             if let source {
-                settingsViewModel.shouldPresentSyncViewWithSource(source, animated: false)
+                settingsViewModel.shouldPresentSyncViewWithSource(source, animated: false, showDeviceActivity: showDeviceActivity)
             } else {
-                settingsViewModel.presentLegacyView(.sync(pairingInfo), animated: false)
+                settingsViewModel.presentLegacyView(.sync(pairingInfo, showDeviceActivity: showDeviceActivity), animated: false)
             }
         }
         Logger.lifecycle.debug(#function)
@@ -465,6 +493,10 @@ extension MainViewController {
 
         if let navigationController = presentedViewController as? UINavigationController,
            navigationController.viewControllers.first is SettingsHostingController {
+            if showDeviceActivity, let syncController = navigationController.viewControllers.compactMap({ $0 as? SyncSettingsViewController }).first {
+                syncController.showDeviceActivity()
+                return
+            }
             launchSettings(completion: launchSync)
             return
         }
@@ -543,7 +575,8 @@ extension MainViewController {
                                                             promoCoordinationCooldownResetter: promoCoordinationService,
                                                             translationModels: translationModels,
                                                             atRiskSegmentDebugSupport: atRiskSegmentDebugSupport,
-                                                            aiChatLocalModel: userScriptsDependencies.aiChatLocalModel)
+                                                            aiChatLocalModel: userScriptsDependencies.aiChatLocalModel,
+                                                            segmentSkipPrefixList: userScriptsDependencies.segmentSkipPrefixList)
 
         let aiChatSettings = AIChatSettings(privacyConfigurationManager: privacyConfigurationManager)
         let serpSettingsProvider = SERPSettingsProvider(aiChatProvider: aiChatSettings)
@@ -591,7 +624,9 @@ extension MainViewController {
                                                   whatsNewCoordinator: whatsNewCoordinator,
                                                   darkReaderFeatureSettings: darkReaderFeatureSettings,
                                                   adBlockingAvailability: adBlockingAvailability,
-                                                  sitePermissionsEnabled: tabManager.isSitePermissionsEnabled)
+                                                  sitePermissionsEnabled: tabManager.isSitePermissionsEnabled,
+                                                  wideEvent: wideEvent,
+                                                  expirationReminderScheduler: subscriptionExpirationReminderScheduler)
 
         settingsViewModel.browserToolsService = tabManager.browserToolsService
         settingsViewModel.configureSitePermissions(
@@ -682,7 +717,8 @@ extension MainViewController {
             translationModels: self.translationModels,
             atRiskSegmentDebugSupport: self.atRiskSegmentDebugSupport,
             daxGreetingDebugging: self.daxGreetingService,
-            aiChatLocalModel: self.userScriptsDependencies.aiChatLocalModel))
+            aiChatLocalModel: self.userScriptsDependencies.aiChatLocalModel,
+            segmentSkipPrefixList: self.userScriptsDependencies.segmentSkipPrefixList))
 
         let closeButton = UIBarButtonItem(barButtonSystemItem: .close, target: debug, action: #selector(DebugScreensViewController.dismissSelf))
         debug.navigationItem.rightBarButtonItem = closeButton

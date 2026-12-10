@@ -154,6 +154,28 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertEqual(decision, .banner(TranslationOffer(source: "fr", target: "en", pairID: "fr-en", downloadBytes: 1)))
     }
 
+    func testMissingLanguageReportsTheDetectedLanguage() async throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let provider = try makeProvider(deviceLanguages: ["de-DE"], instrumentation: instrumentation)
+        _ = await provider.decision(forSample: Self.french)
+        XCTAssertEqual(instrumentation.pixels.map(\.parameters), [["reason": "missing-language", "source_language": "fr"]])
+        XCTAssertEqual(instrumentation.names, ["page-translation_offer_not-offered"])
+    }
+
+    func testUnreliableDetectionReportsItsReason() async throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let provider = try makeProvider(instrumentation: instrumentation)
+        _ = await provider.decision(forSample: "")
+        XCTAssertEqual(instrumentation.pixels.map(\.parameters), [["reason": "unreliable"]])
+    }
+
+    func testFirstDeviceLanguageReportsNothing() async throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let provider = try makeProvider(deviceLanguages: ["en-US"], instrumentation: instrumentation)
+        _ = await provider.decision(forSample: Self.english)
+        XCTAssertEqual(instrumentation.names, [])
+    }
+
     func testEligibility() {
         XCTAssertTrue(PageTranslationOfferProvider.isEligible(URL(string: "https://example.fr/article")!))
         XCTAssertTrue(PageTranslationOfferProvider.isEligible(URL(string: "http://example.fr/")!))
@@ -177,13 +199,15 @@ final class PageTranslationOfferProviderTests: XCTestCase {
                               deviceLanguages: [String] = ["en-US"],
                               settings: WebPageTranslationSettings = WebPageTranslationSettings(
                                 privacyConfigurationManager: MockPrivacyConfigurationManager()),
-                              asksToTranslate: @escaping () -> Bool = { true }) throws -> PageTranslationOfferProvider {
+                              asksToTranslate: @escaping () -> Bool = { true },
+                              instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentationSpy()) throws -> PageTranslationOfferProvider {
         return PageTranslationOfferProvider(detector: PageLanguageDetector(),
                                             manifest: { manifest },
                                             capability: MockCapability(isWebPageTranslationEnabled: isEnabled),
                                             settings: settings,
                                             deviceLanguages: { deviceLanguages },
-                                            asksToTranslate: asksToTranslate)
+                                            asksToTranslate: asksToTranslate,
+                                            instrumentation: instrumentation)
     }
 
     nonisolated private static func manifest() -> TranslationManifest? {

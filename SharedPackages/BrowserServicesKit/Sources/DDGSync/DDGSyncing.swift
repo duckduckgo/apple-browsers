@@ -245,6 +245,53 @@ public protocol DDGSyncing: DDGSyncingDebuggingSupport {
     func fetchDevices() async throws -> [RegisteredDevice]
 
     /**
+     Polls the audit log without initializing or resuming normal Sync. Returns false if disabled or another poll is running.
+     */
+    func pollAuditLog() async throws -> Bool
+
+    /**
+     Returns whether persisted account state and current flags allow audit polling, independently of engine readiness.
+     If an account ID is supplied, the stored account must also match it.
+     */
+    func isAuditLogPollingAvailable(forAccountID accountID: String?) throws -> Bool
+
+    /**
+     Creates a reader bound to the current account for one Device Activity screen visit.
+     */
+    @MainActor
+    func makeAuditLogReader() throws -> any SyncAuditLogReading
+
+    /// Returns the current Sync account ID, or nil if there is no account.
+    /// Throws if the account cannot be read from storage.
+    func auditLogAccountIdentifier() throws -> String?
+
+    /**
+     Returns the saved review state for this account, or nil if it is missing or malformed.
+     Throws if storage cannot be read.
+     */
+    func auditLogReviewState(for accountID: String) throws -> SyncAuditLogReviewState?
+
+    /**
+     Updates this account's review state without moving its reviewed-through date backwards.
+     */
+    func setAuditLogReviewState(_ reviewState: SyncAuditLogReviewState, for accountID: String) throws
+
+    /**
+     Publishes pending login activity for the current account on the main queue, including dismissal and review updates.
+     */
+    var pendingLoginEventsPublisher: AnyPublisher<[SyncLoginEvent], Never> { get }
+
+    /**
+     Returns pending login activity for the current account.
+     */
+    func pendingLoginEvents() throws -> [SyncLoginEvent]
+
+    /**
+     Dismisses the displayed events without marking activity as reviewed or dismissing newer arrivals.
+     */
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) throws
+
+    /**
      Updated the device name.
      */
     func updateDeviceName(_ name: String) async throws -> [RegisteredDevice]
@@ -294,8 +341,10 @@ public protocol DDGSyncingDebuggingSupport {
     func validateAccountInfoKeyForDebug() async throws -> (refreshedKeyID: String, reloadedKeyID: String, keySizeInBits: Int)
     /// Fetches devices through the production mapping path and includes the source used for each displayed device.
     func fetchDevicesForDebug() async throws -> [RegisteredDeviceDebugInfo]
+    func auditLogDumpForDebug() async throws -> String
     func isDeviceInfoMigrationCompleteForDebug() throws -> Bool
     func resetDeviceInfoMigrationForDebug()
+    func resetAuditLogReviewStateForDebug(to date: Date) throws
 }
 
 public extension DDGSyncingDebuggingSupport {
@@ -311,7 +360,15 @@ public extension DDGSyncingDebuggingSupport {
         throw SyncError.accountNotFound
     }
 
+    func auditLogDumpForDebug() async throws -> String {
+        throw SyncError.accountNotFound
+    }
+
     func isDeviceInfoMigrationCompleteForDebug() throws -> Bool {
+        throw SyncError.accountNotFound
+    }
+
+    func resetAuditLogReviewStateForDebug(to date: Date) throws {
         throw SyncError.accountNotFound
     }
 
@@ -338,7 +395,7 @@ public enum ServerEnvironment: LosslessStringConvertible {
     var baseURL: URL {
         switch self {
         case .development:
-            return URL(string: "https://dev-sync-use.duckduckgo.com")!
+            return URL(string: "https://sync-staging.duckduckgo.com")!
         case .production:
             return URL(string: "https://sync.duckduckgo.com")!
         }

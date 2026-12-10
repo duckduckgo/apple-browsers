@@ -200,9 +200,9 @@ final class AIChatTabExtension {
                     self?.temporarySelectionContexts = []
                 }
 
-                if self?.temporaryOpenSettingsRequest == true {
-                    self?.aiChatUserScript?.requestOpenSettingsAction()
-                    self?.temporaryOpenSettingsRequest = false
+                if let request = self?.temporaryOpenSettingsRequest {
+                    self?.aiChatUserScript?.requestOpenSettingsAction(params: request.params)
+                    self?.temporaryOpenSettingsRequest = nil
                 }
             }
         }.store(in: &cancellables)
@@ -341,14 +341,14 @@ final class AIChatTabExtension {
         }
     }
 
-    private var temporaryOpenSettingsRequest = false
-    func requestOpenSettings() {
+    private var temporaryOpenSettingsRequest: AIChatUserScript.OpenSettingsRequest?
+    func requestOpenSettings(params: AIChatOpenSettingsParams?) {
         guard let aiChatUserScript else {
             // User script not yet loaded — apply when it becomes available
-            temporaryOpenSettingsRequest = true
+            temporaryOpenSettingsRequest = .init(params: params)
             return
         }
-        aiChatUserScript.requestOpenSettingsAction()
+        aiChatUserScript.requestOpenSettingsAction(params: params)
     }
 
     private var temporaryPageContext: PageContextResponse?
@@ -644,7 +644,7 @@ protocol AIChatProtocol: AnyObject, NavigationResponder {
     func submitAIChatNativePrompt(_ prompt: AIChatNativePrompt)
     func submitAIChatPageContext(_ pageContext: PageContextResponse)
     func submitAIChatSelectionContext(_ selection: AIChatSelectionContextData)
-    func requestOpenSettings()
+    func requestOpenSettings(params: AIChatOpenSettingsParams?)
     func noteAddressBarSuggestionNavigation(to url: URL)
     func noteOpenedForLink(from sourceURL: URL?)
     func noteRecreated(as source: AIChatConversationSource)

@@ -431,17 +431,12 @@ extension PrivacyDashboardViewController {
         var loadedWebExtensions: String?
         var adBlockingScriptletsVersion: String?
         var cpmExtensionLoaded = false
-        var cpmExtensionDroppedCallbacks = 0
         if #available(macOS 15.4, *), let webExtensionManager = NSApp.delegateTyped.webExtensionManager {
             loadedWebExtensions = webExtensionManager.loadedWebExtensionsString()
             adBlockingScriptletsVersion = webExtensionManager.adBlockingScriptletsVersion()
             cpmExtensionLoaded = webExtensionManager.isAutoconsentExtensionLoaded
-            cpmExtensionDroppedCallbacks = webExtensionManager.eventsListener.droppedCallbacksCount
         }
-        let cookieConsentInfo = currentTab.privacyInfo?.cookieConsentManaged?.withCPMRuntimeInfo(
-            extensionLoaded: cpmExtensionLoaded,
-            droppedCallbacks: cpmExtensionDroppedCallbacks
-        )
+        let cookieConsentInfo = currentTab.privacyInfo?.cookieConsentManaged?.withCPMRuntimeInfo(extensionLoaded: cpmExtensionLoaded)
 
         let websiteBreakage = BrokenSiteReport(siteUrl: currentURL,
                                                category: category.lowercased(),

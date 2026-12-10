@@ -26,7 +26,8 @@ import SwiftUIExtensions
 @MainActor
 struct AssistedOptOutIntroView: View {
     private static let copyWidth: CGFloat = 270
-    private static let illustrationWidth: CGFloat = 210
+    private static let descriptionWidth: CGFloat = 250
+    private static let illustrationWidth: CGFloat = 200
     /// Width over height of the start artwork.
     private static let illustrationAspectRatio: CGFloat = 245 / 225
 
@@ -40,12 +41,11 @@ struct AssistedOptOutIntroView: View {
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
-                HStack(alignment: .top, spacing: 20) {
+                HStack(alignment: .center, spacing: 14) {
                     copy
                     Image("AssistedOptOutStart", bundle: .module)
                         .resizable()
                         .frame(width: Self.illustrationWidth, height: Self.illustrationWidth / Self.illustrationAspectRatio)
-                        .padding(.top, 58)
                         .accessibilityHidden(true)
                 }
                 .padding(40)
@@ -55,7 +55,7 @@ struct AssistedOptOutIntroView: View {
     }
 
     private var copy: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 6) {
                 Image(nsImage: DesignSystemImages.Color.Size96.duckDuckGo)
                     .resizable()
@@ -69,38 +69,37 @@ struct AssistedOptOutIntroView: View {
                 AssistedOptOutBrokerLogo(broker: session.broker, size: 44, loadFavicon: loadFavicon)
             }
             Text(AssistedOptOutText.readyToRemove(brokerName))
-                .font(.system(size: 32, weight: .medium))
+                .font(.system(size: 28))
+                .tracking(-1)
+                .lineSpacing(3)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
             Text(AssistedOptOutText.introDescription(brokerName))
                 .font(.system(size: 14))
                 .lineSpacing(3)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 20)
+                .frame(width: Self.descriptionWidth, alignment: .leading)
             HStack(spacing: 10) {
                 Button(action: session.begin) { buttonLabel(AssistedOptOutText.startRequest) }
-                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 11, bottomPadding: 11,
+                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 10.5, bottomPadding: 10.5,
                                                           stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
                 Button(action: close) { buttonLabel(AssistedOptOutText.cancel) }
-                    .buttonStyle(DismissActionButtonStyle(topPadding: 11, bottomPadding: 11, pillShape: true,
+                    .buttonStyle(DismissActionButtonStyle(topPadding: 10.5, bottomPadding: 10.5, pillShape: true,
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
             }
             .fixedSize()
-            .padding(.top, 20)
             Text(AssistedOptOutText.stopAnytime)
-                .font(.system(size: 13))
-                .foregroundColor(Color(designSystemColor: .textTertiary, palette: palette))
-                .padding(.top, 10)
+                .font(.system(size: 12))
+                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
         }
         .frame(width: Self.copyWidth, alignment: .leading)
     }
 
     private func buttonLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: .bold))
-            .padding(.horizontal, 10.5)
+            .font(.system(size: 16, weight: .bold))
+            .padding(.horizontal, 12.5)
     }
 }
 

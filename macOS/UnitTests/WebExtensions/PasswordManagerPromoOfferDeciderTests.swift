@@ -117,6 +117,13 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
         XCTAssertEqual(makeDecider().decideOffer(), .discover)
     }
 
+    func testWhenTheOnlyCatalogPasswordManagerHasAnUnknownID_ThenNothingIsOffered() {
+        store.entries = [("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", onePassword)]
+        detectedExtensions.record([.onePassword], in: .chrome)
+
+        XCTAssertNil(makeDecider().decideOffer())
+    }
+
     func testWhenPromosAreTurnedOnAndOff_ThenTheOfferFollows() {
         let decider = makeDecider()
         flags.featuresStub[FeatureFlag.passwordManagerExtensionPromos.rawValue] = false

@@ -74,11 +74,10 @@ struct PasswordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding {
         }
 
         // Did we detect a Password Manager during an Import?
-        let detectedPasswordManagers = detectedExtensions.extensions
-        for (identifier, listing) in catalogPasswordManagerListings {
-            if let detected = detectedPasswordManagers.first(where: { $0.extensionID.rawValue == identifier }) {
-                return .install(listing, detectedIn: detected.browser)
-            }
+        let detectedBrowsers = detectedBrowsersByExtensionID()
+        for (extensionID, listing) in catalogPasswordManagerListings {
+            guard let browser = detectedBrowsers[extensionID] else { continue }
+            return .install(listing, detectedIn: browser)
         }
 
         // Fall back to discovery in the catalog.
@@ -90,12 +89,14 @@ private extension PasswordManagerPromoOfferDecider {
 
     /// The password managers the catalog offers, in catalog order.
     @available(macOS 15.4, *)
-    func offeredPasswordManagers(in store: ChromeWebStoreManaging) -> [(identifier: String, listing: ChromeWebStoreListing)] {
+    func offeredPasswordManagers(in store: ChromeWebStoreManaging) -> [(extensionID: ChromeWebStoreID, listing: ChromeWebStoreListing)] {
         store.catalogExtensionIDs.compactMap { identifier in
-            guard let listing = store.catalogEntry(of: identifier).flatMap(store.listing(of:)), listing.isPasswordManager else {
+            guard let extensionID = ChromeWebStoreID(rawValue: identifier),
+                  let listing = store.catalogEntry(of: identifier).flatMap(store.listing(of:)),
+                  listing.isPasswordManager else {
                 return nil
             }
-            return (identifier, listing)
+            return (extensionID, listing)
         }
     }
 
@@ -103,5 +104,15 @@ private extension PasswordManagerPromoOfferDecider {
     @available(macOS 15.4, *)
     func isPasswordManagerInstalled(in store: ChromeWebStoreManaging) -> Bool {
         ChromeWebStoreID.allCases.contains { store.status(for: $0.rawValue) == .installed }
+    }
+
+    func detectedBrowsersByExtensionID() -> [ChromeWebStoreID: DataImport.Source] {
+        // Index oldest first so the latest browser wins for each extension.
+        var browsers: [ChromeWebStoreID: DataImport.Source] = [:]
+        for detection in detectedExtensions.extensions.reversed() {
+            browsers[detection.extensionID] = detection.browser
+        }
+
+        return browsers
     }
 }

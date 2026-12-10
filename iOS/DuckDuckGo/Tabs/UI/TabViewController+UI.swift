@@ -87,19 +87,24 @@ extension TabViewController {
         let containerStackViewTop = isFloatingUIEnabled
             ? containerStackView.topAnchor.constraint(equalTo: rootView.topAnchor)
             : containerStackView.topAnchor.constraint(equalTo: safeArea.topAnchor)
-        let containerStackViewLeading = isFloatingUIEnabled
-            ? containerStackView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor)
-            : containerStackView.leadingAnchor.constraint(equalTo: rootView.leadingAnchor)
-        let containerStackViewTrailing = isFloatingUIEnabled
-            ? containerStackView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor)
-            : containerStackView.trailingAnchor.constraint(equalTo: rootView.trailingAnchor)
+        let edgeConstraints = [
+            containerStackView.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
+            containerStackView.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
+        ]
         containerStackViewTopConstraint = containerStackViewTop
         NSLayoutConstraint.activate([
             containerStackViewTop,
-            containerStackViewLeading,
-            containerStackViewTrailing,
             containerStackView.bottomAnchor.constraint(equalTo: rootView.bottomAnchor)
         ])
+        if isFloatingUIEnabled {
+            containerStackViewSideConstraints = (
+                safeArea: [containerStackView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+                           containerStackView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor)],
+                edges: edgeConstraints)
+            updateContainerSideConstraints()
+        } else {
+            NSLayoutConstraint.activate(edgeConstraints)
+        }
 
         final class PrivacyDashboardAnchorView: UIView { }
         privacyDashboardAnchor = PrivacyDashboardAnchorView()
@@ -136,6 +141,16 @@ extension TabViewController {
         // page while waiting for a recognizer that only fires on a bottom-of-screen tap.
         showBarsTapGestureRecogniser.delaysTouchesEnded = false
         rootView.addGestureRecognizer(showBarsTapGestureRecogniser)
+    }
+
+    func updateContainerSideConstraints() {
+        guard let containerStackViewSideConstraints else { return }
+        let (wanted, unwanted) = VerticalBarControlsView.hasVerticalBar(in: view)
+            ? (containerStackViewSideConstraints.edges, containerStackViewSideConstraints.safeArea)
+            : (containerStackViewSideConstraints.safeArea, containerStackViewSideConstraints.edges)
+        guard wanted.first?.isActive != true else { return }
+        NSLayoutConstraint.deactivate(unwanted)
+        NSLayoutConstraint.activate(wanted)
     }
 
     func setupErrorView(in rootView: UIView) {

@@ -167,6 +167,7 @@ extension MainViewFactory {
         createUnifiedToggleInputContainer()
         createAITabCollapsedTopSeparator()
         createAIChatTabChatHeaderContainer()
+        createVerticalBarControls()
         createProgressView()
     }
     
@@ -468,6 +469,13 @@ extension MainViewFactory {
         coordinator.updateToolbarWithState(.newTab)
     }
 
+    private func createVerticalBarControls() {
+        let controls = VerticalBarControlsView()
+        coordinator.verticalBarControls = controls
+        coordinator.toolbarHandler.verticalBarControls = controls
+        superview.addSubview(controls)
+    }
+
     final class LogoBackgroundView: UIView { }
     private func createLogoBackground() {
         coordinator.logoContainer = LogoBackgroundView()
@@ -538,6 +546,7 @@ extension MainViewFactory {
         constrainTabBarContainer()
         constrainNavigationBarContainer()
         constrainToolbar()
+        constrainVerticalBarControls()
         constrainUnifiedToggleInputContainer()
         constrainAITabCollapsedTopSeparator()
         constrainAIChatTabChatHeaderContainer()
@@ -578,10 +587,13 @@ extension MainViewFactory {
         coordinator.constraints.navigationBarCollectionViewSafeAreaBottom =
             navigationBarCollectionView.bottomAnchor.constraint(lessThanOrEqualTo: superview.safeAreaLayoutGuide.bottomAnchor)
 
+        coordinator.constraints.navigationBarContainerLeft = container.leftAnchor.constraint(equalTo: superview.leftAnchor)
+        coordinator.constraints.navigationBarContainerRight = container.rightAnchor.constraint(equalTo: superview.rightAnchor)
+
         NSLayoutConstraint.activate([
             coordinator.constraints.navigationBarContainerTop,
-            container.constrainView(superview, by: .leading),
-            container.constrainView(superview, by: .trailing),
+            coordinator.constraints.navigationBarContainerLeft,
+            coordinator.constraints.navigationBarContainerRight,
             coordinator.constraints.navigationBarContainerHeight,
             navigationBarCollectionView.constrainAttribute(.height, to: barHeight),
             navigationBarCollectionView.constrainView(container, by: .top),
@@ -710,6 +722,17 @@ extension MainViewFactory {
             toolbar.constrainView(superview, by: .centerX),
             coordinator.constraints.toolbarHeight,
             coordinator.constraints.toolbarBottom,
+        ])
+    }
+
+    private func constrainVerticalBarControls() {
+        let controls = coordinator.verticalBarControls!
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            controls.constrainView(superview, by: .leading),
+            controls.constrainView(superview, by: .trailing),
+            controls.constrainView(superview, by: .top),
+            controls.constrainView(superview, by: .bottom),
         ])
     }
 

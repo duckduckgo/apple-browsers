@@ -417,10 +417,11 @@ final class BrowserToolbarView: UIView {
     @available(iOS 26.0, *)
     private var floatingRestStateOuterInsets: UIEdgeInsets {
         if usesEmbeddedBottomChromeMetrics {
+            let barInsets = Self.verticalBarInsets(in: layoutHost)
             return UIEdgeInsets(top: 0,
-                                left: embeddedOuterInset,
+                                left: barInsets.left + embeddedOuterInset,
                                 bottom: 0,
-                                right: embeddedOuterInset)
+                                right: barInsets.right + embeddedOuterInset)
         }
         guard let host = layoutHost, host.bounds.width > 0 else {
             return UIEdgeInsets(
@@ -500,6 +501,17 @@ final class BrowserToolbarView: UIView {
 
     private var embeddedOuterInset: CGFloat {
         Self.floatingEmbeddedOuterInset(in: layoutHost)
+    }
+
+    /// Side safe area taken by iPhone Duo's vertical status bar, which the combined bottom chrome must stay beside.
+    /// Zero elsewhere, so the bar keeps running under a landscape sensor housing on other iPhones.
+    static func verticalBarInsets(in view: UIView?) -> (left: CGFloat, right: CGFloat) {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *), let view, view.traitCollection.verticalBarEdge != .unspecified {
+            return (view.safeAreaInsets.left, view.safeAreaInsets.right)
+        }
+#endif
+        return (0, 0)
     }
 
     /// Distance from each physical edge to the corner-adapted safe area guide; zero if unresolved.
@@ -1107,8 +1119,9 @@ final class BrowserToolbarView: UIView {
         if #available(iOS 26.0, *) {
             if usesEmbeddedBottomChromeMetrics {
                 let inset = Self.floatingEmbeddedOuterInset(in: view)
-                left = inset
-                right = inset
+                let barInsets = Self.verticalBarInsets(in: view)
+                left = barInsets.left + inset
+                right = barInsets.right + inset
                 bottom = bounds.maxY - inset
             } else {
                 let guideInsets = Self.horizontalGuideInsets(in: view)

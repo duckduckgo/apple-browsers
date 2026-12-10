@@ -143,6 +143,9 @@ extension DebugScreensViewModel {
                 d.atRiskSegmentDebugSupport.map { AnyView(AtRiskSegmentsDebugView(support: $0)) }
                     ?? AnyView(Text(verbatim: "Not available"))
             }),
+            .view(title: "Duo Support", { _ in
+                DuoSupportDebugView()
+            }),
             .view(title: "Idle Return NTP", { _ in
                 IdleReturnNTPDebugView()
             }),

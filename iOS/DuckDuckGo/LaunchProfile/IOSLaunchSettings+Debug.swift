@@ -43,6 +43,7 @@ extension IOSLaunchSettings {
          onboardingFlowType(appSettings),
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
+         duoSupportVerticalBarControls(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics)]
         + customConfigurationURLs(urlStore)
@@ -99,6 +100,13 @@ extension IOSLaunchSettings {
                       validate: { (seconds: Int) in
             guard seconds > 0 else { throw LaunchSettingInvalidValue("use a number of seconds above 0.") }
         }, write: { storage.thresholdSecondsOverride = $0 })
+    }
+
+    static func duoSupportVerticalBarControls(_ storage: any KeyedStoring<DuoSupportDebugKeys>) -> LaunchSetting {
+        LaunchSetting("debug.duoSupport.verticalBarControls",
+                      summary: "Whether iPhone Duo hosts browser controls in the vertical status bar, as Debug > Duo Support sets it.") { (isOn: Bool) in
+            storage.verticalBarControls = isOn
+        }
     }
 
     static func daysSinceInstall(_ statistics: StatisticsUserDefaults) -> LaunchSetting {

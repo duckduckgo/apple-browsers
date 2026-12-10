@@ -282,6 +282,7 @@ final class IOSLaunchSettingsTests {
          "debug": {"onboarding": {"userType": "returningUser", "flowType": "duckAI"},
                    "duckAI": {"customURL": "http://localhost:8080/chat"},
                    "idleReturnThresholdSeconds": 5,
+                   "duoSupport": {"verticalBarControls": true},
                    "syncEnvironment": "Development",
                    "daysSinceInstall": 8,
                    "configURLs": {"remoteMessagingConfig": "http://localhost:8080/rmf.json"}}}
@@ -293,6 +294,8 @@ final class IOSLaunchSettingsTests {
         #expect(AIChatDebugSettings(userDefault: defaults).customURL == "http://localhost:8080/chat")
         let idleReturnOverrides: some KeyedStoring<IdleReturnDebugOverridesKeys> = defaults.keyedStoring()
         #expect(idleReturnOverrides.thresholdSecondsOverride == 5)
+        let duoSupport: some KeyedStoring<DuoSupportDebugKeys> = defaults.keyedStoring()
+        #expect(duoSupport.hostsControlsInVerticalBar == true)
         #expect(ServerEnvironment(UserDefaultsWrapper(key: .syncEnvironment, defaultValue: "", container: defaults).wrappedValue) == .development)
         let installDate = try #require(StatisticsUserDefaults(groupName: Self.suiteName).installDate)
         #expect(Calendar.current.dateComponents([.day], from: installDate, to: Date()).day == 8)

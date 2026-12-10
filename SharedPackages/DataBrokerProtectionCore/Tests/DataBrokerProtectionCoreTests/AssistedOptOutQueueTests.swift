@@ -187,7 +187,6 @@ struct AssistedOptOutQueueTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func failedAttemptStaysOpenAndTryAgainRunsItAgain() async throws {
         let fixture = Fixture()

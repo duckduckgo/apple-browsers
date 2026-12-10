@@ -210,7 +210,7 @@ public final class AssistedOptOutQueue {
             if submitted { session.markSubmitted() }
             return submitted ? .submitted : .failed
         } catch {
-            Logger.dataBrokerProtection.error("Assisted opt-out error: \(error.localizedDescription, privacy: .public)")
+            Logger.dataBrokerProtection.error("Assisted opt-out error: \(error.localizedDescription, privacy: .private)")
             if let outcome = cancellation.outcome { return outcome }
             if case DataBrokerProtectionError.jobTimeout = error { return .timedOut }
             return .failed

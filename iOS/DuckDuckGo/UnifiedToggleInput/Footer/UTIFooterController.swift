@@ -471,7 +471,7 @@ final class UTIFooterController {
     private func temporaryErrors() -> [UTIFooterItem] {
         var items: [UTIFooterItem] = []
         if let voiceUnavailableReason {
-            items.append(.init(id: .voiceUnavailable, message: mapper.voiceUnavailableMessage(voiceUnavailableReason)))
+            items.append(.init(id: .voiceUnavailable, message: mapper.temporaryErrorMessage(voiceUnavailableReason)))
         }
         if let sharedFilesNotAttached {
             items.append(.init(id: .sharedFilesNotAttached, message: mapper.temporaryErrorMessage(sharedFilesNotAttached)))

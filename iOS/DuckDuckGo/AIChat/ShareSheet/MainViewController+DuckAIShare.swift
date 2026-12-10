@@ -18,7 +18,6 @@
 //
 
 import AIChat
-import Common
 import Core
 import FeatureFlags_iOS
 import os.log
@@ -113,7 +112,8 @@ extension DuckAISharedContent {
     /// A link shared on its own lands as a ready-to-send summary request, as on Android.
     func prefillingSummaryForBareLink() -> DuckAISharedContent {
         guard files.isEmpty, let text, !text.contains(where: \.isWhitespace),
-              let url = URL(string: text), url.isHttp || url.isHttps else { return self }
+              let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()),
+              url.host?.isEmpty == false else { return self }
         let prompt = "\(UserText.aiChatSuggestionSummarizePagePrompt)\n\n\(text)"
         return DuckAISharedContent(id: id, createdAt: createdAt, files: files, text: prompt)
     }

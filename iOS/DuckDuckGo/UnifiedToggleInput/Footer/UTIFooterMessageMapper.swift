@@ -110,11 +110,7 @@ struct UTIFooterMessageMapper {
 
     static let duckAISettingsURL = AIChatURLParameters.settingsOpenURL(from: URL(string: "https://duck.ai")!)
 
-    /// Why voice can't continue this chat.
-    func voiceUnavailableMessage(_ reason: String) -> UTIFooterMessage {
-        temporaryErrorMessage(reason)
-    }
-
+    /// A short-lived error, such as why voice can't continue this chat.
     func temporaryErrorMessage(_ title: String) -> UTIFooterMessage {
         UTIFooterMessage(icon: .alert, title: title, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
     }

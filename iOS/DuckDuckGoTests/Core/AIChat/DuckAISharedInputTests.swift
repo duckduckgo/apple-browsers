@@ -41,17 +41,18 @@ final class DuckAISharedInputTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A link shared on its own asks for a summary", .timeLimit(.minutes(1)))
-    func bareLinkPrefillsSummary() {
-        let content = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "https://example.com/a")
+    @Test("A link shared on its own asks for a summary", .timeLimit(.minutes(1)),
+          arguments: ["https://example.com/a", "HTTP://example.com"])
+    func bareLinkPrefillsSummary(link: String) {
+        let content = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: link)
 
         #expect(content.prefillingSummaryForBareLink().text
-                == "\(UserText.aiChatSuggestionSummarizePagePrompt)\n\nhttps://example.com/a")
+                == "\(UserText.aiChatSuggestionSummarizePagePrompt)\n\n\(link)")
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Shared text, or a link with text, lands as it is", .timeLimit(.minutes(1)),
-          arguments: ["What is this?", "Look\n\nhttps://example.com", "mailto:a@example.com"])
+          arguments: ["What is this?", "Look\n\nhttps://example.com", "mailto:a@example.com", "https:notes"])
     func otherTextIsKept(text: String) {
         let content = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: text)
 

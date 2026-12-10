@@ -1008,6 +1008,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             reasoningMode: state.selectedReasoningMode,
             chatOnlyModelID: state.chatOnlyModelID
         )
+        // Cleared before the models update, which can land this tab's share and show its card.
+        footerController?.clearModelSwitchNotice()
         handleModelsUpdated()
         modelSelector.updateReasoningPicker()
 
@@ -1016,7 +1018,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         } else {
             toolsController.clearSelection()
         }
-        footerController?.clearModelSwitchNotice()
+        footerController?.clearModelSwitchNotice(reason: .imageCreation)
         footerController?.syncVoiceUnavailable(nil)
         refreshToolsPresentation()
     }
@@ -3516,7 +3518,7 @@ private extension UnifiedToggleInputCoordinator {
         let wasSimplifiedPromptBox = viewController.usesSimplifiedPromptBox
         let presentation = toolsPresentation
         if toolsController.selectedTool != .imageGeneration {
-            footerController?.clearModelSwitchNotice()
+            footerController?.clearModelSwitchNotice(reason: .imageCreation)
         }
         viewController.usesSimplifiedPromptBox = usesSimplifiedPromptBox
         if usesSimplifiedPromptBox {

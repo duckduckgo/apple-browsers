@@ -381,8 +381,7 @@ class FireExecutor: FireExecuting {
 
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
 
-        // Files shared to Ask Duck.ai and not attached yet belong to no tab, so only a Fire that clears all
-        // normal-mode data removes them.
+        // Files shared to Ask Duck.ai and not attached yet belong to no tab yet, and may land in either mode.
         if shouldBurnData, request.scope.clearsSharedContent {
             clearSharedContent(request.trigger)
         }

@@ -60,6 +60,18 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertNil(notice?.subtitle, "The Create Image reason doesn't apply to shared files")
     }
 
+    func testWhenTheModelListLandsTheShareThenItsModelSwitchCardStays() {
+        let sut = makeCoordinator(selectedModelId: "text")
+        sut.activateForTab(tab)
+        sut.attachSharedInput(makeInput([.image], text: nil), toTab: tab, instrumentation: instrumentation)
+
+        sut.modelStore.models = [makeModel(id: "text", images: false), makeModel(id: "vision", images: true)]
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertEqual(sut.modelStore.persistedModelId, "vision")
+        XCTAssertNotNil(sut.footerItems.first { $0.id == .modelSwitch }, "Tool cleanup after the model update keeps it")
+    }
+
     func testWhenModelsHaveNotLoadedThenTheShareWaitsForThem() {
         let sut = makeCoordinator(selectedModelId: "vision")
         sut.activateForTab(tab)
@@ -298,8 +310,6 @@ private final class SpyShareInstrumentation: DuckAIShareInstrumentation {
     private(set) var failures: [DuckAISharePixel.AttachFailure] = []
 
     func shareReceived(_ content: DuckAISharedContent) {}
-    func duckAIDisabledPromptShown() {}
-    func duckAIDisabledPromptTurnedOn() {}
     func attachFailed(_ reason: DuckAISharePixel.AttachFailure) {
         failures.append(reason)
     }

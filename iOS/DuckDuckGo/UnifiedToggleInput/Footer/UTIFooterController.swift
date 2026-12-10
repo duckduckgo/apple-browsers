@@ -189,8 +189,9 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
-    func clearModelSwitchNotice() {
-        guard modelSwitchNotice != nil else { return }
+    /// Clears the card, or only one shown for `reason` when given.
+    func clearModelSwitchNotice(reason: CreateImageModelSwitchNotice.Reason? = nil) {
+        guard let notice = modelSwitchNotice, reason == nil || notice.reason == reason else { return }
         modelSwitchNotice = nil
         applyCurrentState()
     }

@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import Common
 import Core
 import FeatureFlags_iOS
 import os.log
@@ -32,13 +33,14 @@ extension MainViewController {
         let store = DuckAISharedContentStore.appConfigurationGroup()
         let isEnabled = featureFlagger.isFeatureOn(.aiChatShareSheet)
         let instrumentation = DuckAISharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
-        guard let store, let content = try? store.load(contentID: sharedContentID), !content.isExpired() else {
+        guard let store, let stored = try? store.load(contentID: sharedContentID), !stored.isExpired() else {
             instrumentation.attachFailed(.contentUnavailable)
             store?.remove(contentID: sharedContentID)
             openAIChat(fromDeepLink: true, source: source)
             return
         }
-        instrumentation.shareReceived(content)
+        instrumentation.shareReceived(stored)
+        let content = stored.prefillingSummaryForBareLink()
         // Opens Duck.ai even when it's turned off in Settings: that only hides its entry points, and picking Ask
         // Duck.ai is as deliberate as the widget, which opens it too.
         guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
@@ -79,10 +81,8 @@ extension MainViewController {
     /// Reads the files off the main thread, then hands them to the input, which attaches them once the model list is
     /// ready. The share stays on disk until then, so it isn't gone before it has landed (the 24h expiry and the Fire
     /// button clear one the app never finishes). Called when the tab's new chat input is bound, cold launch included.
-    func attachSharedContent(_ content: DuckAISharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID,
-                             instrumentation: DuckAIShareInstrumentation? = nil) {
-        let instrumentation = instrumentation ?? (featureFlagger.isFeatureOn(.aiChatShareSheet)
-                                                  ? DuckAISharePixelReporter() : DuckAISharePixelReporter(pixelFiring: nil))
+    func attachSharedContent(_ content: DuckAISharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID) {
+        let instrumentation = DuckAISharePixelReporter(pixelFiring: featureFlagger.isFeatureOn(.aiChatShareSheet) ? PixelKit.shared : nil)
         guard let store = DuckAISharedContentStore.appConfigurationGroup() else {
             instrumentation.attachFailed(.contentUnavailable)
             return
@@ -105,5 +105,16 @@ extension MainViewController {
             coordinator.attachSharedInput(input, toTab: tabUID, instrumentation: instrumentation,
                                           isStillShared: { store.contains(contentID: content.id) }) { _ = removeShare() }
         }
+    }
+}
+
+extension DuckAISharedContent {
+
+    /// A link shared on its own lands as a ready-to-send summary request, as on Android.
+    func prefillingSummaryForBareLink() -> DuckAISharedContent {
+        guard files.isEmpty, let text, !text.contains(where: \.isWhitespace),
+              let url = URL(string: text), url.isHttp || url.isHttps else { return self }
+        let prompt = "\(UserText.aiChatSuggestionSummarizePagePrompt)\n\n\(text)"
+        return DuckAISharedContent(id: id, createdAt: createdAt, files: files, text: prompt)
     }
 }

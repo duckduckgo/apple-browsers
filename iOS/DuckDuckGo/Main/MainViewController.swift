@@ -2155,11 +2155,11 @@ class MainViewController: UIViewController {
                                                    && findInPageView?.isHidden != false,
                                                isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
                                                isAITab: currentTab?.isAITab == true,
-                                               isMinimalChromeLayout: isInMinimalChromeLayout,
+                                               isMinimalChromeLayout: isInMinimalChromeLayout && !isManuallyHiddenWithFloatingCapsule,
                                                domain: currentFloatingDomainText(),
                                                barsVisibilityPercent: barsVisibilityPercent,
                                                expandedFrame: floatingBarExpandedFrame(),
-                                               reduceMotion: UIAccessibility.isReduceMotionEnabled,
+                                               reduceMotion: UIAccessibility.isReduceMotionEnabled || isInMinimalChromeLayout,
                                                bottomBar: viewCoordinator.isOmnibarInToolbar ? viewCoordinator.toolbar : nil,
                                                in: view)
         if floatingDomainCapsuleController.button.isHidden {
@@ -2168,14 +2168,23 @@ class MainViewController: UIViewController {
         bringFindInPageToFrontIfNeeded()
     }
 
+    private var isManuallyHiddenWithFloatingCapsule: Bool {
+        isFloatingUIEnabled && chromeManager?.isHiddenByUser == true
+    }
+
     /// True when the floating domain capsule morph is driving the chrome transition (floating UI on,
     /// not minimal chrome / unified toggle input / AI tab).
     private var isFloatingCapsuleActive: Bool {
+        !isInMinimalChromeLayout && isFloatingCapsuleAvailable
+    }
+
+    private var isFloatingCapsuleAvailable: Bool {
         FloatingUILayoutPolicy.shouldShowFloatingDomainCapsule(
-            isFloatingUIEnabled: isFloatingUIEnabled && !isBottomAddressBarHiddenForWebKeyboard,
+            isFloatingUIEnabled: isFloatingUIEnabled && !isBottomAddressBarHiddenForWebKeyboard
+                && findInPageView?.isHidden != false,
             isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
             isAITab: currentTab?.isAITab == true,
-            isMinimalChromeLayout: isInMinimalChromeLayout
+            isMinimalChromeLayout: isInMinimalChromeLayout && !isManuallyHiddenWithFloatingCapsule
         )
     }
 
@@ -4199,6 +4208,10 @@ class MainViewController: UIViewController {
             setBarsHidden(true, animated: false, customAnimationDuration: nil)
             return
         }
+        if isManuallyHiddenWithFloatingCapsule {
+            applyBarsVisibility(0, animated: false, animationDuration: nil, hideTrigger: nil)
+            return
+        }
 
         // Rotation changes the bar geometry, so the scroll-hide state can't carry across it.
         // Reset to revealed (editing and AI chrome manage their own layout).
@@ -4270,6 +4283,7 @@ class MainViewController: UIViewController {
             if self.viewCoordinator.constraints.navigationBarContainerTop.constant >= 0,
                !self.isInMinimalChromeLayout,
                !self.isCurrentTabUsingUnifiedInputAIChrome,
+               !self.isManuallyHiddenWithFloatingCapsule,
                !self.shouldKeepChromeHiddenForFindInPage {
                 self.showBars()
             }
@@ -6186,7 +6200,8 @@ extension MainViewController: BrowserChromeDelegate {
     }
 
     private func showToolbarRevealTip(for trigger: BrowserChromeHideTrigger?, transitionFinished: Bool = true) {
-        guard transitionFinished, let trigger, lastChromeVisibilityPercent == 0, isFloatingCapsuleActive,
+        guard transitionFinished, let trigger, lastChromeVisibilityPercent == 0,
+              !floatingDomainCapsuleController.button.isHidden,
               featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
         toolbarRevealTipPresenter.show(trigger == .scroll ? .scroll : .menu, from: self, anchoredTo: floatingDomainCapsuleController.button)
     }
@@ -6445,7 +6460,7 @@ extension MainViewController: BrowserChromeDelegate {
     /// non-empty domain; otherwise a hidden footer should pin straight to the safe area.
     private var floatingBottomCapsuleObscuredHeight: CGFloat {
         guard appSettings.currentAddressBarPosition.isBottom,
-              isFloatingCapsuleActive,
+              isFloatingCapsuleAvailable,
               let domain = currentFloatingDomainText(),
               !domain.isEmpty else {
             return 0
@@ -6458,7 +6473,7 @@ extension MainViewController: BrowserChromeDelegate {
 
     private func floatingTopCapsuleObscuredHeight(for barsVisibilityPercent: CGFloat) -> CGFloat {
         guard appSettings.currentAddressBarPosition == .top,
-              isFloatingCapsuleActive,
+              isFloatingCapsuleAvailable,
               let domain = currentFloatingDomainText(),
               !domain.isEmpty else {
             return 0
@@ -6467,7 +6482,7 @@ extension MainViewController: BrowserChromeDelegate {
             barsVisibilityPercent: barsVisibilityPercent,
             safeAreaInsets: view.safeAreaInsets,
             expandedFrame: floatingBarExpandedFrame(),
-            reduceMotion: UIAccessibility.isReduceMotionEnabled)
+            reduceMotion: UIAccessibility.isReduceMotionEnabled || isInMinimalChromeLayout)
             + FloatingDomainCapsuleController.fixedElementClearance
     }
 
@@ -6489,7 +6504,7 @@ extension MainViewController: BrowserChromeDelegate {
                 return view.safeAreaInsets.bottom
             }
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
-            return max(barsMaxHeight * clampedPercent, view.safeAreaInsets.bottom)
+            return max(barsMaxHeight * clampedPercent, floatingBottomCapsuleObscuredHeight, view.safeAreaInsets.bottom)
         }
         // The bar and the pill are one shrinking shape, so the obscured region shrinks with it.
         let capsuleObscuredHeight = floatingBottomCapsuleObscuredHeight
@@ -6575,7 +6590,8 @@ extension MainViewController: BrowserChromeDelegate {
         guard appSettings.currentAddressBarPosition == .top else { return safeAreaTop }
         if isInMinimalChromeLayout {
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
-            return safeAreaTop + omniBar.barView.expectedHeight * clampedPercent
+            return max(safeAreaTop + omniBar.barView.expectedHeight * clampedPercent,
+                       floatingTopCapsuleObscuredHeight(for: barsVisibilityPercent))
         }
         let expandedChromeHeight = safeAreaTop + omniBar.barView.expectedHeight
         return FloatingUILayoutPolicy.webViewTopObscuredHeight(

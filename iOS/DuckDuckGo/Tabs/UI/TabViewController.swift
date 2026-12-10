@@ -6028,7 +6028,8 @@ extension TabViewController: TrackerProtectionSubfeatureDelegate {
 extension TabViewController: BrowserUiLockSubfeatureDelegate {
 
     func browserUiLockSubfeature(_ subfeature: BrowserUiLockSubfeature, didChangeLocked isLocked: Bool) {
-        pullToRefreshViewAdapter?.setContentLocked(isLocked)
+        let locksPullToRefresh = isLocked && privacyConfigurationManager.privacyConfig.isEnabled(featureKey: .browserUiLock)
+        pullToRefreshViewAdapter?.setContentLocked(locksPullToRefresh)
         guard isBrowserUiLocked != isLocked else { return }
         isBrowserUiLocked = isLocked
         delegate?.tabDidChangeBrowserUiLock(self)

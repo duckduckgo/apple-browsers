@@ -73,6 +73,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let toolbarForward = "Browser.Toolbar.Button.Forward"
         static let toolbarFire = "Browser.Toolbar.Button.Fire"
         static let toolbarMenu = "Browser.Toolbar.Button.Menu"
+        static let omnibarMenu = "Browser.OmniBar.Button.BrowsingMenu"
         static let domainCapsule = "Browser.FloatingDomainCapsule"
         static let chromeMorphTrace = "Browser.ChromeMorphTrace"
         static let aiChat = "Browser.OmniBar.Button.AIChat"
@@ -916,7 +917,6 @@ class FloatingUIXCUITestCase: XCTestCase {
     func verifyScrollLockToolbarTip() {
         app.terminate()
         launchApp(additionalArguments: [
-            "-ff.hideToolbarsMenuItem", "true",
             "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
@@ -941,11 +941,54 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(capsuleTip.waitForExistence(timeout: timeout))
     }
 
-    private func hideToolbarFromMenu() {
+    func verifyScrollLockedToolbarHideDuringRotation() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "Requires iPhone landscape chrome")
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(app.staticTexts["Hide and show toolbars here"].waitForExistence(timeout: timeout))
+
+        hideToolbarFromMenu()
+        rotateToolbarTest(to: .landscapeLeft)
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.omnibarMenu).waitForHittable(timeout: timeout))
+
+        hideToolbarFromMenu(menuID: AccessibilityID.omnibarMenu)
+        assertHiddenToolbarCapsule()
+        rotateToolbarTest(to: .portrait)
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).waitForHittable(timeout: timeout))
+    }
+
+    private func rotateToolbarTest(to orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let window = app.windows.firstMatch
+        guard waitUntil(timeout: timeout, condition: {
+            let frame = window.frame
+            return (frame.width > frame.height) == orientation.isLandscape
+        }) else {
+            add(XCTAttachment(screenshot: app.screenshot()))
+            return XCTFail("Browser window did not rotate to \(orientation.rawValue).")
+        }
+    }
+
+    private func assertHiddenToolbarCapsule() {
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        XCTAssertFalse(searchField.isHittable)
+        XCTAssertEqual(domainCapsule.frame.midX, app.frame.midX, accuracy: 4)
+        XCTAssertEqual(domainCapsule.frame.midY < app.frame.midY, barPosition == .top)
+    }
+
+    private func hideToolbarFromMenu(menuID: String = AccessibilityID.toolbarMenu) {
         let hideToolbar = app.buttons["BrowsingMenu.HideToolbar"]
         let menuList = element(withIdentifier: "Browser.Menu.List")
 
-        element(withIdentifier: AccessibilityID.toolbarMenu).tap()
+        element(withIdentifier: menuID).tap()
         XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
         for _ in 0..<4 where !hideToolbar.isHittable {
             menuList.swipeUp()
@@ -1742,7 +1785,7 @@ class FloatingUIXCUITestCase: XCTestCase {
 
     private func startServer() throws {
         server["/toolbar-tip-config"] = { _ in
-            .ok(.text(#"{"version":1,"features":{"browserUiLock":{"state":"enabled","exceptions":[]}},"unprotectedTemporary":[]}"#))
+            .ok(.text(#"{"version":1,"features":{"browserUiLock":{"state":"disabled","exceptions":[]}},"unprotectedTemporary":[]}"#))
         }
         server["/page-one"] = { _ in
             .ok(.html(Self.pageOneHTML))
@@ -2077,6 +2120,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     func testToolbarTipDismissal() { verifyToolbarTipDismissal() }
     func testScrollLockToolbarTip() { verifyScrollLockToolbarTip() }
+    func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
     func testDelegateSessionAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: true) }
     func testLegacyFindAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: false) }
@@ -2126,6 +2170,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 }
 
 final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
+    func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
 
     override var barPosition: FloatingUIBarPosition { .bottom }
 

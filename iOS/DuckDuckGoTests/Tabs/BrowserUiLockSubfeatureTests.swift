@@ -17,13 +17,41 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import BrowserServicesKitTestsUtils
+import Foundation
 import Testing
 import WebKit
 @testable import DuckDuckGo
 
 @MainActor
 struct BrowserUiLockSubfeatureTests {
+
+    private struct ConfigSource: CustomisedPrivacyConfigurationJSONGenerating {
+        let privacyConfiguration: Data?
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("toolbar menu enables detection and preserves lock settings", .timeLimit(.minutes(1)))
+    func toolbarMenuEnablesDetectionAndPreservesLockSettings() throws {
+        let config = Data(#"{"features":{"browserUiLock":{"state":"disabled","exceptions":[{"domain":"example.com"}],"settings":{"test":true}}}}"#.utf8)
+        let flagger = MockFeatureFlagger()
+        let patch = BrowserUiLockConfigPatch(base: ConfigSource(privacyConfiguration: config), featureFlagger: flagger)
+
+        #expect(patch.privacyConfiguration == config)
+
+        flagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        let patched = try #require(patch.privacyConfiguration)
+        let json = try #require(try JSONSerialization.jsonObject(with: patched) as? [String: Any])
+        let features = try #require(json["features"] as? [String: [String: Any]])
+        let lock = try #require(features["browserUiLock"])
+        #expect(lock["state"] as? String == "enabled")
+        #expect(lock["exceptions"] as? [[String: String]] == [["domain": "example.com"]])
+        #expect(lock["settings"] as? [String: Bool] == ["test": true])
+
+        flagger.enabledFeatureFlags = []
+        #expect(patch.privacyConfiguration == config)
+    }
 
     private final class DelegateSpy: BrowserUiLockSubfeatureDelegate {
         var lockStates: [Bool] = []

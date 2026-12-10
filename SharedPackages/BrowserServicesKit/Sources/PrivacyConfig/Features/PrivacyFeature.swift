@@ -95,6 +95,7 @@ public enum PrivacyFeature: String {
     case eventHub
     case aiChatBrowserTools
     case pageTranslation
+    case browserUiLock
     /// The content-scope-scripts feature that reports text selections. Native reads its settings and writes its
     /// state into the injected config; the `aiChat` sub-feature of the same name gates it.
     case selectionTools

@@ -22,8 +22,16 @@ import PixelKit
 
 enum AddressBarHomeButtonPixel: PixelKit.Event {
     case pressed
+    case settingOn
+    case settingOff
 
-    var name: String { "address-bar_home-button_pressed" }
+    var name: String {
+        switch self {
+        case .pressed: return "address-bar_home-button_pressed"
+        case .settingOn: return "address-bar_home-button_setting_on"
+        case .settingOff: return "address-bar_home-button_setting_off"
+        }
+    }
     var parameters: [String: String]? { nil }
     var standardParameters: [PixelKitStandardParameter]? { nil }
 }

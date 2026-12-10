@@ -156,7 +156,7 @@ struct IPadHomeButtonTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Turning Home on and off moves refresh and the Home separator", .timeLimit(.minutes(1)))
+    @Test("Turning Home on and off moves refresh", .timeLimit(.minutes(1)))
     func togglingHomeMovesRefresh() {
         let sut = makeSUT()
         sut.loadViewIfNeeded()
@@ -171,7 +171,6 @@ struct IPadHomeButtonTests {
         appSettings.showHomeButtonOnIPad = true
         sut.refreshState(state)
         #expect(view?.isHomeButtonHidden == false)
-        #expect(view?.isHomeButtonSeparatorHidden == true)
         #expect(view?.isExternalRefreshButtonHidden == true)
         #expect(view?.isRefreshButtonHidden == false)
 
@@ -180,6 +179,27 @@ struct IPadHomeButtonTests {
         #expect(view?.isHomeButtonHidden == true)
         #expect(view?.isExternalRefreshButtonHidden == false)
         #expect(view?.isRefreshButtonHidden == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning reload off and on keeps the Home separator visible", .timeLimit(.minutes(1)))
+    func togglingReloadKeepsHomeSeparator() {
+        appSettings.showHomeButtonOnIPad = true
+        let sut = makeSUT()
+        sut.loadViewIfNeeded()
+        sut.view.frame = CGRect(x: 0, y: 0, width: 1376, height: 60)
+        let separator = barView(of: sut)?.homeButtonSeparatorView
+
+        sut.refreshState(largeState(for: sut))
+        #expect(separator?.isHidden == false)
+
+        appSettings.currentRefreshButtonPosition = .menu
+        sut.refreshState(largeState(for: sut))
+        #expect(separator?.isHidden == false)
+
+        appSettings.currentRefreshButtonPosition = .addressBar
+        sut.refreshState(largeState(for: sut))
+        #expect(separator?.isHidden == false)
     }
 
     // MARK: - Tap

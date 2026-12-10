@@ -17,10 +17,13 @@
 //
 
 import AIChat
+import FeatureFlags_macOS
 import Foundation
+import PrivacyConfig
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 
+@MainActor
 @Suite("Selection skill actions")
 struct SelectionSkillActionsTests {
 
@@ -33,6 +36,8 @@ struct SelectionSkillActionsTests {
     private static let pageSkill = AIChatSkill(name: "summarize-page", label: "Summarize page", order: 1, scope: .page, prompt: "Summarize the page.")
 
     private let config = MockAIChatConfig()
+    private let featureFlagger = MockFeatureFlagger()
+    private let skillStore = FakeSkillStore()
 
     init() {
         config.shouldDisplayAnyAIChatFeature = true
@@ -41,8 +46,11 @@ struct SelectionSkillActionsTests {
         config.shouldDisplaySelectionContextMenuItem = true
     }
 
-    private func makeActions(_ skills: [AIChatSkill] = [summarize, translate, tone, explain, pageSkill]) -> SelectionSkillActions {
-        SelectionSkillActions(skills: skills, aiChatMenuConfiguration: config, userLanguage: { "de-DE" })
+    private func makeActions(_ skills: [AIChatSkill] = [summarize, translate, tone, explain, pageSkill],
+                             sidebarSkills: Bool = false) -> SelectionSkillActions {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = sidebarSkills
+        return SelectionSkillActions(skills: skills, userSkill: { [skillStore] in skillStore.skill(named: $0) }, featureFlagger: featureFlagger,
+                                     aiChatMenuConfiguration: config, userLanguage: { "de-DE" })
     }
 
     @available(macOS 13, *)
@@ -93,19 +101,147 @@ struct SelectionSkillActionsTests {
         #expect(makeActions().request(for: SelectionAction.askID, parameter: nil, text: Self.text, sourceLanguage: nil) == .ask)
     }
 
-    // Summarize keeps Duck.ai's structured summary tool, as the context menu item does.
+    // Without the sidebar skills flag, Summarize keeps Duck.ai's structured summary tool, as the context menu item does.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func keepsTheDedicatedSummary() {
-        #expect(makeActions().request(for: Self.summarize.name, parameter: nil, text: Self.text, sourceLanguage: nil) == .summarize)
+    func keepsTheDedicatedSummary_WithTheFlagOff() {
+        #expect(makeActions(sidebarSkills: false).request(for: Self.summarize.name, parameter: nil, text: Self.text, sourceLanguage: nil) == .summarize)
     }
 
     // The user picks the target and the page knows the selection's language.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func translatesIntoThePickedLanguage_FromTheReportedOne() {
-        #expect(makeActions().request(for: Self.translate.name, parameter: "fr", text: Self.text, sourceLanguage: "es")
+    func translatesIntoThePickedLanguage_FromTheReportedOne_WithTheFlagOff() {
+        #expect(makeActions(sidebarSkills: false).request(for: Self.translate.name, parameter: "fr", text: Self.text, sourceLanguage: "es")
                 == .translate(targetLanguage: "fr", sourceLanguage: "es"))
+    }
+
+    // With the flag on, both send their skill's prompt with the selection attached, as Windows does.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func sendsTheSkillPromptForSummarizeAndTranslate_WithTheFlagOn() {
+        let actions = makeActions(sidebarSkills: true)
+
+        #expect(actions.request(for: Self.summarize.name, parameter: nil, text: Self.text, sourceLanguage: nil)
+                == .skill(name: Self.summarize.name, prompt: "Summarize the selected text. Reply in German."))
+        let translate = actions.request(for: Self.translate.name, parameter: "fr", text: Self.text, sourceLanguage: "es")
+        #expect(translate == .skill(name: Self.translate.name, prompt: "Translate the selected text into français."))
+        #expect(actions.request(for: Self.translate.name, parameter: nil, text: Self.text, sourceLanguage: nil) == nil)
+    }
+
+    // MARK: - User overrides
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aUserSkillReplacesThePrompt_ButNotTheLabelOrTheOrder(sidebarSkills: Bool) {
+        let facts = SelectionFacts(text: Self.text, editable: false, selectionType: .text, language: nil)
+        let bundledOrder = makeActions(sidebarSkills: sidebarSkills).actions(for: facts).map(\.id)
+        skillStore.skills = [AIChatSkill(name: "explain-selection", label: "Mine", order: 1, scope: .selection,
+                                         prompt: "Reply only with: override works.", origin: .user)]
+
+        let actions = makeActions(sidebarSkills: sidebarSkills)
+
+        #expect(actions.actions(for: facts).map(\.id) == bundledOrder)
+        #expect(actions.skills.first { $0.name == "explain-selection" }?.displayLabel == "explain-selection")
+        #expect(actions.request(for: Self.explain.name, parameter: nil, text: Self.text, sourceLanguage: nil)
+                == .skill(name: Self.explain.name, prompt: "Reply only with: override works. Reply in German."))
+    }
+
+    enum UnusableOverride: CaseIterable {
+        case blank, oversized, pageScope, bundledOrigin
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: UnusableOverride.allCases)
+    func keepsTheBundledPrompt_ForAnOverrideItCantUse(_ override: UnusableOverride) {
+        let prompt = override == .blank ? "  \n " : override == .oversized ? String(repeating: "a", count: AIChatPublishedSkills.maxPromptBytes + 1) : "Mine."
+        skillStore.skills = [AIChatSkill(name: "explain-selection", label: "Mine", order: 1,
+                                         scope: override == .pageScope ? .page : .selection,
+                                         prompt: prompt, origin: override == .bundledOrigin ? .bundled : .user)]
+
+        #expect(makeActions(sidebarSkills: true).request(for: Self.explain.name, parameter: nil, text: Self.text, sourceLanguage: nil)
+                == .skill(name: Self.explain.name, prompt: "Explain the selected text. Reply in German."))
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func aUserSelectionSkillWithANewNameAddsNoAction() {
+        skillStore.skills = [AIChatSkill(name: "rhyme-selection", label: "Rhyme", order: 1, scope: .selection, prompt: "Rhyme it.", origin: .user)]
+        let actions = makeActions(sidebarSkills: true)
+
+        #expect(!actions.skills.map(\.name).contains("rhyme-selection"))
+        #expect(!actions.actions(for: SelectionFacts(text: Self.text, editable: false, selectionType: .text, language: nil)).map(\.id).contains("rhyme-selection"))
+        #expect(actions.request(for: "rhyme-selection", parameter: nil, text: Self.text, sourceLanguage: nil) == nil)
+    }
+
+    // Change Tone's own prompt carries `{tone}`, so an override of it must still get the chosen tone.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func fillsTheToneIntoAnOverride() {
+        skillStore.skills = [AIChatSkill(name: "change-tone-selection", label: "Tone", order: 1, scope: .selection,
+                                         prompt: "Make it {tone}, please.", origin: .user)]
+
+        #expect(makeActions(sidebarSkills: true).request(for: Self.tone.name, parameter: "Casual", text: Self.text, sourceLanguage: nil)
+                == .skill(name: Self.tone.name, prompt: "Make it casual, please."))
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func fillsTheLanguageIntoATranslateOverride() throws {
+        skillStore.skills = [AIChatSkill(name: "translate-selection", label: "Translate", order: 1, scope: .selection,
+                                         prompt: "Put this in {language}.", origin: .user)]
+
+        let request = makeActions(sidebarSkills: true).request(for: Self.translate.name, parameter: "de-DE", text: Self.text, sourceLanguage: nil)
+
+        #expect(request == .skill(name: Self.translate.name, prompt: "Put this in Deutsch."))
+    }
+
+    // The real store, following the flag as the app does: on, a dropped file overrides Explain; off again, the
+    // bundled prompt and the structured summary come back without a restart.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func followsTheFlag_WhileTheAppRuns() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("SelectionSkills-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("explain-selection", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try """
+        ---
+        name: explain-selection
+        duckai:
+          label: Mine
+          order: 1
+          scope: selection
+        ---
+        Reply only with: override works.
+        """.write(to: folder.appendingPathComponent("SKILL.md"), atomically: true, encoding: .utf8)
+        let store = AIChatSkillStore(userFolder: AIChatUserSkillFolder(root: root, debounce: 0.1), bundledSkills: { [Self.summarize, Self.explain] })
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        store.run(isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatSidebarSkills) }, changes: featureFlagger.updatesPublisher)
+        defer { store.stop() }
+        let actions = SelectionSkillActions(skills: [Self.summarize, Self.explain], userSkill: store.userSkill(named:), featureFlagger: featureFlagger,
+                                            aiChatMenuConfiguration: config, userLanguage: { "de-DE" })
+        let explain = { actions.request(for: Self.explain.name, parameter: nil, text: Self.text, sourceLanguage: nil) }
+
+        try await waitUntil { explain() == .skill(name: Self.explain.name, prompt: "Reply only with: override works. Reply in German.") }
+        #expect(actions.request(for: Self.summarize.name, parameter: nil, text: Self.text, sourceLanguage: nil)
+                == .skill(name: Self.summarize.name, prompt: "Summarize the selected text. Reply in German."))
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = false
+        featureFlagger.triggerUpdate()
+
+        try await waitUntil { explain() == .skill(name: Self.explain.name, prompt: "Explain the selected text. Reply in German.") }
+        #expect(actions.request(for: Self.summarize.name, parameter: nil, text: Self.text, sourceLanguage: nil) == .summarize)
+    }
+
+    private struct Timeout: Error {}
+
+    private func waitUntil(timeout: TimeInterval = 3, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { throw Timeout() }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
     }
 
     @available(macOS 13, *)
@@ -194,5 +330,14 @@ struct SelectionSkillActionsTests {
 
     private static func skill(_ name: String, _ prompt: String, editable: Bool? = nil) -> AIChatSkill {
         AIChatSkill(name: name, label: name, order: 90000, scope: .selection, editable: editable, prompt: prompt)
+    }
+}
+
+/// Stands in for the store's merged list: whatever it holds is what `skill(named:)` finds.
+private final class FakeSkillStore {
+    var skills: [AIChatSkill] = []
+
+    func skill(named name: String) -> AIChatSkill? {
+        skills.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 }

@@ -18,6 +18,7 @@
 
 import AIChat
 import Foundation
+import PrivacyConfig
 
 /// What running a selection action asks Duck.ai to do.
 enum SelectionSkillRequest: Equatable {
@@ -31,20 +32,30 @@ enum SelectionSkillRequest: Equatable {
 
 /// The selection skills as actions, shared by the selection toolbar and the context menu's Duck.ai submenu so both
 /// offer the same actions and send the same requests.
+///
+/// The bundled selection skills decide which actions exist, their order, the selections they fit and their labels. A
+/// user skill of the same name only replaces the prompt, as on Windows. It comes from the skill store, which runs only
+/// while `aiChatSidebarSkills` is on, so without the flag every prompt is the bundled one.
 final class SelectionSkillActions {
 
     /// Not read at init, so the skill files aren't read at launch for users who never select text with the tools on.
     var skills: [AIChatSkill] {
-        skillsProvider().filter { $0.scope == .selection }
+        skillsProvider().filter { $0.scope == .selection }.map(withUserPrompt)
     }
     private let skillsProvider: () -> [AIChatSkill]
+    private let userSkill: (String) -> AIChatSkill?
+    private let featureFlagger: FeatureFlagger?
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     private let userLanguage: () -> String
 
     init(skills: @escaping @autoclosure () -> [AIChatSkill] = AIChatBundledSkills.selectionSkills,
+         userSkill: @escaping (_ named: String) -> AIChatSkill? = { _ in nil },
+         featureFlagger: FeatureFlagger? = nil,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          userLanguage: @escaping () -> String = AIChatTranslator.userLanguage) {
         self.skillsProvider = skills
+        self.userSkill = userSkill
+        self.featureFlagger = featureFlagger
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.userLanguage = userLanguage
     }
@@ -98,16 +109,53 @@ final class SelectionSkillActions {
             return nil
         }
 
-        switch skill.name {
-        case AIChatBundledSkills.summarizeSelection:
-            return .summarize
-        case AIChatBundledSkills.translateSelection:
-            guard let parameter else { return nil }
-            return .translate(targetLanguage: parameter, sourceLanguage: sourceLanguage)
-        default:
-            let prompt = filled(skill.prompt, parameter: skillParameter, value: parameter)
-            return .skill(name: skill.name, prompt: withReplyLanguage(prompt, for: skill, parameter: skillParameter))
+        // Without the flag, Summarize and Translate keep Duck.ai's structured tools, so remote config can take the
+        // prompt payload back.
+        if featureFlagger?.isFeatureOn(.aiChatSidebarSkills) != true {
+            switch skill.name {
+            case AIChatBundledSkills.summarizeSelection:
+                return .summarize
+            case AIChatBundledSkills.translateSelection:
+                guard let parameter else { return nil }
+                return .translate(targetLanguage: parameter, sourceLanguage: sourceLanguage)
+            default:
+                break
+            }
         }
+        let prompt = filled(skill.prompt, parameter: skillParameter, value: parameter)
+        return .skill(name: skill.name, prompt: withReplyLanguage(prompt, for: skill, parameter: skillParameter))
+    }
+
+    /// Same checks as Windows. The `{tone}` rule that keeps a skill off Duck.ai doesn't apply: an override of Change
+    /// Tone needs `{tone}`, which this side fills.
+    private func withUserPrompt(_ skill: AIChatSkill) -> AIChatSkill {
+        guard let user = userSkill(skill.name),
+              user.origin == .user,
+              user.scope == .selection,
+              !user.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              user.prompt.utf8.count <= AIChatPublishedSkills.maxPromptBytes else {
+            return skill
+        }
+        return AIChatSkill(name: skill.name,
+                           label: skill.label,
+                           description: skill.description,
+                           icon: skill.icon,
+                           order: skill.order,
+                           scope: skill.scope,
+                           jsonLdType: skill.jsonLdType,
+                           ogType: skill.ogType,
+                           domain: skill.domain,
+                           fallbackOnly: skill.fallbackOnly,
+                           disableModelInvocation: skill.disableModelInvocation,
+                           hasPresentation: skill.hasPresentation,
+                           selectionTypes: skill.selectionTypes,
+                           editable: skill.editable,
+                           condition: skill.condition,
+                           minLength: skill.minLength,
+                           maxLength: skill.maxLength,
+                           prompt: user.prompt,
+                           localizedLabel: skill.localizedLabel,
+                           origin: skill.origin)
     }
 
     private func filled(_ prompt: String, parameter: SelectionSkillParameter?, value: String?) -> String {

@@ -153,6 +153,19 @@ def parse_stringsdict(content: Optional[str]) -> Dict[Path_, str]:
     return leaves(data)
 
 
+def bind_substitutions(value: str, localization: dict) -> str:
+    """Number each unnumbered substitution in an xcstrings value with its argNum, which binds it to its argument
+    whatever its order in the text: `%#@total@` with argNum 2 becomes `%2$#@total@`."""
+    substitutions = localization.get('substitutions')
+    if not isinstance(substitutions, dict):
+        return value
+    def bind(match: re.Match) -> str:
+        substitution = substitutions.get(match[1])
+        argument = substitution.get('argNum') if isinstance(substitution, dict) else None
+        return f'%{argument}$#@{match[1]}@' if isinstance(argument, int) else match[0]
+    return re.sub(r'%#@(\w+)@', bind, value)
+
+
 def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple[str, str], Dict[Path_, str]]]:
     """Return the keys and {(key, locale): {path: value}} for every translated value, English included, or nothing for
     a file that doesn't exist. Raises ValueError when the content isn't a string catalog."""
@@ -168,7 +181,8 @@ def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple
         if not isinstance(localizations, dict):
             raise ValueError(f'{key} has no localizations dictionary')
         for locale, localization in localizations.items():
-            values = {path: value for path, value in leaves(localization).items() if path[-1] == 'value'}
+            values = {path: bind_substitutions(value, localization) for path, value in leaves(localization).items()
+                      if path[-1] == 'value'}
             if values:
                 translations[(key, locale)] = values
     return set(strings), translations

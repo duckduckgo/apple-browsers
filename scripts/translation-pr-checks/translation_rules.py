@@ -54,17 +54,17 @@ def placeholder_problem(translation: str, english: List[str], plural: bool, firs
     plural variant's variable. English without specifiers is never formatted, so a percent sign in its translation is
     just text."""
     english_positions: Dict[int, Set[str]] = {}
-    english_variables: Set[str] = set()
+    english_variables: Dict[str, Set[int]] = {}
     for value in english:
         value_positions, value_variables = specifiers(value, first_position)
         for position, kind in value_positions.items():
             english_positions.setdefault(position, set()).add(kind)
-        english_variables |= set(value_variables)
+        for variable, position in value_variables.items():
+            english_variables.setdefault(variable, set()).add(position)
     if not english_positions and not english_variables:
         return None
     positions, variables = specifiers(translation, first_position)
-    variables = set(variables)
-    unknown = variables - english_variables - {'arg'}
+    unknown = set(variables) - set(english_variables) - {'arg'}
     if unknown:
         return f"Unknown plural variable {', '.join(sorted(unknown))}"
     for position, kind in sorted(positions.items()):
@@ -72,11 +72,16 @@ def placeholder_problem(translation: str, english: List[str], plural: bool, firs
             return f'Extra {kind} argument {position}'
         if kind not in english_positions[position]:
             return f"Argument {position} is {kind}, English has {' or '.join(sorted(english_positions[position]))}"
+    for variable, position in sorted(variables.items()):
+        if variable != 'arg' and position not in english_variables[variable]:
+            english_position = ' or '.join(str(english) for english in sorted(english_variables[variable]))
+            return f'Plural variable {variable} is argument {position}, English has {english_position}'
     missing = sorted(set(english_positions) - set(positions))
     if missing and not plural:
         return f"Missing argument {', '.join(str(position) for position in missing)}"
-    if english_variables - {'arg'} - variables and not plural:
-        return f"Missing plural variable {', '.join(sorted(english_variables - {'arg'} - variables))}"
+    missing_variables = set(english_variables) - {'arg'} - set(variables)
+    if missing_variables and not plural:
+        return f"Missing plural variable {', '.join(sorted(missing_variables))}"
     return None
 
 

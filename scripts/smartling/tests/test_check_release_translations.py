@@ -187,6 +187,36 @@ class CheckTests(unittest.TestCase):
 
                 self.assertEqual([(f.needs_fix, f.problem) for f in findings], problems * 2)
 
+    def testWhenATranslationBindsAPluralVariableToAnotherArgumentThenItNeedsAFix(self):
+        findings = check({
+            ENGLISH_STRINGSDICT: stringsdict('%1$@, %2$#@count@', {'one': '%d new', 'other': '%d new'}),
+            CZECH_STRINGSDICT: stringsdict('%1$@, %1$#@count@', {'one': '%d neu', 'other': '%d neu'}),
+        })
+
+        self.assertEqual([(f.needs_fix, f.problem) for f in findings],
+                         [(True, 'Plural variable count is argument 1, English has 2')])
+
+    def testWhenXcstringsSubstitutionsAreReorderedThenTheirArgNumBindsThem(self):
+        def localization(format_key, total_variant):
+            def substitution(argument, variant):
+                plural = {category: {'stringUnit': {'state': 'translated', 'value': variant}} for category in ('one', 'other')}
+                return {'argNum': argument, 'formatSpecifier': 'lld', 'variations': {'plural': plural}}
+            return {'stringUnit': {'state': 'translated', 'value': format_key},
+                    'substitutions': {'done': substitution(2, '%lld done'), 'total': substitution(1, total_variant)}}
+
+        for format_key, variant, problems in [
+            ('%#@total@: %#@done@', '%1$lld gesamt', []),
+            ('%#@done@ von %#@total@', '%lld gesamt', []),
+            ('%#@done@ von %#@total@', '%2$lld gesamt', [(True, 'Extra integer argument 2')] * 2),
+        ]:
+            with self.subTest(format_key=format_key, variant=variant):
+                content = json.dumps({'sourceLanguage': 'en', 'strings': {'progress': {'localizations': {
+                    'en': localization('%#@done@ of %#@total@', '%lld total'), 'de': localization(format_key, variant)}}}})
+
+                findings = check({XCSTRINGS: content})
+
+                self.assertEqual([(f.needs_fix, f.problem) for f in findings], problems)
+
     def testWhenThePluralValueTypeIsAnotherIntegerTypeThenItIsNotFlagged(self):
         findings = check({
             ENGLISH_STRINGSDICT: stringsdict('%#@count@', {'one': '%d site', 'other': '%d sites'}),

@@ -16,51 +16,44 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import FeatureFlags_macOS
-import os.log
-import Persistence
 import PrivacyConfig
 import WebExtensions
 
 enum PasswordManagerPromoOffer: Equatable {
-    /// Offers to add the password manager the user already has.
-    case install(ChromeWebStoreListing)
+    /// Offers to add a password manager detected in the source browser.
+    case install(ChromeWebStoreListing, detectedIn: DataImport.Source)
     /// Points to the password manager extensions in the catalog.
     case discover
 }
 
-enum PasswordManagerPromoPlacement {
-    /// Passwords settings and panel, where discovery stays for good.
-    case passwords
-    /// New Tab Page card and app menu item, where discovery can be dismissed.
-    case elsewhere
-}
-
 /// Decides what to offer the user about password manager extensions, if anything.
 @MainActor
-struct PasswordManagerPromoOfferDecider {
+protocol PasswordManagerPromoOfferDeciding {
+    func decideOffer() -> PasswordManagerPromoOffer?
+}
 
-    private let installDeclinedKey = "password-manager-promo-install-declined"
-    private let discoverDismissedKey = "password-manager-promo-discover-dismissed"
+@MainActor
+struct PasswordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding {
+
     private let availability: WebExtensionAvailabilityProviding
     private let featureFlagger: FeatureFlagger
     private let webExtensionManager: () -> WebExtensionManaging?
     private let detectedExtensions: DetectedPasswordManagerExtensionsStore
-    private let keyValueStore: ThrowingKeyValueStoring
 
     init(availability: WebExtensionAvailabilityProviding,
          featureFlagger: FeatureFlagger,
          webExtensionManager: @escaping () -> WebExtensionManaging?,
-         detectedExtensions: DetectedPasswordManagerExtensionsStore,
-         keyValueStore: ThrowingKeyValueStoring) {
+         detectedExtensions: DetectedPasswordManagerExtensionsStore) {
         self.availability = availability
         self.featureFlagger = featureFlagger
         self.webExtensionManager = webExtensionManager
         self.detectedExtensions = detectedExtensions
-        self.keyValueStore = keyValueStore
     }
 
-    func decideOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer? {
+    func decideOffer() -> PasswordManagerPromoOffer? {
+        // Available?
         guard
             availability.isExtensionManagementAvailable,
             featureFlagger.isFeatureOn(.passwordManagerExtensionPromos),
@@ -70,34 +63,26 @@ struct PasswordManagerPromoOfferDecider {
             return nil
         }
 
-        let passwordManagers = offeredPasswordManagers(in: store)
-        guard !passwordManagers.isEmpty, !isPasswordManagerInstalled(in: store) else {
+        let catalogPasswordManagerListings = offeredPasswordManagers(in: store)
+        if catalogPasswordManagerListings.isEmpty {
             return nil
         }
 
-        if let listing = listingToInstall(among: passwordManagers) {
-            return .install(listing)
+        // Skip the promo if a password manager is already installed.
+        if isPasswordManagerInstalled(in: store) {
+            return nil
         }
 
-        return discoverOffer(for: placement)
-    }
-
-    /// The user chose Not Now: the install offer never comes back, and discovery takes its place.
-    func declineInstall() {
-        do {
-            try keyValueStore.set(true, forKey: installDeclinedKey)
-        } catch {
-            Logger.webExtensions.error("Could not save the declined password manager install offer: \(error.localizedDescription)")
+        // Did we detect a Password Manager during an Import?
+        let detectedPasswordManagers = detectedExtensions.extensions
+        for (identifier, listing) in catalogPasswordManagerListings {
+            if let detected = detectedPasswordManagers.first(where: { $0.extensionID.rawValue == identifier }) {
+                return .install(listing, detectedIn: detected.browser)
+            }
         }
-    }
 
-    /// The user dismissed discovery: it only stays where passwords are managed.
-    func dismissDiscover() {
-        do {
-            try keyValueStore.set(true, forKey: discoverDismissedKey)
-        } catch {
-            Logger.webExtensions.error("Could not save the dismissed password manager discovery offer: \(error.localizedDescription)")
-        }
+        // Fall back to discovery in the catalog.
+        return .discover
     }
 }
 
@@ -118,41 +103,5 @@ private extension PasswordManagerPromoOfferDecider {
     @available(macOS 15.4, *)
     func isPasswordManagerInstalled(in store: ChromeWebStoreManaging) -> Bool {
         ChromeWebStoreID.allCases.contains { store.status(for: $0.rawValue) == .installed }
-    }
-
-    /// The detected password manager to offer, the same in every placement until the user declines it.
-    func listingToInstall(among passwordManagers: [(identifier: String, listing: ChromeWebStoreListing)]) -> ChromeWebStoreListing? {
-        guard !isInstallDeclined else {
-            return nil
-        }
-        let detected = detectedExtensions.extensions.keys.map(\.rawValue)
-        return passwordManagers.first { detected.contains($0.identifier) }?.listing
-    }
-
-    func discoverOffer(for placement: PasswordManagerPromoPlacement) -> PasswordManagerPromoOffer? {
-        switch placement {
-        case .passwords:
-            return .discover
-        case .elsewhere:
-            return isDiscoverDismissed ? nil : .discover
-        }
-    }
-
-    var isInstallDeclined: Bool {
-        do {
-            return try keyValueStore.object(forKey: installDeclinedKey) as? Bool ?? false
-        } catch {
-            Logger.webExtensions.error("Could not read the declined password manager install offer: \(error.localizedDescription)")
-            return false
-        }
-    }
-
-    var isDiscoverDismissed: Bool {
-        do {
-            return try keyValueStore.object(forKey: discoverDismissedKey) as? Bool ?? false
-        } catch {
-            Logger.webExtensions.error("Could not read the dismissed password manager discovery offer: \(error.localizedDescription)")
-            return false
-        }
     }
 }

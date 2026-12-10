@@ -231,7 +231,6 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         case .failure:
             // No cancellation entry
             await manageAppleSubscription(entry: nil)
-            undoCancellationInstrumentation.storeFallbackFinished(subscription: state.subscriptionInfo)
         }
     }
 

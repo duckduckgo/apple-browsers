@@ -30,6 +30,7 @@ actor WideEventService {
     private let subscriptionManager: SubscriptionManager
     private let subscriptionCancellationObserver: SubscriptionCancellationWideEventObserving
     private let isSyncSetupWideEventEnabled: () -> Bool
+    private let subscriptionUndoCancellationInstrumentation: SubscriptionUndoCancellationInstrumentation
 
     private var isProcessing = false
     private var isProcessingLaunchOnlyEvents = false
@@ -38,6 +39,7 @@ actor WideEventService {
         self.wideEvent = wideEvent
         self.subscriptionManager = subscriptionManager
         self.isSyncSetupWideEventEnabled = isSyncSetupWideEventEnabled
+        self.subscriptionUndoCancellationInstrumentation = SubscriptionUndoCancellationInstrumentation(wideEvent: wideEvent)
         self.subscriptionCancellationObserver = Self.makeSubscriptionCancellationObserver(wideEvent: wideEvent,
                                                                                          subscriptionManager: subscriptionManager)
     }
@@ -63,6 +65,9 @@ actor WideEventService {
             await processCompletion(PostIdleSessionWideEventData.self, trigger: trigger)
             await processCompletion(NewTabPageSessionWideEventData.self, trigger: trigger)
             await processSubscriptionCancellationCompletion(trigger: trigger)
+            await subscriptionUndoCancellationInstrumentation.completePendingFlows { [subscriptionManager] in
+                try await subscriptionManager.getSubscription(forceRefresh: true)
+            }
 
             isProcessing = false
         }

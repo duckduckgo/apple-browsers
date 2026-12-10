@@ -23,6 +23,7 @@ from xml.parsers.expat import ExpatError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'translation-pr-checks'))
 from check_marker_consistency import marker_issues
+from translation_rules import SPECIFIER_TYPES, link_problem, placeholder_problem, tag_problem
 from localization_utils import get_merge_base
 
 LOCALIZATION_EXTENSIONS = ('.strings', '.stringsdict', '.xcstrings')
@@ -30,18 +31,6 @@ STRINGS_TOKEN = re.compile(
     r'\s+|/\*.*?\*/|//[^\n]*|"(?P<key>(?:[^"\\]|\\.)*)"\s*=\s*"(?P<value>(?:[^"\\]|\\.)*)"\s*;',
     re.DOTALL,
 )
-SPECIFIER = re.compile(
-    r"%arg|%(?:(?P<variable_position>\d+)\$)?#@(?P<variable>\w+)@|%%"
-    r"|%(?:(?P<position>\d+)\$)?[-+#0']*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?(?P<type>[@dDiuUxXoOfFeEgGcCsSaAp])"
-)
-SPECIFIER_TYPES = {
-    **dict.fromkeys('dDiuUxXoOcC', 'integer'),
-    **dict.fromkeys('fFeEgGaA', 'decimal'),
-    '@': 'object',
-    's': 'C string',
-    'S': 'C string',
-    'p': 'pointer',
-}
 PLURAL_CATEGORIES = {'zero', 'one', 'two', 'few', 'many', 'other'}
 COMMENT_MARKER = '<!-- smartling-release-translations-check'
 MAX_ROWS = 40
@@ -59,59 +48,6 @@ class Finding:
     locale: str
     translation: str = ''
     english: str = ''
-
-
-def specifiers(value: str) -> Tuple[Dict[int, str], Set[str]]:
-    """Return the format specifiers by argument position, and the stringsdict and xcstrings plural variables.
-    Positional specifiers keep their position; the others, plural variables included, are numbered in order among
-    themselves, which is how a stringsdict plural's own %d refers to its count."""
-    positions, variables, sequence = {}, set(), 0
-    for match in SPECIFIER.finditer(value):
-        if match[0] == '%%':
-            continue
-        if match[0] == '%arg':
-            variables.add('arg')
-        elif match['variable']:
-            variables.add(match['variable'])
-            if not match['variable_position']:
-                sequence += 1
-        else:
-            if not match['position']:
-                sequence += 1
-            position = int(match['position']) if match['position'] else sequence
-            positions[position] = SPECIFIER_TYPES.get(match['type'], match['type'])
-    return positions, variables
-
-
-def placeholder_problem(translation: str, english: List[str], plural: bool) -> Optional[str]:
-    """Describe how the translation's format specifiers differ from English, or return None when they match. A plural
-    variant is compared with each English variant of its plural, and may leave out a specifier, since languages word
-    their plural categories differently. English without specifiers is never formatted, so a percent sign in its
-    translation is just text."""
-    english_positions: Dict[int, Set[str]] = {}
-    english_variables: Set[str] = set()
-    for value in english:
-        value_positions, value_variables = specifiers(value)
-        for position, kind in value_positions.items():
-            english_positions.setdefault(position, set()).add(kind)
-        english_variables |= value_variables
-    if not english_positions and not english_variables:
-        return None
-    positions, variables = specifiers(translation)
-    unknown = variables - english_variables - {'arg'}
-    if unknown:
-        return f"Unknown plural variable {', '.join(sorted(unknown))}"
-    for position, kind in sorted(positions.items()):
-        if position not in english_positions:
-            return f'Extra {kind} argument {position}'
-        if kind not in english_positions[position]:
-            return f"Argument {position} is {kind}, English has {' or '.join(sorted(english_positions[position]))}"
-    missing = sorted(set(english_positions) - set(positions))
-    if missing and not plural:
-        return f"Missing argument {', '.join(str(position) for position in missing)}"
-    if english_variables - {'arg'} - variables and not plural:
-        return f"Missing plural variable {', '.join(sorted(english_variables - {'arg'} - variables))}"
-    return None
 
 
 def value_type(value: str) -> str:
@@ -243,6 +179,8 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
     problem = placeholder_problem(translation, english_specifiers, is_plural(path))
     if problem:
         findings.append(finding(True, problem))
+    findings.extend(finding(True, problem) for problem in (link_problem(translation, english_text),
+                                                          tag_problem(translation, english_text)) if problem)
     findings.extend(finding(False, f'Bold markers: {issue}') for issue in marker_issues(english_text, translation))
     if previous and previous != english_text and translation == english_text and len(re.findall(r'\w{2,}', translation)) >= 3:
         findings.append(finding(False, 'Translation replaced by the English text'))
@@ -407,7 +345,8 @@ def comment(findings: List[Finding], run_url: str) -> str:
     lines += ['', '<details><summary>What this checks</summary>', '',
               'Each translation this pull request changes is compared with the release branch\'s English:',
               '- **Needs a fix:** format specifiers (`%@`, `%d`, `%1$@`, plural variables) that are missing, extra or '
-              'of another type, files that don\'t parse or were deleted, and files other than `.strings`, '
+              'of another type, markdown links and HTML tags that are missing or broken, files that don\'t parse or were '
+              'deleted, and files other than `.strings`, '
               '`.stringsdict` and `.xcstrings`.',
               '- **Warnings:** bold `**` markers that differ from English, empty or removed translations, '
               'translations replaced by the English text, translations less than half their previous length, and '

@@ -91,6 +91,18 @@ class CheckTests(unittest.TestCase):
         self.assertEqual([(f.needs_fix, f.problem, f.locale, f.key) for f in findings], [(True, 'Missing argument 1', 'de', 'open.in')])
         self.assertEqual(CHECK.verdict(findings), 'fix')
 
+    def testWhenAChangedTranslationBreaksALinkOrDropsATagThenItNeedsAFix(self):
+        findings = check(
+            {ENGLISH_STRINGS: strings({'help': '[Learn More](ddgQuickLink://duckduckgo.com/help)', 'note': 'Private.<br />Not this?'}),
+             GERMAN_STRINGS: strings({'help': '[Mehr erfahren] (ddgQuickLink://duckduckgo.com/help)', 'note': 'Privat. Nicht das?'})},
+            {GERMAN_STRINGS: strings({'help': '[Mehr erfahren](ddgQuickLink://duckduckgo.com/help)', 'note': 'Privat.<br />Nicht das?'})},
+        )
+
+        self.assertEqual(sorted((f.needs_fix, f.problem, f.key) for f in findings), [
+            (True, 'Missing link to ddgQuickLink://duckduckgo.com/help', 'help'),
+            (True, 'Missing tag <br/>', 'note'),
+        ])
+
     def testWhenATranslationIsUnchangedThenItIsNotChecked(self):
         findings = check(
             {ENGLISH_STRINGS: strings({'open.in': 'Open in %@'}), GERMAN_STRINGS: strings({'open.in': 'Öffnen in'})},

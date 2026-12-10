@@ -112,8 +112,8 @@ Per sub-feature:
   UUID. Clicking it fires `web_extension_toolbar_clicked_macos`. Covered by
   `macOS/UnitTests/WebExtensions/WebExtensionNavigationBarUpdaterTests.swift`.
 - `webext-cws-permissions`: not driven; a runtime request needs the extension's own UI. Covered by
-  `WebExtensionPermissionPromptTests` and `WebExtensionNavigationBarUpdaterTests`. Reachable: offer 3.0 in
-  `webext-cws-update` below.
+  `WebExtensionPermissionPromptTests` and `WebExtensionNavigationBarUpdaterTests`. Reachable for an update: v1 → 3.0
+  in `webext-cws-update` below.
 - `webext-cws-update`: `DEFAULTS = {"web-extension-manual-update-testing": True}` (the test profile, from launch),
   `LIVE = []`. Debug → `startUpdateTestServer`, then `activate()` (the control page opens in the default browser);
   Debug → `installUpdateTestFixture`, `press("Add Extension")`; `navigate("http://127.0.0.1:18765/")`,
@@ -123,6 +123,13 @@ Per sub-feature:
   `examples/t11_cws_update.py`. The test profile fires no install or update pixels. Not proved: an update from the
   Chrome Web Store itself, and applying at the next launch. Covered by `ChromeWebStoreManualUpdateTestingTests` and
   `ChromeWebStoreServiceTests`.
+
+  An update that asks for new permissions: the same steps with `click("Offer v3 (3.0, extra permissions)")` after
+  installing v1. Once 3.0 applies, the extension is disabled until the user accepts its new permissions (the
+  `webext-cws-permissions` update state). From code, not run here: the installation is marked `isDisabledByUpdate`,
+  the manager lists it in `updateDisabledExtensions`, its toolbar button is dimmed with a "!" badge that opens "<name>
+  needs new permissions" and "Accept Permissions", and `web_extension_update_disabled_macos` fires. No worked proof;
+  the toolbar button can't be named in advance.
 
 No XCUITest covers the store page, the Settings pane or toolbar buttons.
 

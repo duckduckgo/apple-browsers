@@ -7,6 +7,7 @@
 #   reset   <topic> begin|end           this Mac, prove --base: park the Debug app's data before a run, put it back
 #                                       after; move the run's new Downloads files to the Trash (reset.json)
 #   build   <topic> [worktree] [--automation] [--language <l> --locale <l>] [--keep-onboarding] [--no-launch]
+#           [--configuration CI|Debug]
 #                                       build, record source fingerprint + hashes, launch (en-US, internal user),
 #                                       wait until ready, start the PixelKit stream; in a VM, copy the app there
 #                                       and skip onboarding unless --keep-onboarding; --no-launch stops after the build
@@ -35,10 +36,12 @@
 set -euo pipefail
 
 BUNDLE_ID="com.duckduckgo.macos.browser.debug"
-# CI, not Debug: it signs with Developer ID and a match profile, which has no device list, so the app runs on any Mac
+# CI by default: it signs with Developer ID and a match profile, which has no device list, so the app runs on any Mac
 # or VM. Same .debug bundle id and app groups as Debug, and DEBUG in the app target. Xcode builds Swift packages in
 # release under CI: SPM_FORCE_DEBUG=1 (as macos_pr_checks.yml sets it) keeps DEBUG in AppKitExtensions and WideEvent,
 # or the app counts as a production build (real pixels, no AutomationServer) and writes no wide event validation log.
+# Debug (build --configuration Debug) signs every target, the VPN's system extension included, with the team's
+# development profiles: it runs only on a Mac or VM whose Provisioning UDID is registered with the team.
 CONFIGURATION="CI"
 # The app reads pinned flags (FeatureFlagLocalOverrides) from UserDefaults.appConfiguration: this app group's
 # preferences, kept in its group container, not in the $BUNDLE_ID domain.
@@ -276,10 +279,13 @@ build)
             --locale) locale=$2; shift ;;
             --keep-onboarding) skip_onboarding=0 ;;
             --no-launch) launch=0 ;;
+            --configuration) CONFIGURATION=$2; shift ;;
             *) echo "build: unknown option $1"; exit 64 ;;
         esac
         shift
     done
+    [[ "$CONFIGURATION" == CI || "$CONFIGURATION" == Debug ]] \
+        || { echo "build: --configuration must be CI or Debug, not $CONFIGURATION"; exit 64; }
     worktree=$(cd "$worktree" && pwd)
     resolved=$(resolve_derived_data "$worktree")
     DERIVED_DATA=${resolved%%	*}
@@ -304,6 +310,8 @@ build)
     # DEPLOYMENT_LOCATION=NO: a LocalOverrides.xcconfig that installs into /Applications/DEBUG leaves only a symlink here.
     build_args=(-configuration "$CONFIGURATION" -destination "platform=macOS" -skipPackagePluginValidation -skipMacroValidation
                 -skipPackageUpdates DEPLOYMENT_LOCATION=NO "PRODUCT_NAME_PREFIX=$APP_NAME" build)
+    # Lets Xcode add a newly registered VM to the development profiles.
+    if [[ "$CONFIGURATION" == Debug ]]; then build_args=(-allowProvisioningUpdates "${build_args[@]}"); fi
     log="$RUN_DIR/build.log"
     if ! xcb "${build_args[@]}" > "$log" 2>&1; then
         ok=0
@@ -345,8 +353,9 @@ build)
     fi
     source_json=$(helper fingerprint "$worktree")
     hashes_json=$(helper hash "$exe" "$exe.debug.dylib")
-    printf '{"worktree": "%s", "build_start": %s, "build_end": %s, "derived_data": "%s", "app": "%s", "source": %s, "hashes": %s}\n' \
-        "$worktree" "$build_start" "$build_end" "$DERIVED_DATA" "$app" "$source_json" "$hashes_json" > "$RUN_DIR/build.json"
+    printf '{"worktree": "%s", "configuration": "%s", "build_start": %s, "build_end": %s, "derived_data": "%s", "app": "%s", "source": %s, "hashes": %s}\n' \
+        "$worktree" "$CONFIGURATION" "$build_start" "$build_end" "$DERIVED_DATA" "$app" "$source_json" "$hashes_json" \
+        > "$RUN_DIR/build.json"
     (( launch )) || { echo "built $app"; exit 0; }
 
     target_app="$app"
@@ -378,7 +387,9 @@ build)
         "$target_app" ${open_env[@]+"${open_env[@]}"} --args "${launch_args[@]}")
     pid=""
     for _ in $(seq 60); do pid=$(app_pid); [[ -n "$pid" ]] && break; sleep 1; done
-    [[ -n "$pid" ]] || { echo "NOT LAUNCHED: no $APP_NAME process after 60 s${VM:+ in $VM (AMFI? is the app signed with Developer ID? see SKILL.md, Signing)}"; exit 2; }
+    amfi="is the app signed with Developer ID?"
+    if [[ "$CONFIGURATION" == Debug ]]; then amfi="is this VM's Provisioning UDID registered with the team?"; fi
+    [[ -n "$pid" ]] || { echo "NOT LAUNCHED: no $APP_NAME process after 60 s${VM:+ in $VM (AMFI? $amfi see SKILL.md, Signing)}"; exit 2; }
     printf '{"pid": %s, "launched": %s, "language": "%s", "locale": "%s", "internal_user": true, "automation_port": %s, "vm": %s}\n' \
         "$pid" "$launched" "$language" "$locale" "$port" "$([[ -n "$VM" ]] && echo "\"$VM\"" || echo null)" > "$RUN_DIR/launch.json"
 

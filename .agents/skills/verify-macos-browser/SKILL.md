@@ -184,16 +184,17 @@ then each `examples/*.py` must PASS.
 - `build` compiles here (one build at a time), copies the app with `tar`, checks its hashes, launches it in the VM
   and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding). Pixels stream back over ssh.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
-- `NOT LAUNCHED` in a VM is usually AMFI: the app isn't signed with Developer ID (see Signing).
+- `NOT LAUNCHED` in a VM is usually AMFI: a CI build isn't signed with Developer ID, or the VM running a Debug build
+  isn't registered with the team (see Signing).
   `NOT READY` with no window: a keychain dialog waits in the VM (VM-SETUP.md step 4).
 
 ## Signing
 
-`build` uses the **CI** configuration, not Debug: a debug build (`DEBUG` in the app target, `.debug` bundle id and
-app groups, the same app data as Debug) signed with Developer ID and the match profile
-`match Direct com.duckduckgo.macos.browser.debug macos`. That profile has no device list, so the app runs on any Mac
-and in any VM with no device registration. The build isn't notarized. It has no quarantine attribute (built here,
-copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
+`build` uses the **CI** configuration unless the proof sets `CONFIGURATION = "Debug"`: a debug build (`DEBUG` in
+the app target, `.debug` bundle id and app groups, the same app data as Debug) signed with Developer ID and the match
+profile `match Direct com.duckduckgo.macos.browser.debug macos`. That profile has no device list, so the app runs on
+any Mac and in any VM with no device registration. The build isn't notarized. It has no quarantine attribute (built
+here, copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
 
 - **Setup, once per Mac:** `cd macOS && bundle exec fastlane sync_signing_ci` (read-only match). It needs read access
   to the match repo and its passphrase, and installs the Developer ID Application certificate and private key in
@@ -206,6 +207,13 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
   evaluated. So `build` uses its own `.build/DerivedData-verify` (the main checkout's, shared by worktrees), never
   Xcode's, and its first build is a full build. A build that compiles AppKitExtensions without `DEBUG` stops with
   `PACKAGES NOT DEBUG`: remove that DerivedData. Don't point `VERIFY_DERIVED_DATA` at one Xcode uses.
+- **Debug**, only when the feature's map asks for it (its Preconditions name `CONFIGURATION = "Debug"`): CI leaves
+  some targets unsigned for a VM, such as the VPN's system extension, which it signs ad hoc. Debug signs every target
+  with the team's development certificate and Xcode's profiles, so it runs only on a Mac or VM registered with the
+  team. Once per VM, read its UDID (`ssh vm-1 'system_profiler SPHardwareDataType | grep "Provisioning UDID"'`) and
+  add it in the Apple Developer portal under Devices; keep Xcode signed in to the team. `build` passes
+  `-allowProvisioningUpdates`, so Xcode adds the new device to the profiles. Its first build is a full build. A VM
+  that ran the other configuration's signature may ask once for keychain access (VM-SETUP.md, step 4).
 
 ## Stop and ask the user
 

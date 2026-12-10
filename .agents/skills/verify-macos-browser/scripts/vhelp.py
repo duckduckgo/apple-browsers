@@ -335,6 +335,7 @@ def cmd_manifest(run_dir, skill_dir, topic):
     manifest = dict(
         topic=topic,
         worktree=build.get("worktree"),
+        configuration=build.get("configuration"),
         revision=build.get("source", {}).get("head"),
         dirty=build.get("source", {}).get("dirty"),
         source_fingerprint=build.get("source", {}).get("stamp"),

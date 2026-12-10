@@ -4,8 +4,9 @@ A proof is a short Python file written for one change, saved with its evidence, 
 claim; it defines `run(mac)` and may set `FLAGS = {"caseName": True}` (FeatureFlag cases to pin), `LIVE = ["duck.ai"]`
 (live services it depends on: any other non-local host the app loaded is flagged in the report) and
 `AUTOMATION = True` (start the AutomationServer for `url()` and `navigate()`, and collect the hosts the app loaded;
-it turns off popup blocking and the quit survey, so never use it to verify either) and `CONDITIONS` (what screenshots
-depend on: set before the proof, undone after it; see CONDITION_KEYS).
+it turns off popup blocking and the quit survey, so never use it to verify either), `CONDITIONS` (what screenshots
+depend on: set before the proof, undone after it; see CONDITION_KEYS) and `CONFIGURATION = "Debug"` (build Debug, not
+CI, for a feature whose map asks for it; see SKILL.md, Signing).
 
 Every action goes through verify.sh, the low-level layer. The harness keeps one run record (the checks in the order
 they ran, problems, warnings, notes, unverified items, the phase reached); the verdict and report.md come from it alone.
@@ -52,6 +53,7 @@ FLAGS = {}          # FeatureFlag cases to pin, e.g. {"someFlag": True}; every f
 LIVE = []           # live services this proof depends on, e.g. ["duck.ai"]
 AUTOMATION = False  # True for url()/navigate(); turns off popup blocking and the quit survey
 CONDITIONS = {}     # what screenshots depend on, e.g. dict(appearance="dark", window=(40, 60, 1280, 800), language="en")
+CONFIGURATION = "CI"  # "Debug" only when the feature's map asks for it
 
 
 def run(mac):
@@ -250,7 +252,8 @@ def report(doc, rec, manifest, evidence):
     lines += ["", "## Details", "",
               f"- Revision: `{(m.get('revision') or '?')[:12]}`"
               + {True: " (uncommitted changes)", False: " (clean)"}.get(m.get("dirty"), ""),
-              f"- App build: .debug.dylib {_short(hashes.get(dylib))}; running: {_short(running.get(dylib))}"
+              f"- App build: {m.get('configuration') or '?'} configuration, .debug.dylib {_short(hashes.get(dylib))}; "
+              f"running: {_short(running.get(dylib))}"
               + (" (same binary, checked by doctor)" if dylib and running.get(dylib) == hashes.get(dylib) else ""),
               f"- Target: {target}",
               f"- Pinned flags: {', '.join(m.get('flags') or []) or '(none)'}",
@@ -596,6 +599,8 @@ def load(path, checkout=ROOT):
         problems.append("LIVE must be a list of service names")
     if not isinstance(getattr(mod, "AUTOMATION", False), bool):
         problems.append("AUTOMATION must be True or False")
+    if getattr(mod, "CONFIGURATION", "CI") not in ("CI", "Debug"):
+        problems.append('CONFIGURATION must be "CI" or "Debug"')
     problems += condition_problems(getattr(mod, "CONDITIONS", {}))
     return mod, problems
 
@@ -755,6 +760,7 @@ def run_one(mod, proof, evidence, topic, target, video, checkout, rerun, shown_d
         for name, on in flags.items():
             mac._do("flag", name, "on" if on else "off")
         mac._do("build", checkout, *(["--automation"] if mac.automation else []),
+                "--configuration", getattr(mod, "CONFIGURATION", "CI"),
                 "--language", conditions.get("language", "en"), "--locale", conditions.get("locale", "en_US"))
         doctor = mac._do("doctor")
         running = json.loads(re.search(r"^running_hashes=(.*)$", doctor, re.M).group(1))

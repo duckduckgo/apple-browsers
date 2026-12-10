@@ -13,6 +13,8 @@ this skill can't drive yet is under Not verifiable yet instead, with why.
 ## Baseline preconditions
 
 - The build is current: `prove` runs `doctor` and refuses a stale build.
+- The build is the CI configuration, unless the map's Preconditions name `CONFIGURATION = "Debug"`: then the proof
+  sets it (SKILL.md, Signing).
 - The app runs in English (`-AppleLanguages (en) -AppleLocale en_US`) as an internal user; `prove` passes both.
 - Every flag the behavior depends on is pinned in the proof's `FLAGS`, on or off. Never rely on the live privacy
   configuration.
@@ -64,7 +66,8 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - `Sub-features`: one line each, starting with a stable id in backticks (`duckai-tab-new-chat`) the report can cite.
 - `How to get to it (user POV)`: every entry point, per sub-feature, with the AX ids and the flags or settings it
   needs.
-- `Driving it`: starts with `Preconditions:` (flags, state, network), then per sub-feature how to act, what
+- `Driving it`: starts with `Preconditions:` (flags, state, network, `CONFIGURATION = "Debug"` if CI can't run
+  it), then per sub-feature how to act, what
   observable end state proves it, and which states are blocked and why. Names the worked proof and the XCUITests
   that already cover it.
 - `Gotchas`: what made a check fail or mislead, and environment issues that aren't product bugs.

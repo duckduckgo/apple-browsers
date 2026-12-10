@@ -74,7 +74,9 @@ ssh -t vm-1 'printf "PasswordAuthentication no\nKbdInteractiveAuthentication no\
 **Claude Code:** its sandbox blocks TCP to the local network (`No route to host`), so ssh to the VM runs outside the
 sandbox and asks for permission.
 
-No device registration: the app is signed with Developer ID, whose profile has no device list (SKILL.md, Signing).
+No device registration for the CI build: the app is signed with Developer ID, whose profile has no device list
+(SKILL.md, Signing). A Debug build, for a feature whose map asks for it, runs only once the VM's Provisioning UDID is
+registered with the team (SKILL.md, Signing).
 Your Mac needs the signing assets once; `selftest` checks them. Re-signing ad hoc doesn't work: without a team ID
 the app gets no app group container and crashes in `FileManager.configurationDirectory()`.
 

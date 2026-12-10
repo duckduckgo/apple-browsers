@@ -64,11 +64,11 @@ class BuildResolvesPackagesTests(unittest.TestCase):
                     "VERIFY_RUN_DIR": os.path.join(self.home, "run"), "FAKE_CALLS": self.calls,
                     "VERIFY_DERIVED_DATA": os.path.join(self.home, "DerivedData")}
 
-    def build(self, mode):
-        p = subprocess.run([VERIFY, "build", "build-test", self.repo, "--no-launch"], env={**self.env,
+    def build(self, mode, *options):
+        p = subprocess.run([VERIFY, "build", "build-test", self.repo, "--no-launch", *options], env={**self.env,
                            "FAKE_XCODEBUILD": mode}, capture_output=True, text=True, timeout=120)
-        with open(self.calls) as f:
-            calls = ["resolve" if "-resolvePackageDependencies" in line else "build" for line in f]
+        self.lines = open(self.calls).read().splitlines() if os.path.exists(self.calls) else []
+        calls = ["resolve" if "-resolvePackageDependencies" in line else "build" for line in self.lines]
         self.assertFalse(os.path.exists(os.path.join(self.home, ".build-lock")), "the build lock is released")
         return p, calls
 
@@ -90,6 +90,41 @@ class BuildResolvesPackagesTests(unittest.TestCase):
         self.assertEqual(p.returncode, 1)
         self.assertEqual(calls, ["build", "resolve"])
         self.assertIn("Could not resolve package dependencies", p.stdout)
+
+
+class BuildConfigurationTests(unittest.TestCase):
+    """build uses CI unless a proof asks for Debug. Debug signs with the team's development certificate, so Xcode may
+    have to add a VM to the profiles."""
+    setUp = BuildResolvesPackagesTests.setUp
+    build = BuildResolvesPackagesTests.build
+
+    def built(self):
+        with open(os.path.join(self.home, "run", "build.json")) as f:
+            return json.load(f)
+
+    def test_ci_is_the_default(self):
+        p, _ = self.build("stale-cache")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        builds = [line for line in self.lines if line.endswith(" build")]
+        self.assertTrue(builds and all(" -configuration CI " in line for line in builds), builds)
+        self.assertFalse(any("-allowProvisioningUpdates" in line for line in self.lines))
+        self.assertEqual(self.built()["configuration"], "CI")
+        self.assertIn("/Build/Products/CI/", self.built()["app"])
+
+    def test_debug_lets_xcode_update_the_profiles(self):
+        p, _ = self.build("stale-cache", "--configuration", "Debug")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        builds = [line for line in self.lines if line.endswith(" build")]
+        self.assertTrue(builds and all(" -configuration Debug " in line and "-allowProvisioningUpdates" in line
+                                       for line in builds), builds)
+        self.assertEqual(self.built()["configuration"], "Debug")
+        self.assertIn("/Build/Products/Debug/", self.built()["app"])
+
+    def test_another_configuration_stops_before_building(self):
+        p, calls = self.build("stale-cache", "--configuration", "Release")
+        self.assertEqual(p.returncode, 64)
+        self.assertEqual(calls, [])
+        self.assertIn("CI or Debug", p.stdout)
 
 
 class DoctorInAnyLocaleTests(unittest.TestCase):

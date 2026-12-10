@@ -31,16 +31,15 @@ enum UnifiedSuggestionsContentKind: Hashable {
     case list(SuggestionsListSourceKind)
     case favorites
     case logo
-    /// Duck.ai's welcome with its input card at the bottom, and recent chats under it when there are any.
-    case duckAIWelcome(showsRecentChats: Bool)
+    /// Duck.ai's welcome with its input card at the bottom; recent chats live in the top bar instead.
+    case duckAIWelcome
 
     var showsRecentChats: Bool {
-        self == .list(.recents) || self == .duckAIWelcome(showsRecentChats: true)
+        self == .list(.recents)
     }
 
     var isDuckAIWelcome: Bool {
-        if case .duckAIWelcome = self { return true }
-        return false
+        self == .duckAIWelcome
     }
 }
 
@@ -48,7 +47,7 @@ enum UnifiedSuggestionsContentKind: Hashable {
 enum DuckAIEmptyState: Hashable {
     /// Recent chats as a list, or the logo when there are none.
     case recentsOrLogo
-    /// The welcome, with recent chats under it.
+    /// The welcome alone.
     case welcome
 }
 
@@ -129,7 +128,7 @@ enum UnifiedSuggestionsContentResolver {
     private static func duckAIEmptyContent(_ inputs: UnifiedSuggestionsInputs) -> UnifiedSuggestionsContentKind {
         switch inputs.duckAIEmptyState {
         case .recentsOrLogo: return inputs.hasRecents ? .list(.recents) : .logo
-        case .welcome: return .duckAIWelcome(showsRecentChats: inputs.hasRecents)
+        case .welcome: return .duckAIWelcome
         }
     }
 }

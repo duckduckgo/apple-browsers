@@ -26,7 +26,7 @@ struct RedesignedFocusedSearchModulesView: View {
     var embeddedModules: EmbeddedModules?
     var recentChats: SuggestionsListViewModel?
     /// Duck.ai's welcome, shown above a bottom input card.
-    var duckAIWelcome: DuckAIWelcome?
+    var showsDuckAIWelcome = false
     var escapeHatch: EscapeHatchModel?
     /// Whether the escape hatch shows here. It stays laid out while hidden, so a mode switch never animates it in.
     var showsEscapeHatch = true
@@ -97,8 +97,8 @@ struct RedesignedFocusedSearchModulesView: View {
         }
         // The reader spans the whole area above the input; the scroll view only spans its content.
         .overlay(alignment: .bottom) {
-            if let duckAIWelcome {
-                welcomeAboveInput(duckAIWelcome)
+            if showsDuckAIWelcome {
+                welcomeAboveInput
             } else if let escapeHatch, placesEscapeHatchAboveInput {
                 escapeHatchAboveInput(escapeHatch)
             }
@@ -114,13 +114,9 @@ struct RedesignedFocusedSearchModulesView: View {
             .transition(.identity)
     }
 
-    /// The welcome's top clearance lives inside its scroll content, so a tight space above the hatch scrolls the welcome
-    /// instead of overflowing the stack and pushing it up.
-    private func welcomeAboveInput(_ duckAIWelcome: DuckAIWelcome) -> some View {
+    private var welcomeAboveInput: some View {
         VStack(spacing: 0) {
-            DuckAIWelcomeView(recentChats: duckAIWelcome.recentChats,
-                              isAddressBarAtBottom: isAddressBarAtBottom,
-                              topInset: Metrics.welcomeTopClearance)
+            DuckAIWelcomeView(topInset: Metrics.welcomeTopClearance)
             if let escapeHatch, placesEscapeHatchAboveInput {
                 escapeHatchView(escapeHatch)
                     .transition(.identity)
@@ -159,10 +155,6 @@ struct RedesignedFocusedSearchModulesView: View {
 }
 
 extension RedesignedFocusedSearchModulesView {
-
-    struct DuckAIWelcome {
-        let recentChats: SuggestionsListViewModel?
-    }
 
     /// The favorites and messages drawn inside the focused layer.
     struct EmbeddedModules {

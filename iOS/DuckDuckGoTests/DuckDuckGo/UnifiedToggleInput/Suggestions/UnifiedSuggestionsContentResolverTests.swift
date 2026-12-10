@@ -40,18 +40,13 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
 
     // MARK: - Duck.ai welcome (input card at the bottom)
 
-    func test_duckAIWelcome_noRecents_isWelcomeAlone() {
-        let kind = UnifiedSuggestionsContentResolver.resolve(
-            inputs(mode: .aiChat, hasRecents: false, duckAIEmptyState: .welcome), previous: nil)
-        XCTAssertEqual(kind, .duckAIWelcome(showsRecentChats: false))
-        XCTAssertFalse(kind.showsRecentChats)
-    }
-
-    func test_duckAIWelcome_withRecents_showsRecentChatsUnderTheWelcome() {
-        let kind = UnifiedSuggestionsContentResolver.resolve(
-            inputs(mode: .aiChat, hasRecents: true, duckAIEmptyState: .welcome), previous: nil)
-        XCTAssertEqual(kind, .duckAIWelcome(showsRecentChats: true))
-        XCTAssertTrue(kind.showsRecentChats)
+    func test_duckAIWelcome_isTheWelcomeAloneWithOrWithoutRecents() {
+        for hasRecents in [false, true] {
+            let kind = UnifiedSuggestionsContentResolver.resolve(
+                inputs(mode: .aiChat, hasRecents: hasRecents, duckAIEmptyState: .welcome), previous: nil)
+            XCTAssertEqual(kind, .duckAIWelcome)
+            XCTAssertFalse(kind.showsRecentChats)
+        }
     }
 
     func test_duckAIWelcome_typing_isDuckAIList() {
@@ -63,7 +58,7 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
     func test_duckAIWelcome_typingWithPendingResults_leavesTheWelcomeForTheList() {
         let kind = UnifiedSuggestionsContentResolver.resolve(
             inputs(mode: .aiChat, isTyping: true, resultsPending: true, duckAIEmptyState: .welcome),
-            previous: .duckAIWelcome(showsRecentChats: true))
+            previous: .duckAIWelcome)
         XCTAssertEqual(kind, .list(.duckAI))
     }
 
@@ -71,7 +66,7 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
         let kind = UnifiedSuggestionsContentResolver.resolve(
             inputs(mode: .aiChat, isTyping: false, hasRecents: true, duckAIEmptyState: .welcome),
             previous: .list(.duckAI))
-        XCTAssertEqual(kind, .duckAIWelcome(showsRecentChats: true))
+        XCTAssertEqual(kind, .duckAIWelcome)
     }
 
     func test_duckAIWelcome_doesNotChangeSearch() {
@@ -88,14 +83,14 @@ final class UnifiedSuggestionsContentResolverTests: XCTestCase {
                 usesRedesignedNewTabPageLayout: true,
                 showsRedesignedSearchModules: false,
                 isFireTab: false,
-                content: .duckAIWelcome(showsRecentChats: false)))
+                content: .duckAIWelcome))
         }
         XCTAssertFalse(UnifiedSuggestionsContentResolver.showsEmbeddedContent(
             usesScrollableEscapeHatch: true,
             usesRedesignedNewTabPageLayout: true,
             showsRedesignedSearchModules: false,
             isFireTab: true,
-            content: .duckAIWelcome(showsRecentChats: true)))
+            content: .duckAIWelcome))
     }
 
     func test_searchEmpty_withFavorites_isFavorites() {

@@ -86,11 +86,6 @@ struct UnifiedSuggestionsView: View {
         usesScrollableEscapeHatch && mode == .aiChat && !viewModel.content.isDuckAIWelcome
     }
 
-    private var duckAIWelcome: RedesignedFocusedSearchModulesView.DuckAIWelcome? {
-        guard case .duckAIWelcome(let showsRecentChats) = viewModel.content else { return nil }
-        return .init(recentChats: showsRecentChats ? viewModel.listViewModel(for: .recents) : nil)
-    }
-
     /// The active typing states (the search / duck.ai suggestion lists); recents and empty states aren't.
     private var isTypingList: Bool {
         if case .list(let kind) = viewModel.content { return kind == .search || kind == .duckAI }
@@ -106,7 +101,7 @@ struct UnifiedSuggestionsView: View {
             if usesRedesignedNewTabPageLayout {
                 RedesignedFocusedSearchModulesView(embeddedModules: embeddedModules,
                                                    recentChats: showsRecentChatsList ? viewModel.listViewModel(for: .recents) : nil,
-                                                   duckAIWelcome: duckAIWelcome,
+                                                   showsDuckAIWelcome: viewModel.content.isDuckAIWelcome,
                                                    escapeHatch: escapeHatch,
                                                    showsEscapeHatch: showsFocusedLayerEscapeHatch,
                                                    syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,

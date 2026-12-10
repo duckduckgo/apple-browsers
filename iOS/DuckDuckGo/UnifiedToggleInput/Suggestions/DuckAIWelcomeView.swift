@@ -21,29 +21,28 @@ import DesignResourcesKit
 import SwiftUI
 import UIKit
 
-/// Duck.ai's empty state while its input card sits at the bottom: the welcome, with recent chats under it.
-/// Laid out from the top, so the keyboard moving the card never moves the welcome.
+/// Duck.ai's empty state while its input card sits at the bottom.
+/// Laid out from the top, so the keyboard moving the card never moves the welcome; it shows only where it fits whole.
 struct DuckAIWelcomeView: View {
 
-    var recentChats: SuggestionsListViewModel?
-    let isAddressBarAtBottom: Bool
-    /// Inside the scroll content, so a short area scrolls the welcome instead of pushing it up.
     var topInset: CGFloat = 0
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: Metrics.moduleGap) {
-                welcome
-                if let recentChats {
-                    LegacyRecentChatsView(viewModel: recentChats, isAddressBarAtBottom: isAddressBarAtBottom, usesCardSurface: true)
-                        .padding(.horizontal, Metrics.horizontalMargin)
-                }
+        if #available(iOS 16, *) {
+            ViewThatFits(in: .vertical) {
+                placedWelcome
+                Color.clear
             }
-            .padding(.top, topInset)
-            .padding(.bottom, Metrics.moduleGap)
+        } else {
+            placedWelcome
         }
-        .modifier(FocusedContentVerticalBounce())
-        .scrollDismissesKeyboardIfAvailable()
+    }
+
+    private var placedWelcome: some View {
+        welcome
+            .padding(.top, topInset)
+            .padding(.bottom, Metrics.bottomGap)
+            .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private var welcome: some View {
@@ -84,6 +83,6 @@ struct DuckAIWelcomeView: View {
         static let logoToMessageSpacing: CGFloat = 16
         static let horizontalMargin: CGFloat = 16
         static let messageHorizontalPadding: CGFloat = 10
-        static let moduleGap: CGFloat = 8
+        static let bottomGap: CGFloat = 8
     }
 }

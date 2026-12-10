@@ -35,7 +35,7 @@ extension OnboardingPersonalizationManager {
             serpSettings: SERPSettingsProvider(keyValueStore: keyValueStore),
             aiChatSettings: OnboardingAIChatPersonalizationAdapter(
                 aiChatPreferencesStorage: DefaultAIChatPreferencesStorage(),
-                keyValueStore: keyValueStore
+                omnibarModeStore: NewTabPageOmnibarModeStore(keyValueStore: keyValueStore)
             ),
             aiModelSettings: OnboardingAIModelAdapter(),
             // No pixels: YouTube's enabled/disabled pixels report changes made in Settings, not in onboarding.

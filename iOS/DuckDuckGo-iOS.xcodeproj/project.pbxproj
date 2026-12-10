@@ -35,6 +35,7 @@
 		4B6923A12F28720800A816B9 /* AIChat in Frameworks */ = {isa = PBXBuildFile; productRef = 4B6923A02F28720800A816B9 /* AIChat */; };
 		4B94B79E2D4831D90014AAB8 /* SyncUI-iOS in Frameworks */ = {isa = PBXBuildFile; productRef = 4B94B79D2D4831D90014AAB8 /* SyncUI-iOS */; };
 		4BABF9183022746600B46B44 /* AppRouting in Frameworks */ = {isa = PBXBuildFile; productRef = 4BABF9173022746600B46B44 /* AppRouting */; };
+		25E9F0369272D64C53B0EC8D /* DuckAIShare in Frameworks */ = {isa = PBXBuildFile; productRef = C488F56C66608B609BC74860 /* DuckAIShare */; };
 		4BACF9183022746600B46B44 /* InstallStatistics in Frameworks */ = {isa = PBXBuildFile; productRef = 4BACF9173022746600B46B44 /* InstallStatistics */; };
 		4BB88F3F2E5D701200DE539A /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4BB88F3E2E5D701200DE539A /* PixelKit */; };
 		4BC5E8632E174D5400391C19 /* DesignResourcesKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4BC5E8622E174D5400391C19 /* DesignResourcesKit */; };
@@ -94,6 +95,7 @@
 		7CEA1D29838948C9BA16CDD7 /* SitePermissions in Frameworks */ = {isa = PBXBuildFile; productRef = B23B8E31062743D0AD136A57 /* SitePermissions */; };
 		8058982E300088EF00A4EA69 /* AIChat in Frameworks */ = {isa = PBXBuildFile; productRef = 85BA55DB2FFBA17B00271125 /* AIChat */; };
 		9D80B9DE0135AAC4B696CB69 /* AppRouting in Frameworks */ = {isa = PBXBuildFile; productRef = 81A02E2EB0DF534B53C1D411 /* AppRouting */; };
+		EAA07EB740AC78D67B4FD222 /* DuckAIShare in Frameworks */ = {isa = PBXBuildFile; productRef = 21DB66EE4784227E3364E51B /* DuckAIShare */; };
 		22951A8C9FC0EB17F52C003A /* InstallStatistics in Frameworks */ = {isa = PBXBuildFile; productRef = 70757A6189665840FF710C8B /* InstallStatistics */; };
 		8390447620BDCE10006461CD /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 8390446C20BDCE10006461CD /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8512EA4F24ED30D20073EE19 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8512EA4E24ED30D20073EE19 /* WidgetKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
@@ -388,6 +390,7 @@
 		4B7D0D542E86A4E60081E568 /* AttributedMetric */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = AttributedMetric; path = ../SharedPackages/AttributedMetric; sourceTree = SOURCE_ROOT; };
 		4B94B79C2D4831700014AAB8 /* SyncUI-iOS */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = "SyncUI-iOS"; sourceTree = "<group>"; };
 		4BABF9153022746600B46B44 /* AppRouting */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = AppRouting; sourceTree = "<group>"; };
+		51BC91DE32C13F48B8E07ED1 /* DuckAIShare */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = DuckAIShare; sourceTree = "<group>"; };
 		4BACF9153022746600B46B44 /* InstallStatistics */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = InstallStatistics; sourceTree = "<group>"; };
 		4BC5E8602E174B6A00391C19 /* DesignResourcesKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = DesignResourcesKit; path = ../SharedPackages/Infrastructure/DesignResourcesKit; sourceTree = SOURCE_ROOT; };
 		4BC991252F0F4EF1001F6575 /* Configuration-Experimental.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Configuration-Experimental.xcconfig"; path = "Configuration/Configuration-Experimental.xcconfig"; sourceTree = "<group>"; };
@@ -719,6 +722,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9D80B9DE0135AAC4B696CB69 /* AppRouting in Frameworks */,
+				EAA07EB740AC78D67B4FD222 /* DuckAIShare in Frameworks */,
 				22951A8C9FC0EB17F52C003A /* InstallStatistics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -985,6 +989,7 @@
 				4BC95E8F2D741706002FAB32 /* History in Frameworks */,
 				4BC95E992D74174F002FAB32 /* Suggestions in Frameworks */,
 				4BABF9183022746600B46B44 /* AppRouting in Frameworks */,
+				25E9F0369272D64C53B0EC8D /* DuckAIShare in Frameworks */,
 				4BACF9183022746600B46B44 /* InstallStatistics in Frameworks */,
 				4BC95E8D2D741700002FAB32 /* DuckPlayer in Frameworks */,
 				4BC95E892D7416F2002FAB32 /* ContentBlocking in Frameworks */,
@@ -1013,6 +1018,7 @@
 				5B388E512FAE6811001B5397 /* ICSParser */,
 				311F87622DB1556B0011DFB3 /* AIChat */,
 				4BABF9153022746600B46B44 /* AppRouting */,
+				51BC91DE32C13F48B8E07ED1 /* DuckAIShare */,
 				4B7D0D542E86A4E60081E568 /* AttributedMetric */,
 				4BE4D0BB2D8D2DFC00D63840 /* BrowserServicesKit */,
 				9D6891E52DAD25B600819662 /* DataBrokerProtection-iOS */,
@@ -1219,6 +1225,7 @@
 			name = ShareExtension;
 			packageProductDependencies = (
 				81A02E2EB0DF534B53C1D411 /* AppRouting */,
+				21DB66EE4784227E3364E51B /* DuckAIShare */,
 				70757A6189665840FF710C8B /* InstallStatistics */,
 			);
 			productName = ShareExtension;
@@ -1674,6 +1681,7 @@
 				37EACB1F2EF55006002C06F9 /* PrivacyConfig */,
 				4BABF9173022746600B46B44 /* AppRouting */,
 				4BACF9173022746600B46B44 /* InstallStatistics */,
+				C488F56C66608B609BC74860 /* DuckAIShare */,
 			);
 			productName = Core;
 			productReference = F143C2E41E4A4CD400CFDE3A /* Core.framework */;
@@ -1815,6 +1823,7 @@
 				A7B000022F6A000100000001 /* XCLocalSwiftPackageReference "../SharedPackages/SnapshotTestingSupport" */,
 				A91A00013031000100000001 /* XCLocalSwiftPackageReference "../SharedPackages/UITestingSupport" */,
 				4BABF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/AppRouting" */,
+				E6CB17741871C18B0E424E6F /* XCLocalSwiftPackageReference "LocalPackages/DuckAIShare" */,
 				4BACF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/InstallStatistics" */,
 				00BE6117434BE2FEC5F71246 /* XCLocalSwiftPackageReference "LocalPackages/WebPageTranslation" */,
 			);
@@ -3091,7 +3100,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
-				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_FILE = ShareExtension/Info-DuckAI.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -4201,7 +4210,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
-				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_FILE = ShareExtension/Info-DuckAI.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -4595,7 +4604,7 @@
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = HKE973VLUW;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
-				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_FILE = ShareExtension/Info-DuckAI.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -5176,6 +5185,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = LocalPackages/AppRouting;
 		};
+		E6CB17741871C18B0E424E6F /* XCLocalSwiftPackageReference "LocalPackages/DuckAIShare" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/DuckAIShare;
+		};
 		4BACF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/InstallStatistics" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = LocalPackages/InstallStatistics;
@@ -5477,6 +5490,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = AppRouting;
 		};
+		C488F56C66608B609BC74860 /* DuckAIShare */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DuckAIShare;
+		};
 		4BACF9173022746600B46B44 /* InstallStatistics */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = InstallStatistics;
@@ -5485,6 +5502,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4BABF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/AppRouting" */;
 			productName = AppRouting;
+		};
+		21DB66EE4784227E3364E51B /* DuckAIShare */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E6CB17741871C18B0E424E6F /* XCLocalSwiftPackageReference "LocalPackages/DuckAIShare" */;
+			productName = DuckAIShare;
 		};
 		70757A6189665840FF710C8B /* InstallStatistics */ = {
 			isa = XCSwiftPackageProductDependency;

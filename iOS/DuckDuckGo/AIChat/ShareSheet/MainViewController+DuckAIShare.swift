@@ -29,7 +29,7 @@ import UIKit
 extension MainViewController {
 
     func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {
-        let store = DuckAISharedContentStore.appConfigurationGroup()
+        let store = DuckAISharedContentStore.containing(contentID: sharedContentID)
         let isEnabled = featureFlagger.isFeatureOn(.aiChatShareSheet)
         let instrumentation = DuckAISharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
         guard let store, let content = try? store.load(contentID: sharedContentID), !content.isExpired() else {
@@ -81,7 +81,7 @@ extension MainViewController {
     /// button clear one the app never finishes). Called when the tab's new chat input is bound, cold launch included.
     func attachSharedContent(_ content: DuckAISharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID) {
         let instrumentation = DuckAISharePixelReporter(pixelFiring: featureFlagger.isFeatureOn(.aiChatShareSheet) ? PixelKit.shared : nil)
-        guard let store = DuckAISharedContentStore.appConfigurationGroup() else {
+        guard let store = DuckAISharedContentStore.containing(contentID: content.id) else {
             instrumentation.attachFailed(.contentUnavailable)
             return
         }

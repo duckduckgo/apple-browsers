@@ -19,7 +19,7 @@
 
 import Foundation
 import Testing
-@testable import Core
+@testable import DuckAIShare
 
 @Suite("Duck.ai shared content store")
 final class DuckAISharedContentStoreTests {
@@ -242,6 +242,24 @@ final class DuckAISharedContentStoreTests {
         #expect(!fileManager.fileExists(atPath: containerURL.appendingPathComponent("DuckAIShare").path))
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A photo shared only as its file's URL is imported as the photo", .timeLimit(.minutes(1)))
+    func photoSharedAsFileURL() async throws {
+        let source = try makeSourceFile(named: "IMG_0002.jpg", contents: "jpeg")
+        let provider = NSItemProvider(item: source as NSURL, typeIdentifier: "public.file-url")
+        let collector = DuckAISharedContentCollector(store: store)
+
+        let id = await withCheckedContinuation { continuation in
+            collector.collect(from: [provider]) { continuation.resume(returning: $0) }
+        }
+
+        let content = try store.load(contentID: try #require(id))
+        #expect(content.files.map(\.typeIdentifier) == ["public.jpeg"])
+        #expect(content.text == nil)
+        let file = try #require(content.files.first)
+        #expect(try Data(contentsOf: store.fileURL(for: file, contentID: content.id)) == Data("jpeg".utf8))
+    }
+
     private func makeSourceFile(named name: String, contents: String = "data") throws -> URL {
         try makeSourceFile(named: name, bytes: Array(contents.utf8))
     }
@@ -325,5 +343,22 @@ struct DuckAIShareDeepLinkTests {
         #expect(DuckAISharedContent.File(fileName: "a.pdf", typeIdentifier: "com.adobe.pdf").kind == .pdf)
         #expect(DuckAISharedContent.File(fileName: "a.txt", typeIdentifier: "public.plain-text").kind == nil)
         #expect(DuckAISharedContent.File(fileName: "a.pdf", typeIdentifier: "com.adobe.pdf").mimeType == "application/pdf")
+    }
+}
+
+@Suite("Duck.ai share item")
+struct DuckAIShareItemTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A file URL counts as a file only for an image or a PDF", .timeLimit(.minutes(1)),
+          arguments: [("/tmp/photo.HEIC", "public.heic"), ("/tmp/doc.pdf", "com.adobe.pdf"), ("/tmp/notes.docx", nil)])
+    func fileTypeIdentifier(path: String, expected: String?) {
+        #expect(DuckAIShareItem.fileTypeIdentifier(of: URL(fileURLWithPath: path)) == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A web link is never a file", .timeLimit(.minutes(1)))
+    func webLinkIsNotAFile() {
+        #expect(DuckAIShareItem.fileTypeIdentifier(of: URL(string: "https://example.com/photo.jpg")!) == nil)
     }
 }

@@ -19,6 +19,7 @@
 
 import AIChat
 import Core
+import DuckAIShare
 import Foundation
 import ImageIO
 import UIKit

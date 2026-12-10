@@ -17,11 +17,12 @@
 //  limitations under the License.
 //
 
+import AppRouting
 import Foundation
 import UniformTypeIdentifiers
 
-/// What the Ask Duck.ai share extension hands to the app: files copied into the app-configuration group
-/// container, and any text or link shared with them. The app attaches it to a new Duck.ai chat, unsent.
+/// What a share extension hands to the app for Duck.ai: files copied into an app group container, and any text or
+/// link shared with them. The app attaches it to a new Duck.ai chat, unsent.
 public struct DuckAISharedContent: Codable, Equatable, Sendable {
 
     public struct File: Codable, Equatable, Sendable {
@@ -101,6 +102,13 @@ public enum DuckAIShareItem: Equatable {
         }
     }
 
+    /// The type of an image or PDF at a file URL, by its extension. Nil for any other file.
+    public static func fileTypeIdentifier(of fileURL: URL) -> String? {
+        guard fileURL.isFileURL, let type = UTType(filenameExtension: fileURL.pathExtension),
+              type.conforms(to: .pdf) || type.conforms(to: .image) else { return nil }
+        return type.identifier
+    }
+
     /// The prompt for text shared with its link: the text, then the link, or just one when they're the same.
     public static func prompt(text: String?, url: URL?) -> String? {
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -178,9 +186,9 @@ public struct DuckAISharedContentStore: Sendable {
         self.rootURL = containerURL.appendingPathComponent(Self.folderName, isDirectory: true)
     }
 
-    /// The store in the app-configuration group, which the app and the share extension both reach.
-    public static func appConfigurationGroup() -> DuckAISharedContentStore? {
-        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Global.appConfigurationGroupName) else {
+    /// The store in an app group that both the app and the extension making the share can reach.
+    public static func appGroup(_ identifier: String) -> DuckAISharedContentStore? {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) else {
             return nil
         }
         return DuckAISharedContentStore(containerURL: container)

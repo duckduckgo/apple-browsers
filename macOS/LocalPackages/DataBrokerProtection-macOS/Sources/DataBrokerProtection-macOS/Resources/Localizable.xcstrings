@@ -2719,6 +2719,18 @@
         }
       }
     },
+    "pir.assisted.failed.unconfirmed.subtitle" : {
+      "comment" : "Panel subtitle after an assisted removal stopped because the data broker's page never confirmed the request. %@ is the data broker name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ didn't confirm it received your request, so we stopped."
+          }
+        }
+      }
+    },
     "pir.assisted.failed.title" : {
       "comment" : "Panel title after an assisted removal stopped on an error.",
       "extractionState" : "manual",

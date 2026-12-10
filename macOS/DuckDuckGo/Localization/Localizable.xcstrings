@@ -9293,6 +9293,198 @@
         }
       }
     },
+    "aichat.promptSuggestions.create.birthday-card" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.birthday-card.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Make a birthday card for a [30th] birthday"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.comic.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create a comic strip of [a duck learning to surf]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design your space"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.space.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Redesign my living room in [a cozy, minimal style]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Design a sticker"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.create.sticker.text" : {
+      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Draw a sticker of [a duck wearing sunglasses]"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.action-items" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Find action items"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.key-points" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "List the key points"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.summarize" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Summarize this file"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.file.translate" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Translate this file"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.clean-up" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clean up image"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.describe" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Describe this image"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.remove-background" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove the background"
+          }
+        }
+      }
+    },
+    "aichat.promptSuggestions.image.sketch" : {
+      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn into a sketch"
+          }
+        }
+      }
+    },
     "aichat.reasoning-effort-picker-button.tooltip" : {
       "comment" : "Tooltip and accessibility label for the reasoning effort picker button in AI chat omnibar",
       "extractionState" : "extracted_with_value",
@@ -136587,6 +136779,78 @@
         }
       }
     },
+    "webExtensions.promo.discover.button" : {
+      "comment" : "Button in the extensions promo that opens the Extensions settings pane",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View Extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.message" : {
+      "comment" : "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like 1Password now work in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.title" : {
+      "comment" : "Title of the promo that points to the password manager extensions DuckDuckGo supports",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add your password manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.button" : {
+      "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add Extension"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.message" : {
+      "comment" : "Body of the promo that offers to add the password manager extension the user had in another browser",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Want to install it here too?"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.title" : {
+      "comment" : "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You used %1$@ in %2$@"
+          }
+        }
+      }
+    },
     "webExtensions.remove.button" : {
       "comment" : "Confirm removing an extension from its toolbar button",
       "extractionState" : "extracted_with_value",
@@ -141295,198 +141559,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уменьшить масштаб"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.remove-background" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove the background"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.clean-up" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Clean up image"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.describe" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Describe this image"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.image.sketch" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while an image is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn into a sketch"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.summarize" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Summarize this file"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.key-points" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "List the key points"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.translate" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Translate this file"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.file.action-items" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while a file is attached",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Find action items"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.birthday-card" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Make a birthday card"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.sticker" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Design a sticker"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.comic" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Create a comic"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.space" : {
-      "comment" : "Label of a suggestion chip under the Duck.ai input while Create Image is on",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Design your space"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.birthday-card.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Make a birthday card for a [30th] birthday"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.sticker.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Draw a sticker of [a duck wearing sunglasses]"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.comic.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Create a comic strip of [a duck learning to surf]"
-          }
-        }
-      }
-    },
-    "aichat.promptSuggestions.create.space.text" : {
-      "comment" : "Text a Create Image suggestion chip puts in the Duck.ai input. The part in [square brackets] is selected so typing replaces it; the brackets are not inserted. Keep one bracketed part.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Redesign my living room in [a cozy, minimal style]"
           }
         }
       }

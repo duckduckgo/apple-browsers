@@ -3267,8 +3267,22 @@ class MainViewController: UIViewController {
         performCancel()
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
+        if returnToPageBeforeHome() { return }
         recordDuckAISessionPendingExit(.backOrClose)
         currentTab?.goBack()
+    }
+
+    private var canReturnToPageBeforeHome: Bool {
+        newTabPageViewController != nil && tabManager.currentTabsModel.currentTab?.pageBeforeHome != nil
+    }
+
+    private func returnToPageBeforeHome() -> Bool {
+        guard canReturnToPageBeforeHome,
+              let tab = tabManager.currentTabsModel.currentTab,
+              tabManager.restorePageBeforeHome(in: tab) != nil else { return false }
+        endNewTabPageSessionWithBackButton()
+        updateCurrentTab()
+        return true
     }
 
     @IBAction func onForwardPressed() {
@@ -4108,6 +4122,9 @@ class MainViewController: UIViewController {
     }
 
     func refreshBackForwardButtons() {
+        if canReturnToPageBeforeHome {
+            viewCoordinator.toolbarBackButton.isEnabled = true
+        }
         viewCoordinator.omniBar.isBackButtonEnabled = viewCoordinator.toolbarBackButton.isEnabled
         viewCoordinator.omniBar.isForwardButtonEnabled = viewCoordinator.toolbarForwardButton.isEnabled
     }
@@ -7852,8 +7869,16 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func onHomePressed() {
+        guard let tab = currentTab?.tabModel else { return }
         endNewTabPageSessionWithHomeButton()
-        replaceCurrentTabWithNewTabPage()
+        hideSuggestionTray()
+        hideNotificationBarIfBrokenSitePromptShown()
+        tabManager.replacePageWithNewTabPage(in: tab)
+        attachHomeScreen(sessionTrigger: .newTabOpened)
+        themeColorManager.updateThemeColor()
+        refreshTabBar()
+        showBars()
+        showKeyboardOnNewTabPageIfAllowed()
     }
 
     func onRefreshPressed() {

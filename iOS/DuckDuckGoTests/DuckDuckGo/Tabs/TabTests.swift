@@ -45,6 +45,24 @@ class TabTests: XCTestCase {
 
     }
 
+    func testWhenTabLoadsPageThenPageBeforeHomeIsCleared() {
+        let tab = Tab()
+        tab.pageBeforeHome = Tab.PageBeforeHome(link: link(), interactionState: nil)
+
+        tab.link = Link(title: nil, url: Constants.differentUrl)
+
+        XCTAssertNil(tab.pageBeforeHome)
+    }
+
+    func testWhenTabLinkIsClearedThenPageBeforeHomeIsKept() {
+        let tab = Tab(link: link())
+        tab.pageBeforeHome = Tab.PageBeforeHome(link: link(), interactionState: nil)
+
+        tab.link = nil
+
+        XCTAssertNotNil(tab.pageBeforeHome)
+    }
+
     func testLinkPreviewDomainsTrackUniqueHostsAndNotifyObservers() {
         let tab = Tab()
         let observer = MockTabObserver()

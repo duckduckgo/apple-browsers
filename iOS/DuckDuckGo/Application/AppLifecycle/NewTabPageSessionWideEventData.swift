@@ -114,6 +114,8 @@ final class NewTabPageSessionWideEventData: WideEventData {
         case customButton = "custom_button"
         /// The Home button in the iPad address bar.
         case homeButton = "home_button"
+        /// The back button on a New Tab Page opened with the Home button, returning to the page before it.
+        case backButton = "back_button"
         /// A top level browsing menu entry with no terminal of its own, such as New Tab or
         /// Settings, or All Settings from the customization sheet. Those replace the New Tab
         /// Page for good, so the visit ends here.
@@ -139,6 +141,7 @@ final class NewTabPageSessionWideEventData: WideEventData {
                  .deleteData,
                  .customButton,
                  .homeButton,
+                 .backButton,
                  .menuItemSelected:
                 // No reason attached: the sender would copy it into
                 // `status_reason`, duplicating `terminal_action` and forcing every

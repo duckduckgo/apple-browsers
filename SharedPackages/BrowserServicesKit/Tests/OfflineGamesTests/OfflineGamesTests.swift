@@ -129,6 +129,46 @@ struct OfflineGamesTests {
         #expect(savedData.values(for: .default()).isEmpty)
     }
 
+    @available(iOS 17, macOS 14, *)
+    @MainActor
+    @Test("A Fire mode data store keeps its games' saved data apart from normal tabs", .timeLimit(.minutes(1)))
+    func identifiedStoreKeepsSavedDataApart() async throws {
+        let savedData = OfflineGamesSavedData(defaults: .testSuite())
+        // A fixed identifier, so runs reuse one store on disk.
+        let fireMode = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "0FF1C0DE-6A3E-4D5A-8F00-000000000001")!)
+        let writer = try await GamesPage.open(in: fireMode, savedData: savedData)
+        try await writer.run("localStorage.setItem('ddg_games_muted', '1')")
+        try await waitUntil { !savedData.values(for: fireMode).isEmpty }
+
+        let normal = try await GamesPage.open(in: .default(), savedData: savedData)
+        #expect(try await normal.run("return String(localStorage.getItem('ddg_games_muted'))") as? String == "null")
+
+        savedData.erase()
+        #expect(savedData.values(for: fireMode).isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @MainActor
+    @Test("Games pages open at the same time see each other's writes", .timeLimit(.minutes(1)))
+    func openPagesSeeEachOthersWrites() async throws {
+        let savedData = OfflineGamesSavedData(defaults: .testSuite())
+        let first = try await GamesPage.open(in: .nonPersistent(), savedData: savedData)
+        let dataStore = first.dataStore
+        let second = try await GamesPage.open(in: dataStore, savedData: savedData)
+
+        try await first.run("localStorage.setItem('ddg_games_scores', 'first')")
+        var seen: String?
+        for _ in 0..<50 where seen != "first" {
+            seen = try await second.run("return String(localStorage.getItem('ddg_games_scores'))") as? String
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        #expect(seen == "first")
+
+        try await second.run("localStorage.removeItem('ddg_games_scores')")
+        try await waitUntil { savedData.values(for: dataStore).isEmpty }
+        #expect(try await first.run("return String(localStorage.getItem('ddg_games_scores'))") as? String == "null")
+    }
+
     @available(iOS 16, macOS 13, *)
     @MainActor
     @Test("Only the games page can save", .timeLimit(.minutes(1)))
@@ -216,6 +256,8 @@ private final class GamesPage: NSObject, WKNavigationDelegate, WKURLSchemeHandle
         }
         return page
     }
+
+    var dataStore: WKWebsiteDataStore { webView.configuration.websiteDataStore }
 
     @discardableResult
     func run(_ script: String) async throws -> Any? {

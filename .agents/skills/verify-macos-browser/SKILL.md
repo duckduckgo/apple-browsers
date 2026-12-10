@@ -43,14 +43,20 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 **Copy the closest example.** `examples/` are worked proofs of the harness, kept passing, not recipes:
 `t1_launch_doctor`, `t2_tabs` (Cmd+T, Cmd+W, tab count), `t3_fixture_page` (local page, no live service),
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
-`t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension)
-and `t10_cws_install` (a Chrome Web Store extension) (see `features/`). The docstring is the claim
+`t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_ad_blocking` (a bundled extension),
+`t10_cws_install` (a Chrome Web Store extension) and `t11_cws_update` (`DEFAULTS`, `activate`; an extension update
+from a local server) (see `features/`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
 `CONDITIONS = dict(appearance="dark", window=(40, 60, 1280, 800), language="de", locale="de_DE")`: each is set, read
 back, recorded and undone after the proof. Appearance: a VM's system setting, and every VM run starts light; on this
 Mac, the app's own theme setting, and an undeclared run keeps the engineer's.
+
+**Defaults.** For state the app reads only at launch and no flag or setting reaches, declare
+`DEFAULTS = {"key": True}` (bool, whole number or string): each is written to the app's defaults before the build
+launches it, noted in the report, and deleted at cleanup. On this Mac that is the engineer's Debug app: a value they
+had set for the key is gone after the run.
 
 `prove` reserves the VM, pins `FLAGS`, builds (incremental; uncommitted edits included), launches as an internal user
 (en-US by default), skips onboarding in a VM, runs `doctor`, runs the proof, takes `final.png`, writes the logs and
@@ -66,7 +72,8 @@ What `mac` gives you (`scripts/harness.py`):
 - **Telemetry:** `mark()` right before the action, then `expect_pixel(name, params=)`, `expect_no_pixel(name)`,
   `expect_wide_event(feature, status=)`. Name a pixel as it fires: a `.daily` one fires as `<name>_daily`, so a
   negative check on the plain name can't fail. Pick a negative check the action could plausibly trigger.
-- **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`.
+- **Evidence:** `shot(name)`, `note(text)`, `unverified(what, why)`. **Setup only:** `navigate(url)`, `activate()`
+  (bring the app back to the front after another app took it, such as a page it opened in the default browser).
 
 Proof rules:
 - Act through the user's path: menus, clicks, shortcuts. `url()` reads back; `navigate` sets up; neither

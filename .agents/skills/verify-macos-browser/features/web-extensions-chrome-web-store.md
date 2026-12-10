@@ -22,14 +22,17 @@ itself are in [bundled](./web-extensions-bundled.md).
   items and "Remove from DuckDuckGo".
 - `webext-cws-permissions`: an extension asking at runtime for more access shows "Allow “<name>” additional access?";
   an update that needs new permissions dims its button until "Accept Permissions".
+- `webext-cws-update`: an installed extension finds a newer version, downloads and verifies it ("Ready to apply"), and
+  the new version replaces it while the browser is inactive and the extension has no open pages, or at the next
+  launch.
 
 ## How to get to it (user POV)
 
 Ids and titles come from source (paths under `macOS/DuckDuckGo/` unless they say otherwise). Everything here needs
 macOS 15.4 or later and `webExtensions` (on) or `webExtensionsInternal` (internal-only). The catalog comes from the
 privacy configuration's `extensionsCatalog`; each catalog extension also has a flag (`webExtensionBitwarden`,
-`webExtensionOnePassword`, `webExtensionICloudPasswords`, internal-only): pin it on. The store page also needs the `chromeWebstorePatching` configuration feature, which has no Swift
-flag (`FLAGS` can't pin it).
+`webExtensionOnePassword`, `webExtensionICloudPasswords`, internal-only): pin it on. The store page also needs the
+`chromeWebstorePatching` configuration feature, which has no Swift flag (`FLAGS` can't pin it).
 
 - `webext-cws-install`: open `https://chromewebstore.google.com/detail/<store id>` (store ids in
   `SharedPackages/WebExtensions/Sources/WebExtensions/ChromeWebStore/ChromeWebStoreCatalog.swift`; Bitwarden is
@@ -61,6 +64,17 @@ flag (`FLAGS` can't pin it).
   Cancel (`WebExtensions/View/WebExtensionPermissionPrompt.swift`). For an update: Debug → Web Extensions → "<name>
   v<version>" → "Simulate Update Needing New Permissions" dims the button with a "!" badge; clicking it shows
   "<name> needs new permissions" and "Accept Permissions" (`webExtensionUpdatePermissionsPrompt`, on).
+- `webext-cws-update`: users get updates without doing anything. Internal users can check now from the toolbar
+  button's menu ("Check for Updates…") or Debug → Web Extensions → "Check for Updates…" (`showUpdateVersions`; the
+  app's own update check, also titled "Check for Updates…", is `checkForUpdates:`). Both open the "Extension Updates"
+  window (id `WebExtensionUpdateVersions`): a table with Extension, Installed, Available and Status ("Installed",
+  "Ready to apply", "Disabled", "Not installed") as AXStaticText without ids, and buttons "Refresh" and "Check for
+  Updates". Needs `webExtensionUpdateDiscovery` (on). For testing, Debug → Web Extensions → Local Update Testing (Debug
+  and CI builds, `WEB_EXTENSION_UPDATE_TESTING`) has "Start Local Server…" (`startUpdateTestServer`), "Stop Local
+  Server", "Use Test Profile" (`toggleUpdateTestingProfile`; takes effect at the next launch) and "Install Test
+  Extension v1" (`installUpdateTestFixture`). The test profile keeps its own extensions in
+  `~/Desktop/ddg-extension-update-testing`; the server runs `/usr/bin/python3` (the Command Line Tools) on
+  127.0.0.1:18765, and its control page offers 1.0, 2.0 or 3.0 (3.0 asks for extra permissions).
 
 ## Driving it
 
@@ -98,7 +112,17 @@ Per sub-feature:
   UUID. Clicking it fires `web_extension_toolbar_clicked_macos`. Covered by
   `macOS/UnitTests/WebExtensions/WebExtensionNavigationBarUpdaterTests.swift`.
 - `webext-cws-permissions`: not driven; a runtime request needs the extension's own UI. Covered by
-  `WebExtensionPermissionPromptTests` and `WebExtensionNavigationBarUpdaterTests`.
+  `WebExtensionPermissionPromptTests` and `WebExtensionNavigationBarUpdaterTests`. Reachable: offer 3.0 in
+  `webext-cws-update` below.
+- `webext-cws-update`: `DEFAULTS = {"web-extension-manual-update-testing": True}` (the test profile, from launch),
+  `LIVE = []`. Debug → `startUpdateTestServer`, then `activate()` (the control page opens in the default browser);
+  Debug → `installUpdateTestFixture`, `press("Add Extension")`; `navigate("http://127.0.0.1:18765/")`,
+  `click("Offer v2 (2.0)")`; Debug → `showUpdateVersions`, `press("Check for Updates")`. Proof: the row's Status reads
+  "Ready to apply" (Installed 1.0, Available 2.0). Then `press("Open Local Server")`, which leaves the app inactive, wait
+  6 s, `activate()`, `press("Refresh")`: Debug → Web Extensions lists "Extension Update Test v2.0". Proved by
+  `examples/t11_cws_update.py`. The test profile fires no install or update pixels. Not proved: an update from the
+  Chrome Web Store itself, and applying at the next launch. Covered by `ChromeWebStoreManualUpdateTestingTests` and
+  `ChromeWebStoreServiceTests`.
 
 No XCUITest covers the store page, the Settings pane or toolbar buttons.
 
@@ -114,6 +138,11 @@ No XCUITest covers the store page, the Settings pane or toolbar buttons.
 - Bitwarden opens its own tab after install. Other extensions may too: count tabs only before install.
 - A password manager's popup or autofill needs native messaging to its desktop app, which a VM doesn't have: drive
   those flows on a Mac that has the desktop app, not in a worked proof.
+- An update applies only while the app is inactive, and every harness read needs it in front: make it inactive
+  through the app (a page it opens in the default browser), wait, then `activate()`. On this Mac the default browser
+  may be a DuckDuckGo build, which keeps a DuckDuckGo app in front: run it in a VM.
+- A test profile left from an earlier run already has Test Extension v1 ("already installed"): a VM reset deletes
+  `~/Desktop/ddg-extension-update-testing` and stops a leftover server; on this Mac, delete it yourself.
 - Remotely disabled extensions can't be verified locally yet. Only an extension's id in the privacy configuration's
   `extensionManagement.disabledExtensionIds` shows the Settings notice
   (`Preferences.Extensions.<id>.RemotelyDisabledNotice`); turning the extension's flag off in the Debug menu doesn't,

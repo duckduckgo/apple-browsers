@@ -375,7 +375,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var onWillActivateFromOmnibar: (() -> Void)?
 
-    var onNewTabPageRestingModePicked: ((TextEntryMode) -> Void)?
+    var onNewTabPageRestingModePicked: (() -> Void)?
 
     /// How far the focused content reaches below a card held at the bottom, e.g. behind the toolbar holding it up.
     var contentExtentBelowBottomCard: (() -> CGFloat)?
@@ -2288,6 +2288,18 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - Toggle State Persistence
 
+    /// A pick on the resting card is the user's mode switch; the session that starts from it lays the card out for the mode.
+    private func switchRestingCardMode(to mode: TextEntryMode) {
+        let effectiveMode = effectiveInputMode(for: mode)
+        guard effectiveMode != inputMode else { return }
+        if host == .omnibar {
+            pixelReporter.reportModeSwitched(to: effectiveMode, currentText: currentText, defaultOmnibarMode: aiChatSettings.defaultOmnibarMode)
+        }
+        inputMode = effectiveMode
+        syncInputBehaviorToHandler()
+        modeChangeSubject.send(effectiveMode)
+    }
+
     private func setInitialInputMode(_ mode: TextEntryMode) {
         inputMode = mode
         committedInputMode = mode
@@ -3180,8 +3192,8 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didChangeMode mode: TextEntryMode) {
         if isParkedOnNewTabPage {
-            // The session applies the picked mode once the card has left the page, so the page never resizes for it.
-            onNewTabPageRestingModePicked?(mode)
+            switchRestingCardMode(to: mode)
+            onNewTabPageRestingModePicked?()
             return
         }
         onModeChangeStarted?(mode)

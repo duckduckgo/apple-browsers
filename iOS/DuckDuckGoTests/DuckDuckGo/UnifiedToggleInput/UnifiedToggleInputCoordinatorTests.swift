@@ -1139,6 +1139,32 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(sut.inputMode, .search)
     }
 
+    func testModePickedOnTheRestingCardIsReportedOnceAndStartsTheSessionInThatMode() {
+        let pixelKit = PixelKitMock()
+        sut = makeVoiceInChatCoordinator(flagOn: false, pixelKit: pixelKit)
+        sut.parkOnNewTabPage(inputMode: .search)
+        var published: [TextEntryMode] = []
+        sut.modeChangePublisher.sink { published.append($0) }.store(in: &cancellables)
+
+        sut.unifiedToggleInputVC(sut.viewController, didChangeMode: .aiChat)
+        sut.activateFromOmnibar(inputMode: sut.inputMode, cardPosition: .top)
+
+        let switches = pixelKit.actualFireCalls.filter { $0.pixel.name == Pixel.Event.aiChatExperimentalOmnibarModeSwitched.name }
+        XCTAssertEqual(switches.count, 1)
+        XCTAssertEqual(switches.first?.additionalParameters?["direction"], "to_duckai")
+        XCTAssertEqual(published, [.aiChat])
+        XCTAssertEqual(sut.inputMode, .aiChat)
+    }
+
+    func testModePickedOnTheRestingCardIsTheCoordinatorsModeEvenWhenNoSessionStarts() {
+        sut.parkOnNewTabPage(inputMode: .search)
+
+        sut.unifiedToggleInputVC(sut.viewController, didChangeMode: .aiChat)
+
+        XCTAssertTrue(sut.isParkedOnNewTabPage)
+        XCTAssertEqual(sut.inputMode, .aiChat)
+    }
+
     func testWhenInactiveSearchSwitchesToDuckAIThenOnlyTheDestinationInputGainsFocus() throws {
         func findToggle(in view: UIView) -> UnifiedToggleInputToggleView? {
             if let toggle = view as? UnifiedToggleInputToggleView { return toggle }

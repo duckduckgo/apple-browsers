@@ -135,8 +135,8 @@ extension MainViewController {
             guard let self else { return 0 }
             return self.viewCoordinator.contentExtentBelowBottomCard(keyboardFrame: self.latestKeyboardFrame)
         }
-        coordinator.onNewTabPageRestingModePicked = { [weak self] mode in
-            self?.scheduleRestingNewTabPageActivation(in: mode)
+        coordinator.onNewTabPageRestingModePicked = { [weak self] in
+            self?.scheduleRestingNewTabPageActivation()
         }
 
         if let omniBarVC = viewCoordinator.omniBar as? DefaultOmniBarViewController {

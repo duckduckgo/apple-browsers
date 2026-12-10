@@ -23,11 +23,7 @@ import PixelKit
 import Subscription
 import WideEvent
 
-protocol SubscriptionUndoCancellationWideEventObserving: AnyObject {
-    func startObservingSubscriptionChanges()
-}
-
-final class SubscriptionUndoCancellationWideEventObserver: SubscriptionUndoCancellationWideEventObserving {
+final class SubscriptionUndoCancellationWideEventObserver: SubscriptionWideEventObserving {
 
     private typealias UndoCancellationData = SubscriptionUndoCancellationWideEventData
 

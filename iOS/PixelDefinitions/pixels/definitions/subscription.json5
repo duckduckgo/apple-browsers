@@ -807,7 +807,7 @@
         ]
     },
     "m_ios_wide_subscription_undo_cancellation": {
-        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when the subscription is seen auto-renewing again, a grace period not counting (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), when preparing the App Store purchase or the purchase fails, or the in-app re-purchase is confirmed but the refreshed subscription still has renewal off (FAILURE), or when the tap is left unresolved, on the first app launch or foreground at least 10 minutes after the tap (timeout) or when the user taps Keep Subscription again (retried) (UNKNOWN)",
+        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when the subscription is seen auto-renewing again, a grace period not counting (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), when preparing the App Store purchase or the purchase fails, or the in-app re-purchase is confirmed but the refreshed subscription still has renewal off (FAILURE), or when the tap is left unresolved, on the first app launch or foreground at least 24 hours after the tap (timeout) or when the user taps Keep Subscription again (retried) (UNKNOWN)",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
@@ -841,7 +841,7 @@
             {
                 "key": "feature.data.ext.status_reason",
                 "type": "string",
-                "description": "Reason for the outcome on UNKNOWN: timeout (10 minutes passed since the tap) or retried (the user tapped Keep Subscription again); not sent otherwise",
+                "description": "Reason for the outcome on UNKNOWN: timeout (24 hours passed since the tap) or retried (the user tapped Keep Subscription again); not sent otherwise",
                 "enum": ["timeout", "retried"]
             },
             {
@@ -876,7 +876,7 @@
                 "key": "feature.data.ext.activation_latency_ms_bucketed",
                 "type": "string",
                 "description": "Duration from the tap on Keep Subscription to renewal being seen back on, in milliseconds, bucketed using the lower bucket boundary. Includes the time the user spends in the App Store purchase sheet or subscription management screen",
-                "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000", "3600000"]
             },
             {
                 "key": "feature.data.ext.error.error_description",

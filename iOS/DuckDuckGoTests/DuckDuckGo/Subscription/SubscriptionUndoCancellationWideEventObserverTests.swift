@@ -22,7 +22,7 @@ import Foundation
 import Testing
 @_spi(Testing) import PixelKit
 @_spi(Testing) import WideEvent
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo
 
 @Suite("Subscription undo cancellation wide event observer")

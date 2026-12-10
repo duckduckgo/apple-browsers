@@ -13,6 +13,7 @@ Failures raise env.Failed carrying the driver's response.
 import json, os, signal, subprocess, time, urllib.error, urllib.request
 
 from .env import RUNNER_DD, SKILL, HOME, Failed, device_token, port_listening, process_identity, still_ours, run
+from .vt import vtrace
 
 RUNNER_APP = "com.duckduckgo.verifyios.runner.xctrunner"
 APP_FOREGROUND = 4   # XCUIApplication.State.runningForeground
@@ -69,6 +70,15 @@ class XCUITestRunner:
     # transport -----------------------------------------------------------------
     def call(self, body, timeout=180):
         body = scoped(body)
+        with vtrace.span("runner", body.get("op", "?"), **{k: body[k] for k in ("sel", "state", "timeout", "app") if k in body}) as out:
+            r = self._post(body, timeout)
+            out.update({k: r[k] for k in ("ok", "code", "ms") if k in r})
+            out["_ok"] = bool(r.get("ok"))
+            if r.get("code") == "AMBIGUOUS":   # a locator matched several elements: the proof can't say which it meant
+                vtrace.count("ambiguous", op=body.get("op"))
+            return r
+
+    def _post(self, body, timeout):
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/", data=json.dumps({**body, "token": self.token}).encode(),
                                      method="POST", headers={"Content-Type": "application/json"})
         try:
@@ -94,7 +104,15 @@ class XCUITestRunner:
     def start(self):
         """Start the runner if ours isn't already up. Returns the started process records, or [] if it was running."""
         if self.alive():
+            vtrace.decision("runner", "reuse", options=["reuse", "start"])
             return []
+        vtrace.decision("runner", "start", options=["reuse", "start"])
+        with vtrace.span("driver", "runner start", port=self.port) as out:
+            started = self._start()
+            out["processes"] = len(started)
+            return started
+
+    def _start(self):
         if port_listening(self.port):
             raise Failed(f"port {self.port} is occupied by a runner for another simulator or worktree; refusing to drive it")
         products = f"{RUNNER_DD}/Build/Products"
@@ -131,6 +149,10 @@ class XCUITestRunner:
         return [ident] if ident and "xcodebuild" in ident["command"] else []
 
     def stop(self, started):
+        with vtrace.span("driver", "runner stop", processes=len(started)):
+            return self._stop(started)
+
+    def _stop(self, started):
         """Stop by recorded processes only. Every signal is preceded by a fresh check that the pid is still the process
         we recorded, so a pid reused by an unrelated process is never signalled. Survivors are returned in `left`."""
         xcb = [s for s in started if "xcodebuild" in s["command"]]
@@ -148,9 +170,11 @@ class XCUITestRunner:
         for x in xcb:   # xcodebuild may take a while to finish the test run after shutdown
             # It can also hang after the test ("Checking for reports corresponding to termination…" when the app was
             # terminated during the run) and ignore SIGTERM: escalate, re-checking ownership before each signal.
-            if _still_running_after(x, 60) and _signal(x, signal.SIGTERM) and _still_running_after(x, 10):
-                _signal(x, signal.SIGKILL)
-                _still_running_after(x, 5)
+            with vtrace.span("driver", "wait for xcodebuild to exit") as out:
+                if _still_running_after(x, 60) and _signal(x, signal.SIGTERM) and _still_running_after(x, 10):
+                    _signal(x, signal.SIGKILL)
+                    _still_running_after(x, 5)
+                    out["killed"] = True
             removed.append(f"xcodebuild:{x['pid']}")
         for h in hubs:   # orphaned DTServiceHub ignores SIGTERM: escalate, re-checking ownership each time
             if _signal(h, signal.SIGTERM) and _still_running_after(h, 1):

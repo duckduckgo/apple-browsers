@@ -631,9 +631,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217191536064261?focus=true
     case syncCanReadUnifiedDeviceList
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219191518131269
-    case syncImprovedPairingFlow
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220822581493341
     case sendSyncSetupWideEvent
 
@@ -1113,7 +1110,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatNtpSuggestedPrompts:
             Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.ntpSuggestedPrompts), category: .duckAI)
         case .aiChatPromptSuggestions:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.promptSuggestions), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.promptSuggestions), category: .duckAI)
         case .aiChatSidebarFloating:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarFloating), category: .duckAI)
         case .sidebarSuggestedPrompts:
@@ -1179,8 +1176,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(SyncSubfeature.canWriteUnifiedDeviceList), category: .sync)
         case .syncCanReadUnifiedDeviceList:
             Config(source: .remoteReleasable(SyncSubfeature.canReadUnifiedDeviceList), category: .sync)
-        case .syncImprovedPairingFlow:
-            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.improvedPairingFlow), category: .sync)
         case .sendSyncSetupWideEvent:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent), category: .sync)
         case .syncLoginAuditLog:

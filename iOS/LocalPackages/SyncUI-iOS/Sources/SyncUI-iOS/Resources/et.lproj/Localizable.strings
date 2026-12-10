@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Lülitu töökeskkonnale";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Sul pole hiljutist tegevust";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Hiljuti sünkroonitud või eemaldatud seadmed:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Just nüüd";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Seadme tegevus pole ajutiselt saadaval";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Pole veel üle vaadatud";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Sünkroonitud on ainult see seade";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Eemaldatud";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Sünkroonitud";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Seadme tegevus";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Jaga allalaadimise linki";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Installi DuckDuckGo brauser oma seadmetesse, et alustada oma järjehoidjate ja automaattäitmise andmete turvalise sünkroonimisega:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ on lisatud Sync & Backupi.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "veel %d";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ on lisatud Sync & Backupi.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Uued sünkroonitud seadmed";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Vaata tegevust";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Uus sünkroonitud seade";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Saad teavituse iga kord, kui Sync & Backupi lisatakse uus seade.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Luba teavitused";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Uutest ühendustest teavitamine";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Lülita DuckDuckGo teavitused süsteemi seadetes sisse, et uue seadme teavitused aktiveerida.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Ava Sätted…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "DuckDuckGo jaoks on vaja teavitusluba";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Uutest ühendustest teavitamine";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "mine aadressile %@ ja kopeeri tekstikood.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Sisesta sünkroonimiskood";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Ava teine %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "QR-koodi skannimine sünkroonimiseks";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "mine aadressile %@, et saada QR-kood.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Ava %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Skanni teisest seadmest";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "mine aadressile %@ ja skanni see kood:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR-kood";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Ava Sätted";

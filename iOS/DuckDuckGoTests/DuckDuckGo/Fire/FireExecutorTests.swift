@@ -196,6 +196,7 @@ final class FireExecutorTests: XCTestCase {
         syncService: DDGSyncing? = nil,
         bookmarksDatabaseCleaner: (any BookmarkDatabaseCleaning)? = nil,
         fireproofing: Fireproofing? = nil,
+        downloadMetadataStore: DownloadMetadataStore? = nil,
         pixelsReporter: DataClearingPixelsReporter = DataClearingPixelsReporter(pixelFiring: nil),
         dataStoreWarmUp: @escaping DataStoreWarmupWorker.WarmUp = { _, _ in true },
         backgroundTask: FireBackgroundTasking = MockFireBackgroundTask(),
@@ -205,6 +206,7 @@ final class FireExecutorTests: XCTestCase {
         let executor = FireExecutor(
             tabManager: mockTabManager,
             downloadManager: spyDownloadManager,
+            downloadMetadataStore: downloadMetadataStore,
             websiteDataManager: mockWebsiteDataManager,
             daxDialogsManager: mockDaxDialogsManager,
             syncService: syncService ?? mockSyncService,
@@ -1030,6 +1032,117 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(spyDownloadManager.cancelAllDownloadsCallCount, 0)
     }
     
+    func testBurnAllDataClearsRegularDownloadMetadataAndKeepsFiles() async throws {
+        let (store, downloadsDirectory) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+
+        await executor.burn(request: makeFireRequest(options: .data), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: downloadsDirectory.path)),
+                       ["example-com.zip", "example-org.zip"])
+    }
+
+    func testBurnRegularTabDataClearsOnlyDownloadMetadataForVisitedSites() async throws {
+        let (store, downloadsDirectory) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+        let tabViewModel = makeTabViewModel()
+        mockHistoryManager.tabHistoryResult = [try XCTUnwrap(URL(string: "https://www.example.com"))]
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(results.map(\.fileName), ["example-org.zip"])
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: downloadsDirectory.path)),
+                       ["example-com.zip", "example-org.zip"])
+    }
+
+    func testBurnRegularTabDataWithoutVisitedSitesKeepsDownloadMetadata() async throws {
+        let (store, _) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+        let tabViewModel = makeTabViewModel()
+        mockHistoryManager.tabHistoryResult = []
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(Set(results.map(\.fileName)), ["example-com.zip", "example-org.zip"])
+    }
+
+    func testBurnRegularTabDataClearsAllDownloadMetadataWhenHistoryReadFails() async throws {
+        let (store, downloadsDirectory) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+        let tabViewModel = makeTabViewModel()
+        mockHistoryManager.tabHistoryError = CocoaError(.fileReadUnknown)
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: downloadsDirectory.path)),
+                       ["example-com.zip", "example-org.zip"])
+    }
+
+    func testBurnFireTabDataKeepsRegularDownloadMetadataWhenHistoryReadFails() async throws {
+        let (store, _) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+        let fireTab = TabViewModel(tab: Tab(uid: "fire-tab-uid", fireTab: true), historyManager: mockHistoryManager)
+        mockHistoryManager.tabHistoryError = CocoaError(.fileReadUnknown)
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: fireTab)), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(Set(results.map(\.fileName)), ["example-com.zip", "example-org.zip"])
+    }
+
+    func testBurnFireModeDataKeepsRegularDownloadMetadata() async throws {
+        let (store, _) = try await makeDownloadMetadataFixture()
+        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
+        FireModeCapability.resolve(using: mockFeatureFlagger)
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .fireMode), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(Set(results.map(\.fileName)), ["example-com.zip", "example-org.zip"])
+    }
+
+    func testBurnFireTabDataKeepsRegularDownloadMetadataForSameSite() async throws {
+        let (store, _) = try await makeDownloadMetadataFixture()
+        let executor = makeFireExecutor(downloadMetadataStore: store)
+        let fireTab = TabViewModel(tab: Tab(uid: "fire-tab-uid", fireTab: true), historyManager: mockHistoryManager)
+        mockHistoryManager.tabHistoryResult = [try XCTUnwrap(URL(string: "https://www.example.com"))]
+
+        await executor.burn(request: makeFireRequest(options: .data, scope: .tab(viewModel: fireTab)), applicationState: .unknown)
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(Set(results.map(\.fileName)), ["example-com.zip", "example-org.zip"])
+    }
+
+    private func makeDownloadMetadataFixture() async throws -> (DownloadMetadataStore, URL) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let downloadsDirectory = root.appendingPathComponent("Downloads", isDirectory: true)
+        let storageDirectory = root.appendingPathComponent("Metadata", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloadsDirectory, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try FileManager.default.removeItem(at: root)
+        }
+        let store = DownloadMetadataStore(downloadsDirectory: downloadsDirectory, storageDirectory: storageDirectory, isEnabled: { true })
+        let sites = ["example-com.zip": "example.com", "example-org.zip": "example.org"]
+        for (fileName, siteDomain) in sites {
+            let id = UUID()
+            let source = try XCTUnwrap(URL(string: "https://\(siteDomain)/\(fileName)"))
+            store.receive(.downloadStarted(id: id, fileName: fileName, origin: .regular(siteDomain: siteDomain), sourceURL: source))
+            try Data().write(to: downloadsDirectory.appendingPathComponent(fileName))
+            store.receive(.downloadFinished(id: id, fileName: fileName, outcome: .regular(sourceURL: source, siteDomain: siteDomain)))
+        }
+
+        let results = try await store.searchableDownloads()
+        XCTAssertEqual(Set(results.map(\.fileName)), Set(sites.keys))
+        return (store, downloadsDirectory)
+    }
+
     func testBurnDataSkipsBookmarkCleanerWhenSyncActive() async {
         // Given
         let bookmarkCleaner = MockBookmarkDatabaseCleaner()

@@ -99,6 +99,7 @@
 		7CEA1D29838948C9BA16CDD7 /* SitePermissions in Frameworks */ = {isa = PBXBuildFile; productRef = B23B8E31062743D0AD136A57 /* SitePermissions */; };
 		8058982E300088EF00A4EA69 /* AIChat in Frameworks */ = {isa = PBXBuildFile; productRef = 85BA55DB2FFBA17B00271125 /* AIChat */; };
 		9D80B9DE0135AAC4B696CB69 /* AppRouting in Frameworks */ = {isa = PBXBuildFile; productRef = 81A02E2EB0DF534B53C1D411 /* AppRouting */; };
+		EAA07EB740AC78D67B4FD222 /* AIChatShare in Frameworks */ = {isa = PBXBuildFile; productRef = 21DB66EE4784227E3364E51B /* AIChatShare */; };
 		22951A8C9FC0EB17F52C003A /* InstallStatistics in Frameworks */ = {isa = PBXBuildFile; productRef = 70757A6189665840FF710C8B /* InstallStatistics */; };
 		8390447620BDCE10006461CD /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 8390446C20BDCE10006461CD /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8512EA4F24ED30D20073EE19 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8512EA4E24ED30D20073EE19 /* WidgetKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
@@ -727,6 +728,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9D80B9DE0135AAC4B696CB69 /* AppRouting in Frameworks */,
+				EAA07EB740AC78D67B4FD222 /* AIChatShare in Frameworks */,
 				22951A8C9FC0EB17F52C003A /* InstallStatistics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1235,6 +1237,7 @@
 			name = ShareExtension;
 			packageProductDependencies = (
 				81A02E2EB0DF534B53C1D411 /* AppRouting */,
+				21DB66EE4784227E3364E51B /* AIChatShare */,
 				70757A6189665840FF710C8B /* InstallStatistics */,
 			);
 			productName = ShareExtension;
@@ -3117,7 +3120,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
-				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_FILE = ShareExtension/Info-AIChat.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -4227,7 +4230,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
-				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_FILE = ShareExtension/Info-AIChat.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -4621,7 +4624,7 @@
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = HKE973VLUW;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
-				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_FILE = ShareExtension/Info-AIChat.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -5543,6 +5546,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4BABF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/AppRouting" */;
 			productName = AppRouting;
+		};
+		21DB66EE4784227E3364E51B /* AIChatShare */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E6CB17741871C18B0E424E6F /* XCLocalSwiftPackageReference "LocalPackages/AIChatShare" */;
+			productName = AIChatShare;
 		};
 		70757A6189665840FF710C8B /* InstallStatistics */ = {
 			isa = XCSwiftPackageProductDependency;

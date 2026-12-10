@@ -32,9 +32,6 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         static let backgroundWebView = NSSelectorFromString("_backgroundWebView")
     }
 
-    /// The scheme NordPass loads under. Hosts register it before creating any web view configuration.
-    public static let safariWebExtensionScheme = "safari-web-extension"
-
     private enum InstalledExtensionsLoadLifecycle {
         case initial
         case reloadAll(trigger: WebExtensionReloadTrigger, identifiers: Set<String>)
@@ -384,8 +381,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                                                            return baseURLPolicy.baseURL(for: identifier, webExtension: webExtension)
                                                        }
                                                        // `baseURL` rejects a scheme WebKit doesn't know.
-                                                       WKWebExtension.MatchPattern.registerCustomURLScheme(Self.safariWebExtensionScheme)
-                                                       return URL(string: "\(Self.safariWebExtensionScheme)://\(identifier.lowercased())/")
+                                                       WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
+                                                       return URL(string: "\(URL.NavigationalScheme.safariWebExtension.separated())\(identifier.lowercased())/")
                                                    }, installationStore: installationStore)
         self.lifecycleDelegate = lifecycleDelegate
         self.internalSiteHandler = internalSiteHandler

@@ -702,7 +702,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         // NordPass loads under `safari-web-extension:`. Registered before any web view configuration exists.
         if #available(macOS 15.4, *) {
-            WKWebExtension.MatchPattern.registerCustomURLScheme(WebExtensionManager.safariWebExtensionScheme)
+            WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
         }
         let startupProfiler = StartupProfiler()
         let profilerToken = startupProfiler.startMeasuring(.appDelegateInit)

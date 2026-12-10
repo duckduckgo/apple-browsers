@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Common
 import Foundation
 import WebKit
 
@@ -27,7 +28,6 @@ import WebKit
 @available(macOS 15.4, iOS 18.4, *)
 final class WebExtensionBadgeColorMessageHandler: NSObject, WKScriptMessageHandler {
 
-    private static let extensionSchemes: Set = ["webkit-extension", "safari-web-extension"]
     private static let kindKey = "kind"
     private static let colorKey = "color"
 
@@ -55,7 +55,7 @@ final class WebExtensionBadgeColorMessageHandler: NSObject, WKScriptMessageHandl
 
     @MainActor
     func update(body: Any, originProtocol: String, originHost: String) {
-        guard Self.extensionSchemes.contains(originProtocol),
+        guard URL.NavigationalScheme(rawValue: originProtocol).isWebExtension,
               !originHost.isEmpty,
               let url = URL(string: "\(originProtocol)://\(originHost)/"),
               let context = extensionContext(url),

@@ -413,12 +413,12 @@ extension URL {
     }
 
     var isExternalSchemeLink: Bool {
-        return ![.https, .http, .about, .file, .blob, .data, .ftp, .javascript, .duck, .debug, .webkitExtension].contains(navigationalScheme)
-            && scheme?.lowercased() != "safari-web-extension"
+        return ![.https, .http, .about, .file, .blob, .data, .ftp, .javascript, .duck, .debug, .webkitExtension, .safariWebExtension]
+            .contains(navigationalScheme)
     }
 
     var isWebExtensionUrl: Bool {
-        return navigationalScheme == .webkitExtension || scheme?.lowercased() == "safari-web-extension"
+        return navigationalScheme?.isWebExtension == true
     }
 
     /// Raw value of ``NavigationalScheme/debug``.

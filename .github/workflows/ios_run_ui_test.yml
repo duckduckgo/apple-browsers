@@ -175,6 +175,7 @@ jobs:
           exit 1
         fi
         find DerivedData/Build/Products -type f -name "$pattern" -print -quit > xctestrun-path
+        printf '%s\n' "$test_plan" > test-plan-name
 
     - name: Run UI Tests
       id: run-ui-tests
@@ -197,7 +198,12 @@ jobs:
             .nightly[] | select((.selector | split("/")[0]) == $class and (.devices | index($device))) | .selector
             ' "$selection")
         else
-          selectors=$(jq -er --arg class "$TEST_CLASS" '.ordinary[$class][] | $class + "/" + .' "$selection")
+          test_plan=$(<test-plan-name)
+          selectors=$(jq -er --arg class "$TEST_CLASS" --slurpfile plan "UITests/$test_plan.xctestplan" '
+            ($plan[0].testTargets[0].skippedTests // [] | map(rtrimstr("()"))) as $skipped
+            | .ordinary[$class][] | $class + "/" + .
+            | select(. as $test | ($skipped | index($test)) == null)
+            ' "$selection")
         fi
         test_args=()
         while IFS= read -r selector; do

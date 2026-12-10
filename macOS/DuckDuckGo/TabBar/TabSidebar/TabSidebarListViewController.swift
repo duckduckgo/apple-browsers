@@ -128,7 +128,7 @@ final class TabSidebarListViewController: NSViewController {
 
         dataSource = NSCollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
             let item = collectionView.makeItem(withIdentifier: TabSidebarItemView.identifier, for: indexPath)
-            if let self, let row = (item as? TabSidebarItemView)?.rowView {
+            if let self, let row = item as? TabSidebarItemView {
                 row.delegate = self
                 configure(row, id: id, animated: false)
             }
@@ -188,7 +188,7 @@ final class TabSidebarListViewController: NSViewController {
         if let window = view.window, window.isVisible {
             let point = window.mouseLocationOutsideOfEventStream
             for case let item as TabSidebarItemView in collectionView.visibleItems() {
-                item.rowView.refreshHover(atWindowPoint: point)
+                item.refreshHover(atWindowPoint: point)
             }
         }
         guard let (id, anchor) = crashInfoAnchor else { return }
@@ -259,18 +259,15 @@ final class TabSidebarListViewController: NSViewController {
 
     private func reconfigureVisibleRows(animated: Bool) {
         for item in collectionView.visibleItems() {
-            guard let row = (item as? TabSidebarItemView)?.rowView, !row.item.id.isEmpty else { continue }
+            guard let row = item as? TabSidebarItemView, !row.item.id.isEmpty else { continue }
             configure(row, id: row.item.id, animated: animated)
         }
     }
 
-    private func configure(_ row: TabSidebarRowView, id: TabIdentifier, animated: Bool) {
+    private func configure(_ row: TabSidebarItemView, id: TabIdentifier, animated: Bool) {
         guard let (item, section) = itemsByID[id] else { return }
-        let state = TabSidebarRowState(isSelected: id == content.selectedID,
-                                       isPinned: section == .pinned,
-                                       isCompact: configuration.isCompact,
-                                       railRowWidth: configuration.railWidth - 2 * TabSidebarMetrics.railListPadding)
-        row.configure(item: item, state: state, style: configuration.style, animated: animated)
+        let state = TabSidebarRowState(isSelected: id == content.selectedID, isPinned: section == .pinned, isCompact: configuration.isCompact)
+        row.configure(item: item, state: state, animated: animated)
     }
 
     // MARK: - Layout
@@ -475,7 +472,7 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
     /// The visible crash indicator of tab `id`, to anchor its explanation.
     func crashIndicator(for id: TabIdentifier) -> NSView? {
         collectionView.visibleItems().lazy
-            .compactMap { ($0 as? TabSidebarItemView)?.rowView }
+            .compactMap { $0 as? TabSidebarItemView }
             .first { $0.item.id == id }?
             .crashIndicator
     }
@@ -492,21 +489,21 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
         content.moveAction(id, by: offset)
     }
 
-    func rowHoverDidChange(_ row: TabSidebarRowView) {
+    func rowHoverDidChange(_ row: TabSidebarItemView) {
         if row.isHovered, draggingID == nil {
-            onHoverChange((row.item.id, row.convert(row.bounds, to: nil)))
-        } else if !collectionView.visibleItems().contains(where: { ($0 as? TabSidebarItemView)?.rowView.isHovered == true }) {
+            onHoverChange((row.item.id, row.view.convert(row.view.bounds, to: nil)))
+        } else if !collectionView.visibleItems().contains(where: { ($0 as? TabSidebarItemView)?.isHovered == true }) {
             onHoverChange(nil)
         }
     }
 
-    func rowDidBeginDrag(_ row: TabSidebarRowView, event: NSEvent) {
+    func rowDidBeginDrag(_ row: TabSidebarItemView, event: NSEvent) {
         onHoverChange(nil)
         draggingID = row.item.id
         onAction(.beginDrag(row.item.id))
         let item = NSDraggingItem(pasteboardWriter: TabBarViewItemPasteboardWriter())
-        item.setDraggingFrame(row.bounds, contents: row.dragImage())
-        let session = row.beginDraggingSession(with: [item], event: event, source: self)
+        item.setDraggingFrame(row.view.bounds, contents: row.view.dragImage())
+        let session = row.view.beginDraggingSession(with: [item], event: event, source: self)
         // As the tab bar: a tab dropped away opens a window, so its image doesn't slide back.
         session.animatesToStartingPositionsOnCancelOrFail = false
     }
@@ -530,7 +527,7 @@ extension TabSidebarListViewController: NSDraggingSource {
     }
 }
 
-extension TabSidebarRowView {
+extension NSView {
     /// The row as drawn, layers included, for its drag.
     func dragImage() -> NSImage {
         let image = NSImage(size: bounds.size)

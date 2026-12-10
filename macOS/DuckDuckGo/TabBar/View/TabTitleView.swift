@@ -34,16 +34,6 @@ final class TabTitleView: NSView {
         }
     }
 
-    var font: NSFont? {
-        get { titleTextField.font }
-        set { [titleTextField, previousTextField].forEach { $0.font = newValue } }
-    }
-
-    var textColor: NSColor? {
-        get { titleTextField.textColor }
-        set { [titleTextField, previousTextField].forEach { $0.textColor = newValue } }
-    }
-
     override init(frame: NSRect) {
         super.init(frame: frame)
         setupSubviews()

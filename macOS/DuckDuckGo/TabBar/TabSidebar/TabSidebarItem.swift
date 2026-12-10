@@ -41,20 +41,6 @@ struct TabSidebarItem: Hashable {
     var showsCrashIndicator = false
 }
 
-extension TabSidebarItem {
-
-    /// What a rail favicon's badge shows: crash wins over audio, as on the tab bar's pinned tabs.
-    enum RailBadge: Equatable {
-        case crash
-        case audio(AudioState)
-    }
-
-    var railBadge: RailBadge? {
-        if showsCrashIndicator { return .crash }
-        return audio.map(RailBadge.audio)
-    }
-}
-
 struct TabSidebarContent: Equatable {
     var pinned: [TabSidebarItem] = []
     var tabs: [TabSidebarItem] = []
@@ -144,35 +130,20 @@ enum TabSidebarMetrics {
     static let compactWidth: CGFloat = 76
     /// The rail's rows span it but for this margin each side, with the favicon centred.
     static let railListPadding: CGFloat = 12
-    static let rowHorizontalPadding: CGFloat = 12
-    static let rowContentSpacing: CGFloat = 12
-    static let titleFontSize: CGFloat = 14
+    /// The favicon's leading edge in a row: the tab bar cell's 20pt favicon box sits at 12pt, its 16pt image centred.
+    static let rowHorizontalPadding: CGFloat = 14
     static let rowSpacing: CGFloat = 2
     /// Pinned rows sit a little further apart than tabs.
     static let pinnedRowSpacing: CGFloat = 8
     static let cornerRadius: CGFloat = 12
-    static let accessoryCornerRadius: CGFloat = 6
     /// Inset of the line under pinned tabs, from the sidebar's edges.
     static let separatorInset: CGFloat = 16
-    /// A long title fades out over this many points instead of ending in an ellipsis.
-    static let titleFadeLength: CGFloat = 16
     /// Gap above New Tab, and below it once it sticks to the foot.
     static let newTabPadding: CGFloat = 8
-    static let hoverOpacity: CGFloat = 0.6
     static let listTopPadding: CGFloat = 8
     static let listBottomPadding: CGFloat = 8
     static let faviconSize: CGFloat = 16
-    static let accessoryButtonSize: CGFloat = 20
-    /// The rail's audio and crash badge, in the row's top-right corner.
-    static let railBadgeSize: CGFloat = 14
-    /// How far the badge hangs past the row's top and right edges.
-    static let railBadgeOverhang: CGFloat = 4
-    static let railBadgeGlyphSize: CGFloat = 10
-    static let accessorySpacing: CGFloat = 4
     static let insertionIndicatorHeight: CGFloat = 2
-    /// The tab bar's favicon view: the favicon with room for its spinner.
-    static let faviconViewSize: CGFloat = 20
-    static let titleHeight: CGFloat = 18
     static let fillFadeDuration: TimeInterval = 0.083
     static let rowMoveDuration: TimeInterval = 0.3
 

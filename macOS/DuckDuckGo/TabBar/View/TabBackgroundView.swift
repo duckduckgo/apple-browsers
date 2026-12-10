@@ -71,6 +71,16 @@ final class TabBackgroundView: NSView {
         }
     }
 
+    /// False draws a plain rounded rect, for the vertical tab sidebar.
+    var displaysRamps: Bool {
+        get {
+            backgroundShapeView.displaysRamps
+        }
+        set {
+            backgroundShapeView.displaysRamps = newValue
+        }
+    }
+
     // MARK: - Initializers
 
     override init(frame: NSRect) {

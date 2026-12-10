@@ -37,7 +37,14 @@ protocol SyncDeviceFlowLaunching {
     /// Starts the device sync flow to connect with another device
     /// - Parameter completion: Optional closure called when the flow completes
     @MainActor
-    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?)
+    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, entryPoint: SyncSetupEntryPoint?, completion: (() -> Void)?)
+}
+
+extension SyncDeviceFlowLaunching {
+    @MainActor
+    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?) {
+        startDeviceSyncFlow(source: source, entryPoint: nil, completion: completion)
+    }
 }
 
 /// Delegate protocol for device sync coordination events.
@@ -116,11 +123,6 @@ extension DeviceSyncCoordinator: DeviceSyncCoordinationDelegate {
 }
 
 extension DeviceSyncCoordinator: SyncDeviceFlowLaunching {
-    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?) {
-        startDeviceSyncFlow(source: source, entryPoint: nil, completion: completion)
-    }
-
-    @MainActor
     func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, entryPoint: SyncSetupEntryPoint?, completion: (() -> Void)?) {
         presentDialog(completion: completion)
         Task {

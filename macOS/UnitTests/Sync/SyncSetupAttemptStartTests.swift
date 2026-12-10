@@ -61,7 +61,6 @@ final class SyncSetupAttemptStartTests {
         (.bookmarkAdded, "bookmark_new"),
         (.bookmarksListEmpty, "bookmark_popup_empty"),
         (.bookmarksManagementEmpty, "bookmark_manager_empty"),
-        (.bookmarksBar, "bookmarks_bar"),
         (.passwordsEmpty, "password_manager_empty_all_items"),
         (.dataImportStart, "import_start"),
         (.dataImportFinish, "import_end"),
@@ -115,16 +114,15 @@ final class SyncSetupAttemptStartTests {
     @available(macOS 13, *)
     @Test("A promo that opened Settings gives the next attempts its context.name", .timeLimit(.minutes(1)),
           arguments: [
-            ("promotion_bookmarks", "bookmarks"),
-            ("promotion_passwords", "passwords"),
-            ("promotion_autofill", "autofill"),
-            ("promotion_autofill_settings", "autofill_settings"),
-            ("promotion_creditcards", "credit_cards"),
-            ("promotion_identities", "identities"),
-            ("promotion_unrecognized", "unknown")
+            (SyncPromoManager.Touchpoint.bookmarks, "bookmarks"),
+            (.passwords, "passwords"),
+            (.autofill, "autofill"),
+            (.autofillSettings, "autofill_settings"),
+            (.creditCards, "credit_cards"),
+            (.identities, "identities")
           ])
-    func promoSourceCarriesIntoSettingsAttempts(promoSource: String, contextName: String) async {
-        controller.launchedFromSyncPromo(promoNotification(source: promoSource))
+    func promoSourceCarriesIntoSettingsAttempts(touchpoint: SyncPromoManager.Touchpoint, contextName: String) async {
+        controller.launchedFromSyncPromo(promoNotification(touchpoint))
 
         await controller.syncWithServerPressed()
         await controller.syncWithAnotherDevicePressed(source: nil)
@@ -133,10 +131,27 @@ final class SyncSetupAttemptStartTests {
     }
 
     @available(macOS 13, *)
+    @Test("The autofill settings promo keeps the promotion_autofill source on classic pixels", .timeLimit(.minutes(1)))
+    func autofillSettingsPromoKeepsClassicSource() {
+        let userInfo = SyncPromoManager.didGoToSyncUserInfo(for: .autofillSettings)
+
+        #expect(userInfo[SyncPromoManager.Constants.syncPromoSourceKey] as? String == "promotion_autofill")
+    }
+
+    @available(macOS 13, *)
+    @Test("The bookmarks bar sends whether the bar had bookmarks", .timeLimit(.minutes(1)),
+          arguments: [(SyncSetupEntryPoint.bookmarksBarEmpty, "bookmarks_bar_empty"), (.bookmarksBarNonEmpty, "bookmarks_bar_non_empty")])
+    func bookmarksBarStartsAttempt(entryPoint: SyncSetupEntryPoint, contextName: String) async {
+        await controller.syncWithAnotherDevicePressed(source: .bookmarksBar, entryPoint: entryPoint)
+
+        #expect(startedContextNames == [contextName])
+    }
+
+    @available(macOS 13, *)
     @Test("A promo notification doesn't replace a typed pair link's context.name", .timeLimit(.minutes(1)))
     func promoDoesNotReplaceTypedURL() async {
         await controller.syncWithAnotherDevicePressed(source: .typedURLDuckAI)
-        controller.launchedFromSyncPromo(promoNotification(source: "promotion_bookmarks"))
+        controller.launchedFromSyncPromo(promoNotification(.bookmarks))
         await controller.recoverDataPressed()
 
         #expect(startedContextNames == ["typed_url_duck_ai", "typed_url_duck_ai"])
@@ -221,9 +236,9 @@ final class SyncSetupAttemptStartTests {
         return Set(try #require(node["enum"] as? [String]))
     }
 
-    private func promoNotification(source: String) -> Notification {
+    private func promoNotification(_ touchpoint: SyncPromoManager.Touchpoint) -> Notification {
         Notification(name: SyncPromoManager.SyncPromoManagerNotifications.didGoToSync,
-                     userInfo: [SyncPromoManager.Constants.syncPromoSourceKey: source])
+                     userInfo: SyncPromoManager.didGoToSyncUserInfo(for: touchpoint))
     }
 }
 

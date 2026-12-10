@@ -4,7 +4,7 @@
         "owners": ["pballart"],
         "meta": {
             "type": "macos-sync-setup",
-            "version": "0.2"
+            "version": "0.1"
         },
         "feature": {
             "name": "sync-setup",
@@ -195,7 +195,8 @@
                 "settings_page",
                 "bookmark_new",
                 "bookmarks",
-                "bookmarks_bar",
+                "bookmarks_bar_empty",
+                "bookmarks_bar_non_empty",
                 "bookmark_popup_empty",
                 "bookmark_manager_empty",
                 "passwords",

@@ -194,7 +194,7 @@ final class SyncDialogController {
     func launchedFromSyncPromo(_ sender: Notification) {
         guard syncPromoSource.flatMap(SyncPairingURL.init(rawValue:)) == nil else { return }
         syncPromoSource = sender.userInfo?[SyncPromoManager.Constants.syncPromoSourceKey] as? String
-        syncSetupEntryPoint = syncPromoSource.map(SyncSetupEntryPoint.init(syncPromoSource:))
+        syncSetupEntryPoint = sender.userInfo?[SyncPromoManager.Constants.syncSetupEntryPointKey] as? SyncSetupEntryPoint
     }
 
     private func startSyncSetupAttempt(setupMode: SyncSetupWideEventData.SetupMode) {

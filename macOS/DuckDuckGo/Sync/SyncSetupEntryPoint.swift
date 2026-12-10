@@ -23,7 +23,8 @@ enum SyncSetupEntryPoint: String, CaseIterable {
     case settingsPage = "settings_page"
     case bookmarkNew = "bookmark_new"
     case bookmarks
-    case bookmarksBar = "bookmarks_bar"
+    case bookmarksBarEmpty = "bookmarks_bar_empty"
+    case bookmarksBarNonEmpty = "bookmarks_bar_non_empty"
     case bookmarkPopupEmpty = "bookmark_popup_empty"
     case bookmarkManagerEmpty = "bookmark_manager_empty"
     case passwords
@@ -49,7 +50,7 @@ enum SyncSetupEntryPoint: String, CaseIterable {
         case .bookmarkAdded: self = .bookmarkNew
         case .bookmarksListEmpty: self = .bookmarkPopupEmpty
         case .bookmarksManagementEmpty: self = .bookmarkManagerEmpty
-        case .bookmarksBar: self = .bookmarksBar
+        case .bookmarksBar: self = .unknown
         case .passwordsEmpty: self = .passwordManagerEmptyAllItems
         case .dataImportStart: self = .importStart
         case .dataImportFinish: self = .importEnd
@@ -69,15 +70,14 @@ enum SyncSetupEntryPoint: String, CaseIterable {
         }
     }
 
-    init(syncPromoSource: String) {
-        switch syncPromoSource {
-        case SyncPromoManager.Constants.syncPromoBookmarksSource: self = .bookmarks
-        case SyncPromoManager.Constants.syncPromoPasswordsSource: self = .passwords
-        case SyncPromoManager.Constants.syncPromoAutofillSource: self = .autofill
-        case SyncPromoManager.Constants.syncPromoAutofillSettingsSource: self = .autofillSettings
-        case SyncPromoManager.Constants.syncPromoCreditCardsSource: self = .creditCards
-        case SyncPromoManager.Constants.syncPromoIdentitiesSource: self = .identities
-        default: self = .unknown
+    init(_ touchpoint: SyncPromoManager.Touchpoint) {
+        switch touchpoint {
+        case .bookmarks: self = .bookmarks
+        case .passwords: self = .passwords
+        case .autofill: self = .autofill
+        case .autofillSettings: self = .autofillSettings
+        case .creditCards: self = .creditCards
+        case .identities: self = .identities
         }
     }
 }

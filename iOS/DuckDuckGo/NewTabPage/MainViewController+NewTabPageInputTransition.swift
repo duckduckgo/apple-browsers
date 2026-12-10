@@ -112,8 +112,7 @@ extension MainViewController {
         // the card toward the toolbar first and then up.
         // A hardware keyboard raises no on-screen keyboard to meet, so the remembered height would park the card too high.
         guard coordinator.cardPosition.isBottom, !isInMinimalChromeLayout, lastShownKeyboardHeight > 0,
-              !UIAccessibility.isReduceMotionEnabled,
-              GCKeyboard.coalesced == nil || viewCoordinator.isTopBarCardAtKeyboard else { return }
+              !UIAccessibility.isReduceMotionEnabled, GCKeyboard.coalesced == nil else { return }
         holdBottomInput(distanceFromScreenBottom: lastShownKeyboardHeight, for: .focus)
     }
 

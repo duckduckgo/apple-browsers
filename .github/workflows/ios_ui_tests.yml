@@ -309,7 +309,7 @@ jobs:
           -enumerate-tests -test-enumeration-format json -test-enumeration-style flat \
           -test-enumeration-output-path discovered-tests.json
         selection='DerivedData/Build/Products/ios-ui-test-selection.json'
-        python3 scripts/validate-ui-test-selection.py resolve ../.github/ios-ui-test-selection.json discovered-tests.json \
+        python3 scripts/validate-ui-test-selection.py ../.github/ios-ui-test-selection.json discovered-tests.json \
           > "$selection"
         include=$STANDARD_MATRIX
         if [[ "$NIGHTLY_ONLY" == true ]]; then

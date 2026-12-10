@@ -176,17 +176,10 @@ jobs:
       id: run-ui-tests
       env:
         SIMULATOR_UDID: ${{ steps.simulator-logging.outputs.simulator-udid }}
+        SIMULATOR_DESTINATION: ${{ steps.select-simulator.outputs.destination }}
         DIAGNOSTICS_MODE: ${{ inputs.diagnostics-mode }}
+        CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
       run: |
-        : > ui-tests.log
-        xctestrun_path=$(<xctestrun-path)
-        DESTINATION="platform=iOS Simulator,id=$SIMULATOR_UDID"
-        diagnostics_args=()
-        case "$DIAGNOSTICS_MODE" in
-          default) ;;
-          never) diagnostics_args=(-collect-test-diagnostics never) ;;
-          *) echo "::error::Unsupported diagnostics mode '$DIAGNOSTICS_MODE'."; exit 1 ;;
-        esac
         selection='DerivedData/Build/Products/ios-ui-test-selection.json'
         if [[ "$NIGHTLY_ONLY" == true ]]; then
           selectors=$(jq -er --arg class "$TEST_CLASS" '
@@ -200,23 +193,18 @@ jobs:
             | select(. as $test | ($skipped | index($test)) == null)
             ' "$selection")
         fi
-        test_args=()
+        selector_args=()
         while IFS= read -r selector; do
-          test_args+=("-only-testing:UI Tests/$selector")
+          selector_args+=(--selector "UI Tests/$selector")
         done <<< "$selectors"
-        printf '%s\n' "$selectors" > selected-tests
-        set -o pipefail && env TEST_RUNNER_INTERNAL_USER_MODE="$INTERNAL_USER_MODE" \
-          xcodebuild test-without-building \
-          -xctestrun "$xctestrun_path" \
-          -destination "$DESTINATION" \
-          -resultBundlePath TestResults.xcresult \
-          -test-iterations 2 \
-          -retry-tests-on-failure \
-          -test-repetition-relaunch-enabled YES \
-          "${test_args[@]}" \
-          "${diagnostics_args[@]}" \
-        2>&1 | tee ui-tests.log \
-        | xcbeautify
+        export IOS_VERSION="${SIMULATOR_DESTINATION##*,OS=}"
+        export TEST_RUNNER_INTERNAL_USER_MODE="$INTERNAL_USER_MODE"
+        python3 ../scripts/run-ios-ui-tests.py \
+          --xctestrun "$(<xctestrun-path)" \
+          --destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+          --test-class "$TEST_CLASS" \
+          --diagnostics-mode "$DIAGNOSTICS_MODE" \
+          "${selector_args[@]}"
 
     - name: Restore simulator logging defaults
       if: always() && steps.simulator-logging.outputs.simulator-udid != ''
@@ -224,38 +212,6 @@ jobs:
         SIMULATOR_UDID: ${{ steps.simulator-logging.outputs.simulator-udid }}
       run: |
         xcrun simctl spawn "$SIMULATOR_UDID" log config --subsystem General --mode level:info,persist:default
-
-    - name: Prepare test report
-      if: always() && steps.checkout.outcome == 'success'
-      env:
-        DESTINATION: ${{ steps.select-simulator.outputs.destination }}
-      run: |
-        file="${TEST_CLASS}-${DEVICE}-${USER_MODE}.xml"
-        invalid="reports/${file%.xml}.invalid"
-        selected_ios_version="${DESTINATION##*,OS=}"
-        test_id="$TEST_CLASS ($DEVICE_NAME, iOS $selected_ios_version, $USER_MODE)"
-        mkdir -p reports
-        touch "$invalid"
-        jq -n --argjson workflow_attempt "$GITHUB_RUN_ATTEMPT" \
-          '{workflow_attempt: $workflow_attempt}' \
-          > "reports/${file%.xml}.meta.json"
-
-        if [[ ! -s ui-tests.log ]]; then
-          echo "::error::UI test log is missing or empty."
-          exit 1
-        fi
-        xcbeautify --report junit --report-path reports --junit-report-filename "$file" < ui-tests.log
-        # Replace the default test suite name with the test id for better grouping in the test report
-        sed -i '' "s/Selected tests/${test_id}/" "reports/$file"
-        xcrun xcresulttool get test-results summary \
-          --path TestResults.xcresult --compact > results-summary.json
-        if ! jq -e '(.totalTestCount | type) == "number" and ((.skippedTests // 0) | type) == "number" and (.totalTestCount > (.skippedTests // 0))' results-summary.json >/dev/null; then
-          echo "::error::xcresult contains no executed tests."
-          exit 1
-        fi
-        xcrun xcresulttool get test-results tests --path TestResults.xcresult --compact > native-tests.json
-        python3 scripts/validate-ui-test-selection.py report selected-tests native-tests.json "reports/$file"
-        rm "$invalid"
 
     # Upload test report as artifact for the test-report job
     # that publishes a combined report for all test cases
@@ -275,7 +231,6 @@ jobs:
         name: "ios-uitest-logs-${{ inputs.test }}-${{ inputs.device }}-${{ inputs.user-mode }}-attempt${{ github.run_attempt }}"
         path: |
           iOS/ui-tests.log
-          iOS/TestResults.xcresult
-          iOS/results-summary.json
+          iOS/ui-test-attempts
         if-no-files-found: warn
         retention-days: 7

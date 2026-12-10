@@ -75,14 +75,8 @@ public final class AIChatSharedContentCollector: @unchecked Sendable {
                 group.enter()
                 provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { [self] item, _ in
                     defer { group.leave() }
-                    if let text = item as? String {
-                        record(text: text, index: index)
-                    } else if let data = item as? Data, let text = String(data: data, encoding: .utf8) {
-                        record(text: text, index: index)
-                    } else {
-                        // A text file, such as a .txt from Files: say it couldn't be attached rather than open nothing.
-                        recordFailedFile()
-                    }
+                    guard let text = item as? String else { return }
+                    record(text: text, index: index)
                 }
             case .textAndURL:
                 group.enter()

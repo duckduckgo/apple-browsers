@@ -128,7 +128,6 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(sut.currentText, "Describe")
         XCTAssertEqual(sut.modelStore.persistedModelId, "text")
         XCTAssertEqual(instrumentation.failures, [.notAttached])
-        XCTAssertNotNil(sut.footerItems.first { $0.id == .sharedFilesNotAttached }, "Images left out without a chip are said in the footer")
     }
 
     func testWhenTheShareIsTextOnlyThenOnlyTheTextLands() {

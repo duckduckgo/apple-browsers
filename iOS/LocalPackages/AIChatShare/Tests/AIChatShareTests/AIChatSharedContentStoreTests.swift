@@ -112,41 +112,6 @@ final class AIChatSharedContentStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Text handed over as data is read as text", .timeLimit(.minutes(1)))
-    func textSharedAsData() async throws {
-        let provider = NSItemProvider()
-        provider.registerDataRepresentation(forTypeIdentifier: "public.plain-text", visibility: .all) { completion in
-            completion(Data("Summarize this".utf8), nil)
-            return nil
-        }
-        let collector = AIChatSharedContentCollector(store: store)
-
-        let id = await withCheckedContinuation { continuation in
-            collector.collect(from: [provider]) { continuation.resume(returning: $0) }
-        }
-
-        let content = try store.load(contentID: try #require(id))
-        #expect(content.text == "Summarize this")
-        #expect(content.failedFileCount == 0)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("A text file that isn't handed over as text opens the app, which is told it wasn't attached", .timeLimit(.minutes(1)))
-    func textFileIsCountedAsNotAttached() async throws {
-        let source = try makeSourceFile(named: "notes.txt", contents: "notes")
-        let provider = NSItemProvider(item: source as NSURL, typeIdentifier: "public.plain-text")
-        let collector = AIChatSharedContentCollector(store: store)
-
-        let id = await withCheckedContinuation { continuation in
-            collector.collect(from: [provider]) { continuation.resume(returning: $0) }
-        }
-
-        let content = try store.load(contentID: try #require(id))
-        #expect(content.text == nil)
-        #expect(content.failedFileCount == 1)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A manifest written before failed files were counted reads as having none", .timeLimit(.minutes(1)))
     func olderManifestDecodes() throws {
         let json = #"{"id":"0A0E3C5E-5B0B-4B53-9F43-2D2C2F4A9C11","createdAt":0,"files":[],"text":"hi"}"#

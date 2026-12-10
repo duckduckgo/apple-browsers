@@ -459,6 +459,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
 
+    /// Skips launch modals when the user comes back soon after leaving, for example after copying a password.
+    /// https://app.asana.com/1/137249556945/task/1221234140454840
+    case skipPromosOnQuickReturn
+
     /// Test-only feature flag for verifying UI test override mechanism.
     /// Used in Debug > UI Test Overrides screen.
     case uiTestFeatureFlag
@@ -1158,6 +1162,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.showNTPAfterIdleReturn))
         case .appRatingPromptCoordination:
             Config(defaultValue: .disabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.appRatingPromptCoordination))
+        case .skipPromosOnQuickReturn:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.skipPromosOnQuickReturn))
         case .uiTestFeatureFlag:
             Config(source: .disabled)
         case .uiTestExperiment:

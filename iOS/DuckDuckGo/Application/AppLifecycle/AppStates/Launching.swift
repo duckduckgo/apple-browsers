@@ -403,7 +403,8 @@ struct Launching: LaunchingHandling {
                 subscriptionPromoExistingUserCoordinator: subscriptionPromoExistingUserCoordinator,
                 userScriptsDependencies: contentBlockingService.userScriptsDependencies,
                 omniBarFocuser: omniBarFocuser,
-                promptExposureReporter: promptExposureReporter
+                promptExposureReporter: promptExposureReporter,
+                lastBackgroundDateProvider: { (try? backgroundDateStorage.lastBackgroundDate) ?? nil }
             )
         )
 

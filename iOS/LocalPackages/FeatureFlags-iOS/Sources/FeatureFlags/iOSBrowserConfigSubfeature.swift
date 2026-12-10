@@ -89,6 +89,10 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
 
+    /// Skips launch modals when the user comes back soon after leaving. Setting: `minTimeAwaySeconds`.
+    /// https://app.asana.com/1/137249556945/task/1221234140454840
+    case skipPromosOnQuickReturn
+
     case crashReportOptInStatusResetting
 
     case screenTimeCleaning

@@ -221,7 +221,6 @@ final class SubscriptionSettingsViewModel: ObservableObject {
             setTransactionError(error)
         case .failure:
             await manageAppleSubscription(entry: .undoCancellation)
-            undoCancellationInstrumentation.storeFallbackFinished(subscription: state.subscriptionInfo)
         }
     }
 

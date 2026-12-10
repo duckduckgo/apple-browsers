@@ -40,6 +40,7 @@ actor WideEventService {
         self.subscriptionManager = subscriptionManager
         self.isSyncSetupWideEventEnabled = isSyncSetupWideEventEnabled
         self.subscriptionUndoCancellationInstrumentation = SubscriptionUndoCancellationInstrumentation(wideEvent: wideEvent)
+        self.subscriptionUndoCancellationInstrumentation.startObservingSubscriptionChanges()
         self.subscriptionCancellationObserver = Self.makeSubscriptionCancellationObserver(wideEvent: wideEvent,
                                                                                          subscriptionManager: subscriptionManager)
     }
@@ -65,7 +66,7 @@ actor WideEventService {
             await processCompletion(PostIdleSessionWideEventData.self, trigger: trigger)
             await processCompletion(NewTabPageSessionWideEventData.self, trigger: trigger)
             await processSubscriptionCancellationCompletion(trigger: trigger)
-            await subscriptionUndoCancellationInstrumentation.completePendingFlows { [subscriptionManager] in
+            await subscriptionUndoCancellationInstrumentation.checkPendingFlows { [subscriptionManager] in
                 try await subscriptionManager.getSubscription(forceRefresh: true)
             }
 

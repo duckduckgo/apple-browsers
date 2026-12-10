@@ -1,6 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "Sent once per tap on Keep Subscription in Subscription Settings, shown to App Store subscribers whose subscription is set to expire. The app re-purchases the current plan in-app; if this device's Apple ID does not own the plan for the signed-in account, preparing the App Store purchase fails, or the App Store purchase fails, it opens the App Store subscription management screen instead (method becomes store). It ends as SUCCESS when renewal is seen back on: when the subscription refreshed after the in-app re-purchase or after the App Store screen closes shows renewal on, or on a later app launch or foreground. It ends as CANCELLED when the user closes the App Store purchase sheet. A failed backend confirmation, a confirmed re-purchase while renewal is still off (failing step `billing_flow_purchase`), or a purchase waiting for approval leaves it open. It ends unresolved 10 minutes after the purchase or the App Store fallback (timeout), or when the user taps Keep Subscription again (retried): as FAILURE if preparing the App Store purchase or the purchase itself failed, otherwise as UNKNOWN.",
+    "description": "Sent once per tap on Keep Subscription in Subscription Settings, shown to App Store subscribers whose subscription is set to expire. The app re-purchases the current plan in-app; if this device's Apple ID does not own the plan for the signed-in account, preparing the App Store purchase fails, or the App Store purchase fails, it opens the App Store subscription management screen instead (method becomes store). It ends as SUCCESS when renewal is seen back on: when any subscription refresh in the app shows renewal on (for example after the in-app re-purchase or after the App Store screen closes), or on the first app launch or foreground after the 10-minute timeout. It ends as CANCELLED when the user closes the App Store purchase sheet. It ends as FAILURE right away when the in-app re-purchase is confirmed but the refreshed subscription still has renewal off (failing step `billing_flow_purchase`). A failed backend confirmation or a purchase waiting for approval leaves it open. It ends unresolved on the first app launch or foreground at least 10 minutes after the tap with renewal still off (timeout), or when the user taps Keep Subscription again (retried): as FAILURE if preparing the App Store purchase or the purchase itself failed, otherwise as UNKNOWN.",
     "$comment": "{\"owners\":[\"hanyutang-sandra\"]}",
     "type": "object",
     "required": ["meta", "global", "feature", "app"],
@@ -66,7 +66,7 @@
                             "properties": {
                                 "status_reason": {
                                     "type": "string",
-                                    "description": "Why the journey ended on UNKNOWN: `timeout` (10 minutes passed since the purchase or the App Store fallback, or since the tap if neither happened) or `retried` (the user tapped Keep Subscription again). Not sent otherwise.",
+                                    "description": "Why the journey ended on UNKNOWN: `timeout` (10 minutes passed since the tap) or `retried` (the user tapped Keep Subscription again). Not sent otherwise.",
                                     "enum": ["timeout", "retried"]
                                 },
                                 "plan": {
@@ -94,7 +94,7 @@
                                 },
                                 "activation_latency_ms_bucketed": {
                                     "type": "string",
-                                    "description": "Duration from the App Store purchase result (or the App Store fallback) to renewal being back on, in milliseconds, bucketed using the lower bucket boundary. For an in-app undo this is the time until the refreshed subscription shows renewal on.",
+                                    "description": "Duration from the tap on Keep Subscription to renewal being seen back on, in milliseconds, bucketed using the lower bucket boundary. Includes the time the user spends in the App Store purchase sheet or subscription management screen.",
                                     "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
                                 },
                                 "error": {

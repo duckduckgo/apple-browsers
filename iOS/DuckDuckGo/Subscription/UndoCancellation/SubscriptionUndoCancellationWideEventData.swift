@@ -64,6 +64,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
         self.isTrial = isTrial
         self.daysToExpiry = daysToExpiry
         self.startDate = startDate
+        self.activationDuration = WideEvent.MeasuredInterval(start: startDate)
         self.contextData = contextData
         self.appData = appData
         self.globalData = globalData
@@ -72,12 +73,12 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
     func completionDecision(for trigger: WideEventCompletionTrigger) async -> WideEventCompletionDecision {
         switch trigger {
         case .appLaunch:
+            guard hasTimedOut(at: Date()) else {
+                return .keepPending
+            }
             if await isRenewalOn() {
                 endActivation(at: Date())
                 return .complete(.success())
-            }
-            guard hasTimedOut(at: Date()) else {
-                return .keepPending
             }
             return .complete(unresolvedStatus(.timeout))
         }
@@ -85,12 +86,18 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
 
     private func isRenewalOn() async -> Bool {
         guard let subscriptionChecker else { return false }
-        return (try? await subscriptionChecker())?.status == .autoRenewable
+        return Self.isRenewalOn(try? await subscriptionChecker())
+    }
+
+    static func isRenewalOn(_ subscription: DuckDuckGoSubscription?) -> Bool {
+        switch subscription?.status {
+        case .autoRenewable, .gracePeriod: return true
+        default: return false
+        }
     }
 
     private func hasTimedOut(at now: Date) -> Bool {
-        let timeoutStart = activationDuration?.start ?? startDate
-        return now >= timeoutStart.addingTimeInterval(Self.timeout)
+        now >= startDate.addingTimeInterval(Self.timeout)
     }
 
     func unresolvedStatus(_ reason: StatusReason) -> WideEventStatus {
@@ -105,11 +112,6 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
     func markFailed(reason: SubscriptionUndoCancellationFailureReason, error: Error) {
         failingStep = reason.step
         errorData = WideEventErrorData(error: error, description: reason.rawValue)
-    }
-
-    func startActivation(at date: Date) {
-        guard activationDuration == nil else { return }
-        activationDuration = WideEvent.MeasuredInterval(start: date)
     }
 
     func endActivation(at date: Date) {
@@ -175,6 +177,16 @@ extension WideEventParameter {
         static let failingStep = "feature.data.ext.failing_step"
         static let activationLatency = "feature.data.ext.activation_latency_ms_bucketed"
     }
+}
+
+enum SubscriptionUndoCancellationFailureReason: String {
+    case productNotOwned = "product_not_owned"
+    case accountUnavailable = "account_unavailable"
+    case productNotFound = "product_not_found"
+    case billingFlowFailed = "billing_flow_failed"
+    case renewalNotRestored = "renewal_not_restored"
+    case confirmRequestFailed = "confirm_request_failed"
+    case confirmNotActive = "confirm_not_active"
 }
 
 extension SubscriptionUndoCancellationFailureReason {

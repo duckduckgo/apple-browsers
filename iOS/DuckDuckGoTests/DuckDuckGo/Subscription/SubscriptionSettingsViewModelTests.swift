@@ -1153,10 +1153,9 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(instrumentation.tappedProductIDs.first, sut.state.subscriptionInfo?.productId)
         XCTAssertEqual(instrumentation.finishedResults, [.failure(.cancelledByUser)])
         XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
-        XCTAssertTrue(instrumentation.storeFallbackSubscriptions.isEmpty)
     }
 
-    func testKeepSubscription_WhenFallingBackToStore_ReportsTheSubscriptionAfterwards() async {
+    func testKeepSubscription_WhenFallingBackToStore_ReportsNoInAppRefresh() async {
         mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .expired, platform: .apple))
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         appStorePurchaseFlow.keepSubscriptionResult = .failure(.noProductsFound)
@@ -1167,8 +1166,6 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         await sut.keepSubscription()
 
         XCTAssertEqual(instrumentation.finishedResults, [.failure(.noProductsFound)])
-        XCTAssertEqual(instrumentation.storeFallbackSubscriptions.count, 1)
-        XCTAssertEqual(instrumentation.storeFallbackSubscriptions.first??.status, .expired)
         XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
     }
 
@@ -1185,7 +1182,6 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(instrumentation.inAppRefreshedSubscriptions.count, 1)
         XCTAssertEqual(instrumentation.inAppRefreshedSubscriptions.first?.status, .autoRenewable)
-        XCTAssertTrue(instrumentation.storeFallbackSubscriptions.isEmpty)
     }
 
     func testKeepSubscription_WhenRepurchaseSucceedsButRefreshFails_ReportsNoRefreshedSubscription() async {

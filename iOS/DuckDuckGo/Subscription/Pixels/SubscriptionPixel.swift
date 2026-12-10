@@ -52,16 +52,6 @@ enum SubscriptionUndoCancellationMethod: String, Codable {
     case store
 }
 
-enum SubscriptionUndoCancellationFailureReason: String {
-    case productNotOwned = "product_not_owned"
-    case accountUnavailable = "account_unavailable"
-    case productNotFound = "product_not_found"
-    case billingFlowFailed = "billing_flow_failed"
-    case renewalNotRestored = "renewal_not_restored"
-    case confirmRequestFailed = "confirm_request_failed"
-    case confirmNotActive = "confirm_not_active"
-}
-
 enum SubscriptionPixel: PixelKit.Event {
     /// This pixel signature is non-standard and not aligned to the current PixelKit defaults. This policy freezes the signature by not sending the platform marker suffix.
     var platformSuffixPolicy: PixelKitPlatformSuffixPolicy {
@@ -149,7 +139,7 @@ enum SubscriptionPixel: PixelKit.Event {
     case subscriptionSettingsUndoCancellationShown(isTrial: Bool)
     case subscriptionSettingsUndoCancellationClick(isTrial: Bool)
     case subscriptionSettingsUndoCancellationSuccess(isTrial: Bool, method: SubscriptionUndoCancellationMethod)
-    case subscriptionSettingsUndoCancellationFailure(reason: SubscriptionUndoCancellationFailureReason, error: Error)
+    case subscriptionSettingsUndoCancellationFailure(error: Error)
 
     var name: String {
         switch self {
@@ -279,8 +269,6 @@ enum SubscriptionPixel: PixelKit.Event {
         case .subscriptionSettingsUndoCancellationSuccess(let isTrial, let method):
             return [SubscriptionPixelsDefaults.freeTrialKey: String(isTrial),
                     SubscriptionPixelsDefaults.methodKey: method.rawValue]
-        case .subscriptionSettingsUndoCancellationFailure(let reason, _):
-            return [SubscriptionPixelsDefaults.reasonKey: reason.rawValue]
         default:
             return nil
         }

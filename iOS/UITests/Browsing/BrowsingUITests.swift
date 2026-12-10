@@ -106,9 +106,13 @@ final class BrowsingUITests: UITestCase {
             }
             guard Date() < deadline else { return nil }
 
-            if let (_, frame) = footer, frame.minY < viewport.minY {
-                let start = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-                let end = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            if let (_, frame) = footer {
+                // Use a short drag toward the offscreen footer link so a full swipe cannot
+                // carry the page past it before the next visibility check.
+                let scrollsDown = frame.minY < viewport.minY
+                let startY: CGFloat = scrollsDown ? 0.3 : 0.7
+                let start = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
+                let end = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
             } else {
                 webView.swipeUp()

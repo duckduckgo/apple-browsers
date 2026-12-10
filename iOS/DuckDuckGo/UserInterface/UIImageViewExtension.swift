@@ -20,6 +20,7 @@
 import AppEnvironment
 import UIKit
 import BrowserData
+import FaviconCache
 import Kingfisher
 
 private final class FaviconLoadRequest {

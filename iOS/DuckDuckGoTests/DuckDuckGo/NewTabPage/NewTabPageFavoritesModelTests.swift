@@ -18,6 +18,7 @@
 //
 
 import AppEnvironment
+import FaviconCache
 import XCTest
 import Combine
 import Bookmarks

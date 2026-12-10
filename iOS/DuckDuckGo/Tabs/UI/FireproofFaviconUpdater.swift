@@ -22,6 +22,7 @@ import BrowserServicesKit
 import AppEnvironment
 import BrowserData
 import BrowserPrivacy
+import FaviconCache
 import CoreData
 import os.log
 import Persistence

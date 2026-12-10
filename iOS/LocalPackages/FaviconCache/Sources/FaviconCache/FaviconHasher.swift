@@ -17,14 +17,14 @@
 //  limitations under the License.
 //
 
-
 import FoundationExtensions
 
 public struct FaviconHasher {
 
     private static let salt = "DDGSalt:"
+
     public static func createHash(ofDomain domain: String) -> String {
-        return "\(Self.salt)\(domain)".sha256
+        "\(Self.salt)\(domain)".sha256
     }
 
 }

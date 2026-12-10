@@ -22,6 +22,7 @@ import UIKit
 import AppStatistics
 import BrowserData
 import BrowserPrivacy
+import FaviconCache
 import Kingfisher
 import Common
 import FoundationExtensions

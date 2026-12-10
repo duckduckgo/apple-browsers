@@ -18,8 +18,9 @@
 //
 
 import AppEnvironment
-import Foundation
 import Common
+import FaviconCache
+import Foundation
 import FoundationExtensions
 import UIKit
 
@@ -27,13 +28,8 @@ struct FaviconHelper {
 
     static func loadImageFromCache(forDomain domain: String?, preferredFakeFaviconLetters: String) -> UIImage? {
         guard let domain = domain,
-              let cacheUrl = FaviconsCacheType.fireproof.cacheLocation() else { return nil }
-
-        let key = FaviconHasher.createHash(ofDomain: domain)
-
-        // Slight leap here to avoid loading Kingfisher as a library for the widgets.
-        // Once dependency management is fixed, link it and use Favicons directly.
-        let imageUrl = cacheUrl.appendingPathComponent("com.onevcat.Kingfisher.ImageCache.fireproof").appendingPathComponent(key)
+              let imageUrl = FaviconsCacheType.fireproofFileURL(forDomain: domain,
+                                                               bookmarksGroupID: Global.bookmarksGroupName) else { return nil }
 
         guard let data = (try? Data(contentsOf: imageUrl)) else {
             let image = Self.createFakeFavicon(forDomain: domain, size: 32, backgroundColor: UIColor.forDomain(domain), preferredFakeFaviconLetters: preferredFakeFaviconLetters)

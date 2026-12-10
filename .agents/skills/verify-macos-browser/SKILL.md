@@ -43,7 +43,7 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 **Copy the closest example.** `examples/` are worked proofs of the harness, kept passing, not recipes:
 `t1_launch_doctor`, `t2_tabs` (Cmd+T, Cmd+W, tab count), `t3_fixture_page` (local page, no live service),
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
-`t7_duckai_sidebar` (see `features/`). The docstring is the claim
+`t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T) (see `features/`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
@@ -216,5 +216,5 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
 ## Feature map
 
 `features/` holds only maintained files, each with a fixed contract (see `features/README.md`); today Duck.ai's tab
-and sidebar. Update the
+and sidebar, and app state restoration. Update the
 file when a run teaches something new about reaching or observing the feature.

@@ -20,6 +20,7 @@
 import XCTest
 
 @testable import AppEnvironment
+import FaviconCache
 @testable import DuckDuckGo
 
 class NotFoundCachingDownloaderTests: XCTestCase {
@@ -53,10 +54,7 @@ class NotFoundCachingDownloaderTests: XCTestCase {
                 return
         }
         
-        XCTAssertEqual(1, domains.count)
-        domains.forEach {
-            XCTAssertEqual($0.key, FaviconHasher.createHash(ofDomain: "example.com"))
-        }
+        XCTAssertEqual(Set(domains.keys), ["f202b698bac4bf4784f61010b95056de08e4715db6de05f6cf5a166f153281a5"])
         
     }
         

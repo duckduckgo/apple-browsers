@@ -20,8 +20,10 @@
 import UIKit
 import AppEnvironment
 import Bookmarks
+import BrowserData
 import CoreData
 import Kingfisher
+import FaviconCache
 import XCTest
 
 @testable import BrowserPrivacy
@@ -113,22 +115,34 @@ class FaviconsTests: XCTestCase {
     func testWhenGeneratingKingfisherResourceThenCorrectKeyAndURLAreGenerated() {
         
         let resource = favicons.defaultResource(forDomain: Constants.exampleDomain)
-        XCTAssertEqual(resource?.cacheKey, FaviconHasher.createHash(ofDomain: Constants.exampleDomain))
+        XCTAssertEqual(resource?.cacheKey, Constants.exampleDomainCacheKey)
         XCTAssertEqual(resource?.downloadURL, URL(string: "https://example.com/apple-touch-icon.png"))
         
     }
 
-    func testWhenDomainIsBookmarkThenIsFaviconCached() {
-        let expectation = self.expectation(description: "isFaviconCachedForBookmarks")
+    func testWhenBookmarkFaviconIsCachedThenSharedPathContainsTheImage() throws {
+        let expectation = self.expectation(description: "bookmark favicon written to disk")
+        let image = try XCTUnwrap(UIImage(named: "duckduckgo-favicon-128x128"))
+        let resource = try XCTUnwrap(favicons.defaultResource(forDomain: Constants.exampleDomain))
+        let bookmarksGroupID = BookmarksDatabase.Constants.bookmarksGroupID
+        let containerURL = try XCTUnwrap(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: bookmarksGroupID))
+        let expectedFileURL = containerURL
+            .appendingPathComponent("Favicons/com.onevcat.Kingfisher.ImageCache.fireproof")
+            .appendingPathComponent(Constants.exampleDomainCacheKey)
+        let fileURL = try XCTUnwrap(FaviconsCacheType.fireproofFileURL(
+            forDomain: Constants.exampleDomain,
+            bookmarksGroupID: bookmarksGroupID
+        ))
 
-        let image = UIImage(named: "duckduckgo-favicon-128x128")!
-        guard let resource = favicons.defaultResource(forDomain: Constants.exampleDomain) else {
-            XCTFail("Failed to load data needed for test")
-            return
-        }
+        let cache = Favicons.Constants.fireproofCache
+        XCTAssertEqual(fileURL.path, expectedFileURL.path)
+        XCTAssertEqual(fileURL.path, cache.cachePath(forKey: resource.cacheKey))
 
-        Favicons.Constants.fireproofCache.store(image, forKey: resource.cacheKey) { _ in
-            XCTAssertTrue(Favicons.Constants.fireproofCache.isCached(forKey: resource.cacheKey))
+        cache.store(image, forKey: resource.cacheKey) { result in
+            if case .failure(let error) = result.diskCacheResult {
+                XCTFail("Writing bookmark favicon failed: \(error)")
+            }
+            XCTAssertNotNil(UIImage(contentsOfFile: fileURL.path))
             expectation.fulfill()
         }
 
@@ -169,6 +183,7 @@ struct MockSourcesProvider: FaviconSourcesProvider {
 private extension FaviconsTests {
     enum Constants {
         static let exampleDomain = "example.com"
+        static let exampleDomainCacheKey = "f202b698bac4bf4784f61010b95056de08e4715db6de05f6cf5a166f153281a5"
         static let bookmarkURLString = "https://duckduckgo.com"
     }
 }

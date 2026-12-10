@@ -20,6 +20,7 @@
 import AppEnvironment
 import Combine
 import BrowserData
+import FaviconCache
 import Kingfisher
 import SitePermissions
 import UIKit

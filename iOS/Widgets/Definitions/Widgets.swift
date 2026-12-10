@@ -21,6 +21,7 @@ import AppEnvironment
 import Bookmarks
 import BrowserData
 import Common
+import FaviconCache
 import FoundationExtensions
 import Persistence
 import SwiftUI
@@ -139,14 +140,9 @@ class Provider: TimelineProvider {
     }
 
     private func loadImageFromCache(forDomain domain: String?) -> UIImage? {
-        guard let domain = domain else { return nil }
-
-        let key = FaviconHasher.createHash(ofDomain: domain)
-        guard let cacheUrl = FaviconsCacheType.fireproof.cacheLocation() else { return nil }
-
-        // Slight leap here to avoid loading Kingisher as a library for the widgets.
-        // Once dependency management is fixed, link it and use Favicons directly.
-        let imageUrl = cacheUrl.appendingPathComponent("com.onevcat.Kingfisher.ImageCache.fireproof").appendingPathComponent(key)
+        guard let domain = domain,
+              let imageUrl = FaviconsCacheType.fireproofFileURL(forDomain: domain,
+                                                               bookmarksGroupID: Global.bookmarksGroupName) else { return nil }
 
         guard let data = (try? Data(contentsOf: imageUrl)) else { return nil }
 

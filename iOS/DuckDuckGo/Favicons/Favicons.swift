@@ -29,6 +29,7 @@ import AppEnvironment
 import AppStatistics
 import BrowserData
 import BrowserPrivacy
+import FaviconCache
 
 protocol FaviconManaging: FaviconProviding, FavoritesFaviconCaching, FaviconStoring {
     @discardableResult
@@ -468,7 +469,7 @@ extension FaviconsCacheType {
 
     private func createCacheInDesiredLocation() -> ImageCache? {
 
-        guard var url = cacheLocation() else { return nil }
+        guard var url = cacheLocation(bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return nil }
 
         if !FileManager.default.fileExists(atPath: url.path) {
             try? FileManager.default.createDirectory(at: url,
@@ -486,7 +487,7 @@ extension FaviconsCacheType {
     }
 
     private func migrateBookmarksCacheContents(to url: URL) {
-        guard let cacheUrl = FaviconsCacheType.fireproof.cacheLocation() else { return }
+        guard let cacheUrl = FaviconsCacheType.fireproof.cacheLocation(bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return }
 
         // Using hardcoded path as this is a one time migration
         let bookmarksCache = cacheUrl.appendingPathComponent("com.onevcat.Kingfisher.ImageCache.bookmarks")

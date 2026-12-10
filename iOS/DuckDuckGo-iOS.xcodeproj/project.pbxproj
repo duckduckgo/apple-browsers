@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B51E8467683BE56B16C437ED /* FaviconCache in Frameworks */ = {isa = PBXBuildFile; productRef = 23038DD1CF430183D42AF0BF /* FaviconCache */; };
+		607A809482BF475F0283CC7F /* FaviconCache in Frameworks */ = {isa = PBXBuildFile; productRef = 246DC627DC1C93B9CF34D681 /* FaviconCache */; };
+		3CA64CB58342EC3859BABA28 /* FaviconCache in Frameworks */ = {isa = PBXBuildFile; productRef = 5ECE6EFEE3553CECAE21C61E /* FaviconCache */; };
+		EF7D5D6E3776C286BE16D059 /* FaviconCache in Frameworks */ = {isa = PBXBuildFile; productRef = CDFD677DFC1A1600734B841A /* FaviconCache */; };
 		46AF015D449C7944BCF91871 /* MockRemoteMessagingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DCA122DF1802F32E5AAD95 /* MockRemoteMessagingStore.swift */; };
 		F33761D593A59637466703D6 /* MockRemoteMessagingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DCA122DF1802F32E5AAD95 /* MockRemoteMessagingStore.swift */; };
 		87F59B201F21E8B1930679B5 /* RemoteMessageModel+CardsList.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF3ED4FF9595FD496D99EB0 /* RemoteMessageModel+CardsList.swift */; };
@@ -450,6 +454,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		920C1658FAA4189638558D30 /* FaviconCache */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = FaviconCache; sourceTree = "<group>"; };
 		B1DCA122DF1802F32E5AAD95 /* MockRemoteMessagingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MockRemoteMessagingStore.swift"; path = "../SharedPackages/BrowserServicesKit/Sources/RemoteMessagingTestsUtils/MockRemoteMessagingStore.swift"; sourceTree = SOURCE_ROOT; };
 		AAF3ED4FF9595FD496D99EB0 /* RemoteMessageModel+CardsList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RemoteMessageModel+CardsList.swift"; path = "../SharedPackages/BrowserServicesKit/Sources/RemoteMessagingTestsUtils/RemoteMessages/RemoteMessageModel+CardsList.swift"; sourceTree = SOURCE_ROOT; };
 		02025662298818B100E694E7 /* PacketTunnelProvider.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PacketTunnelProvider.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -794,6 +799,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B51E8467683BE56B16C437ED /* FaviconCache in Frameworks */,
 				4D1FD2BC6CB1816541033B3F /* WKAbstractions in Frameworks */,
 				3204796B008BFC2D4D4CE9C8 /* UserScript in Frameworks */,
 				06B55BA9E6DD47AA02646768 /* SyncDataProviders in Frameworks */,
@@ -887,6 +893,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				607A809482BF475F0283CC7F /* FaviconCache in Frameworks */,
 				20E4F106AC4FFDF660891691 /* WKAbstractions in Frameworks */,
 				FF5D62299D5FFF0E0CF97F72 /* UserScript in Frameworks */,
 				89817916F62F9BBFDB235547 /* Suggestions in Frameworks */,
@@ -944,6 +951,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3CA64CB58342EC3859BABA28 /* FaviconCache in Frameworks */,
 				9524B74BF8154F3FA3B86A2C /* PixelKit in Frameworks */,
 				7B5471384B42B4F2399B80ED /* Persistence in Frameworks */,
 				4ED6947E497F5C3932933FB8 /* FoundationExtensions in Frameworks */,
@@ -1122,6 +1130,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EF7D5D6E3776C286BE16D059 /* FaviconCache in Frameworks */,
 				E37488BA1BCAE3C2A98D8A8D /* SecureStorage in Frameworks */,
 				52C50657C62DA6923E9D0DA2 /* PixelKit in Frameworks */,
 				A53CCD0A45B97D4699F0D395 /* Persistence in Frameworks */,
@@ -1177,6 +1186,7 @@
 				BB631D142DE0D8B70099977D /* DesignResourcesKitIcons */,
 				31794BFF2821DFB600F18633 /* DuckUI */,
 				EE7B00000000000000000001 /* EventHub */,
+				920C1658FAA4189638558D30 /* FaviconCache */,
 				A64F1A010000000000000001 /* FeatureFlags-iOS */,
 				FA57C0DE0000000000000016 /* HangMetrics */,
 				5E65E7000000000000000004 /* SegmentSkipPrefixList */,
@@ -1392,6 +1402,7 @@
 			);
 			name = DuckDuckGo;
 			packageProductDependencies = (
+				23038DD1CF430183D42AF0BF /* FaviconCache */,
 				B70A2A5E2049E8A206AA5982 /* WKAbstractions */,
 				92CFF47511CF1E275F0D3685 /* UserScript */,
 				6106FCC2A5C4796AE48F6290 /* SyncDataProviders */,
@@ -1496,6 +1507,7 @@
 			);
 			name = UnitTests;
 			packageProductDependencies = (
+				246DC627DC1C93B9CF34D681 /* FaviconCache */,
 				F00B7D68468CE904B02091CE /* WKAbstractions */,
 				A824AAD175F7EE73AD7427AF /* UserScript */,
 				77A1B794AC45B6B696F8D204 /* Suggestions */,
@@ -1568,6 +1580,7 @@
 			);
 			name = WidgetsExtension;
 			packageProductDependencies = (
+				5ECE6EFEE3553CECAE21C61E /* FaviconCache */,
 				677515767D4414890C34209F /* PixelKit */,
 				D479BD4BB4B8C85D6CC8DBCF /* Persistence */,
 				45EE92F713C7199AFF683F92 /* FoundationExtensions */,
@@ -1870,6 +1883,7 @@
 			);
 			name = AutofillCredentialProvider;
 			packageProductDependencies = (
+				CDFD677DFC1A1600734B841A /* FaviconCache */,
 				E014AD40817E73886306FB1C /* SecureStorage */,
 				C0777C063076673286C12D3C /* PixelKit */,
 				E8C1C44C92E696E2023A638F /* Persistence */,
@@ -2025,6 +2039,7 @@
 				A91A00013031000100000001 /* XCLocalSwiftPackageReference "../SharedPackages/UITestingSupport" */,
 				4BABF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/AppRouting" */,
 				4BACF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/InstallStatistics" */,
+				AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */,
 				00BE6117434BE2FEC5F71246 /* XCLocalSwiftPackageReference "LocalPackages/WebPageTranslation" */,
 			);
 			preferredProjectObjectVersion = 46;
@@ -4965,6 +4980,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/FaviconCache;
+		};
 		00BE6117434BE2FEC5F71246 /* XCLocalSwiftPackageReference "LocalPackages/WebPageTranslation" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = LocalPackages/WebPageTranslation;
@@ -5189,6 +5208,26 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		23038DD1CF430183D42AF0BF /* FaviconCache */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */;
+			productName = FaviconCache;
+		};
+		246DC627DC1C93B9CF34D681 /* FaviconCache */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */;
+			productName = FaviconCache;
+		};
+		5ECE6EFEE3553CECAE21C61E /* FaviconCache */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */;
+			productName = FaviconCache;
+		};
+		CDFD677DFC1A1600734B841A /* FaviconCache */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */;
+			productName = FaviconCache;
+		};
 		005EA9165C9636A4E0BD4261 /* Swifter */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F486D3022506975E002D07D7 /* XCRemoteSwiftPackageReference "swifter" */;

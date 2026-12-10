@@ -24,6 +24,7 @@ import Combine
 import SwiftUI
 import AppTelemetry
 import BrowserData
+import FaviconCache
 import PixelKit
 import WidgetKit
 

@@ -19,6 +19,7 @@
 
 import UIKit
 import AppEnvironment
+import FaviconCache
 import XCTest
 import Kingfisher
 @testable import BrowserData

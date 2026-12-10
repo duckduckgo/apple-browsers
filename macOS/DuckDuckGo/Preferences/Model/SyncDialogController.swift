@@ -923,14 +923,13 @@ extension SyncDialogController: SyncSettingsViewHandling {
 
     @MainActor
     func syncSetupPressed(source: SyncDeviceButtonTouchpoint) async {
-        guard syncService.account == nil, isImprovedPairingFlowEnabled else {
+        guard syncService.account == nil else {
             await syncWithAnotherDevicePressed(source: source)
             return
         }
         syncPromoSource = source.rawValue
-        managementDialogModel.isImprovedPairingFlowEnabled = true
         isFlowAuthenticationDeferred = true
-        continueSyncWithServer()
+        presentDialog(for: .syncAnotherDevicePrompt)
     }
 
     @MainActor

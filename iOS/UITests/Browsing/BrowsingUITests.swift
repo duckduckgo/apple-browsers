@@ -22,8 +22,8 @@ import UITestingSupport
 
 final class BrowsingUITests: UITestCase {
 
-    override var additionalLaunchEnvironment: [String: String] {
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
     }
 
     func testWhenURLIsEnteredThenPageLoads() throws {

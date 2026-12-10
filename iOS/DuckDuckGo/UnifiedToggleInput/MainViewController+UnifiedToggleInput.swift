@@ -750,14 +750,15 @@ extension MainViewController {
         }
     }
 
-    private func focusedCardPosition(for mode: TextEntryMode) -> UnifiedToggleInputCardPosition {
+    private func focusedCardPlacement(for mode: TextEntryMode) -> FocusedInputPlacement {
         DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
-            .cardPosition(for: mode, addressBarPosition: appSettings.currentAddressBarPosition, isPhoneLandscape: isPhoneLandscape)
+            .placement(for: mode, addressBarPosition: appSettings.currentAddressBarPosition, isPhoneLandscape: isPhoneLandscape)
     }
 
     /// The page behind a card resting on the keyboard keeps its full height, so its clearance follows the keyboard.
     func refreshKeyboardCardContentClearance() {
-        guard viewCoordinator.isTopBarCardAtKeyboard, let coordinator = unifiedToggleInputCoordinator, coordinator.isInputEditing else { return }
+        guard let coordinator = unifiedToggleInputCoordinator, coordinator.placement == .aboveKeyboardUnderTopBar,
+              coordinator.isInputEditing else { return }
         coordinator.pushContentInsets()
     }
 
@@ -772,15 +773,15 @@ extension MainViewController {
     /// Only an omnibar session places its card; the Duck.ai tab's input keeps its own layout.
     private func moveTopBarCardIfNeeded(for mode: TextEntryMode,
                                         coordinator: UnifiedToggleInputCoordinator,
-                                        motion: MainViewCoordinator.FocusedCardMotion = .glide) {
+                                        motion: FocusedCardMotion = .glide) {
         guard coordinator.isOmnibarSession, appSettings.currentAddressBarPosition == .top else { return }
-        let position = focusedCardPosition(for: mode)
-        guard position.isBottom != viewCoordinator.isTopBarCardAtKeyboard else { return }
+        let placement = focusedCardPlacement(for: mode)
+        guard placement != coordinator.placement else { return }
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
         backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
         // A card rising to the top bar glides across the hatch's place; one sinking to the keyboard carries it.
-        if !position.isBottom {
+        if placement == .top {
             coordinator.contentViewController.holdEscapeHatch()
         }
         // The page's modules sit against the card, so they move to their new pose with it.
@@ -790,19 +791,26 @@ extension MainViewController {
         }
         // The content crossfades in place, so its insets for the new card position apply at once.
         let glide = coordinator.contentViewController.placeContentWithoutAnimation {
-            viewCoordinator.moveTopBarCard(to: position,
-                                           motion: motion,
-                                           resize: { coordinator.moveOmnibarCard(to: position, inputMode: mode) },
-                                           alongside: placeModulesWithCard)
+            coordinator.placeOmnibarCard(at: placement)
+            return viewCoordinator.focusedCardSlot.move(to: placement, motion: motion) { [weak self] in
+                self?.resizeCard(committing: mode, coordinator: coordinator)
+                placeModulesWithCard()
+            }
         }
         revealEscapeHatches(after: glide.arrivalTime, coordinator: coordinator)
-        if position.isBottom {
+        if placement == .aboveKeyboardUnderTopBar {
             coordinator.contentViewController.rideWithCard(glide)
         }
         // The glide commits the mode, so the new look is the new mode's.
         if let backdropView {
             revealNewLook(of: backdropView, backdrop, coordinator: coordinator)
         }
+    }
+
+    /// Runs on the card's motion, so the card resizes for the picked mode on the same timing as it moves.
+    private func resizeCard(committing mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
+        viewCoordinator.constraints.navigationBarContainerHeight.constant = coordinator.commitModeForCardMove(mode)
+        view.layoutIfNeeded()
     }
 
     func handleModeChange(_ mode: TextEntryMode) {
@@ -1274,13 +1282,15 @@ private extension MainViewController {
     }
 
     func setUpFocusedInputTopBar() {
-        let bar = FocusedInputTopBarView(usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled)
-        bar.onAction = { [weak self] action in self?.handleFocusedInputTopBarAction(action) }
-        bar.setTabIconState(count: tabManager.currentTabsModel.count,
-                            hasUnread: tabManager.currentTabsModel.hasUnread,
-                            isFireMode: tabManager.currentBrowsingMode == .fire)
-        viewCoordinator.installFocusedInputTopBar(bar)
-        focusedInputTopBar = bar
+        viewCoordinator.focusedCardSlot.makeTopBar = { [unowned self] in
+            let bar = FocusedInputTopBarView(usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled)
+            bar.onAction = { [weak self] action in self?.handleFocusedInputTopBarAction(action) }
+            bar.setTabIconState(count: tabManager.currentTabsModel.count,
+                                hasUnread: tabManager.currentTabsModel.hasUnread,
+                                isFireMode: tabManager.currentBrowsingMode == .fire)
+            focusedInputTopBar = bar
+            return bar
+        }
     }
 
     private func handleFocusedInputTopBarAction(_ action: FocusedInputTopBarAction) {
@@ -1779,11 +1789,11 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
         let inputMode = tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) } ?? .search
         // activateFromOmnibar sets the initial mode without publishing a user toggle interaction.
         coordinator.updateToggleEnabled(isAIChatSearchInputToggleEnabledForCurrentOnboardingState())
-        let position = placeCardForFocus(in: inputMode, coordinator: coordinator)
+        let placement = focusedCardPlacement(for: coordinator.isToggleEnabled ? inputMode : .search)
         resetSERPFlowForQuery(currentText)
         coordinator.activateFromOmnibar(prefilledText: currentText,
                                         inputMode: inputMode,
-                                        cardPosition: position,
+                                        placement: placement,
                                         allowsInactiveFocus: true,
                                         isFocusRequestValid: isFocusRequestValid,
                                         onFocus: onFocus)
@@ -1813,21 +1823,14 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
             ?? tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) }
             ?? .search
         coordinator.updateToggleEnabled(isAIChatSearchInputToggleEnabledForCurrentOnboardingState())
-        let position = placeCardForFocus(in: inputMode, coordinator: coordinator)
+        let placement = focusedCardPlacement(for: coordinator.isToggleEnabled ? inputMode : .search)
         resetSERPFlowForQuery(currentText)
         coordinator.activateFromOmnibar(prefilledText: currentText,
                                         inputMode: inputMode,
-                                        cardPosition: position,
+                                        placement: placement,
                                         isFocusRequestValid: isRequestValid,
                                         onFocus: onFocus)
         return .intercept
-    }
-
-    /// Every focus entry places the card where the toggle would put it for the mode the session opens in.
-    private func placeCardForFocus(in requestedMode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> UnifiedToggleInputCardPosition {
-        let position = focusedCardPosition(for: coordinator.isToggleEnabled ? requestedMode : .search)
-        viewCoordinator.placeTopBarCardForFocus(atKeyboard: appSettings.currentAddressBarPosition == .top && position.isBottom)
-        return position
     }
 
     private func resetSERPFlowForQuery(_ text: String?) {

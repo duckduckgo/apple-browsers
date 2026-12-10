@@ -64,8 +64,7 @@ final class FocusedInputTopBarView: UIView {
     private let tabSwitcherView = TabSwitcherStaticView()
     private lazy var chatsPill = makePill(for: .chats)
 
-    /// Interactive only while shown.
-    var isShown: Bool { isUserInteractionEnabled }
+    private(set) var isShown = false
 
     init(usesFloatingAIChrome: Bool) {
         self.usesFloatingAIChrome = usesFloatingAIChrome
@@ -91,6 +90,7 @@ final class FocusedInputTopBarView: UIView {
     /// under Back, then the bar fades.
     func setShown(_ shown: Bool) {
         guard shown != isShown else { return }
+        isShown = shown
         isUserInteractionEnabled = shown
         slideChats(to: shown ? .identity : chatsUnderBack)
         if shown {

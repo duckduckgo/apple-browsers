@@ -79,23 +79,16 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         didSet {
             updateSingleHostTopOffset()
             unifiedSuggestionsHost?.setIsAddressBarAtBottom(!isUsingTopBarPosition)
-            syncEscapeHatchAboveInput()
-            duckAIPlacementChanged.send()
         }
     }
     private var isAdjustedForTopBar: Bool
-    private(set) var isInputCardBelowTopBar = false
+    private(set) var inputPlacement: FocusedInputPlacement = .bottom
 
-    func setIsInputCardBelowTopBar(_ isBelow: Bool) {
-        guard isInputCardBelowTopBar != isBelow else { return }
-        isInputCardBelowTopBar = isBelow
-        syncEscapeHatchAboveInput()
+    func setInputPlacement(_ placement: FocusedInputPlacement) {
+        guard inputPlacement != placement else { return }
+        inputPlacement = placement
+        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(placement.duckAIEmptyState == .welcome)
         duckAIPlacementChanged.send()
-    }
-
-    /// With the bar at the top, a card that moved down to the keyboard takes the escape hatch with it.
-    private func syncEscapeHatchAboveInput() {
-        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(isUsingTopBarPosition && isInputCardBelowTopBar)
     }
 
     private weak var contentContainerViewLeadingConstraint: NSLayoutConstraint?
@@ -150,7 +143,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     /// Stable merge input for the inputs publisher; the surface's state is relayed into it while
     /// attached, and it reverts to nil on detach (the merger treats nil as no recents / nothing pending).
     private let duckAIStateRelay = CurrentValueSubject<UnifiedSuggestionsInputsMerger.DuckAIState?, Never>(nil)
-    /// Re-resolves Duck.ai's empty state when the bar position or orientation can move its card.
+    /// Re-resolves Duck.ai's empty state when the session moves its card.
     private let duckAIPlacementChanged = PassthroughSubject<Void, Never>()
     /// Bridges `duckAISurface.statePublisher → duckAIStateRelay`; cleared on detach.
     private var duckAIRelayCancellables = Set<AnyCancellable>()
@@ -582,7 +575,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             mode: switchBarHandler.currentToggleState,
             isTyping: UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
                                                               hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText),
-            duckAIEmptyState: duckAIEmptyState,
+            duckAIEmptyState: inputPlacement.duckAIEmptyState,
             isFireTab: switchBarHandler.isFireTab,
             hasEscapeHatch: hasPresentableEscapeHatch,
             showsSyncPromo: isSyncPromoCardVisible)
@@ -861,6 +854,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         host.setAdditionalTopInset(0)
         host.setIsFireTab(switchBarHandler.isFireTab)
         host.setLandscape(isLandscapeOrientation)
+        host.setPlacesEscapeHatchAboveInput(inputPlacement.duckAIEmptyState == .welcome)
         updateSingleHostTopOffset()
         unifiedSuggestionsHost = host
         updateFocusedContent()
@@ -900,14 +894,9 @@ final class UnifiedInputContentContainerViewController: UIViewController {
                 hasUserInteractedWithText: hasUserInteractedWithText,
                 search: .init(hasFavorites: hasFavorites(), hasMessages: hasMessages()),
                 duckAI: duckAIState,
-                duckAIEmptyState: self?.duckAIEmptyState ?? .recentsOrLogo)
+                duckAIEmptyState: self?.inputPlacement.duckAIEmptyState ?? .recentsOrLogo)
         }
         .eraseToAnyPublisher()
-    }
-
-    /// Follows the card the session actually placed; the Duck.ai tab's bottom card never moved down from the bar.
-    private var duckAIEmptyState: DuckAIEmptyState {
-        DuckAIEmptyState(isCardBelowTopBar: isInputCardBelowTopBar && !forceBottomBarLayout)
     }
 
     /// Lazily builds `DuckAISuggestionsSurfaceProvider`, relays its state into the merge input, and attaches

@@ -599,14 +599,10 @@ class MainViewCoordinator {
     }
 
     @MainActor
-    func showUnifiedToggleInputOmnibar(expandedHeight: CGFloat) {
+    func showUnifiedToggleInputOmnibar(expandedHeight: CGFloat, placement: FocusedInputPlacement) {
         // Re-focus supersedes dismiss: drop any snapshot, but don't restore NTP under the new focus.
         stopInFlightOmnibarDismiss(runningInterruptCleanup: false)
         removeOmnibarDismissContentSnapshot()
-        navigationBarContainer.layer.removeAllAnimations()
-        navigationBarContainer.transform = .identity
-        navigationBarContainer.alpha = 1
-        unifiedToggleInputContainer.transform = .identity
         navigationBarCollectionView.layer.removeAllAnimations()
         unifiedToggleInputContainer.layer.removeAllAnimations()
         navigationBarCollectionView.isUserInteractionEnabled = false
@@ -634,174 +630,19 @@ class MainViewCoordinator {
             // The switch above unpins the status background from the safe area, which a page without a reserved bar still needs.
             updateStatusBackgroundAnchors()
         }
-        if topBarCardPlacement == .awaitingKeyboard {
-            enterTopBarCardAtKeyboard()
-        }
+        focusedCardSlot.show(at: placement, entry: focusedCardEntry)
         constraints.navigationBarContainerHeight.constant = expandedHeight
         superview.layoutIfNeeded()
     }
 
     // MARK: - Top address bar: Duck.ai card above the keyboard
 
-    /// How the card reaches a new slot: its own glide for a mode switch, or the timing of an animation already
-    /// running that moves the whole screen, such as a rotation.
-    enum FocusedCardMotion {
-        case glide
-        case withRunningAnimation(duration: TimeInterval)
-    }
-
-    /// Where the focused card sits while the address bar is at the top, and whether its layout has caught up.
-    enum TopBarCardPlacement: Equatable {
-        case top
-        /// Placed above the keyboard, still laid out at the top until the input shows.
-        case awaitingKeyboard
-        case aboveKeyboard
-        /// Leaving from above the keyboard, laid out at the top again for the return travel.
-        case returning
-
-        /// The card hands its back control to the top bar while it rests, or is about to rest, above the keyboard.
-        var showsFocusedInputTopBar: Bool {
-            self == .awaitingKeyboard || self == .aboveKeyboard
-        }
-    }
-
-    private(set) var topBarCardPlacement: TopBarCardPlacement = .top {
-        didSet { showFocusedInputTopBar(topBarCardPlacement.showsFocusedInputTopBar) }
-    }
-    private var focusedInputTopBar: FocusedInputTopBarView?
+    private(set) lazy var focusedCardSlot = FocusedCardSlot(layouts: self, card: navigationBarContainer, input: unifiedToggleInputContainer,
+                                                            space: superview, topBarFloor: topSlideContainer)
     private var topBarCardContentPin: NSLayoutConstraint?
-    private lazy var focusedCardMover = FocusedCardMover(card: navigationBarContainer, input: unifiedToggleInputContainer, space: superview)
 
-    /// Sits where the card was at the top, with the controls the card hands over while it rests above the keyboard.
-    func installFocusedInputTopBar(_ bar: FocusedInputTopBarView) {
-        superview.addSubview(bar)
-        NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.topAnchor),
-            bar.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
-        ])
-        focusedInputTopBar = bar
-    }
-
-    /// Appears as the card leaves the top, in step with the content behind the card, which crossfades rather than moves.
-    private func showFocusedInputTopBar(_ visible: Bool) {
-        guard let bar = focusedInputTopBar, bar.isShown != visible else { return }
-        if visible {
-            // Focus re-stacks the full-screen focused layers, so the bar goes back above them.
-            superview.insertSubview(bar, aboveSubview: topSlideContainer)
-        }
-        bar.setShown(visible)
-    }
-
-    /// The focus session placed the card above the keyboard, wherever its layout is right now.
-    var isTopBarCardAtKeyboard: Bool {
-        topBarCardPlacement != .top
-    }
-
-    /// Sets where the next focus places the card; `showUnifiedToggleInputOmnibar` takes it there.
-    func placeTopBarCardForFocus(atKeyboard: Bool) {
-        if !atKeyboard, isTopBarCardAtKeyboard {
-            restoreTopBarCardTopLayout()
-        }
-        topBarCardPlacement = atKeyboard ? .awaitingKeyboard : .top
-    }
-
-    /// The card takes the keyboard pose straight away and rises with the keyboard from there.
-    private func enterTopBarCardAtKeyboard() {
-        switch topBarCardKeyboardSlotMotion {
-        case .travelsWithPage:
-            applyTopBarCardKeyboardLayout()
-        case .staysAtKeyboard:
-            focusedCardMover.appear(applyLayout: applyTopBarCardKeyboardLayout)
-        }
-        topBarCardPlacement = .aboveKeyboard
-    }
-
-    /// The one real card moves between the top bar and the keyboard while it resizes; a crossfade between two
-    /// copies would read as a doubled view.
-    func moveTopBarCard(to position: UnifiedToggleInputCardPosition,
-                        motion: FocusedCardMotion,
-                        resize: @escaping () -> CGFloat,
-                        alongside: @escaping () -> Void) -> FocusedCardGlide {
-        let applyLayout: () -> Void
-        switch position {
-        case .bottom:
-            topBarCardPlacement = .aboveKeyboard
-            applyLayout = applyTopBarCardKeyboardLayout
-        case .top:
-            topBarCardPlacement = .top
-            applyLayout = restoreTopBarCardTopLayout
-        }
-        let animations = {
-            self.constraints.navigationBarContainerHeight.constant = resize()
-            self.superview.layoutIfNeeded()
-            alongside()
-        }
-        switch motion {
-        case .glide:
-            return focusedCardMover.glide(applyLayout: applyLayout, animations: animations)
-        case .withRunningAnimation(let duration):
-            focusedCardMover.move(applyLayout: applyLayout, animations: animations)
-            return FocusedCardGlide(arrivalTime: duration, travel: 0)
-        }
-    }
-
-    /// On the NTP the card returns to its page slot from the top layout, kept where it is on screen.
-    /// The return travel assumes a top-pinned card; pinned to the keyboard, its shrink would cancel the travel.
-    func prepareTopBarCardInlineDismiss() -> Bool {
-        guard isTopBarCardAtKeyboard else { return false }
-        focusedCardMover.applyLayoutKeepingInputInPlace(restoreTopBarCardTopLayout)
-        topBarCardPlacement = .returning
-        return true
-    }
-
-    private var topBarCardKeyboardSlotMotion: TopBarCardKeyboardSlotMotion {
-        TopBarCardKeyboardSlotMotion(newTabPageTransition: newTabPageInputPresentation.transition)
-    }
-
-    /// Runs inside the dismiss animation, which then takes the card back to the top bar or fades the omnibar in there.
-    private func returnTopBarCardForDismiss() {
-        guard topBarCardPlacement.showsFocusedInputTopBar else { return }
-        switch topBarCardKeyboardSlotMotion {
-        case .travelsWithPage:
-            restoreTopBarCardTopLayout()
-        case .staysAtKeyboard:
-            focusedCardMover.sinkAway(by: superview.bounds.maxY - navigationBarContainer.frame.maxY) {
-                restoreTopBarCardTopLayout()
-                constraints.navigationBarContainerHeight.constant = standardNavigationBarContainerHeight
-                omniBar?.barView.restoreBarChrome()
-            }
-            if !isNavigationChromeHidden {
-                navigationBarCollectionView.alpha = 1
-            }
-        }
-        topBarCardPlacement = .returning
-    }
-
-    /// Ends the session's placement; a dismiss that didn't travel back restores the top layout here.
-    private func endTopBarCardPlacement() {
-        guard isTopBarCardAtKeyboard else { return }
-        if topBarCardPlacement != .returning {
-            UIView.performWithoutAnimation {
-                restoreTopBarCardTopLayout()
-                superview.layoutIfNeeded()
-            }
-        }
-        topBarCardPlacement = .top
-    }
-
-    /// A dismiss that stopped early has already laid the card out at the top; a new focus may have placed it since.
-    private func endReturningTopBarCardPlacement() {
-        guard topBarCardPlacement == .returning else { return }
-        topBarCardPlacement = .top
-    }
-
-    private func resetTopBarCardPlacement() {
-        guard isTopBarCardAtKeyboard else { return }
-        topBarCardPlacement = .top
-        unifiedToggleInputContainer.alpha = 1
-        unifiedToggleInputContainer.transform = .identity
-        restoreTopBarCardTopLayout()
+    var focusedCardEntry: FocusedCardEntry {
+        FocusedCardEntry(newTabPageTransition: newTabPageInputPresentation.transition)
     }
 
     /// Keeps the page where it was while the bar is away, so the NTP logo doesn't shift.
@@ -811,22 +652,6 @@ class MainViewCoordinator {
         constraints.topSlideContainerBottomToNavigationBarBottom.isActive = false
         pin.isActive = true
         topBarCardContentPin = pin
-    }
-
-    private func applyTopBarCardKeyboardLayout() {
-        pinContentTopForTopBarCard()
-        setAddressBarTopActive(false)
-        setAddressBarBottomActive(true)
-        constraints.topSlideContainerBottomToStatusBackgroundBottom.isActive = false
-        setNavBarContainerBottomToKeyboard(floorAnchor: toolbar.topAnchor)
-    }
-
-    private func restoreTopBarCardTopLayout() {
-        setNavBarContainerBottomToToolbar(active: false)
-        setAddressBarBottomActive(false)
-        setAddressBarTopActive(true)
-        topBarCardContentPin?.isActive = false
-        topBarCardContentPin = nil
     }
 
     func updateUnifiedToggleInputColors(inputView: UIView?) {
@@ -849,7 +674,7 @@ class MainViewCoordinator {
 
     @MainActor
     func restoreNavBarToKeyboardForOmnibarActive() {
-        guard addressBarPosition.isBottom || isTopBarCardAtKeyboard else { return }
+        guard addressBarPosition.isBottom || focusedCardSlot.isAboveKeyboard else { return }
         if !constraints.navigationBarContainerBottom.isActive {
             constraints.navigationBarContainerBottom.isActive = true
         }
@@ -888,7 +713,7 @@ class MainViewCoordinator {
     }
 
     func hideUnifiedToggleInput() {
-        resetTopBarCardPlacement()
+        focusedCardSlot.reset()
         unifiedToggleInputContainer.isHidden = true
         setAITabCollapsedTopSeparatorVisible(false)
         unifiedToggleInputContainer.backgroundColor = .clear
@@ -1016,7 +841,6 @@ class MainViewCoordinator {
             guard position == .end else {
                 input?.restoreGlassAfterOmnibarTransition()
                 self.performOmnibarDismissInterruptCleanup()
-                self.endReturningTopBarCardPlacement()
                 return
             }
             self.omnibarDismissInterruptCleanup = nil
@@ -1100,7 +924,7 @@ class MainViewCoordinator {
 
     /// Call inside an animation context — alpha swap is deferred to completion to avoid a crossfade gap.
     func animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: Bool = true) {
-        returnTopBarCardForDismiss()
+        focusedCardSlot.leaveKeyboardForDismiss(entry: focusedCardEntry)
         if addressBarPosition.isBottom {
             if isInMinimalChromeLayout {
                 applyMinimalChromeBottomLayout(pinnedToScreenBottom: true)
@@ -1164,7 +988,7 @@ class MainViewCoordinator {
         }
         restoreContentContainerBottomAnchorAfterUnifiedToggleInput()
         bringFloatingNavigationBarToFrontIfNeeded()
-        endTopBarCardPlacement()
+        focusedCardSlot.finishDismiss()
     }
 
     private var shouldHostOmnibarInFloatingToolbarAfterUTIExit: Bool {
@@ -1459,7 +1283,7 @@ class MainViewCoordinator {
         isUnifiedToggleInputVisible
             && !navigationBarContainer.isHidden
             && !constraints.navigationBarContainerTop.isActive
-            && !isTopBarCardAtKeyboard
+            && !focusedCardSlot.isAboveKeyboard
     }
 
     private var restingNewTabPageBottomAnchorMode: ContentContainerBottomAnchorMode? {
@@ -1642,4 +1466,34 @@ extension MainViewCoordinator {
         logoText.tintColor = theme.ddgTextTintColor
     }
 
+}
+
+extension MainViewCoordinator: FocusedCardSlotLayouts {
+
+    func applyCardTopLayout() {
+        setNavBarContainerBottomToToolbar(active: false)
+        setAddressBarBottomActive(false)
+        setAddressBarTopActive(true)
+        topBarCardContentPin?.isActive = false
+        topBarCardContentPin = nil
+    }
+
+    func applyCardAboveKeyboardLayout() {
+        pinContentTopForTopBarCard()
+        setAddressBarTopActive(false)
+        setAddressBarBottomActive(true)
+        constraints.topSlideContainerBottomToStatusBackgroundBottom.isActive = false
+        setNavBarContainerBottomToKeyboard(floorAnchor: toolbar.topAnchor)
+    }
+
+    func applyRestingAddressBarLayout() {
+        applyCardTopLayout()
+        constraints.navigationBarContainerHeight.constant = standardNavigationBarContainerHeight
+        omniBar?.barView.restoreBarChrome()
+    }
+
+    func revealRestingAddressBar() {
+        guard !isNavigationChromeHidden else { return }
+        navigationBarCollectionView.alpha = 1
+    }
 }

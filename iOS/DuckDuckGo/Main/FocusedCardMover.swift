@@ -48,6 +48,10 @@ final class FocusedCardMover {
     private let input: UIView
     private let space: UIView
     private var runningGlide: UIViewPropertyAnimator?
+    /// Set by every move, so `stop` only undoes what this mover did and leaves other cards' chrome alone.
+    private var hasMoved = false
+    /// The input was hidden or offset by a move that ends with the session.
+    private var isInputDisplaced = false
 
     /// `card` is the view that moves, `input` the card's visible edge, `space` the view both are measured in.
     init(card: UIView, input: UIView, space: UIView) {
@@ -65,8 +69,7 @@ final class FocusedCardMover {
         let startY = presentedMinY(of: input)
         UIView.performWithoutAnimation {
             stopRunningGlide()
-            input.transform = .identity
-            input.alpha = 1
+            showInputAtItsLayout()
             applyLayout()
             space.layoutIfNeeded()
             card.transform = CGAffineTransform(translationX: 0, y: startY - minY(of: input))
@@ -87,8 +90,7 @@ final class FocusedCardMover {
     /// Moves the card to its new layout inside an animation already running, such as a rotation, on that animation's timing.
     func move(applyLayout: () -> Void, animations: () -> Void) {
         stopRunningGlide()
-        input.transform = .identity
-        input.alpha = 1
+        showInputAtItsLayout()
         applyLayout()
         animations()
         space.layoutIfNeeded()
@@ -115,6 +117,7 @@ final class FocusedCardMover {
         UIView.performWithoutAnimation {
             stopRunningGlide()
             input.alpha = 0
+            isInputDisplaced = true
             applyLayout()
             space.layoutIfNeeded()
         }
@@ -139,6 +142,7 @@ final class FocusedCardMover {
             applyLayout()
             space.layoutIfNeeded()
             input.transform = CGAffineTransform(translationX: 0, y: onScreenY - minY(of: input))
+            isInputDisplaced = true
         }
     }
 
@@ -147,8 +151,7 @@ final class FocusedCardMover {
         let copy = makeCopyWherePresented()
         UIView.performWithoutAnimation {
             stopRunningGlide()
-            input.transform = .identity
-            input.alpha = 1
+            showInputAtItsLayout()
             applyLayout()
             animations()
             space.layoutIfNeeded()
@@ -165,19 +168,41 @@ final class FocusedCardMover {
         return FocusedCardGlide(arrivalTime: 0, travel: 0)
     }
 
+    /// Ends every motion this mover started and shows the card and its input where their layout puts them.
+    func stop() {
+        guard hasMoved else { return }
+        stopRunningGlide()
+        card.layer.removeAnimation(forKey: "opacity")
+        card.alpha = 1
+        if isInputDisplaced {
+            showInputAtItsLayout()
+        }
+        hasMoved = false
+    }
+
+    private func showInputAtItsLayout() {
+        input.transform = .identity
+        input.alpha = 1
+        isInputDisplaced = false
+    }
+
     /// Ends the glide where it is; the caller lays the card out afresh.
     private func stopRunningGlide() {
+        hasMoved = true
         runningGlide?.stopAnimation(true)
         runningGlide = nil
         card.layer.removeAnimation(forKey: "transform")
         card.transform = .identity
     }
 
+    /// Placed without animation: callers may run inside another animation, which would slide the copy in from its origin.
     private func makeCopyWherePresented() -> UIView? {
         guard let copy = card.snapshotView(afterScreenUpdates: false) else { return nil }
-        copy.frame = card.layer.presentation()?.frame ?? card.frame
-        copy.isUserInteractionEnabled = false
-        card.superview?.insertSubview(copy, aboveSubview: card)
+        UIView.performWithoutAnimation {
+            copy.frame = card.layer.presentation()?.frame ?? card.frame
+            copy.isUserInteractionEnabled = false
+            card.superview?.insertSubview(copy, aboveSubview: card)
+        }
         return copy
     }
 

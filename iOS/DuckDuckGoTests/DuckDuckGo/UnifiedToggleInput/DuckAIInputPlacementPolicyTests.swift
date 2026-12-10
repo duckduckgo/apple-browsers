@@ -32,8 +32,8 @@ struct DuckAIInputPlacementPolicyTests {
     func flagOffKeepsTheStockPosition(mode: TextEntryMode) {
         let policy = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: false, cohort: .treatment))
 
-        #expect(policy.cardPosition(for: mode, addressBarPosition: .top, isPhoneLandscape: false) == .top)
-        #expect(policy.cardPosition(for: mode, addressBarPosition: .bottom, isPhoneLandscape: false) == .bottom)
+        #expect(policy.placement(for: mode, addressBarPosition: .top, isPhoneLandscape: false) == .top)
+        #expect(policy.placement(for: mode, addressBarPosition: .bottom, isPhoneLandscape: false) == .bottom)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -41,8 +41,8 @@ struct DuckAIInputPlacementPolicyTests {
     func treatmentWithTopBarPutsOnlyDuckAIAtTheBottom() {
         let policy = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: true, cohort: .treatment))
 
-        #expect(policy.cardPosition(for: .search, addressBarPosition: .top, isPhoneLandscape: false) == .top)
-        #expect(policy.cardPosition(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .bottom)
+        #expect(policy.placement(for: .search, addressBarPosition: .top, isPhoneLandscape: false) == .top)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .aboveKeyboardUnderTopBar)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -50,7 +50,7 @@ struct DuckAIInputPlacementPolicyTests {
     func bottomBarIsUnaffected(mode: TextEntryMode) {
         let policy = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: true, cohort: .treatment))
 
-        #expect(policy.cardPosition(for: mode, addressBarPosition: .bottom, isPhoneLandscape: false) == .bottom)
+        #expect(policy.placement(for: mode, addressBarPosition: .bottom, isPhoneLandscape: false) == .bottom)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -58,7 +58,7 @@ struct DuckAIInputPlacementPolicyTests {
     func controlCohortKeepsTheStockPosition() {
         let policy = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: true, cohort: .control))
 
-        #expect(policy.cardPosition(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .top)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .top)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -66,7 +66,7 @@ struct DuckAIInputPlacementPolicyTests {
     func landscapeKeepsTheStockPosition() {
         let policy = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: true, cohort: .treatment))
 
-        #expect(policy.cardPosition(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: true) == .top)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: true) == .top)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -74,13 +74,13 @@ struct DuckAIInputPlacementPolicyTests {
     func flagFlipWhileRunningChangesTheNextPlacement() {
         let flagger = makeFlagger(isOn: false, cohort: .treatment)
         let policy = DuckAIInputPlacementPolicy(featureFlagger: flagger)
-        #expect(policy.cardPosition(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .top)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .top)
 
         flagger.enabledFeatureFlags = [Self.flag]
-        #expect(policy.cardPosition(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .bottom)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .aboveKeyboardUnderTopBar)
 
         flagger.enabledFeatureFlags = []
-        #expect(policy.cardPosition(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .top)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .top, isPhoneLandscape: false) == .top)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -89,23 +89,24 @@ struct DuckAIInputPlacementPolicyTests {
         let flagger = makeFlagger(isOn: true, cohort: .treatment)
 
         _ = DuckAIInputPlacementPolicy(featureFlagger: flagger)
-            .cardPosition(for: .search, addressBarPosition: .top, isPhoneLandscape: false)
+            .placement(for: .search, addressBarPosition: .top, isPhoneLandscape: false)
 
         #expect(!flagger.didCallResolveCohort)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func duckAIGreetsWithTheWelcomeOnlyWhereItsCardSitsBelowATopBar() {
-        #expect(DuckAIEmptyState(isCardBelowTopBar: true) == .welcome)
-        #expect(DuckAIEmptyState(isCardBelowTopBar: false) == .recentsOrLogo)
+    func duckAIGreetsWithTheWelcomeOnlyWhereItsCardSitsAboveTheKeyboardUnderATopBar() {
+        #expect(FocusedInputPlacement.aboveKeyboardUnderTopBar.duckAIEmptyState == .welcome)
+        #expect(FocusedInputPlacement.top.duckAIEmptyState == .recentsOrLogo)
+        #expect(FocusedInputPlacement.bottom.duckAIEmptyState == .recentsOrLogo)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func cardAtTheKeyboardTravelsOnlyWithThePageInlineInput() {
-        #expect(TopBarCardKeyboardSlotMotion(newTabPageTransition: .inlineInput) == .travelsWithPage)
-        #expect(TopBarCardKeyboardSlotMotion(newTabPageTransition: .omnibar) == .staysAtKeyboard)
+        #expect(FocusedCardEntry(newTabPageTransition: .inlineInput) == .travelsWithPage)
+        #expect(FocusedCardEntry(newTabPageTransition: .omnibar) == .staysAtKeyboard)
     }
 
     private func makeFlagger(isOn: Bool, cohort: Cohort) -> MockFeatureFlagger {

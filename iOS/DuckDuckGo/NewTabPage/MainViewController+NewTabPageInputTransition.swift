@@ -35,7 +35,7 @@ extension MainViewController {
         viewCoordinator.focusedStateBackground.alpha = 0
         contentContainer.alpha = 0
         contentContainer.transform = .identity
-        viewCoordinator.showUnifiedToggleInputOmnibar(expandedHeight: height)
+        viewCoordinator.showUnifiedToggleInputOmnibar(expandedHeight: height, placement: coordinator.placement)
         viewCoordinator.suggestionTrayContainer.isHidden = true
         updateUnifiedInputContentVisibility(for: coordinator)
 
@@ -188,15 +188,15 @@ extension MainViewController {
                                       completion: (() -> Void)? = nil) {
         let inputContainer: UIView = viewCoordinator.unifiedToggleInputContainer
         let transitionSource = newTabPageViewController as? NewTabPageInputTransitionSource
-        let cardLeftKeyboardLayout = animated && viewCoordinator.prepareTopBarCardInlineDismiss()
+        if animated {
+            viewCoordinator.focusedCardSlot.leaveKeyboardForInlineReturn()
+        }
         let measuredPose = measureFocusedPose(coordinator: coordinator, transitionSource: transitionSource)
         let restingTransform = measuredPose?.focusedInputRestingTransform ?? .identity
         let contentContainer: UIView = viewCoordinator.unifiedInputContentContainer
         let contentOffset = UIAccessibility.isReduceMotionEnabled ? 0 : InlineNTPTransitionMetrics.contentTravel
         // The coordinator may already have reset its card position for the dismiss, so the bar position decides.
-        let isInputAboveKeyboard = viewCoordinator.addressBarPosition.isBottom
-            || (viewCoordinator.isTopBarCardAtKeyboard && !cardLeftKeyboardLayout)
-        if animated, isInputAboveKeyboard, !isInMinimalChromeLayout {
+        if animated, viewCoordinator.addressBarPosition.isBottom, !isInMinimalChromeLayout {
             // Resigning drops the keyboard; the card travels to the slot from where it is now instead of falling with it.
             holdBottomInput(distanceFromScreenBottom: view.bounds.maxY - viewCoordinator.navigationBarContainer.frame.maxY,
                             for: .dismiss)

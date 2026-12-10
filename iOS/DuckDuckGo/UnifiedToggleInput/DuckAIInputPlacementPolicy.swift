@@ -20,8 +20,32 @@
 import FeatureFlags_iOS
 import PrivacyConfig
 
-/// Where the focused input card sits. With the address bar at the top, the experiment moves the Duck.ai card above
-/// the keyboard on a portrait iPhone; everything else keeps the card beside the address bar.
+/// Where a focused input card sits, the one value every part of the session reads its placement from.
+enum FocusedInputPlacement: Equatable {
+    /// Beside a top address bar.
+    case top
+    /// Beside a bottom address bar, or the Duck.ai tab's own input.
+    case bottom
+    /// The experiment: above the keyboard while the address bar stays at the top.
+    case aboveKeyboardUnderTopBar
+
+    var cardPosition: UnifiedToggleInputCardPosition {
+        self == .top ? .top : .bottom
+    }
+
+    /// The card's back control moves to the focused top bar.
+    var movesBackToTopBar: Bool {
+        self == .aboveKeyboardUnderTopBar
+    }
+
+    /// Duck.ai greets with its welcome, and stacks the page's sections above the card.
+    var duckAIEmptyState: DuckAIEmptyState {
+        self == .aboveKeyboardUnderTopBar ? .welcome : .recentsOrLogo
+    }
+}
+
+/// With the address bar at the top, the experiment moves the Duck.ai card above the keyboard on a portrait
+/// iPhone; everything else keeps the card beside the address bar.
 struct DuckAIInputPlacementPolicy {
 
     private let featureFlagger: FeatureFlagger
@@ -30,13 +54,13 @@ struct DuckAIInputPlacementPolicy {
         self.featureFlagger = featureFlagger
     }
 
-    func cardPosition(for mode: TextEntryMode,
-                      addressBarPosition: AddressBarPosition,
-                      isPhoneLandscape: Bool) -> UnifiedToggleInputCardPosition {
+    func placement(for mode: TextEntryMode,
+                   addressBarPosition: AddressBarPosition,
+                   isPhoneLandscape: Bool) -> FocusedInputPlacement {
         if addressBarPosition.isBottom {
             return .bottom
         }
-        return mode == .aiChat && !isPhoneLandscape && isDuckAIAtBottomEnabled ? .bottom : .top
+        return mode == .aiChat && !isPhoneLandscape && isDuckAIAtBottomEnabled ? .aboveKeyboardUnderTopBar : .top
     }
 
     /// Enrolls the device in the experiment, so it is read only where the card would move.
@@ -47,8 +71,8 @@ struct DuckAIInputPlacementPolicy {
     }
 }
 
-/// How the card reaches and leaves its slot above the keyboard under a top address bar, so the exit mirrors the entry.
-enum TopBarCardKeyboardSlotMotion: Equatable {
+/// How the card reaches and leaves its slot above the keyboard, so the exit mirrors the entry.
+enum FocusedCardEntry: Equatable {
     /// From and back to the page's inline input, so the card travels between there and the keyboard.
     case travelsWithPage
     /// From the top bar: crossing the screen would read as a mode switch, so the card fades in and out at its slot.
@@ -56,13 +80,5 @@ enum TopBarCardKeyboardSlotMotion: Equatable {
 
     init(newTabPageTransition: NewTabPageInputPresentation.Transition) {
         self = newTabPageTransition == .inlineInput ? .travelsWithPage : .staysAtKeyboard
-    }
-}
-
-extension DuckAIEmptyState {
-
-    /// Duck.ai greets with its welcome only where a session placed its card above the keyboard under a top address bar.
-    init(isCardBelowTopBar: Bool) {
-        self = isCardBelowTopBar ? .welcome : .recentsOrLogo
     }
 }

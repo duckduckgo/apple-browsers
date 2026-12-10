@@ -234,7 +234,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         set {
             stateMachine.transition(to: newValue)
             refreshNewChatState()
-            syncBottomInputCard()
         }
     }
     var textState: InputTextState { textModel.textState }
@@ -268,13 +267,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
     private(set) var committedInputMode: TextEntryMode = .search
-    private(set) var cardPosition: UnifiedToggleInputCardPosition = .bottom {
+    private(set) var placement: FocusedInputPlacement = .bottom {
         didSet {
-            syncBottomInputCard()
+            contentViewController.setInputPlacement(placement)
             syncInputBehaviorToHandler()
             updateFloatingReturnKeyState()
         }
     }
+    var cardPosition: UnifiedToggleInputCardPosition { placement.cardPosition }
     private(set) var isInputVisibleForKeyboard: Bool = true
     /// Window-space X of the resting omnibar placeholder text, captured at focus time (before the
     /// bottom floating omnibar is detached from the toolbar). Reused on dismiss to slide the UTI
@@ -403,7 +403,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// Under the sub-flag, a card above the keyboard keeps Return as a new line and sends with the card's button.
     private var returnInsertsNewlineAboveKeyboard: Bool {
-        isCardAboveKeyboardUnderTopBar && featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline)
+        placement.movesBackToTopBar && featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline)
     }
 
     private var usesReturnKeySubmitButtonStyle: Bool {
@@ -1754,7 +1754,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     func activateFromOmnibar(prefilledText: String? = nil,
                              inputMode: TextEntryMode = .search,
-                             cardPosition: UnifiedToggleInputCardPosition = .top,
+                             placement: FocusedInputPlacement = .top,
                              allowsInactiveFocus: Bool = false,
                              isFocusRequestValid: @escaping () -> Bool = { true },
                              onFocus: ((Bool) -> Void)? = nil) {
@@ -1763,7 +1763,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         onWillActivateFromOmnibar?()
         restoreAttachmentsRetainedForDismiss()
         let tabAttachmentDraftText = browserTabAttachmentDraftText()
-        keyboardMonitor.arm(awaiting: cardPosition == .top)
+        keyboardMonitor.arm(awaiting: placement.cardPosition == .top)
         displayState = .omnibar(.active)
         beginMultiTabPromotionOpening()
         if host == .omnibar {
@@ -1771,7 +1771,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         // Omnibar without a toggle UI locks to .search; inlined to avoid an ordering coupling with `effectiveInputMode`.
         setInitialInputMode(isToggleEnabled ? inputMode : .search)
-        self.cardPosition = cardPosition
+        self.placement = placement
         viewController.handler.hidesVoiceButton = false
         isInputVisibleForKeyboard = true
         hasSubmittedPrompt = false
@@ -1816,7 +1816,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         let initialHeight = editingHeight()
         intentSubject.send(.showOmnibarEditing(expandedHeight: initialHeight, pendingExpandedHeight: expandedHeight))
 
-        if cardPosition == .top {
+        if placement.cardPosition == .top {
             keyboardMonitor.scheduleFallback()
         }
 
@@ -1836,22 +1836,29 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// Fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
     var onModeChangeStarted: ((TextEntryMode) -> Void)?
 
-    /// Moves a focused omnibar card between the top bar and the keyboard; returns its new editing height.
-    /// `inputMode` is the mode the user just picked: it commits first, so nothing (toggle pill, toolbar,
-    /// "Ask" label) re-applies the previous mode mid-glide.
-    func moveOmnibarCard(to position: UnifiedToggleInputCardPosition, inputMode: TextEntryMode) -> CGFloat {
-        guard isOmnibarSession, cardPosition != position else { return editingHeight() }
-        // Runs inside the caller's glide, so the card resizes, and the toggle slides, on the same spring as it moves.
+    /// Places a focused omnibar card between the top bar and the keyboard, before anything moves it there.
+    func placeOmnibarCard(at newPlacement: FocusedInputPlacement) {
+        guard isOmnibarSession, placement != newPlacement else { return }
+        notifyingFloatingReturnKeyAvailability { placement = newPlacement }
+    }
+
+    /// Commits the mode the user just picked inside the card's motion, so the card resizes, and the toggle slides,
+    /// on the same timing as it moves; returns the card's new editing height.
+    func commitModeForCardMove(_ inputMode: TextEntryMode) -> CGFloat {
+        guard isOmnibarSession else { return editingHeight() }
         viewController.restartToggleSlideFromCurrentPosition()
-        updateInputMode(inputMode, animated: true)
-        let usedFloatingReturnKey = usesFloatingReturnKey
-        cardPosition = position
-        if usesFloatingReturnKey != usedFloatingReturnKey {
-            onFloatingReturnKeyAvailabilityChanged?()
-        }
+        notifyingFloatingReturnKeyAvailability { updateInputMode(inputMode, animated: true) }
         viewController.apply(computeRenderState().viewConfig, animated: false)
         viewController.view.layoutIfNeeded()
         return editingHeight()
+    }
+
+    private func notifyingFloatingReturnKeyAvailability(_ change: () -> Void) {
+        let usedFloatingReturnKey = usesFloatingReturnKey
+        change()
+        if usesFloatingReturnKey != usedFloatingReturnKey {
+            onFloatingReturnKeyAvailabilityChanged?()
+        }
     }
 
     /// Resumes the existing editor without resetting its draft, mode, tools, or entrance presentation.
@@ -1935,7 +1942,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         keyboardMonitor.disarm()
         displayState = .hidden
         endMultiTabPromotionOpening()
-        cardPosition = .bottom
+        placement = .bottom
         isInputVisibleForKeyboard = true
         syncInputBehaviorToHandler()
         // Text clear is deferred to dismiss completion — avoids placeholder flash mid-collapse.
@@ -2323,16 +2330,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // constraint) while editing, so the content inset animates in lockstep with the
         // input instead of chasing transient frame values mid-animation.
         let utiHeight = isInputEditing ? editingHeight() : viewController.view.frame.height
-        syncBottomInputCard()
         if cardPosition == .top {
             contentViewController.setContentInset(top: utiHeight, bottom: 0)
         } else {
             contentViewController.setContentInset(top: 0, bottom: utiHeight + (contentExtentBelowBottomCard?() ?? 0))
         }
-    }
-
-    private func syncBottomInputCard() {
-        contentViewController.setIsInputCardBelowTopBar(isCardAboveKeyboardUnderTopBar)
     }
 
     func syncContentInputMode(_ mode: TextEntryMode, animated: Bool = true) {
@@ -2354,13 +2356,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             isContentOverlaySuppressed: isContentOverlaySuppressed,
             isToggleEnabled: isToggleEnabled,
             floatingReturnKeyState: makeFloatingReturnKeyState(),
-            isBackInHostTopBar: isCardAboveKeyboardUnderTopBar
+            isBackInHostTopBar: placement.movesBackToTopBar
         )
-    }
-
-    /// The card rests above the keyboard under a top address bar, where back moves to the host's top bar.
-    private var isCardAboveKeyboardUnderTopBar: Bool {
-        isOmnibarSession && cardPosition == .bottom && addressBarPositionProvider?()?.isBottom == false
     }
 
     func parkOnNewTabPage(inputMode requestedMode: TextEntryMode) {
@@ -2369,7 +2366,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             setText("")
         }
         setInitialInputMode(effectiveInputMode(for: isToggleEnabled ? requestedMode : .search))
-        cardPosition = .top
+        placement = .top
         refreshNewTabPageRestingCard()
         fetchModels()
     }
@@ -2407,7 +2404,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // safe area. Entering the Duck.ai tab can already have moved the surface to the chrome, and an omnibar
         // session sets its own position.
         if !isOmnibarSession {
-            cardPosition = .bottom
+            placement = .bottom
         }
         switch previousSurface {
         case .chrome:

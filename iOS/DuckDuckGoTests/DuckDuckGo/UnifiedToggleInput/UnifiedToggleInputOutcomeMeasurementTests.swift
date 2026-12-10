@@ -51,7 +51,7 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
 
     func testWhenAskIsTappedWithTheDisclaimerOnScreenThenAButtonPromptIsReported() {
         sut = makeCoordinator(host: .omnibar, isDisclaimerEnabled: true)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         showFooter([.termsConsent])
 
         sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "how", mode: .aiChat, trigger: .sendButton)
@@ -67,7 +67,7 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
 
     func testWhenReturnSendsThePromptThenTheSubmitMethodIsEnter() {
         sut = makeCoordinator(host: .omnibar, isDisclaimerEnabled: false)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
 
         sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "how", mode: .aiChat, trigger: .textEntry)
 
@@ -76,7 +76,7 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
 
     func testWhenPasteAndGoSendsThePromptThenTheSubmitMethodIsOther() {
         sut = makeCoordinator(host: .omnibar, isDisclaimerEnabled: false)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
 
         sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "how", mode: .aiChat, trigger: .pasteAndGo)
 
@@ -87,7 +87,7 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
 
     func testWhenTheOmnibarClosesWithoutAPromptThenItIsReportedAbandoned() {
         sut = makeCoordinator(host: .omnibar, isDisclaimerEnabled: false)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
 
         sut.completeOmnibarDeactivation()
 
@@ -100,7 +100,7 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
 
     func testWhenTheInputSwitchesToSearchThenItIsReportedAbandoned() {
         sut = makeCoordinator(host: .omnibar, isDisclaimerEnabled: true)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         showFooter([.termsConsent])
 
         sut.updateInputMode(.search, animated: false)
@@ -111,11 +111,11 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
 
     func testWhenTheOmnibarOpensInSearchThenNothingIsMeasuredUntilItSwitchesToDuckAI() {
         sut = makeCoordinator(host: .omnibar, isDisclaimerEnabled: false)
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
         sut.completeOmnibarDeactivation()
         XCTAssertEqual(outcomeParameters, [])
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
         sut.updateInputMode(.aiChat, animated: false)
         sut.completeOmnibarDeactivation()
 
@@ -124,7 +124,7 @@ final class UnifiedToggleInputOutcomeMeasurementTests: XCTestCase {
 
     func testWhenTheAppGoesToTheBackgroundThenItIsReportedAbandoned() {
         sut = makeCoordinator(host: .omnibar, isDisclaimerEnabled: false)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
 
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))

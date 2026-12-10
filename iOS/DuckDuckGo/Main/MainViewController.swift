@@ -2378,7 +2378,7 @@ class MainViewController: UIViewController {
         }
 
         if !isNavigationBarEffectivelyAtBottom {
-            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession, !viewCoordinator.isTopBarCardAtKeyboard {
+            if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession, coordinator.placement != .aboveKeyboardUnderTopBar {
                 self.viewCoordinator.constraints.navigationBarContainerHeight.constant = baseInputHeight
             }
             refreshKeyboardCardContentClearance()
@@ -9681,7 +9681,7 @@ extension MainViewController: TabSwitcherButtonDelegate {
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
         // A card resting above the keyboard under a top bar leaves as Back does; snapping it away would cross the screen.
-        if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession, viewCoordinator.isTopBarCardAtKeyboard {
+        if let coordinator = unifiedToggleInputCoordinator, coordinator.placement == .aboveKeyboardUnderTopBar {
             leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in self?.showTabSwitcher() }
         } else {
             UIView.performWithoutAnimation {

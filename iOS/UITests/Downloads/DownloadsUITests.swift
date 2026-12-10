@@ -99,6 +99,75 @@ final class DownloadsUITests: UITestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: timeout), "The AR file was not previewed.")
     }
 
+    func testWhenSingleEventCalendarFileIsOpenedThenNewEventEditorAppears() throws {
+        try openPreviewFixture(.calendarSingle)
+
+        XCTAssertTrue(app.navigationBars["New Event"].waitForExistence(timeout: 10), "The New Event editor did not open.")
+        XCTAssertFalse(app.staticTexts["Multiple events aren't supported. Try opening the downloaded file instead."].exists)
+        XCTAssertFalse(app.staticTexts["This file can't be processed. Try opening the downloaded file instead."].exists)
+    }
+
+    func testWhenMultipleEventCalendarFileIsOpenedThenQuickLookAppears() throws {
+        try openPreviewFixture(.calendarMultiple)
+
+        XCTAssertTrue(quickLookDoneButton.waitForExistence(timeout: 10), "Quick Look did not open for multiple events.")
+    }
+
+    func testWhenMalformedCalendarFileIsOpenedThenParseFailureAppearsWithoutQuickLook() throws {
+        try openPreviewFixture(.calendarMalformed)
+
+        let message = app.staticTexts["This file can't be processed. Try opening the downloaded file instead."]
+        XCTAssertTrue(message.waitForExistence(timeout: 15), "The calendar parse-failure message did not appear.")
+        XCTAssertFalse(quickLookDoneButton.exists)
+    }
+
+    func testWhenCalendarFileHasUnrecognizedTimezoneThenQuickLookAppears() throws {
+        try openPreviewFixture(.calendarUnrecognizedTimezone)
+
+        XCTAssertTrue(quickLookDoneButton.waitForExistence(timeout: 10), "Quick Look did not open for an unrecognized time zone.")
+    }
+
+    func testWhenSingleContactVCardIsOpenedThenAddToContactsCardAppears() {
+        openPreviewFixture("contact-full.vcf")
+
+        let cancel = app.buttons["contactPreviewCancelButton"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "The Add to Contacts card did not open.")
+        XCTAssertFalse(app.staticTexts["Unable to add contact. Try opening the contact file from Downloads instead."].exists)
+    }
+
+    func testWhenMultipleContactVCardIsOpenedThenAddToContactsCardAppearsWithoutQuickLook() {
+        openPreviewFixture("contact-multiple.vcf")
+
+        let cancel = app.buttons["contactPreviewCancelButton"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "The Add to Contacts card did not open.")
+        XCTAssertFalse(quickLookDoneButton.exists)
+    }
+
+    func testWhenMalformedVCardIsOpenedThenParseFailureAppearsWithoutQuickLook() {
+        openPreviewFixture("contact-malformed.vcf")
+
+        let message = app.staticTexts["Unable to add contact. Try opening the contact file from Downloads instead."]
+        XCTAssertTrue(message.waitForExistence(timeout: 15), "The contact parse-failure message did not appear.")
+        XCTAssertFalse(quickLookDoneButton.exists)
+    }
+
+    private var quickLookDoneButton: XCUIElement {
+        app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"]
+    }
+
+    private func openPreviewFixture(_ filename: String, file: StaticString = #filePath, line: UInt = #line) {
+        app.dismissAddressBarEditing(file: file, line: line)
+        app.enterSearchText("https://privacy-test-pages.site/features/download/\(filename)\r", file: file, line: line)
+    }
+
+    private func openPreviewFixture(_ fixture: LocalUITestWebsite.Download,
+                                    file: StaticString = #filePath,
+                                    line: UInt = #line) throws {
+        app.dismissAddressBarEditing(file: file, line: line)
+        let site = try localWebsite()
+        site.startDownload(fixture, in: app, file: file, line: line)
+    }
+
     private func saveToDownloads() {
         let save = app.buttons["Save to Downloads"]
         XCTAssertTrue(save.waitForExistence(timeout: timeout), "The Save to Downloads prompt did not appear.")

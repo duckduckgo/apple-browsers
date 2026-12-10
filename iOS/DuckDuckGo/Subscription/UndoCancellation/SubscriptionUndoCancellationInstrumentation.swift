@@ -133,8 +133,10 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
             self.flow = nil
             return
         }
-        pixelFiring?.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationFailure(error: error),
-                          frequency: .dailyAndCount)
+        if reason != .productNotOwned {
+            pixelFiring?.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationFailure(error: error),
+                              frequency: .dailyAndCount)
+        }
         flow.markFailed(reason: reason, error: error)
         wideEvent?.updateFlow(flow)
     }

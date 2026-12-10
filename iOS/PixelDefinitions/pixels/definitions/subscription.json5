@@ -1339,7 +1339,7 @@
         ]
     },
     "subscription_settings_undo_cancellation_failure": {
-        "description": "Fired when a step of Keep Subscription fails, with the error that stopped it. Errors before or during the App Store purchase open the App Store subscription management screen as a fallback; a failed backend confirmation shows an error alert; a confirmed re-purchase while auto-renewal is still off shows nothing. The failing step is recorded on the subscription_undo_cancellation wide event.",
+        "description": "Fired when a step of Keep Subscription fails, with the error that stopped it. Not sent when this device's Apple ID does not own the plan, which opens the App Store subscription management screen instead. Errors preparing or during the App Store purchase also open that screen; a failed backend confirmation shows an error alert; a confirmed re-purchase while auto-renewal is still off shows nothing. The failing step is recorded on the subscription_undo_cancellation wide event.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],

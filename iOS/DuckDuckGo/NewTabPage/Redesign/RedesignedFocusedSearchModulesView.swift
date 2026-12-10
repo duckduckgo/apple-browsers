@@ -117,19 +117,12 @@ struct RedesignedFocusedSearchModulesView: View {
     }
 
     private var welcomeAboveInput: some View {
-        VStack(spacing: 0) {
-            DuckAIWelcomeView(topInset: Metrics.welcomeTopClearance)
-            if let welcomeMessages {
-                RedesignedNewTabPageMessagesView(messagesModel: welcomeMessages)
-                    .padding(.bottom, RedesignedNewTabPageModulesView.Metrics.moduleGap)
-            }
-            if let escapeHatch, placesEscapeHatchAboveInput {
-                escapeHatchView(escapeHatch)
-                    .transition(.identity)
-            }
-        }
-        .padding(.bottom, inputBottomClearance + Metrics.escapeHatchGapAboveInput)
-        .ignoresSafeArea(.container, edges: .bottom)
+        DuckAIWelcomeStackView(syncPromo: syncPromo,
+                               messagesModel: welcomeMessages,
+                               escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
+                               showsEscapeHatch: showsEscapeHatch,
+                               isEscapeHatchHeld: isEscapeHatchHeld,
+                               inputBottomClearance: inputBottomClearance)
     }
 
     private func escapeHatchView(_ escapeHatch: EscapeHatchModel) -> some View {
@@ -155,8 +148,6 @@ struct RedesignedFocusedSearchModulesView: View {
         /// The UTI card's 8pt bottom margin plus the container's 4pt top bar clearance.
         static let topBarInputBottomMargin: CGFloat = 12
         static let escapeHatchGapAboveInput: CGFloat = 8
-        /// Puts the welcome where the design places it below the status bar.
-        static let welcomeTopClearance: CGFloat = 70
     }
 }
 

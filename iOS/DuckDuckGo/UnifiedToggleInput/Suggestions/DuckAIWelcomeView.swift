@@ -86,3 +86,110 @@ struct DuckAIWelcomeView: View {
         static let bottomGap: CGFloat = 8
     }
 }
+
+/// Duck.ai's backdrop above a bottom input card: the page's sections stacked up from the card, or the welcome when there are none.
+struct DuckAIWelcomeStackView: View {
+
+    var syncPromo: AnyView?
+    var messagesModel: NewTabPageMessagesModel?
+    var escapeHatch: EscapeHatchModel?
+    var showsEscapeHatch = true
+    var isEscapeHatchHeld = false
+    /// The card's height above the host's bottom edge.
+    var inputBottomClearance: CGFloat = 0
+
+    var body: some View {
+        if let messagesModel {
+            MessagesPresence(model: messagesModel) { stack(hasMessages: $0) }
+        } else {
+            stack(hasMessages: false)
+        }
+    }
+
+    private func stack(hasMessages: Bool) -> some View {
+        let layout = UnifiedSuggestionsContentResolver.welcomeLayout(hasEscapeHatch: escapeHatch != nil,
+                                                                     hasSyncPromo: syncPromo != nil,
+                                                                     hasMessages: hasMessages)
+        return Group {
+            if layout.showsLogo {
+                DuckAIWelcomeView(topInset: Metrics.topBarClearance)
+                    .padding(.bottom, inputBottomClearance + Metrics.gapAboveInput)
+            } else {
+                sections(layout.sectionsBottomUp)
+            }
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    /// Scrolls once the sections outgrow the space between the top bar and the card; otherwise they rest on the card.
+    private func sections(_ sectionsBottomUp: [DuckAIWelcomeSection]) -> some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: Metrics.sectionSpacing) {
+                    ForEach(sectionsBottomUp.reversed(), id: \.self, content: section)
+                }
+                .padding(.bottom, inputBottomClearance + Metrics.gapAboveInput)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .bottom)
+            }
+            .defaultScrollAnchorBottomIfAvailable()
+            .scrollDismissesKeyboardIfAvailable()
+            .clipped()
+        }
+        // Starting below the top bar clips scrolled sections there instead of passing them under its buttons.
+        .padding(.top, Metrics.topBarClearance)
+    }
+
+    @ViewBuilder
+    private func section(_ section: DuckAIWelcomeSection) -> some View {
+        switch section {
+        case .escapeHatch:
+            if let escapeHatch {
+                RedesignedEscapeHatchView(model: escapeHatch)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, Metrics.horizontalMargin)
+                    .opacity(showsEscapeHatch && !isEscapeHatchHeld ? 1 : 0)
+                    .allowsHitTesting(showsEscapeHatch)
+                    .accessibilityHidden(!showsEscapeHatch)
+                    .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+                    .transition(.identity)
+            }
+        case .syncPromo:
+            syncPromo
+                .padding(.horizontal, Metrics.horizontalMargin)
+        case .messages:
+            if let messagesModel {
+                RedesignedNewTabPageMessagesView(messagesModel: messagesModel)
+            }
+        }
+    }
+
+    private enum Metrics {
+        /// Keeps the welcome where the design places it, and every section clear of the focused top bar.
+        static let topBarClearance: CGFloat = 70
+        static let horizontalMargin: CGFloat = 16
+        static let sectionSpacing: CGFloat = 16
+        static let gapAboveInput: CGFloat = 8
+    }
+}
+
+/// Reads whether the page has messages, so the stack updates as they come and go.
+private struct MessagesPresence<Content: View>: View {
+    @ObservedObject var model: NewTabPageMessagesModel
+    let content: (Bool) -> Content
+
+    var body: some View {
+        content(!model.homeMessageViewModels.isEmpty)
+    }
+}
+
+private extension View {
+    /// Keeps the sections nearest the card in view when they overflow.
+    @ViewBuilder
+    func defaultScrollAnchorBottomIfAvailable() -> some View {
+        if #available(iOS 17, *) {
+            defaultScrollAnchor(.bottom)
+        } else {
+            self
+        }
+    }
+}

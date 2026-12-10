@@ -110,7 +110,7 @@ struct UnifiedSuggestionsView: View {
                                                    welcomeMessages: welcomeMessages,
                                                    escapeHatch: escapeHatch,
                                                    showsEscapeHatch: showsFocusedLayerEscapeHatch,
-                                                   syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,
+                                                   syncPromo: syncPromo,
                                                    isAddressBarAtBottom: isAddressBarAtBottom,
                                                    placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
                                                    isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
@@ -139,8 +139,24 @@ struct UnifiedSuggestionsView: View {
                     }
                     .transition(.identity)
                     .modifier(FocusedContentDismissFade(isFadingOut: usesScrollableEscapeHatch && viewModel.isFadingOut))
+                legacyLayoutWelcome
             }
         }
+    }
+
+    /// The legacy page lays its sections from the top, so over it the welcome stacks them above the card itself.
+    private var legacyLayoutWelcome: some View {
+        let isVisible = viewModel.content.isDuckAIWelcome && !viewModel.isFireTab
+        return DuckAIWelcomeStackView(syncPromo: syncPromo,
+                                      messagesModel: welcomeMessages,
+                                      escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
+                                      isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
+                                      inputBottomClearance: viewModel.inputBottomClearance)
+            .opacity(isVisible ? 1 : 0)
+            .allowsHitTesting(isVisible)
+            .accessibilityHidden(!isVisible)
+            .transition(.identity)
+            .modifier(FocusedContentDismissFade(isFadingOut: viewModel.isFadingOut))
     }
 
     /// Favorites wait for a logo leaving on a mode switch to fade out; otherwise they show and hide at once,

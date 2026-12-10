@@ -89,9 +89,11 @@ final class UnifiedSuggestionsHost {
 
     private func updateFocusedContent() {
         if redesignedSearchPresentation == nil, usesScrollableEscapeHatch {
+            // The welcome stacks Duck.ai's sections above the card itself, so the page doesn't carry them twice.
+            let pageShowsDuckAISections = focusedMode == .aiChat && !viewModel.content.isDuckAIWelcome
             favoritesPresentation.viewController?.setFocusedContent(LegacyFocusedNewTabPageContent(
-                recentChats: focusedMode == .aiChat ? viewModel.listViewModel(for: .recents) : nil,
-                syncPromo: syncPromo,
+                recentChats: pageShowsDuckAISections ? viewModel.listViewModel(for: .recents) : nil,
+                syncPromo: pageShowsDuckAISections ? syncPromo : nil,
                 isAddressBarAtBottom: isAddressBarAtBottom,
                 onEscapeHatchGeometryChange: { [weak viewModel] in viewModel?.setEmbeddedEscapeHatchGeometry($0) },
                 waitsForLogoFadeOut: { [weak viewModel] in viewModel?.waitsForLogoFadeOut ?? false }), escapeHatch: escapeHatch)

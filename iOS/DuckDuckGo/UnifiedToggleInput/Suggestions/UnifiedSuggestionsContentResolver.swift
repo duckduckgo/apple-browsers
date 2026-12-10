@@ -51,6 +51,21 @@ enum DuckAIEmptyState: Hashable {
     case welcome
 }
 
+/// A page section the Duck.ai welcome stacks above its input card.
+enum DuckAIWelcomeSection: Hashable {
+    case escapeHatch
+    case syncPromo
+    case messages
+}
+
+/// What the Duck.ai welcome shows above a bottom card: the logo, or the page's sections in its place.
+struct DuckAIWelcomeLayout: Equatable {
+    /// Nearest the card first, mirroring the page's top-down order, as on Android.
+    let sectionsBottomUp: [DuckAIWelcomeSection]
+
+    var showsLogo: Bool { sectionsBottomUp.isEmpty }
+}
+
 enum FocusedContentPlacement {
     case hidden
     case embedded
@@ -83,10 +98,17 @@ enum UnifiedSuggestionsContentResolver {
                                        showsSyncPromo: Bool) -> (escapeHatch: FocusedContentPlacement, syncPromo: FocusedContentPlacement) {
         let showsTypingSuggestions = showsTypingSuggestions(mode: mode, duckAIEmptyState: duckAIEmptyState)
         guard !(isTyping && showsTypingSuggestions), !isFireTab else { return (.hidden, .hidden) }
-        let embedsHatch = usesScrollableEscapeHatch || (usesRedesignedNewTabPageLayout && showsRedesignedSearchModules)
+        // The welcome stacks every section above its bottom card, so none stays pinned under the top bar.
+        let isWelcome = mode == .aiChat && duckAIEmptyState == .welcome
+        let embedsHatch = isWelcome || usesScrollableEscapeHatch || (usesRedesignedNewTabPageLayout && showsRedesignedSearchModules)
         let hatchPlacement: FocusedContentPlacement = embedsHatch ? .embedded : .pinned
-        let promoPlacement: FocusedContentPlacement = usesScrollableEscapeHatch ? .embedded : .pinned
+        let promoPlacement: FocusedContentPlacement = isWelcome || usesScrollableEscapeHatch ? .embedded : .pinned
         return (hasEscapeHatch ? hatchPlacement : .hidden, mode == .aiChat && showsSyncPromo ? promoPlacement : .hidden)
+    }
+
+    static func welcomeLayout(hasEscapeHatch: Bool, hasSyncPromo: Bool, hasMessages: Bool) -> DuckAIWelcomeLayout {
+        let sections: [(DuckAIWelcomeSection, Bool)] = [(.escapeHatch, hasEscapeHatch), (.syncPromo, hasSyncPromo), (.messages, hasMessages)]
+        return DuckAIWelcomeLayout(sectionsBottomUp: sections.filter(\.1).map(\.0))
     }
 
     static func showsEmbeddedContent(usesScrollableEscapeHatch: Bool,
@@ -100,7 +122,10 @@ enum UnifiedSuggestionsContentResolver {
             return showsRedesignedSearchModules || content.isDuckAIWelcome
         }
         switch content {
-        case .favorites, .logo, .list(.recents), .duckAIWelcome:
+        case .duckAIWelcome:
+            // The legacy page can't stack sections above the card, so the welcome draws them itself.
+            return usesRedesignedNewTabPageLayout
+        case .favorites, .logo, .list(.recents):
             // Pending Duck.ai results keep recents in this scroll view until the typing list is ready.
             return true
         case .list(.search), .list(.duckAI):

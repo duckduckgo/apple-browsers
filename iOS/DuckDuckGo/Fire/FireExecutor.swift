@@ -172,6 +172,7 @@ class FireExecutor: FireExecuting {
     @MainActor
     init(tabManager: TabManaging,
          downloadManager: DownloadManaging = AppDependencyProvider.shared.downloadManager,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          websiteDataManager: WebsiteDataManaging,
          daxDialogsManager: DaxDialogsManaging,
          syncService: DDGSyncing,
@@ -253,6 +254,7 @@ class FireExecutor: FireExecuting {
                                   dataClearingWideEventService: dataClearingWideEventService),
             HistoryFireWorker(historyManager: historyManager,
                               dataClearingWideEventService: dataClearingWideEventService),
+            DownloadMetadataFireWorker(store: downloadMetadataStore),
             PrivacyStatsFireWorker(privacyStats: privacyStats,
                                    dataClearingWideEventService: dataClearingWideEventService),
             ContextualChatFireWorker(appSettings: appSettings,

@@ -116,6 +116,14 @@ extension DeviceSyncCoordinator: SyncDeviceFlowLaunching {
             await dialogController.syncWithAnotherDevicePressed(source: source)
         }
     }
+
+    @MainActor
+    func startSyncSetupFlow(source: SyncDeviceButtonTouchpoint) {
+        presentDialog()
+        Task {
+            await dialogController.syncSetupPressed(source: source)
+        }
+    }
 }
 
 extension DeviceSyncCoordinator: SyncSettingsViewHandling {
@@ -131,19 +139,9 @@ extension DeviceSyncCoordinator: SyncSettingsViewHandling {
         dialogController.refreshDevices()
     }
 
-    func turnOffSyncPressed() {
-        presentDialog()
-        dialogController.turnOffSyncPressed()
-    }
-
     func presentDeviceDetails(_ device: SyncUI_macOS.SyncDevice) async {
         presentDialog()
         await dialogController.presentDeviceDetails(device)
-    }
-
-    func presentRemoveDevice(_ device: SyncUI_macOS.SyncDevice) {
-        presentDialog()
-        dialogController.presentRemoveDevice(device)
     }
 
     func presentDeleteAccount() async {

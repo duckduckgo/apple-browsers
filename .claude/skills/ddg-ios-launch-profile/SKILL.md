@@ -52,6 +52,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `settings.fireAnimation` | `fireRising`, `fireRisingLegacy`, `waterSwirl`, `airstream`, `none` | Saved | Fire button animation; `none` speeds up Fire repros |
 | `settings.autoClear.options` | any of `tabs`, `data`, `aiChats` | Saved | What Automatically Clear Data clears; `[]` turns it off |
 | `settings.autoClear.timing` | `termination`, `delay5min`, `delay15min`, `delay30min`, `delay60min` | Saved | When it clears |
+| `settings.keyboard.onNewTab` | Bool | Saved | Keyboard shows when a new tab opens; `false` keeps the New Tab page free of the keyboard |
 | `settings.segmentSkip` | `always`, `askToSkip`, `off` | Saved | Skip Sponsored Content (needs the `segmentSkip` flag to show in Settings) |
 | `settings.askToTranslatePages` | Bool | Saved | Translation banner on or off; the browser menu still offers translation |
 | `settings.syncNotifications.enabled` | Bool | Saved | Sets the Sync notification preference. False opts out. Delivery requires system permission. |
@@ -73,6 +74,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `debug.atRiskSegments.installAgeDays` | `actual` or Int ≥ 0 | Saved | Install age the at-risk segment check uses instead of the real one |
 | `debug.atRiskSegments.defaultBrowser` | `actual`, `notDefault`, `default` | Saved | Default-browser answer the at-risk segment check uses instead of asking the system |
 | `debug.atRiskSegments.activeDays` | `actual` or [Int 0–27] | Saved | Days before today the at-risk segment check treats as active, instead of the real history; today is always active |
+| `debug.disableAnimations` | Bool | One launch | `true` turns off UIKit animations, in UI test mode only |
 | `debug.configURLs.<name>` * | http(s) URL | Saved | Custom configuration URL; `<name>` is `privacyConfiguration`, `trackerDataSet`, `surrogates`, `remoteMessagingConfig`, `bloomFilterSpec`, `bloomFilterBinary` or `bloomFilterExcludedDomains` |
 
 "Saved" values stay until the app changes them or is reinstalled. For a privacy config used once, use

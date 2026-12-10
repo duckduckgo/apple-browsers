@@ -21,4 +21,4 @@ def run(ios):
     ios.expect_wide_event("data-clearing", status="SUCCESS")
     steps.open_fixture(ios, ios.token("t7b"))
     ios.expect_web_text("#stored", "empty")            # "present" would mean localStorage survived
-    ios.shot("final")
+    ios.shot("after-fire")

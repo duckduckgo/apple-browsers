@@ -33,6 +33,12 @@ struct BrowserKeyboardLayout {
         animationCurve = UIView.AnimationOptions(rawValue: curve ?? UIView.AnimationOptions.curveEaseInOut.rawValue)
     }
 
+    /// UIKit can leave the keyboard reported as shown, for example after a rotation, with a zero-height frame and no hide
+    /// to follow, so a keyboard whose latest frame has no height doesn't count.
+    static func isVisible(keyboardShowing: Bool, latestFrame: CGRect, isOverlappingContent: Bool) -> Bool {
+        (keyboardShowing && latestFrame.height > 0) || isOverlappingContent
+    }
+
     static func webInputFrame(notificationFrame: CGRect, layoutGuideFrame: CGRect, viewBounds: CGRect, safeAreaFrame: CGRect) -> CGRect {
         [notificationFrame, layoutGuideFrame]
             .filter {

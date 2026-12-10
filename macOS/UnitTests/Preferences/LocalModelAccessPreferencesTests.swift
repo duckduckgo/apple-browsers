@@ -57,8 +57,8 @@ final class LocalModelAccessPreferencesTests {
                           })
     }
 
-    private func selectedInSettings(_ model: AIChatPageSummariesModel) -> ExpectedFireCall {
-        ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: .selected(model, source: .settings)), frequency: .standard)
+    private func selectedInSettings(_ selection: AIChatLocalModelPixel.Selection) -> ExpectedFireCall {
+        ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: .selected(selection, source: .settings)), frequency: .standard)
     }
 
     /// The service also sends its daily state, which these tests don't look at.
@@ -157,7 +157,7 @@ final class LocalModelAccessPreferencesTests {
         await preferences.turnOnLocalModel()
         preferences.turnOffLocalModel()
 
-        #expect(selectedPixels == [selectedInSettings(.appleIntelligence), selectedInSettings(.duckAI)])
+        #expect(selectedPixels == [selectedInSettings(.local(.appleIntelligence)), selectedInSettings(.cloud)])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -190,6 +190,7 @@ final class DownloadableLocalModelPreferencesTests {
     private let installer = RecordingInstaller()
     private let storage = MockAIChatPreferencesStorage()
     private let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatLocalModels.rawValue: true])
+    private let pixelFiring = PixelKitMock()
 
     private lazy var service = AIChatLocalModelService(featureFlagger: featureFlagger,
                                                        storage: storage,
@@ -197,7 +198,8 @@ final class DownloadableLocalModelPreferencesTests {
                                                        downloadableModel: AIChatDownloadableLocalModel(engine: llama, installer: installer),
                                                        engineOverride: LocalModelEngineOverridePersistor(keyValueStore: InMemoryKeyValueStore(),
                                                                                                          notificationCenter: NotificationCenter()),
-                                                       notificationCenter: NotificationCenter())
+                                                       notificationCenter: NotificationCenter(),
+                                                       instrumentation: LocalModelPixelInstrumentation(pixelFiring: pixelFiring))
 
     private func makePreferences() -> AIChatPreferences {
         AIChatPreferences(storage: storage,
@@ -242,6 +244,28 @@ final class DownloadableLocalModelPreferencesTests {
 
         #expect(installer.userCalls == ["install", "cancel", "uninstall"])
         #expect(llama.unloadCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Install, Cancel and Uninstall send selected from Settings, and Uninstall sends removed", .timeLimit(.minutes(1)))
+    func buttonsSendSelectedAndRemoved() {
+        apple.availability = .deviceNotEligible
+        let preferences = makePreferences()
+
+        preferences.installDownloadableModel()
+        preferences.cancelDownloadableModelInstall()
+        installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
+        preferences.uninstallDownloadableModel()
+
+        let choices = pixelFiring.actualFireCalls.filter { $0.pixel.name != "aichat_local_model_state_macos" }
+        #expect(choices.map(\.pixel.name) == ["aichat_local_model_selected_macos",
+                                              "aichat_local_model_selected_macos",
+                                              "aichat_local_model_removed_macos",
+                                              "aichat_local_model_selected_macos"])
+        #expect(choices.map { $0.pixel.parameters ?? [:] } == [["engine": "downloaded", "source": "settings"],
+                                                              ["engine": "cloud", "source": "settings"],
+                                                              ["engine": "downloaded", "model": "gemma-4-e2b"],
+                                                              ["engine": "cloud", "source": "settings"]])
     }
 }
 

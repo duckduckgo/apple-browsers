@@ -229,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Пробвайте безплатно";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Блокира инвазивните тракери, преди да се заредят, като ефективно елиминира рекламите, които разчитат на проследяването.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Блокира тракерите, преди да се заредят, като ефективно елиминира рекламите, базирани на проследяване. DuckDuckGo никога не вижда видеоклиповете или сайтовете, които гледате.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "Блокиране на реклами в YouTube";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Отдолу";
@@ -376,6 +376,12 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "Сега се използва %@";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "Можете да промените модела по подразбиране за всички нови чатове в %@.";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "Настройки";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "Редактирането ще замени отговора с нов.";
 
@@ -429,6 +435,9 @@
 
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "Актуализация";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "Всички чатове са изтрити";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Неуспешно изтегляне. Моля, опитайте отново.";
@@ -693,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "%d%% от седмичния лимит";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "Не е налично за модели с нулева видимост на доставчика";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "Не е достъпен в чатове с файлове";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "Не е достъпен в този чат";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "Съществуващите отметки няма да бъдат дублирани.";
@@ -1588,8 +1606,29 @@
 /* No comment provided by engineer. */
 "Brokers" = "Брокери";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Разрешаване на Duck.ai да добавя раздел към отметките?";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Разрешаване на Duck.ai да затваря раздели?";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Разрешаване на Duck.ai да отваря нов раздел?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Разрешаване на Duck.ai да търси в отметките?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Разрешаване на Duck.ai да търси в изтеглените файлове?";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Разрешаване на Duck.ai да превключи към друг раздел?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Добавяне на страници към отметките и създаване на папки за отметки.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Добавяне на страница към отметките";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "Какво може да прави Duck.ai";
@@ -1600,6 +1639,12 @@
 /* Explains the scope of Duck.ai browser tool permissions in Settings */
 "browser-tool.settings.caption" = "Изберете какви действия може да извършва Duck.ai в браузъра и дали може да действа без да иска разрешение всеки път. Тези настройки важат за всеки сайт и чат.";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "Затваря разделите, когато поискате.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "Затваряне на разделите";
+
 /* Description of Duck.ai's Find in Page browser tool */
 "browser-tool.settings.find-in-page.detail" = "Намерете текст на страница и вижте кратки откъси около всяко съвпадение.";
 
@@ -1609,14 +1654,23 @@
 /* Name of Duck.ai's browser tool for listing open tabs */
 "browser-tool.settings.list-open-tabs.title" = "Списък с отворени раздели";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "Отваряне на страница в нов раздел.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "Отваряне на раздел";
+
 /* Description of Duck.ai's Read Tab Content browser tool */
 "browser-tool.settings.read-tab-content.detail" = "Прочетете заглавието, адреса и текста на раздел.";
 
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Четене на съдържанието на раздела";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Нулиране";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "Това възстановява разрешението по подразбиране за всеки инструмент на браузъра.";
+"browser-tool.settings.reset-alert.message" = "Всичко, което Duck.ai може да използва в браузъра, се връща към състоянието по подразбиране. Разрешенията за сайтове не се засягат.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Нулиране на достъпа до браузъра?";
@@ -1624,8 +1678,20 @@
 /* Button that restores the default permission for every Duck.ai browser tool */
 "browser-tool.settings.reset-all" = "Нулиране на всички";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "Търсене в отметките и техните папки.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "Търсене на отметки";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Търси имената и източниците на файловете, които сте изтеглили.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Търсене в изтеглените файлове";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Търсете в сайтовете, които сте посетили, включително преди този чат.";
+"browser-tool.settings.search-history.detail" = "Търси в цялата история на сърфирането.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Търсене в историята на сърфирането";
@@ -1647,6 +1713,9 @@
 
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Достъп до браузъра";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Отменянето не е позволено повече от веднъж";
@@ -4804,6 +4873,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Да изтрием ли раздели, данни от сайтове и чатове?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Чатовете в Duck.ai няма да бъдат изтрити. Докоснете %@, за да промените това.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Чатовете в Duck.ai няма да бъдат изтрити. Промени това в Настройки за изчистване на данни.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Изтриване на всички";
 
@@ -4834,6 +4909,9 @@
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Изтриването на данни от сайта може да те отпише от акаунтите.";
 
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Плъзнете, за да изтриете всички";
+
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Търсене или въвеждане на адрес";
 
@@ -4851,6 +4929,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Любими";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Пропуска платени реклами във видеоклипове в YouTube.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "Когато функцията е включена, DuckDuckGo анонимно ще открива смущения от блокиране на спонсорирано съдържание, за да подобри изживяването за всички.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Винаги";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Питай дали да пропуснеш";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Никога";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Пропускане на спонсорирано съдържание";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "Отзив с обща информация";
@@ -5530,6 +5626,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Блокира тракерите на трети страни";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Преводи";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Питане за превод на страници";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "Можете също да превеждате страници от менюто на браузъра.";
+
+/* Translations settings header description */
+"settings.translations.description" = "DuckDuckGo превежда страниците поверително на устройството на няколко езика.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Езикови пакети";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "Все още няма изтеглени езикови пакети";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Езиковият пакет не можа да бъде изтрит";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Езиковият пакет е изтрит";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Незащитени сайтове";
 
@@ -5929,6 +6049,15 @@
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Изтриване на данните от сървъра";
 
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "Добавено е ново устройство към Sync & Backup.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Добавени са нови устройства към Sync & Backup.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Активност в Sync & Backup";
+
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Синхронизиране сега";
 
@@ -6184,8 +6313,11 @@
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
 
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "от %1$@ на %2$@";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Изтегляне на езиковия пакет…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Да се преведе ли тази страница?";
@@ -6193,20 +6325,53 @@
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "Превод";
 
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Страницата е преведена";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Превеждане на страницата…";
+
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "Затваряне";
 
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Изтегляне и превод";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "С еднократно изтегляне този файл можете да превеждате страници на %@ поверително на своето устройство.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Език: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "С еднократно изтегляне на този файл можете да превеждате страници поверително на своето устройство.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Размер на файла за изтегляне: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Да се изтегли ли езиковият пакет за %@?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Изтегляне на езиковия пакет?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Езиковият пакет не може да бъде изтеглен";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Няма достатъчно място за съхранение. Освободете място и опитайте отново.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Свържете с интернет, за да изтеглите езиковия пакет";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Повторен опит";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Страницата не може да бъде преведена";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Показване на оригиналната страница";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Превод на страницата (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Превежда се…";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
@@ -6556,9 +6721,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Деактивирано до презареждане";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo премахва рекламите на видеоклипове в YouTube, за да можеш да гледаш видеоклипове без прекъсване.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Активирай блокиране на реклами в YouTube";
 
@@ -6583,8 +6745,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Блокирай рекламите в YouTube";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "Когато е включен, DuckDuckGo анонимно ще открива смущения от блокиране на реклами или грешки в YouTube, за да подобри изживяването за всички. DuckDuckGo никога не вижда кои видеоклипове гледаш или каквато и да е лична информация.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "Когато функцията е включена, DuckDuckGo анонимно ще открива грешки в YouTube, за да подобри изживяването за всички.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Научете повече";

@@ -229,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Prøv gratis";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Vi blokerer invasive trackere, før de indlæses, hvilket effektivt eliminerer annoncer, der er afhængige af sporing.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Vi blokerer trackere, før de indlæses, hvilket på effektiv vis eliminerer annoncer, der er baseret på sporing. DuckDuckGo ser aldrig de videoer eller websteder, du besøger.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "Blokering af YouTube-annoncer";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Nederst";
@@ -376,6 +376,12 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "Bruger nu %@";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "Du kan ændre din standardmodel for alle nye chats i %@.";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "Indstillinger";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "Redigering vil erstatte svaret med et nyt.";
 
@@ -429,6 +435,9 @@
 
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "Opgrader";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "Alle chats slettet";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Kunne ikke downloade. Prøv igen.";
@@ -693,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "%d%% af den ugentlige grænse";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "Ikke tilgængelig for modeller med nul udbydersynlighed";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "Ikke tilgængelig i chats med filer";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "Ikke tilgængelig i denne chat";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "Eksisterende bogmærker duplikeres ikke.";
@@ -1588,8 +1606,29 @@
 /* No comment provided by engineer. */
 "Brokers" = "Mæglere";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Tillad Duck.ai at lave et bogmærke for en fane?";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Tillad Duck.ai at lukke faner?";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Tillad Duck.ai at åbne en ny fane?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Tillad Duck.ai at søge i dine bogmærker?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Tillad Duck.ai at søge i dine downloads?";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Tillad Duck.ai at skifte til en anden fane?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Lave bogmærker for sider og tilføje bogmærkemapper.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Lav bogmærke for side";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "Hvad Duck.ai kan gøre";
@@ -1600,6 +1639,12 @@
 /* Explains the scope of Duck.ai browser tool permissions in Settings */
 "browser-tool.settings.caption" = "Vælg, hvilke handlinger Duck.ai kan udføre i browseren, og om den må handle uden at bede om tilladelse hver gang. Disse indstillinger gælder for alle websteder og chats.";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "Lukke faner, når den bliver bedt om det.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "Luk fane";
+
 /* Description of Duck.ai's Find in Page browser tool */
 "browser-tool.settings.find-in-page.detail" = "Find tekst på en side, og se korte tekstuddrag omkring hvert match.";
 
@@ -1609,14 +1654,23 @@
 /* Name of Duck.ai's browser tool for listing open tabs */
 "browser-tool.settings.list-open-tabs.title" = "Liste over åbne faner";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "Åbn en side i en ny fane.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "Åbn fane";
+
 /* Description of Duck.ai's Read Tab Content browser tool */
 "browser-tool.settings.read-tab-content.detail" = "Læs titlen, adressen og teksten på en fane.";
 
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Læs faneindhold";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Nulstil";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "Dette gendanner standardtilladelsen for alle browserværktøjer.";
+"browser-tool.settings.reset-alert.message" = "Alt, hvad Duck.ai kan bruge i browseren, nulstilles til standardindstillingerne. Webstedstilladelser påvirkes ikke.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Nulstil browseradgang?";
@@ -1624,8 +1678,20 @@
 /* Button that restores the default permission for every Duck.ai browser tool */
 "browser-tool.settings.reset-all" = "Nulstil alle";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "Søg i dine bogmærker og deres mapper.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "Søg i bogmærker";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Søg efter navnene på og kilderne til de filer, du har downloadet.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Søg i Downloads";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Søg i historikken over besøgte websteder, også fra før denne chat.";
+"browser-tool.settings.search-history.detail" = "Søg i hele din browserhistorik.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Søg i browserhistorikken";
@@ -1647,6 +1713,9 @@
 
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Browseradgang";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Annullering er ikke tilladt mere end én gang";
@@ -4804,6 +4873,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Slet faner, webstedsdata og chats?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Duck.ai-chats bliver ikke slettet. Tryk på %@ for at ændre.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Duck.ai-chats bliver ikke slettet. Skift dette i Indstillinger for datarydning.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Slet alle";
 
@@ -4834,6 +4909,9 @@
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Sletning af webstedsdata kan logge dig ud af konti.";
 
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Stryg for at slette alle";
+
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Søg eller indtast adresse";
 
@@ -4851,6 +4929,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Favoritter";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Springer betalte reklameindslag over i YouTube-videoer.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "Når funktionen er aktiveret, registrerer DuckDuckGo anonymt forstyrrelser i blokeringen af sponsoreret indhold for at forbedre oplevelsen for alle.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Altid";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Spørg, om det skal springes over";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Aldrig";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Spring sponsoreret indhold over";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "Generel feedback";
@@ -5530,6 +5626,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Bloker tredjeparts-trackere";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Oversættelser";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Spørg, om sider skal oversættes";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "Du kan også oversætte sider fra browserens menu.";
+
+/* Translations settings header description */
+"settings.translations.description" = "DuckDuckGo oversætter privat sider på din enhed til et par sprog.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Sprogpakker";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "Ingen sprogpakker er downloadet endnu";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Sprogpakken kunne ikke slettes";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Sprogpakke er slettet";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Ubeskyttede websteder";
 
@@ -5929,6 +6049,15 @@
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Slet serverdata";
 
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "En ny enhed er blevet føjet til Sync & Backup.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Nye enheder er blevet føjet til Sync & Backup.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Sync & Backup-aktivitet";
+
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Synkronisér nu";
 
@@ -6184,8 +6313,11 @@
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
 
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@ til %2$@";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Downloader sprogpakken …";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Oversæt denne side?";
@@ -6193,20 +6325,53 @@
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "Oversæt";
 
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Side oversat";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Oversætter siden …";
+
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "Luk";
 
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Download, og oversæt";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "Denne engangsdownload giver dig mulighed for at oversætte %@ sider privat på din enhed.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Sprog: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "Denne engangsdownload giver dig mulighed for at oversætte sider privat på din enhed.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Downloadstørrelse: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Download sprogpakken %@?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Download sprogpakken?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Sprogpakken kunne ikke downloades";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Ikke nok lagerplads. Frigør plads og prøv igen.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Gå online for at downloade sprogpakken";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Prøv igen";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Siden kunne ikke oversættes";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Vis original side";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Oversæt siden (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Oversætter …";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAdvarsler";
@@ -6556,9 +6721,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Deaktiveret indtil genstart";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo blokerer videoannoncer på YouTube, så du kan se videoer uden afbrydelser.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Aktivér blokering af YouTube-annoncer";
 
@@ -6583,8 +6745,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Bloker annoncer på YouTube";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "Når funktionen er aktiveret, registrerer DuckDuckGo anonymt forstyrrelser fra annonceblokkere eller fejl på YouTube for at forbedre oplevelsen for alle. DuckDuckGo ser aldrig, hvilke videoer du ser, eller andre personligt identificerbare oplysninger.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "Når funktionen er aktiveret, registrerer DuckDuckGo anonymt YouTube-fejl for at forbedre oplevelsen for alle.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Mere info";

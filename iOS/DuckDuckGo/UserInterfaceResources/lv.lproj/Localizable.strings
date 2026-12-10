@@ -229,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Izmēģini bez maksas";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Bloķē uzmācīgus izsekotājus, pirms tie tiek ielādēti, tādējādi efektīvi novēršot reklāmas, kas balstās uz izsekošanu.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Bloķē izsekotājus, pirms tie tiek ielādēti, tādējādi efektīvi novēršot izsekošanā balstītas reklāmas. DuckDuckGo nekad neredz videoklipus vai vietnes, ko tu skaties.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "YouTube reklāmu bloķēšana";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Apakšā";
@@ -376,6 +376,12 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "Tagad izmanto %@";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "Visām jaunajām tērzēšanas sarunām noklusējuma modeli vari mainīt sadaļā %@.";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "Iestatījumi";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "Rediģējot atbilde tiks aizstāta ar jaunu.";
 
@@ -429,6 +435,9 @@
 
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "Jaunināt";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "Visas sarunas izdzēstas";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Neizdevās lejupielādēt. Lūdzu, mēģini vēlreiz.";
@@ -693,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "%d%% no nedēļas limita";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "Balss tērzēšana nav pieejama modeļiem, kuru nodrošinātāji nevar redzēt sarunas saturu";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "Nav pieejams sarunās ar failiem";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "Nav pieejams šajā sarunā";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "Esošās grāmatzīmes netiks dublētas.";
@@ -1588,8 +1606,29 @@
 /* No comment provided by engineer. */
 "Brokers" = "Starpnieki";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Atļaut Duck.ai pievienot cilni grāmatzīmēm?";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Atļaut Duck.ai aizvērt cilnes?";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Atļaut Duck.ai atvērt jaunu cilni?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Atļaut Duck.ai meklēt tavās grāmatzīmēs?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Atļaut Duck.ai meklēt tavās lejupielādēs?";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Atļaut Duck.ai pārslēgties uz citu cilni?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Pievienot lapas grāmatzīmēm un izveidot grāmatzīmju mapes.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Atzīmēt lapu";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "Ko Duck.ai var darīt";
@@ -1600,6 +1639,12 @@
 /* Explains the scope of Duck.ai browser tool permissions in Settings */
 "browser-tool.settings.caption" = "Izvēlies, ko Duck.ai drīkst darīt pārlūkā un vai tam katru reizi jāprasa tava atļauja. Šie iestatījumi attiecas uz visām vietnēm un sarunām.";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "Aizvērt cilnes pēc pieprasījuma.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "Aizvērt cilnes";
+
 /* Description of Duck.ai's Find in Page browser tool */
 "browser-tool.settings.find-in-page.detail" = "Atrast tekstu lapā un lasīt īsu teksta fragmentu ap katru atrasto vietu.";
 
@@ -1609,14 +1654,23 @@
 /* Name of Duck.ai's browser tool for listing open tabs */
 "browser-tool.settings.list-open-tabs.title" = "Iegūt atvērto ciļņu sarakstu";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "Atvērt lapu jaunā cilnē.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "Atvērt cilni";
+
 /* Description of Duck.ai's Read Tab Content browser tool */
 "browser-tool.settings.read-tab-content.detail" = "Lasīt cilnes nosaukumu, adresi un tekstu.";
 
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Lasīt cilnes saturu";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Atiestatīt";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "Katram pārlūka rīkam tiks atjaunots noklusējuma atļaujas iestatījums.";
+"browser-tool.settings.reset-alert.message" = "Viss, ko Duck.ai var izmantot pārlūkprogrammā, tiks atiestatīts uz noklusējuma iestatījumiem. Vietņu atļaujas netiks ietekmētas.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Atiestatīt pārlūka rīku atļaujas?";
@@ -1624,8 +1678,20 @@
 /* Button that restores the default permission for every Duck.ai browser tool */
 "browser-tool.settings.reset-all" = "Atiestatīt visu";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "Meklēt tavās grāmatzīmēs un to mapēs.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "Meklēt grāmatzīmes";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Meklēt lejupielādēto failu nosaukumus un avotus.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Meklēt lejupielādēs";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Meklēt vietnēs, kuras esi apmeklējis, tostarp pirms šīs tērzēšanas.";
+"browser-tool.settings.search-history.detail" = "Meklēt visā pārlūkošanas vēsturē.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Meklēt pārlūkošanas vēsturē";
@@ -1647,6 +1713,9 @@
 
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Piekļuve pārlūkam";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Atcelt nav atļauts vairāk nekā vienu reizi";
@@ -4804,6 +4873,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Vai dzēst cilnes, vietnes datus un tērzēšanas sarunas?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Duck.ai tērzēšanas sarunas netiks dzēstas. Lai to mainītu, pieskaries ikonai %@.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Duck.ai tērzēšanas sarunas netiks dzēstas. Datu notīrīšanas iestatījumos vari izvēlēties, vai dzēst arī sarunas.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Dzēst visus";
 
@@ -4834,6 +4909,9 @@
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Dzēšot vietnes datus, tu vari tikt izrakstīts no kontiem.";
 
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Pavelc, lai dzēstu visu";
+
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Meklē vai ievadi adresi";
 
@@ -4851,6 +4929,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Izlase";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Izlaiž apmaksātas reklāmas YouTube videoklipos.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "Kad šī funkcija ir ieslēgta, DuckDuckGo anonīmi noteiks sponsorētā satura bloķēšanas traucējumus, lai uzlabotu pieredzi visiem.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Vienmēr";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Jautāt, vai izlaist";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Nekad";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Izlaist sponsorēto saturu";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "Vispārīgas atsauksmes";
@@ -5530,6 +5626,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Bloķē trešo pušu izsekotājus";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Tulkojumi";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Jautāt, vai tulkot lapas";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "Lapas vari tulkot arī pārlūkprogrammas izvēlnē.";
+
+/* Translations settings header description */
+"settings.translations.description" = "DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Valodu pakotnes";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "Vēl nav lejupielādēta neviena valodas pakotne";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Valodas pakotni neizdevās izdzēst";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Valodas pakotne izdzēsta";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Neaizsargātas vietnes";
 
@@ -5929,6 +6049,15 @@
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Dzēst servera datus";
 
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "Pakalpojumam Sync & Backup ir pievienota jauna ierīce.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Pakalpojumam Sync & Backup ir pievienotas jaunas ierīces.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Darbības pakalpojumā Sync & Backup";
+
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Sinhronizēt tagad";
 
@@ -6184,8 +6313,11 @@
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
 
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@ uz %2$@";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Notiek valodas pakotnes lejupielāde…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Iztulkot šo lapu?";
@@ -6193,20 +6325,53 @@
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "Tulkot";
 
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Lapa ir iztulkota";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Notiek lapas tulkošana…";
+
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "Aizvērt";
 
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Lejupielādēt un tulkot";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "Šī vienreizējā lejupielāde ļauj privāti tulkot %@ lapas tavā ierīcē.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Valoda: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "Šī vienreizējā lejupielāde ļauj privāti tulkot lapas tavā ierīcē.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Lejupielādes lielums: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Vai lejupielādēt %@ valodas pakotni?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Vai lejupielādēt valodas pakotni?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Valodas pakotni neizdevās lejupielādēt";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Nepietiek vietas. Atbrīvo vietu un mēģini vēlreiz.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Izveido savienojumu ar internetu, lai lejupielādētu valodas pakotni";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Mēģināt vēlreiz";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Lapu neizdevās iztulkot";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Rādīt sākotnējo lapu";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Tulkot lapu (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Notiek tulkošana…";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
@@ -6556,9 +6721,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Atspējots līdz atkārtotai palaišanai";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo bloķē videoreklāmas pakalpojumā YouTube, lai tu varētu skatīties videoklipus bez pārtraukumiem.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Iespējot YouTube reklāmu bloķēšanu";
 
@@ -6583,8 +6745,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Bloķēt reklāmas pakalpojumā YouTube";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "Kad DuckDuckGo ir ieslēgts, tas anonīmi noteiks reklāmu bloķēšanas traucējumus vai YouTube kļūdas, lai uzlabotu pieredzi visiem. DuckDuckGo nekad neredz, kādus videoklipus skaties, vai jebkādu personiski identificējamu informāciju.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "Kad šī funkcija ir ieslēgta, DuckDuckGo anonīmi noteiks YouTube kļūdas, lai uzlabotu pieredzi visiem.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Uzzināt vairāk";

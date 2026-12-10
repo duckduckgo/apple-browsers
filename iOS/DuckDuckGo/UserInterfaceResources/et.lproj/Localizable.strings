@@ -229,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Proovi tasuta";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Blokeerib invasiivsed jälgijad enne nende laadimist, kõrvaldades tõhusalt reklaamid, mis tuginevad jälgimisele.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Blokeerib jälgijad enne nende laadimist, kõrvaldades tõhusalt jälgimisel põhinevad reklaamid. DuckDuckGo ei näe kunagi videoid ega saite, mida sa vaatad.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "YouTube'i reklaamide blokeerimine";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "All";
@@ -376,6 +376,12 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "Nüüd on kasutusel %@";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "Saad muuta kõigi uute vestluste vaikemudelit jaotises %@.";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "Seaded";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "Muutmine asendab vastuse uuega.";
 
@@ -429,6 +435,9 @@
 
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "Uuenda";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "Kõik vestlused kustutatud";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Allalaadimine ei õnnestunud. Proovi uuesti.";
@@ -693,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "%d%% nädalapiirangust";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "Pole saadaval null teenusepakkuja nähtavusega mudelite puhul";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "Pole saadaval failidega vestlustes";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "Selles vestluses pole saadaval";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "Olemasolevaid järjehoidjaid ei dubleerita.";
@@ -1588,8 +1606,29 @@
 /* No comment provided by engineer. */
 "Brokers" = "Vahendajad";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Kas lubada Duck.ai-l vahekaarti järjehoidjatesse lisada?";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Kas lubada Duck.ai-l vahekaarte sulgeda?";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Kas lubada Duck.ai-l uus vahekaart avada?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Kas lubada Duck.ai-l sinu järjehoidjatest otsida?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Kas lubada Duck.ai-l sinu allalaadimiste hulgast otsida?";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Kas lubada Duck.ai-l teisele vahekaardile lülituda?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Lisab lehti järjehoidjatesse ja loob järjehoidjate kaustu.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Lisa leht järjehoidjatesse";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "Mida Duck.ai teha saab";
@@ -1600,6 +1639,12 @@
 /* Explains the scope of Duck.ai browser tool permissions in Settings */
 "browser-tool.settings.caption" = "Vali, milliseid toiminguid Duck.ai saab brauseris teha ja kas ta võib tegutseda ilma iga kord luba küsimata. Need seaded kehtivad kõigi saitide ja vestluste kohta.";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "Sulgeb vahekaardid, kui palud tal seda teha.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "Sule vahekaardid";
+
 /* Description of Duck.ai's Find in Page browser tool */
 "browser-tool.settings.find-in-page.detail" = "Leia lehelt teksti ja vaata iga vaste ümber lühikesi väljavõtteid.";
 
@@ -1609,14 +1654,23 @@
 /* Name of Duck.ai's browser tool for listing open tabs */
 "browser-tool.settings.list-open-tabs.title" = "Avatud vahekaartide loend";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "Ava leht uuel vahelkaardil.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "Ava vahekaart";
+
 /* Description of Duck.ai's Read Tab Content browser tool */
 "browser-tool.settings.read-tab-content.detail" = "Loe vahekaardi pealkirja, aadressi ja teksti.";
 
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Vahekaardi sisu lugemine";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Lähtesta";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "See taastab kõigi brauseritööriistade vaikeõiguse.";
+"browser-tool.settings.reset-alert.message" = "Kõik, mida Duck.ai saab brauseris kasutada, lähtestatakse vaikeväärtustele. Saidilubasid see ei mõjuta.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Kas lähtesta brauseri juurdepääs?";
@@ -1624,8 +1678,20 @@
 /* Button that restores the default permission for every Duck.ai browser tool */
 "browser-tool.settings.reset-all" = "Lähtesta kõik";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "Otsi oma järjehoidjaid ja nende kaustu.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "Otsi järjehoidjaid";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Otsib sinu allalaaditud failide nimesid ja allikaid.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Allalaadimiste otsing";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Otsi saitidest, mida oled külastanud, sealhulgas enne seda vestlust.";
+"browser-tool.settings.search-history.detail" = "Otsi kogu oma sirvimisajaloost.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Sirvimisajaloo otsing";
@@ -1647,6 +1713,9 @@
 
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Brauseri juurdepääs";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Tühistamine ei ole lubatud rohkem kui üks kord";
@@ -4804,6 +4873,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Kas kustutada vahekaardid, saidi andmed ja vestlused?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Duck.ai vestlusi ei kustutata. Muudatuse tegemiseks puuduta %@.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Duck.ai vestlusi ei kustutata. Muuda seda andmete kustutamise seadetes.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Kustuta kõik";
 
@@ -4834,6 +4909,9 @@
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Saidi andmete kustutamine võib sind kontodelt välja logida.";
 
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Libista, et kõik kustutada";
+
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Otsi või sisesta aadress";
 
@@ -4851,6 +4929,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Lemmikud";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Jätab YouTube'i videotes tasulised reklaamid vahele.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "Kui see on sisse lülitatud, tuvastab DuckDuckGo anonüümselt sponsoreeritud sisu blokeerimise häireid, et parandada kõigi kasutuskogemust.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Alati";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Küsi, kas jätta vahele";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Mitte kunagi";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Jäta sponsitud sisu vahele";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "Üldine tagasiside";
@@ -5530,6 +5626,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Blokeerib kolmanda poole jälgurid";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Tõlked";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Küsi, kas lehti tõlkida";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "Saad lehti tõlkida ka brauseri menüüst.";
+
+/* Translations settings header description */
+"settings.translations.description" = "DuckDuckGo tõlgib sinu seadmes lehti privaatselt mõnes keeles.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Keelepaketid";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "Ühtegi keelepaketti pole veel alla laaditud";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Keelepaketti ei saanud kustutada";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Keelepakett kustutatud";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Kaitseta saidid";
 
@@ -5929,6 +6049,15 @@
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Kustuta serveri andmed";
 
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "Uus seade on lisatud Sync & Backupi.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Uued seadmed on lisatud Sync & Backupi.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Sync & Backupi tegevus";
+
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Sünkrooni kohe";
 
@@ -6184,8 +6313,11 @@
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
 
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@ keelest %2$@ keelde";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Keelepaketi allalaadimine…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Kas tõlkida see leht?";
@@ -6193,20 +6325,53 @@
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "Tõlgi";
 
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Leht on tõlgitud";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Lehe tõlkimine…";
+
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "Sulge";
 
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Laadi alla ja tõlgi";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "See ühekordne allalaadimine võimaldab sul oma seadmes privaatselt %@ keeles lehti tõlkida.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Keel: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "See ühekordne allalaadimine võimaldab sul oma seadmes lehti privaatselt tõlkida.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Allalaadimise suurus: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Kas laadida alla keelepakett %@?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Kas laadida alla keelepakett?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Keelepaketti ei saanud alla laadida";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Ei ole piisavalt ruumi. Vabasta ruumi ja proovi uuesti.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Lae keelepakett alla veebist";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Proovi uuesti";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Lehte ei saanud tõlkida";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Kuva algne leht";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Tõlgi leht (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Tõlkimine…";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
@@ -6556,9 +6721,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Inaktiveeritud kuni taaskäivitamiseni";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo blokeerib YouTube'is videoreklaamid, nii et saad videoid katkestusteta vaadata.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Luba YouTube'i reklaamide blokeerimine";
 
@@ -6583,8 +6745,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Reklaamide blokeerimine YouTube'is";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "Kui DuckDuckGo on sisse lülitatud, tuvastab see anonüümselt reklaamiblokeerimise häireid või YouTube'i vigu, et parandada kõigi kasutuskogemust. DuckDuckGo ei näe kunagi, milliseid videoid sa vaatad, ega mingeid isikuandmeid.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "Kui see on sisse lülitatud, tuvastab DuckDuckGo anonüümselt YouTube'i vigu, et parandada kõigi kasutuskogemust.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Loe edasi";

@@ -229,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "無料で試す";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "侵入型トラッカーを読み込む前にブロックし、トラッキングを利用する広告を効果的に取り除きます。";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "トラッカーが読み込まれる前にブロックし、トラッキング広告を効果的に排除します。 DuckDuckGoは、視聴した動画や閲覧したサイトを把握することはありません。";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "YouTube広告ブロック";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "下部";
@@ -376,6 +376,12 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "%@を使用中";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "すべての新しいチャットで使用するデフォルトモデルは%@で変更できます。";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "設定";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "編集すると、既存の回答が新しい回答に置き換えられます。";
 
@@ -429,6 +435,9 @@
 
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "アップグレード";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "すべてのチャットを削除しました";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "ダウンロードできませんでした。 もう一度お試しください。";
@@ -693,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "週間制限の%d%%";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "プロバイダーの可視性がゼロのモデルでは利用できません";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "ファイルがあるチャットでは利用できません";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "このチャットでは利用できません";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "既存のブックマークは複製されません。";
@@ -1588,8 +1606,29 @@
 /* No comment provided by engineer. */
 "Brokers" = "ブローカー";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Duck.aiによるタブのブックマークを許可しますか？";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Duck.aiによるタブの閉鎖を許可しますか？";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Duck.aiによる新しいタブを開く操作を許可しますか？";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Duck.aiによるブックマークの検索を許可しますか？";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Duck.aiによるダウンロードの検索を許可しますか？";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "Duck.aiによる別のタブへの切り替えを許可しますか？";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "ページをブックマークし、ブックマークフォルダを追加します。";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "ページをブックマーク";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "Duck.aiにできること";
@@ -1600,6 +1639,12 @@
 /* Explains the scope of Duck.ai browser tool permissions in Settings */
 "browser-tool.settings.caption" = "ブラウザでDuck.aiが実行できる操作と、実行するたびに許可が必要かどうかを選択します。これらの設定は、すべてのサイトとチャットに適用されます。";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "指示があったときにタブを閉じます。";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "タブを閉じる";
+
 /* Description of Duck.ai's Find in Page browser tool */
 "browser-tool.settings.find-in-page.detail" = "ページ内のテキストを検索し、一致した箇所の前後の短い抜粋を確認します。";
 
@@ -1609,14 +1654,23 @@
 /* Name of Duck.ai's browser tool for listing open tabs */
 "browser-tool.settings.list-open-tabs.title" = "開いているタブのリスト";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "新しいタブでページを開きます。";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "タブを開く";
+
 /* Description of Duck.ai's Read Tab Content browser tool */
 "browser-tool.settings.read-tab-content.detail" = "タブのタイトル、アドレス、テキストを読み取ります。";
 
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "タブコンテンツの読み取り";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "リセット";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "これにより、すべてのブラウザツールの権限がデフォルトに戻ります。";
+"browser-tool.settings.reset-alert.message" = "Duck.aiがブラウザで使用できるすべての機能がデフォルトの状態に戻ります。 サイトの権限には影響しません。";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "ブラウザへのアクセスをリセットしますか？";
@@ -1624,8 +1678,20 @@
 /* Button that restores the default permission for every Duck.ai browser tool */
 "browser-tool.settings.reset-all" = "すべてリセット";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "ブックマークとそのフォルダを検索します。";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "ブックマークを検索";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "ダウンロードしたファイルの名前と入手元を検索します。";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "ダウンロードを検索";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "このチャットを始める前にアクセスしたサイトも含め、閲覧したサイトを検索します。";
+"browser-tool.settings.search-history.detail" = "閲覧履歴全体を検索します。";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "閲覧履歴を検索";
@@ -1647,6 +1713,9 @@
 
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "ブラウザへのアクセス";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "キャンセルを複数回行うことはできません";
@@ -2957,7 +3026,7 @@
 "escapeHatch.returnTo.label" = "表示するタブ";
 
 /* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
-"escapeHatch.returnTo.redesigned.label" = "表示するタブ";
+"escapeHatch.returnTo.redesigned.label" = "戻る";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "%1$@、%2$@ に戻る";
@@ -4804,6 +4873,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "タブ、サイトデータ、チャットを削除しますか？";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Duck.aiのチャットは削除されません。変更するには%@をタップしてください。";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Duck.aiのチャットは削除されません。これはデータクリアリング設定で変更できます。";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "すべて削除";
 
@@ -4834,6 +4909,9 @@
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "サイトデータを削除すると、アカウントからサインアウトされる場合があります。";
 
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "スライドしてすべて削除";
+
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "検索またはアドレスを入力";
 
@@ -4851,6 +4929,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "お気に入り";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "YouTube動画内の有料プロモーションをスキップします。";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "オンにすると、すべてのユーザーの体験向上のため、DuckDuckGoがスポンサーコンテンツのスキップ機能への干渉を匿名で検知します。";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "常に";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "スキップするか確認";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "一切しない";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "スポンサーコンテンツをスキップ";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "一般的なフィードバック";
@@ -5530,6 +5626,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "サードパーティトラッカーをブロック";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "翻訳";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "ページの翻訳を依頼";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "ブラウザメニューからページを翻訳することもできます。";
+
+/* Translations settings header description */
+"settings.translations.description" = "DuckDuckGoは、いくつかの言語のページをデバイス上でプライバシーを守りながら翻訳します。";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "言語パック";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "まだ言語パックがダウンロードされていません";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "言語パックを削除できませんでした";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "言語パックを削除しました";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "保護されていないサイト";
 
@@ -5929,6 +6049,15 @@
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "サーバーデータを削除";
 
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "Sync & Backupに新しいデバイスが追加されました。";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Sync & Backupに新しいデバイスが追加されました。";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Sync & Backupアクティビティ";
+
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "今すぐ同期";
 
@@ -6184,8 +6313,11 @@
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
 
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@から%2$@へ";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@、%2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "言語パックをダウンロード中…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "このページを翻訳しますか？";
@@ -6193,20 +6325,53 @@
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "翻訳";
 
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "ページを翻訳しました";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "ページを翻訳中…";
+
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "閉じる";
 
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "ダウンロードして翻訳";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "この1回限りのダウンロードで、%@のページをデバイス上でプライバシーを守りながら翻訳できます。";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "言語：%@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "この1回限りのダウンロードで、ページをデバイス上でプライバシーを守りながら翻訳できます。";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "ダウンロードサイズ：%@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "%@の言語パックをダウンロードしますか？";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "言語パックをダウンロードしますか？";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "言語パックをダウンロードできませんでした";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "ストレージが不足しています。空き容量を増やして、もう一度お試しください。";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "インターネットに接続して言語パックをダウンロードしてください";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "再試行";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "ページを翻訳できませんでした";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "元のページを表示";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "ページを翻訳（%@）";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "翻訳中…";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
@@ -6556,9 +6721,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "再起動まで無効化";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGoはYouTubeの動画広告をブロックするため、中断せずに動画を視聴できます。";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "YouTube広告ブロックを有効にする";
 
@@ -6583,8 +6745,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "YouTubeで広告をブロック";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "オンにすると、広告ブロックによる干渉やYouTubeのエラーがDuckDuckGoにより匿名で検知され、すべてのユーザーの体験が向上します。ユーザーの視聴している動画や個人を識別可能な情報がDuckDuckGoに表示されることは一切ありません。";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "オンにすると、すべてのユーザーの体験向上のため、DuckDuckGoがYouTubeのエラーを匿名で検知します。";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "詳細情報";

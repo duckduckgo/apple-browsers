@@ -229,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Próbáld ki ingyen";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Még betöltés előtt blokkolja az invazív nyomkövetőket, így hatékonyan kiküszöböljük a nyomkövetésre épülő hirdetéseket.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Már a betöltésük előtt blokkolja a nyomkövetőket, így gyakorlatilag kiszűri az összes nyomkövetést végző hirdetést. A DuckDuckGo soha nem látja, hogy milyen videókat nézel meg vagy milyen webhelyeket keresel fel.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "YouTube-hirdetésblokkolás";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Alul";
@@ -376,6 +376,12 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "Most a(z) %@ van használatban";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "Az összes új csevegés alapértelmezett modellje a %@ felületén módosítható.";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "Beállítások";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "A szerkesztés lecseréli a választ egy újra.";
 
@@ -429,6 +435,9 @@
 
 /* Label shown in the Duck.ai tab header prompting free users to upgrade */
 "aichat.header.upgrade" = "Váltás";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "Minden csevegés törölve";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Nem sikerült letölteni. Próbáld újra.";
@@ -693,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "A heti limit %d%%-a";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "Nem érhető el olyan modelleknél, amelyeknél nulla a szolgáltatói láthatóság";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "Fájlokat tartalmazó csevegésekben nem érhető el";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "Ebben a csevegésben nem érhető el";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "A meglévő könyvjelzők nem kettőződnek.";
@@ -1588,8 +1606,29 @@
 /* No comment provided by engineer. */
 "Brokers" = "Brókerek";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Engedélyezed, hogy a Duck.ai felvegyen egy lapot a könyvjelzők közé?";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Engedélyezed, hogy a Duck.ai bezárja a lapokat?";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Engedélyezed, hogy a Duck.ai új lapot nyisson?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Engedélyezed, hogy a Duck.ai keressen a könyvjelzőid között?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Engedélyezed, hogy a Duck.ai keressen a letöltéseid között?";
+
 /* Title of the prompt asking to let Duck.ai switch tabs */
 "browser-tool.permission.title.switch-to-tab" = "A Duck.ai másik lapra váltásának engedélyezése?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Oldalak felvétele a könyvjelzők közé és könyvjelzőmappák létrehozása.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Oldal felvétele a könyvjelzők közé";
 
 /* Heading for Duck.ai browser tools that perform actions */
 "browser-tool.settings.can-do" = "Mit tehet a Duck.ai";
@@ -1600,6 +1639,12 @@
 /* Explains the scope of Duck.ai browser tool permissions in Settings */
 "browser-tool.settings.caption" = "Annak kiválasztása, hogy milyen műveleteket végezhet a Duck.ai a böngészőben, és hogy cselekedhet-e minden alkalommal engedélykérés nélkül. Ezek a beállítások minden webhelyre és csevegésre érvényesek.";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "Lapok bezárása kérésre.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "Lapok bezárása";
+
 /* Description of Duck.ai's Find in Page browser tool */
 "browser-tool.settings.find-in-page.detail" = "Szöveg keresése egy oldalon, és az egyes találatok körüli rövid részletek megtekintése.";
 
@@ -1609,14 +1654,23 @@
 /* Name of Duck.ai's browser tool for listing open tabs */
 "browser-tool.settings.list-open-tabs.title" = "Megnyitott lapok listázása";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "Oldal megnyitása új lapon.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "Lap megnyitása";
+
 /* Description of Duck.ai's Read Tab Content browser tool */
 "browser-tool.settings.read-tab-content.detail" = "Egy lap címének, webcímének és szövegének felolvasása.";
 
 /* Name of Duck.ai's browser tool for reading a tab */
 "browser-tool.settings.read-tab-content.title" = "Lap tartalmának felolvasása";
 
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Visszaállítás";
+
 /* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
-"browser-tool.settings.reset-alert.message" = "Ez visszaállítja az összes böngészőeszköz alapértelmezett engedélyét.";
+"browser-tool.settings.reset-alert.message" = "A Duck.ai által használható összes böngészőeszköz engedélye visszaáll az alapértelmezett beállításra. Ez nem érinti a webhelyengedélyeket.";
 
 /* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
 "browser-tool.settings.reset-alert.title" = "Böngésző-hozzáférés visszaállítása?";
@@ -1624,8 +1678,20 @@
 /* Button that restores the default permission for every Duck.ai browser tool */
 "browser-tool.settings.reset-all" = "Összes visszaállítása";
 
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "Keress a könyvjelzőid és azok mappái között.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "Könyvjelzők keresése";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Keresés a letöltött fájlok nevei és forrásai alapján.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Keresés a letöltések között";
+
 /* Description of Duck.ai's Search Browsing History browser tool */
-"browser-tool.settings.search-history.detail" = "Keresés a meglátogatott webhelyek között, a csevegés előtti látogatásokat is beleértve.";
+"browser-tool.settings.search-history.detail" = "Keresés a teljes böngészési előzményeidben.";
 
 /* Name of Duck.ai's browser tool for searching browsing history */
 "browser-tool.settings.search-history.title" = "Böngészési előzmények keresése";
@@ -1647,6 +1713,9 @@
 
 /* Settings screen and navigation row for Duck.ai browser tool permissions */
 "browser-tool.settings.title" = "Böngésző-hozzáférés";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
 
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "A visszavonás egynél többször nem engedélyezett";
@@ -2957,7 +3026,7 @@
 "escapeHatch.returnTo.label" = "Visszalépés…";
 
 /* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
-"escapeHatch.returnTo.redesigned.label" = "Visszalépés";
+"escapeHatch.returnTo.redesigned.label" = "Visszalépés ide:";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Visszalépés erre: %1$@, %2$@";
@@ -4804,6 +4873,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Törlöd a lapokat, a webhelyadatokat és a csevegéseket?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "A Duck.ai-csevegések nem lesznek törölve. A módosításhoz koppints a %@ lehetőségre.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "A Duck.ai-csevegések nem lesznek törölve. Ezt az Adattörlési beállításokban módosíthatod.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Összes törlése";
 
@@ -4834,6 +4909,9 @@
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "A webhelyadatok törlése kijelentkeztethet a fiókjaidból.";
 
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Húzd el az összes adat törléséhez";
+
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Keresés vagy cím megadása";
 
@@ -4851,6 +4929,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Kedvencek";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Átugorja a YouTube-videókban szereplő fizetett promóciókat.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "Ha bekapcsolod ezt a funkciót, a DuckDuckGo anonim módon észleli a szponzorált tartalmak átugrásával kapcsolatos működési zavarokat, hogy mindenki számára javítsa a felhasználói élményt.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Mindig";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Rákérdezés a kihagyásra";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Soha";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Szponzorált tartalom átugrása";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "Általános visszajelzés";
@@ -5530,6 +5626,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Blokkolja a harmadik féltől származó nyomkövetőket";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Fordítások";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Oldalak lefordításának felajánlása";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "A böngésző menüjéből is lefordíthatod az oldalakat.";
+
+/* Translations settings header description */
+"settings.translations.description" = "A DuckDuckGo privát módon, az eszközödön fordítja le az oldalakat néhány nyelvre.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Nyelvi csomagok";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "Még nem töltöttél le nyelvi csomagot";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Nem sikerült törölni a nyelvi csomagot";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Nyelvi csomag törölve";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Védelem nélküli weboldalak";
 
@@ -5929,6 +6049,15 @@
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Szerveradatok törlése";
 
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "Új eszköz hozzáadva a Sync & Backup szolgáltatáshoz.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Új eszközök hozzáadva a Sync & Backup szolgáltatáshoz.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Sync & Backup-tevékenység";
+
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Szinkronizálás";
 
@@ -6184,8 +6313,11 @@
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
 
-/* Subtitle of the translation banner naming the languages, e.g. Spanish to English. %1$@ is the page's language, %2$@ is the language it will be translated to */
-"translation.banner.subtitle" = "%1$@ nyelvről %2$@ nyelvre";
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Nyelvi csomag letöltése…";
 
 /* Title of the banner offering to translate a web page that is in another language */
 "translation.banner.title" = "Lefordítod ezt az oldalt?";
@@ -6193,20 +6325,53 @@
 /* Button in the translation banner that translates the current web page */
 "translation.banner.translate" = "Lefordítás";
 
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Oldal lefordítva";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Oldal lefordítása…";
+
 /* Accessibility label of the button that closes the translation download sheet without downloading */
 "translation.download-sheet.close" = "Bezárás";
 
 /* Button in the translation sheet that downloads the language pack and translates the current web page */
 "translation.download-sheet.download" = "Letöltés és lefordítás";
 
-/* Explains the language pack download in the translation sheet. %@ is the page's language, e.g. Spanish */
-"translation.download-sheet.message" = "Ez az egyszeri letöltés lehetővé teszi, hogy privát módon, az eszközödön fordíts le %@ nyelvű oldalakat.";
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Nyelv: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "Ez az egyszeri letöltés lehetővé teszi, hogy privát módon, az eszközödön fordíts le oldalakat.";
 
 /* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
 "translation.download-sheet.size" = "Letöltés mérete: %@";
 
-/* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
-"translation.download-sheet.title" = "Letöltöd a(z) %@ nyelvi csomagot?";
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Letöltöd a nyelvi csomagot?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Nem sikerült letölteni a nyelvi csomagot";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Nincs elegendő tárhely. Szabadíts fel tárhelyet, és próbáld újra.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Csatlakozz az internethez a nyelvi csomag letöltéséhez";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Újrapróbálkozás";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Nem sikerült lefordítani az oldalt";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Eredeti oldal megjelenítése";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Oldal lefordítása (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Fordítás folyamatban…";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
@@ -6556,9 +6721,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Letiltva az újraindításig";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "A DuckDuckGo letiltja a videóhirdetéseket a YouTube-ról, így megszakítás nélkül nézhetsz videókat.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "YouTube hirdetésblokkoló engedélyezése";
 
@@ -6583,8 +6745,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Hirdetések blokkolása a YouTube-on";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "Amikor be van kapcsolva, a DuckDuckGo névtelenül észleli a hirdetésblokkolási interferenciát vagy a YouTube-hibákat, hogy mindenki számára jobb élményt nyújtson. A DuckDuckGo soha nem látja, hogy mely videókat nézed meg, és nem fér hozzá személyazonosításra alkalmas információkhoz sem.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "Ha bekapcsolod ezt a funkciót, a DuckDuckGo anonim módon észleli a YouTube-on jelentkező hibákat, hogy mindenki számára javítsa a felhasználói élményt.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "További részletek";

@@ -6208,6 +6208,9 @@
 /* Title of the sheet asking to download what's needed to translate pages in a language on the device, e.g. Download Spanish language pack?. %@ is the page's language */
 "translation.download-sheet.title" = "Загрузить языковой пакет для %@?";
 
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Перевести страницу";
+
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
 

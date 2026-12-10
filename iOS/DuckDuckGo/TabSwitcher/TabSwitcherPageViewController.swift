@@ -498,6 +498,13 @@ extension TabSwitcherPageViewController: UICollectionViewDataSource {
 
 extension TabSwitcherPageViewController: UICollectionViewDelegate {
 
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        // A cell kept off screen misses border refreshes, e.g. a keyboard selection followed by a drop.
+        guard let cell = cell as? TabViewCell, let tab = cell.tab else { return }
+        cell.isCurrent = isCurrent(tab: tab)
+        cell.updateCurrentTabBorder()
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         if pageDelegate?.isEditing == true {
             PixelKit.fire(Pixel.Event.tabSwitcherTabSelected)
@@ -701,7 +708,7 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
             // The selection can go stale while the switcher is open (e.g. a popup closes); every drop refreshes it.
             currentSelection = tabsModel.currentIndex
             if isViewInSync {
-                collectionView.reloadItems(at: [IndexPath(row: currentSelection ?? 0, section: 0)])
+                refreshCurrentTabIndicators()
             } else {
                 reloadData()
             }
@@ -718,7 +725,8 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
                 self.reloadData()
                 collectionView.selectItem(at: destination, animated: true, scrollPosition: [])
             } else if isViewInSync {
-                collectionView.reloadItems(at: [IndexPath(row: self.currentSelection ?? 0, section: 0)])
+                // Updates the border in place; reloading the cell crossfades from a stale snapshot, which flashes the dragged tab.
+                self.refreshCurrentTabIndicators()
             }
             self.pageDelegate?.page(self, didReorderTabs: ())
         }
@@ -726,8 +734,8 @@ extension TabSwitcherPageViewController: UICollectionViewDropDelegate {
         if isViewInSync {
             collectionView.performBatchUpdates {
                 applyMove()
-                collectionView.deleteItems(at: [source])
-                collectionView.insertItems(at: [destination])
+                // A move, not delete + insert: a deleted cell fades out in its old slot, over the tab that took it.
+                collectionView.moveItem(at: source, to: destination)
             } completion: { _ in
                 finishMove()
             }

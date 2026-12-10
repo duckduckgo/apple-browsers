@@ -36,6 +36,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221029901228880
     case atRiskSearchCount
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221162912801432
+    case atRiskSegments
+
     // Local inactivity provisional notifications delivered to Notification Center.
     // https://app.asana.com/1/137249556945/project/72649045549333/task/1211003501974970?focus=true
     case inactivityNotification
@@ -82,9 +85,6 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213336304802675
     case showNTPAfterIdleReturn
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216996143775013?focus=true
-    case promoPresentationCoordination
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218112848073763?focus=true
     case appRatingPromptCoordination
@@ -141,6 +141,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220969131024441
     case floatingUIWebViewportInset
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188208?focus=true
+    case toolbarRevealTelemetry
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220300732211487
     case duckAIAndInputLiquidGlass
 
@@ -162,6 +165,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
     case newTabPageRedesign
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217645779581965
+    case newTabPageRedesignNewUsers
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219073365875860
     case pageSignals

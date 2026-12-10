@@ -128,6 +128,8 @@ final class MainCoordinator {
          subscriptionService: SubscriptionService,
          voiceSearchHelper: VoiceSearchHelper,
          featureFlagger: FeatureFlagger,
+         downloadManager: DownloadManager,
+         downloadMetadataStore: DownloadMetadataStore,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
          aiChatSettings: AIChatSettings,
          fireproofing: Fireproofing,
@@ -220,7 +222,7 @@ final class MainCoordinator {
         let dailyActivityStore = DefaultBrowserPromptUserActivityKeyValueFilesStore(keyValueFilesStore: keyValueStore)
         let daxGreetingActivity = DaxGreetingActivityStore(
             readLastActiveDate: { dailyActivityStore.currentActivity().lastActiveDate },
-            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable })
+            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore).isAvailable })
         self.daxGreetingActivity = daxGreetingActivity
         self.privacyStats = DeferredPrivacyStats()
         let toggleModeStorage: ToggleModeStoring = ToggleModeStorage()
@@ -254,6 +256,7 @@ final class MainCoordinator {
                                 contextualOnboardingLogic: daxDialogs,
                                 onboardingPixelReporter: reportingService.onboardingPixelReporter,
                                 featureFlagger: featureFlagger,
+                                downloadMetadataStore: downloadMetadataStore,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
                                 appSettings: appSettings,
@@ -286,6 +289,8 @@ final class MainCoordinator {
         // Start before any tab saves a decision, so each saved site keeps its favicon.
         _ = tabManager.sitePermissionsFavicons
         let fireExecutor = FireExecutor(tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         websiteDataManager: websiteDataManager,
                                         daxDialogsManager: daxDialogsManager,
                                         syncService: syncService.sync,
@@ -334,6 +339,8 @@ final class MainCoordinator {
                                         appSettings: AppDependencyProvider.shared.appSettings,
                                         previewsSource: previewsSource,
                                         tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         syncPausedStateManager: syncService.syncErrorHandler,
                                         subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                         contextualOnboardingLogic: daxDialogs,

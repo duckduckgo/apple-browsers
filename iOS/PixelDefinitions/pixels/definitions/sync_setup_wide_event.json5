@@ -126,6 +126,11 @@
                 "description": "Whether the device auth prompt appeared."
             },
             {
+                "key": "feature.data.ext.device_auth_grace_period",
+                "type": "boolean",
+                "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through."
+            },
+            {
                 "key": "feature.data.ext.camera_permission",
                 "type": "string",
                 "description": "The camera permission state when the attempt ended. Sent once the scan screen has appeared.",

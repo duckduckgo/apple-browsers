@@ -303,9 +303,10 @@ class Device:
 
     @vtrace.traced("device", "install", attrs=lambda self, fresh, **_: dict(stage="install", fresh=fresh))
     def install(self, fresh, onboarding=False):
-        """Install this worktree's build. A fresh install skips onboarding (isOnboardingCompleted=true) unless
-        `onboarding`; then the key is deleted, so the app decides from its own state as it does for users. A relaunch
-        leaves the key alone. `simctl spawn defaults` writes outside the app's container, so an uninstall keeps it."""
+        """Install this worktree's build. Every install skips onboarding (isOnboardingCompleted=true) unless
+        `onboarding`. Then a fresh install deletes the key, so the app decides from its own state as it does for users,
+        and a relaunch leaves it alone. `simctl spawn defaults` writes outside the app's container, so an uninstall
+        keeps it."""
         if not os.path.exists(APP):
             raise Failed(f"no app build at {APP}: run `build --app-only`")
         run(["xcrun", "simctl", "terminate", self.udid, BUNDLE])
@@ -318,7 +319,7 @@ class Device:
             if p.returncode:
                 raise Failed("simctl install failed", stderr=p.stderr.strip())
         writes = [("automationPort", "-int", str(self.web_port))]
-        if fresh and not onboarding:
+        if not onboarding:
             writes.append(("isOnboardingCompleted", "-string", "true"))
         for k, t, v in writes:
             run(["xcrun", "simctl", "spawn", self.udid, "defaults", "write", BUNDLE, k, t, v], check=True)

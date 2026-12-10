@@ -1,9 +1,9 @@
-"""A returning user skips onboarding from the intro two ways and reaches the skip dialog
-(onboarding-intro-returning, onboarding-intro-restore, onboarding-skip).
+"""A new user lands on the intro, and a returning user skips onboarding from the intro two ways and reaches the skip
+dialog (onboarding-intro-new, onboarding-intro-returning, onboarding-intro-restore, onboarding-skip).
 
-Entry points: the intro's "I've been here before" as a returning user, and the sync restore prompt's "Skip" as a
-returning user shown that prompt. "Restore My Stuff" is not driven: with no preserved sync account the restore fails
-silently, so it would prove nothing about a restore.
+Entry points: first launch as a new user; the intro's "I've been here before" as a returning user, and the sync
+restore prompt's "Skip" as a returning user shown that prompt. "Restore My Stuff" is not driven: with no preserved
+sync account the restore fails silently, so it would prove nothing about a restore.
 """
 from verify_ios import steps
 
@@ -16,8 +16,14 @@ def run(ios):
     ios.check("default start skips onboarding", not ios.exists(INTRO["returningUser"], 3)
               and not ios.exists(INTRO["returningUserRestore"], 1))
 
+    steps.fresh_start(ios, onboarding="newUser")
+    ios.expect_visible(INTRO["newUser"])
+    ios.check("a new user can't skip from the intro", not ios.exists(INTRO["returningUser"], 1)
+              and not ios.exists(INTRO["returningUserRestore"], 1))
+    ios.shot("intro-new")
+
     steps.fresh_start(ios, onboarding="returningUser")
-    ios.expect_visible('label="Let’s get started!"')
+    ios.expect_visible(INTRO["newUser"])
     ios.check("no restore prompt without forceRestorePromptEligible", not ios.exists(INTRO["returningUserRestore"], 1))
     ios.shot("intro-returning")
     ios.tap(INTRO["returningUser"])

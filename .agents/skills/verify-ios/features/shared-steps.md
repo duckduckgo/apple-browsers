@@ -9,6 +9,9 @@
   `fresh_start(ios, onboarding=...)` (`"newUser"`, `"returningUser"`, `"returningUserRestore"`) leaves onboarding
   showing instead: the install doesn't mark it completed, the launch doesn't wait for the address bar (onboarding
   covers it), and the step adds that start's keys from `steps.ONBOARDING` to `PROFILE`, replacing an earlier start's.
+  Every start sets `debug.onboarding.forceRestorePromptEligible`, `false` except for `"returningUserRestore"`. A
+  `PROFILE` that sets those keys itself, nested (`{"debug": {"onboarding": ...}}`), makes the step raise before
+  launching: the app would reject the setting given twice.
   It returns once the screen's first button is visible (`steps.ONBOARDING_INTRO`): the intro types its text before
   the buttons appear. Later `ios.launch()` calls neither skip nor force onboarding. See [Onboarding](./onboarding.md).
 - `dismiss_address_bar`: taps the dismiss control if it exists, and does nothing otherwise. The control differs by

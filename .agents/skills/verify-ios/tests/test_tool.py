@@ -405,14 +405,14 @@ class LaunchArgsTests(unittest.TestCase):
             self.addCleanup(p.stop)
         return d
 
-    def test_onboarding_is_skipped_only_on_a_fresh_install_that_does_not_ask_for_it(self):
+    def test_every_install_skips_onboarding_unless_the_proof_asks_for_it(self):
         d = self.device()
         del d.install   # the real one, with simctl stubbed by self.device()
         d.installed_sha = lambda: None
         app = tempfile.mkdtemp(dir=TMP)
         open(os.path.join(app, "DuckDuckGo"), "w").close()
         with mock.patch.object(device, "APP", app):
-            for fresh, onboarding, written in ((True, False, "true"), (True, True, None), (False, False, None),
+            for fresh, onboarding, written in ((True, False, "true"), (True, True, None), (False, False, "true"),
                                                (False, True, None)):
                 with self.subTest(fresh=fresh, onboarding=onboarding):
                     d.logs.clear()
@@ -1001,8 +1001,17 @@ class HarnessTests(unittest.TestCase):
             (True, {**theme, "debug.onboarding.userType": "returningUser",
                     "debug.onboarding.forceRestorePromptEligible": True}),
             (True, None),
-            (True, {**theme, "debug.onboarding.userType": "returningUser"}),
+            (True, {**theme, "debug.onboarding.userType": "returningUser",
+                    "debug.onboarding.forceRestorePromptEligible": False}),
             (False, theme)])
+
+    def test_fresh_start_onto_onboarding_refuses_a_profile_that_sets_its_keys(self):
+        mod = type("Proof", (), {"run": staticmethod(lambda ios: steps.fresh_start(ios, onboarding="newUser"))})
+        r = harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={}, device_obj=self.fake,
+                                profile={"debug": {"onboarding": {"userType": "returningUser"}}})
+        self.assertEqual(r["status"], "error", r)
+        self.assertIn("debug.onboarding.userType", r["reason"])
+        self.assertFalse(hasattr(self.fake, "reset_onboarding"), "it launched anyway")
 
     def test_fresh_start_rejects_an_unknown_onboarding_start(self):
         r = self.run_proof(lambda ios: steps.fresh_start(ios, onboarding="returning"))

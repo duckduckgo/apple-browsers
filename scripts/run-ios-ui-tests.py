@@ -16,10 +16,10 @@ SELECTOR = re.compile(rf"UI Tests/({IDENTIFIER})/{IDENTIFIER}")
 CASE = re.compile(rf"Test Case '-\[(?:UI_Tests\.)?({IDENTIFIER}) ({IDENTIFIER})\]' "
                   r"(started|passed|failed|skipped)(?: \([0-9.]+ seconds\))?\.")
 RUNNER_FAULT = re.compile(
-    r"^\s*(?:Restarting after unexpected exit|Early unexpected exit|"
+    r"^[ \t]*(?:Restarting after unexpected exit|Early unexpected exit|"
     r"Test runner(?: process)? (?:crashed|exited|failed)|"
     r"(?:Lost connection to|Failed to establish communication with) (?:the )?test ?(?:runner|manager)|"
-    r"Testing cancell?ed|Test Case '-\[.*\]' exceeded (?:execution )?time allowance)",
+    r"Testing cancell?ed\.?[ \t]*\r?$|Test Case '-\[.*\]' exceeded (?:execution )?time allowance)",
     re.IGNORECASE | re.MULTILINE)
 INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 

@@ -117,11 +117,13 @@ class FailedOnlyRetryTests(unittest.TestCase):
         self.assertEqual((code, len(commands), invalid), (0, 1, False))
         self.assertEqual([item.get("name") for item in xml.iter("testcase")], names)
 
-    def test_app_output_about_a_crash_does_not_invalidate_native_pass(self):
+    def test_app_output_does_not_invalidate_native_pass(self):
         summary, tree, log, status = evidence([case(PASS, "Passed"), case(FAIL, "Passed")])
-        initial = (summary, tree, log + "\nChecking whether the previous session crashed", status)
-        code, commands, _, _, invalid = self.run_workflow(initial)
-        self.assertEqual((code, len(commands), invalid), (0, 1, False))
+        for line in ("Checking whether the previous session crashed", "Testing canceled downloads"):
+            with self.subTest(line=line):
+                initial = (summary, tree, log + "\n" + line, status)
+                code, commands, _, _, invalid = self.run_workflow(initial)
+                self.assertEqual((code, len(commands), invalid), (0, 1, False))
 
     def test_native_failure_control_bytes_do_not_make_junit_unreadable(self):
         failed = case(FAIL, "Failed")

@@ -52,6 +52,7 @@ extension MainViewController {
             moveTabBarButtons(toNavigationBar: false)
             navigationBarViewController.setTabSidebarLayout(false)
             tabBarViewController.view.isHidden = false
+            tabBarViewController.reloadTabsAfterBeingHidden()
         }
     }
 

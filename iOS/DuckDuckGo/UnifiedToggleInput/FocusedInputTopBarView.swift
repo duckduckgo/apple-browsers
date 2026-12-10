@@ -109,7 +109,13 @@ final class FocusedInputTopBarView: UIView {
         return CGAffineTransform(translationX: towardsLeading, y: 0)
     }
 
+    /// Under Reduce Motion Chats takes its place at once and only fades with the bar.
     private func slideChats(to transform: CGAffineTransform) {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            chatsPill.layer.removeAllAnimations()
+            chatsPill.transform = transform
+            return
+        }
         let options: UIView.AnimationOptions = [.beginFromCurrentState, .allowUserInteraction]
         if #available(iOS 17.0, *) {
             UIView.animate(springDuration: Motion.chatsSlideDuration, bounce: Motion.chatsSlideBounce, initialSpringVelocity: 0,

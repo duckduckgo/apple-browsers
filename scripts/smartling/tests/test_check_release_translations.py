@@ -129,10 +129,33 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(sorted((f.key, f.problem) for f in findings), [
             ('empty', 'Empty translation'),
             ('english', 'Translation replaced by the English text'),
-            ('short', 'Less than half its previous length'),
+            ('short', 'Less than half its previous and English length'),
         ])
         self.assertTrue(all(not f.needs_fix for f in findings))
         self.assertEqual(CHECK.verdict(findings), 'warning')
+
+    def testWhenEnglishGotShorterAndTheTranslationFollowsItThenItIsNotAWarning(self):
+        english = {'history': 'Search your entire browsing history.'}
+        previous = {'history': 'Sök bland webbplatserna du har besökt, även före den här chatten.'}
+        current = {'history': 'Sök i hela din webbhistorik.'}
+
+        findings = check({ENGLISH_STRINGS: strings(english), GERMAN_STRINGS: strings(current)}, {GERMAN_STRINGS: strings(previous)})
+
+        self.assertEqual(findings, [])
+
+    def testWhenATranslationIsJustUnderHalfAnOddLengthEnglishThenItIsAWarning(self):
+        findings = check({ENGLISH_STRINGS: strings({'clear': 'Clear cache'}), GERMAN_STRINGS: strings({'clear': 'Cache'})},
+                         {GERMAN_STRINGS: strings({'clear': 'Cache leeren'})})
+
+        self.assertEqual([f.problem for f in findings], ['Less than half its previous and English length'])
+
+    def testWhenAShrunkTranslationIsWarnedThenTheCommentShowsEnglishAndThePreviousTranslation(self):
+        findings = check({ENGLISH_STRINGS: strings({'short': 'Manage cookie pop-ups automatically'}),
+                          GERMAN_STRINGS: strings({'short': 'Cookies'})},
+                         {GERMAN_STRINGS: strings({'short': 'Cookie-Pop-ups automatisch verwalten'})})
+
+        self.assertIn('| `Cookies` | `Manage cookie pop-ups automatically`<br>Previous: `Cookie-Pop-ups automatisch verwalten` |',
+                      CHECK.comment(findings, ''))
 
     def testWhenAShortTranslationMatchesEnglishThenItIsNotAWarning(self):
         findings = check({ENGLISH_STRINGS: strings({'tab': 'Tab'}), GERMAN_STRINGS: strings({'tab': 'Tab'})},

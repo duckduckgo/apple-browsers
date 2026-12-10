@@ -48,6 +48,7 @@ class Finding:
     locale: str
     translation: str = ''
     english: str = ''
+    previous: str = ''
 
 
 def value_type(value: str) -> str:
@@ -229,8 +230,9 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
     findings.extend(finding(False, f'Bold markers: {issue}') for issue in marker_issues(english_text, translation))
     if previous and previous != english_text and translation == english_text and len(re.findall(r'\w{2,}', translation)) >= 3:
         findings.append(finding(False, 'Translation replaced by the English text'))
-    elif previous and len(translation.strip()) < len(previous.strip()) // 2:
-        findings.append(Finding(False, 'Less than half its previous length', file, key, locale, translation, previous))
+    elif previous and 2 * len(translation.strip()) < min(len(previous.strip()), len(english_text.strip())):
+        findings.append(Finding(False, 'Less than half its previous and English length', file, key, locale, translation,
+                                english_text, previous))
     return findings
 
 
@@ -356,7 +358,8 @@ def table(findings: List[Finding]) -> List[str]:
     rows = ['| Problem | Locale | Key | Translation | English or previous |', '| --- | --- | --- | --- | --- |']
     for finding in findings[:MAX_ROWS]:
         key = cell(finding.key, 60) or cell(finding.file.rsplit('/', 1)[-1], 60)
-        rows.append(f'| {finding.problem} | {finding.locale} | {key} | {cell(finding.translation)} | {cell(finding.english)} |')
+        english = cell(finding.english) + (f'<br>Previous: {cell(finding.previous)}' if finding.previous else '')
+        rows.append(f'| {finding.problem} | {finding.locale} | {key} | {cell(finding.translation)} | {english} |')
     if len(findings) > MAX_ROWS:
         rows.append(f'\n…and {len(findings) - MAX_ROWS} more. The workflow log lists them all.')
     return rows
@@ -394,7 +397,8 @@ def comment(findings: List[Finding], run_url: str) -> str:
               'deleted, and files other than `.strings`, '
               '`.stringsdict` and `.xcstrings`.',
               '- **Warnings:** bold `**` markers that differ from English, empty or removed translations, '
-              'translations replaced by the English text, translations less than half their previous length, and '
+              'translations replaced by the English text, translations less than half the length of both their previous '
+              'translation and English, and '
               'English that differs from the release branch\'s.',
               '',
               "Translation quality isn't checked: Smartling's translators own it.",
@@ -415,7 +419,8 @@ def main():
     findings = check(changed_files(merge_base), git_reader('HEAD'), git_reader(merge_base))
     for finding in findings:
         print(f"{'❌' if finding.needs_fix else '⚠️'} {finding.problem}: {finding.file} {finding.key} "
-              f"[{finding.locale}] {finding.translation!r} vs {finding.english!r}")
+              f"[{finding.locale}] {finding.translation!r} vs {finding.english!r}"
+              + (f" (previous {finding.previous!r})" if finding.previous else ''))
     result = verdict(findings)
     print(f'Verdict: {result}')
 

@@ -2383,6 +2383,7 @@ class MainViewController: UIViewController {
             if !isAITabCollapsed, let coordinator, coordinator.isOmnibarSession, !viewCoordinator.isTopBarCardAtKeyboard {
                 self.viewCoordinator.constraints.navigationBarContainerHeight.constant = baseInputHeight
             }
+            refreshKeyboardCardContentClearance()
             return
         }
 

@@ -132,7 +132,8 @@ extension MainViewController {
             self?.placeUnifiedToggleInputInChrome()
         }
         coordinator.contentExtentBelowBottomCard = { [weak self] in
-            self?.viewCoordinator.contentExtentBelowBottomCard() ?? 0
+            guard let self else { return 0 }
+            return self.viewCoordinator.contentExtentBelowBottomCard(keyboardFrame: self.latestKeyboardFrame)
         }
         coordinator.onNewTabPageRestingModePicked = { [weak self] mode in
             self?.scheduleRestingNewTabPageActivation(in: mode)
@@ -751,6 +752,12 @@ extension MainViewController {
     private func focusedCardPosition(for mode: TextEntryMode) -> UnifiedToggleInputCardPosition {
         DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
             .cardPosition(for: mode, addressBarPosition: appSettings.currentAddressBarPosition, isPhoneLandscape: isPhoneLandscape)
+    }
+
+    /// The page behind a card resting on the keyboard keeps its full height, so its clearance follows the keyboard.
+    func refreshKeyboardCardContentClearance() {
+        guard viewCoordinator.isTopBarCardAtKeyboard, let coordinator = unifiedToggleInputCoordinator, coordinator.isInputEditing else { return }
+        coordinator.pushContentInsets()
     }
 
     /// The card glides between the top bar and the keyboard while the content behind it crossfades in place.

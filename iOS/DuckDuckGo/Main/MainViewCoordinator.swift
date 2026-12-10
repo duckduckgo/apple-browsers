@@ -799,9 +799,17 @@ class MainViewCoordinator {
     }
 
 
-    /// How far the keyboard floor holds a bottom card above the keyboard guide, wherever the card is right now.
-    func contentExtentBelowBottomCard() -> CGFloat {
-        max(0, superview.keyboardLayoutGuide.layoutFrame.minY - keyboardFloorY)
+    /// How far the keyboard floor holds a bottom card above where the keyboard rests, read from the keyboard's
+    /// target frame because the layout guide still reports its old place while the keyboard animates.
+    func contentExtentBelowBottomCard(keyboardFrame: CGRect) -> CGFloat {
+        max(0, keyboardGuideTop(restingAt: keyboardFrame) - keyboardFloorY)
+    }
+
+    /// Where `keyboardLayoutGuide` ends up for this keyboard frame: the safe-area floor while the keyboard is away.
+    private func keyboardGuideTop(restingAt keyboardFrame: CGRect) -> CGFloat {
+        let safeAreaBottom = superview.safeAreaLayoutGuide.layoutFrame.maxY
+        guard !keyboardFrame.isEmpty else { return safeAreaBottom }
+        return min(superview.convert(keyboardFrame, from: nil).minY, safeAreaBottom)
     }
 
     /// Where `restoreNavBarToKeyboardForOmnibarActive` stops a card following the keyboard down.

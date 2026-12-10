@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import DesignResourcesKitIcons
 import UIKit
 
 /// Hosts browser controls in iPhone Duo's vertical status bar, the way Safari does: navigation at the top of the
@@ -28,6 +29,8 @@ final class VerticalBarControlsView: UIView {
         static let spacing: CGFloat = 4
         static let capsulePadding: CGFloat = 4
         static let edgePadding: CGFloat = 12
+        /// The system lays out the status items as if the column stopped this far short of the screen edge.
+        static let columnScreenEdgeInset: CGFloat = 12
     }
 
     private let topStack = VerticalBarControlsView.makeStack()
@@ -36,10 +39,47 @@ final class VerticalBarControlsView: UIView {
     private lazy var topCapsule = VerticalBarControlsView.makeCapsule(containing: topStack)
     private lazy var bottomCapsule = VerticalBarControlsView.makeCapsule(containing: bottomStack)
 
+    /// Stands in for the bottom controls when the keyboard leaves no room for them.
+    private lazy var overflowButton: UIButton = {
+        let button = BrowserChromeButton.createToolbarButton(title: UserText.verticalBarMoreControls,
+                                                             image: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal)
+        button.accessibilityIdentifier = "Browser.VerticalBar.Button.More"
+        button.showsMenuAsPrimaryAction = true
+        if #available(iOS 16.0, *) {
+            button.preferredMenuElementOrder = .fixed
+        }
+        button.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.overflowActions() ?? [])
+        }])
+        return button
+    }()
+    private lazy var overflowStack: UIStackView = {
+        let stack = VerticalBarControlsView.makeStack()
+        stack.addArrangedSubview(overflowButton)
+        return stack
+    }()
+    private lazy var overflowCapsule = VerticalBarControlsView.makeCapsule(containing: overflowStack)
+
+    /// The menu item that does what a bottom control does, for the overflow menu.
+    var overflowAction: ((UIView) -> UIAction?)?
+
+    /// Ties layout to the keyboard guide, so the bottom capsule is re-checked as the keyboard moves.
+    private let keyboardTracker = UIView()
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         addSubview(topCapsule)
         addSubview(bottomCapsule)
+        addSubview(overflowCapsule)
+        addSubview(keyboardTracker)
+        keyboardTracker.isHidden = true
+        keyboardTracker.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            keyboardTracker.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor),
+            keyboardTracker.leadingAnchor.constraint(equalTo: leadingAnchor),
+            keyboardTracker.widthAnchor.constraint(equalToConstant: 0),
+            keyboardTracker.heightAnchor.constraint(equalToConstant: 0),
+        ])
     }
 
     @available(*, unavailable)
@@ -49,12 +89,24 @@ final class VerticalBarControlsView: UIView {
 
     /// Whether the window currently has a vertical bar to host controls in.
     static func hasVerticalBar(in view: UIView) -> Bool {
+        hasVerticalBar(traits: view.traitCollection)
+    }
+
+    static func hasVerticalBar(traits: UITraitCollection) -> Bool {
 #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
-            return view.traitCollection.verticalBarEdge != .unspecified
+            return traits.verticalBarEdge != .unspecified
         }
 #endif
         return false
+    }
+
+    /// Fills the top capsule with a colour, for a prominent action such as the tab switcher's Done.
+    var topCapsuleTint: UIColor? {
+        didSet {
+            guard topCapsuleTint != oldValue else { return }
+            topCapsule.effect = Self.makeEffect(tint: topCapsuleTint)
+        }
     }
 
     func setButtons(top: [UIView], bottom: [UIView]) {
@@ -68,12 +120,26 @@ final class VerticalBarControlsView: UIView {
         guard let column = columnFrame() else {
             topCapsule.isHidden = true
             bottomCapsule.isHidden = true
+            overflowCapsule.isHidden = true
             return
         }
         let topTop = columnContentTop(in: column)
-        let bottomBottom = columnContentBottom(in: column)
         layout(topCapsule, around: topStack, centerX: column.midX) { _ in topTop }
+
+        // The bottom controls ride above the keyboard, collapsing into a single More button when they no longer fit.
+        let bottomBottom = min(columnContentBottom(in: column), keyboardLayoutGuide.layoutFrame.minY - Metrics.edgePadding)
+        let lowestTop = topCapsule.isHidden ? topTop : topCapsule.frame.maxY + Metrics.edgePadding
         layout(bottomCapsule, around: bottomStack, centerX: column.midX) { height in bottomBottom - height }
+        layout(overflowCapsule, around: overflowStack, centerX: column.midX) { height in bottomBottom - height }
+        let bottomFits = bottomCapsule.frame.minY >= lowestTop
+        bottomCapsule.alpha = bottomFits ? 1 : 0
+        overflowCapsule.isHidden = bottomStack.arrangedSubviews.isEmpty || bottomFits
+        overflowCapsule.alpha = overflowCapsule.frame.minY >= lowestTop ? 1 : 0
+    }
+
+    private func overflowActions() -> [UIMenuElement] {
+        guard let overflowAction else { return [] }
+        return bottomStack.arrangedSubviews.compactMap(overflowAction)
     }
 
     private func layout(_ capsule: UIVisualEffectView, around stack: UIStackView, centerX: CGFloat, top: (CGFloat) -> CGFloat) {
@@ -90,16 +156,17 @@ final class VerticalBarControlsView: UIView {
         return result === self ? nil : result
     }
 
-    /// The side safe area the vertical bar takes, on whichever physical side it is.
+    /// The side safe area the vertical bar takes, on whichever physical side it is, lined up with the status items.
     private func columnFrame() -> CGRect? {
         guard Self.hasVerticalBar(in: self) else { return nil }
         let insets = safeAreaInsets
         let height = bounds.height - insets.bottom
-        if insets.right >= insets.left, insets.right > 0 {
-            return CGRect(x: bounds.maxX - insets.right, y: 0, width: insets.right, height: height)
+        let edgeInset = Metrics.columnScreenEdgeInset
+        if insets.right >= insets.left, insets.right > edgeInset {
+            return CGRect(x: bounds.maxX - insets.right, y: 0, width: insets.right - edgeInset, height: height)
         }
-        if insets.left > 0 {
-            return CGRect(x: bounds.minX, y: 0, width: insets.left, height: height)
+        if insets.left > edgeInset {
+            return CGRect(x: bounds.minX + edgeInset, y: 0, width: insets.left - edgeInset, height: height)
         }
         return nil
     }
@@ -125,13 +192,15 @@ final class VerticalBarControlsView: UIView {
         return []
     }
 
+    private static func makeEffect(tint: UIColor? = nil) -> UIVisualEffect {
+        guard #available(iOS 26.0, *) else { return UIBlurEffect(style: .systemThinMaterial) }
+        let glass = UIGlassEffect(style: .regular)
+        glass.tintColor = tint
+        return glass
+    }
+
     private static func makeCapsule(containing stack: UIStackView) -> UIVisualEffectView {
-        let capsule: UIVisualEffectView
-        if #available(iOS 26.0, *) {
-            capsule = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
-        } else {
-            capsule = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
-        }
+        let capsule = UIVisualEffectView(effect: makeEffect())
         capsule.clipsToBounds = true
         capsule.layer.cornerCurve = .continuous
         capsule.contentView.addSubview(stack)

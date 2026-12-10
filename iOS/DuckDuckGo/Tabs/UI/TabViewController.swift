@@ -1447,8 +1447,9 @@ class TabViewController: UIViewController {
     /// page-fixed content continuously while the obscured insets change mid-scroll.
     private func updateWebViewViewportInsetRange() {
         guard #available(iOS 15.5, *), let webView, let chromeDelegate else { return }
-        let (minimum, maximum) = Self.edgewiseRange(chromeDelegate.floatingWebViewObscuredInsets(for: 0),
-                                                    chromeDelegate.floatingWebViewObscuredInsets(for: 1))
+        let range = Self.edgewiseRange(chromeDelegate.floatingWebViewObscuredInsets(for: 0),
+                                       chromeDelegate.floatingWebViewObscuredInsets(for: 1))
+        let (minimum, maximum) = Self.fitting(range, in: webView.frame.size)
         if let applied = appliedViewportInsetRange, applied.minimum == minimum, applied.maximum == maximum { return }
         appliedViewportInsetRange = (minimum, maximum)
         webView.setMinimumViewportInset(minimum, maximumViewportInset: maximum)
@@ -1460,6 +1461,20 @@ class TabViewController: UIViewController {
                       bottom: min(first.bottom, second.bottom), right: min(first.right, second.right)),
          UIEdgeInsets(top: max(first.top, second.top), left: max(first.left, second.left),
                       bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
+    }
+
+    /// WebKit throws if the maximum insets don't fit inside the web view. Mid-fold, the chrome can report insets for
+    /// the new screen while the web view still has the old frame, so the range is trimmed to the current frame.
+    private static func fitting(_ range: (minimum: UIEdgeInsets, maximum: UIEdgeInsets),
+                                in size: CGSize) -> (minimum: UIEdgeInsets, maximum: UIEdgeInsets) {
+        var maximum = range.maximum
+        maximum.top = min(maximum.top, max(0, size.height))
+        maximum.bottom = min(maximum.bottom, max(0, size.height - maximum.top))
+        maximum.left = min(maximum.left, max(0, size.width))
+        maximum.right = min(maximum.right, max(0, size.width - maximum.left))
+        let minimum = UIEdgeInsets(top: min(range.minimum.top, maximum.top), left: min(range.minimum.left, maximum.left),
+                                   bottom: min(range.minimum.bottom, maximum.bottom), right: min(range.minimum.right, maximum.right))
+        return (minimum, maximum)
     }
 
     /// The range comes from the bars alone, so the keyboard doesn't change `vh`. The layout size only follows the

@@ -86,11 +86,14 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     private var readableSearchAreaWidthConstraint: NSLayoutConstraint?
     private var largeSizeSpacingConstraint: NSLayoutConstraint?
+    private var searchAreaCenterXConstraint: NSLayoutConstraint?
     private var textAreaTopPaddingConstraint: NSLayoutConstraint?
     private var textAreaBottomPaddingConstraint: NSLayoutConstraint?
     private var searchAreaPreferredHeightConstraint: NSLayoutConstraint?
     private var stackViewLeadingConstraint: NSLayoutConstraint?
     private var stackViewTrailingConstraint: NSLayoutConstraint?
+    /// Leading and trailing edges against the corner-adapted safe area, swapped in for the phone landscape layout.
+    private var cornerAdaptedStackViewConstraints: [NSLayoutConstraint] = []
     private var compactSearchAreaAlignmentConstraints: [NSLayoutConstraint] = []
 
     let fieldContainerLayoutGuide = UILayoutGuide()
@@ -276,11 +279,23 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         largeSizeSpacingConstraint?.isActive = showButtons
 
         let isExpandedPhone = newMode == .expandedPhone
+        // The phone landscape button groups differ in width, so centring the field would leave space unused beside the narrower one.
+        searchAreaCenterXConstraint?.isActive = !isExpandedPhone
         leadingButtonsContainer.spacing = isExpandedPhone ? Metrics.expandedPhoneSizeButtonSpacing : Metrics.iPadButtonSpacing
         trailingButtonsContainer.spacing = isExpandedPhone ? Metrics.expandedPhoneSizeButtonSpacing : Metrics.iPadButtonSpacing
         stackView.spacing = isExpandedPhone ? Metrics.expandedPhoneSizeSpacing : Metrics.expandedPadSizeSpacing
-        stackViewLeadingConstraint?.constant = isExpandedPhone ? Metrics.expandedPhoneSizeMargins.leading : Metrics.textAreaHorizontalPadding
-        stackViewTrailingConstraint?.constant = isExpandedPhone ? -Metrics.expandedPhoneSizeMargins.trailing : -Metrics.textAreaHorizontalPadding
+        let leadingMargin = isExpandedPhone ? Metrics.expandedPhoneSizeMargins.leading : Metrics.textAreaHorizontalPadding
+        let trailingMargin = isExpandedPhone ? Metrics.expandedPhoneSizeMargins.trailing : Metrics.textAreaHorizontalPadding
+        stackViewLeadingConstraint?.constant = leadingMargin
+        stackViewTrailingConstraint?.constant = -trailingMargin
+        cornerAdaptedStackViewConstraints.first?.constant = leadingMargin
+        cornerAdaptedStackViewConstraints.last?.constant = -trailingMargin
+        let safeAreaConstraints = [stackViewLeadingConstraint, stackViewTrailingConstraint].compactMap { $0 }
+        // The landscape bar runs along the top of the screen, where it can reach the rounded corners when there's no
+        // side inset, such as on iPhone Duo with the status bar in the vertical bar.
+        let usesCornerAdaptation = isExpandedPhone && !cornerAdaptedStackViewConstraints.isEmpty
+        NSLayoutConstraint.deactivate(usesCornerAdaptation ? safeAreaConstraints : cornerAdaptedStackViewConstraints)
+        NSLayoutConstraint.activate(usesCornerAdaptation ? cornerAdaptedStackViewConstraints : safeAreaConstraints)
         updateVerticalSpacing()
     }
 
@@ -1172,6 +1187,9 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     private func setUpConstraints() {
 
+        let searchAreaCenterX = searchAreaContainerView.centerXAnchor.constraint(equalTo: centerXAnchor)
+        searchAreaCenterXConstraint = searchAreaCenterX
+
         let readableSearchAreaWidth = searchAreaContainerView.widthAnchor.constraint(equalTo: readableContentGuide.widthAnchor)
         readableSearchAreaWidth.priority = .init(999)
         readableSearchAreaWidth.isActive = false
@@ -1191,6 +1209,13 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
         let leadingConstraint = stackView.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: Metrics.textAreaHorizontalPadding)
         let trailingConstraint = stackView.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -Metrics.textAreaHorizontalPadding)
+        if #available(iOS 26.0, *) {
+            let cornerAdaptedGuide = layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))
+            cornerAdaptedStackViewConstraints = [
+                stackView.leadingAnchor.constraint(equalTo: cornerAdaptedGuide.leadingAnchor, constant: Metrics.textAreaHorizontalPadding),
+                stackView.trailingAnchor.constraint(equalTo: cornerAdaptedGuide.trailingAnchor, constant: -Metrics.textAreaHorizontalPadding)
+            ]
+        }
         stackViewLeadingConstraint = leadingConstraint
         stackViewTrailingConstraint = trailingConstraint
         if isFloatingUIEnabled {
@@ -1229,7 +1254,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             searchAreaView.leadingAnchor.constraint(equalTo: chromeContentContainerView.leadingAnchor),
             searchAreaView.trailingAnchor.constraint(equalTo: chromeContentContainerView.trailingAnchor),
 
-            searchAreaContainerView.centerXAnchor.constraint(equalTo: centerXAnchor),
+            searchAreaCenterX,
 
             activeOutlineView.leadingAnchor.constraint(equalTo: searchAreaContainerView.leadingAnchor, constant: -Metrics.activeBorderWidth),
             activeOutlineView.trailingAnchor.constraint(equalTo: searchAreaContainerView.trailingAnchor, constant: Metrics.activeBorderWidth),

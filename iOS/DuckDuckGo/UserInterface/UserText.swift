@@ -308,6 +308,7 @@ public struct UserText {
     public static let addBookmarkScreenTitle = NSLocalizedString("bookmark.addBookmark.title", value: "Add Bookmark", comment: "Add bookmark screen title")
     public static let addFolderScreenTitle = NSLocalizedString("bookmark.addFolder.title", value: "Add Folder", comment: "Add folder screen title")
 
+    public static let verticalBarMoreControls = NSLocalizedString("vertical-bar.more-controls", value: "More Controls", comment: "Accessibility label for the button that lists the browser controls hidden while the keyboard is showing on iPhone Duo")
     public static let moreBookmarkButton = NSLocalizedString("bookmark.moreButton", value: "More", comment: "More options button text")
 
     public static let importExportBookmarksTitle = NSLocalizedString("bookmarks.importExport.title", value: "Import bookmarks from other popular browsers.", comment: "Title of prompt for users where they can choose to import or export an HTML file containing webpage bookmarks")

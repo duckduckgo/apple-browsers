@@ -209,7 +209,8 @@ class VPNSetupTests(unittest.TestCase):
         proof = "prove t9_vpn_toggle.py"
         self.assertIn("staging subscription", selftest.fix_for(
             proof, "INCONCLUSIVE: press NavigationBarViewController.vpnButton: exit 2: NOT FOUND (report: /r)"))
-        self.assertIn("SKILL.md, Signing", selftest.fix_for(proof, "INCONCLUSIVE: setup: PROFILE WITHOUT THIS VM (vm-1)"))
+        self.assertIn("register the VM with the team (VM-SETUP.md section 7)",
+                      selftest.fix_for(proof, "INCONCLUSIVE: setup: PROFILE WITHOUT THIS VM (vm-1)"))
         self.assertIn("features/vpn.md", selftest.fix_for(
             proof, "FAIL: proof: check failed: DuckDuckGo VPN connected, traffic through utun (report: /r)"))
 

@@ -121,10 +121,9 @@ and `recording.mp4`, from after launch to `final.png`: a VM's whole screen, or o
 cut where another app came in front or the window moved, resized or closed (Problems: "cut short"). It is re-encoded to at
 most 2048 pixels wide, 30 fps and 3 Mbit/s (`scripts/shrink.swift`), about 20 MB a minute, so it uploads. `prove --no-video` turns it off; the report says so.
 
-`report.md` is one PR verification scenario: **Verified** (the docstring; **Not verified (FAIL)** or
-**(INCONCLUSIVE)** when it didn't pass), **Evidence**, **Outcome** (label, passed, failed, problems, warnings,
-notes), **Details** (revision, build and running binary, target and its macOS, flags, conditions, rerun),
-**Unverified**. The verdict comes from what ran, by fixed rules:
+`report.md` is one PR verification scenario: **Verified** (the docstring; **Not verified** unless PASS),
+**Evidence**, **Outcome** (label, passed, failed, problems, warnings, notes), **Details** (revision, build and running
+binary, target and its macOS, flags, conditions, rerun), **Unverified**. The verdict comes from what ran, by fixed rules:
 - **PASS** (exit 0): at least one passing check, no failing check, the app still running at the end.
 - **FAIL** (exit 1): a check failed, or the app was gone at the end.
 - **INCONCLUSIVE** (exit 2): setup broke (VM, build, doctor, launch, readiness), an action or read failed, or
@@ -177,19 +176,17 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 Changed the harness, `verify.sh`, `vhelp.py` or `ax.swift`? Run `tests/`, then
 `$V prove .agents/skills/verify-macos-browser/tests/must_fail.py --target vm-1` (PASS: every refusal it covers still refuses;
 the `--base` refusals are covered by `tests/test_base.py`),
-then each `examples/*.py` must PASS (`t9_vpn_toggle` in a VM set up for the VPN: VM-SETUP.md, step 7;
-`selftest --target <vm> --vpn` checks that setup and runs it).
+then each `examples/*.py` must PASS (`t9_vpn_toggle`: `selftest --target <vm> --vpn`).
 
 ## Running in a VM
 
 - `vm` reserves a free VM (a lock per VM in `~/.ddg-verify-macos/.vm-locks/`), resets the app, its data,
   Downloads, pasteboard (keychain and the VPN's group containers kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
 - `build` compiles here (one build at a time), copies the app with `tar` to `/Applications/DuckDuckGo - verify.app`
-  (every run's app, so the VPN's login item and system extension find it), checks its hashes, launches it in the VM
+  (every run's), checks its hashes, launches it in the VM
   and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding). Pixels stream back over ssh.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
-- `NOT LAUNCHED` in a VM is usually AMFI: a CI build isn't signed with Developer ID, or the VM running a Debug build
-  isn't registered with the team (see Signing).
+- `NOT LAUNCHED` in a VM is usually AMFI: a signature the VM refuses (see Signing).
   `NOT READY` with no window: a keychain dialog waits in the VM (VM-SETUP.md step 4).
 
 ## Signing
@@ -211,16 +208,9 @@ here, copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
   evaluated. So `build` uses its own `.build/DerivedData-verify` (the main checkout's, shared by worktrees), never
   Xcode's, and its first build is a full build. A build that compiles AppKitExtensions without `DEBUG` stops with
   `PACKAGES NOT DEBUG`: remove that DerivedData. Don't point `VERIFY_DERIVED_DATA` at one Xcode uses.
-- **Debug**, only when the feature's map asks for it (its Preconditions name `CONFIGURATION = "Debug"`): CI leaves
-  some targets unsigned for a VM, such as the VPN's system extension, which it signs ad hoc. Debug signs every target
-  with the team's development certificate and Xcode's profiles, so it runs only on a Mac or VM registered with the
-  team. Once per VM, read its UDID (`ssh vm-1 'system_profiler SPHardwareDataType | grep "Provisioning UDID"'`) and
-  add it in the Apple Developer portal under Devices; keep Xcode signed in to the team. `build` passes
-  `-allowProvisioningUpdates`, so Xcode fetches a profile it doesn't have, but it keeps one it has even when that one
-  predates the registration. `build` checks every embedded profile and stops with `PROFILE WITHOUT THIS VM`, naming
-  them: move those out of `~/Library/Developer/Xcode/UserData/Provisioning Profiles` and build again. Its first build
-  is a full build. A VM that ran the other configuration's signature may ask once for keychain access (VM-SETUP.md,
-  step 4).
+- **Debug**, only when the feature's map asks for it (`CONFIGURATION = "Debug"`): CI signs some targets ad hoc, such
+  as the VPN's system extension. Debug signs them with the team's development certificate, so it runs only on a VM
+  registered with the team (VM-SETUP.md step 7). `PROFILE WITHOUT THIS VM` names the profiles Xcode kept from before.
 
 ## Stop and ask the user
 

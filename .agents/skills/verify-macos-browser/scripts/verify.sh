@@ -399,7 +399,7 @@ build)
         if ! missing=$(helper profiles "$app" "$udid"); then
             echo "PROFILE WITHOUT THIS VM ($VM): $missing"
             echo "  Register the VM with the team, then move those profiles out of"
-            echo "  ~/Library/Developer/Xcode/UserData/Provisioning Profiles and build again (SKILL.md, Signing)."
+            echo "  ~/Library/Developer/Xcode/UserData/Provisioning Profiles and build again (VM-SETUP.md step 7)."
             exit 2
         fi
     fi

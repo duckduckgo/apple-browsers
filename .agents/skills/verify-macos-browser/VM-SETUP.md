@@ -76,7 +76,7 @@ sandbox and asks for permission.
 
 No device registration for the CI build: the app is signed with Developer ID, whose profile has no device list
 (SKILL.md, Signing). A Debug build, for a feature whose map asks for it, runs only once the VM's Provisioning UDID is
-registered with the team (SKILL.md, Signing).
+registered with the team (step 7).
 Your Mac needs the signing assets once; `selftest` checks them. Re-signing ad hoc doesn't work: without a team ID
 the app gets no app group container and crashes in `FileManager.configurationDirectory()`.
 
@@ -131,20 +131,27 @@ that fails and points back into this file. Run it for `vm-2` too.
 
 ## 7. Set up the VPN (once per VM)
 
-Only for VPN proofs (`features/vpn.md`). They build Debug, so the VM must be registered with the team first (SKILL.md,
-Signing). The skill never signs in or answers a system prompt: you do both, once.
+Only for VPN proofs (`features/vpn.md`). They build Debug (SKILL.md, Signing). The skill never signs in or answers a
+system prompt: you do both, once.
 
-1. From your Mac, install a Debug build in the VM and launch it:
+1. Register the VM with the team. Read its UDID, add it under Devices in the Apple Developer portal, and keep Xcode
+   on your Mac signed in to the team:
+
+   ```bash
+   ssh vm-1 'system_profiler SPHardwareDataType | grep "Provisioning UDID"'
+   ```
+
+2. From your Mac, install a Debug build in the VM and launch it:
 
    ```bash
    S=.agents/skills/verify-macos-browser/scripts/verify.sh
    $S vm vpn-setup vm-1 && $S build vpn-setup --configuration Debug
    ```
 
-2. In the VM window, sign in to a staging subscription that includes the VPN. Debug builds use the staging backend.
-3. Turn the VPN on from the toolbar's VPN button. macOS asks twice: allow the system extension in System Settings,
+3. In the VM window, sign in to a staging subscription that includes the VPN. Debug builds use the staging backend.
+4. Turn the VPN on from the toolbar's VPN button. macOS asks twice: allow the system extension in System Settings,
    then allow the VPN configuration. Wait for "DuckDuckGo VPN is ON".
-4. Turn it off in the same popover ("Turn off VPN"), then release the VM: `$S cleanup vpn-setup`.
+5. Turn it off in the same popover ("Turn off VPN"), then release the VM: `$S cleanup vpn-setup`.
 
 Check from your Mac: `bin/verify-macos-browser selftest --target vm-1 --vpn` runs the usual steps, plus two VPN
 checks before the build (the extension `[activated enabled]`, the VPN configuration there and off) and

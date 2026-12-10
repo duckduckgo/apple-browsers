@@ -78,15 +78,15 @@ FIX = {
     "Screen Recording grant": "System Settings → Privacy & Security → Screen & System Audio Recording: add the app that "
                               "runs the agent, restart it; or use a VM (VM-SETUP.md)",
     "proof": PROOF_FIX,
-    "VPN system extension activated": f"{VPN_SETUP} (sign in, turn the VPN on once, allow the system extension); the VM "
-                                      f"must be registered with the team ({SIGNING_DOC})",
+    "VPN system extension activated": f"{VPN_SETUP} (register the VM with the team, sign in, turn the VPN on once, "
+                                      "allow the system extension)",
     "VPN configuration installed and off": {
         "is on": "turn it off in the VM: the toolbar's VPN button, its switch, then Turn off VPN",
         "": f"{VPN_SETUP} (turn the VPN on once and allow the VPN configuration)",
     },
     "prove t9_vpn_toggle.py": {
         "vpnButton": f"no VPN button: sign in to a staging subscription that includes the VPN ({VPN_SETUP})",
-        "PROFILE WITHOUT THIS VM": f"register the VM with the team, then move the stale profiles aside ({SIGNING_DOC})",
+        "PROFILE WITHOUT THIS VM": f"register the VM with the team ({VPN_SETUP}), then move the stale profiles aside",
         "DuckDuckGo VPN connected": "the VPN didn't connect: open the report.md named and features/vpn.md, Gotchas",
         "": PROOF_FIX,
     },

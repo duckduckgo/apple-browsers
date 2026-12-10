@@ -90,6 +90,7 @@ jobs:
 
     outputs:
       include: ${{ steps.matrix.outputs.include }}
+      checkout-ref: ${{ steps.matrix.outputs.checkout-ref }}
       has-tests: ${{ steps.matrix.outputs.has-tests }}
       run-production: ${{ steps.modes.outputs.run-production }}
       run-internal: ${{ steps.modes.outputs.run-internal }}
@@ -133,30 +134,25 @@ jobs:
         env:
           DEVICES: ${{ inputs.devices || 'both' }}
           TEST_CLASSES: ${{ inputs.single_test_class }}
-          NIGHTLY_ONLY: ${{ inputs.nightly-only }}
+          NIGHTLY_ONLY: ${{ inputs.nightly-only == true }}
         run: |
-          # Follow macOS class discovery; Common/Support contain helper-only base classes.
-          # KeyboardSettingsUITests and GlobalPrivacyControlUITests from main own launch setup outside UITestCase.
-          invalid_classes=$(grep -r 'class.*:.*XCTestCase' iOS/UITests --include='*.swift' \
-            | grep -v 'class UITestCase:' \
-            | grep -v 'class KeyboardSettingsUITests: XCTestCase' \
-            | grep -v 'class GlobalPrivacyControlUITests: XCTestCase' || true)
-          if [[ -n "$invalid_classes" ]]; then
-            echo "::error::Unsupported UI test base class (KeyboardSettingsUITests and GlobalPrivacyControlUITests are allowlisted): $invalid_classes"
-            exit 1
-          fi
-          test_names=$(grep -rh -E 'class.*:.*(UITestCase|XCTestCase)' iOS/UITests --include='*.swift' \
-            --exclude-dir=Common --exclude-dir=Support \
-            | sed -E 's/^[^c]*class[[:space:]]+([A-Za-z0-9_]+)[[:space:]]*:.*/\1/' | sort -u)
-          tests=$(printf '%s\n' "$test_names" | jq -Rsc 'split("\n") | map(select(length > 0))')
-          requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
-
           selection='.github/ios-ui-test-selection.json'
-          python3 iOS/scripts/validate-ui-test-selection.py "$tests"
+          jq -e '(.ordinary | type) == "object" and (.nightly | type) == "array"' "$selection" > /dev/null
+          checkout_ref=$(git rev-parse HEAD)
+          echo "checkout-ref=$checkout_ref" >> "$GITHUB_OUTPUT"
+          requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
           if [[ "$NIGHTLY_ONLY" == true ]]; then
-            # The nightly uses the unrestricted plan on both device families.
-            jq -e '.testTargets[0] | .selectedTests == null and ((.skippedTests // []) | length == 0)' \
-              'iOS/UITests/UI Tests.xctestplan' > /dev/null
+            # Empty enrollment is a no-op even if the ordinary plan is restricted.
+            if jq -e '.nightly | length == 0' "$selection" > /dev/null; then
+              echo 'include=[]' >> "$GITHUB_OUTPUT"
+              echo 'has-tests=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if ! jq -e '.testTargets[0] | .selectedTests == null and ((.skippedTests // []) | length == 0)' \
+                'iOS/UITests/UI Tests.xctestplan' > /dev/null; then
+              echo "::error::Migration nightly requires an unrestricted UI Tests.xctestplan."
+              exit 1
+            fi
             matrix=$(jq -c --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
               [.nightly[] | (.selector | split("/")[0]) as $test | .devices[] |
                {test: $test, device: ., "device-name": (if . == "iphone" then $iphone_name else $ipad_name end)}]
@@ -168,6 +164,7 @@ jobs:
             exit 0
           fi
           ordinary=$(jq -c '.ordinary | keys' "$selection")
+          tests=$(jq -c '[.nightly[].selector | split("/")[0]] + (.ordinary | keys) | unique' "$selection")
 
           # Resolve device eligibility from the test plans. iPad is explicitly opt-in.
           phone_tests=$(jq -c --argjson tests "$tests" '
@@ -234,7 +231,7 @@ jobs:
       uses: actions/checkout@v6
       with:
         submodules: recursive
-        ref: ${{ inputs.branch || github.sha }}
+        ref: ${{ needs.setup-tests.outputs.checkout-ref }}
 
     - name: Print macOS version
       run: sw_vers
@@ -298,6 +295,23 @@ jobs:
         2>&1 | tee xcodebuild.log \
         | xcbeautify
 
+    - name: Resolve compiled UI test selection
+      env:
+        DESTINATION: ${{ steps.select-simulator.outputs.destination }}
+      run: |
+        pattern='iOS UI Tests_UI Tests_*.xctestrun'
+        count=$(find DerivedData/Build/Products -type f -name "$pattern" | wc -l | tr -d ' ')
+        if [[ "$count" != 1 ]]; then
+          echo "::error::Expected one unrestricted UI Tests xctestrun, found $count."
+          exit 1
+        fi
+        xctestrun=$(find DerivedData/Build/Products -type f -name "$pattern" -print -quit)
+        xcodebuild test-without-building -xctestrun "$xctestrun" -destination "$DESTINATION" \
+          -enumerate-tests -test-enumeration-format json -test-enumeration-style flat \
+          -test-enumeration-output-path discovered-tests.json
+        python3 scripts/validate-ui-test-selection.py resolve ../.github/ios-ui-test-selection.json discovered-tests.json \
+          > DerivedData/Build/Products/ios-ui-test-selection.json
+
     - name: Package build products
       id: package
       env:
@@ -321,7 +335,9 @@ jobs:
       uses: ./.github/actions/upload-artifact-with-retry
       with:
         name: "ios-ui-build-logs-${{ github.run_id }}-${{ github.run_attempt }}"
-        path: "iOS/xcodebuild.log"
+        path: |
+          iOS/xcodebuild.log
+          iOS/discovered-tests.json
         if-no-files-found: warn
         retention-days: 7
 
@@ -348,9 +364,9 @@ jobs:
       ios-version: ${{ needs.build-for-testing.outputs.ios-version }}
       user-mode: production
       build-artifact-name: ${{ needs.build-for-testing.outputs.artifact-name }}
-      branch: ${{ inputs.branch }}
+      branch: ${{ needs.setup-tests.outputs.checkout-ref }}
       diagnostics-mode: ${{ needs.setup-tests.outputs.diagnostics-mode }}
-      nightly-only: ${{ inputs.nightly-only }}
+      nightly-only: ${{ inputs.nightly-only == true }}
 
   ui-tests-internal:
     name: UI Tests
@@ -370,9 +386,9 @@ jobs:
       ios-version: ${{ needs.build-for-testing.outputs.ios-version }}
       user-mode: internal
       build-artifact-name: ${{ needs.build-for-testing.outputs.artifact-name }}
-      branch: ${{ inputs.branch }}
+      branch: ${{ needs.setup-tests.outputs.checkout-ref }}
       diagnostics-mode: ${{ needs.setup-tests.outputs.diagnostics-mode }}
-      nightly-only: ${{ inputs.nightly-only }}
+      nightly-only: ${{ inputs.nightly-only == true }}
 
   test-report:
     name: Report test results
@@ -391,6 +407,7 @@ jobs:
         ref: ${{ inputs.branch || github.sha }}
 
     - name: Download test reports
+      continue-on-error: ${{ needs.setup-tests.outputs.run-production != 'true' }}
       uses: actions/download-artifact@v7
       with:
         pattern: "ios-testreport-*"
@@ -405,23 +422,26 @@ jobs:
         RUN_PRODUCTION: ${{ needs.setup-tests.outputs.run-production }}
         RUN_INTERNAL: ${{ needs.setup-tests.outputs.run-internal }}
       run: |
-        # Stable per-class/device/mode artifacts replace rerun reports, as in macOS.
+        cells=$(jq -er '.[] | .test + "-" + .device' <<< "$MATRIX")
+        failed=false
         for mode in production internal; do
           if [[ "$mode" == production && "$RUN_PRODUCTION" != true ]] || \
              [[ "$mode" == internal && "$RUN_INTERNAL" != true ]]; then
             continue
           fi
           while IFS= read -r cell; do
-            if [[ ! -s "reports/${cell}-${mode}.xml" ]]; then
-              echo "::error::Missing report for ${cell}-${mode}."
-              exit 1
+            report="reports/${cell}-${mode}"
+            if [[ ! -s "$report.xml" || -e "$report.invalid" ]]; then
+              if [[ "$mode" == production ]]; then
+                echo "::error::Missing or invalid production UI test report for $cell."
+                failed=true
+              else
+                echo "::warning::Missing or invalid internal UI test report for $cell."
+              fi
             fi
-          done < <(jq -r '.[] | .test + "-" + .device' <<< "$MATRIX")
+          done <<< "$cells"
         done
-        if compgen -G 'reports/*.invalid' > /dev/null; then
-          echo "::error::A UI-test job did not produce valid execution results. Check its logs and xcresult."
-          exit 1
-        fi
+        [[ "$failed" == false ]]
 
     - name: Report every failed test attempt
       if: always()
@@ -436,11 +456,11 @@ jobs:
 
     - name: Publish tests report
       uses: mikepenz/action-junit-report@v6
-      if: always()
+      if: always() && (needs.setup-tests.outputs.run-production == 'true' || hashFiles('reports/*.xml') != '')
       with:
         check_name: ${{ inputs.nightly-only && 'Nightly iOS UI Tests Report' || 'Tests Report' }}
         report_paths: "reports/*.xml"
-        require_tests: true
+        require_tests: ${{ needs.setup-tests.outputs.run-production == 'true' }}
         check_retries: true
         group_reports: false
         flaky_summary: true

@@ -191,7 +191,7 @@ jobs:
           never) diagnostics_args=(-collect-test-diagnostics never) ;;
           *) echo "::error::Unsupported diagnostics mode '$DIAGNOSTICS_MODE'."; exit 1 ;;
         esac
-        selection='../.github/ios-ui-test-selection.json'
+        selection='DerivedData/Build/Products/ios-ui-test-selection.json'
         if [[ "$NIGHTLY_ONLY" == true ]]; then
           selectors=$(jq -er --arg class "$TEST_CLASS" --arg device "$DEVICE" '
             .nightly[] | select((.selector | split("/")[0]) == $class and (.devices | index($device))) | .selector
@@ -257,15 +257,8 @@ jobs:
           echo "::error::xcresult contains no executed tests."
           exit 1
         fi
-        while IFS= read -r selector; do
-          [[ "$selector" == */* ]] || continue
-          method=${selector##*/}
-          reported=$(xmllint --xpath "count(//testcase[@name='$method' or @name='$method()'])" "reports/$file")
-          if [[ "$reported" == 0 ]]; then
-            echo "::error::Selected method $selector is missing from the test report."
-            exit 1
-          fi
-        done < selected-tests
+        xcrun xcresulttool get test-results tests --path TestResults.xcresult --compact > native-tests.json
+        python3 scripts/validate-ui-test-selection.py report selected-tests native-tests.json "reports/$file"
         rm "$invalid"
 
     # Upload test report as artifact for the test-report job

@@ -65,6 +65,7 @@ enum IOSLaunchSettings {
              onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument),
              disableAnimations(setLaunchArgument: dependencies.setLaunchArgument),
              autoClearFiveMinuteDelay(setLaunchArgument: dependencies.setLaunchArgument),
+             protectionFeedback(setLaunchArgument: dependencies.setLaunchArgument),
              protectedDomains()]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
@@ -112,6 +113,13 @@ enum IOSLaunchSettings {
         LaunchSetting("debug.autoClearFiveMinuteDelay",
                       summary: "Shortens the five-minute Auto Clear delay to five seconds in UI tests.") { (isEnabled: Bool) in
             setLaunchArgument(String(isEnabled), LaunchOptionsHandler.autoClearFiveMinuteDelay)
+        }
+    }
+
+    static func protectionFeedback(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.protectionFeedback",
+                      summary: "Enables deterministic protection feedback in UI tests.") { (isEnabled: Bool) in
+            setLaunchArgument(String(isEnabled), LaunchOptionsHandler.protectionFeedback)
         }
     }
 

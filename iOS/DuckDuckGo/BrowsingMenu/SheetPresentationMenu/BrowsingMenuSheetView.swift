@@ -489,6 +489,7 @@ private struct BrowsingMenuHeaderView: View {
         }
         .buttonStyle(GlassCloseButtonStyle())
         .accessibilityLabel(UserText.keyCommandClose)
+        .accessibilityIdentifier("Browser.Menu.Close")
     }
 
     @ViewBuilder

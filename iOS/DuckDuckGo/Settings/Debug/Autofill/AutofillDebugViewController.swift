@@ -42,6 +42,7 @@ class AutofillDebugViewController: UITableViewController {
         case resetAutofillExtensionPromos = "Reset Autofill Extension Promos"
         case viewAllCredentials = "View All Credentials"
         case resetEmailProtectionInContextSignUp = "Reset Email Protection InContext Signup Prompt"
+        case clearEmailProtectionSignInState = "Clear Email Protection Sign-in State"
         case resetDaysSinceInstalledTo0 = "Reset Days Since Installed to 0"
         case resetDaysSinceInstalledTo7 = "Reset Days Since Installed to 7"
         case viewSaveLoginPrompts = "Save Login Prompts Preview"
@@ -63,6 +64,7 @@ class AutofillDebugViewController: UITableViewController {
         ]),
         (header: "Email Protection", rows: [
             .resetEmailProtectionInContextSignUp,
+            .clearEmailProtectionSignInState,
             .resetDaysSinceInstalledTo0,
             .resetDaysSinceInstalledTo7
         ]),
@@ -110,6 +112,7 @@ class AutofillDebugViewController: UITableViewController {
         var content = cell.defaultContentConfiguration()
         content.text = row.rawValue
         cell.contentConfiguration = content
+        cell.accessibilityIdentifier = row == .clearEmailProtectionSignInState ? "Debug.Autofill.ClearEmailProtectionSignInState" : nil
 
         switch row {
         case .toggleAutofillDebugScript:
@@ -198,6 +201,13 @@ class AutofillDebugViewController: UITableViewController {
         case .resetEmailProtectionInContextSignUp:
             EmailManager().resetEmailProtectionInContextPrompt()
             ActionMessageView.present(message: "Email Protection InContext Sign Up reset")
+        case .clearEmailProtectionSignInState:
+            do {
+                try EmailManager().signOut()
+                ActionMessageView.present(message: "Email Protection sign-in state cleared")
+            } catch {
+                ActionMessageView.present(message: "Failed to clear Email Protection sign-in state")
+            }
         case .resetDaysSinceInstalledTo0:
             StatisticsUserDefaults().installDate = Date()
         case .resetDaysSinceInstalledTo7:

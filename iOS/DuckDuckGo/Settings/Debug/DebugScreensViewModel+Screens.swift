@@ -264,8 +264,10 @@ extension DebugScreensViewModel {
             .controller(title: "Keychain Items", { _ in
                 KeychainItemsDebugViewController()
             }),
-            .controller(title: "Autofill", { d in
-                AutofillDebugViewController(keyValueStore: d.keyValueStore)
+            .controller(title: "Autofill", accessibilityIdentifier: "Debug.Screen.Autofill", { d in
+                let controller = AutofillDebugViewController(keyValueStore: d.keyValueStore)
+                controller.title = "Autofill"
+                return controller
             }),
             .controller(title: "Logging", { _ in
                 return LoggingDebugViewController()

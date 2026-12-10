@@ -211,7 +211,10 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         undoCancellationInstrumentation.keepSubscriptionFinished(with: result)
         switch result {
         case .success:
-            _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+            if await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false),
+               let refreshedSubscription = state.subscriptionInfo {
+                undoCancellationInstrumentation.inAppPurchaseRefreshed(subscription: refreshedSubscription)
+            }
         case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
             break
         case .failure(.confirmationFailed(let error)):

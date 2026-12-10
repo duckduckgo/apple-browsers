@@ -869,19 +869,19 @@
             {
                 "key": "feature.data.ext.failing_step",
                 "type": "string",
-                "description": "The step that failed: check_eligibility (this device's Apple ID does not own the plan for the signed-in account; the App Store screen opens instead), billing_flow_init (preparing the App Store purchase: reading the signed-in account, or finding the plan in the App Store product list loaded at launch), billing_flow_purchase (the App Store purchase sheet), confirm_purchase (backend confirmation). A failed check_eligibility or confirm_purchase leaves the flow open",
+                "description": "The step that failed: check_eligibility (this device's Apple ID does not own the plan for the signed-in account; the App Store screen opens instead), billing_flow_init (preparing the App Store purchase: reading the signed-in account, or finding the plan in the App Store product list loaded at launch), billing_flow_purchase (the App Store purchase sheet, or a purchase reported as successful while the refreshed subscription still has renewal off, e.g. when no sheet was shown), confirm_purchase (backend confirmation). A failed check_eligibility or confirm_purchase leaves the flow open",
                 "enum": ["check_eligibility", "billing_flow_init", "billing_flow_purchase", "confirm_purchase"]
             },
             {
                 "key": "feature.data.ext.activation_latency_ms_bucketed",
                 "type": "string",
-                "description": "Duration from the App Store purchase result (or the App Store fallback) to renewal being back on, in milliseconds, bucketed using the lower bucket boundary. For an in-app undo confirmed by the backend this is 0, because the purchase and the confirm finish in one call on iOS",
+                "description": "Duration from the App Store purchase result (or the App Store fallback) to renewal being back on, in milliseconds, bucketed using the lower bucket boundary. For an in-app undo this is the time until the refreshed subscription shows renewal on",
                 "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
             },
             {
                 "key": "feature.data.ext.error.error_description",
                 "type": "string",
-                "description": "Fixed reason for the failing step: product_not_owned, account_unavailable, product_not_found, billing_flow_failed, confirm_request_failed or confirm_not_active. Never the error's own text"
+                "description": "Fixed reason for the failing step: product_not_owned, account_unavailable, product_not_found, billing_flow_failed, renewal_not_restored, confirm_request_failed or confirm_not_active. Never the error's own text"
             }
         ]
     },
@@ -1322,7 +1322,7 @@
         "parameters": ["appVersion", "pixelSource", "freeTrial"]
     },
     "subscription_settings_undo_cancellation_success": {
-        "description": "Fired when the app sees renewal turned back on after the user tapped Keep Subscription: after a successful in-app re-purchase confirmed by the backend (method=in_app), after the App Store subscription management screen opened as a fallback closes (method=store), or on a later app launch or foreground. Sent once per tap, together with a SUCCESS subscription-undo-cancellation wide event.",
+        "description": "Fired when the app sees renewal turned back on after the user tapped Keep Subscription: when the subscription refreshed after an in-app re-purchase confirmed by the backend shows renewal on (method=in_app), when the subscription refreshed after the App Store subscription management screen opened as a fallback closes shows renewal on (method=store), or on a later app launch or foreground. Sent once per tap, together with a SUCCESS subscription-undo-cancellation wide event.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -1339,7 +1339,7 @@
         ]
     },
     "subscription_settings_undo_cancellation_failure": {
-        "description": "Fired when a step of Keep Subscription fails. Errors before or during the App Store purchase open the App Store subscription management screen as a fallback; a failed backend confirmation shows an error alert.",
+        "description": "Fired when a step of Keep Subscription fails. Errors before or during the App Store purchase open the App Store subscription management screen as a fallback; a failed backend confirmation shows an error alert; a confirmed re-purchase while auto-renewal is still off (renewal_not_restored) shows nothing.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
@@ -1353,12 +1353,13 @@
             {
                 "key": "reason",
                 "type": "string",
-                "description": "Which step failed and how: product_not_owned (this device's Apple ID does not own the plan for the signed-in account), account_unavailable (the signed-in account could not be read before the purchase), product_not_found (the current plan is not in the App Store product list loaded at launch, or that list is empty), billing_flow_failed (the App Store purchase failed), confirm_request_failed (the backend could not be reached to confirm the purchase), confirm_not_active (the backend confirmed the purchase but reports the subscription as not active or without entitlements)",
+                "description": "Which step failed and how: product_not_owned (this device's Apple ID does not own the plan for the signed-in account), account_unavailable (the signed-in account could not be read before the purchase), product_not_found (the current plan is not in the App Store product list loaded at launch, or that list is empty), billing_flow_failed (the App Store purchase failed), renewal_not_restored (the App Store purchase and the backend confirmation succeeded, but the refreshed subscription still has renewal off, e.g. when no purchase sheet was shown), confirm_request_failed (the backend could not be reached to confirm the purchase), confirm_not_active (the backend confirmed the purchase but reports the subscription as not active or without entitlements)",
                 "enum": [
                     "product_not_owned",
                     "account_unavailable",
                     "product_not_found",
                     "billing_flow_failed",
+                    "renewal_not_restored",
                     "confirm_request_failed",
                     "confirm_not_active"
                 ]

@@ -47,6 +47,21 @@ enum SubscriptionDaysSincePurchaseBucket: String, Codable {
     case d31Plus = "d31_plus"
 }
 
+enum SubscriptionUndoCancellationMethod: String, Codable {
+    case inApp = "in_app"
+    case store
+}
+
+enum SubscriptionUndoCancellationFailureReason: String {
+    case productNotOwned = "product_not_owned"
+    case accountUnavailable = "account_unavailable"
+    case productNotFound = "product_not_found"
+    case billingFlowFailed = "billing_flow_failed"
+    case renewalNotRestored = "renewal_not_restored"
+    case confirmRequestFailed = "confirm_request_failed"
+    case confirmNotActive = "confirm_not_active"
+}
+
 enum SubscriptionPixel: PixelKit.Event {
     /// This pixel signature is non-standard and not aligned to the current PixelKit defaults. This policy freezes the signature by not sending the platform marker suffix.
     var platformSuffixPolicy: PixelKitPlatformSuffixPolicy {
@@ -133,8 +148,8 @@ enum SubscriptionPixel: PixelKit.Event {
     // Subscription Undo Cancellation
     case subscriptionSettingsUndoCancellationShown(isTrial: Bool)
     case subscriptionSettingsUndoCancellationClick(isTrial: Bool)
-    case subscriptionSettingsUndoCancellationSuccess(isTrial: Bool, method: SubscriptionUndoCancellationWideEventData.Method)
-    case subscriptionSettingsUndoCancellationFailure(reason: SubscriptionUndoCancellationWideEventData.FailureReason, error: Error)
+    case subscriptionSettingsUndoCancellationSuccess(isTrial: Bool, method: SubscriptionUndoCancellationMethod)
+    case subscriptionSettingsUndoCancellationFailure(reason: SubscriptionUndoCancellationFailureReason, error: Error)
 
     var name: String {
         switch self {

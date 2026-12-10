@@ -1152,6 +1152,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(instrumentation.tappedProductIDs.count, 1)
         XCTAssertEqual(instrumentation.tappedProductIDs.first, sut.state.subscriptionInfo?.productId)
         XCTAssertEqual(instrumentation.finishedResults, [.failure(.cancelledByUser)])
+        XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
         XCTAssertTrue(instrumentation.storeFallbackSubscriptions.isEmpty)
     }
 
@@ -1168,6 +1169,37 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(instrumentation.finishedResults, [.failure(.noProductsFound)])
         XCTAssertEqual(instrumentation.storeFallbackSubscriptions.count, 1)
         XCTAssertEqual(instrumentation.storeFallbackSubscriptions.first??.status, .expired)
+        XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
+    }
+
+    func testKeepSubscription_WhenRepurchaseSucceeds_ReportsTheRefreshedSubscription() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(instrumentation.inAppRefreshedSubscriptions.count, 1)
+        XCTAssertEqual(instrumentation.inAppRefreshedSubscriptions.first?.status, .autoRenewable)
+        XCTAssertTrue(instrumentation.storeFallbackSubscriptions.isEmpty)
+    }
+
+    func testKeepSubscription_WhenRepurchaseSucceedsButRefreshFails_ReportsNoRefreshedSubscription() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .failure(URLError(.notConnectedToInternet))
+
+        await sut.keepSubscription()
+
+        XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
     }
 
     // MARK: - Withdrawal

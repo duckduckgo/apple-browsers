@@ -338,6 +338,8 @@ class MainViewController: UIViewController {
     /// The iPad Duck.ai chats sidebar, shared by every Duck.ai tab.
     let iPadChatListSidebarState = IPadChatListSidebarState()
     let duckAiFireModeStorageHandler: DuckAiNativeStorageHandling?
+    let downloadManager: DownloadManager
+    let downloadMetadataStore: DownloadMetadataStore?
 
     private let tutorialSettings: TutorialSettings
     private let contextualOnboardingLogic: ContextualOnboardingLogic
@@ -783,6 +785,8 @@ class MainViewController: UIViewController {
         appSettings: AppSettings,
         previewsSource: TabPreviewsSource,
         tabManager: TabManager,
+        downloadManager: DownloadManager,
+        downloadMetadataStore: DownloadMetadataStore? = nil,
         syncPausedStateManager: any SyncPausedStateManaging,
         subscriptionDataReporter: SubscriptionDataReporting,
         contextualOnboardingLogic: ContextualOnboardingLogic,
@@ -881,6 +885,8 @@ class MainViewController: UIViewController {
         self.experimentalAIChatManager = experimentalAIChatManager
         self.previewsSource = previewsSource
         self.tabManager = tabManager
+        self.downloadManager = downloadManager
+        self.downloadMetadataStore = downloadMetadataStore
         self.featureDiscovery = featureDiscovery
         self.themeManager = themeManager
         self.syncPausedStateManager = syncPausedStateManager
@@ -1959,7 +1965,7 @@ class MainViewController: UIViewController {
     }
 
     private var shouldShowMenuAlert: Bool {
-        AppDependencyProvider.shared.downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true
+        downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true
     }
 
     private func refreshMenuAlertState(animated: Bool) {
@@ -9130,7 +9136,8 @@ extension MainViewController: TabDelegate {
         // cannot leak into a fire session.
         let storageHandler = isFireMode ? duckAiFireModeStorageHandler : duckAiNativeStorageHandler
         let reader = ChatHistoryReader(observer: storageHandler as? DuckAiNativeChatsObserving)
-        let downloader = ChatHistoryDownloader(storageHandler: storageHandler)
+        let downloader = ChatHistoryDownloader(storageHandler: storageHandler,
+                                               writer: ChatExportWriter(downloadMetadataStore: downloadMetadataStore))
         // The UTI model catalog, for export header attribution. `uniquingKeysWith` rather than
         // `uniqueKeysWithValues:` — the model list is server-supplied so ids may repeat, and the latter crashes on that.
         let modelDisplays: () -> [String: ModelDisplay] = { [weak self] in

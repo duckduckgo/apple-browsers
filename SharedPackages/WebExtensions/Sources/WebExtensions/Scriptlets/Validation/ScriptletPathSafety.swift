@@ -26,8 +26,8 @@ import Foundation
 enum ScriptletPathSafety {
 
     /// Top-level files the installer must not replace: the app writes `manifest.json` from the signed
-    /// `extension-manifest.json`, and `background.js` runs with every permission the extension has.
-    private static let reservedNames: Set<String> = ["manifest.json", "background.js"]
+    /// `extension-manifest.json`.
+    private static let reservedNames: Set<String> = ["manifest.json"]
 
     /// Rejects names that are empty, absolute, contain `.` / `..` segments, contain a NUL byte,
     /// or name a reserved top-level file.

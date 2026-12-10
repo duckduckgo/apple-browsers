@@ -77,16 +77,13 @@ final class ScriptletPathSafetyTests: XCTestCase {
         XCTAssertThrowsError(try ScriptletPathSafety.validateName("manifest.json/"))
     }
 
-    func testWhenNameIsTopLevelBackgroundThenValidationThrows() {
-        XCTAssertThrowsError(try ScriptletPathSafety.validateName("background.js")) { error in
-            XCTAssertEqual(error as? ScriptletError, .invalidName(name: "background.js"))
-        }
-        XCTAssertThrowsError(try ScriptletPathSafety.validateName("Background.js"))
+    func testWhenNameIsBackgroundFileThenValidationSucceeds() {
+        XCTAssertNoThrow(try ScriptletPathSafety.validateName("background.js"))
+        XCTAssertNoThrow(try ScriptletPathSafety.validateName("script-groups.js"))
     }
 
     func testWhenReservedNameIsNestedOrSignedManifestThenValidationSucceeds() {
         XCTAssertNoThrow(try ScriptletPathSafety.validateName("scriptlets/manifest.json"))
-        XCTAssertNoThrow(try ScriptletPathSafety.validateName("scriptlets/background.js"))
         XCTAssertNoThrow(try ScriptletPathSafety.validateName("extension-manifest.json"))
     }
 

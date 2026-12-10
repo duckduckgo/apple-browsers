@@ -86,7 +86,7 @@ struct DuckAIRecentChatsHomeScreenWidget: Widget {
         }
         .configurationDisplayName(UserText.recentChatsGalleryDisplayName)
         .description(UserText.recentChatsGalleryDescription)
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
 }

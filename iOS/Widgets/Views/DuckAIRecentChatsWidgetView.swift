@@ -73,25 +73,17 @@ enum DuckAIRecentChatsLinks {
 
 struct DuckAIRecentChatsLayout {
 
-    /// Rows top to bottom; extra large puts two such columns side by side.
-    let rowsPerColumn: Int
-    let columns: Int
+    let rows: Int
     /// The time and start of the last reply under the title, and the chat's picture.
     let showsDetail: Bool
 
     init(family: WidgetFamily) {
         switch family {
-        case .systemExtraLarge:
-            rowsPerColumn = 4
-            columns = 2
-            showsDetail = true
         case .systemLarge:
-            rowsPerColumn = 5
-            columns = 1
+            rows = 5
             showsDetail = true
         default:
-            rowsPerColumn = 2
-            columns = 1
+            rows = 2
             showsDetail = false
         }
     }
@@ -172,17 +164,9 @@ private struct DuckAIRecentChatsListView: View {
         VStack(spacing: 6) {
             DuckAIRecentChatsField(placeholder: UserText.recentChatsAskPlaceholder)
 
-            HStack(alignment: .top, spacing: 24) {
-                ForEach(0..<layout.columns, id: \.self) { column in
-                    DuckAIRecentChatsColumn(chats: chatsInColumn(column), rows: layout.rowsPerColumn, showsDetail: layout.showsDetail, now: now)
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
+            DuckAIRecentChatsColumn(chats: Array(chats.prefix(layout.rows)), rows: layout.rows, showsDetail: layout.showsDetail, now: now)
+                .frame(maxHeight: .infinity, alignment: .top)
         }
-    }
-
-    private func chatsInColumn(_ column: Int) -> [DuckAIRecentChatsSnapshot.Chat] {
-        Array(chats.dropFirst(column * layout.rowsPerColumn).prefix(layout.rowsPerColumn))
     }
 }
 

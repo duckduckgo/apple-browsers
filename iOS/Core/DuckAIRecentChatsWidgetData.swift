@@ -25,7 +25,7 @@ public enum DuckAIRecentChatsWidget {
     public static let kind = "DuckAIRecentChatsWidget"
 
     /// Rows in the largest widget family. The snapshot never holds more.
-    public static let maxChats = 8
+    public static let maxChats = 5
 }
 
 /// The chats the widget shows, most recently edited first.

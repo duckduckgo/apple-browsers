@@ -345,7 +345,7 @@ final class DuckAIRecentChatsSnapshotMappingTests: XCTestCase {
     func testWhenThereAreMoreChatsThanTheLargestWidgetShowsThenTheNewestAreKept() {
         let snapshot = DuckAIRecentChatsSnapshot(mapping: (1...9).map { (chat("\($0)", lastEdit: "2026-12-0\($0)T10:00:00Z"), nil) })
 
-        XCTAssertEqual(snapshot.chats.map(\.id), ["9", "8", "7", "6", "5", "4", "3", "2"])
+        XCTAssertEqual(snapshot.chats.map(\.id), ["9", "8", "7", "6", "5"])
     }
 
     func testWhenAChatHasNoTitleThenItIsKeptAndShowsTheFallback() {

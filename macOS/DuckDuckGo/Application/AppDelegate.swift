@@ -2019,7 +2019,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isGlobalShortcutEnabled: { [promptBarPreferences] in promptBarPreferences.isKeyboardShortcutEnabled },
             isMenuBarIconVisible: { [promptBarPreferences] in promptBarPreferences.isMenuBarIconVisible },
             isNewTabPageSearchBoxVisible: { [appearancePreferences] in appearancePreferences.isOmnibarVisible },
-            newTabPageOmnibarMode: { [keyValueStore] in NewTabPageOmnibarConfigProvider.storedMode(in: keyValueStore) }
+            newTabPageOmnibarMode: { [keyValueStore] in NewTabPageOmnibarModeStore(keyValueStore: keyValueStore).mode }
         ).firePixel()
     }
 

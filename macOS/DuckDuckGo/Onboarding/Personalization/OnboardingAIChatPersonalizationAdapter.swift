@@ -19,17 +19,16 @@
 import AIChat
 import NewTabPage
 import Onboarding
-import Persistence
 
 /// Duck.ai on/off and the New Tab Page omnibar mode live in different places on macOS.
 final class OnboardingAIChatPersonalizationAdapter: OnboardingAIChatPersonalizationStore {
 
     private var aiChatPreferencesStorage: AIChatPreferencesStorage
-    private let keyValueStore: ThrowingKeyValueStoring
+    private let omnibarModeStore: NewTabPageOmnibarModeStore
 
-    init(aiChatPreferencesStorage: AIChatPreferencesStorage, keyValueStore: ThrowingKeyValueStoring) {
+    init(aiChatPreferencesStorage: AIChatPreferencesStorage, omnibarModeStore: NewTabPageOmnibarModeStore) {
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
-        self.keyValueStore = keyValueStore
+        self.omnibarModeStore = omnibarModeStore
     }
 
     var isDuckAIEnabled: Bool {
@@ -42,8 +41,8 @@ final class OnboardingAIChatPersonalizationAdapter: OnboardingAIChatPersonalizat
         get {
             aiChatPreferencesStorage.isAIFeaturesEnabled
                 && aiChatPreferencesStorage.showShortcutOnNewTabPage
-                && NewTabPageOmnibarConfigProvider.storedMode(in: keyValueStore) == .ai
+                && omnibarModeStore.mode == .ai
         }
-        set { NewTabPageOmnibarConfigProvider.storeMode(newValue ? .ai : .search, in: keyValueStore) }
+        set { omnibarModeStore.mode = newValue ? .ai : .search }
     }
 }

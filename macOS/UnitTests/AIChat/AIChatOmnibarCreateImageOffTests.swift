@@ -18,6 +18,7 @@
 
 import AIChat
 import AppKit
+import DuckAiDataStore
 import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
@@ -122,10 +123,49 @@ final class AIChatOmnibarCreateImageOffTests: XCTestCase {
         XCTAssertEqual(textView.selectedRange, NSRange(location: (filledPrompt as NSString).length, length: 0))
     }
 
+    func testWhenThePanelIsHiddenAndShownWithCreateImageStillOnThenItsChipsStayAtFiveChats() throws {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatPromptSuggestions.rawValue: true])
+        let storage = ObservableChatStorage()
+        let provider = AIChatPromptSuggestionsProvider(keyValueStore: InMemoryThrowingKeyValueStore(),
+                                                       featureFlagger: featureFlagger,
+                                                       chatsObserver: storage)
+        storage.chats.send((0..<5).map { DuckAiChatRecord(chatId: "chat-\($0)", data: Data("{}".utf8)) })
+        drainMainQueue()
+        let promptContainer = AIChatOmnibarContainerViewController(themeManager: container.themeManager,
+                                                                   omnibarController: omnibarController,
+                                                                   duckAiNativeStorageHandler: nil,
+                                                                   burnerMode: .regular,
+                                                                   promptSuggestionsProvider: provider)
+        promptContainer.view.frame = NSRect(x: 0, y: 0, width: 600, height: 300)
+        window.contentView?.addSubview(promptContainer.view)
+        omnibarController.toggleImageGenerationMode()
+        drainMainQueue()
+
+        let row = try XCTUnwrap(promptSuggestionsRow(in: promptContainer.view))
+        XCTAssertFalse(row.chips.isEmpty, "The row shows for the first appearance")
+
+        promptContainer.promptSuggestionsPanelDidHide()
+        promptContainer.refreshPromptSuggestions()
+        drainMainQueue()
+
+        XCTAssertFalse(row.chips.isEmpty, "Hiding the panel doesn't end the trigger, so the row comes back")
+
+        omnibarController.toggleImageGenerationMode()
+        promptContainer.refreshPromptSuggestions()
+        drainMainQueue()
+
+        XCTAssertTrue(row.chips.isEmpty, "Turning Create Image off ends the trigger")
+    }
+
     // MARK: - Helpers
 
     private func chats(_ count: Int) -> [AIChatSuggestion] {
         (0..<count).map { AIChatSuggestion(id: "chat-\($0)", title: "Chat \($0)", isPinned: false, chatId: "chat-\($0)") }
+    }
+
+    private func promptSuggestionsRow(in view: NSView) -> AIChatPromptSuggestionsRowView? {
+        if let row = view as? AIChatPromptSuggestionsRowView { return row }
+        return view.subviews.lazy.compactMap { self.promptSuggestionsRow(in: $0) }.first
     }
 
     private func createImagePill(in view: NSView) -> AIChatOmnibarToolButton? {

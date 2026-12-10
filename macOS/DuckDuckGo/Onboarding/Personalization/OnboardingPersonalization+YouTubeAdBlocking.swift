@@ -1,8 +1,7 @@
 //
-//  FaviconHasher.swift
-//  DuckDuckGo
+//  OnboardingPersonalization+YouTubeAdBlocking.swift
 //
-//  Copyright © 2024 DuckDuckGo. All rights reserved.
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
 //  Licensed under the Apache License, Version 2.0 (the "License");
 //  you may not use this file except in compliance with the License.
@@ -17,15 +16,13 @@
 //  limitations under the License.
 //
 
+import Onboarding
 
-import Foundation
-import Kingfisher
+extension YouTubeAdBlockingPreferences: OnboardingYouTubeAdBlockingPersonalizationStore {
 
-public struct FaviconHasher {
-
-    static let salt = "DDGSalt:"
-    public static func createHash(ofDomain domain: String) -> String {
-        return "\(Self.salt)\(domain)".sha256()
+    /// Goes through the Settings toggle, which also fires its pixel and loads or unloads the extension.
+    var isYouTubeAdBlockingEnabled: Bool {
+        get { youTubeAdBlockingEnabled }
+        set { youTubeAdBlockingEnabled = newValue }
     }
-
 }

@@ -157,6 +157,8 @@ final class CPMNetworkProcessRecovery {
         return (store.value(forKey: NSStringFromSelector(Selector.networkProcessExists)) as? NSNumber)?.boolValue == true
     }
 
+    /// Reads WebKit's PID getter, which can start a Network process when the store has none.
+    /// Call `networkProcessIdentifier(_:)` instead; it checks for an existing process before invoking this method.
     private static func readNetworkProcessIdentifier(from store: WKWebsiteDataStore) -> Int32? {
         guard store.responds(to: Selector.networkProcessIdentifier) else { return nil }
         return (store.value(forKey: NSStringFromSelector(Selector.networkProcessIdentifier)) as? NSNumber)?.int32Value

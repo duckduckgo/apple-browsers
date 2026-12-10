@@ -1061,7 +1061,7 @@ extension AppDelegate {
     }
 
     @objc func resetInstallStatistics() {
-        let pixelDataStore = LocalPixelDataStore(database: Application.appDelegate.database.db)
+        let pixelDataStore = LocalPixelDataStore.shared
         pixelDataStore.removeValue(forKey: "stats.atb.key")
         pixelDataStore.removeValue(forKey: "stats.installdate.key")
         pixelDataStore.removeValue(forKey: "stats.retentionatb.key")

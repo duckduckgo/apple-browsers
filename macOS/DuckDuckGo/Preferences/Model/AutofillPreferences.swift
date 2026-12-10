@@ -258,13 +258,8 @@ final class AutofillPreferences: AutofillPreferencesPersistor {
             return StubStatisticsStore()
         }
 #endif
-        return Self.sharedStatisticsStore
+        return LocalStatisticsStore()
     }()
-
-    /// One store for all instances. `LocalStatisticsStore` reads from a cache that it loads one time, so an instance
-    /// with its own store does not see the changes that another instance makes. A changed auto-lock setting then
-    /// had no effect until the next app launch.
-    private static let sharedStatisticsStore: StatisticsStore = LocalStatisticsStore()
 
     init(statisticsStore: StatisticsStore? = nil,
          keyValueStore: ThrowingKeyValueStoring = UserDefaults.standard) {

@@ -80,7 +80,8 @@ final class LocalStatisticsStore: StatisticsStore {
 
     private let pixelDataStore: PixelDataStore
 
-    init(pixelDataStore: PixelDataStore = LocalPixelDataStore(database: Application.appDelegate.database.db)) {
+    /// The default is the shared store, so that all `LocalStatisticsStore` instances read and write one cache.
+    init(pixelDataStore: PixelDataStore = LocalPixelDataStore.shared) {
         self.pixelDataStore = pixelDataStore
 
         var legacyStatisticsStore = LegacyStatisticsStore()

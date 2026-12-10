@@ -763,16 +763,17 @@ extension MainViewController {
 
     /// Orientation is an input to the card's placement, so a rotation places it again, moving with the rotation.
     func placeFocusedCardForNewOrientation(alongside transition: UIViewControllerTransitionCoordinatorContext) {
-        guard let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession else { return }
+        guard let coordinator = unifiedToggleInputCoordinator else { return }
         moveTopBarCardIfNeeded(for: coordinator.inputMode, coordinator: coordinator,
                                motion: .withRunningAnimation(duration: transition.transitionDuration))
     }
 
     /// The card moves between the top bar and the keyboard while the content behind it crossfades in place.
+    /// Only an omnibar session places its card; the Duck.ai tab's input keeps its own layout.
     private func moveTopBarCardIfNeeded(for mode: TextEntryMode,
                                         coordinator: UnifiedToggleInputCoordinator,
                                         motion: MainViewCoordinator.FocusedCardMotion = .glide) {
-        guard appSettings.currentAddressBarPosition == .top else { return }
+        guard coordinator.isOmnibarSession, appSettings.currentAddressBarPosition == .top else { return }
         let position = focusedCardPosition(for: mode)
         guard position.isBottom != viewCoordinator.isTopBarCardAtKeyboard else { return }
         let backdrop = focusedCardBackdrop(coordinator: coordinator)

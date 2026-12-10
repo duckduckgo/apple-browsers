@@ -539,7 +539,8 @@ struct PageContextLinkedPageTests {
                                        aiChatMenuConfiguration: MockAIChatConfig(),
                                        isLoadedInSidebar: false,
                                        faviconManagement: FaviconManagerMock(),
-                                       linkedPageLoader: loader)
+                                       linkedPageLoader: loader,
+                                       now: { Date(timeIntervalSinceReferenceDate: 0) })
     }
 
     private static let page = AIChatPageContextData(title: "Linked", favicon: [], url: "https://example.com/linked",

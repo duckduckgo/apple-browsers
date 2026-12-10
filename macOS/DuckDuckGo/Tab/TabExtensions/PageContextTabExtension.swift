@@ -49,6 +49,7 @@ final class PageContextTabExtension {
     private let featureFlagger: FeatureFlagger
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let extractionPixelHandler: PageContextExtractionPixelFiring
+    private let now: () -> Date
     private var mainFrameMIMECache = MainFrameMIMECache()
     private var pendingSettledNavigationURL: URL?
 
@@ -138,13 +139,15 @@ final class PageContextTabExtension {
         isLoadedInSidebar: Bool,
         faviconManagement: FaviconManagement,
         linkedPageLoader: LinkedPageContextLoading,
-        browserTools: AIChatBrowserToolsService = Application.appDelegate.aiChatBrowserToolsService
+        browserTools: AIChatBrowserToolsService = Application.appDelegate.aiChatBrowserToolsService,
+        now: @escaping () -> Date = Date.init
     ) {
         self.tabID = tabID
         self.browserTools = browserTools
         self.featureFlagger = featureFlagger
         self.privacyConfigurationManager = privacyConfigurationManager
         self.extractionPixelHandler = extractionPixelHandler
+        self.now = now
         self.aiChatSessionStore = aiChatSessionStore
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.isLoadedInSidebar = isLoadedInSidebar
@@ -653,13 +656,13 @@ final class PageContextTabExtension {
             return
         }
 
-        let startedAt = Date()
+        let startedAt = now()
         let title = content.title ?? ""
         let wasForced = shouldForceContextCollection
         Task { @MainActor [weak self] in
             let result = await DocumentPageContextProvider.makeDocumentContext(webView: webView, url: url, title: title)
             guard let self else { return }
-            let latency = PageContextExtractionLatencyBucket(seconds: Date().timeIntervalSince(startedAt))
+            let latency = PageContextExtractionLatencyBucket(seconds: self.now().timeIntervalSince(startedAt))
             self.shouldForceContextCollection = false
 
             // The read is async: the tab may have navigated while it was in flight. Delivering now
@@ -792,7 +795,7 @@ final class PageContextTabExtension {
         aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContext(nil)
         autoAttachSuppression.selectionActionOpenedSidebar()
 
-        let startedAt = Date()
+        let startedAt = now()
         let task = Task { @MainActor [weak self, linkedPageLoader] () -> LinkedPageContextLoadResult? in
             let loaded = await linkedPageLoader.load(url)
             guard let self, !Task.isCancelled else { return nil }
@@ -804,7 +807,7 @@ final class PageContextTabExtension {
                 self.isLinkedPageInSlot = false
                 self.contentBeforeLinkedPageHold = nil
             }
-            let latency = PageContextExtractionLatencyBucket(seconds: Date().timeIntervalSince(startedAt))
+            let latency = PageContextExtractionLatencyBucket(seconds: self.now().timeIntervalSince(startedAt))
             switch result {
             case .success(let pageContext):
                 self.cachedPageContext = self.replaceFaviconURLWithEncodedData(pageContext)

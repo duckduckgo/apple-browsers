@@ -460,7 +460,7 @@ public enum FeatureFlag: String {
     case appRatingPromptCoordination
 
     /// Skips launch modals when the user comes back soon after leaving, for example after copying a password.
-    /// https://app.asana.com/1/137249556945/task/1221234140454840
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221393140624580
     case skipPromosOnQuickReturn
 
     /// Test-only feature flag for verifying UI test override mechanism.

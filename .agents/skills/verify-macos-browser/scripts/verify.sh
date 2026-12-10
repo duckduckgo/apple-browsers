@@ -487,6 +487,25 @@ build)
         (( skipped )) || { echo "ONBOARDING NOT SKIPPED: no regular tab, a Welcome tab left, or the app isn't frontmost"; exit 2; }
         echo "onboarding skipped"
     fi
+    if [[ -n "$VM" && "$CONFIGURATION" == Debug ]]; then
+        # After a CI run, the VPN agent's login item still carries the CI agent's launch constraint, so launchd refuses
+        # this build's agent (VM log: "Launch Constraint Violation") and the VPN stays at Connecting. The item is
+        # dropped only after the second failed spawn; the job booted out then, the app's next registration (when the
+        # VPN is turned on) makes a new item for this build's agent.
+        agent=$(on_target 'scutil --nc list | grep -q "com\.duckduckgo\.macos\.vpn" || { echo none; exit; }
+            job="gui/$(id -u)/com.duckduckgo.macos.vpn.debug"
+            for i in $(seq 40); do
+                p=$(launchctl print "$job" 2>/dev/null)
+                [[ -z "$p" ]] && (( i > 20 )) && { echo none; exit; }
+                [[ "$p" == *"job state = running"* ]] && { echo running; exit; }
+                runs=$(sed -n "s/^[[:space:]]*runs = //p" <<< "$p")
+                if [[ "$p" == *"job state = spawn failed"* ]] && (( ${runs:-0} >= 2 )); then
+                    launchctl bootout "$job"; echo booted-out; exit
+                fi
+                sleep 1
+            done; echo none')
+        [[ "$agent" == booted-out ]] && echo "VPN agent booted out: registered under another build's signature"
+    fi
     echo "pid=$pid language=$language locale=$locale automation=$automation${VM:+ vm=$VM}"
     ;;
 vpn)

@@ -87,7 +87,21 @@ def variable_position(path: Path_, english: Dict[Path_, str]) -> int:
         variable = path[0]
     else:
         return 1
-    return next((position for value in english.values() if (position := specifiers(value)[1].get(variable))), 1)
+    return next((min(positions) for value in english.values() if (positions := specifiers(value)[1].get(variable))), 1)
+
+
+def binding_problem(translation: str, english: List[str]) -> Optional[str]:
+    """Describe a plural variable the translation binds to an argument that English doesn't bind it to."""
+    english_variables: Dict[str, Set[int]] = {}
+    for value in english:
+        for variable, positions in specifiers(value)[1].items():
+            english_variables.setdefault(variable, set()).update(positions)
+    for variable, positions in sorted(specifiers(translation)[1].items()):
+        extra = positions - english_variables.get(variable, positions)
+        if extra:
+            english_positions = ' or '.join(str(position) for position in sorted(english_variables[variable]))
+            return f"Plural variable {variable} is argument {min(extra)}, English has {english_positions}"
+    return None
 
 
 def english_counterparts(path: Path_, english: Dict[Path_, str]) -> Tuple[List[str], str]:
@@ -160,10 +174,12 @@ def bind_substitutions(value: str, localization: dict) -> str:
     if not isinstance(substitutions, dict):
         return value
     def bind(match: re.Match) -> str:
+        if match[0] == '%%':
+            return match[0]
         substitution = substitutions.get(match[1])
         argument = substitution.get('argNum') if isinstance(substitution, dict) else None
         return f'%{argument}$#@{match[1]}@' if isinstance(argument, int) else match[0]
-    return re.sub(r'%#@(\w+)@', bind, value)
+    return re.sub(r'%%|%#@(\w+)@', bind, value)
 
 
 def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple[str, str], Dict[Path_, str]]]:
@@ -202,7 +218,8 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
         return [finding(False, 'Empty translation')] if english_text.strip() else []
 
     findings = []
-    problem = placeholder_problem(translation, english_specifiers, is_plural(path), variable_position(path, english))
+    problem = (placeholder_problem(translation, english_specifiers, is_plural(path), variable_position(path, english))
+               or binding_problem(translation, english_specifiers))
     if problem:
         findings.append(finding(True, problem))
     findings.extend(finding(True, problem) for problem in (link_problem(translation, english_text),

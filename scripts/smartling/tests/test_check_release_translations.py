@@ -196,6 +196,19 @@ class CheckTests(unittest.TestCase):
         self.assertEqual([(f.needs_fix, f.problem) for f in findings],
                          [(True, 'Plural variable count is argument 1, English has 2')])
 
+    def testWhenAPluralVariableReadsTwoArgumentsThenEitherOrderPasses(self):
+        english = '%1$#@count@ of %2$#@count@'
+        self.assertIsNone(CHECK.binding_problem('%2$#@count@ von %1$#@count@', [english]))
+        self.assertEqual(CHECK.binding_problem('%1$#@count@ von %3$#@count@', [english]),
+                         'Plural variable count is argument 3, English has 1 or 2')
+
+    def testWhenAPluralVariableIsNamedArgThenItsBindingIsChecked(self):
+        self.assertEqual(CHECK.binding_problem('%1$#@arg@', ['%2$#@arg@']), 'Plural variable arg is argument 1, English has 2')
+
+    def testWhenAnXcstringsValueEscapesAPercentThenItIsNotBound(self):
+        localization = {'substitutions': {'count': {'argNum': 2}}}
+        self.assertEqual(CHECK.bind_substitutions('%%#@count@ and %#@count@', localization), '%%#@count@ and %2$#@count@')
+
     def testWhenXcstringsSubstitutionsAreReorderedThenTheirArgNumBindsThem(self):
         def localization(format_key, total_variant):
             def substitution(argument, variant):

@@ -90,12 +90,13 @@ jobs:
 
     outputs:
       include: ${{ steps.matrix.outputs.include }}
-      checkout-ref: ${{ steps.matrix.outputs.checkout-ref }}
+      checkout-ref: ${{ steps.checkout.outputs.commit }}
       run-production: ${{ steps.modes.outputs.run-production }}
       run-internal: ${{ steps.modes.outputs.run-internal }}
       diagnostics-mode: ${{ steps.modes.outputs.diagnostics-mode }}
     steps:
       - name: Check out repository
+        id: checkout
         uses: actions/checkout@v6
         with:
           ref: ${{ inputs.branch || github.sha }}
@@ -136,8 +137,6 @@ jobs:
           NIGHTLY_ONLY: ${{ inputs.nightly-only == true }}
         run: |
           selection='.github/ios-ui-test-selection.json'
-          checkout_ref=$(git rev-parse HEAD)
-          echo "checkout-ref=$checkout_ref" >> "$GITHUB_OUTPUT"
 
           # Enforce shared launch setup independently of compiled method selection.
           # KeyboardSettingsUITests and GlobalPrivacyControlUITests from main own launch setup outside UITestCase.
@@ -150,13 +149,17 @@ jobs:
             exit 1
           fi
           if [[ "$NIGHTLY_ONLY" == true ]]; then
-            if ! jq -e '.testTargets[0] | .selectedTests == null and ((.skippedTests // []) | length == 0)' \
-                'iOS/UITests/UI Tests.xctestplan' > /dev/null; then
-              echo "::error::Migration nightly requires an unrestricted UI Tests.xctestplan."
+            if ! jq -e --slurpfile selection "$selection" '
+                [$selection[0].standard | to_entries[] | .key as $class | .value[] | $class + "/" + .] as $standard
+                | .testTargets[0]
+                | .selectedTests == null and (((.skippedTests // []) | map(rtrimstr("()"))) - $standard | length == 0)
+                ' 'iOS/UITests/UI Tests.xctestplan' > /dev/null; then
+              echo "::error::The migration nightly plan must include all classes and may skip only methods listed in standard."
               exit 1
             fi
             exit 0
           fi
+          # New compiled methods default to nightly. Add a method under standard to opt it into existing runs.
           tests=$(jq -ec '.standard | keys' "$selection")
           requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
 
@@ -399,7 +402,9 @@ jobs:
 
   test-report:
     name: Report test results
-    if: always() && needs.build-for-testing.outputs.include != '' && needs.build-for-testing.outputs.include != '[]'
+    if: |
+      always() && needs.should-run-checks.outputs.should_run == 'true' &&
+      (inputs.nightly-only != true || (needs.build-for-testing.outputs.include != '' && needs.build-for-testing.outputs.include != '[]'))
     needs: [should-run-checks, setup-tests, build-for-testing, ui-tests-production, ui-tests-internal]
     runs-on: ubuntu-latest
 
@@ -411,10 +416,9 @@ jobs:
     - name: Check out repository
       uses: actions/checkout@v6
       with:
-        ref: ${{ inputs.branch || github.sha }}
+        ref: ${{ needs.setup-tests.outputs.checkout-ref || inputs.branch || github.sha }}
 
     - name: Download test reports
-      continue-on-error: ${{ needs.setup-tests.outputs.run-production != 'true' }}
       uses: actions/download-artifact@v7
       with:
         pattern: "ios-testreport-*"
@@ -425,36 +429,33 @@ jobs:
       if: always()
       working-directory: ${{ github.workspace }}
       env:
-        MATRIX: ${{ needs.build-for-testing.outputs.include }}
+        MATRIX: ${{ needs.build-for-testing.outputs.include || needs.setup-tests.outputs.include }}
         RUN_PRODUCTION: ${{ needs.setup-tests.outputs.run-production }}
         RUN_INTERNAL: ${{ needs.setup-tests.outputs.run-internal }}
       run: |
-        cells=$(jq -er '.[] | .test + "-" + .device' <<< "$MATRIX")
-        failed=false
+        # Stable per-class/device/mode artifacts replace rerun reports, as in macOS.
         for mode in production internal; do
           if [[ "$mode" == production && "$RUN_PRODUCTION" != true ]] || \
              [[ "$mode" == internal && "$RUN_INTERNAL" != true ]]; then
             continue
           fi
           while IFS= read -r cell; do
-            report="reports/${cell}-${mode}"
-            if [[ ! -s "$report.xml" || -e "$report.invalid" ]]; then
-              if [[ "$mode" == production ]]; then
-                echo "::error::Missing or invalid production UI test report for $cell."
-                failed=true
-              else
-                echo "::warning::Missing or invalid internal UI test report for $cell."
-              fi
+            if [[ ! -s "reports/${cell}-${mode}.xml" ]]; then
+              echo "::error::Missing report for ${cell}-${mode}."
+              exit 1
             fi
-          done <<< "$cells"
+          done < <(jq -r '.[] | .test + "-" + .device' <<< "$MATRIX")
         done
-        [[ "$failed" == false ]]
+        if compgen -G 'reports/*.invalid' > /dev/null; then
+          echo "::error::A UI-test job did not produce valid execution results. Check its logs and xcresult."
+          exit 1
+        fi
 
     - name: Report every failed test attempt
       if: always()
       working-directory: ${{ github.workspace }}
       env:
-        MATRIX: ${{ needs.build-for-testing.outputs.include }}
+        MATRIX: ${{ needs.build-for-testing.outputs.include || needs.setup-tests.outputs.include }}
         RUN_PRODUCTION: ${{ needs.setup-tests.outputs.run-production }}
         RUN_INTERNAL: ${{ needs.setup-tests.outputs.run-internal }}
         RUN_ID: ${{ github.run_id }}
@@ -463,11 +464,11 @@ jobs:
 
     - name: Publish tests report
       uses: mikepenz/action-junit-report@v6
-      if: always() && (needs.setup-tests.outputs.run-production == 'true' || hashFiles('reports/*.xml') != '')
+      if: always()
       with:
         check_name: ${{ inputs.nightly-only && 'Nightly iOS UI Tests Report' || 'Tests Report' }}
         report_paths: "reports/*.xml"
-        require_tests: ${{ needs.setup-tests.outputs.run-production == 'true' }}
+        require_tests: true
         check_retries: true
         group_reports: false
         flaky_summary: true

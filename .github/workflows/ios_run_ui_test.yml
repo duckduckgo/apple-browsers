@@ -247,11 +247,6 @@ jobs:
         xcbeautify --report junit --report-path reports --junit-report-filename "$file" < ui-tests.log
         # Replace the default test suite name with the test id for better grouping in the test report
         sed -i '' "s/Selected tests/${test_id}/" "reports/$file"
-        test_count=$(xmllint --xpath 'count(//testcase)' "reports/$file")
-        if [[ "$test_count" == 0 ]]; then
-          echo "::error::JUnit report contains no test cases."
-          exit 1
-        fi
         xcrun xcresulttool get test-results summary \
           --path TestResults.xcresult --compact > results-summary.json
         if ! jq -e '(.totalTestCount | type) == "number" and ((.skippedTests // 0) | type) == "number" and (.totalTestCount > (.skippedTests // 0))' results-summary.json >/dev/null; then

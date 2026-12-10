@@ -67,6 +67,9 @@
 /* Title for the control widget when enabled */
 "vpn.control.widget.on" = "VPN is ON";
 
+/* Placeholder in the field at the top of the Duck.ai recent chats widget, which starts a new chat */
+"widget.duckai.recent-chats.ask.placeholder" = "Ask anything privately";
+
 /* Guidance in the Duck.ai recent chats widget when the user turned Duck.ai off */
 "widget.duckai.recent-chats.disabled.message" = "Turn it on in DuckDuckGo Settings.";
 
@@ -76,14 +79,8 @@
 /* Shown beside a chat in the Duck.ai recent chats widget when it was edited less than a minute ago */
 "widget.duckai.recent-chats.edited.now" = "Now";
 
-/* Shown beside a chat in the Duck.ai recent chats widget when it was last edited yesterday */
-"widget.duckai.recent-chats.edited.yesterday" = "Yesterday";
-
 /* Message in the Duck.ai recent chats widget when the user has no chats yet */
-"widget.duckai.recent-chats.empty.message" = "Your recent chats will appear here";
-
-/* Button in the Duck.ai recent chats widget that starts a new chat */
-"widget.duckai.recent-chats.new-chat" = "New Chat";
+"widget.duckai.recent-chats.empty.message" = "Your recent chats will show up here.";
 
 /* Accessibility label for the pin icon on a pinned chat in the Duck.ai recent chats widget */
 "widget.duckai.recent-chats.pinned" = "Pinned";
@@ -106,7 +103,7 @@
 /* Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget */
 "widget.duckai.recent-chats.sample.6" = "Birthday gift ideas";
 
-/* Title at the top of the Duck.ai recent chats widget. Feature name */
+/* Placeholder in the field of the small Duck.ai recent chats widget, which starts a new chat. Feature name */
 "widget.duckai.recent-chats.title" = "Duck.ai";
 
 /* Shown in the Duck.ai recent chats widget for a chat that has no title */

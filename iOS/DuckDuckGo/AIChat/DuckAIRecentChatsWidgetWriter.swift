@@ -25,6 +25,7 @@ import FeatureFlags_iOS
 import Foundation
 import os.log
 import PrivacyConfig
+import UIKit
 import WidgetKit
 
 /// Whether the app may put chat titles on the home screen.
@@ -40,15 +41,20 @@ struct DuckAIRecentChatsWidgetAvailability {
     }
 }
 
-/// Keeps the widget's copy of the recent chats in the App Group container in step with native chat storage.
+/// Keeps the widget's copy of the recent chats, and small pictures of the images they made, in the App Group
+/// container in step with native chat storage.
 /// Removes the copy whenever the widget may not show chats, so no title outlives the user turning Duck.ai off.
 final class DuckAIRecentChatsWidgetWriter {
 
     typealias Debounce = (AnyPublisher<[DuckAiChatRecord], Error>, DispatchQueue) -> AnyPublisher<[DuckAiChatRecord], Error>
 
+    /// The thumbnail is about 40 points square; 3× with room for an aspect-fill crop.
+    static let thumbnailMaxPixelSize = 180
+
     private let chatsObserver: DuckAiNativeChatsObserving?
+    private let readFile: (String) -> Data?
     private let isAvailable: () -> Bool
-    private let fileURL: URL
+    private let location: DuckAIWidgetsLocation
     private let notificationCenter: NotificationCenter
     private let queue: DispatchQueue
     private let debounce: Debounce
@@ -58,17 +64,21 @@ final class DuckAIRecentChatsWidgetWriter {
     private var chatsCancellable: AnyCancellable?
     private var settingsObserver: NSObjectProtocol?
 
-    /// - Parameter chatsObserver: the normal (non-Fire) chat storage, or `nil` when native storage is off.
+    /// - Parameters:
+    ///   - chatsObserver: the normal (non-Fire) chat storage, or `nil` when native storage is off.
+    ///   - readFile: the bytes of a file in that storage, by its UUID.
     init(chatsObserver: DuckAiNativeChatsObserving?,
+         readFile: @escaping (String) -> Data?,
          isAvailable: @escaping () -> Bool,
-         fileURL: URL,
+         location: DuckAIWidgetsLocation,
          notificationCenter: NotificationCenter = .default,
          queue: DispatchQueue = DispatchQueue(label: "com.duckduckgo.duckai.recent-chats-widget", qos: .utility),
          debounce: @escaping Debounce = { $0.debounce(for: .seconds(1), scheduler: $1).eraseToAnyPublisher() },
          reloadTimelines: @escaping () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: DuckAIRecentChatsWidget.kind) }) {
         self.chatsObserver = chatsObserver
+        self.readFile = readFile
         self.isAvailable = isAvailable
-        self.fileURL = fileURL
+        self.location = location
         self.notificationCenter = notificationCenter
         self.queue = queue
         self.debounce = debounce
@@ -85,7 +95,7 @@ final class DuckAIRecentChatsWidgetWriter {
         }
         queue.async { [weak self] in
             guard let self else { return }
-            self.written = self.readSnapshot()
+            self.written = self.location.readRecentChats()
             self.reconcile()
         }
     }
@@ -104,60 +114,122 @@ final class DuckAIRecentChatsWidgetWriter {
             return
         }
         guard chatsCancellable == nil else { return }
-        let debounced = DebouncedChatsObserver(upstream: chatsObserver, queue: queue, debounce: debounce)
-        chatsCancellable = ChatHistoryReader(observer: debounced).chatsPublisher()
+        // Debounced before decoding, so a streamed reply costs one decode, off the main thread.
+        chatsCancellable = debounce(chatsObserver.chatsPublisher(), queue)
             .sink(receiveCompletion: { [weak self] completion in
                 guard case .failure(let error) = completion else { return }
                 Logger.aiChat.error("[RecentChatsWidget] Couldn't observe chats: \(error.localizedDescription, privacy: .public)")
                 // Lets the next refresh subscribe again instead of keeping stale titles until relaunch.
                 self?.queue.async { self?.chatsCancellable = nil }
-            }, receiveValue: { [weak self] chats in
-                self?.queue.async { self?.write(DuckAIRecentChatsSnapshot(mapping: chats)) }
+            }, receiveValue: { [weak self] records in
+                self?.queue.async { self?.write(records) }
             })
     }
 
-    private func write(_ snapshot: DuckAIRecentChatsSnapshot) {
+    private func write(_ records: [DuckAiChatRecord]) {
         guard isAvailable() else {
             removeSnapshot()
             return
         }
+        let decoded = records.compactMap { try? DuckAiChat.decode(from: $0.data) }
+        let snapshot = DuckAIRecentChatsSnapshot(mapping: decoded.map { ($0.chat, $0.lastMessageContent) })
+            .keepingThumbnails(where: makeThumbnailIfNeeded)
         guard snapshot != written else { return }
         do {
-            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(snapshot).write(to: fileURL, options: .atomic)
+            try FileManager.default.createDirectory(at: location.directoryURL, withIntermediateDirectories: true)
+            try JSONEncoder().encode(snapshot).write(to: location.recentChatsFileURL, options: .atomic)
             written = snapshot
+            removeThumbnails(except: Set(snapshot.chats.compactMap(\.thumbnailFileName)))
             reloadTimelines()
         } catch {
             Logger.aiChat.error("[RecentChatsWidget] Couldn't write chats: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    private func removeSnapshot() {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+    /// Makes the thumbnail once; a chat's picture doesn't change under the same file.
+    private func makeThumbnailIfNeeded(fileName: String) -> Bool {
+        let url = location.thumbnailURL(fileName: fileName)
+        if FileManager.default.fileExists(atPath: url.path) { return true }
+        let fileRef = (fileName as NSString).deletingPathExtension
+        guard let data = readFile(fileRef),
+              let image = DuckAIStoredImage.thumbnail(from: data, maxPixelSize: Self.thumbnailMaxPixelSize),
+              let jpeg = image.jpegData(compressionQuality: 0.8) else { return false }
         do {
-            try FileManager.default.removeItem(at: fileURL)
+            try FileManager.default.createDirectory(at: location.thumbnailsDirectoryURL, withIntermediateDirectories: true)
+            try jpeg.write(to: url, options: .atomic)
+            return true
+        } catch {
+            Logger.aiChat.error("[RecentChatsWidget] Couldn't write a thumbnail: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    private func removeThumbnails(except kept: Set<String>) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: location.thumbnailsDirectoryURL.path)) ?? []
+        for name in names where !kept.contains(name) {
+            try? FileManager.default.removeItem(at: location.thumbnailURL(fileName: name))
+        }
+    }
+
+    private func removeSnapshot() {
+        try? FileManager.default.removeItem(at: location.thumbnailsDirectoryURL)
+        guard FileManager.default.fileExists(atPath: location.recentChatsFileURL.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: location.recentChatsFileURL)
             written = nil
             reloadTimelines()
         } catch {
             Logger.aiChat.error("[RecentChatsWidget] Couldn't remove chats: \(error.localizedDescription, privacy: .public)")
         }
     }
-
-    private func readSnapshot() -> DuckAIRecentChatsSnapshot? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        return try? JSONDecoder().decode(DuckAIRecentChatsSnapshot.self, from: data)
-    }
 }
 
 extension DuckAIRecentChatsSnapshot {
 
-    /// Keeps the reader's order and drops chats whose edit date can't be read, since the widget sorts and dates by it.
-    init(mapping chats: [DuckAiChat]) {
-        self.init(chats: chats.lazy.compactMap { chat in
-            DuckAIRecentChatsSnapshot.date(fromISO8601: chat.lastEdit).map {
-                Chat(id: chat.chatId, title: chat.title, lastEdit: $0, isPinned: chat.pinned)
-            }
-        }.prefix(DuckAIRecentChatsWidget.maxChats).map { $0 })
+    /// The most recently edited first; a pinned chat keeps its place in time and only shows its pin. Drops chats whose
+    /// edit date can't be read, since the widget sorts and dates by it.
+    init(mapping chats: [(chat: DuckAiChat, lastMessageContent: String?)]) {
+        let dated = chats.compactMap { entry in
+            Self.date(fromISO8601: entry.chat.lastEdit).map { (entry.chat, entry.lastMessageContent, $0) }
+        }
+        let sorted = dated.sorted { $0.2 > $1.2 }
+        self.init(chats: sorted.prefix(DuckAIRecentChatsWidget.maxChats).map { chat, lastMessageContent, lastEdit in
+            Chat(id: chat.chatId,
+                 title: chat.title,
+                 lastEdit: lastEdit,
+                 isPinned: chat.pinned,
+                 preview: Self.preview(from: lastMessageContent),
+                 thumbnailFileName: Self.thumbnailFileName(for: chat))
+        })
+    }
+
+    /// Drops the thumbnail of any chat whose picture couldn't be made.
+    func keepingThumbnails(where isAvailable: (String) -> Bool) -> DuckAIRecentChatsSnapshot {
+        DuckAIRecentChatsSnapshot(chats: chats.map { chat in
+            guard let fileName = chat.thumbnailFileName, !isAvailable(fileName) else { return chat }
+            return Chat(id: chat.id, title: chat.title, lastEdit: chat.lastEdit, isPinned: chat.isPinned, preview: chat.preview)
+        })
+    }
+
+    /// The first words of a reply as one plain line: Markdown markers and line breaks would read as noise in a row.
+    static func preview(from content: String?) -> String? {
+        guard let content else { return nil }
+        let head = String(content.prefix(600))
+        let lines = head.components(separatedBy: .newlines)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+            .map { $0.replacingOccurrences(of: #"^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+"#, with: "", options: .regularExpression) }
+        let markdown = lines.joined(separator: " ")
+        let plain = (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            .map { String($0.characters) } ?? markdown
+        let text = plain.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return text.isEmpty ? nil : String(text.prefix(200))
+    }
+
+    /// Named after the chat's last file, so an unchanged picture keeps its thumbnail across writes.
+    private static func thumbnailFileName(for chat: DuckAiChat) -> String? {
+        guard chat.chatType == .imageGeneration, let fileRef = chat.fileRefs.last, !fileRef.isEmpty,
+              fileRef.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
+        return fileRef + ".jpg"
     }
 
     private static func date(fromISO8601 string: String) -> Date? {
@@ -166,17 +238,5 @@ extension DuckAIRecentChatsSnapshot {
         if let date = formatter.date(from: string) { return date }
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.date(from: string)
-    }
-}
-
-/// Debounces before `ChatHistoryReader` decodes, so a streamed reply costs one decode, off the main thread.
-private struct DebouncedChatsObserver: DuckAiNativeChatsObserving {
-
-    let upstream: DuckAiNativeChatsObserving
-    let queue: DispatchQueue
-    let debounce: DuckAIRecentChatsWidgetWriter.Debounce
-
-    func chatsPublisher() -> AnyPublisher<[DuckAiChatRecord], Error> {
-        debounce(upstream.chatsPublisher(), queue)
     }
 }

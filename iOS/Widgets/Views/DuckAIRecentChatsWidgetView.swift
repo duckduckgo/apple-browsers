@@ -23,6 +23,7 @@ import DesignResourcesKitIcons
 import SwiftUI
 import WidgetKit
 
+/// A field like the Search widget's on top, then the chats as a plain list like the Notes widget.
 struct DuckAIRecentChatsWidgetView: View {
 
     @Environment(\.widgetFamily) private var family
@@ -33,29 +34,31 @@ struct DuckAIRecentChatsWidgetView: View {
         DesignSystemWidgetContainerView {
             switch entry.state {
             case .chats(let chats):
-                VStack(alignment: .leading, spacing: 0) {
-                    DuckAIRecentChatsHeader(showsNewChatButton: true)
-                    DuckAIRecentChatsList(chats: Array(chats.prefix(layout.rows)), layout: layout, now: entry.date)
-                        .padding(.top, layout.listTopPadding)
-                    Spacer(minLength: 0)
+                if family == .systemSmall, let newest = chats.first {
+                    DuckAIRecentChatsSmallView(chat: newest, now: entry.date)
+                } else {
+                    DuckAIRecentChatsListView(chats: chats, layout: DuckAIRecentChatsLayout(family: family), now: entry.date)
                 }
             case .empty:
                 DuckAIRecentChatsEmptyView(isSmall: family == .systemSmall)
             case .disabled:
-                DuckAIRecentChatsDisabledView(isSmall: family == .systemSmall)
+                DuckAIRecentChatsDisabledView()
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .widgetURL(backgroundURL)
     }
 
-    private var layout: DuckAIRecentChatsLayout {
-        DuckAIRecentChatsLayout(family: family)
-    }
-
-    /// A tap outside a row or button starts a new chat; with Duck.ai off it only opens the app.
+    /// A tap outside the field and rows opens the small widget's chat, or starts a new one; with Duck.ai off it only opens the app.
     private var backgroundURL: URL? {
-        entry.state == .disabled ? nil : DuckAIRecentChatsLinks.newChat
+        switch entry.state {
+        case .chats(let chats) where family == .systemSmall:
+            return chats.first.map(DuckAIRecentChatsLinks.chat) ?? DuckAIRecentChatsLinks.newChat
+        case .chats, .empty:
+            return DuckAIRecentChatsLinks.newChat
+        case .disabled:
+            return nil
+        }
     }
 }
 
@@ -70,128 +73,217 @@ enum DuckAIRecentChatsLinks {
 
 struct DuckAIRecentChatsLayout {
 
-    let rows: Int
-    let rowHeight: CGFloat
-    let showsAge: Bool
-    let listTopPadding: CGFloat
+    /// Rows top to bottom; extra large puts two such columns side by side.
+    let rowsPerColumn: Int
+    let columns: Int
+    /// The time and start of the last reply under the title, and the chat's picture.
+    let showsDetail: Bool
 
     init(family: WidgetFamily) {
         switch family {
+        case .systemExtraLarge:
+            rowsPerColumn = 4
+            columns = 2
+            showsDetail = true
         case .systemLarge:
-            rows = 6
-            rowHeight = 50
-            showsAge = true
-            listTopPadding = 8
-        case .systemMedium:
-            rows = 3
-            rowHeight = 32
-            showsAge = true
-            listTopPadding = 6
+            rowsPerColumn = 5
+            columns = 1
+            showsDetail = true
         default:
-            rows = 3
-            rowHeight = 32
-            showsAge = false
-            listTopPadding = 6
+            rowsPerColumn = 2
+            columns = 1
+            showsDetail = false
         }
     }
 }
 
-// MARK: - Header
+// MARK: - Field
 
-private struct DuckAIRecentChatsHeader: View {
+/// Opens a new chat, as the Search widget's field starts a search.
+private struct DuckAIRecentChatsField: View {
 
-    let showsNewChatButton: Bool
+    let placeholder: String
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(uiImage: DesignSystemImages.Color.Size24.aiChat)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 22, height: 22)
-                .accessibilityHidden(true)
-                .makeAccentable()
+        Link(destination: DuckAIRecentChatsLinks.newChat) {
+            HStack(spacing: 8) {
+                Image(uiImage: DesignSystemImages.Color.Size24.aiChat)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
+                    .makeAccentable()
 
-            Text(UserText.recentChatsTitle)
-                .daxSubheadSemibold()
-                .foregroundStyle(Color(designSystemColor: .textPrimary))
-                .lineLimit(1)
+                Text(placeholder)
+                    .daxBodyRegular()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(Color(designSystemColor: .textSecondary))
+                    .makeAccentable()
 
-            Spacer(minLength: 4)
-
-            if showsNewChatButton {
-                Link(destination: DuckAIRecentChatsLinks.newChat) {
-                    Image(uiImage: DesignSystemImages.Glyphs.Size16.aiChatAdd)
-                        .renderingMode(.template)
-                        .foregroundStyle(Color(designSystemColor: .icons))
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color(designSystemColor: .controlsFillPrimary)))
-                        .makeAccentable()
-                }
-                .accessibilityLabel(UserText.recentChatsNewChat)
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 12)
+            .frame(height: 46)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .renderAwareBackgroundFill()
+                    .shadow(color: Color(designSystemColor: .shadowSecondary), radius: 12, x: 0, y: 8)
+                    .makeAccentable()
+            )
+            .contentShape(Rectangle())
         }
-        .frame(height: 28)
     }
 }
 
 // MARK: - Chats
 
-private struct DuckAIRecentChatsList: View {
+private struct DuckAIRecentChatsSmallView: View {
+
+    let chat: DuckAIRecentChatsSnapshot.Chat
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            DuckAIRecentChatsField(placeholder: UserText.recentChatsTitle)
+
+            Spacer(minLength: 8)
+
+            DuckAIRecentChatTitle(chat: chat, lineLimit: 2)
+
+            Spacer(minLength: 4)
+
+            Text(DuckAIRecentChatAge(lastEdit: chat.lastEdit, now: now).text)
+                .daxFootnoteRegular()
+                .foregroundStyle(Color(designSystemColor: .textSecondary))
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct DuckAIRecentChatsListView: View {
 
     let chats: [DuckAIRecentChatsSnapshot.Chat]
     let layout: DuckAIRecentChatsLayout
     let now: Date
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(chats.enumerated()), id: \.element.id) { index, chat in
-                if index > 0 {
-                    Rectangle()
-                        .fill(Color(designSystemColor: .lines))
-                        .frame(height: 1 / 3)
+        VStack(spacing: 6) {
+            DuckAIRecentChatsField(placeholder: UserText.recentChatsAskPlaceholder)
+
+            HStack(alignment: .top, spacing: 24) {
+                ForEach(0..<layout.columns, id: \.self) { column in
+                    DuckAIRecentChatsColumn(chats: chatsInColumn(column), rows: layout.rowsPerColumn, showsDetail: layout.showsDetail, now: now)
                 }
-                Link(destination: DuckAIRecentChatsLinks.chat(chat)) {
-                    DuckAIRecentChatRow(chat: chat, showsAge: layout.showsAge, now: now)
-                        .frame(minHeight: layout.rowHeight)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func chatsInColumn(_ column: Int) -> [DuckAIRecentChatsSnapshot.Chat] {
+        Array(chats.dropFirst(column * layout.rowsPerColumn).prefix(layout.rowsPerColumn))
+    }
+}
+
+/// Rows share the column's height evenly, so a column with fewer chats keeps their spacing and leaves the rest empty.
+private struct DuckAIRecentChatsColumn: View {
+
+    let chats: [DuckAIRecentChatsSnapshot.Chat]
+    let rows: Int
+    let showsDetail: Bool
+    let now: Date
+
+    var body: some View {
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                ForEach(Array(chats.enumerated()), id: \.element.id) { index, chat in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Color(designSystemColor: .lines))
+                            .frame(height: 1 / 3)
+                    }
+                    Link(destination: DuckAIRecentChatsLinks.chat(chat)) {
+                        DuckAIRecentChatRow(chat: chat, showsDetail: showsDetail, now: now)
+                            .frame(height: proxy.size.height / CGFloat(rows))
+                    }
                 }
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
 private struct DuckAIRecentChatRow: View {
 
     let chat: DuckAIRecentChatsSnapshot.Chat
-    let showsAge: Bool
+    let showsDetail: Bool
     let now: Date
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                DuckAIRecentChatTitle(chat: chat, lineLimit: 1)
+
+                if showsDetail {
+                    HStack(spacing: 6) {
+                        Text(DuckAIRecentChatAge(lastEdit: chat.lastEdit, now: now).text)
+                            .fixedSize()
+                        if let preview = chat.preview {
+                            Text(preview)
+                                .lineLimit(1)
+                                .privacySensitive()
+                        }
+                    }
+                    .daxSubheadRegular()
+                    .foregroundStyle(Color(designSystemColor: .textSecondary))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if showsDetail, let thumbnail {
+                Image(uiImage: thumbnail)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+                    .privacySensitive()
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var thumbnail: UIImage? {
+        guard let fileName = chat.thumbnailFileName,
+              let url = DuckAIWidgetsLocation.appGroup()?.thumbnailURL(fileName: fileName) else { return nil }
+        return UIImage(contentsOfFile: url.path)
+    }
+}
+
+/// The title, then the pin of a pinned chat.
+private struct DuckAIRecentChatTitle: View {
+
+    let chat: DuckAIRecentChatsSnapshot.Chat
+    let lineLimit: Int
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(chat.title(orFallback: UserText.recentChatsUntitledChat))
-                .daxSubheadRegular()
+                .daxHeadline()
                 .foregroundStyle(Color(designSystemColor: .textPrimary))
-                .lineLimit(1)
+                .lineLimit(lineLimit)
                 .truncationMode(.tail)
                 .privacySensitive()
-                .frame(maxWidth: .infinity, alignment: .leading)
 
             if chat.isPinned {
-                Image(uiImage: DesignSystemImages.Glyphs.Size12.pin)
+                Image(uiImage: DesignSystemImages.Glyphs.Size16.pin)
                     .renderingMode(.template)
                     .foregroundStyle(Color(designSystemColor: .iconsSecondary))
                     .accessibilityLabel(UserText.recentChatsPinned)
                     .makeAccentable()
             }
-
-            if showsAge {
-                Text(DuckAIRecentChatAge(lastEdit: chat.lastEdit, now: now).text)
-                    .daxFootnoteRegular()
-                    .foregroundStyle(Color(designSystemColor: .textSecondary))
-                    .lineLimit(1)
-                    .fixedSize()
-            }
         }
-        .contentShape(Rectangle())
     }
 }
 
@@ -205,10 +297,10 @@ private extension DuckAIRecentChatAge {
             return Self.abbreviated(DateComponents(minute: minutes))
         case .hours(let hours):
             return Self.abbreviated(DateComponents(hour: hours))
-        case .yesterday:
-            return UserText.recentChatsEditedYesterday
-        case .thisWeek(let date):
-            return date.formatted(.dateTime.weekday(.abbreviated))
+        case .days(let days):
+            return Self.abbreviated(DateComponents(day: days))
+        case .weeks(let weeks):
+            return Self.abbreviated(DateComponents(weekOfMonth: weeks))
         case .older(let date):
             return date.formatted(.dateTime.month(.abbreviated).day())
         }
@@ -229,58 +321,31 @@ private struct DuckAIRecentChatsEmptyView: View {
     let isSmall: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            DuckAIRecentChatsHeader(showsNewChatButton: false)
+        VStack(spacing: 0) {
+            DuckAIRecentChatsField(placeholder: isSmall ? UserText.recentChatsTitle : UserText.recentChatsAskPlaceholder)
 
-            Spacer(minLength: 4)
-
-            VStack(spacing: isSmall ? 8 : 10) {
-                if !isSmall {
-                    Image(uiImage: DesignSystemImages.Glyphs.Size24.chat)
-                        .renderingMode(.template)
-                        .foregroundStyle(Color(designSystemColor: .iconsSecondary))
-                        .accessibilityHidden(true)
-                        .makeAccentable()
-                }
-
-                Text(UserText.recentChatsEmptyMessage)
-                    .daxFootnoteRegular()
-                    .foregroundStyle(Color(designSystemColor: .textSecondary))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.9)
-
-                Link(destination: DuckAIRecentChatsLinks.newChat) {
-                    HStack(spacing: 4) {
-                        Image(uiImage: DesignSystemImages.Glyphs.Size16.aiChatAdd)
-                            .renderingMode(.template)
-                        Text(UserText.recentChatsNewChat)
-                            .daxFootnoteSemibold()
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(Color(designSystemColor: .accentContentPrimary))
-                    .padding(.horizontal, 12)
-                    .frame(height: 30)
-                    .background(Capsule().fill(Color(designSystemColor: .accentPrimary)))
-                    .makeAccentable()
-                }
-            }
-            .frame(maxWidth: .infinity)
-
-            Spacer(minLength: 0)
+            Text(UserText.recentChatsEmptyMessage)
+                .daxBodyRegular()
+                .foregroundStyle(Color(designSystemColor: .textSecondary))
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, 4)
         }
     }
 }
 
 private struct DuckAIRecentChatsDisabledView: View {
 
-    let isSmall: Bool
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            DuckAIRecentChatsHeader(showsNewChatButton: false)
-
-            Spacer(minLength: 4)
+        VStack(spacing: 6) {
+            Image(uiImage: DesignSystemImages.Color.Size24.aiChat)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+                .makeAccentable()
 
             VStack(spacing: 2) {
                 Text(UserText.recentChatsDisabledTitle)
@@ -291,12 +356,10 @@ private struct DuckAIRecentChatsDisabledView: View {
                     .foregroundStyle(Color(designSystemColor: .textSecondary))
             }
             .multilineTextAlignment(.center)
-            .lineLimit(isSmall ? 3 : 2)
+            .lineLimit(3)
             .minimumScaleFactor(0.9)
-            .frame(maxWidth: .infinity)
-
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -306,7 +369,8 @@ private extension DuckAIRecentChatsEntry {
     static var previews: [DuckAIRecentChatsEntry] {
         let now = Date()
         let longTitle = DuckAIRecentChatsSnapshot.Chat(id: "long", title: "Compare the best hiking routes around Lake Bled for a family with small kids",
-                                                       lastEdit: now.addingTimeInterval(-60 * 40), isPinned: false)
+                                                       lastEdit: now.addingTimeInterval(-60 * 40), isPinned: false,
+                                                       preview: "Lake Bled has three family-friendly routes, each under two hours.")
         let untitled = DuckAIRecentChatsSnapshot.Chat(id: "untitled", title: " ", lastEdit: now.addingTimeInterval(-20), isPinned: false)
         guard case .chats(let samples) = DuckAIRecentChatsEntry.sample(at: now).state else { return [] }
         return [

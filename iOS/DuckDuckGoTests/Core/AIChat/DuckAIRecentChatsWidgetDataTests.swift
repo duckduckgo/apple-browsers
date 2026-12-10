@@ -47,31 +47,26 @@ final class DuckAIRecentChatsWidgetStateTests: XCTestCase {
 
 final class DuckAIRecentChatAgeTests: XCTestCase {
 
-    private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        return calendar
-    }
-
     private let now = ISO8601DateFormatter().date(from: "2026-12-09T15:00:00Z")!
 
-    func testWhenEditedRecentlyThenTheAgeIsBucketedByMinutesThenHours() {
+    func testWhenEditedWithinADayThenTheAgeIsNowThenMinutesThenHours() {
         XCTAssertEqual(age(secondsAgo: 30), .now)
+        XCTAssertEqual(age(secondsAgo: -120), .now)
         XCTAssertEqual(age(secondsAgo: 5 * 60), .minutes(5))
         XCTAssertEqual(age(secondsAgo: 2 * 3600 + 59), .hours(2))
         XCTAssertEqual(age(secondsAgo: 23 * 3600), .hours(23))
     }
 
-    func testWhenEditedOverADayAgoThenTheAgeIsYesterdayThenWeekdayThenDate() {
-        XCTAssertEqual(age(secondsAgo: 25 * 3600), .yesterday)
-        let threeDaysAgo = now.addingTimeInterval(-3 * 86400)
-        XCTAssertEqual(age(secondsAgo: 3 * 86400), .thisWeek(threeDaysAgo))
-        let tenDaysAgo = now.addingTimeInterval(-10 * 86400)
-        XCTAssertEqual(age(secondsAgo: 10 * 86400), .older(tenDaysAgo))
+    func testWhenEditedOverADayAgoThenTheAgeIsDaysThenWeeksThenTheDate() {
+        XCTAssertEqual(age(secondsAgo: 25 * 3600), .days(1))
+        XCTAssertEqual(age(secondsAgo: 6 * 86400 + 3600), .days(6))
+        XCTAssertEqual(age(secondsAgo: 7 * 86400), .weeks(1))
+        XCTAssertEqual(age(secondsAgo: 34 * 86400), .weeks(4))
+        XCTAssertEqual(age(secondsAgo: 40 * 86400), .older(now.addingTimeInterval(-40 * 86400)))
     }
 
     private func age(secondsAgo: TimeInterval) -> DuckAIRecentChatAge {
-        DuckAIRecentChatAge(lastEdit: now.addingTimeInterval(-secondsAgo), now: now, calendar: calendar)
+        DuckAIRecentChatAge(lastEdit: now.addingTimeInterval(-secondsAgo), now: now)
     }
 }
 

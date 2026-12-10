@@ -57,7 +57,6 @@ struct UserText {
                                                                   value: "Search Passwords",
                                                                   comment: "Display name for search passwords widget in widget gallery")
 
-
     static let passwordsWidgetGalleryDescription = NSLocalizedString("widget.gallery.passwords.description",
                                                                      value: "Quickly search your saved DuckDuckGo passwords.",
                                                                      comment: "Description of search passwords widget in widget gallery")
@@ -335,11 +334,11 @@ struct UserText {
 
     static let recentChatsTitle = NSLocalizedString("widget.duckai.recent-chats.title",
                                         value: "Duck.ai",
-                                        comment: "Title at the top of the Duck.ai recent chats widget. Feature name")
+                                        comment: "Placeholder in the field of the small Duck.ai recent chats widget, which starts a new chat. Feature name")
 
-    static let recentChatsNewChat = NSLocalizedString("widget.duckai.recent-chats.new-chat",
-                                        value: "New Chat",
-                                        comment: "Button in the Duck.ai recent chats widget that starts a new chat")
+    static let recentChatsAskPlaceholder = NSLocalizedString("widget.duckai.recent-chats.ask.placeholder",
+                                        value: "Ask anything privately",
+                                        comment: "Placeholder in the field at the top of the Duck.ai recent chats widget, which starts a new chat")
 
     static let recentChatsUntitledChat = NSLocalizedString("widget.duckai.recent-chats.untitled-chat",
                                         value: "Untitled chat",
@@ -350,7 +349,7 @@ struct UserText {
                                         comment: "Accessibility label for the pin icon on a pinned chat in the Duck.ai recent chats widget")
 
     static let recentChatsEmptyMessage = NSLocalizedString("widget.duckai.recent-chats.empty.message",
-                                        value: "Your recent chats will appear here",
+                                        value: "Your recent chats will show up here.",
                                         comment: "Message in the Duck.ai recent chats widget when the user has no chats yet")
 
     static let recentChatsDisabledTitle = NSLocalizedString("widget.duckai.recent-chats.disabled.title",
@@ -364,10 +363,6 @@ struct UserText {
     static let recentChatsEditedNow = NSLocalizedString("widget.duckai.recent-chats.edited.now",
                                         value: "Now",
                                         comment: "Shown beside a chat in the Duck.ai recent chats widget when it was edited less than a minute ago")
-
-    static let recentChatsEditedYesterday = NSLocalizedString("widget.duckai.recent-chats.edited.yesterday",
-                                        value: "Yesterday",
-                                        comment: "Shown beside a chat in the Duck.ai recent chats widget when it was last edited yesterday")
 
     static let recentChatsSample1 = NSLocalizedString("widget.duckai.recent-chats.sample.1",
                                         value: "Weekend ideas for Lisbon",

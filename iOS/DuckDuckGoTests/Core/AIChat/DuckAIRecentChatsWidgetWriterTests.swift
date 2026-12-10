@@ -22,6 +22,7 @@ import Combine
 import Core
 import DuckAiDataStore
 import FeatureFlags_iOS
+import UIKit
 import XCTest
 @testable import DuckDuckGo
 
@@ -33,6 +34,7 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
     private var queue: DispatchQueue!
     private var isAvailable = true
     private var reloadCount = 0
+    private var files: [String: Data] = [:]
     private var sut: DuckAIRecentChatsWidgetWriter?
 
     private var location: DuckAIWidgetsLocation { DuckAIWidgetsLocation(directoryURL: directory) }
@@ -45,6 +47,7 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
         queue = DispatchQueue(label: "DuckAIRecentChatsWidgetWriterTests")
         isAvailable = true
         reloadCount = 0
+        files = [:]
     }
 
     override func tearDown() {
@@ -57,7 +60,7 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
         super.tearDown()
     }
 
-    func testWhenChatsArriveThenTheyAreWrittenInReaderOrderAndTheWidgetReloads() throws {
+    func testWhenChatsArriveThenTheyAreWrittenNewestFirstAndTheWidgetReloads() throws {
         start()
 
         observer.send([record("a", lastEdit: "2026-12-01T10:00:00.000Z"),
@@ -65,8 +68,69 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
                        record("p", lastEdit: "2026-11-01T10:00:00.000Z", pinned: true)])
         settle()
 
-        XCTAssertEqual(location.readRecentChats()?.chats.map(\.id), ["p", "b", "a"])
+        XCTAssertEqual(location.readRecentChats()?.chats.map(\.id), ["b", "a", "p"])
+        XCTAssertEqual(location.readRecentChats()?.chats.last?.isPinned, true)
         XCTAssertEqual(reloadCount, 1)
+    }
+
+    func testWhenAChatHasRepliesThenItsPreviewIsTheStartOfTheLastMessage() {
+        start()
+
+        observer.send([record("a", messages: [["role": "user", "content": "Hi"],
+                                              ["role": "assistant", "content": "## Plan\n\n- **Walk** daily"]])])
+        settle()
+
+        XCTAssertEqual(location.readRecentChats()?.chats.first?.preview, "Plan Walk daily")
+    }
+
+    func testWhenAChatMadeAnImageThenItsThumbnailIsWrittenBesideTheChats() throws {
+        files["img-1"] = Self.pngData
+        start()
+
+        observer.send([imageRecord("a", fileRef: "img-1")])
+        settle()
+
+        let fileName = try XCTUnwrap(location.readRecentChats()?.chats.first?.thumbnailFileName)
+        let thumbnail = try XCTUnwrap(UIImage(contentsOfFile: location.thumbnailURL(fileName: fileName).path))
+        XCTAssertLessThanOrEqual(max(thumbnail.size.width, thumbnail.size.height) * thumbnail.scale,
+                                 CGFloat(DuckAIRecentChatsWidgetWriter.thumbnailMaxPixelSize))
+    }
+
+    func testWhenAnImageCannotBeReadThenTheChatIsWrittenWithoutAThumbnail() {
+        start()
+
+        observer.send([imageRecord("a", fileRef: "missing")])
+        settle()
+
+        XCTAssertEqual(location.readRecentChats()?.chats.map(\.id), ["a"])
+        XCTAssertNil(location.readRecentChats()?.chats.first?.thumbnailFileName)
+    }
+
+    func testWhenAChatWithAnImageLeavesTheWidgetThenItsThumbnailIsRemoved() throws {
+        files["img-1"] = Self.pngData
+        start()
+        observer.send([imageRecord("a", fileRef: "img-1")])
+        settle()
+
+        observer.send([record("b")])
+        settle()
+
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: location.thumbnailsDirectoryURL.path)
+        XCTAssertEqual(remaining, [])
+    }
+
+    func testWhenDuckAIIsTurnedOffThenThumbnailsAreRemovedWithTheChats() {
+        files["img-1"] = Self.pngData
+        start()
+        observer.send([imageRecord("a", fileRef: "img-1")])
+        settle()
+
+        isAvailable = false
+        sut?.refresh()
+        settle()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: location.thumbnailsDirectoryURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: location.recentChatsFileURL.path))
     }
 
     func testWhenChatsChangeThenTheSnapshotIsRewritten() {
@@ -200,8 +264,9 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
 
     private func makeWriter(chatsObserver: DuckAiNativeChatsObserving?) -> DuckAIRecentChatsWidgetWriter {
         DuckAIRecentChatsWidgetWriter(chatsObserver: chatsObserver,
+                                      readFile: { [unowned self] in self.files[$0] },
                                       isAvailable: { [unowned self] in self.isAvailable },
-                                      fileURL: location.recentChatsFileURL,
+                                      location: location,
                                       notificationCenter: notificationCenter,
                                       queue: queue,
                                       debounce: { publisher, _ in publisher },
@@ -220,43 +285,81 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
         try JSONEncoder().encode(snapshot).write(to: location.recentChatsFileURL)
     }
 
-    private func record(_ id: String, lastEdit: String = "2026-12-01T10:00:00.000Z", pinned: Bool = false) -> DuckAiChatRecord {
-        let json: [String: Any] = ["chatId": id, "title": "Chat \(id)", "lastEdit": lastEdit, "pinned": pinned]
+    private func record(_ id: String, lastEdit: String = "2026-12-01T10:00:00.000Z", pinned: Bool = false,
+                        messages: [[String: Any]] = [], fileRefs: [String] = []) -> DuckAiChatRecord {
+        let json: [String: Any] = ["chatId": id, "title": "Chat \(id)", "lastEdit": lastEdit, "pinned": pinned,
+                                   "messages": messages, "fileRefs": fileRefs]
         return DuckAiChatRecord(chatId: id, data: (try? JSONSerialization.data(withJSONObject: json)) ?? Data())
+    }
+
+    private func imageRecord(_ id: String, fileRef: String) -> DuckAiChatRecord {
+        record(id, messages: [["role": "user", "content": "Draw a duck"],
+                              ["role": "assistant", "content": "Here's your image",
+                               "parts": [["type": "ui-component", "name": "generate-image"]]]],
+               fileRefs: [fileRef])
+    }
+
+    private static let pngData = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300)).pngData { context in
+        UIColor.systemBlue.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
     }
 }
 
 final class DuckAIRecentChatsSnapshotMappingTests: XCTestCase {
 
-    func testWhenMappingChatsThenOrderIsKeptAndDatesAreParsed() {
+    func testWhenMappingChatsThenTheNewestComesFirstAndDatesAreParsed() {
         let snapshot = DuckAIRecentChatsSnapshot(mapping: [
-            chat("1", lastEdit: "2026-12-01T21:31:54.260Z", pinned: true),
-            chat("2", lastEdit: "2026-12-02T08:00:00Z")
+            (chat("1", lastEdit: "2026-12-01T21:31:54.260Z", pinned: true), nil),
+            (chat("2", lastEdit: "2026-12-02T08:00:00Z"), nil)
         ])
 
-        XCTAssertEqual(snapshot.chats.map(\.id), ["1", "2"])
-        XCTAssertEqual(snapshot.chats.first?.isPinned, true)
-        XCTAssertEqual(snapshot.chats.first?.lastEdit.timeIntervalSince1970 ?? 0, 1_796_160_714.26, accuracy: 0.001)
-        XCTAssertEqual(snapshot.chats.last?.lastEdit, Date(timeIntervalSince1970: 1_796_198_400))
+        XCTAssertEqual(snapshot.chats.map(\.id), ["2", "1"])
+        XCTAssertEqual(snapshot.chats.last?.isPinned, true)
+        XCTAssertEqual(snapshot.chats.last?.lastEdit.timeIntervalSince1970 ?? 0, 1_796_160_714.26, accuracy: 0.001)
+        XCTAssertEqual(snapshot.chats.first?.lastEdit, Date(timeIntervalSince1970: 1_796_198_400))
     }
 
     func testWhenAChatDateCannotBeReadThenThatChatIsDropped() {
-        let snapshot = DuckAIRecentChatsSnapshot(mapping: [chat("1", lastEdit: ""), chat("2"), chat("3", lastEdit: "yesterday")])
+        let snapshot = DuckAIRecentChatsSnapshot(mapping: [(chat("1", lastEdit: ""), nil), (chat("2"), nil), (chat("3", lastEdit: "yesterday"), nil)])
 
         XCTAssertEqual(snapshot.chats.map(\.id), ["2"])
     }
 
-    func testWhenThereAreMoreChatsThanTheLargestWidgetShowsThenTheyAreCapped() {
-        let snapshot = DuckAIRecentChatsSnapshot(mapping: (0..<10).map { chat("\($0)") })
+    func testWhenThereAreMoreChatsThanTheLargestWidgetShowsThenTheNewestAreKept() {
+        let snapshot = DuckAIRecentChatsSnapshot(mapping: (1...9).map { (chat("\($0)", lastEdit: "2026-12-0\($0)T10:00:00Z"), nil) })
 
-        XCTAssertEqual(snapshot.chats.map(\.id), ["0", "1", "2", "3", "4", "5"])
+        XCTAssertEqual(snapshot.chats.map(\.id), ["9", "8", "7", "6", "5", "4", "3", "2"])
     }
 
     func testWhenAChatHasNoTitleThenItIsKeptAndShowsTheFallback() {
-        let snapshot = DuckAIRecentChatsSnapshot(mapping: [chat("1", title: "  \n")])
+        let snapshot = DuckAIRecentChatsSnapshot(mapping: [(chat("1", title: "  \n"), nil)])
 
         XCTAssertEqual(snapshot.chats.first?.title(orFallback: "Untitled chat"), "Untitled chat")
         XCTAssertEqual(DuckAIRecentChatsSnapshot.Chat(id: "2", title: "Trip", lastEdit: Date(), isPinned: false).title(orFallback: "Untitled chat"), "Trip")
+    }
+
+    func testWhenAReplyIsMarkdownThenThePreviewIsOnePlainLine() {
+        XCTAssertEqual(DuckAIRecentChatsSnapshot.preview(from: "# Title\n\n1. **Bold** and *soft*\n> quoted `code`"),
+                       "Title Bold and soft quoted code")
+        XCTAssertEqual(DuckAIRecentChatsSnapshot.preview(from: "```swift\nlet x = 1\n```\nDone"), "let x = 1 Done")
+        XCTAssertNil(DuckAIRecentChatsSnapshot.preview(from: " \n "))
+        XCTAssertNil(DuckAIRecentChatsSnapshot.preview(from: nil))
+    }
+
+    func testWhenAReplyIsLongThenThePreviewIsCapped() {
+        XCTAssertEqual(DuckAIRecentChatsSnapshot.preview(from: String(repeating: "a", count: 1000))?.count, 200)
+    }
+
+    func testWhenAChatMadeAnImageThenItNamesAThumbnailForItsLastFile() {
+        let image = DuckAiChat(chatId: "1", title: "Ducks", model: "", lastEdit: "2026-12-01T10:00:00Z", pinned: false,
+                               fileRefs: ["first", "last-1"], isImageGeneration: true)
+        let unsafeName = DuckAiChat(chatId: "2", title: "Ducks", model: "", lastEdit: "2026-12-01T10:00:00Z", pinned: false,
+                                    fileRefs: ["../escape"], isImageGeneration: true)
+        let text = DuckAiChat(chatId: "3", title: "Plan", model: "", lastEdit: "2026-12-01T10:00:00Z", pinned: false, fileRefs: ["doc"])
+
+        let snapshot = DuckAIRecentChatsSnapshot(mapping: [(image, nil), (unsafeName, nil), (text, nil)])
+
+        XCTAssertEqual(snapshot.chats.map(\.thumbnailFileName), ["last-1.jpg", nil, nil])
     }
 
     private func chat(_ id: String, title: String = "Title", lastEdit: String = "2026-12-01T10:00:00.000Z", pinned: Bool = false) -> DuckAiChat {

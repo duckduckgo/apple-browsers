@@ -115,9 +115,6 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
     }
 
     public override func main() {
-        // NOTE: `runJob()` fetches its broker profile query data into locals and owns it alone.
-        // Keep it that way: don't store that data (or its brokers, steps and actions) in a
-        // property that another task or the operation queue can read or replace while this runs.
         Task {
             await runJob()
             finish()

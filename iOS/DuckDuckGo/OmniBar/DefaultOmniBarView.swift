@@ -105,6 +105,11 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         }
     }
 
+    var isHomeButtonSeparatorHidden: Bool {
+        get { homeButtonSeparatorView.isHidden }
+        set { homeButtonSeparatorView.isHidden = newValue }
+    }
+
     var isBackButtonHidden: Bool {
         get { backButtonView.isHidden }
         set { backButtonView.isHidden = newValue }

@@ -13,6 +13,10 @@ defaults:
 on:
   workflow_call:
     inputs:
+      nightly-only:
+        description: "Use the migration nightly enrollment and unrestricted test plan"
+        type: boolean
+        default: false
       test:
         description: "The UITestCase class to run"
         required: true
@@ -63,6 +67,7 @@ jobs:
     env:
       IOS_VERSION: ${{ inputs.ios-version }}
       TEST_CLASS: ${{ inputs.test }}
+      NIGHTLY_ONLY: ${{ inputs.nightly-only }}
       DEVICE: ${{ inputs.device }}
       DEVICE_NAME: ${{ inputs.device-name }}
       USER_MODE: ${{ inputs.user-mode }}
@@ -151,7 +156,12 @@ jobs:
         tar -xzf build-artifact/build-products.tar.gz -C DerivedData
         case "$DEVICE" in
           iphone) test_plan='UI Tests' ;;
-          ipad) test_plan='iPad UI Tests' ;;
+          ipad)
+            test_plan='iPad UI Tests'
+            if [[ "$NIGHTLY_ONLY" == true ]]; then
+              test_plan='UI Tests'
+            fi
+            ;;
           *)
             echo "::error::Unsupported device key '$DEVICE'."
             exit 1
@@ -181,6 +191,19 @@ jobs:
           never) diagnostics_args=(-collect-test-diagnostics never) ;;
           *) echo "::error::Unsupported diagnostics mode '$DIAGNOSTICS_MODE'."; exit 1 ;;
         esac
+        selection='../.github/ios-ui-test-selection.json'
+        if [[ "$NIGHTLY_ONLY" == true ]]; then
+          selectors=$(jq -er --arg class "$TEST_CLASS" --arg device "$DEVICE" '
+            .nightly[] | select((.selector | split("/")[0]) == $class and (.devices | index($device))) | .selector
+            ' "$selection")
+        else
+          selectors=$(jq -er --arg class "$TEST_CLASS" '.ordinary[$class][] | $class + "/" + .' "$selection")
+        fi
+        test_args=()
+        while IFS= read -r selector; do
+          test_args+=("-only-testing:UI Tests/$selector")
+        done <<< "$selectors"
+        printf '%s\n' "$selectors" > selected-tests
         set -o pipefail && env TEST_RUNNER_INTERNAL_USER_MODE="$INTERNAL_USER_MODE" \
           xcodebuild test-without-building \
           -xctestrun "$xctestrun_path" \
@@ -189,7 +212,7 @@ jobs:
           -test-iterations 2 \
           -retry-tests-on-failure \
           -test-repetition-relaunch-enabled YES \
-          "-only-testing:UI Tests/$TEST_CLASS" \
+          "${test_args[@]}" \
           "${diagnostics_args[@]}" \
         2>&1 | tee ui-tests.log \
         | xcbeautify
@@ -234,6 +257,15 @@ jobs:
           echo "::error::xcresult contains no executed tests."
           exit 1
         fi
+        while IFS= read -r selector; do
+          [[ "$selector" == */* ]] || continue
+          method=${selector##*/}
+          reported=$(xmllint --xpath "count(//testcase[@name='$method' or @name='$method()'])" "reports/$file")
+          if [[ "$reported" == 0 ]]; then
+            echo "::error::Selected method $selector is missing from the test report."
+            exit 1
+          fi
+        done < selected-tests
         rm "$invalid"
 
     # Upload test report as artifact for the test-report job

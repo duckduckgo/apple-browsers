@@ -41,6 +41,10 @@ on:
         - both
   workflow_call:
     inputs:
+      nightly-only:
+        description: "Run only tests registered for the migration nightly"
+        type: boolean
+        default: false
       branch:
         description: "Branch name"
         required: false
@@ -86,6 +90,7 @@ jobs:
 
     outputs:
       include: ${{ steps.matrix.outputs.include }}
+      has-tests: ${{ steps.matrix.outputs.has-tests }}
       run-production: ${{ steps.modes.outputs.run-production }}
       run-internal: ${{ steps.modes.outputs.run-internal }}
       diagnostics-mode: ${{ steps.modes.outputs.diagnostics-mode }}
@@ -128,6 +133,7 @@ jobs:
         env:
           DEVICES: ${{ inputs.devices || 'both' }}
           TEST_CLASSES: ${{ inputs.single_test_class }}
+          NIGHTLY_ONLY: ${{ inputs.nightly-only }}
         run: |
           # Follow macOS class discovery; Common/Support contain helper-only base classes.
           # KeyboardSettingsUITests and GlobalPrivacyControlUITests from main own launch setup outside UITestCase.
@@ -145,6 +151,24 @@ jobs:
           tests=$(printf '%s\n' "$test_names" | jq -Rsc 'split("\n") | map(select(length > 0))')
           requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
 
+          selection='.github/ios-ui-test-selection.json'
+          python3 iOS/scripts/validate-ui-test-selection.py "$tests"
+          if [[ "$NIGHTLY_ONLY" == true ]]; then
+            # The nightly uses the unrestricted plan on both device families.
+            jq -e '.testTargets[0] | .selectedTests == null and ((.skippedTests // []) | length == 0)' \
+              'iOS/UITests/UI Tests.xctestplan' > /dev/null
+            matrix=$(jq -c --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
+              [.nightly[] | (.selector | split("/")[0]) as $test | .devices[] |
+               {test: $test, device: ., "device-name": (if . == "iphone" then $iphone_name else $ipad_name end)}]
+              | unique_by(.test, .device)
+              ' "$selection")
+            echo "include=$matrix" >> "$GITHUB_OUTPUT"
+            echo "has-tests=$(jq 'length > 0' <<< "$matrix")" >> "$GITHUB_OUTPUT"
+            echo "Resolved nightly matrix: $matrix"
+            exit 0
+          fi
+          ordinary=$(jq -c '.ordinary | keys' "$selection")
+
           # Resolve device eligibility from the test plans. iPad is explicitly opt-in.
           phone_tests=$(jq -c --argjson tests "$tests" '
             .testTargets[0] | (.selectedTests // $tests) - (.skippedTests // [])
@@ -157,16 +181,16 @@ jobs:
             ' 'iOS/UITests/iPad UI Tests.xctestplan')
 
           # Validate the plans before applying optional device/class filters.
-          jq -en --argjson tests "$tests" --argjson phone "$phone_tests" --argjson ipad "$pad_tests" '
+          jq -en --argjson tests "$tests" --argjson ordinary "$ordinary" --argjson phone "$phone_tests" --argjson ipad "$pad_tests" '
             ($phone + $ipad) as $eligible |
             if ($eligible - $tests | length) > 0 then
               error("Test plans must reference known classes, not individual methods")
-            elif ($tests - $eligible | length) > 0 then
-              error("A discovered test class is excluded from both device plans")
+            elif ($ordinary - $eligible | length) > 0 then
+              error("An ordinary UI test class is excluded from both device plans")
             else true end' > /dev/null
 
           # Create one matrix entry per eligible class/device pair.
-          matrix=$(jq -cn --argjson tests "$tests" --argjson requested "$requested" \
+          matrix=$(jq -cn --argjson tests "$ordinary" --argjson requested "$requested" \
             --argjson phone "$phone_tests" --argjson ipad "$pad_tests" \
             --arg devices "$DEVICES" --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
             {include: [
@@ -185,14 +209,15 @@ jobs:
               error("Requested class is unknown or not eligible for selected devices")
             else true end' <<< "$matrix" > /dev/null
           echo "include=$(jq -c '.include' <<< "$matrix")" >> "$GITHUB_OUTPUT"
+          echo "has-tests=true" >> "$GITHUB_OUTPUT"
           echo "Resolved matrix: $matrix"
 
   build-for-testing:
     name: Build UI Tests
     runs-on: ['image:osx-27-edge', ui-tests]
 
-    needs: should-run-checks
-    if: needs.should-run-checks.outputs.should_run == 'true'
+    needs: [should-run-checks, setup-tests]
+    if: needs.should-run-checks.outputs.should_run == 'true' && needs.setup-tests.outputs.has-tests == 'true'
 
     timeout-minutes: 45
 
@@ -219,7 +244,7 @@ jobs:
         has_only_tags=$(jq '[ .pins[].state | has("version") ] | all' DuckDuckGo-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)
         if [[ "$has_only_tags" == "true" ]]; then
           # hashFiles does not respect the working directory, so the full path must be specified
-          echo "cache_key_hash=${{ hashFiles('iOS/DuckDuckGo-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}" >> $GITHUB_ENV
+          echo "cache_key_hash=${{ hashFiles('iOS/DuckDuckGo-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}" >> "$GITHUB_ENV"
         else
           echo "Package.resolved contains dependencies specified by branch or commit, skipping cache."
         fi
@@ -308,7 +333,7 @@ jobs:
   ui-tests-production:
     name: UI Tests
     needs: [setup-tests, build-for-testing]
-    if: needs.setup-tests.outputs.run-production == 'true'
+    if: needs.setup-tests.outputs.has-tests == 'true' && needs.setup-tests.outputs.run-production == 'true'
     strategy:
       # PRs run only production; allow up to eight class/device jobs at once.
       fail-fast: false
@@ -325,11 +350,12 @@ jobs:
       build-artifact-name: ${{ needs.build-for-testing.outputs.artifact-name }}
       branch: ${{ inputs.branch }}
       diagnostics-mode: ${{ needs.setup-tests.outputs.diagnostics-mode }}
+      nightly-only: ${{ inputs.nightly-only }}
 
   ui-tests-internal:
     name: UI Tests
     needs: [setup-tests, build-for-testing]
-    if: needs.setup-tests.outputs.run-internal == 'true'
+    if: needs.setup-tests.outputs.has-tests == 'true' && needs.setup-tests.outputs.run-internal == 'true'
     strategy:
       # Keep internal at four, so scheduled/manual both-mode runs peak at twelve workers in total.
       fail-fast: false
@@ -346,10 +372,11 @@ jobs:
       build-artifact-name: ${{ needs.build-for-testing.outputs.artifact-name }}
       branch: ${{ inputs.branch }}
       diagnostics-mode: ${{ needs.setup-tests.outputs.diagnostics-mode }}
+      nightly-only: ${{ inputs.nightly-only }}
 
   test-report:
     name: Report test results
-    if: always() && needs.should-run-checks.outputs.should_run == 'true'
+    if: always() && needs.should-run-checks.outputs.should_run == 'true' && needs.setup-tests.outputs.has-tests != 'false'
     needs: [should-run-checks, setup-tests, build-for-testing, ui-tests-production, ui-tests-internal]
     runs-on: ubuntu-latest
 
@@ -411,7 +438,7 @@ jobs:
       uses: mikepenz/action-junit-report@v6
       if: always()
       with:
-        check_name: Tests Report
+        check_name: ${{ inputs.nightly-only && 'Nightly iOS UI Tests Report' || 'Tests Report' }}
         report_paths: "reports/*.xml"
         require_tests: true
         check_retries: true

@@ -1,0 +1,64 @@
+{
+  "ordinary": {
+    "AppLaunchUITests": [
+      "testAppLaunchesIntoBrowser",
+      "testRegularToolbarReadyWithoutKeyboard",
+      "testRegularAddressEditingDismissesKeyboard",
+      "testFloatingToolbarReadyWithoutKeyboard",
+      "testFloatingAddressEditingDismissesKeyboard",
+      "testRegularContextMenusKeepBrowserControlsVisible",
+      "testFloatingContextMenusKeepBrowserControlsVisible",
+      "testReadinessRejectsMissingAndDisabledControlsWithoutTapping",
+      "testReadinessInPortraitAndLandscape",
+      "testSlideToDeleteRequiresCompletedDrag",
+      "testSlideToDeleteDisabledKeepsDeleteAllButton",
+      "testSlideToDeleteLandscapeModalWidthAndRotation",
+      "testAutoClearOnRelaunchShowsNewTabInTabSwitcher"
+    ],
+    "BookmarksUITests": [
+      "testWhenPageIsBookmarkedThenItCanBeOpenedAndDeleted",
+      "testWhenBookmarkIsMovedThroughNestedFoldersThenItCanBeDeletedWithItsFolders",
+      "testWhenAllTabsAreBookmarkedThenTheirFolderCanBeDeleted",
+      "testWhenFolderIsRemovedFromBookmarksEditThenItCanBeDeleted",
+      "testWhenTwoTabsAreBookmarkedThenBothAppearInBookmarks"
+    ],
+    "BrowsingUITests": [
+      "testWhenURLIsEnteredThenPageLoads",
+      "testWhenPageLoadsThenRefreshBecomesAvailable"
+    ],
+    "DownloadsUITests": [
+      "testWhenDownloadIsInProgressThenItShowsProgressAndCanBeCancelled",
+      "testWhenDownloadCompletesThenItCanBeSharedPreviewedAndDeleted",
+      "testWhenARFileIsOpenedThenItIsPreviewedInQuickLook"
+    ],
+    "FavoritesUITests": [
+      "testWhenPageIsFavoritedThenItCanBeOpenedFromNewTabAndRemoved"
+    ],
+    "GlobalPrivacyControlUITests": [
+      "testGPCPreferencePersistsAfterReopeningAndRelaunching"
+    ],
+    "KeyboardSettingsUITests": [
+      "testKeyboardPreferencesPersistAfterReopeningAndRelaunching"
+    ],
+    "TabManagementUITests": [
+      "testWhenTabsAreCreatedSwitchedAndClosedThenRemainingTabIsPreserved",
+      "testWhenBackIsTappedInChildTabThenChildClosesAndParentIsSelected",
+      "testWhenTabSwitcherStyleIsChangedThenGridAndListLayoutsAreApplied",
+      "testWhenTabsAreSelectedThenSelectionStateUpdatesAndSelectedTabCanBeClosed",
+      "testWhenTabIsLongPressedThenSelectionModeStartsWithThatTabSelected"
+    ],
+    "TabSuggestionsUITests": [
+      "testWhenOpenTabSuggestionIsSelectedThenExistingTabIsShown",
+      "testWhenOpenTabSuggestionIsSelectedFromNewTabThenEmptyTabIsRemoved"
+    ],
+    "UnprotectedSitesUITests": [
+      "testWhenProtectionIsDisabledForSiteThenItIsListedAndRemovingItRestoresProtection"
+    ],
+    "WidgetsUITests": [
+      "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
+      "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
+      "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
+    ]
+  },
+  "nightly": []
+}

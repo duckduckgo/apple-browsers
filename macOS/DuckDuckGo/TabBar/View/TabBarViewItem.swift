@@ -149,8 +149,23 @@ final class TabBarItemCellView: NSView {
             if widthStage != oldValue {
                 needsLayout = true
             }
+            if oldValue == .pinned, widthStage != .pinned {
+                resetPinnedBadges()
+            }
         }
     }
+
+    /// In the vertical tab sidebar: a plain rounded plate with no ramps, and no separator.
+    var isVertical = false {
+        didSet {
+            backgroundView.displaysRamps = !isVertical
+            clipsToBounds = isVertical || !theme.tabStyleProvider.shouldShowSShapedTab
+            rightSeparatorView.isHidden = isVertical
+        }
+    }
+
+    /// Selects the tab for VoiceOver where the cell, not its item, is the accessibility element.
+    var accessibilityPress: (() -> Void)?
 
     private enum TextFieldMaskGradientSize {
         static let width: CGFloat = 32
@@ -172,10 +187,10 @@ final class TabBarItemCellView: NSView {
     private let featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger
 
     private lazy var backgroundView = TabBackgroundView()
-    fileprivate lazy var faviconView = TabFaviconView()
-    fileprivate lazy var titleView = TabTitleView()
+    lazy var faviconView = TabFaviconView()
+    lazy var titleView = TabTitleView()
 
-    fileprivate let crashIndicatorButton = {
+    let crashIndicatorButton = {
         let crashIndicatorButton = MouseOverButton(title: "", target: nil, action: #selector(TabBarViewItem.crashButtonAction))
         crashIndicatorButton.bezelStyle = .shadowlessSquare
         crashIndicatorButton.normalTintColor = NSColor(resource: .audioTabIcon)
@@ -188,7 +203,7 @@ final class TabBarItemCellView: NSView {
         return crashIndicatorButton
     }()
 
-    fileprivate let audioButton = {
+    let audioButton = {
         let audioButton = MouseOverButton(title: "", target: nil, action: #selector(TabBarViewItem.audioButtonAction))
         audioButton.bezelStyle = .shadowlessSquare
         audioButton.normalTintColor = NSColor(resource: .audioTabIcon)
@@ -199,7 +214,7 @@ final class TabBarItemCellView: NSView {
         return audioButton
     }()
 
-    fileprivate lazy var closeButton = {
+    lazy var closeButton = {
         let closeButton = MouseOverButton(image: NSImage(resource: .close), target: nil, action: #selector(TabBarViewItem.closeButtonAction))
         closeButton.frame.size = NSSize(width: Metrics.closeButtonDimension, height: Metrics.closeButtonDimension)
         closeButton.bezelStyle = .shadowlessSquare
@@ -223,7 +238,7 @@ final class TabBarItemCellView: NSView {
         }
     }
 
-    fileprivate let mouseOverView = MouseOverView()
+    let mouseOverView = MouseOverView()
 
     fileprivate let rightSeparatorView = ColorView(frame: .zero)
 
@@ -259,7 +274,7 @@ final class TabBarItemCellView: NSView {
         closeButton.mustAnimateOnMouseOver = true
 
         audioButton.setAccessibilityIdentifier("TabBarViewItem.muteButton")
-        // Accessibility Title and toolTip are updated in `updateAudioPlayState`
+        // Accessibility Title and toolTip are updated in `showAudioState`
         audioButton.cornerRadius = theme.tabStyleProvider.tabButtonActionsSelectedCornerRadius
 
         crashIndicatorButton.setAccessibilityIdentifier("TabBarViewItem.crashButton")
@@ -419,6 +434,42 @@ final class TabBarItemCellView: NSView {
             audioButton.backgroundColor = NSColor(resource: .pinnedTabMuteStateCircle)
             audioButton.mouseOverColor = nil
         }
+    }
+
+    /// Undoes the pinned stage's badge styling.
+    private func resetPinnedBadges() {
+        for button in [crashIndicatorButton, audioButton] {
+            button.cornerRadius = theme.tabStyleProvider.tabButtonActionsSelectedCornerRadius
+            button.backgroundColor = nil
+            button.mouseOverColor = NSColor(resource: .buttonMouseOver)
+        }
+    }
+
+    func showAudioState(_ audioState: WKWebView.AudioState) {
+        needsLayout = true
+        switch audioState {
+        case .unmuted(isPlayingAudio: false),
+             .muted(isPlayingAudio: false):
+            audioButton.isHidden = true
+
+        case .muted(isPlayingAudio: true):
+            audioButton.image = NSImage(resource: .audioMute)
+            audioButton.isHidden = false
+            audioButton.toolTip = UserText.unmuteTab
+            audioButton.setAccessibilityTitle(UserText.unmuteTab)
+
+        case .unmuted(isPlayingAudio: true):
+            audioButton.image = NSImage(resource: .audio)
+            audioButton.isHidden = false
+            audioButton.toolTip = UserText.muteTab
+            audioButton.setAccessibilityTitle(UserText.muteTab)
+        }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let accessibilityPress else { return super.accessibilityPerformPress() }
+        accessibilityPress()
+        return true
     }
 
     func clear() {
@@ -1112,24 +1163,7 @@ final class TabBarViewItem: NSCollectionViewItem {
     }
 
     private func updateAudioPlayState(_ audioState: WKWebView.AudioState) {
-        cell.needsLayout = true
-        switch audioState {
-        case .unmuted(isPlayingAudio: false),
-             .muted(isPlayingAudio: false):
-            cell.audioButton.isHidden = true
-
-        case .muted(isPlayingAudio: true):
-            cell.audioButton.image = NSImage(resource: .audioMute)
-            cell.audioButton.isHidden = false
-            cell.audioButton.toolTip = UserText.unmuteTab
-            cell.audioButton.setAccessibilityTitle(UserText.unmuteTab)
-
-        case .unmuted(isPlayingAudio: true):
-            cell.audioButton.image = NSImage(resource: .audio)
-            cell.audioButton.isHidden = false
-            cell.audioButton.toolTip = UserText.muteTab
-            cell.audioButton.setAccessibilityTitle(UserText.muteTab)
-        }
+        cell.showAudioState(audioState)
     }
 }
 

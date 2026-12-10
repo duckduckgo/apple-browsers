@@ -87,4 +87,47 @@ struct AIChatBundledSkillsTests {
         #expect(skills["change-tone-selection"].map(AIChatSkillTemplate.hasTone) == true)
         #expect(skills[AIChatBundledSkills.summarizeSelection] == "Summarize the selected text.")
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func loadsEveryWindowsSkillButAskAboutPage() {
+        #expect(AIChatBundledSkills.all.map(\.name).sorted() == AIChatWindowsSkillsFixture.skills.map(\.name))
+        #expect(AIChatBundledSkills.all.count == 53)
+        #expect(AIChatBundledSkills.all.filter { $0.scope == .page }.count == 40)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: AIChatWindowsSkillsFixture.skills)
+    func readsEachFileAsTheWindowsParserDoes(_ windows: AIChatSkill) throws {
+        var skill = try #require(AIChatBundledSkills.all.first { $0.name == windows.name })
+        skill.localizedLabel = nil
+
+        #expect(skill == windows)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func offersEveryPageSkillToDuckAI() {
+        let pageSkills = AIChatBundledSkills.all.filter { $0.scope == .page }
+
+        #expect(pageSkills.allSatisfy { $0.hasPresentation && AIChatPublishedSkills.isEligible($0) })
+        // Duck.ai localizes chips itself, so a native label would go unused.
+        #expect(pageSkills.allSatisfy { $0.localizedLabel == nil })
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func parsesEveryBundledFileQuickly() throws {
+        let folder = try #require(Bundle.aiChat.url(forResource: "Bundled", withExtension: nil))
+        let contents = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .map { try String(contentsOf: $0.appendingPathComponent("SKILL.md"), encoding: .utf8) }
+
+        var parsed = 0
+        let duration = ContinuousClock().measure {
+            parsed = contents.compactMap(AIChatSkillParser.parse).count
+        }
+
+        #expect(parsed == 53)
+        #expect(duration < .milliseconds(20))
+    }
 }

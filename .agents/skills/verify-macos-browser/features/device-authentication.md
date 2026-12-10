@@ -26,8 +26,5 @@ the user to prove it's them: with Touch ID where the Mac has it, otherwise with 
 
 ## What to do instead
 
-- Unit tests: `macOS/UnitTests/DeviceAuthentication`. UI test runs skip the prompt, so the autofill UI tests cover the
-  flows behind it but not the prompt itself.
-- A flow behind the prompt is blocked only from the prompt on: the steps before it stay verifiable.
 - In the report: `unverified("<claim>", "needs Touch ID or the account password
   (features/device-authentication.md)")`.

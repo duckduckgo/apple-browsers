@@ -21,6 +21,5 @@ unlocks the VPN, Personal Information Removal, Identity Theft Restoration and Du
 
 ## What to do instead
 
-- Unit tests: `macOS/UnitTests/Subscription` and the `SharedPackages/Subscription` package.
 - In the report: `unverified("Subscription: <claim>", "this skill can't sign in to a subscription yet
   (features/subscriptions.md)")`.

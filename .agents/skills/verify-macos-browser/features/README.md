@@ -92,7 +92,7 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - `Why it can't be verified`: what fails in a verify build or VM, with the source of each fact, and what would
   unblock it.
 - `How to recognize it`: the entry points and source folders, so a change that touches the feature is caught.
-- `What to do instead`: the tests or skills that cover it, and the report's `unverified` line.
+- `What to do instead`: the report's `unverified` line.
 
 - [VPN](./vpn.md): the VPN button and popover, Settings → VPN, the menu bar app and the system extension.
 - [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the

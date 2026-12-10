@@ -24,9 +24,5 @@ opt-outs; the dashboard shows what it found and removed.
 
 ## What to do instead
 
-- Broker scans and opt-outs: the `ddg-check-pir` skill (`.claude/skills/ddg-check-pir`) runs them through the PIR
-  debug API, also in a local VM (`--target vm`, its `vm.md`). It sends real broker requests, so only the user invokes
-  it. It doesn't cover the dashboard, the profile editor or subscription sign-in.
-- Tests: `macOS/UnitTests/DBP`, the `SharedPackages/DataBrokerProtectionCore` package and `macOS/DBPE2ETests`.
 - In the report: `unverified("PIR: <claim>", "this skill can't run Personal Information Removal yet
   (features/personal-information-removal.md)")`.

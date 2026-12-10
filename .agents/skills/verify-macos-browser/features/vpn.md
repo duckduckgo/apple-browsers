@@ -31,7 +31,4 @@ goes through a DuckDuckGo server.
 
 ## What to do instead
 
-- Unit tests: `macOS/UnitTests/NetworkProtection` and the `SharedPackages/VPN` package. No macOS UI test drives the VPN.
-- The browser around it stays verifiable: a toolbar change that moves the VPN button can still prove the toolbar, not
-  the VPN's state.
 - In the report: `unverified("VPN: <claim>", "this skill can't run the VPN yet (features/vpn.md)")`.

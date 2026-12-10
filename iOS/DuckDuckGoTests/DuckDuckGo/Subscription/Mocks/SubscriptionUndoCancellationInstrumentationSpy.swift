@@ -29,6 +29,6 @@ final class SubscriptionUndoCancellationInstrumentationSpy: SubscriptionUndoCanc
 
     func keepSubscriptionShown(subscription: DuckDuckGoSubscription) { shownCount += 1 }
     func keepSubscriptionTapped(subscription: DuckDuckGoSubscription, productID: String) { tappedProductIDs.append(productID) }
-    func keepSubscriptionFinished(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>) { finishedResults.append(result) }
-    func inAppPurchaseRefreshed(subscription: DuckDuckGoSubscription) { inAppRefreshedSubscriptions.append(subscription) }
+    func purchaseFlowReturned(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>) { finishedResults.append(result) }
+    func subscriptionRefreshedAfterPurchase(_ subscription: DuckDuckGoSubscription) { inAppRefreshedSubscriptions.append(subscription) }
 }

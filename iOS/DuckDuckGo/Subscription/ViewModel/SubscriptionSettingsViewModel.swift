@@ -208,12 +208,12 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
         undoCancellationInstrumentation.keepSubscriptionTapped(subscription: subscription, productID: productID)
         let result = await appStorePurchaseFlow.keepSubscription(productID: productID)
-        undoCancellationInstrumentation.keepSubscriptionFinished(with: result)
+        undoCancellationInstrumentation.purchaseFlowReturned(with: result)
         switch result {
         case .success:
             if await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false),
                let refreshedSubscription = state.subscriptionInfo {
-                undoCancellationInstrumentation.inAppPurchaseRefreshed(subscription: refreshedSubscription)
+                undoCancellationInstrumentation.subscriptionRefreshedAfterPurchase(refreshedSubscription)
             }
         case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
             break

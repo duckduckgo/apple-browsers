@@ -90,10 +90,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
     }
 
     static func isRenewalOn(_ subscription: DuckDuckGoSubscription?) -> Bool {
-        switch subscription?.status {
-        case .autoRenewable, .gracePeriod: return true
-        default: return false
-        }
+        subscription?.status == .autoRenewable
     }
 
     private func hasTimedOut(at now: Date) -> Bool {
@@ -101,12 +98,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
     }
 
     func unresolvedStatus(_ reason: StatusReason) -> WideEventStatus {
-        switch failingStep {
-        case .billingFlowInit, .billingFlowPurchase:
-            return .failure
-        case .checkEligibility, .confirmPurchase, nil:
-            return .unknown(reason: reason.rawValue)
-        }
+        .unknown(reason: reason.rawValue)
     }
 
     func markFailed(reason: SubscriptionUndoCancellationFailureReason, error: Error) {

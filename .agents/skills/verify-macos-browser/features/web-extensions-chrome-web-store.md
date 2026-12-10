@@ -28,8 +28,7 @@ itself are in [bundled](./web-extensions-bundled.md).
 Ids and titles come from source (paths under `macOS/DuckDuckGo/` unless they say otherwise). Everything here needs
 macOS 15.4 or later and `webExtensions` (on) or `webExtensionsInternal` (internal-only). The catalog comes from the
 privacy configuration's `extensionsCatalog`; each catalog extension also has a flag (`webExtensionBitwarden`,
-`webExtensionOnePassword`, `webExtensionICloudPasswords`, internal-only), and with it off the installed extension is
-disabled remotely. The store page also needs the `chromeWebstorePatching` configuration feature, which has no Swift
+`webExtensionOnePassword`, `webExtensionICloudPasswords`, internal-only): pin it on. The store page also needs the `chromeWebstorePatching` configuration feature, which has no Swift
 flag (`FLAGS` can't pin it).
 
 - `webext-cws-install`: open `https://chromewebstore.google.com/detail/<store id>` (store ids in
@@ -115,3 +114,7 @@ No XCUITest covers the store page, the Settings pane or toolbar buttons.
 - Bitwarden opens its own tab after install. Other extensions may too: count tabs only before install.
 - A password manager's popup or autofill needs native messaging to its desktop app, which a VM doesn't have: drive
   those flows on a Mac that has the desktop app, not in a worked proof.
+- Remotely disabled extensions can't be verified locally yet. Only an extension's id in the privacy configuration's
+  `extensionManagement.disabledExtensionIds` shows the Settings notice
+  (`Preferences.Extensions.<id>.RemotelyDisabledNotice`); turning the extension's flag off in the Debug menu doesn't,
+  and `FLAGS` can't set that list. Mark the claim unverified.

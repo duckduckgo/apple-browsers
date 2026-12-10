@@ -48,25 +48,20 @@ struct DeviceDetailsView: View {
         }
     }
 
-    private var title: String {
-        guard device.isCurrent else { return device.name }
-        return "\(displayedName) (\(UserText.thisDevice))"
-    }
-
     private var displayedName: String {
         trimmedDeviceName.isEmpty ? device.name : trimmedDeviceName
     }
 
     @ViewBuilder
     private var header: some View {
-        if device.isCurrent && model.isImprovedPairingFlowEnabled {
+        if device.isCurrent {
             (Text(displayedName).bold()
              + Text(verbatim: " (\(UserText.thisDevice))").foregroundColor(Color(designSystemColor: .textSecondary)))
                 .font(.system(size: 17))
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.center)
         } else {
-            SyncUIViews.DialogTitle(text: title)
+            SyncUIViews.DialogTitle(text: device.name)
         }
     }
 
@@ -111,20 +106,14 @@ struct DeviceDetailsView: View {
         .syncRoundedBorder(cornerRadius: 12)
     }
 
-    private var destructiveButtonTitle: String {
-        guard device.isCurrent, !model.isImprovedPairingFlowEnabled else {
-            return UserText.deviceDetailsRemoveDeviceButton
-        }
-        return UserText.deviceDetailsTurnOffSyncButton
-    }
-
     private var destructiveButton: some View {
-        Button(destructiveButtonTitle) {
+        Button(UserText.deviceDetailsRemoveDeviceButton) {
             model.delegate?.presentRemoveDeviceConfirmation(device)
         }
         .buttonStyle(DismissActionButtonStyle(textColor: Color(designSystemColor: .destructivePrimary),
                                               stateColors: .themedDismissButton))
         .disabled(isSaving)
+        .accessibilityIdentifier("SyncSettings.deviceDetails.destructiveButton")
     }
 
     private var dismissButton: some View {
@@ -163,14 +152,5 @@ struct DeviceDetailsView: View {
 #Preview("Other Device") {
     DeviceDetailsView(device: SyncDevice(kind: .mobile, name: "Pixel 8", id: "mobile-device"))
         .environmentObject(ManagementDialogModel())
-}
-
-#Preview("This Device - Improved Pairing Flow") {
-    DeviceDetailsView(device: SyncDevice(kind: .current, name: "Work Laptop", id: "current-device"))
-        .environmentObject({
-            let model = ManagementDialogModel()
-            model.isImprovedPairingFlowEnabled = true
-            return model
-        }())
 }
 #endif

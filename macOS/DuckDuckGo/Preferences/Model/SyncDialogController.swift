@@ -40,16 +40,9 @@ import AttributedMetric
 /// device operations, and data recovery functionality in the sync settings UI.
 @MainActor
 protocol SyncSettingsViewHandling {
-    /// Initiates the process to turn off sync for the current device
-    func turnOffSyncPressed()
-
     /// Presents the device details view for the specified sync device, authenticating the user first when required
     /// - Parameter device: The sync device to display details for
     func presentDeviceDetails(_ device: SyncDevice) async
-
-    /// Presents the remove device confirmation dialog for the specified device
-    /// - Parameter device: The sync device to remove
-    func presentRemoveDevice(_ device: SyncDevice)
 
     /// Presents the delete account confirmation dialog, authenticating the user first when required
     func presentDeleteAccount() async
@@ -96,10 +89,10 @@ final class SyncDialogController {
         let device = deviceInfo()
         return syncService.createConnectionController(deviceName: device.name, deviceType: device.type, delegate: delegate, attemptTracker: nil)
     }
-    private static let defaultCloseSetupConfirmation: @MainActor (Bool) async -> Bool = { isImprovedPairingFlowEnabled in
-        NSAlert.syncCloseSetupConfirmation(isImprovedPairingFlowEnabled: isImprovedPairingFlowEnabled).runModal() == .alertFirstButtonReturn
+    private static let defaultCloseSetupConfirmation: @MainActor () async -> Bool = {
+        NSAlert.syncCloseSetupConfirmation().runModal() == .alertFirstButtonReturn
     }
-    private let confirmCloseSetup: @MainActor (_ isImprovedPairingFlowEnabled: Bool) async -> Bool
+    private let confirmCloseSetup: @MainActor () async -> Bool
     private let confirmPairingV2Setup: (@MainActor (String) async -> Bool)?
 
     private let connectionControllerFactory: (DDGSyncing, SyncConnectionControllerDelegate) -> SyncConnectionControlling
@@ -141,7 +134,7 @@ final class SyncDialogController {
         featureFlagger: FeatureFlagger? = nil,
         pixelFiring: PixelFiring? = PixelKit.shared,
         keyValueStore: KeyValueStoring = UserDefaults.standard,
-        confirmCloseSetup: (@MainActor (_ isImprovedPairingFlowEnabled: Bool) async -> Bool)? = nil,
+        confirmCloseSetup: (@MainActor () async -> Bool)? = nil,
         confirmPairingV2Setup: (@MainActor (String) async -> Bool)? = nil,
         deviceNameProvider: (@MainActor () -> String)? = nil
     ) {
@@ -202,11 +195,6 @@ final class SyncDialogController {
         guard await checkAuthenticated() else {
             return
         }
-        guard isImprovedPairingFlowEnabled else {
-            presentDialog(for: .deleteAccount(self.devices))
-            return
-        }
-        managementDialogModel.isImprovedPairingFlowEnabled = true
         let devices = self.devices
         let thisDevice = devices.first(where: \.isCurrent)
             ?? SyncDevice(kind: .current, name: deviceNameProvider(), id: syncService.account?.deviceId ?? "")
@@ -486,10 +474,6 @@ final class SyncDialogController {
             return false
         }
         return true
-    }
-
-    private var isImprovedPairingFlowEnabled: Bool {
-        featureFlagger.isFeatureOn(.syncImprovedPairingFlow)
     }
 
     private func authenticateDeferredFlowIfNeeded(setupSource: SyncSetupAuthenticationPixelKitEvent.Source,
@@ -827,10 +811,10 @@ extension SyncDialogController: ManagementDialogModelDelegate {
             return true
         }
 
-        guard await confirmCloseSetup(isImprovedPairingFlowEnabled) else {
+        guard await confirmCloseSetup() else {
             return false
         }
-        guard isImprovedPairingFlowEnabled, syncService.account == nil else {
+        guard syncService.account == nil else {
             return true
         }
         await showSyncThisDeviceFallback(afterCancelling: dialog)
@@ -912,11 +896,6 @@ extension SyncDialogController: SyncSettingsViewHandling {
     }
 
     @MainActor
-    func turnOffSyncPressed() {
-        presentDialog(for: .turnOffSync)
-    }
-
-    @MainActor
     func presentDeviceDetails(_ device: SyncDevice) async {
         guard await checkAuthenticated() else {
             return
@@ -924,14 +903,7 @@ extension SyncDialogController: SyncSettingsViewHandling {
         pixelFiring?.fire(device.isCurrent
                           ? SyncSettingsPixelKitEvent.thisDeviceDetailsScreenShown
                           : SyncSettingsPixelKitEvent.otherDeviceDetailsScreenShown)
-        managementDialogModel.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
         presentDialog(for: .deviceDetails(device))
-    }
-
-    @MainActor
-    func presentRemoveDevice(_ device: SyncDevice) {
-        managementDialogModel.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
-        presentDialog(for: .removeDevice(device))
     }
 
     @MainActor
@@ -961,41 +933,14 @@ extension SyncDialogController: SyncSettingsViewHandling {
     @MainActor
     func syncWithServerPressed() async {
         pixelFiring?.fire(SyncSettingsPixelKitEvent.backUpThisDeviceTapped)
-        let isImprovedPairingFlowEnabled = self.isImprovedPairingFlowEnabled
-        managementDialogModel.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
-        isFlowAuthenticationDeferred = isImprovedPairingFlowEnabled
-        guard !isFlowAuthenticationDeferred else {
-            continueSyncWithServer()
-            return
-        }
-        guard await checkAuthenticated(setupSource: .settingsNotSynced,
-                                       presentDialogOnCancel: true,
-                                       continueAfterPromptRetry: { [weak self] in
-                                           self?.continueSyncWithServer()
-                                       }) else {
-            return
-        }
-        continueSyncWithServer()
-    }
-
-    @MainActor
-    private func continueSyncWithServer() {
+        isFlowAuthenticationDeferred = true
         presentDialog(for: .syncAnotherDevicePrompt)
     }
 
     @MainActor
     func recoverDataPressed() async {
         pixelFiring?.fire(SyncSettingsPixelKitEvent.recoverSyncedDataTapped)
-        let isImprovedPairingFlowEnabled = self.isImprovedPairingFlowEnabled
-        managementDialogModel.isImprovedPairingFlowEnabled = isImprovedPairingFlowEnabled
-        isFlowAuthenticationDeferred = isImprovedPairingFlowEnabled
-        guard !isFlowAuthenticationDeferred else {
-            presentDialog(for: .recoverSyncedData)
-            return
-        }
-        guard await checkAuthenticated(setupSource: .recover) else {
-            return
-        }
+        isFlowAuthenticationDeferred = true
         presentDialog(for: .recoverSyncedData)
     }
 }

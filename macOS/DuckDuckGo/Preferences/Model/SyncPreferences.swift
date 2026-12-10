@@ -217,7 +217,6 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     @Published var isAccountRecoveryAvailable: Bool = true
     @Published var isAppVersionNotSupported: Bool = true
     @Published var isAIChatSyncEnabled: Bool = false
-    @Published var isImprovedPairingFlowEnabled: Bool = false
     @Published private(set) var deviceActivityAccountID: String?
     @Published private(set) var deviceActivityNavigationRequest: UUID?
     @Published private var pendingLoginActivity: [PendingDeviceActivity] = []
@@ -279,7 +278,6 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
         self.pixelFiring = pixelFiring
         self.source = source
         self.isAIChatSyncEnabled = featureFlagger.isFeatureOn(.aiChatSync)
-        self.isImprovedPairingFlowEnabled = featureFlagger.isFeatureOn(.syncImprovedPairingFlow)
 
         self.isFaviconsFetchingEnabled = syncBookmarksAdapter.isFaviconsFetchingEnabled
         self.isUnifiedFavoritesEnabled = appearancePreferences.favoritesDisplayMode.isDisplayUnified
@@ -364,7 +362,6 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
             .sink { [weak self] in
                 guard let self else { return }
                 self.isAIChatSyncEnabled = self.featureFlagger.isFeatureOn(.aiChatSync)
-                self.isImprovedPairingFlowEnabled = self.featureFlagger.isFeatureOn(.syncImprovedPairingFlow)
             }
             .store(in: &cancellables)
 
@@ -558,18 +555,8 @@ final class SyncPreferences: ObservableObject, SyncUI_macOS.ManagementViewModel 
     // MARK: - Delegation to syncSettingsHandler
 
     @MainActor
-    func turnOffSyncPressed() {
-        syncSettingsHandler.turnOffSyncPressed()
-    }
-
-    @MainActor
     func presentDeviceDetails(_ device: SyncDevice) async {
         await syncSettingsHandler.presentDeviceDetails(device)
-    }
-
-    @MainActor
-    func presentRemoveDevice(_ device: SyncDevice) {
-        syncSettingsHandler.presentRemoveDevice(device)
     }
 
     @MainActor

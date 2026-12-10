@@ -368,6 +368,31 @@ final class SyncSetupAttemptOutcomeTests {
     }
 
     @available(macOS 13, *)
+    @Test("A code preparation failure after the user closed the flow doesn't end the next attempt", .timeLimit(.minutes(1)))
+    func lateCodePreparationFailureKeepsNextAttempt() async throws {
+        var finishCodePreparation: CheckedContinuation<Void, Never>?
+        connectionController.startConnectModeError = SyncError.noResponseBody
+        connectionController.startConnectModeWillFinish = {
+            await withCheckedContinuation { finishCodePreparation = $0 }
+        }
+        await controller.syncWithAnotherDevicePressed(source: nil)
+        for _ in 0..<200 where finishCodePreparation == nil {
+            await Task.yield()
+        }
+
+        dialogModel.cancelPressed()
+        await controller.syncWithServerPressed()
+        try #require(finishCodePreparation).resume()
+        for _ in 0..<200 {
+            await Task.yield()
+        }
+
+        let reasons = wideEvent.completions.map { ($0.0 as? SyncSetupWideEventData)?.statusReason }
+        #expect(reasons == [SyncSetupWideEventData.StatusReason.userClosed])
+        #expect(openAttempt?.setupMode == .singleDevice)
+    }
+
+    @available(macOS 13, *)
     @Test("Closing a flow doesn't end an attempt another window started", .timeLimit(.minutes(1)))
     func closingStaleFlowKeepsNewAttempt() async throws {
         let otherController = makeController(dialogModel: ManagementDialogModel())

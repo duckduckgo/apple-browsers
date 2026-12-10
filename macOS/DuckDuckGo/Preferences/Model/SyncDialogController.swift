@@ -215,12 +215,14 @@ final class SyncDialogController {
         return syncSetupAttemptTracker
     }
 
-    private func endSyncSetupAttempt(afterCodePreparationError error: Error) {
+    private func endSyncSetupAttempt(_ attemptID: SyncSetupAttemptTracker.AttemptID?, afterCodePreparationError error: Error) {
         guard let operationFailure = error as? PairingV2OperationFailure else {
-            syncSetupAttempt?.end(with: .unexpectedFailure, underlyingError: error)
+            syncSetupAttemptTracker?.end(with: .unexpectedFailure, underlyingError: error, ifCurrentAttemptIs: attemptID)
             return
         }
-        syncSetupAttempt?.end(with: .pairingV2OperationFailure(operationFailure.context), underlyingError: operationFailure.underlyingError)
+        syncSetupAttemptTracker?.end(with: .pairingV2OperationFailure(operationFailure.context),
+                                     underlyingError: operationFailure.underlyingError,
+                                     ifCurrentAttemptIs: attemptID)
     }
 
     @MainActor
@@ -350,6 +352,7 @@ final class SyncDialogController {
         cancelHostDeviceWait()
         pairingV2PeerKind = nil
         captureStartingSyncAccount()
+        let attemptID = syncSetupAttemptID
         Task { @MainActor in
             defer { managementDialogModel.isConnectingAnotherDevice = false }
             do {
@@ -366,7 +369,7 @@ final class SyncDialogController {
                 }
                 PixelKit.fire(SyncSetupPixelKitEvent.syncSetupBarcodeScreenShown(.connect, flowVersion: syncSetupFlowVersion))
             } catch {
-                endSyncSetupAttempt(afterCodePreparationError: error)
+                endSyncSetupAttempt(attemptID, afterCodePreparationError: error)
                 sendPairingV2PresenterStartFailurePixelIfNeeded(error, setupSource: .connect)
                 if syncService.account == nil {
                     if isRecovery {
@@ -485,6 +488,7 @@ final class SyncDialogController {
         cancelHostDeviceWait()
         pairingV2PeerKind = nil
         captureStartingSyncAccount()
+        let attemptID = syncSetupAttemptID
         Task { @MainActor in
             defer { managementDialogModel.isConnectingAnotherDevice = false }
             do {
@@ -497,7 +501,7 @@ final class SyncDialogController {
                 self.presentDialog(for: .syncWithAnotherDevice(codeForDisplayOrPasting: codeForDisplayOrPasting, stringForQRCode: stringForQR))
                 PixelKit.fire(SyncSetupPixelKitEvent.syncSetupBarcodeScreenShown(.exchange, flowVersion: syncSetupFlowVersion))
             } catch {
-                endSyncSetupAttempt(afterCodePreparationError: error)
+                endSyncSetupAttempt(attemptID, afterCodePreparationError: error)
                 sendPairingV2PresenterStartFailurePixelIfNeeded(error, setupSource: .exchange)
                 managementDialogModel.syncErrorMessage = SyncErrorMessage(type: .unableToSyncToOtherDevice, description: error.localizedDescription)
                 PixelKit.fire(DebugEvent(GeneralPixel.syncLoginError(error: error)))

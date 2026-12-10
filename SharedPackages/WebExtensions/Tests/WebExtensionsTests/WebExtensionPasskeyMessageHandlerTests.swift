@@ -106,7 +106,8 @@ final class WebExtensionPasskeyMessageHandlerTests: XCTestCase {
                     signature: bytes(credential.response.signature),
                     clientDataJSON: new TextDecoder().decode(credential.response.clientDataJSON),
                     userHandle: bytes(credential.response.userHandle),
-                    prfFirst: bytes(credential.getClientExtensionResults().prf.results.first)
+                    prfFirst: bytes(credential.getClientExtensionResults().prf.results.first),
+                    json: JSON.stringify(credential)
                 };
             } catch (error) {
                 return { error: error.name };
@@ -129,6 +130,18 @@ final class WebExtensionPasskeyMessageHandlerTests: XCTestCase {
         XCTAssertEqual(credential["clientDataJSON"] as? String, "{}")
         XCTAssertEqual(credential["userHandle"] as? [Int], [8])
         XCTAssertEqual(credential["prfFirst"] as? [Int], [9, 10])
+
+        // `toJSON()` matches WebAuthn's `AuthenticationResponseJSON`, with binary values in base64url.
+        let json = try XCTUnwrap((credential["json"] as? String)?.data(using: .utf8))
+        let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? NSDictionary)
+        XCTAssertEqual(decoded, [
+            "id": "AQID",
+            "rawId": "AQID",
+            "type": "public-key",
+            "authenticatorAttachment": "platform",
+            "response": ["clientDataJSON": "e30", "authenticatorData": "BAU", "signature": "Bgc", "userHandle": "CA"],
+            "clientExtensionResults": ["prf": ["results": ["first": "CQo"]]]
+        ] as NSDictionary)
 
         let sent = try XCTUnwrap(provider.requests.first)
         XCTAssertEqual(provider.requests.count, 1)

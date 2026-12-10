@@ -379,6 +379,31 @@ public enum WebExtensionAPIStubScript {
                 setValue(credential, "authenticatorAttachment", reply.attachment);
                 setValue(credential, "response", response);
                 setValue(credential, "getClientExtensionResults", function() { return extensionResults; });
+                // WebAuthn's `AuthenticationResponseJSON`, as Chrome's `PublicKeyCredential.toJSON()` returns it:
+                // binary values, the PRF result included, are base64url.
+                setValue(credential, "toJSON", function() {
+                    var responseJSON = {
+                        clientDataJSON: reply.clientDataJSON,
+                        authenticatorData: reply.authenticatorData,
+                        signature: reply.signature
+                    };
+                    if (typeof reply.userHandle === "string") {
+                        responseJSON.userHandle = reply.userHandle;
+                    }
+                    var extensionResultsJSON = {};
+                    if (requestsPRF) {
+                        extensionResultsJSON.prf = typeof reply.prfFirst === "string"
+                            ? { results: { first: reply.prfFirst } } : {};
+                    }
+                    return {
+                        id: reply.id,
+                        rawId: reply.id,
+                        response: responseJSON,
+                        authenticatorAttachment: reply.attachment,
+                        clientExtensionResults: extensionResultsJSON,
+                        type: "public-key"
+                    };
+                });
                 return credential;
             }
 

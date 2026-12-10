@@ -37,15 +37,24 @@ final class TabUserScriptScope {
     typealias Scope = UserContentController.UserScriptFrameScope
 
     /// Scope of the displayed document.
-    private(set) var committed: Scope = .allFrames
+    private(set) var committed: Scope = .allFrames {
+        didSet { reportLimitsSubframes() }
+    }
     /// Scope the user content controller has: documents and frames created from now on get it.
-    private(set) var applied: Scope = .allFrames
+    private(set) var applied: Scope = .allFrames {
+        didSet { reportLimitsSubframes() }
+    }
     /// Whether our protections were on for the displayed document's site when its user scripts were limited.
     private(set) var committedPageWasProtected: Bool?
     private var appliedPageWasProtected: Bool?
 
     /// True while the displayed document, or the one being loaded, runs without some user scripts in subframes.
     var limitsSubframes: Bool { committed != .allFrames || applied != .allFrames }
+    /// Called when `limitsSubframes` changes.
+    private let onLimitsSubframesChange: () -> Void
+    /// The `limitsSubframes` value last passed on through `onLimitsSubframesChange`. A new value is reported only
+    /// when it differs. Starts `false`, matching both scopes' initial `.allFrames`.
+    private var reportedLimitsSubframes = false
 
     private struct Arm {
         let scope: Scope
@@ -93,8 +102,11 @@ final class TabUserScriptScope {
     private let isSameSite: (URL, URL) -> Bool
     private let apply: (Scope) -> Void
 
-    init(isSameSite: @escaping (URL, URL) -> Bool = { $0.host == $1.host }, apply: @escaping (Scope) -> Void) {
+    init(isSameSite: @escaping (URL, URL) -> Bool = { $0.host == $1.host },
+         onLimitsSubframesChange: @escaping () -> Void = {},
+         apply: @escaping (Scope) -> Void) {
         self.isSameSite = isSameSite
+        self.onLimitsSubframesChange = onLimitsSubframesChange
         self.apply = apply
     }
 
@@ -247,6 +259,16 @@ final class TabUserScriptScope {
     private func putBackCommittedScope() {
         allowedNavigation = nil
         setApplied(committed, pageWasProtected: committedPageWasProtected)
+    }
+
+    /// Calls `onLimitsSubframesChange` when a change of `committed` or `applied` flips `limitsSubframes`, and only then.
+    /// `limitsSubframes` depends on both, and a commit can change `committed` without changing `applied`, so `apply`
+    /// alone would miss that change. The tab re-sets its web view's UI delegate on each call, so repeated calls with
+    /// the same value are skipped.
+    private func reportLimitsSubframes() {
+        guard limitsSubframes != reportedLimitsSubframes else { return }
+        reportedLimitsSubframes = limitsSubframes
+        onLimitsSubframesChange()
     }
 
     private func setApplied(_ scope: Scope, pageWasProtected: Bool?) {

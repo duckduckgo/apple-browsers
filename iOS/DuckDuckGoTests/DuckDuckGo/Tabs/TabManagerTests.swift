@@ -28,6 +28,7 @@ import FeatureFlags_iOS
 import Core
 @_spi(Testing) import PixelKit
 import PrivacyConfig
+@testable import PrivacyDashboard
 @_spi(Testing) import Subscription
 import XCTest
 import WebExtensions
@@ -1852,6 +1853,25 @@ final class TabManagerTests: XCTestCase {
         try await allowNavigation(in: controller, to: "https://example.com/other", type: .linkActivated, isMainFrame: true)
         controller.webView(controller.webView, didCommit: nil)
         XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false)
+    }
+
+    func testWhenTheTabGoesBackToAPageThatNowRunsAllUserScriptsThenThePrivacyDashboardDropsTheNote() async throws {
+        let (controller, _) = try await makeReducedReloadTabViewController()
+        defer { controller.prepareForDataClearing() }
+        let page = try XCTUnwrap(URL(string: "https://example.com/page"))
+        let other = try XCTUnwrap(URL(string: "https://example.com/other"))
+        let webView = try XCTUnwrap(controller.webView as? MockWebView)
+        try await loadLimitedPage(.mainFrameOnly, in: controller)
+        XCTAssertEqual(controller.privacyInfo?.protectionStatus.userScriptsMainFrameOnly, true)
+
+        try await allowNavigation(in: controller, to: other.absoluteString, type: .linkActivated, isMainFrame: true)
+        webView.setCurrentURL(other)
+        controller.webView(controller.webView, didCommit: nil)
+        try await allowNavigation(in: controller, to: page.absoluteString, type: .backForward, isMainFrame: true)
+        webView.setCurrentURL(page)
+        controller.webView(controller.webView, didCommit: nil)
+
+        XCTAssertEqual(controller.privacyInfo?.protectionStatus.userScriptsMainFrameOnly, false)
     }
 
     func testWhenAPageAfterTheReducedReloadOpensATabThenTheNewTabRunsUserScriptsInAllFrames() async throws {

@@ -381,6 +381,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The bonus offer bridge handler and message log, shared by every Duck.ai tab.
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
+    /// Runs only while `aiChatSidebarSkills` is on; otherwise it serves the bundled skills and leaves the folder alone.
+    let aiChatSkillStore: AIChatSkillStore
     let selectionSkillActions: SelectionSkillActions
     let selectionToolsConfigs: SelectionToolsConfigs
     let aiChatSessionStore: AIChatSessionStoring
@@ -921,6 +923,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ),
             featureFlagger: featureFlagger
         )
+        aiChatSkillStore = AIChatSkillStore(
+            userFolder: AIChatUserSkillFolder(root: URL.sandboxApplicationSupportURL.appendingPathComponent("Skills", isDirectory: true))
+        )
+        aiChatSkillStore.run(isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatSidebarSkills) },
+                             changes: featureFlagger.updatesPublisher)
         selectionSkillActions = SelectionSkillActions(aiChatMenuConfiguration: aiChatMenuConfiguration)
         selectionToolsConfigs = SelectionToolsConfigs(
             featureFlagger: featureFlagger,

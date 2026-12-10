@@ -27,7 +27,6 @@ class FileTextPreviewDebugViewController: UIViewController {
         self.text = text
         super.init(nibName: nil, bundle: nil)
         navigationItem.title = title
-        restorationIdentifier = "FileTextPreviewDebug"
     }
 
     @available(*, unavailable)

@@ -65,7 +65,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     private let reporter: SubscriptionDataReporting
     private var debugSettings: any SubscriptionDebugSettingsPersisting
 
-    let keyValueStore: ThrowingKeyValueStoring?
+    let keyValueStore: ThrowingKeyValueStoring
 
     private var subscriptionManager: SubscriptionManager {
         AppDependencyProvider.shared.subscriptionManager
@@ -527,10 +527,6 @@ final class SubscriptionDebugViewController: UITableViewController {
     }
 
     private func showBackgroundTokenRefreshDebug() {
-        guard let keyValueStore else {
-            showAlert(title: "Unavailable", message: "No key-value store was provided to this screen.")
-            return
-        }
         let featureFlagger = featureFlagger
         let viewModel = SubscriptionTokenRefreshDebugViewModel(
             settings: SubscriptionTokenRefreshDebugSettings(keyValueStore: keyValueStore),

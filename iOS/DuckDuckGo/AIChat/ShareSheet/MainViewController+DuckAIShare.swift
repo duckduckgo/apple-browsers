@@ -44,7 +44,7 @@ extension MainViewController {
         guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
             // iPad without the full-tab chat input: nothing takes the files, so only the link or text goes through.
             store.remove(contentID: content.id)
-            if !content.files.isEmpty {
+            if !content.files.isEmpty || content.failedFileCount > 0 {
                 instrumentation.attachFailed(.notAttached)
             }
             openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)

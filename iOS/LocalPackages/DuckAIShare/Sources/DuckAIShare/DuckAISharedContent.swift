@@ -18,6 +18,7 @@
 //
 
 import AppRouting
+import DDGError
 import Foundation
 import UniformTypeIdentifiers
 
@@ -59,12 +60,29 @@ public struct DuckAISharedContent: Codable, Equatable, Sendable {
     public let createdAt: Date
     public let files: [File]
     public let text: String?
+    /// Images and PDFs the extension was handed but couldn't copy, so the app can say they weren't attached.
+    public let failedFileCount: Int
 
-    public init(id: UUID, createdAt: Date, files: [File], text: String?) {
+    public init(id: UUID, createdAt: Date, files: [File], text: String?, failedFileCount: Int = 0) {
         self.id = id
         self.createdAt = createdAt
         self.files = files
         self.text = text
+        self.failedFileCount = failedFileCount
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, createdAt, files, text, failedFileCount
+    }
+
+    /// A manifest from before `failedFileCount` existed reads as having none.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        files = try container.decode([File].self, forKey: .files)
+        text = try container.decodeIfPresent(String.self, forKey: .text)
+        failedFileCount = try container.decodeIfPresent(Int.self, forKey: .failedFileCount) ?? 0
     }
 
     /// Past the store's 24-hour limit. The sweep that removes such shares runs in the background as the app starts,
@@ -175,9 +193,25 @@ public enum DuckAIShareDeepLink {
 /// A folder without a manifest is an unfinished share, which `removeExpired` clears once it is old enough.
 public struct DuckAISharedContentStore: Sendable {
 
-    public enum StoreError: Error, Equatable {
+    public enum StoreError: DDGError {
         case invalidFileName
         case contentMismatch
+
+        public static var errorDomain: String { "com.duckduckgo.duckAIShare.StoreError" }
+
+        public var errorCode: Int {
+            switch self {
+            case .invalidFileName: return 1
+            case .contentMismatch: return 2
+            }
+        }
+
+        public var description: String {
+            switch self {
+            case .invalidFileName: return "A shared file's name points outside its share"
+            case .contentMismatch: return "A share's manifest names another share"
+            }
+        }
     }
 
     public static let maximumAge: TimeInterval = 24 * 60 * 60
@@ -185,6 +219,8 @@ public struct DuckAISharedContentStore: Sendable {
     static let folderName = "DuckAIShare"
     static let manifestFileName = "manifest.json"
     static let fallbackFileName = "Shared file"
+    /// Under the file system's 255-byte limit for a name, with room for the " 2" `uniqueFileName` may add.
+    static let maximumFileNameByteCount = 200
 
     private let rootURL: URL
     private var fileManager: FileManager { .default }
@@ -339,7 +375,19 @@ public struct DuckAISharedContentStore: Sendable {
         if (safe as NSString).pathExtension.isEmpty, let fileExtension = UTType(typeIdentifier)?.preferredFilenameExtension {
             safe += ".\(fileExtension)"
         }
-        return safe
+        return truncated(safe, toByteCount: maximumFileNameByteCount)
+    }
+
+    /// `name` shortened to `limit` UTF-8 bytes, keeping its extension, cut between characters.
+    static func truncated(_ name: String, toByteCount limit: Int) -> String {
+        guard name.utf8.count > limit else { return name }
+        let fileExtension = (name as NSString).pathExtension
+        let suffix = fileExtension.isEmpty || fileExtension.utf8.count > 16 ? "" : ".\(fileExtension)"
+        var base = suffix.isEmpty ? name : (name as NSString).deletingPathExtension
+        while !base.isEmpty, base.utf8.count + suffix.utf8.count > limit {
+            base.removeLast()
+        }
+        return (base.isEmpty ? fallbackFileName : base) + suffix
     }
 
     /// `declared` when it names a format (has a MIME type). Otherwise the first of `names`' extensions whose type

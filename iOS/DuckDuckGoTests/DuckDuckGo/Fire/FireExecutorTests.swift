@@ -338,6 +338,15 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(triggers, [.autoClearOnLaunch])
     }
 
+    func testWhenDuckAIChatsAreBurnedWithoutDataThenSharedContentIsCleared() async {
+        var clearCount = 0
+        let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })
+
+        await executor.burn(request: makeFireRequest(options: [.tabs, .aiChats]), applicationState: .unknown)
+
+        XCTAssertEqual(clearCount, 1)
+    }
+
     func testWhenOnlyTabsAreBurnedThenSharedContentIsKept() async {
         var clearCount = 0
         let executor = makeFireExecutor(clearSharedContent: { _ in clearCount += 1 })

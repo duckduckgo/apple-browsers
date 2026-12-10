@@ -63,7 +63,8 @@ struct DuckAISharedInput: Sendable {
             }
             files.append(file)
         }
-        return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount)
+        // Files the extension couldn't copy count as unreadable too, so the app says they weren't attached.
+        return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount + content.failedFileCount)
     }
 
     private static func loadFile(_ listed: DuckAISharedContent.File, at url: URL) -> File? {
@@ -99,9 +100,10 @@ struct DuckAISharedInput: Sendable {
         return UIImage(cgImage: image)
     }
 
-    /// The selected model when it takes every shared file, otherwise the first model the user can pick that does.
-    /// Nil when no model takes them all. Uses the attachment policy's test: images need image upload, other files
-    /// need their MIME type listed.
+    /// The selected model when it takes every shared file, otherwise the first model the user can pick that does,
+    /// keeping Zero Provider Visibility when the selected model has it and another such model takes the files. Nil
+    /// when no model takes them all. Uses the attachment policy's test: images need image upload, other files need
+    /// their MIME type listed.
     func capableModel(in models: [AIChatModel], selectedModelID: String?) -> AIChatModel? {
         let capable = models.filter { model in
             model.entityHasAccess && files.allSatisfy { file in
@@ -111,7 +113,14 @@ struct DuckAISharedInput: Sendable {
                 }
             }
         }
-        return capable.first { $0.id == selectedModelID } ?? capable.first
+        if let selected = capable.first(where: { $0.id == selectedModelID }) {
+            return selected
+        }
+        let selectedHasExtraPrivacyProtections = models.first { $0.id == selectedModelID }?.provider == .oss
+        if selectedHasExtraPrivacyProtections, let privateModel = capable.first(where: { $0.provider == .oss }) {
+            return privateModel
+        }
+        return capable.first
     }
 }
 

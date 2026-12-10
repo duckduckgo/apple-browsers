@@ -510,6 +510,15 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertEqual(UTIFooterItem.visible(from: items, isEditing: false).map(\.id), [.termsConsent, .attachmentPrivacy, .modelSwitch])
     }
 
+    func testShareMovingBetweenZeroProviderVisibilityModelsNeedsNoWarning() {
+        let notice = CreateImageModelSwitchNotice(previousModel: model(shortName: "Llama", provider: .oss),
+                                                  newModel: model(shortName: "Qwen", provider: .oss),
+                                                  reason: .sharedFiles)
+
+        XCTAssertFalse(notice.leavesExtraPrivacyProtections)
+        XCTAssertNil(UTIFooterMessageMapper().message(for: notice).subtitle)
+    }
+
     func testShareThatKeepsZeroProviderVisibilityStillWaitsBehindTheUploadNotice() {
         privacyKind = .image
         sut.refresh()
@@ -2314,6 +2323,23 @@ final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
         XCTAssertEqual(scheduledHides.map(\.delay), [4])
 
         scheduledHides.last?.work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testSharedFilesMessageStartsItsTimeOnlyOnceItShows() {
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+        sut.showSharedFilesNotAttached()
+
+        XCTAssertEqual(shownIDs, [.voiceUnavailable])
+        XCTAssertEqual(scheduledHides.count, 1, "Only voice's reason is on screen and counting down")
+
+        scheduledHides[0].work.perform()
+
+        XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
+        XCTAssertEqual(scheduledHides.map(\.delay), [4, 4])
+
+        scheduledHides[1].work.perform()
 
         XCTAssertTrue(shownIDs.isEmpty)
     }

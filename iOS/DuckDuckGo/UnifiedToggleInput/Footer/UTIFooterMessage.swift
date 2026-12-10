@@ -31,18 +31,20 @@ struct CreateImageModelSwitchNotice: Equatable {
     let previousModelShortName: String
     let newModelShortName: String
     let previousModelHasExtraPrivacyProtections: Bool
+    let newModelHasExtraPrivacyProtections: Bool
     let reason: Reason
 
     init(previousModel: AIChatModel, newModel: AIChatModel, reason: Reason = .imageCreation) {
         previousModelShortName = previousModel.shortName
         newModelShortName = newModel.shortName
         previousModelHasExtraPrivacyProtections = previousModel.provider == .oss
+        newModelHasExtraPrivacyProtections = newModel.provider == .oss
         self.reason = reason
     }
 
     /// Files shared from a Zero Provider Visibility model moved the chat to one without it: a warning the user must see.
     var leavesExtraPrivacyProtections: Bool {
-        reason == .sharedFiles && previousModelHasExtraPrivacyProtections
+        reason == .sharedFiles && previousModelHasExtraPrivacyProtections && !newModelHasExtraPrivacyProtections
     }
 }
 

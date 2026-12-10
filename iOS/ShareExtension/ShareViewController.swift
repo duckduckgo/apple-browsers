@@ -48,11 +48,12 @@ class ShareViewController: SLComposeServiceViewController {
             return []
         }
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        // Any image or PDF goes to Duck.ai, which says what it couldn't attach, such as a mix or too many: the
-        // browser can't open a file, and activation can't limit a share made of several items as a whole.
-        Self.fileTypes(of: providers) { [weak self] types in
+        // Images and PDFs, with any text, go to Duck.ai, which says what it couldn't attach, such as a mix or too many:
+        // activation can't limit a share made of several items as a whole. A web link, or any other file, keeps the
+        // browser's link and search path, as before.
+        Self.sharedItems(in: providers) { [weak self] items in
             guard let self else { return }
-            if !types.isEmpty {
+            if items.goesToDuckAI {
                 self.shareToDuckAI(providers)
             } else {
                 self.openLinkOrSearch()
@@ -72,35 +73,53 @@ class ShareViewController: SLComposeServiceViewController {
         }
     }
 
-    /// The type of each image or PDF shared, including one shared only as its file's URL. Calls back on the main queue.
-    private static func fileTypes(of providers: [NSItemProvider], completion: @escaping ([UTType]) -> Void) {
+    /// What a share holds, as far as choosing between Duck.ai and the browser goes.
+    struct SharedItems {
+        var fileTypes: [UTType] = []
+        var hasWebLink = false
+        var hasOtherFile = false
+
+        /// Only images or PDFs, with any text.
+        var goesToDuckAI: Bool { !fileTypes.isEmpty && !hasWebLink && !hasOtherFile }
+    }
+
+    /// Sorts each shared item, reading a file URL's type from its extension. Calls back on the main queue.
+    private static func sharedItems(in providers: [NSItemProvider], completion: @escaping (SharedItems) -> Void) {
         let group = DispatchGroup()
         let lock = NSLock()
-        var types: [UTType] = []
-        // File URLs report on their own queues while this loop still runs, so every append takes the lock.
-        func record(_ type: UTType) {
+        var items = SharedItems()
+        // File URLs report on their own queues while this loop still runs, so every change takes the lock.
+        func update(_ change: (inout SharedItems) -> Void) {
             lock.lock()
-            types.append(type)
+            change(&items)
             lock.unlock()
         }
         for provider in providers {
-            if case .file(let identifier) = DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers),
-               let type = UTType(identifier) {
-                record(type)
+            let classified = DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers)
+            if case .file(let identifier) = classified, let type = UTType(identifier) {
+                update { $0.fileTypes.append(type) }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 group.enter()
                 provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, _ in
                     defer { group.leave() }
-                    guard let url = item as? URL, let identifier = DuckAIShareItem.fileTypeIdentifier(of: url),
-                          let type = UTType(identifier) else { return }
-                    record(type)
+                    if let url = item as? URL, let identifier = DuckAIShareItem.fileTypeIdentifier(of: url), let type = UTType(identifier) {
+                        update { $0.fileTypes.append(type) }
+                    } else {
+                        update { $0.hasOtherFile = true }
+                    }
+                }
+            } else {
+                switch classified {
+                case .url, .textAndURL: update { $0.hasWebLink = true }
+                case .text, .file: break
+                case nil: update { $0.hasOtherFile = true }
                 }
             }
         }
         group.notify(queue: .main) {
             lock.lock()
             defer { lock.unlock() }
-            completion(types)
+            completion(items)
         }
     }
 

@@ -77,6 +77,51 @@ final class DuckAISharedContentStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A long name is shortened to fit the file system, keeping its extension, twice over", .timeLimit(.minutes(1)))
+    func longFileNames() throws {
+        let id = UUID()
+        let longName = String(repeating: "報告", count: 120) + ".pdf"
+        let first = try store.importFile(at: makeSourceFile(named: "a.pdf"), typeIdentifier: "com.adobe.pdf",
+                                         preferredName: longName, contentID: id)
+        let second = try store.importFile(at: makeSourceFile(named: "b.pdf"), typeIdentifier: "com.adobe.pdf",
+                                          preferredName: longName, contentID: id)
+
+        #expect(first.fileName.utf8.count <= DuckAISharedContentStore.maximumFileNameByteCount)
+        #expect(first.fileName.hasSuffix(".pdf"))
+        #expect(second.fileName.hasSuffix(" 2.pdf"))
+        #expect(second.fileName.utf8.count <= 255)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A file the extension can't read still opens the app, which is told it wasn't attached", .timeLimit(.minutes(1)))
+    func unreadableFileIsCounted() async throws {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: "public.jpeg", visibility: .all) { completion in
+            completion(nil, CocoaError(.fileReadUnknown))
+            return nil
+        }
+        let collector = DuckAISharedContentCollector(store: store)
+
+        let id = await withCheckedContinuation { continuation in
+            collector.collect(from: [provider]) { continuation.resume(returning: $0) }
+        }
+
+        let content = try store.load(contentID: try #require(id))
+        #expect(content.files.isEmpty)
+        #expect(content.failedFileCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A manifest written before failed files were counted reads as having none", .timeLimit(.minutes(1)))
+    func olderManifestDecodes() throws {
+        let json = #"{"id":"0A0E3C5E-5B0B-4B53-9F43-2D2C2F4A9C11","createdAt":0,"files":[],"text":"hi"}"#
+        let content = try JSONDecoder().decode(DuckAISharedContent.self, from: Data(json.utf8))
+
+        #expect(content.failedFileCount == 0)
+        #expect(content.text == "hi")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A photo labelled with the abstract image type gets its own format", .timeLimit(.minutes(1)))
     func abstractImageTypeIsMadeConcrete() throws {
         let id = UUID()

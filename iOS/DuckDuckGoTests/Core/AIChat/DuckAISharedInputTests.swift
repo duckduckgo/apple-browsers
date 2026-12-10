@@ -169,6 +169,20 @@ final class DuckAISharedInputTests {
         #expect(input([.pdf]).capableModel(in: [model("text", images: false, pdf: false)], selectedModelID: "text") == nil)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("From a Zero Provider Visibility model, another such model that takes the files comes first", .timeLimit(.minutes(1)))
+    func keepsZeroProviderVisibilityWhenItCan() {
+        let models = [
+            model("private-text", images: false, pdf: false, provider: .oss),
+            model("provider", images: true, pdf: true, provider: .openAI),
+            model("private-images", images: true, pdf: false, provider: .oss)
+        ]
+
+        #expect(input([.image]).capableModel(in: models, selectedModelID: "private-text")?.id == "private-images")
+        #expect(input([.pdf]).capableModel(in: models, selectedModelID: "private-text")?.id == "provider")
+        #expect(input([.image]).capableModel(in: models, selectedModelID: "provider")?.id == "provider")
+    }
+
     private static func image(width: Int, height: Int) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -178,8 +192,9 @@ final class DuckAISharedInputTests {
         }
     }
 
-    private func model(_ id: String, images: Bool, pdf: Bool, hasAccess: Bool = true) -> AIChatModel {
-        AIChatModel(id: id, name: id, provider: .unknown, supportsImageUpload: images,
+    private func model(_ id: String, images: Bool, pdf: Bool, hasAccess: Bool = true,
+                       provider: AIChatModel.ModelProvider = .unknown) -> AIChatModel {
+        AIChatModel(id: id, name: id, provider: provider, supportsImageUpload: images,
                     supportedFileTypes: pdf ? ["application/pdf"] : [], entityHasAccess: hasAccess)
     }
 

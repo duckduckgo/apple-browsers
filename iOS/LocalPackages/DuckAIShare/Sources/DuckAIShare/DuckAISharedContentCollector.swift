@@ -34,6 +34,7 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
     private let lock = NSLock()
     private var files: [Int: DuckAISharedContent.File] = [:]
     private var texts: [Int: String] = [:]
+    private var failedFileCount = 0
 
     public init(store: DuckAISharedContentStore) {
         self.store = store
@@ -122,12 +123,14 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
             files[index] = try store.importFile(at: url, typeIdentifier: typeIdentifier, preferredName: preferredName, contentID: contentID)
         } catch {
             Self.logger.error("Duck.ai share: file copy failed: \(error.localizedDescription, privacy: .private)")
+            failedFileCount += 1
         }
     }
 
     /// The image is already in memory, so it is encoded as PNG and written to the store.
     private func importImageObject(from provider: NSItemProvider, index: Int, completion: @escaping @Sendable () -> Void) {
         guard provider.canLoadObject(ofClass: UIImage.self) else {
+            recordFailedFile()
             completion()
             return
         }
@@ -136,6 +139,7 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
             defer { completion() }
             guard let data = (object as? UIImage)?.pngData() else {
                 Self.logger.error("Duck.ai share: image unavailable: \(error?.localizedDescription ?? "", privacy: .private)")
+                recordFailedFile()
                 return
             }
             lock.lock()
@@ -145,8 +149,15 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
                                                     preferredName: provider.suggestedName, contentID: contentID)
             } catch {
                 Self.logger.error("Duck.ai share: image write failed: \(error.localizedDescription, privacy: .private)")
+                failedFileCount += 1
             }
         }
+    }
+
+    private func recordFailedFile() {
+        lock.lock()
+        defer { lock.unlock() }
+        failedFileCount += 1
     }
 
     private func record(text: String, index: Int) {
@@ -164,12 +175,14 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
         var seenTexts = Set<String>()
         let orderedTexts = texts.sorted { $0.key < $1.key }.map(\.value).filter { seenTexts.insert($0).inserted }
         let text = orderedTexts.isEmpty ? nil : orderedTexts.joined(separator: "\n")
-        guard !orderedFiles.isEmpty || text != nil else {
+        // A share whose files all failed still opens the app, which says they weren't attached.
+        guard !orderedFiles.isEmpty || text != nil || failedFileCount > 0 else {
             store.remove(contentID: contentID)
             return nil
         }
         do {
-            try store.write(DuckAISharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text))
+            try store.write(DuckAISharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text,
+                                                failedFileCount: failedFileCount))
             return contentID
         } catch {
             Self.logger.error("Duck.ai share: manifest write failed: \(error.localizedDescription, privacy: .private)")

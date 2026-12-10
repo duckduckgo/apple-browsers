@@ -15,13 +15,15 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(path: "../AppRouting")
+        .package(path: "../AppRouting"),
+        .package(path: "../../../SharedPackages/DDGError")
     ],
     targets: [
         .target(
             name: "DuckAIShare",
             dependencies: [
-                .product(name: "AppRouting", package: "AppRouting")
+                .product(name: "AppRouting", package: "AppRouting"),
+                .product(name: "DDGError", package: "DDGError")
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),

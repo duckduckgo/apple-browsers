@@ -254,10 +254,23 @@ final class UTIFooterController {
     }
 
     /// Files shared to Ask Duck.ai that weren't attached, said for as long as voice's reason shows. Like any temporary
-    /// error it waits behind a required message, such as the file upload privacy notice.
+    /// error it waits behind a required message, such as the file upload privacy notice, and its time starts only
+    /// once it shows, so it is never gone before it was seen.
     func showSharedFilesNotAttached() {
         let message = UserText.duckAIShareFilesNotAttached
         sharedFilesNotAttachedHide?.cancel()
+        sharedFilesNotAttachedHide = nil
+        if sharedFilesNotAttached != message {
+            releaseWaitingMessages()
+            sharedFilesNotAttached = message
+            applyCurrentState()
+        }
+        startSharedFilesNotAttachedHideIfShown()
+    }
+
+    private func startSharedFilesNotAttachedHideIfShown() {
+        guard sharedFilesNotAttached != nil, sharedFilesNotAttachedHide == nil,
+              currentMessages.contains(where: { $0.id == .sharedFilesNotAttached }) else { return }
         let hide = DispatchWorkItem { [weak self] in
             guard let self, sharedFilesNotAttached != nil else { return }
             sharedFilesNotAttached = nil
@@ -266,13 +279,6 @@ final class UTIFooterController {
         }
         sharedFilesNotAttachedHide = hide
         scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
-        guard sharedFilesNotAttached != message else { return }
-        releaseWaitingMessages()
-        sharedFilesNotAttached = message
-        applyCurrentState()
-        if visibleIDs.contains(.sharedFilesNotAttached) {
-            UIAccessibility.post(notification: .announcement, argument: message)
-        }
     }
 
     func syncVoiceUnavailable(_ reason: String?) {
@@ -320,6 +326,9 @@ final class UTIFooterController {
         }
         if entered.contains(.defaultModelNudge) {
             defaultModelNudge?.recordDisplay()
+        }
+        if entered.contains(.sharedFilesNotAttached), let sharedFilesNotAttached {
+            UIAccessibility.post(notification: .announcement, argument: sharedFilesNotAttached)
         }
         if entered.contains(.attachmentPrivacy), attachmentPrivacyNotice?.recordDisplay() == true {
             if let kind = attachmentPrivacyNotice?.kind { onAttachmentPrivacyEvent?(.shown, kind) }
@@ -445,6 +454,7 @@ final class UTIFooterController {
         guard messages != currentMessages else { return }
         currentMessages = messages
         visibleIDs.formIntersection(messages.map(\.id))
+        startSharedFilesNotAttachedHideIfShown()
         onMessagesChanged?()
         let isPrivacyHiddenByError = nextIDs.contains(.attachmentPrivacy)
             && messages.contains { $0.type == .error(.persistent) }

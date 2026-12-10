@@ -27,7 +27,7 @@
     "tab-termination_error-page_reload": {
         "description": "Fires when the user reloads from the tab termination error page.",
         "owners": ["brindy"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor", "daily_count"],
         "parameters": [
             "appVersion",

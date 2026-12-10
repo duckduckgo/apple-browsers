@@ -97,6 +97,8 @@ struct SettingsAppearanceView: View {
 
                 showReloadButtonSetting()
 
+                showHomeButtonOnIPadSetting()
+
                 hideTabBarWhileScrollingSetting()
 
             } header: {
@@ -219,6 +221,14 @@ struct SettingsAppearanceView: View {
             SettingsPickerCellView(label: UserText.settingsAddressBarPosition,
                                    options: AddressBarPosition.allCases,
                                    selectedOption: viewModel.addressBarPositionBinding)
+        }
+    }
+
+    @ViewBuilder
+    func showHomeButtonOnIPadSetting() -> some View {
+        if viewModel.isHomeButtonOnIPadSettingAvailable {
+            SettingsCellView(label: UserText.settingsShowHomeButton,
+                             accessory: .toggle(isOn: viewModel.showHomeButtonOnIPadBinding))
         }
     }
 

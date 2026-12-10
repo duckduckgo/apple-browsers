@@ -317,6 +317,18 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertEqual(stripePurchaseCompletions(), [.failure])
     }
 
+    func testCompleteStripePayment_AfterSubscriptionFetchFailed_FiresPurchaseSuccessOnce() async throws {
+        mockSubscriptionManager.adoptResult = .success(OAuthTokensFactory.makeValidTokenContainerWithEntitlements())
+        mockSubscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noTokenAvailable)
+        await sut.webViewDidNavigate(to: stripeCheckoutURL)
+        _ = try await sut.setAuthTokens(params: authTokens, original: WKScriptMessage.mock())
+
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [checkoutOpenedPixel, purchaseSuccessPixel])
+        XCTAssertEqual(stripePurchaseCompletions(), [.success])
+    }
+
     func testWebViewDidNavigate_ToStripeCheckoutAfterAdoptionFailed_DoesNotStartANewCheckout() async throws {
         mockSubscriptionManager.adoptResult = .failure(SubscriptionManagerError.noTokenAvailable)
         await sut.webViewDidNavigate(to: stripeCheckoutURL)

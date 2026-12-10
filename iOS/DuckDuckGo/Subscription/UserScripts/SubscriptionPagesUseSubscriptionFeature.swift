@@ -404,6 +404,15 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
         do {
             try await subscriptionManager.adopt(accessToken: subscriptionValues.accessToken, refreshToken: subscriptionValues.refreshToken)
+        } catch {
+            Logger.subscription.error("Failed to adopt V2 tokens: \(error, privacy: .public)")
+            setTransactionError(.failedToSetSubscription)
+            await failStripeCheckoutActivation(with: error)
+            markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
+            return nil
+        }
+
+        do {
             guard let subscription = try await subscriptionManager.getSubscription(forceRefresh: true) else {
                 Logger.subscription.error("No subscription found after token adoption")
                 setTransactionError(.failedToSetSubscription)
@@ -421,9 +430,8 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
             }
             markEmailAddressRestoreWideEventFlowAsSuccess()
         } catch {
-            Logger.subscription.error("Failed to adopt V2 tokens: \(error, privacy: .public)")
             setTransactionError(.failedToSetSubscription)
-            await failStripeCheckoutActivation(with: error)
+            await awaitStripeCheckoutActivation()
             markEmailAddressRestoreWideEventFlowAsFailed(with: UseSubscriptionError.failedToSetSubscription)
         }
         return nil

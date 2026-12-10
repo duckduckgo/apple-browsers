@@ -95,8 +95,8 @@ struct AssistedOptOutStepsPanel: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 Text(subtitle)
-                    .font(.system(size: 12))
-                    .lineSpacing(2)
+                    .font(.system(size: session.phase == .failed ? 14 : 12))
+                    .lineSpacing(session.phase == .failed ? 3 : 2)
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -246,7 +246,7 @@ private struct AssistedOptOutRecordCard: View {
             if let stepTitle = session.currentStepTitle {
                 Text(stepLine(stepTitle))
                     .font(.system(size: 12))
-                    .foregroundColor(Color(designSystemColor: state == .failed ? .statusRed : .textPrimary, palette: palette))
+                    .foregroundColor(Color(designSystemColor: state == .failed ? .destructiveTextPrimary : .textPrimary, palette: palette))
                     .padding(.top, 8)
             }
             if state != .failed {

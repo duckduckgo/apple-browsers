@@ -109,6 +109,29 @@ class FailedOnlyRetryTests(unittest.TestCase):
         code, commands, _, _, invalid = self.run_workflow(evidence([case(PASS, "Passed"), case(FAIL, "Passed")]))
         self.assertEqual((code, len(commands), invalid), (0, 1, False))
 
+    def test_exact_native_selectors_accept_unicode_and_bare_test(self):
+        names = ["test", "testCafé"]
+        selected = [f"UI Tests/ExampleUITests/{name}" for name in names]
+        code, commands, _, xml, invalid = self.run_workflow(
+            evidence([case(identifier, "Passed") for identifier in selected]), selected=selected)
+        self.assertEqual((code, len(commands), invalid), (0, 1, False))
+        self.assertEqual([item.get("name") for item in xml.iter("testcase")], names)
+
+    def test_app_output_about_a_crash_does_not_invalidate_native_pass(self):
+        summary, tree, log, status = evidence([case(PASS, "Passed"), case(FAIL, "Passed")])
+        initial = (summary, tree, log + "\nChecking whether the previous session crashed", status)
+        code, commands, _, _, invalid = self.run_workflow(initial)
+        self.assertEqual((code, len(commands), invalid), (0, 1, False))
+
+    def test_native_failure_control_bytes_do_not_make_junit_unreadable(self):
+        failed = case(FAIL, "Failed")
+        failed["children"][0]["name"] = "Expected \x1b[31mred\x1b[0m output"
+        initial = evidence([case(PASS, "Passed"), failed])
+        code, commands, meta, xml, invalid = self.run_workflow(initial, evidence([case(FAIL, "Passed")]))
+        self.assertEqual((code, len(commands), invalid), (0, 2, False))
+        self.assertNotIn("\x1b", next(xml.iter("failure")).get("message"))
+        self.assertIn("\x1b", meta["attempts"][0]["cases"][1]["children"][0]["name"])
+
     def test_exact_subset_uses_build_and_checkout_provenance(self):
         code, commands, meta, xml, invalid = self.run_workflow(evidence([case(PASS, "Passed")]), selected=[PASS])
         self.assertEqual((code, len(commands), invalid), (0, 1, False))

@@ -213,6 +213,22 @@ jobs:
       run: |
         xcrun simctl spawn "$SIMULATOR_UDID" log config --subsystem General --mode level:info,persist:default
 
+    - name: Record missing UI test report
+      if: always() && steps.checkout.outcome == 'success'
+      env:
+        CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
+      run: |
+        stem="reports/${TEST_CLASS}-${DEVICE}-${USER_MODE}"
+        if [[ ! -s "$stem.meta.json" ]]; then
+          # Replace any report from an earlier workflow attempt, even if the runner never started.
+          mkdir -p reports
+          touch "$stem.invalid"
+          jq -n --argjson workflow_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg run_id "$GITHUB_RUN_ID" --arg checkout_sha "$CHECKOUT_SHA" \
+            '{workflow_attempt: $workflow_attempt, run_id: $run_id, checkout_sha: $checkout_sha, complete: false}' \
+            > "$stem.meta.json"
+        fi
+
     # Upload test report as artifact for the test-report job
     # that publishes a combined report for all test cases
     - name: Upload test report

@@ -11,13 +11,17 @@ import time
 import xml.etree.ElementTree as ET
 
 
-SELECTOR = re.compile(r"UI Tests/([A-Za-z_][A-Za-z_0-9]*)/(test[A-Za-z_0-9]+)")
-CASE = re.compile(r"Test Case '-\[(?:UI_Tests\.)?([A-Za-z_][A-Za-z_0-9]*) (test[A-Za-z_0-9]+)\]' (started|passed|failed|skipped)(?: \(([0-9.]+) seconds\))?\.")
+IDENTIFIER = r"[^/\s()\[\]]+"
+SELECTOR = re.compile(rf"UI Tests/({IDENTIFIER})/{IDENTIFIER}")
+CASE = re.compile(rf"Test Case '-\[(?:UI_Tests\.)?({IDENTIFIER}) ({IDENTIFIER})\]' "
+                  r"(started|passed|failed|skipped)(?: \([0-9.]+ seconds\))?\.")
 RUNNER_FAULT = re.compile(
-    r"Restarting after unexpected|Early unexpected exit|Test runner.*(crash|exited|failed)|"
-    r"Lost connection to|Failed to establish communication|Testing cancelled|"
-    r"\bcrashed\b|\bCrash:|test runner.*crash|encountered an error.*launch|exceeded.*time allowance",
-    re.IGNORECASE)
+    r"^\s*(?:Restarting after unexpected exit|Early unexpected exit|"
+    r"Test runner(?: process)? (?:crashed|exited|failed)|"
+    r"(?:Lost connection to|Failed to establish communication with) (?:the )?test ?(?:runner|manager)|"
+    r"Testing cancell?ed|Test Case '-\[.*\]' exceeded (?:execution )?time allowance)",
+    re.IGNORECASE | re.MULTILINE)
+INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def save(path, data):
@@ -47,13 +51,16 @@ def cases_from_tree(data):
     return result
 
 
-def messages(node):
+def messages(node, include_location=True):
     result = []
     if node.get("nodeType") == "Failure Message":
-        location = node.get("sourceLocation", {})
-        result.append(f"{location.get('filePath', '')}:{location.get('lineNumber', '')} {node['name']}".strip())
+        text = node["name"]
+        if include_location:
+            location = node.get("sourceLocation", {})
+            text = f"{location.get('filePath', '')}:{location.get('lineNumber', '')} {text}".strip()
+        result.append(text)
     for child in node.get("children", []):
-        result.extend(messages(child))
+        result.extend(messages(child, include_location))
     return result
 
 
@@ -75,7 +82,9 @@ def validate_attempt(summary, tree, log, expected, exit_code):
     failed = [identifier for identifier, case in zip(actual, cases) if case["result"] == "Failed"]
     if exit_code != (65 if failed else 0) or summary.get("result") != ("Failed" if failed else "Passed"):
         raise ValueError("xcodebuild exit/native outcome disagree or indicate a runner fault")
-    if RUNNER_FAULT.search(log) or any(RUNNER_FAULT.search(text) for case in cases for text in messages(case)):
+    if RUNNER_FAULT.search(log) or any(
+        RUNNER_FAULT.search(text) for case in cases for text in messages(case, include_location=False)
+    ):
         raise ValueError("Runner fault/timeout observed; no retry is permitted")
     events = {}
     for match in CASE.finditer(log):
@@ -108,9 +117,11 @@ def write_report(path, test_id, attempts):
                              time=str(case.get("durationInSeconds", 0)))
         if case.get("result") == "Failed":
             text = "\n".join(messages(case)) or case.get("details") or "Native XCTest failure; see retained xcresult"
+            text = INVALID_XML.sub("", text)
             ET.SubElement(item, "failure", message=text).text = text
         elif case.get("result") == "Skipped":
-            ET.SubElement(item, "skipped", message=case.get("details", "Native XCTest skipped this method"))
+            text = case.get("details", "Native XCTest skipped this method")
+            ET.SubElement(item, "skipped", message=INVALID_XML.sub("", text))
         elif case.get("result") != "Passed":
             ET.SubElement(item, "error", message="Unknown/incomplete native result; shard marked invalid")
     ET.indent(root)
@@ -154,7 +165,7 @@ def main():
     parser.add_argument("--selector", action="append", default=[], metavar="UI Tests/Class/testMethod")
     parser.add_argument("--diagnostics-mode", choices=("default", "never"), default="never")
     args = parser.parse_args()
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", args.test_class):
+    if not re.fullmatch(IDENTIFIER, args.test_class):
         parser.error("Invalid test class")
     output = Path("ui-test-attempts")
     output.mkdir()  # Never overwrite evidence from a prior invocation.

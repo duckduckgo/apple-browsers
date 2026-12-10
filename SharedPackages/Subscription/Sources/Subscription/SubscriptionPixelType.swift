@@ -43,6 +43,8 @@ public enum SubscriptionPixelType: Equatable {
     case backupKeychainError(TokenBackupAction?, TokenBackupStorageOperation, Error)
     /// Accessing the current token container's keychain item failed, in the process given by the source.
     case keychainAccessError(AccountKeychainAccessType, AccountKeychainAccessError, KeychainErrorSource)
+    /// The keychain manager's write backlog changed for the item the event names.
+    case keychainBacklog(KeychainManager.Pixel)
 
     public static func == (lhs: SubscriptionPixelType, rhs: SubscriptionPixelType) -> Bool {
         switch (lhs, rhs) {
@@ -68,6 +70,8 @@ public enum SubscriptionPixelType: Equatable {
             return lhsAction == rhsAction && lhsOperation == rhsOperation
         case let (.keychainAccessError(lhsType, lhsError, lhsSource), .keychainAccessError(rhsType, rhsError, rhsSource)):
             return lhsType == rhsType && lhsError == rhsError && lhsSource == rhsSource
+        case let (.keychainBacklog(lhsEvent), .keychainBacklog(rhsEvent)):
+            return lhsEvent == rhsEvent
         default:
             return false
         }

@@ -689,12 +689,11 @@ private final class RecordingPixelHandler: SubscriptionPixelHandling {
         recordedKeychainPixels.removeAll()
     }
 
-    func handle(pixel: SubscriptionPixelType) {}
-
-    func handle(pixel: KeychainManager.Pixel) {
+    func handle(pixel: SubscriptionPixelType) {
+        guard case .keychainBacklog(let event) = pixel else { return }
         lock.lock()
-        recordedKeychainPixels.append(pixel)
+        recordedKeychainPixels.append(event)
         lock.unlock()
-        onKeychainPixel?(pixel)
+        onKeychainPixel?(event)
     }
 }

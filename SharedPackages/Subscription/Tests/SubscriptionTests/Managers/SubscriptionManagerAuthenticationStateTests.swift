@@ -397,8 +397,6 @@ private final class RecordingPixelHandler: SubscriptionPixelHandling {
     func handle(pixel: SubscriptionPixelType) {
         handledPixels.append(pixel)
     }
-
-    func handle(pixel: KeychainManager.Pixel) {}
 }
 
 /// Signs the user out while it runs, then reports that the session changed.

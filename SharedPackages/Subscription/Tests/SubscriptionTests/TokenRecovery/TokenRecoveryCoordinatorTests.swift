@@ -51,8 +51,6 @@ final class TokenRecoveryCoordinatorTests: XCTestCase {
         func handle(pixel: SubscriptionPixelType) {
             handledPixels.append(pixel)
         }
-
-        func handle(pixel: KeychainManager.Pixel) {}
     }
 
     private final class StubStrategy: TokenRecoveryStrategy {

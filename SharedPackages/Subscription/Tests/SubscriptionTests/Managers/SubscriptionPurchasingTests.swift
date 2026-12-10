@@ -127,6 +127,4 @@ private final class RecordingPixelHandler: SubscriptionPixelHandling {
     func handle(pixel: SubscriptionPixelType) {
         pixels.append(pixel)
     }
-
-    func handle(pixel: KeychainManager.Pixel) {}
 }

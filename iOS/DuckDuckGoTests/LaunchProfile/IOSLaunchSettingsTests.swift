@@ -240,6 +240,15 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func showHomeButtonOnIPadCanBeTurnedOn() throws {
+        let outcome = try apply(#"{"settings.showHomeButtonOnIPad": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(appSettings.showHomeButtonOnIPad)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""
         {"duckAI": {"enabled": true, "addressBar": false, "searchInput": true, "tabSwitcher": false, "defaultOmnibarMode": "duckAI",

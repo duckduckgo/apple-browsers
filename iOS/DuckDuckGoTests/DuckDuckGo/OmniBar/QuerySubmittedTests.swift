@@ -554,6 +554,12 @@ private final class MockNewTabPageInputActivation: UnifiedToggleInputOmnibarActi
 }
 
 final class MockOmniBarDelegate: OmniBarDelegate {
+    var homePressedCount = 0
+
+    func onHomePressed() {
+        homePressedCount += 1
+    }
+
 
     var query: String = ""
     var promptQuery: String = ""

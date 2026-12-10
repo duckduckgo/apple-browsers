@@ -32,7 +32,7 @@ final class NewTabPageSessionWideEventData: WideEventData {
         mobileMetaType: "ios-new-tab-page-session",
         // API requires both; only mobileMetaType is read on iOS.
         desktopMetaType: "macos-new-tab-page-session",
-        version: "1.2.1"
+        version: "1.2.2"
     )
 
     enum Trigger: String, Codable, CaseIterable {
@@ -112,6 +112,8 @@ final class NewTabPageSessionWideEventData: WideEventData {
         /// The customizable toolbar button, when set to something other than Fire.
         /// Only reachable while the New Tab Page icon customization flag is on.
         case customButton = "custom_button"
+        /// The Home button in the iPad address bar.
+        case homeButton = "home_button"
         /// A top level browsing menu entry with no terminal of its own, such as New Tab or
         /// Settings, or All Settings from the customization sheet. Those replace the New Tab
         /// Page for good, so the visit ends here.
@@ -136,6 +138,7 @@ final class NewTabPageSessionWideEventData: WideEventData {
                  .swipeToOtherTab,
                  .deleteData,
                  .customButton,
+                 .homeButton,
                  .menuItemSelected:
                 // No reason attached: the sender would copy it into
                 // `status_reason`, duplicating `terminal_action` and forcing every

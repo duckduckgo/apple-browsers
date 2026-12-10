@@ -54,6 +54,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `settings.autoClear.timing` | `termination`, `delay5min`, `delay15min`, `delay30min`, `delay60min` | Saved | When it clears |
 | `settings.segmentSkip` | `always`, `askToSkip`, `off` | Saved | Skip Sponsored Content (needs the `segmentSkip` flag to show in Settings) |
 | `settings.askToTranslatePages` | Bool | Saved | Translation banner on or off; the browser menu still offers translation |
+| `settings.showHomeButtonOnIPad` | Bool | Saved | Home button in the iPad address bar (needs the `iPadHomeButton` flag) |
 | `settings.syncNotifications.enabled` | Bool | Saved | Sets the Sync notification preference. False opts out. Delivery requires system permission. |
 | `settings.syncNotifications.permissionCardDismissed` | Bool | Saved | Sets the saved dismissal flag. TipKit remembers previously closed tips even when this is false. |
 | `duckAI.enabled` | Bool | Saved | Duck.ai on or off everywhere |

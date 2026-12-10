@@ -102,9 +102,9 @@ final class TabSidebarItemView: NSCollectionViewItem {
         }
     }
 
-    /// Expanded rows use the full stage; the rail uses the tab bar's narrow ones.
+    /// Expanded rows use the vertical stage; the rail uses the tab bar's narrow ones.
     private var widthStage: TabBarItemCellView.WidthStage {
-        guard state.isCompact else { return .full }
+        guard state.isCompact else { return .vertical }
         return state.isPinned ? .pinned : .withoutTitle
     }
 

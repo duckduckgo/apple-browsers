@@ -130,9 +130,11 @@ final class TabBarItemCellView: NSView {
         case withoutCloseButton
         case withoutTitle
         case pinned
+        /// A full-width row in the vertical tab sidebar.
+        case vertical
 
         var isTitleHidden: Bool { self == .withoutTitle || self == .pinned }
-        var isCloseButtonHidden: Bool { self != .full }
+        var isCloseButtonHidden: Bool { self != .full && self != .vertical }
         var isFaviconCentered: Bool { !isTitleHidden || self == .pinned }
 
         init(width: CGFloat) {
@@ -319,7 +321,7 @@ final class TabBarItemCellView: NSView {
         }
 
         switch widthStage {
-        case .full, .withoutCloseButton:
+        case .full, .withoutCloseButton, .vertical:
             layoutForNormalMode()
         case .withoutTitle:
             layoutForCompactMode()

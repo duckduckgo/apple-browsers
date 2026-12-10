@@ -197,6 +197,10 @@ def label(rec):
     return "PASS", 2 if rec.problems else 0
 
 
+def claim_heading(verdict):
+    return "## Verified" if verdict == "PASS" else f"## Not verified ({verdict})"
+
+
 def _line(text):
     """Multi-line command output on one Markdown line."""
     return " ".join(str(text).split())
@@ -221,7 +225,7 @@ def report(doc, rec, manifest, evidence):
         recording = link(VIDEO) + (f" ({rec.video['seconds']:.1f} s)" if rec.video.get("seconds") else "")
     else:
         recording = "(none: see Problems)" if rec.video.get("error") else "(none: the proof never started)"
-    lines = [f"# Proof: {doc.splitlines()[0]}", "", "## Verified", "", doc, "", "## Evidence", "",
+    lines = [f"# Proof: {doc.splitlines()[0]}", "", claim_heading(verdict), "", doc, "", "## Evidence", "",
              "Paths are relative to this report.", "",
              f"- Recording: {recording}",
              f"- Screenshots: {', '.join(shots) or '(none)'}",

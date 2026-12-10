@@ -121,9 +121,10 @@ and `recording.mp4`, from after launch to `final.png`: a VM's whole screen, or o
 cut where another app came in front or the window moved, resized or closed (Problems: "cut short"). It is re-encoded to at
 most 2048 pixels wide, 30 fps and 3 Mbit/s (`scripts/shrink.swift`), about 20 MB a minute, so it uploads. `prove --no-video` turns it off; the report says so.
 
-`report.md` is one PR verification scenario: **Verified** (the docstring), **Evidence**, **Outcome** (label,
-passed, failed, problems, warnings, notes), **Details** (revision, build and running binary, target and its
-macOS, flags, conditions, rerun), **Unverified**. The verdict comes from what ran, by fixed rules:
+`report.md` is one PR verification scenario: **Verified** (the docstring; **Not verified (FAIL)** or
+**(INCONCLUSIVE)** when it didn't pass), **Evidence**, **Outcome** (label, passed, failed, problems, warnings,
+notes), **Details** (revision, build and running binary, target and its macOS, flags, conditions, rerun),
+**Unverified**. The verdict comes from what ran, by fixed rules:
 - **PASS** (exit 0): at least one passing check, no failing check, the app still running at the end.
 - **FAIL** (exit 1): a check failed, or the app was gone at the end.
 - **INCONCLUSIVE** (exit 2): setup broke (VM, build, doctor, launch, readiness), an action or read failed, or

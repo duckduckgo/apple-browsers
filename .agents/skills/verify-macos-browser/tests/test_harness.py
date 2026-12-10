@@ -79,6 +79,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertIn("## Verified\n\nCmd+T opens a new tab.", text)
 
+    def test_a_claim_that_did_not_pass_is_not_under_verified(self):
+        for rec, verdict in ((record([("2 tab(s) open", False, "1 tab(s) open")]), "FAIL"),
+                             (record(error="launch: NOT READY"), "INCONCLUSIVE")):
+            text = self.write(rec)
+            self.assertNotIn("## Verified", text)
+            self.assertIn(f"## Not verified ({verdict})\n\nCmd+T opens a new tab.", text)
+
     def test_outcome_lists_only_the_checks_that_ran(self):
         rec = record([("2 tab(s) open", True, None), ("pixel nope fired", False, "FAIL pixel nope not fired")],
                      error="proof: check failed: pixel nope fired")

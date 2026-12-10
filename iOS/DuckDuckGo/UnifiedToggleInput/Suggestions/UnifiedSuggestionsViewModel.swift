@@ -89,7 +89,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     @Published var contentTopInset: CGFloat = 0 { didSet { updateLogoModeChange() } }
     /// How far a bottom input card reaches up from the host's bottom edge. Unlike the safe area, it never animates.
     @Published var inputBottomClearance: CGFloat = 0
-    @Published var topBarBottomInWindow: CGFloat = 0
+    @Published var welcomeBand = DuckAIWelcomeBand()
     /// Floating chrome clearance comes from UIKit's keyboard-bounded host, independently of
     /// SwiftUI's transient coordinate origins during the omnibar handoff.
     @Published var logoViewportFrame: CGRect? { didSet { updateLogoModeChange() } }

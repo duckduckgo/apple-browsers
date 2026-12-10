@@ -152,6 +152,7 @@ final class UnifiedSuggestionsHost {
         let hosting = UnifiedSuggestionsHostingController(rootView: makeRootView())
         hosting.isFloatingUIEnabled = isFloatingUIEnabled
         hosting.onKeyboardLowering = { [weak self] in self?.logoReveal.deferUntilKeyboardSettles() }
+        hosting.onLayoutSubviews = { [weak self] in self?.updateWelcomeBandWithHostResize() }
         if #available(iOS 16.4, *) {
             // UIKit already bounds this host with the keyboard guide. Keep only container insets.
             hosting.safeAreaRegions = [.container]
@@ -430,14 +431,21 @@ final class UnifiedSuggestionsHost {
     }
 
     /// Content fading out with a leaving card keeps its place instead of recentring in the space the card frees.
-    private func updateWelcomeBand() {
+    private func updateWelcomeBand(animation: Animation?) {
+        guard !viewModel.isFadingOut, let hostView = hostingController?.view, let window = hostView.window else { return }
         if viewModel.inputBottomClearance != contentInsets.bottom {
             viewModel.inputBottomClearance = contentInsets.bottom
         }
-        let topBarBottom = (hostingController?.view.window?.safeAreaInsets.top ?? 0) + FocusedInputTopBarView.height
-        if viewModel.topBarBottomInWindow != topBarBottom {
-            viewModel.topBarBottomInWindow = topBarBottom
-        }
+        let band = DuckAIWelcomeBand(top: window.safeAreaInsets.top + FocusedInputTopBarView.height,
+                                     bottom: hostView.convert(hostView.bounds, to: nil).maxY - contentInsets.bottom)
+        guard viewModel.welcomeBand != band else { return }
+        withAnimation(animation) { viewModel.welcomeBand = band }
+    }
+
+    /// The host follows the keyboard, so the welcome moves on the keyboard's own animation.
+    private func updateWelcomeBandWithHostResize() {
+        let duration = UIView.inheritedAnimationDuration
+        updateWelcomeBand(animation: duration > 0 && !UIAccessibility.isReduceMotionEnabled ? .easeInOut(duration: duration) : nil)
     }
 
     private func applyCombinedInsets() {
@@ -454,9 +462,7 @@ final class UnifiedSuggestionsHost {
             if viewModel.chromeInsetTop != top {
                 viewModel.chromeInsetTop = top
             }
-            if !viewModel.isFadingOut {
-                updateWelcomeBand()
-            }
+            updateWelcomeBand(animation: animation)
             withAnimation(animation) {
                 if viewModel.contentTopInset != contentTopInset {
                     viewModel.contentTopInset = contentTopInset
@@ -603,6 +609,7 @@ private final class UnifiedSuggestionsHostingController: UIHostingController<Uni
     var isFloatingUIEnabled = false
     /// Fires when the keyboard starts lowering, which can precede its notifications during an interactive dismiss.
     var onKeyboardLowering: (() -> Void)?
+    var onLayoutSubviews: (() -> Void)?
     private var keyboardOverlap: CGFloat?
     private var isRotating = false
 
@@ -629,6 +636,7 @@ private final class UnifiedSuggestionsHostingController: UIHostingController<Uni
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        onLayoutSubviews?()
         guard view.window != nil, let containerView = view.superview else { return }
         if !isFloatingUIEnabled {
             var viewport = view.convert(view.bounds, to: nil)

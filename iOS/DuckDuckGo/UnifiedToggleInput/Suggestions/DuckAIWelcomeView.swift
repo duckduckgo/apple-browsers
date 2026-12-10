@@ -21,12 +21,17 @@ import DesignResourcesKit
 import SwiftUI
 import UIKit
 
-/// Duck.ai's empty state while its input card sits at the bottom: centred between `bandTopInWindow` and the view's
-/// bottom edge, and shown only where it fits whole.
+/// Where the welcome centres, in window coordinates: from under the top bar down to the card's top.
+/// UIKit supplies it, so the welcome stays put while the host resizes under it, as it does when the keyboard leaves.
+struct DuckAIWelcomeBand: Equatable {
+    var top: CGFloat = 0
+    var bottom: CGFloat = 0
+}
+
+/// Duck.ai's empty state while its input card sits at the bottom: centred in `band`, and shown only where it fits whole.
 struct DuckAIWelcomeView: View {
 
-    /// Taken in window coordinates, because the view's own top can sit above the screen when its parent overflows.
-    var bandTopInWindow: CGFloat = 0
+    var band = DuckAIWelcomeBand()
 
     @State private var welcomeHeight: CGFloat?
 
@@ -36,6 +41,8 @@ struct DuckAIWelcomeView: View {
             let band = band(in: space.frame(in: .global))
             welcome
                 .fixedSize(horizontal: false, vertical: true)
+                // Moves the logo and the message as one while the band animates with the keyboard.
+                .geometryGroupIfAvailable()
                 .background(GeometryReader { Color.clear.preference(key: WelcomeHeightKey.self, value: $0.size.height) })
                 .onPreferenceChange(WelcomeHeightKey.self) { welcomeHeight = $0 }
                 .opacity(fits(in: band.height) ? 1 : 0)
@@ -43,10 +50,9 @@ struct DuckAIWelcomeView: View {
         }
     }
 
-    /// The part of the view below the band's top, in the view's own coordinates.
+    /// The band in the view's own coordinates.
     private func band(in frame: CGRect) -> CGRect {
-        let top = min(max(bandTopInWindow - frame.minY, 0), frame.height)
-        return CGRect(x: 0, y: top, width: frame.width, height: frame.height - top)
+        CGRect(x: 0, y: band.top - frame.minY, width: frame.width, height: max(band.bottom - band.top, 0))
     }
 
     private func fits(in height: CGFloat) -> Bool {
@@ -110,8 +116,7 @@ struct DuckAIWelcomeStackView: View {
     var usesRedesignedEscapeHatch = false
     /// The card's height above the host's bottom edge.
     var inputBottomClearance: CGFloat = 0
-    /// Where the focused top bar ends, in window coordinates.
-    var topBarBottomInWindow: CGFloat = 0
+    var welcomeBand = DuckAIWelcomeBand()
     var cardRide = FocusedCardRide()
 
     var body: some View {
@@ -128,9 +133,7 @@ struct DuckAIWelcomeStackView: View {
                                                                      hasMessages: hasMessages)
         return Group {
             if layout.showsLogo {
-                // The clearance places the card where the keyboard ends up, so the welcome never moves with it.
-                DuckAIWelcomeView(bandTopInWindow: topBarBottomInWindow)
-                    .padding(.bottom, inputBottomClearance)
+                DuckAIWelcomeView(band: welcomeBand)
             } else {
                 sections(layout.sectionsBottomUp)
                     .modifier(RidesWithFocusedCard(ride: cardRide))
@@ -242,6 +245,15 @@ private struct MessagesPresence<Content: View>: View {
 }
 
 private extension View {
+    @ViewBuilder
+    func geometryGroupIfAvailable() -> some View {
+        if #available(iOS 17, *) {
+            geometryGroup()
+        } else {
+            self
+        }
+    }
+
     /// Keeps the sections nearest the card in view when they overflow.
     @ViewBuilder
     func defaultScrollAnchorBottomIfAvailable() -> some View {

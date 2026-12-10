@@ -115,7 +115,7 @@ struct UnifiedSuggestionsView: View {
                                                    placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
                                                    isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
                                                    inputBottomClearance: viewModel.inputBottomClearance,
-                                                   topBarBottomInWindow: viewModel.topBarBottomInWindow,
+                                                   welcomeBand: viewModel.welcomeBand,
                                                    cardRide: viewModel.cardRide,
                                                    contentTopInset: viewModel.contentTopInset,
                                                    usesScrollableEscapeHatch: usesScrollableEscapeHatch,
@@ -154,7 +154,7 @@ struct UnifiedSuggestionsView: View {
                                       escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
                                       isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
                                       inputBottomClearance: viewModel.inputBottomClearance,
-                                      topBarBottomInWindow: viewModel.topBarBottomInWindow,
+                                      welcomeBand: viewModel.welcomeBand,
                                       cardRide: viewModel.cardRide)
             .opacity(isVisible ? 1 : 0)
             .allowsHitTesting(isVisible)

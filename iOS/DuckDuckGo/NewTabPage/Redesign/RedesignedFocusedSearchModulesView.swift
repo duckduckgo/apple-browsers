@@ -39,7 +39,7 @@ struct RedesignedFocusedSearchModulesView: View {
     /// Hidden while the input card glides across the hatch's place.
     var isEscapeHatchHeld = false
     var inputBottomClearance: CGFloat = 0
-    var topBarBottomInWindow: CGFloat = 0
+    var welcomeBand = DuckAIWelcomeBand()
     var cardRide = FocusedCardRide()
     var contentTopInset: CGFloat = 0
     var usesScrollableEscapeHatch = true
@@ -126,7 +126,7 @@ struct RedesignedFocusedSearchModulesView: View {
                                isEscapeHatchHeld: isEscapeHatchHeld,
                                usesRedesignedEscapeHatch: true,
                                inputBottomClearance: inputBottomClearance,
-                               topBarBottomInWindow: topBarBottomInWindow,
+                               welcomeBand: welcomeBand,
                                cardRide: cardRide)
     }
 

@@ -31,12 +31,8 @@ extension TabViewController {
         var buttonConfiguration = UIButton.Configuration.plain()
         buttonConfiguration.baseForegroundColor = UIColor(designSystemColor: .accentTextPrimary)
         buttonConfiguration.contentInsets = .zero
-        buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var transformed = incoming
-            transformed.font = UIFont.daxBodyRegular()
-            return transformed
-        }
         errorReportBrokenSiteButton.configuration = buttonConfiguration
+        setErrorReportBrokenSiteButtonFont(UIFont.daxBodyRegular())
         errorReportBrokenSiteButton.contentHorizontalAlignment = .center
         errorReportBrokenSiteButton.configurationUpdateHandler = { button in
             guard var configuration = button.configuration else { return }
@@ -44,6 +40,55 @@ extension TabViewController {
             configuration.background.backgroundColor = .clear
             button.configuration = configuration
         }
+    }
+
+    private func setErrorReportBrokenSiteButtonFont(_ font: UIFont) {
+        errorReportBrokenSiteButton.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var transformed = incoming
+            transformed.font = font
+            return transformed
+        }
+    }
+
+    /// The error page that offers the Try Reloading Page reload follows its own design; other error pages keep theirs.
+    func applyErrorPageStyle(offersReloadWithoutProtections: Bool) {
+        typealias Standard = Constants.ErrorPage.Standard
+        typealias KeepsCrashing = Constants.ErrorPage.KeepsCrashing
+        let isKeepsCrashing = offersReloadWithoutProtections
+        errorHeader.font = isKeepsCrashing ? KeepsCrashing.headerFont : Standard.headerFont
+        errorMessage.font = isKeepsCrashing ? KeepsCrashing.messageFont : Standard.messageFont
+        errorLabelsStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterHeader : Standard.spacingAfterHeader, after: errorHeader)
+        errorLabelsStackWidthConstraint.constant = isKeepsCrashing ? KeepsCrashing.labelsMaxWidth : Standard.labelsMaxWidth
+        errorLabelsStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterMessage : Standard.spacingAfterMessage, after: errorMessage)
+        errorContentStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterImage : Standard.spacingAfterImage, after: errorInfoImage)
+        errorContentStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterLabels : Standard.spacingAfterLabels, after: errorLabelsStack)
+        setErrorReportBrokenSiteButtonFont(isKeepsCrashing ? KeepsCrashing.feedbackButtonFont : .daxBodyRegular())
+        errorPageOffersReloadWithoutProtections = isKeepsCrashing
+        applyErrorPageTextColor()
+    }
+
+    /// Sets the error texts' color for the current error page, so one page's color doesn't carry over to the next.
+    func applyErrorPageTextColor() {
+        let themeColor = ThemeManager.shared.currentTheme.barTintColor
+        let color = errorPageOffersReloadWithoutProtections ? UIColor(designSystemColor: .textPrimary) : themeColor
+        errorHeader.textColor = color
+        errorMessage.textColor = color
+    }
+
+    func errorPageText(_ string: String, font: UIFont, lineHeight: CGFloat, kern: CGFloat? = nil) -> NSAttributedString {
+        let paragraphStyle = NSMutableParagraphStyle()
+        let scaledLineHeight = UIFontMetrics.default.scaledValue(for: lineHeight)
+        paragraphStyle.minimumLineHeight = scaledLineHeight
+        paragraphStyle.maximumLineHeight = scaledLineHeight
+        paragraphStyle.alignment = .center
+        let attributes: [NSAttributedString.Key: Any] = [.font: font,
+                                                         .foregroundColor: UIColor(designSystemColor: .textPrimary),
+                                                         .paragraphStyle: paragraphStyle]
+        let text = NSMutableAttributedString(string: string, attributes: attributes)
+        if let kern {
+            text.addAttribute(.kern, value: kern, range: NSRange(location: 0, length: text.length))
+        }
+        return text
     }
 
     func configureRootView() {
@@ -177,13 +222,18 @@ extension TabViewController {
 
         errorMessage = UILabel()
         errorMessage.translatesAutoresizingMaskIntoConstraints = false
-        errorMessage.font = .systemFont(ofSize: 16)
+        errorMessage.font = Constants.ErrorPage.Standard.messageFont
         errorMessage.numberOfLines = 0
         errorMessage.textAlignment = .center
         errorMessage.text = UserText.webPageLoadErrorMessage
 
         labelsStack.addArrangedSubview(errorHeader)
         labelsStack.addArrangedSubview(errorMessage)
+        labelsStack.addArrangedSubview(errorReloadWithoutProtectionsButton)
+        labelsStack.setCustomSpacing(Constants.ErrorPage.Standard.spacingAfterMessage, after: errorMessage)
+        errorLabelsStack = labelsStack
+        self.errorContentStack = errorContentStack
+        errorLabelsStackWidthConstraint = labelsStack.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.ErrorPage.Standard.labelsMaxWidth)
         errorContentStack.addArrangedSubview(errorInfoImage)
         errorContentStack.addArrangedSubview(labelsStack)
         errorContentStack.addArrangedSubview(errorReportBrokenSiteButton)
@@ -197,9 +247,11 @@ extension TabViewController {
         let errorContentHeightConstraint = errorScrollView.contentLayoutGuide.heightAnchor.constraint(
             equalTo: errorScrollView.frameLayoutGuide.heightAnchor)
         errorContentHeightConstraint.priority = .defaultHigh
+        errorTopConstraint = error.topAnchor.constraint(equalTo: safeArea.topAnchor)
+        errorBottomConstraint = error.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor)
         NSLayoutConstraint.activate([
-            error.topAnchor.constraint(equalTo: safeArea.topAnchor),
-            error.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor),
+            errorTopConstraint,
+            errorBottomConstraint,
             error.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
             error.widthAnchor.constraint(equalTo: rootView.widthAnchor),
 
@@ -213,7 +265,7 @@ extension TabViewController {
             errorContentStack.bottomAnchor.constraint(lessThanOrEqualTo: errorScrollView.contentLayoutGuide.bottomAnchor),
             errorContentStack.widthAnchor.constraint(equalTo: errorScrollView.frameLayoutGuide.widthAnchor, constant: -20),
 
-            labelsStack.widthAnchor.constraint(lessThanOrEqualToConstant: 400),
+            errorLabelsStackWidthConstraint,
             errorMessage.widthAnchor.constraint(lessThanOrEqualTo: errorHeader.widthAnchor),
             errorActionButtonFillWidthConstraint,
             errorActionButton.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
@@ -223,6 +275,17 @@ extension TabViewController {
             errorActionButton.trailingAnchor.constraint(lessThanOrEqualTo: error.trailingAnchor, constant: -32),
             errorReportBrokenSiteButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor)
         ])
+    }
+
+    /// The floating chrome sits over the tab's content: in landscape it would cover the top of the error page.
+    /// `obscuredInsets` are measured from the screen edges, the error page from the safe area.
+    func updateErrorPageInsets(for obscuredInsets: UIEdgeInsets) {
+        guard let error, let errorTopConstraint, let errorBottomConstraint else { return }
+        let safeAreaInsets = error.superview?.safeAreaInsets ?? .zero
+        let top = max(0, obscuredInsets.top - safeAreaInsets.top)
+        let bottom = -max(0, obscuredInsets.bottom - safeAreaInsets.bottom)
+        if errorTopConstraint.constant != top { errorTopConstraint.constant = top }
+        if errorBottomConstraint.constant != bottom { errorBottomConstraint.constant = bottom }
     }
 
     /// Lazily creates the `JSAlertView` on first use.

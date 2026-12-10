@@ -100,9 +100,53 @@ final public class UserContentController: WKUserContentController {
                 Logger.contentBlocking.debug("📚 installing \(contentBlockingAssets.debugDescription)")
                 self.installGlobalContentRuleLists(contentBlockingAssets.globalRuleLists)
                 Logger.contentBlocking.debug("📜 installing user scripts")
-                self.installUserScripts(contentBlockingAssets.wkUserScripts, handlers: contentBlockingAssets.userScripts.userScripts)
+                self.installUserScripts(wkUserScripts(for: contentBlockingAssets), handlers: contentBlockingAssets.userScripts.userScripts)
                 Logger.contentBlocking.debug("✅ installing content blocking assets done")
             }
+        }
+    }
+
+    /// Which frames the content blocking assets' user scripts run in.
+    public enum UserScriptFrameScope: Equatable {
+        /// Every script runs in the frames it declares.
+        case allFrames
+        /// Only the provider's `essentialProtections` run in subframes; every other script runs in the main frame only.
+        case essentialInSubframes
+        /// Every script runs in the main frame only.
+        case mainFrameOnly
+    }
+
+    /// Scripts installed later, for example after a privacy config update, follow the same scope.
+    @MainActor public private(set) var userScriptFrameScope: UserScriptFrameScope = .allFrames
+
+    /// Reinstalls the content blocking assets' user scripts with the given frame scope.
+    /// Message handlers stay registered. The change applies to documents that load after this call.
+    @MainActor
+    public func setUserScriptFrameScope(_ scope: UserScriptFrameScope) {
+        guard scope != userScriptFrameScope else { return }
+        userScriptFrameScope = scope
+        // don't reinstall user scripts after cleanUpBeforeClosing was called
+        guard assetsPublisherCancellables != nil, let contentBlockingAssets else { return }
+        removeInstalledUserScripts()
+        installUserScripts(wkUserScripts(for: contentBlockingAssets), handlers: [])
+    }
+
+    /// Scripts with a limited scope are copies of the prepared ones, so the main thread doesn't prepare sources.
+    @MainActor
+    private func wkUserScripts(for contentBlockingAssets: ContentBlockingAssets) -> [WKUserScript] {
+        let provider = contentBlockingAssets.userScripts
+        let prepared = contentBlockingAssets.wkUserScripts
+        guard userScriptFrameScope != .allFrames else { return prepared }
+        let subframeScripts = userScriptFrameScope == .essentialInSubframes ? provider.essentialProtections : []
+        let inSubframes = Set(subframeScripts.map { ObjectIdentifier($0) })
+        return prepared.map { wkUserScript in
+            // The copy needs the source script's content world, which `WKUserScript` doesn't expose.
+            guard let userScript = wkUserScript.userScript else { return wkUserScript }
+            let forMainFrameOnly = wkUserScript.isForMainFrameOnly || !inSubframes.contains(ObjectIdentifier(userScript))
+            return WKUserScript(source: wkUserScript.source,
+                                injectionTime: wkUserScript.injectionTime,
+                                forMainFrameOnly: forMainFrameOnly,
+                                in: userScript.getContentWorld())
         }
     }
 

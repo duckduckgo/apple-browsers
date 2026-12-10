@@ -78,7 +78,10 @@ enum WebContentHealthPixel: PixelKit.Event {
         }
     }
 
-    case terminationReloadResult(outcome: TerminationReloadMonitor.Outcome, recovery: TerminationReloadMonitor.Recovery)
+    case terminationReloadResult(outcome: TerminationReloadMonitor.Outcome,
+                                 attempt: TerminationReloadMonitor.Attempt,
+                                 reducedReload: Bool,
+                                 blankFrameOptimizations: BlankFrameOptimizationsCohort)
     case unresponsive(context: PageContext, appState: String)
     case unresponsiveResult(outcome: WebContentFreezeMonitor.Outcome,
                             duration: WebContentFreezeMonitor.DurationBucket,
@@ -99,8 +102,13 @@ enum WebContentHealthPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .terminationReloadResult(let outcome, let recovery):
-            return ["outcome": outcome.rawValue, "recovery": recovery.rawValue]
+        case .terminationReloadResult(let outcome, let attempt, let reducedReload, let blankFrameOptimizations):
+            return ["outcome": outcome.rawValue,
+                    "recovery": attempt.recovery.rawValue,
+                    "mode": attempt.mode.rawValue,
+                    "termination": attempt.termination.rawValue,
+                    "reduced_reload": String(reducedReload),
+                    "blank_frame_optimizations": blankFrameOptimizations.rawValue]
         case .unresponsive(let context, let appState):
             return context.parameters.merging(["app_state": appState]) { $1 }
         case .unresponsiveResult(let outcome, let duration, let attempts, let appState, let leftTab, let context):
@@ -120,7 +128,8 @@ enum WebContentHealthPixel: PixelKit.Event {
 }
 
 /// Reports how the reload after a web content process termination ended: the first navigation that finishes or
-/// fails after `begin`, or another termination before either.
+/// fails after `begin`, or another termination before either. The Try Reloading Page reload from the tab termination
+/// error page is reported the same way.
 struct TerminationReloadMonitor {
 
     enum Recovery: String {
@@ -136,15 +145,85 @@ struct TerminationReloadMonitor {
         case terminated
     }
 
-    private(set) var pendingRecovery: Recovery?
-    private let pixelFiring: (any PixelKitFiring)?
-
-    init(pixelFiring: (any PixelKitFiring)?) {
-        self.pixelFiring = pixelFiring
+    enum Mode: String {
+        /// Reloaded with all user scripts.
+        case normal
+        /// Reloaded with only essential user scripts in subframes.
+        case reduced
+        /// Reloaded with user scripts in the main frame only: the Try Reloading Page reload from the error page, and
+        /// termination reloads of the page after it.
+        case mainFrameOnly = "main_frame_only"
     }
 
-    mutating func begin(_ recovery: Recovery) {
-        pendingRecovery = recovery
+    /// Which termination of the tab this reload follows, counted within the error page's time window.
+    enum Termination: String {
+        case first = "1"
+        case second = "2"
+        case thirdOrLater = "3-plus"
+
+        init(count: Int) {
+            switch count {
+            case ...1: self = .first
+            case 2: self = .second
+            default: self = .thirdOrLater
+            }
+        }
+    }
+
+    /// What the reload was, reported with its result.
+    struct Attempt: Equatable {
+        let recovery: Recovery
+        let mode: Mode
+        let termination: Termination
+    }
+
+    /// How the page was last reloaded after a termination or from the error page, reported with the next error page.
+    enum LastReload: String {
+        case normal
+        case reduced
+        case mainFrameOnly = "main_frame_only"
+        /// The Reload button on the error page.
+        case errorPageReload = "error_page_reload"
+        /// No reload since the last error page.
+        case none
+
+        init(_ mode: Mode) {
+            switch mode {
+            case .normal: self = .normal
+            case .reduced: self = .reduced
+            case .mainFrameOnly: self = .mainFrameOnly
+            }
+        }
+    }
+
+    private(set) var pendingAttempt: Attempt?
+    private(set) var lastReload: LastReload = .none
+    private let pixelFiring: (any PixelKitFiring)?
+    private let isReducedReloadOn: () -> Bool
+    private let blankFrameOptimizations: () -> BlankFrameOptimizationsCohort
+
+    init(pixelFiring: (any PixelKitFiring)?,
+         isReducedReloadOn: @escaping () -> Bool,
+         blankFrameOptimizations: @escaping () -> BlankFrameOptimizationsCohort) {
+        self.pixelFiring = pixelFiring
+        self.isReducedReloadOn = isReducedReloadOn
+        self.blankFrameOptimizations = blankFrameOptimizations
+    }
+
+    mutating func begin(_ attempt: Attempt) {
+        pendingAttempt = attempt
+        lastReload = LastReload(attempt.mode)
+    }
+
+    mutating func didReloadFromErrorPage() {
+        lastReload = .errorPageReload
+    }
+
+    /// Returns the last reload for the error page being shown and clears it, so the next error page reports only
+    /// reloads after this one.
+    mutating func takeLastReload() -> LastReload {
+        defer { lastReload = .none }
+        return lastReload
     }
 
     mutating func didFinish() {
@@ -166,9 +245,13 @@ struct TerminationReloadMonitor {
     }
 
     private mutating func end(_ outcome: Outcome) {
-        guard let recovery = pendingRecovery else { return }
-        pendingRecovery = nil
-        pixelFiring?.fire(WebContentHealthPixel.terminationReloadResult(outcome: outcome, recovery: recovery), frequency: .dailyAndCount)
+        guard let attempt = pendingAttempt else { return }
+        pendingAttempt = nil
+        let pixel = WebContentHealthPixel.terminationReloadResult(outcome: outcome,
+                                                                  attempt: attempt,
+                                                                  reducedReload: isReducedReloadOn(),
+                                                                  blankFrameOptimizations: blankFrameOptimizations())
+        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 
 }

@@ -38,6 +38,10 @@ import Combine
 
 final class MockTabDelegate: TabDelegate {
     private(set) var contentProcessTerminationCount = 0
+    /// Called after a tab's web content process terminated, as `MainViewController` hands it to `TabManager`.
+    var onContentProcessDidTerminate: ((TabViewController) -> Void)?
+    /// Returns the web view for a page's `window.open` or `target=_blank` load.
+    var onNewWebViewRequest: ((TabViewController, WKWebViewConfiguration, WKNavigationAction) -> WKWebView?)?
     var shouldRequestAppRatingPrompt = false
     private(set) var grantedSitePermissions = [Set<SitePermissionType>]()
     private(set) var sitePermissionAnimationCancellationCount = 0
@@ -86,7 +90,9 @@ final class MockTabDelegate: TabDelegate {
 
     func tabDidRequestActivate(_ tab: TabViewController) {}
 
-    func tab(_ tab: DuckDuckGo.TabViewController, didRequestNewWebViewWithConfiguration configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, inheritingAttribution: BrowserServicesKit.AdClickAttributionLogic.State?) -> WKWebView? { nil }
+    func tab(_ tab: DuckDuckGo.TabViewController, didRequestNewWebViewWithConfiguration configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, inheritingAttribution: BrowserServicesKit.AdClickAttributionLogic.State?) -> WKWebView? {
+        onNewWebViewRequest?(tab, configuration, navigationAction)
+    }
 
     func tabDidRequestClose(_ tab: DuckDuckGo.Tab,
                             behavior: TabClosingBehavior,
@@ -171,6 +177,7 @@ final class MockTabDelegate: TabDelegate {
 
     func tabContentProcessDidTerminate(tab: DuckDuckGo.TabViewController) {
         contentProcessTerminationCount += 1
+        onContentProcessDidTerminate?(tab)
     }
 
     func tabDidEngageWithPage(_ tab: DuckDuckGo.TabViewController) {}
@@ -226,6 +233,7 @@ final class MockTabDelegate: TabDelegate {
 extension TabViewController {
 
     static func fake(
+        configuration: WKWebViewConfiguration = .nonPersistent(),
         customWebView: ((WKWebViewConfiguration) -> WKWebView)? = nil,
         contextualOnboardingPresenter: ContextualOnboardingPresenting = ContextualOnboardingPresenterMock(),
         contextualOnboardingLogic: ContextualOnboardingLogic = ContextualOnboardingLogicMock(),
@@ -282,7 +290,7 @@ extension TabViewController {
             sitePermissionsEnabled: sitePermissionsEnabled,
             findInPageImplementation: findInPageImplementation
         )
-        tab.attachWebView(configuration: WKWebViewConfiguration.nonPersistent(), interactionStateData: interactionStateData,
+        tab.attachWebView(configuration: configuration, interactionStateData: interactionStateData,
                           andLoadRequest: initialRequest, consumeCookies: consumeCookies, customWebView: customWebView)
         return tab
     }

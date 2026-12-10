@@ -326,7 +326,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.pageTranslator = pageTranslator
         self.tabEvictionSettings = TabEvictionSettings(privacyConfigurationManager: privacyConfigurationManager)
         self.tabTerminationErrorPageDetector = tabTerminationErrorPageDetector ?? TabTerminationErrorPageDetector(
-            privacyConfigurationManager: privacyConfigurationManager)
+            privacyConfigurationManager: privacyConfigurationManager,
+            isReducedReloadEnabled: { featureFlagger.isFeatureOn(.tabTerminationReducedReload) })
         self.applicationState = applicationState ?? { UIApplication.shared.applicationState }
         self.isPad = isPad ?? (UIDevice.current.userInterfaceIdiom == .pad)
         self.contentScopeExperimentManager = contentScopeExperimentManager
@@ -981,23 +982,14 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                          reloadCurrent: Bool,
                          recovery: TerminationReloadMonitor.Recovery = .immediate) {
         if current() === controller {
-            if reloadCurrent, tabTerminationErrorPageDetector.shouldShowErrorPage(forTabID: controller.tabModel.uid) {
-                controller.showTabTerminationErrorPage()
+            // A kill in the background is recorded when the app becomes active.
+            guard reloadCurrent else {
+                controllerPendingTerminationRecovery = controller
                 return
             }
-
-            if reloadCurrent {
-                PixelKit.fire(Pixel.Event.webKitTerminationDidReloadCurrentTab, frequency: .dailyAndStandard)
-
-                if controller.url?.isDuckAIURL == true {
-                    PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
-                }
-
-                controller.beginTerminationReload(recovery)
-                current()?.reload()
-            } else {
-                controllerPendingTerminationRecovery = controller
-            }
+            // Records this kill and picks normal reload, reduced reload or error page.
+            let outcome = tabTerminationErrorPageDetector.recordTermination(forTabID: controller.tabModel.uid)
+            controller.recoverFromTermination(outcome, recovery: recovery)
         } else {
             evictFromCache(controller, reason: .webContentProcessTermination)
         }

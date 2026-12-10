@@ -307,6 +307,11 @@ final class UserScripts: UserScriptsProvider {
         return scripts.compactMap { $0 }
     }()
     
+    /// Scripts that stay in subframes during a reduced termination reload; all others run in the main frame only.
+    var essentialProtections: [UserScript] {
+        [contentScopeUserScript]
+    }
+
     // Initialize DuckPlayer scripts
     private func initializeDuckPlayer() {
         if let duckPlayer {

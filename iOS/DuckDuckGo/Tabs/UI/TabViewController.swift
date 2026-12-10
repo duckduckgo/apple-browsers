@@ -891,9 +891,11 @@ class TabViewController: UIViewController {
         blankFrameOptimizations: { [featureFlagger] in BlankFrameOptimizationsCohort(featureFlagger: featureFlagger) }
     )
     /// Which frames get our user scripts after a web content process termination.
-    private(set) lazy var userScriptScope = TabUserScriptScope(isSameSite: Self.isSameSite) { [weak self] scope in
-        self?.userContentController.setUserScriptFrameScope(scope)
-    }
+    private(set) lazy var userScriptScope = TabUserScriptScope(
+        isSameSite: Self.isSameSite,
+        onLimitsSubframesChange: { [weak self] in self?.reloadGeolocationDelegateMethods() },
+        apply: { [weak self] scope in self?.userContentController.setUserScriptFrameScope(scope) }
+    )
     private let freezeMonitor: WebContentFreezeMonitor
     private let previewSnapshotCapturer = WebViewPreviewSnapshotCapturer()
 

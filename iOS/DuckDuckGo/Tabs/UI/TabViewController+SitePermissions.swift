@@ -614,9 +614,39 @@ extension TabViewController {
         decisionHandler(geolocationPermissionDecision(for: frame))
     }
 
-    /// `.prompt` is WebKit's own flow, as without these methods.
+    /// `.prompt` shows WebKit's delegate alert, which differs from its flow without these methods (see `responds(to:)`).
     private func geolocationPermissionDecision(for frame: WKFrameInfo) -> WKPermissionDecision {
         isSitePermissionsEnabled && userScriptScope.limitsSubframes && !frame.isMainFrame ? .deny : .prompt
+    }
+
+    /// The geolocation methods exist only while a page with `tabTerminationReducedReload` runs without our scripts in
+    /// subframes, where they deny subframe requests. Without them WebKit keeps its own flow: CoreLocation authorization,
+    /// then its prompt that remembers the site's answer. With them, `.prompt` gets another alert that remembers nothing.
+    override func responds(to aSelector: Selector!) -> Bool {
+        if let aSelector, Self.geolocationPermissionSelectors.contains(aSelector), !handlesGeolocationPermissions {
+            return false
+        }
+        return super.responds(to: aSelector)
+    }
+
+    private var handlesGeolocationPermissions: Bool {
+        isSitePermissionsEnabled && featureFlagger.isFeatureOn(.tabTerminationReducedReload) && userScriptScope.limitsSubframes
+    }
+
+    private static let geolocationPermissionSelectors: Set<Selector> = {
+        var selectors: Set<Selector> = [NSSelectorFromString("_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:")]
+        if #available(iOS 27.0, *) {
+            selectors.insert(#selector(WKUIDelegate.webView(_:requestGeolocationPermissionFor:initiatedByFrame:decisionHandler:)))
+        }
+        return selectors
+    }()
+
+    /// WebKit reads which methods its UI delegate has only when `uiDelegate` is set (`UIDelegate::setDelegate`), so it is
+    /// set again whenever the geolocation methods appear or disappear. Setting `nil` first makes it a change for WebKit.
+    func reloadGeolocationDelegateMethods() {
+        guard let webView, webView.uiDelegate === self else { return }
+        webView.uiDelegate = nil
+        webView.uiDelegate = self
     }
 
     private func showSitePermissionGrantAnimation(for permissionTypes: Set<SitePermissionType>) {

@@ -39,6 +39,8 @@ extension TabBarViewController {
         })
         items.append(.separator())
         items += closeItems(for: index, action: action)
+        items += suspensionDebugItems(for: viewModel, at: index, action: action)
+        items += crashDebugItems(for: viewModel)
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.items = items
@@ -114,6 +116,37 @@ extension TabBarViewController {
             }))
         }
         return items
+    }
+
+    /// Internal-only, so untranslated, as on the tab bar.
+    private func suspensionDebugItems(for viewModel: any TabBarViewModel, at index: TabIndex, action: TabAction) -> [NSMenuItem] {
+        guard featureFlagger.isFeatureOn(.tabSuspension), featureFlagger.isFeatureOn(.tabSuspensionDebugging) else { return [] }
+        let isSuspended = viewModel.isSuspended
+        let status = NSMenuItem(title: "isSuspended: \(isSuspended)", action: nil, keyEquivalent: "")
+        status.isEnabled = false
+        var items: [NSMenuItem] = [.separator(), status]
+        guard !tabCollectionViewModel.isBurner, case .url = viewModel.tabContent else { return items }
+        let canToggle = isSuspended || viewModel.canBeSuspended
+        items.append(.sidebarButton(isSuspended ? "Resume Tab" : "Suspend Tab",
+                                    isEnabled: index != tabCollectionViewModel.selectionIndex && canToggle,
+                                    action: action { [weak self] index in
+            guard let self else { return }
+            if tabCollectionViewModel.tabBarViewModel(at: index) is UnloadedTabViewModel {
+                tabCollectionViewModel.resumeTab(at: index)
+            } else {
+                tabCollectionViewModel.suspendTab(at: index)
+            }
+        }))
+        return items
+    }
+
+    private func crashDebugItems(for viewModel: any TabBarViewModel) -> [NSMenuItem] {
+        guard viewModel.canKillWebContentProcess, let tab = (viewModel as? TabViewModel)?.tab else { return [] }
+        return [
+            .separator(),
+            .sidebarButton(Tab.crashTabMenuOptionTitle) { [weak tab] in tab?.killWebContentProcess() },
+            .sidebarButton(Tab.crashTabMenuOptionTitleMultipleTimes) { [weak tab] in tab?.killWebContentProcessMultipleTimes() }
+        ]
     }
 
     /// Closes a tab and its floating Duck.ai chat, warning first as the tab bar's close button does.

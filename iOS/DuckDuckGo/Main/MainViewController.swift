@@ -1863,7 +1863,13 @@ class MainViewController: UIViewController {
     /// Bottom bar hidden behind web keyboard.
     var isBottomAddressBarHiddenForWebKeyboard: Bool {
         if viewCoordinator.isWebInputEditing && appSettings.currentAddressBarPosition.isBottom { return true }
-        return isStandardBottomOmnibar && (keyboardShowing || isKeyboardOverlappingContent) && !isKeyboardOwnedByOmnibar
+        return isStandardBottomOmnibar && hasVisibleKeyboard && !isKeyboardOwnedByOmnibar
+    }
+
+    private var hasVisibleKeyboard: Bool {
+        BrowserKeyboardLayout.isVisible(keyboardShowing: keyboardShowing,
+                                        latestFrame: latestKeyboardFrame,
+                                        isOverlappingContent: isKeyboardOverlappingContent)
     }
 
     /// Minimal chrome bar: stick to bottom behind keyboard. Lift above keyboard only when omnibar has
@@ -2297,7 +2303,6 @@ class MainViewController: UIViewController {
     }
 
     private func updateWebInputChromeVisibility() {
-        let hasVisibleKeyboard = keyboardShowing || isKeyboardOverlappingContent
         let isEditing: Bool
         if isFloatingUIEnabled, !isAnyAITabUTIState,
            hasVisibleKeyboard || !floatingWebInputKeyboardFrame.isEmpty, !isKeyboardOwnedByOmnibar,

@@ -56,18 +56,19 @@ final class TabSidebarListHost {
         NSPoint(x: x, y: window.contentView!.bounds.height - y)
     }
 
-    func rows() -> [TabSidebarRowView] {
+    /// The rows on screen: the tab bar's cells, each driven by its collection view item.
+    func rows() -> [TabSidebarItemView] {
         var views: [NSView] = [list.view]
-        var rows: [TabSidebarRowView] = []
-        while let view = views.popLast() {
-            if let row = view as? TabSidebarRowView { rows.append(row) }
+        var collectionView: NSCollectionView?
+        while collectionView == nil, let view = views.popLast() {
+            collectionView = view as? NSCollectionView
             views.append(contentsOf: view.subviews)
         }
-        return rows
+        return (collectionView?.visibleItems() ?? []).compactMap { $0 as? TabSidebarItemView }
     }
 
-    func row(_ id: TabIdentifier) -> TabSidebarRowView? {
-        rows().first { $0.item.id == id && !$0.isHidden }
+    func row(_ id: TabIdentifier) -> TabSidebarItemView? {
+        rows().first { $0.item.id == id && !$0.view.isHidden }
     }
 
     func close() {
@@ -123,7 +124,7 @@ struct TabSidebarListRowTests {
     func pinnedSectionIsNamed() throws {
         let host = TabSidebarListHost()
         defer { host.close() }
-        let collectionView = try #require(host.rows().first?.enclosingScrollView?.documentView?.subviews.first { $0 is NSCollectionView })
+        let collectionView = try #require(host.rows().first?.view.enclosingScrollView?.documentView?.subviews.first { $0 is NSCollectionView })
 
         let sections = collectionView.accessibilityChildren() ?? []
         let first = try #require(sections.first as? NSObject)
@@ -140,7 +141,7 @@ struct TabSidebarListRowTests {
         let anchor = try #require(host.list.crashIndicator(for: "t1"))
         host.list.crashInfoAnchor = ("t1", anchor)
 
-        let clipView = try #require(host.row("t1")?.enclosingScrollView?.contentView)
+        let clipView = try #require(host.row("t1")?.view.enclosingScrollView?.contentView)
         clipView.scroll(to: NSPoint(x: 0, y: 10))
         #expect(host.actions.isEmpty)
 
@@ -165,7 +166,7 @@ struct TabSidebarListRowTests {
     }
 
     @available(macOS 13, *)
-    @Test("A row's drag image carries its plate and loading ring", .timeLimit(.minutes(1)))
+    @Test("A row's drag image carries its rounded plate and loading ring", .timeLimit(.minutes(1)))
     func dragImageCarriesLayers() throws {
         var tabs = TabSidebarListHost.tabs
         tabs[1].isLoading = true
@@ -173,7 +174,7 @@ struct TabSidebarListRowTests {
         defer { host.close() }
 
         func pixels(_ id: TabIdentifier) throws -> NSBitmapImageRep {
-            let image = try #require(host.row(id)?.dragImage())
+            let image = try #require(host.row(id)?.view.dragImage())
             return try #require(image.representations.first as? NSBitmapImageRep)
         }
         // Points to bitmap pixels, so 1x CI runners sample the same spot as Retina Macs.
@@ -181,9 +182,10 @@ struct TabSidebarListRowTests {
             let scale = Double(rep.pixelsWide) / rep.size.width
             return rep.colorAt(x: Int(Double(x) * scale), y: Int(Double(y) * scale))
         }
-        // t1 is selected: its plate fills the corner area; t3 has none.
+        // t1 is selected: its plate fills the row's left edge but not its rounded corner; t3 has none.
         let selected = try pixels("t1"), plain = try pixels("t3")
         #expect((at(selected, 4, 18)?.alphaComponent ?? 0) > 0.5)
+        #expect((at(selected, 0, 0)?.alphaComponent ?? 1) < 0.01)
         #expect((at(plain, 4, 18)?.alphaComponent ?? 1) < 0.01)
 
         // t2's ring: the ring frame differs from t4's resting favicon frame.

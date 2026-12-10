@@ -98,8 +98,7 @@ private struct WelcomeHeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// Duck.ai's backdrop above a bottom input card: the page's sections stacked up from the card, and the welcome
-/// centred in the space left above them.
+/// Duck.ai's backdrop above a bottom input card: the page's sections stacked up from the card, or the welcome when there are none.
 struct DuckAIWelcomeStackView: View {
 
     var syncPromo: AnyView?
@@ -115,8 +114,6 @@ struct DuckAIWelcomeStackView: View {
     var topBarBottomInWindow: CGFloat = 0
     var cardRide = FocusedCardRide()
 
-    @State private var sectionsHeight: CGFloat = 0
-
     var body: some View {
         if let messagesModel {
             MessagesPresence(model: messagesModel) { stack(hasMessages: $0) }
@@ -129,12 +126,12 @@ struct DuckAIWelcomeStackView: View {
         let layout = UnifiedSuggestionsContentResolver.welcomeLayout(hasEscapeHatch: escapeHatch != nil,
                                                                      hasSyncPromo: syncPromo != nil,
                                                                      hasMessages: hasMessages)
-        let sectionsReach = layout.sectionsBottomUp.isEmpty ? 0 : sectionsHeight + Metrics.gapAboveInput
-        return ZStack {
-            // The clearance places the card where the keyboard ends up, so the welcome never moves with it.
-            DuckAIWelcomeView(bandTopInWindow: topBarBottomInWindow)
-                .padding(.bottom, inputBottomClearance + sectionsReach)
-            if !layout.sectionsBottomUp.isEmpty {
+        return Group {
+            if layout.showsLogo {
+                // The clearance places the card where the keyboard ends up, so the welcome never moves with it.
+                DuckAIWelcomeView(bandTopInWindow: topBarBottomInWindow)
+                    .padding(.bottom, inputBottomClearance)
+            } else {
                 sections(layout.sectionsBottomUp)
                     .modifier(RidesWithFocusedCard(ride: cardRide))
             }
@@ -149,8 +146,6 @@ struct DuckAIWelcomeStackView: View {
                 VStack(spacing: Metrics.sectionSpacing) {
                     ForEach(sectionsBottomUp.reversed(), id: \.self, content: section)
                 }
-                .background(GeometryReader { Color.clear.preference(key: SectionsHeightKey.self, value: $0.size.height) })
-                .onPreferenceChange(SectionsHeightKey.self) { sectionsHeight = $0 }
                 .padding(.bottom, inputBottomClearance + Metrics.gapAboveInput)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .bottom)
             }
@@ -202,11 +197,6 @@ struct DuckAIWelcomeStackView: View {
         static let sectionSpacing: CGFloat = 16
         static let gapAboveInput: CGFloat = 8
     }
-}
-
-private struct SectionsHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 /// The latest glide of the focused card, for content resting on it.

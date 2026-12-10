@@ -234,6 +234,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         set {
             stateMachine.transition(to: newValue)
             refreshNewChatState()
+            syncBottomInputCard()
         }
     }
     var textState: InputTextState { textModel.textState }
@@ -2331,7 +2332,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     private func syncBottomInputCard() {
-        contentViewController.setIsInputCardAtBottom(cardPosition == .bottom)
+        contentViewController.setIsInputCardBelowTopBar(isCardAboveKeyboardUnderTopBar)
     }
 
     func syncContentInputMode(_ mode: TextEntryMode, animated: Bool = true) {

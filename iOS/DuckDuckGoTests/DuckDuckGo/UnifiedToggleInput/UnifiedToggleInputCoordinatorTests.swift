@@ -1165,6 +1165,24 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(sut.inputMode, .aiChat)
     }
 
+    func testContentSeesTheCardBelowATopBarOnlyWhileASessionPlacedItThere() {
+        sut.addressBarPositionProvider = { .top }
+
+        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        XCTAssertTrue(sut.contentViewController.isInputCardBelowTopBar)
+
+        _ = sut.completeOmnibarDeactivation(resetView: false)
+        XCTAssertFalse(sut.contentViewController.isInputCardBelowTopBar)
+    }
+
+    func testContentNeverSeesABottomBarCardAsBelowATopBar() {
+        sut.addressBarPositionProvider = { .bottom }
+
+        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+
+        XCTAssertFalse(sut.contentViewController.isInputCardBelowTopBar)
+    }
+
     func testWhenInactiveSearchSwitchesToDuckAIThenOnlyTheDestinationInputGainsFocus() throws {
         func findToggle(in view: UIView) -> UnifiedToggleInputToggleView? {
             if let toggle = view as? UnifiedToggleInputToggleView { return toggle }

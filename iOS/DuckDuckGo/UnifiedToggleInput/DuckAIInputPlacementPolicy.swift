@@ -61,8 +61,8 @@ enum TopBarCardKeyboardSlotMotion: Equatable {
 
 extension DuckAIEmptyState {
 
-    /// Duck.ai greets with its welcome where its card actually sits above the keyboard under a top address bar.
-    init(isCardAtBottom: Bool, addressBarPosition: AddressBarPosition) {
-        self = isCardAtBottom && !addressBarPosition.isBottom ? .welcome : .recentsOrLogo
+    /// Duck.ai greets with its welcome only where a session placed its card above the keyboard under a top address bar.
+    init(isCardBelowTopBar: Bool) {
+        self = isCardBelowTopBar ? .welcome : .recentsOrLogo
     }
 }

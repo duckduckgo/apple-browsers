@@ -97,10 +97,8 @@ struct DuckAIInputPlacementPolicyTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func duckAIGreetsWithTheWelcomeOnlyWhereItsCardSitsBelowATopBar() {
-        #expect(DuckAIEmptyState(isCardAtBottom: true, addressBarPosition: .top) == .welcome)
-        #expect(DuckAIEmptyState(isCardAtBottom: false, addressBarPosition: .top) == .recentsOrLogo)
-        #expect(DuckAIEmptyState(isCardAtBottom: true, addressBarPosition: .bottom) == .recentsOrLogo)
-        #expect(DuckAIEmptyState(isCardAtBottom: false, addressBarPosition: .bottom) == .recentsOrLogo)
+        #expect(DuckAIEmptyState(isCardBelowTopBar: true) == .welcome)
+        #expect(DuckAIEmptyState(isCardBelowTopBar: false) == .recentsOrLogo)
     }
 
     @available(iOS 16, macOS 13, *)

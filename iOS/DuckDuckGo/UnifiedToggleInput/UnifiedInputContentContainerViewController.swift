@@ -84,18 +84,18 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         }
     }
     private var isAdjustedForTopBar: Bool
-    private var isInputCardAtBottom = false
+    private(set) var isInputCardBelowTopBar = false
 
-    func setIsInputCardAtBottom(_ isAtBottom: Bool) {
-        guard isInputCardAtBottom != isAtBottom else { return }
-        isInputCardAtBottom = isAtBottom
+    func setIsInputCardBelowTopBar(_ isBelow: Bool) {
+        guard isInputCardBelowTopBar != isBelow else { return }
+        isInputCardBelowTopBar = isBelow
         syncEscapeHatchAboveInput()
         duckAIPlacementChanged.send()
     }
 
     /// With the bar at the top, a card that moved down to the keyboard takes the escape hatch with it.
     private func syncEscapeHatchAboveInput() {
-        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(isUsingTopBarPosition && isInputCardAtBottom)
+        unifiedSuggestionsHost?.setPlacesEscapeHatchAboveInput(isUsingTopBarPosition && isInputCardBelowTopBar)
     }
 
     private weak var contentContainerViewLeadingConstraint: NSLayoutConstraint?
@@ -907,8 +907,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
 
     /// Follows the card the session actually placed; the Duck.ai tab's bottom card never moved down from the bar.
     private var duckAIEmptyState: DuckAIEmptyState {
-        DuckAIEmptyState(isCardAtBottom: isInputCardAtBottom && !forceBottomBarLayout,
-                         addressBarPosition: appSettings.currentAddressBarPosition)
+        DuckAIEmptyState(isCardBelowTopBar: isInputCardBelowTopBar && !forceBottomBarLayout)
     }
 
     /// Lazily builds `DuckAISuggestionsSurfaceProvider`, relays its state into the merge input, and attaches

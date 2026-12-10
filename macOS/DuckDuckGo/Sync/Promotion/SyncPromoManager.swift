@@ -53,7 +53,7 @@ enum SyncPromoContent {
         switch touchpoint {
         case .bookmarks:
             self == .bookmarks
-        case .autofill, .passwords, .creditCards, .identities:
+        case .autofill, .autofillSettings, .passwords, .creditCards, .identities:
             self == .autofill
         }
     }
@@ -70,6 +70,7 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
     enum Touchpoint: String {
         case bookmarks
         case autofill
+        case autofillSettings
         case passwords
         case creditCards
         case identities
@@ -84,6 +85,7 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
         public static let syncPromoBookmarksSource = "promotion_bookmarks"
         public static let syncPromoPasswordsSource = "promotion_passwords"
         public static let syncPromoAutofillSource = "promotion_autofill"
+        public static let syncPromoAutofillSettingsSource = "promotion_autofill_settings"
         public static let syncPromoCreditCardsSource = "promotion_creditcards"
         public static let syncPromoIdentitiesSource = "promotion_identities"
     }
@@ -279,6 +281,8 @@ final class SyncPromoManager: SyncPromoManaging, InternalPromoDelegate {
             source = Constants.syncPromoPasswordsSource
         case .autofill:
             source = Constants.syncPromoAutofillSource
+        case .autofillSettings:
+            source = Constants.syncPromoAutofillSettingsSource
         case .creditCards:
             source = Constants.syncPromoCreditCardsSource
         case .identities:

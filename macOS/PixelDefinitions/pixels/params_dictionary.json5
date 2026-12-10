@@ -76,6 +76,7 @@
             "promotion_bookmarks",
             "promotion_passwords",
             "promotion_autofill",
+            "promotion_autofill_settings",
             "promotion_creditcards",
             "promotion_identities"
         ]

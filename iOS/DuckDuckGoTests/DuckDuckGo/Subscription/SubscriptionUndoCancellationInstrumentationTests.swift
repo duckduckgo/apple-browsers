@@ -134,7 +134,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A plan this device's Apple ID doesn't own switches to store without a failure, and success follows once renewal is back on",
+    @Test("A plan this device's Apple ID doesn't own fails eligibility and switches to store, and success follows once renewal is back on",
           .timeLimit(.minutes(1)))
     func ineligibleFallsBackToStore() throws {
         let pixelKit = PixelKitMock()
@@ -144,7 +144,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
         instrumentation.keepSubscriptionFinished(with: .failure(.productNotOwned))
         let data = try #require(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
         #expect(data.method == .store)
-        #expect(data.failingStep == nil)
+        #expect(data.failingStep == .checkEligibility)
         #expect(wideEvent.completions.isEmpty)
 
         instrumentation.storeFallbackFinished(subscription: subscription(status: .autoRenewable))
@@ -164,14 +164,15 @@ struct SubscriptionUndoCancellationInstrumentationTests {
 
         instrumentation.storeFallbackFinished(subscription: subscription(status: .notAutoRenewable))
 
-        #expect(firedPixelNames(pixelKit) == ["subscription_settings_undo_cancellation_click"])
+        #expect(firedPixelNames(pixelKit) == ["subscription_settings_undo_cancellation_click", "subscription_settings_undo_cancellation_failure"])
         #expect(wideEvent.completions.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("A failed step fires the failure pixel with its reason and error, and records it on the open flow", .timeLimit(.minutes(1)), arguments: [
-        (AppStorePurchaseFlowError.internalError(nil), "account_unavailable", "check_eligibility", "store"),
-        (.noProductsFound, "product_not_found", "locate_product", "store"),
+        (AppStorePurchaseFlowError.productNotOwned, "product_not_owned", "check_eligibility", "store"),
+        (.internalError(nil), "account_unavailable", "billing_flow_init", "store"),
+        (.noProductsFound, "product_not_found", "billing_flow_init", "store"),
         (.purchaseFailed(StorePurchaseManagerError.transactionCannotBeVerified), "billing_flow_failed", "billing_flow_purchase", "store"),
         (.confirmationFailed(.purchaseFailed(URLError(.notConnectedToInternet))), "confirm_request_failed", "confirm_purchase", "in_app"),
         (.confirmationFailed(.purchaseFailed(AppStoreRestoreFlowError.subscriptionExpired)), "confirm_not_active", "confirm_purchase", "in_app"),
@@ -230,7 +231,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
 
         instrumentation.storeFallbackFinished(subscription: subscription(status: .autoRenewable))
 
-        #expect(firedPixelNames(pixelKit) == ["subscription_settings_undo_cancellation_click"])
+        #expect(firedPixelNames(pixelKit) == ["subscription_settings_undo_cancellation_click", "subscription_settings_undo_cancellation_failure"])
         #expect(wideEvent.completions.count == 1)
     }
 
@@ -343,8 +344,9 @@ struct SubscriptionUndoCancellationWideEventDataTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("After the timeout, a failed account check or purchase ends as FAILURE, otherwise UNKNOWN timeout", .timeLimit(.minutes(1)), arguments: [
+    @Test("After the timeout, a failed purchase setup or purchase ends as FAILURE, otherwise UNKNOWN timeout", .timeLimit(.minutes(1)), arguments: [
         (SubscriptionUndoCancellationWideEventData.FailureReason?.none, WideEventStatus.unknown(reason: "timeout")),
+        (.productNotOwned, .unknown(reason: "timeout")),
         (.accountUnavailable, .failure),
         (.productNotFound, .failure),
         (.billingFlowFailed, .failure),

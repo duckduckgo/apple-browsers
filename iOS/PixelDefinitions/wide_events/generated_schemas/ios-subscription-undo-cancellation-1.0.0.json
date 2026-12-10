@@ -1,6 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "Sent once per tap on Keep Subscription in Subscription Settings, shown to App Store subscribers whose subscription is set to expire. The app re-purchases the current plan in-app; if the account check fails, this device's Apple ID does not own the plan, the plan is not in the App Store product list, or the App Store purchase fails, it opens the App Store subscription management screen instead (method becomes store). It ends as SUCCESS when renewal is seen back on: after the in-app re-purchase is confirmed by the backend, when the App Store screen closes, or on a later app launch or foreground. It ends as CANCELLED when the user closes the App Store purchase sheet. A failed backend confirmation or a purchase waiting for approval leaves it open. It ends unresolved 10 minutes after the purchase or the App Store fallback (timeout), or when the user taps Keep Subscription again (retried): as FAILURE if the account check, locating the plan or the App Store purchase failed, otherwise as UNKNOWN.",
+    "description": "Sent once per tap on Keep Subscription in Subscription Settings, shown to App Store subscribers whose subscription is set to expire. The app re-purchases the current plan in-app; if this device's Apple ID does not own the plan for the signed-in account, preparing the App Store purchase fails, or the App Store purchase fails, it opens the App Store subscription management screen instead (method becomes store). It ends as SUCCESS when renewal is seen back on: after the in-app re-purchase is confirmed by the backend, when the App Store screen closes, or on a later app launch or foreground. It ends as CANCELLED when the user closes the App Store purchase sheet. A failed backend confirmation or a purchase waiting for approval leaves it open. It ends unresolved 10 minutes after the purchase or the App Store fallback (timeout), or when the user taps Keep Subscription again (retried): as FAILURE if preparing the App Store purchase or the purchase itself failed, otherwise as UNKNOWN.",
     "$comment": "{\"owners\":[\"hanyutang-sandra\"]}",
     "type": "object",
     "required": ["meta", "global", "feature", "app"],
@@ -89,8 +89,8 @@
                                 },
                                 "failing_step": {
                                     "type": "string",
-                                    "description": "The step that failed: `check_eligibility` (reading the signed-in account), `locate_product` (finding the current plan in the App Store product list loaded at launch), `billing_flow_purchase` (the App Store purchase, which opens and confirms the sheet in one call on iOS), `confirm_purchase` (backend confirmation). A failed `confirm_purchase` leaves the flow open.",
-                                    "enum": ["check_eligibility", "locate_product", "billing_flow_purchase", "confirm_purchase"]
+                                    "description": "The step that failed: `check_eligibility` (this device's Apple ID does not own the plan for the signed-in account; the App Store screen opens instead), `billing_flow_init` (preparing the App Store purchase: reading the signed-in account, or finding the plan in the App Store product list loaded at launch), `billing_flow_purchase` (the App Store purchase sheet), `confirm_purchase` (backend confirmation). A failed `check_eligibility` or `confirm_purchase` leaves the flow open.",
+                                    "enum": ["check_eligibility", "billing_flow_init", "billing_flow_purchase", "confirm_purchase"]
                                 },
                                 "activation_latency_ms_bucketed": {
                                     "type": "string",

@@ -80,9 +80,6 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
             complete(flow, status: .cancelled)
         case .failure(.transactionPendingAuthentication):
             break
-        case .failure(.productNotOwned):
-            fallBackToStore(flow)
-            wideEvent?.updateFlow(flow)
         case .failure(.confirmationFailed(let confirmationError)):
             flow.startActivation(at: now())
             fail(flow, reason: Self.confirmationFailureReason(for: confirmationError), error: AppStorePurchaseFlowError.confirmationFailed(confirmationError))
@@ -161,6 +158,8 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
 
     private static func storeFailureReason(for error: AppStorePurchaseFlowError) -> SubscriptionUndoCancellationWideEventData.FailureReason {
         switch error {
+        case .productNotOwned:
+            return .productNotOwned
         case .internalError:
             return .accountUnavailable
         case .noProductsFound:

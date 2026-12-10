@@ -807,7 +807,7 @@
         ]
     },
     "m_ios_wide_subscription_undo_cancellation": {
-        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when renewal is seen back on (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), or when the tap is left unresolved, 10 minutes after the purchase or the App Store fallback (timeout) or when the user taps Keep Subscription again (retried): FAILURE if the account check, locating the plan or the App Store purchase failed, otherwise UNKNOWN",
+        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when renewal is seen back on (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), or when the tap is left unresolved, 10 minutes after the purchase or the App Store fallback (timeout) or when the user taps Keep Subscription again (retried): FAILURE if preparing the App Store purchase or the purchase itself failed, otherwise UNKNOWN",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
@@ -869,8 +869,8 @@
             {
                 "key": "feature.data.ext.failing_step",
                 "type": "string",
-                "description": "The step that failed: check_eligibility (reading the signed-in account), locate_product (finding the current plan in the App Store product list loaded at launch), billing_flow_purchase (the App Store purchase, which opens and confirms the sheet in one call on iOS), confirm_purchase (backend confirmation). A failed confirm_purchase leaves the flow open",
-                "enum": ["check_eligibility", "locate_product", "billing_flow_purchase", "confirm_purchase"]
+                "description": "The step that failed: check_eligibility (this device's Apple ID does not own the plan for the signed-in account; the App Store screen opens instead), billing_flow_init (preparing the App Store purchase: reading the signed-in account, or finding the plan in the App Store product list loaded at launch), billing_flow_purchase (the App Store purchase sheet), confirm_purchase (backend confirmation). A failed check_eligibility or confirm_purchase leaves the flow open",
+                "enum": ["check_eligibility", "billing_flow_init", "billing_flow_purchase", "confirm_purchase"]
             },
             {
                 "key": "feature.data.ext.activation_latency_ms_bucketed",
@@ -881,7 +881,7 @@
             {
                 "key": "feature.data.ext.error.error_description",
                 "type": "string",
-                "description": "Fixed reason for the failing step: account_unavailable, product_not_found, billing_flow_failed, confirm_request_failed or confirm_not_active. Never the error's own text"
+                "description": "Fixed reason for the failing step: product_not_owned, account_unavailable, product_not_found, billing_flow_failed, confirm_request_failed or confirm_not_active. Never the error's own text"
             }
         ]
     },
@@ -1353,8 +1353,15 @@
             {
                 "key": "reason",
                 "type": "string",
-                "description": "Which step failed and how: account_unavailable (the signed-in account could not be read before the purchase), product_not_found (the current plan is not in the App Store product list loaded at launch, or that list is empty), billing_flow_failed (the App Store purchase failed), confirm_request_failed (the backend could not be reached to confirm the purchase), confirm_not_active (the backend confirmed the purchase but reports the subscription as not active or without entitlements)",
-                "enum": ["account_unavailable", "product_not_found", "billing_flow_failed", "confirm_request_failed", "confirm_not_active"]
+                "description": "Which step failed and how: product_not_owned (this device's Apple ID does not own the plan for the signed-in account), account_unavailable (the signed-in account could not be read before the purchase), product_not_found (the current plan is not in the App Store product list loaded at launch, or that list is empty), billing_flow_failed (the App Store purchase failed), confirm_request_failed (the backend could not be reached to confirm the purchase), confirm_not_active (the backend confirmed the purchase but reports the subscription as not active or without entitlements)",
+                "enum": [
+                    "product_not_owned",
+                    "account_unavailable",
+                    "product_not_found",
+                    "billing_flow_failed",
+                    "confirm_request_failed",
+                    "confirm_not_active"
+                ]
             }
         ]
     },

@@ -148,22 +148,18 @@ final class CPMNetworkProcessRecovery {
 
     static func networkProcessIdentifier(_ store: WKWebsiteDataStore) -> Int32? {
         // Reading the identifier can start a Network process if the store does not already have one.
-        guard supportsNetworkProcessExistenceCheck(in: store),
-              supportsNetworkProcessIdentifierQuery(in: store),
-              hasNetworkProcess(in: store) else { return nil }
-        return (store.value(forKey: NSStringFromSelector(Selector.networkProcessIdentifier)) as? NSNumber)?.int32Value
-    }
-
-    private static func supportsNetworkProcessExistenceCheck(in store: WKWebsiteDataStore) -> Bool {
-        store.responds(to: Selector.networkProcessExists)
-    }
-
-    private static func supportsNetworkProcessIdentifierQuery(in store: WKWebsiteDataStore) -> Bool {
-        store.responds(to: Selector.networkProcessIdentifier)
+        guard hasNetworkProcess(in: store) else { return nil }
+        return readNetworkProcessIdentifier(from: store)
     }
 
     private static func hasNetworkProcess(in store: WKWebsiteDataStore) -> Bool {
-        (store.value(forKey: NSStringFromSelector(Selector.networkProcessExists)) as? NSNumber)?.boolValue == true
+        guard store.responds(to: Selector.networkProcessExists) else { return false }
+        return (store.value(forKey: NSStringFromSelector(Selector.networkProcessExists)) as? NSNumber)?.boolValue == true
+    }
+
+    private static func readNetworkProcessIdentifier(from store: WKWebsiteDataStore) -> Int32? {
+        guard store.responds(to: Selector.networkProcessIdentifier) else { return nil }
+        return (store.value(forKey: NSStringFromSelector(Selector.networkProcessIdentifier)) as? NSNumber)?.int32Value
     }
 
     private static func restartBackground(_ webView: WKWebView) -> Bool {

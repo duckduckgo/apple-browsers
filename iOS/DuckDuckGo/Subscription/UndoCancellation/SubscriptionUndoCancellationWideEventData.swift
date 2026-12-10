@@ -95,9 +95,9 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
 
     func unresolvedStatus(_ reason: StatusReason) -> WideEventStatus {
         switch failingStep {
-        case .checkEligibility, .locateProduct, .billingFlowPurchase:
+        case .billingFlowInit, .billingFlowPurchase:
             return .failure
-        case .confirmPurchase, nil:
+        case .checkEligibility, .confirmPurchase, nil:
             return .unknown(reason: reason.rawValue)
         }
     }
@@ -126,12 +126,13 @@ extension SubscriptionUndoCancellationWideEventData {
 
     enum Step: String, Codable, CaseIterable {
         case checkEligibility = "check_eligibility"
-        case locateProduct = "locate_product"
+        case billingFlowInit = "billing_flow_init"
         case billingFlowPurchase = "billing_flow_purchase"
         case confirmPurchase = "confirm_purchase"
     }
 
     enum FailureReason: String, CaseIterable {
+        case productNotOwned = "product_not_owned"
         case accountUnavailable = "account_unavailable"
         case productNotFound = "product_not_found"
         case billingFlowFailed = "billing_flow_failed"
@@ -140,8 +141,8 @@ extension SubscriptionUndoCancellationWideEventData {
 
         var step: Step {
             switch self {
-            case .accountUnavailable: return .checkEligibility
-            case .productNotFound: return .locateProduct
+            case .productNotOwned: return .checkEligibility
+            case .accountUnavailable, .productNotFound: return .billingFlowInit
             case .billingFlowFailed: return .billingFlowPurchase
             case .confirmRequestFailed, .confirmNotActive: return .confirmPurchase
             }

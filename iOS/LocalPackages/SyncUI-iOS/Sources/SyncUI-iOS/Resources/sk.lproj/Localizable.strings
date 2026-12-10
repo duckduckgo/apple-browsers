@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Prepnutie na výrobu";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Nemáš žiadnu nedávnu aktivitu";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Nedávno synchronizované alebo odstránené zariadenia:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Práve teraz";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Aktivita zariadení je dočasne nedostupná";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Zatiaľ neskontrolované";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Synchronizované je iba toto zariadenie";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Odstránené";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ – %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Synchronizované";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Aktivita zariadení";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Zdieľať odkaz na stiahnutie";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Nainštaluj si prehliadač DuckDuckGo do svojich zariadení a začni bezpečne synchronizovať svoje záložky a údaje automatického vyplňovania:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "Zariadenie %@ bolo pridané do služby Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d ďalších";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "Zariadenia %@ boli pridané do služby Sync & Backup.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Nové synchronizované zariadenia";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Pozrieť aktivitu";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Nové synchronizované zariadenie";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Dostávaj upozornenia vždy, keď sa do služby Sync & Backup pridá nové zariadenie.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Povoliť oznámenia";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Upozorňovať na nové pripojenia";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Ak chceš zapnúť upozornenia na nové zariadenia, povoľ upozornenia pre DuckDuckGo v systémových nastaveniach.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Prejdi do Nastavení…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Vyžaduje povolenie na zobrazovanie upozornení pre DuckDuckGo";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Upozorňovať na nové pripojenia";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "Prejdi na %@ a skopíruj textový kód.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Zadaj kód pre Sync";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Otvor ďalší %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Skenovanie QR kódu na synchronizáciu";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "Prejdi na %@ a získaj QR kód.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Otvor %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Naskenuj z iného zariadenia";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "Prejdi na %@ a naskenuj tento kód:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR kód";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Prejdite do Nastavení";

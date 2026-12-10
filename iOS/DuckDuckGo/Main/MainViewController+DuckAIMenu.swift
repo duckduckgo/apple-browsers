@@ -120,20 +120,31 @@ extension MainViewController {
         }
     }
 
-    /// Opens a chat from outside the app, such as the Recent Chats widget: its tab if one shows it, otherwise where chat history opens chats.
+    /// Opens a chat from outside the app, such as the Recent Chats widget: its tab if one shows it, otherwise a new tab
+    /// unless the current one is empty. The chat is in normal storage, which a Fire tab can't read.
     func openAIChatFromDeepLink(chatID: String, source: AIChatEntryPointSource) {
         let url = aiChatSettings.aiChatURL.withChatID(chatID)
-        guard !selectOpenChatTab(for: url, source: source) else { return }
+        guard !selectOpenChatTab(for: url, in: tabManager.normalTabsModel, source: source) else { return }
         postIdleSessionInstrumentation.sessionEnded(reason: .chatSelected)
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .loadPreviousChat)
-        let reportedSource = fireAIChatEntryPointPixel(source: source, opensNewTab: aiBoundaryDecision(for: url) == .openInNewTab, hasPrompt: false)
-        loadUrlRespectingAIBoundary(url) { $0.duckAIEntrySource = reportedSource }
+        let leavesFireMode = tabManager.currentBrowsingMode == .fire
+        let opensNewTab = leavesFireMode || currentTab?.tabModel.link != nil
+        let reportedSource = fireAIChatEntryPointPixel(source: source, opensNewTab: opensNewTab, hasPrompt: false)
+        guard opensNewTab else {
+            loadUrlRespectingAIBoundary(url) { $0.duckAIEntrySource = reportedSource }
+            return
+        }
+        if leavesFireMode {
+            tabManager.setBrowsingMode(.normal, source: .recentChatsWidget)
+        }
+        loadUrlInNewTab(url, inheritedAttribution: nil, entrance: .fromOutsideTheApp) { $0.duckAIEntrySource = reportedSource }
     }
 
     /// Selects the tab already showing the chat, as a Duck.ai tab or in its sidebar, if there is one.
-    private func selectOpenChatTab(for url: URL, source: AIChatEntryPointSource = .chatHistoryOpenChat) -> Bool {
+    private func selectOpenChatTab(for url: URL, in tabsModel: TabsModelManaging? = nil,
+                                   source: AIChatEntryPointSource = .chatHistoryOpenChat) -> Bool {
         guard let chatID = url.duckAIChatID else { return false }
-        let tabs = tabManager.currentTabsModel.tabs
+        let tabs = (tabsModel ?? tabManager.currentTabsModel).tabs
         if let chatTab = tabs.first(where: { $0.isAITab && $0.link?.url.duckAIChatID == chatID }) {
             selectChatTab(chatTab, source: source)
             return true

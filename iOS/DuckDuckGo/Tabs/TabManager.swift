@@ -67,6 +67,7 @@ enum FireModeSwitchSource: String {
     case tabSwitcherLongPress = "tab_switcher_long_press"
     case keyCommand = "key_command"
     case aiChatHeaderPlusMenu = "ai_chat_header_plus_menu"
+    case recentChatsWidget = "recent_chats_widget"
 }
 
 enum TabControllerCacheEvictionReason: Equatable {

@@ -183,6 +183,22 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
         XCTAssertEqual(reloadCount, 2)
     }
 
+    func testWhenAShownChatIsDeletedThenItLeavesTheWidgetWithoutWaitingForTheDebounce() throws {
+        try writeExistingSnapshot()
+        sut = makeWriter(chatsObserver: observer, debounce: { _, _ in Empty(completeImmediately: false).eraseToAnyPublisher() })
+        sut?.start()
+        settle()
+
+        observer.send([record("old"), record("new")])
+        settle()
+        XCTAssertEqual(location.readRecentChats()?.chats.map(\.id), ["old"])
+
+        observer.send([record("new")])
+        settle()
+        XCTAssertEqual(location.readRecentChats()?.chats.map(\.id), ["new"])
+        XCTAssertEqual(reloadCount, 1)
+    }
+
     func testWhenUnavailableAtLaunchThenAnExistingSnapshotIsRemovedAndChatsAreNotObserved() throws {
         try writeExistingSnapshot()
         isAvailable = false
@@ -262,14 +278,15 @@ final class DuckAIRecentChatsWidgetWriterTests: XCTestCase {
         settle()
     }
 
-    private func makeWriter(chatsObserver: DuckAiNativeChatsObserving?) -> DuckAIRecentChatsWidgetWriter {
+    private func makeWriter(chatsObserver: DuckAiNativeChatsObserving?,
+                            debounce: @escaping DuckAIRecentChatsWidgetWriter.Debounce = { publisher, _ in publisher }) -> DuckAIRecentChatsWidgetWriter {
         DuckAIRecentChatsWidgetWriter(chatsObserver: chatsObserver,
                                       readFile: { [unowned self] in self.files[$0] },
                                       isAvailable: { [unowned self] in self.isAvailable },
                                       location: location,
                                       notificationCenter: notificationCenter,
                                       queue: queue,
-                                      debounce: { publisher, _ in publisher },
+                                      debounce: debounce,
                                       reloadTimelines: { [unowned self] in self.reloadCount += 1 })
     }
 

@@ -114,16 +114,25 @@ final class DuckAIRecentChatsWidgetWriter {
             return
         }
         guard chatsCancellable == nil else { return }
-        // Debounced before decoding, so a streamed reply costs one decode, off the main thread.
-        chatsCancellable = debounce(chatsObserver.chatsPublisher(), queue)
+        let records = chatsObserver.chatsPublisher().receive(on: queue).share()
+        // Debounced before decoding, so a streamed reply costs one decode, off the main thread. A chat the widget
+        // shows that was deleted or burned leaves at once, before the app can be suspended.
+        let removals = records.filter { [weak self] in self?.removesShownChat($0) ?? false }
+        chatsCancellable = removals.merge(with: debounce(records.eraseToAnyPublisher(), queue))
             .sink(receiveCompletion: { [weak self] completion in
                 guard case .failure(let error) = completion else { return }
                 Logger.aiChat.error("[RecentChatsWidget] Couldn't observe chats: \(error.localizedDescription, privacy: .public)")
                 // Lets the next refresh subscribe again instead of keeping stale titles until relaunch.
                 self?.queue.async { self?.chatsCancellable = nil }
             }, receiveValue: { [weak self] records in
-                self?.queue.async { self?.write(records) }
+                self?.write(records)
             })
+    }
+
+    private func removesShownChat(_ records: [DuckAiChatRecord]) -> Bool {
+        guard let written else { return false }
+        let ids = Set(records.map(\.chatId))
+        return written.chats.contains { !ids.contains($0.id) }
     }
 
     private func write(_ records: [DuckAiChatRecord]) {

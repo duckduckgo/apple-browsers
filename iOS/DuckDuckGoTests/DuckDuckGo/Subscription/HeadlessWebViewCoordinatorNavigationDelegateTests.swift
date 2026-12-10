@@ -137,14 +137,14 @@ struct HeadlessWebViewCoordinatorNavigationDelegateTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("The subframe scheme rule applies without an allowlist too", .timeLimit(.minutes(1)))
-    func subframeRuleAppliesWithoutAllowlist() {
+    @Test("Without an allowlist, subframes load any scheme as before", .timeLimit(.minutes(1)), arguments: [nil, [String]()])
+    func subframeWithoutAllowlistIsAllowed(allowedDomains: [String]?) {
         let recorder = Recorder()
 
-        decide("tel:5555555555", targetFrame: frame(isMainFrame: false), allowedDomains: nil, recorder: recorder)
-        decide("https://example.com/", targetFrame: frame(isMainFrame: false), allowedDomains: nil, recorder: recorder)
+        decide("http://example.com/", targetFrame: frame(isMainFrame: false), allowedDomains: allowedDomains, recorder: recorder)
+        decide("data:text/html,hello", targetFrame: frame(isMainFrame: false), allowedDomains: allowedDomains, recorder: recorder)
+        decide("blob:https://duckduckgo.com/0b1c", targetFrame: frame(isMainFrame: false), allowedDomains: allowedDomains, recorder: recorder)
 
-        #expect(recorder.policies == [.cancel, .allow])
-        #expect(recorder.publishedURLs.isEmpty)
+        #expect(recorder.policies == [.allow, .allow, .allow])
     }
 }

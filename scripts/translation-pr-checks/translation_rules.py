@@ -24,20 +24,21 @@ SPECIFIER_TYPES = {
     'p': 'pointer',
 }
 
-def specifiers(value: str) -> Tuple[Dict[int, str], Set[str]]:
-    """Return the format specifiers by argument position, and the stringsdict and xcstrings plural variables.
-    Positional specifiers keep their position; the others, plural variables included, are numbered in order among
-    themselves, which is how a stringsdict plural's own %d refers to its count."""
-    positions, variables, sequence = {}, set(), 0
+def specifiers(value: str, first_position: int = 1) -> Tuple[Dict[int, str], Dict[str, int]]:
+    """Return the format specifiers by argument position, and the stringsdict and xcstrings plural variables with their
+    argument positions. Positional specifiers keep their position; the others, plural variables included, are numbered
+    in order among themselves from first_position. A plural variant's unnumbered specifiers start at the position of its
+    variable in the format key, since Foundation formats them with the variable's argument."""
+    positions, variables, sequence = {}, {}, first_position - 1
     for match in SPECIFIER.finditer(value):
         if match[0] == '%%':
             continue
         if match[0] == '%arg':
-            variables.add('arg')
+            variables['arg'] = 0
         elif match['variable']:
-            variables.add(match['variable'])
             if not match['variable_position']:
                 sequence += 1
+            variables[match['variable']] = int(match['variable_position']) if match['variable_position'] else sequence
         else:
             if not match['position']:
                 sequence += 1
@@ -46,21 +47,23 @@ def specifiers(value: str) -> Tuple[Dict[int, str], Set[str]]:
     return positions, variables
 
 
-def placeholder_problem(translation: str, english: List[str], plural: bool) -> Optional[str]:
+def placeholder_problem(translation: str, english: List[str], plural: bool, first_position: int = 1) -> Optional[str]:
     """Describe how the translation's format specifiers differ from English, or return None when they match. A plural
     variant is compared with each English variant of its plural, and may leave out a specifier, since languages word
-    their plural categories differently. English without specifiers is never formatted, so a percent sign in its
-    translation is just text."""
+    their plural categories differently. Unnumbered specifiers start at first_position, the argument position of a
+    plural variant's variable. English without specifiers is never formatted, so a percent sign in its translation is
+    just text."""
     english_positions: Dict[int, Set[str]] = {}
     english_variables: Set[str] = set()
     for value in english:
-        value_positions, value_variables = specifiers(value)
+        value_positions, value_variables = specifiers(value, first_position)
         for position, kind in value_positions.items():
             english_positions.setdefault(position, set()).add(kind)
-        english_variables |= value_variables
+        english_variables |= set(value_variables)
     if not english_positions and not english_variables:
         return None
-    positions, variables = specifiers(translation)
+    positions, variables = specifiers(translation, first_position)
+    variables = set(variables)
     unknown = variables - english_variables - {'arg'}
     if unknown:
         return f"Unknown plural variable {', '.join(sorted(unknown))}"

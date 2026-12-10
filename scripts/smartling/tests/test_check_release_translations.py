@@ -161,6 +161,32 @@ class CheckTests(unittest.TestCase):
 
         self.assertEqual(findings, [])
 
+    def testWhenAPluralVariableIsNotTheFirstArgumentThenVariantsUseItsPosition(self):
+        english = stringsdict('%1$@, %2$#@count@', {'one': '%d new', 'other': '%d new'})
+        for variant, problems in [('%2$d neu', []), ('%d neu', []), ('%1$d neu', [(True, 'Extra integer argument 1')])]:
+            with self.subTest(variant=variant):
+                findings = check({
+                    ENGLISH_STRINGSDICT: english,
+                    CZECH_STRINGSDICT: stringsdict('%1$@, %2$#@count@', {'one': variant, 'other': variant}),
+                })
+
+                self.assertEqual([(f.needs_fix, f.problem) for f in findings], problems * 2)
+
+    def testWhenAnXcstringsSubstitutionIsNotTheFirstArgumentThenVariantsUseItsPosition(self):
+        def localization(variant):
+            plural = {category: {'stringUnit': {'state': 'translated', 'value': variant}} for category in ('one', 'other')}
+            return {'stringUnit': {'state': 'translated', 'value': '%1$@, %2$#@count@'},
+                    'substitutions': {'count': {'argNum': 2, 'formatSpecifier': 'lld', 'variations': {'plural': plural}}}}
+
+        for variant, problems in [('%2$lld neu', []), ('%lld neu', []), ('%1$lld neu', [(True, 'Extra integer argument 1')])]:
+            with self.subTest(variant=variant):
+                content = json.dumps({'sourceLanguage': 'en', 'strings': {'new.count': {'localizations': {
+                    'en': localization('%lld new'), 'de': localization(variant)}}}})
+
+                findings = check({XCSTRINGS: content})
+
+                self.assertEqual([(f.needs_fix, f.problem) for f in findings], problems * 2)
+
     def testWhenThePluralValueTypeIsAnotherIntegerTypeThenItIsNotFlagged(self):
         findings = check({
             ENGLISH_STRINGSDICT: stringsdict('%#@count@', {'one': '%d site', 'other': '%d sites'}),

@@ -23,7 +23,7 @@ from xml.parsers.expat import ExpatError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'translation-pr-checks'))
 from check_marker_consistency import marker_issues
-from translation_rules import SPECIFIER_TYPES, link_problem, placeholder_problem, tag_problem
+from translation_rules import SPECIFIER_TYPES, link_problem, placeholder_problem, specifiers, tag_problem
 from localization_utils import get_merge_base
 
 LOCALIZATION_EXTENSIONS = ('.strings', '.stringsdict', '.xcstrings')
@@ -76,6 +76,18 @@ def plural_group(path: Path_) -> Optional[Path_]:
         if part in PLURAL_CATEGORIES:
             return path[:index] + path[index + 1:]
     return None
+
+
+def variable_position(path: Path_, english: Dict[Path_, str]) -> int:
+    """Return the argument position of the plural variable a variant belongs to, read from the English format key, or 1
+    for anything else. A stringsdict variant's path starts with its variable, an xcstrings one with its substitution."""
+    if path[:1] == ('substitutions',) and len(path) > 1:
+        variable = path[1]
+    elif len(path) == 2 and is_plural(path):
+        variable = path[0]
+    else:
+        return 1
+    return next((position for value in english.values() if (position := specifiers(value)[1].get(variable))), 1)
 
 
 def english_counterparts(path: Path_, english: Dict[Path_, str]) -> Tuple[List[str], str]:
@@ -176,7 +188,7 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
         return [finding(False, 'Empty translation')] if english_text.strip() else []
 
     findings = []
-    problem = placeholder_problem(translation, english_specifiers, is_plural(path))
+    problem = placeholder_problem(translation, english_specifiers, is_plural(path), variable_position(path, english))
     if problem:
         findings.append(finding(True, problem))
     findings.extend(finding(True, problem) for problem in (link_problem(translation, english_text),

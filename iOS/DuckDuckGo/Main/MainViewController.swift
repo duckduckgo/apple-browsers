@@ -9671,7 +9671,8 @@ extension MainViewController: TabSwitcherButtonDelegate {
         rememberNewTabPageInputFocusForTabSwitch()
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
-        if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
+        // A card resting above the keyboard under a top bar leaves as Back does; snapping it away would cross the screen.
+        if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession, viewCoordinator.isTopBarCardAtKeyboard {
             leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in self?.showTabSwitcher() }
         } else {
             UIView.performWithoutAnimation {

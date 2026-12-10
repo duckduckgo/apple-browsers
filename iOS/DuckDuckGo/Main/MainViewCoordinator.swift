@@ -105,6 +105,7 @@ class MainViewCoordinator {
     var unifiedInputContentContainer: UIView!
     /// Owned so a subsequent show can cancel an in-flight dismiss and skip the stale completion.
     private var omnibarDismissAnimator: UIViewPropertyAnimator?
+    private var actionsAfterOmnibarDismissStops: [() -> Void] = []
     var isOmnibarDismissInProgress: Bool { omnibarDismissAnimator != nil }
     /// Stationary focused-content snapshot retained until dismiss ends or is interrupted.
     private var omnibarDismissContentSnapshot: UIView?
@@ -1004,6 +1005,7 @@ class MainViewCoordinator {
             guard let self else { return }
             self.omnibarDismissAnimator = nil
             self.isInlineInputDismissInProgress = false
+            defer { self.runActionsAfterOmnibarDismissStops() }
             // Interrupted / superseded: still drop transient dismiss chrome, but skip finish so a concurrent show wins.
             guard position == .end else {
                 input?.restoreGlassAfterOmnibarTransition()
@@ -1019,6 +1021,21 @@ class MainViewCoordinator {
         omnibarDismissAnimator = animator
         animator.startAnimation()
         resigningInput?()
+    }
+
+    /// Runs `action` once the dismiss in flight stops, finished or interrupted; at once when none is in flight.
+    func whenOmnibarDismissStops(_ action: @escaping () -> Void) {
+        guard omnibarDismissAnimator != nil else {
+            action()
+            return
+        }
+        actionsAfterOmnibarDismissStops.append(action)
+    }
+
+    private func runActionsAfterOmnibarDismissStops() {
+        let actions = actionsAfterOmnibarDismissStops
+        actionsAfterOmnibarDismissStops = []
+        actions.forEach { $0() }
     }
 
     private func installOmnibarDismissContentSnapshot(_ snapshot: UIView) {

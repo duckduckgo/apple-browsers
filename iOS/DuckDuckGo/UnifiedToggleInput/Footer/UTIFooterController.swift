@@ -492,7 +492,11 @@ final class UTIFooterController {
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
         items += temporaryErrors()
-        if let modelSwitchNotice { items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice))) }
+        if let modelSwitchNotice {
+            // Leaving Zero Provider Visibility shows beside a required card, such as the file upload notice, not behind it.
+            let type: UTIFooterItem.MessageType? = modelSwitchNotice.leavesExtraPrivacyProtections ? .required(blocksSend: false) : nil
+            items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice), type: type))
+        }
         if let warning = viewModel?.warning {
             let message = mapper.message(for: warning, allowsSubscriptionUpsell: allowsSubscriptionUpsell())
             if viewModel?.hasActedOnCurrentNotice != true || message != actedOnMessage {

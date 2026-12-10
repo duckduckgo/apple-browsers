@@ -68,11 +68,7 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
                         record(text: url.absoluteString, index: index)
                         return
                     }
-                    // Some apps share a photo or PDF only as its file's URL.
-                    guard let typeIdentifier = DuckAIShareItem.fileTypeIdentifier(of: url) else { return }
-                    let isScoped = url.startAccessingSecurityScopedResource()
-                    defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-                    importFile(at: url, typeIdentifier: typeIdentifier, preferredName: provider.suggestedName, index: index)
+                    importFile(atFileURL: url, preferredName: provider.suggestedName, index: index)
                 }
             case .text:
                 group.enter()
@@ -86,7 +82,17 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
                 provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { [self] text, _ in
                     provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { [self] url, _ in
                         defer { group.leave() }
-                        guard let prompt = DuckAIShareItem.prompt(text: text as? String, url: url as? URL) else { return }
+                        let url = url as? URL
+                        // A photo or PDF shared as its file's URL, with text beside it: the file, as the share extension
+                        // routed it, plus the text unless it only names the file.
+                        if let url, url.isFileURL, DuckAIShareItem.fileTypeIdentifier(of: url) != nil {
+                            importFile(atFileURL: url, preferredName: provider.suggestedName, index: index)
+                            if let text = text as? String, !DuckAIShareItem.names(url, text: text) {
+                                record(text: text, index: index)
+                            }
+                            return
+                        }
+                        guard let prompt = DuckAIShareItem.prompt(text: text as? String, url: url) else { return }
                         record(text: prompt, index: index)
                     }
                 }
@@ -97,6 +103,14 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
         group.notify(queue: .main) { [self] in
             completion(finish())
         }
+    }
+
+    /// Some apps share a photo or PDF only as its file's URL. Any other file is left out.
+    private func importFile(atFileURL url: URL, preferredName: String?, index: Int) {
+        guard let typeIdentifier = DuckAIShareItem.fileTypeIdentifier(of: url) else { return }
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+        importFile(at: url, typeIdentifier: typeIdentifier, preferredName: preferredName, index: index)
     }
 
     /// The provider deletes its temporary file once this returns, so the copy happens here. One copy at a time keeps

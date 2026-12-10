@@ -109,6 +109,13 @@ public enum DuckAIShareItem: Equatable {
         return type.identifier
     }
 
+    /// Whether `text` is only the file's name, path or URL, as some apps send beside a file.
+    public static func names(_ fileURL: URL, text: String) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty || [fileURL.lastPathComponent, fileURL.deletingPathExtension().lastPathComponent, fileURL.path,
+                                fileURL.absoluteString].contains(text)
+    }
+
     /// The prompt for text shared with its link: the text, then the link, or just one when they're the same.
     public static func prompt(text: String?, url: URL?) -> String? {
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -51,29 +51,41 @@ final class ActionViewController: UIViewController {
         }
         DuckAISharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
             guard let self else { return }
-            if let contentID {
-                self.openApp(DuckAIShareDeepLink.url(contentID: contentID, appBundleIdentifier: Self.appBundleIdentifier))
+            guard let contentID else {
+                self.done()
+                return
             }
-            self.done()
+            self.openApp(DuckAIShareDeepLink.url(contentID: contentID, appBundleIdentifier: Self.appBundleIdentifier)) { opened in
+                // Nothing will read a share the app never opened for.
+                if !opened {
+                    store.remove(contentID: contentID)
+                }
+                self.done()
+            }
         }
     }
 
-    /// Same responder-chain route as the Share extension: extensions can't call `UIApplication.shared`.
-    private func openApp(_ url: URL) {
+    /// Same responder-chain route as the Share extension: extensions can't call `UIApplication.shared`. `completion`
+    /// gets whether the app opened, on the main queue. Before iOS 18 the route can't tell, so it reports true.
+    private func openApp(_ url: URL, completion: @escaping (Bool) -> Void) {
         let selector = sel_registerName(Constants.openURLSelector)
         var responder = self as UIResponder?
         while let current = responder {
             if #available(iOS 18.0, *) {
                 if let application = current as? UIApplication {
-                    application.open(url, options: [:], completionHandler: nil)
-                    break
+                    application.open(url, options: [:]) { opened in
+                        DispatchQueue.main.async { completion(opened) }
+                    }
+                    return
                 }
             } else if current.responds(to: selector) {
                 _ = current.perform(selector, with: url, with: {})
-                break
+                completion(true)
+                return
             }
             responder = current.next
         }
+        completion(false)
     }
 
     private func done() {

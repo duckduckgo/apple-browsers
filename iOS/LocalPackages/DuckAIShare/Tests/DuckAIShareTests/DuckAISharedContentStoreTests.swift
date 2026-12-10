@@ -260,6 +260,31 @@ final class DuckAISharedContentStoreTests {
         #expect(try Data(contentsOf: store.fileURL(for: file, contentID: content.id)) == Data("jpeg".utf8))
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A PDF shared as its file's URL with text is imported as the PDF, keeping a caption but not its name",
+          .timeLimit(.minutes(1)), arguments: [
+            ("Read the summary", "Read the summary" as String?),
+            ("Report.pdf", nil),
+            ("Report", nil)
+          ])
+    func pdfSharedAsFileURLWithText(text: String, expectedText: String?) async throws {
+        let source = try makeSourceFile(named: "Report.pdf", contents: "%PDF")
+        let provider = NSItemProvider(item: source as NSURL, typeIdentifier: "public.file-url")
+        provider.registerItem(forTypeIdentifier: "public.plain-text") { completion, _, _ in
+            completion?(text as NSString, nil)
+        }
+        #expect(DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers) == .textAndURL)
+        let collector = DuckAISharedContentCollector(store: store)
+
+        let id = await withCheckedContinuation { continuation in
+            collector.collect(from: [provider]) { continuation.resume(returning: $0) }
+        }
+
+        let content = try store.load(contentID: try #require(id))
+        #expect(content.files.map(\.typeIdentifier) == ["com.adobe.pdf"])
+        #expect(content.text == expectedText)
+    }
+
     private func makeSourceFile(named name: String, contents: String = "data") throws -> URL {
         try makeSourceFile(named: name, bytes: Array(contents.utf8))
     }

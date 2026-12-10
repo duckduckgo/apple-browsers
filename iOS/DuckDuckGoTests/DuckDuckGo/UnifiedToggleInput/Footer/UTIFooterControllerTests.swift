@@ -485,6 +485,42 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertEqual(privacyEvents, [.shown])
     }
 
+    func testShareThatLeavesZeroProviderVisibilityShowsItsWarningBesideTheUploadNotice() {
+        privacyKind = .image
+        sut.refresh()
+        let notice = CreateImageModelSwitchNotice(previousModel: model(shortName: "Llama", provider: .oss),
+                                                  newModel: model(shortName: "5.6 Luna", provider: .openAI),
+                                                  reason: .sharedFiles)
+        XCTAssertTrue(notice.leavesExtraPrivacyProtections)
+
+        sut.showModelSwitchNotice(notice)
+
+        XCTAssertEqual(sut.currentMessages.map(\.id), [.attachmentPrivacy, .modelSwitch])
+    }
+
+    func testZeroProviderVisibilityWarningShowsEvenBesideTwoOtherRequiredCards() {
+        let message = UTIFooterMessageMapper().attachmentPrivacyMessage()
+        let items = [
+            UTIFooterItem(id: .modelSwitch, message: message, type: .required(blocksSend: false)),
+            UTIFooterItem(id: .attachmentPrivacy, message: message),
+            UTIFooterItem(id: .termsConsent, message: message),
+            UTIFooterItem(id: .highUsage, message: message)
+        ]
+
+        XCTAssertEqual(UTIFooterItem.visible(from: items, isEditing: false).map(\.id), [.termsConsent, .attachmentPrivacy, .modelSwitch])
+    }
+
+    func testShareThatKeepsZeroProviderVisibilityStillWaitsBehindTheUploadNotice() {
+        privacyKind = .image
+        sut.refresh()
+        let notice = modelSwitchNotice(reason: .sharedFiles)
+        XCTAssertFalse(notice.leavesExtraPrivacyProtections)
+
+        sut.showModelSwitchNotice(notice)
+
+        XCTAssertEqual(sut.currentMessages.map(\.id), [.attachmentPrivacy])
+    }
+
     func testPrivacyHidesModelSwitchWithoutDismissingItOrRepeatingImpression() {
         privacyKind = .image
         sut.refresh()

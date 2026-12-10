@@ -37,7 +37,6 @@ class ShareViewController: SLComposeServiceViewController {
 
     /// Set in the Info.plist of the builds that send images and PDFs to Duck.ai; Release leaves it out.
     private static let sharesFilesToDuckAIKey = "DuckAIShareFiles"
-    private static let maximumDuckAIFileCount = 10
 
     private var hasStarted = false
 
@@ -49,9 +48,11 @@ class ShareViewController: SLComposeServiceViewController {
             return []
         }
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        // Any image or PDF goes to Duck.ai, which says what it couldn't attach, such as a mix or too many: the
+        // browser can't open a file, and activation can't limit a share made of several items as a whole.
         Self.fileTypes(of: providers) { [weak self] types in
             guard let self else { return }
-            if Self.duckAITakes(types) {
+            if !types.isEmpty {
                 self.shareToDuckAI(providers)
             } else {
                 self.openLinkOrSearch()
@@ -71,34 +72,36 @@ class ShareViewController: SLComposeServiceViewController {
         }
     }
 
-    /// Images or PDFs, never both, up to the share sheet limit, as Ask Duck.ai takes them.
-    private static func duckAITakes(_ fileTypes: [UTType]) -> Bool {
-        guard !fileTypes.isEmpty, fileTypes.count <= maximumDuckAIFileCount else { return false }
-        return fileTypes.allSatisfy { $0.conforms(to: .pdf) } || fileTypes.allSatisfy { !$0.conforms(to: .pdf) }
-    }
-
     /// The type of each image or PDF shared, including one shared only as its file's URL. Calls back on the main queue.
     private static func fileTypes(of providers: [NSItemProvider], completion: @escaping ([UTType]) -> Void) {
         let group = DispatchGroup()
         let lock = NSLock()
         var types: [UTType] = []
+        // File URLs report on their own queues while this loop still runs, so every append takes the lock.
+        func record(_ type: UTType) {
+            lock.lock()
+            types.append(type)
+            lock.unlock()
+        }
         for provider in providers {
             if case .file(let identifier) = DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers),
                let type = UTType(identifier) {
-                types.append(type)
+                record(type)
             } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 group.enter()
                 provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, _ in
                     defer { group.leave() }
                     guard let url = item as? URL, let identifier = DuckAIShareItem.fileTypeIdentifier(of: url),
                           let type = UTType(identifier) else { return }
-                    lock.lock()
-                    types.append(type)
-                    lock.unlock()
+                    record(type)
                 }
             }
         }
-        group.notify(queue: .main) { completion(types) }
+        group.notify(queue: .main) {
+            lock.lock()
+            defer { lock.unlock() }
+            completion(types)
+        }
     }
 
     /// Same handoff as Ask Duck.ai, through the statistics group, the only one this extension has.
@@ -112,10 +115,17 @@ class ShareViewController: SLComposeServiceViewController {
         DuckAISharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let contentID {
-                    self.openDeepLink(DuckAIShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier))
+                guard let contentID else {
+                    self.cancel()
+                    return
                 }
-                self.cancel()
+                self.openDeepLink(DuckAIShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier)) { opened in
+                    // Nothing will read a share the app never opened for.
+                    if !opened {
+                        store.remove(contentID: contentID)
+                    }
+                    self.cancel()
+                }
             }
         }
     }
@@ -136,7 +146,8 @@ class ShareViewController: SLComposeServiceViewController {
 
     private func loadUrl(fromUrlProvider urlProvider: NSItemProvider) {
         urlProvider.loadItem(forTypeIdentifier: Identifier.url, options: nil) { [weak self] (item, _) in
-            if let url = item as? URL {
+            // A file's URL is a local path, not a page the browser can open or a query to search for.
+            if let url = item as? URL, !url.isFileURL {
                 self?.open(url: url)
             }
         }
@@ -157,22 +168,25 @@ class ShareViewController: SLComposeServiceViewController {
         openDeepLink(URL(string: AppDeepLinkSchemes.quickLink.appending(url.absoluteString))!)
     }
 
-    private func openDeepLink(_ deepLink: URL) {
+    /// `completion` gets whether the app opened, on the main queue. Before iOS 18 the route can't tell, so it reports true.
+    private func openDeepLink(_ deepLink: URL, completion: ((Bool) -> Void)? = nil) {
         let selector = sel_registerName(Constants.openURLSelector)
         var responder = self as UIResponder?
-        while responder != nil {
+        while let current = responder {
             if #available(iOS 18.0, *) {
-                if let application = responder as? UIApplication {
-                    application.open(deepLink, options: [:], completionHandler: nil)
-                    break
+                if let application = current as? UIApplication {
+                    application.open(deepLink, options: [:]) { opened in
+                        DispatchQueue.main.async { completion?(opened) }
+                    }
+                    return
                 }
-            } else {
-                if responder!.responds(to: selector) {
-                    _ = responder?.perform(selector, with: deepLink, with: {})
-                    break
-                }
+            } else if current.responds(to: selector) {
+                _ = current.perform(selector, with: deepLink, with: {})
+                completion?(true)
+                return
             }
-            responder = responder!.next
+            responder = current.next
         }
+        completion?(false)
     }
 }

@@ -25,12 +25,17 @@ import UIKit
 
 @available(iOS 26.0, *)
 private struct ToolbarRevealTip: Tip {
-    let trigger: BrowserChromeHideTrigger
+    let kind: ToolbarRevealTipPresenter.Kind
 
-    var id: String { trigger == .scroll ? "ToolbarRevealTip.scroll" : "ToolbarRevealTip.menu" }
+    var id: String { "ToolbarRevealTip.\(kind.rawValue)" }
 
     var title: Text {
-        Text(verbatim: NotLocalizedString("toolbar.reveal.tip", value: "Tap to show toolbar(s)", comment: "Tip attached to the collapsed toolbar capsule"))
+        switch kind {
+        case .scroll, .menu:
+            Text(verbatim: NotLocalizedString("toolbar.reveal.tip", value: "Tap to show toolbar(s)", comment: "Collapsed toolbar capsule tip"))
+        case .menuButton:
+            Text(verbatim: NotLocalizedString("toolbar.menu.tip", value: "Hide and show toolbars here", comment: "Browsing menu button tip"))
+        }
     }
 
     var options: [TipOption] {
@@ -40,8 +45,15 @@ private struct ToolbarRevealTip: Tip {
 
 @MainActor
 final class ToolbarRevealTipPresenter {
+    enum Kind: String, CaseIterable {
+        case scroll
+        case menu
+        case menuButton
+    }
+
     private static let resetKey = "resetToolbarRevealTip"
     private var presentationTask: Task<Void, Never>?
+    private var presentingKind: Kind?
     private weak var popover: UIViewController?
 
     static func requestReset(in defaults: UserDefaults = .app) {
@@ -52,21 +64,31 @@ final class ToolbarRevealTipPresenter {
         defaults.bool(forKey: resetKey)
     }
 
-    func show(for trigger: BrowserChromeHideTrigger, from presenter: UIViewController, anchoredTo capsule: UIView) {
-        guard #available(iOS 26.0, *), !capsule.isHidden, capsule.window != nil,
-              presenter.presentedViewController == nil else { return }
+    func show(_ kind: Kind, from presenter: UIViewController, anchoredTo anchor: UIView) {
+        guard #available(iOS 26.0, *), !anchor.isHidden, anchor.window != nil,
+              presenter.presentedViewController == nil, presentingKind != kind else { return }
 
         presentationTask?.cancel()
-        presentationTask = Task { @MainActor [weak self, weak presenter, weak capsule] in
-            let tip = ToolbarRevealTip(trigger: trigger)
+        presentingKind = kind
+        presentationTask = Task { @MainActor [weak self, weak presenter, weak anchor] in
             if Self.isResetRequested() {
-                await ToolbarRevealTip(trigger: .scroll).resetEligibility()
-                await ToolbarRevealTip(trigger: .menu).resetEligibility()
+                for kind in Kind.allCases {
+                    await ToolbarRevealTip(kind: kind).resetEligibility()
+                }
                 UserDefaults.app.removeObject(forKey: Self.resetKey)
             }
 
+            guard !Task.isCancelled else { return }
+            let tip = ToolbarRevealTip(kind: kind)
+            if kind == .menu, case .invalidated = ToolbarRevealTip(kind: .menuButton).status {
+                self?.presentingKind = nil
+                return
+            }
             let statusUpdates = tip.statusUpdates
-            guard !Task.isCancelled, self?.present(tip, from: presenter, anchoredTo: capsule) == true else { return }
+            guard self?.present(tip, from: presenter, anchoredTo: anchor) == true else {
+                self?.presentingKind = nil
+                return
+            }
             for await status in statusUpdates where status == .invalidated(.tipClosed) {
                 guard !Task.isCancelled else { return }
                 self?.dismiss()
@@ -76,19 +98,26 @@ final class ToolbarRevealTipPresenter {
     }
 
     @available(iOS 26.0, *)
-    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo capsule: UIView?) -> Bool {
-        guard let presenter, let capsule, !capsule.isHidden, capsule.window != nil,
+    private func present(_ tip: ToolbarRevealTip, from presenter: UIViewController?, anchoredTo anchor: UIView?) -> Bool {
+        guard let presenter, let anchor, !anchor.isHidden, anchor.window != nil,
               presenter.presentedViewController == nil, tip.shouldDisplay else { return false }
-        let popover = TipUIPopoverViewController(tip, sourceItem: capsule)
-        popover.popoverPresentationController?.passthroughViews = [capsule]
+        let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
+        popover.popoverPresentationController?.passthroughViews = [anchor]
         self.popover = popover
         presenter.present(popover, animated: true)
         return true
     }
 
+    func dismissMenuButtonTip() {
+        if presentingKind == .menuButton {
+            dismiss()
+        }
+    }
+
     func dismiss() {
         presentationTask?.cancel()
         presentationTask = nil
+        presentingKind = nil
         popover?.dismiss(animated: false)
         popover = nil
     }

@@ -1122,8 +1122,12 @@ class MainViewController: UIViewController {
         featureFlagger.updatesPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
-                guard let self, !self.featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
-                self.toolbarRevealTipPresenter.dismiss()
+                guard let self else { return }
+                if self.featureFlagger.isFeatureOn(.hideToolbarsMenuItem) {
+                    self.updateToolbarMenuTip()
+                } else {
+                    self.toolbarRevealTipPresenter.dismiss()
+                }
             }
             .store(in: &settingsCancellables)
         chromeManager.onUserScrolled = { [weak self] in
@@ -1267,6 +1271,7 @@ class MainViewController: UIViewController {
         }
 
         presentSyncRecoveryPromptIfNeeded()
+        updateToolbarMenuTip()
 
         // Should be safe to call anyway but only really need for this specific scenario
         if #available(iOS 26, *), isPad {
@@ -2980,6 +2985,7 @@ class MainViewController: UIViewController {
         // but also before any other UI updates so that data from the old tab doesn't find its way into the new one
         refreshControls()
         updateScrollInteractionIfNeeded()
+        toolbarRevealTipPresenter.dismissMenuButtonTip()
         presentContextualOnboardingDialogIfNeeded()
 
         if willBeginEditing,
@@ -3765,6 +3771,7 @@ class MainViewController: UIViewController {
 
         refreshControls()
         updateScrollInteractionIfNeeded()
+        updateToolbarMenuTip()
     }
 
     /// iOS 26 scroll-edge chrome interactions, tracked together so they can be torn down and
@@ -6181,7 +6188,18 @@ extension MainViewController: BrowserChromeDelegate {
     private func showToolbarRevealTip(for trigger: BrowserChromeHideTrigger?, transitionFinished: Bool = true) {
         guard transitionFinished, let trigger, lastChromeVisibilityPercent == 0, isFloatingCapsuleActive,
               featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
-        toolbarRevealTipPresenter.show(for: trigger, from: self, anchoredTo: floatingDomainCapsuleController.button)
+        toolbarRevealTipPresenter.show(trigger == .scroll ? .scroll : .menu, from: self, anchoredTo: floatingDomainCapsuleController.button)
+    }
+
+    private func updateToolbarMenuTip() {
+        guard let tab = currentTab, tab.isBrowserUiLocked, tab.canRequestHideToolbar,
+              currentBarsVisibility == 1, !isAddressBarFocused, tab.viewIfLoaded?.window != nil else {
+            toolbarRevealTipPresenter.dismissMenuButtonTip()
+            return
+        }
+        guard let menuButton = isInMinimalChromeLayout ? omniBar.barView.menuButton : viewCoordinator.menuToolbarButton,
+              menuButton.isEnabled else { return }
+        toolbarRevealTipPresenter.show(.menuButton, from: self, anchoredTo: menuButton)
     }
 
     /// Applies the chrome layout/alpha/capsule state for a given visibility `percent`. Extracted so
@@ -6258,6 +6276,9 @@ extension MainViewController: BrowserChromeDelegate {
             object: nil,
             userInfo: ["isHidden": percent == 0]
         )
+        if percent == 1 {
+            updateToolbarMenuTip()
+        }
     }
 
     func setNavigationBarHidden(_ hidden: Bool) {
@@ -6993,6 +7014,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     @objc func onMenuPressed() {
+        toolbarRevealTipPresenter.dismissMenuButtonTip()
         viewCoordinator.menuToolbarButton.isEnabled = false
         omniBar.cancel()
 
@@ -8657,11 +8679,18 @@ extension MainViewController: TabDelegate {
         }
         reportDuckAISessionVisibleTab(tab.tabModel)
         refreshControls()
+        updateToolbarMenuTip()
         themeColorManager.updateThemeColor()
         tabManager.save()
         refreshTabBar()
         // note: model in swipeTabsCoordinator doesn't need to be updated here
         // https://app.asana.com/0/414235014887631/1206847376910045/f
+    }
+
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController) {
+        if tab === currentTab {
+            updateToolbarMenuTip()
+        }
     }
 
     func tabDidFinishNavigation(_ tab: TabViewController) {

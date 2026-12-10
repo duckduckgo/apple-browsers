@@ -273,6 +273,7 @@ class TabViewController: UIViewController {
     }
     
     weak var delegate: TabDelegate?
+    private(set) var isBrowserUiLocked = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -6028,6 +6029,9 @@ extension TabViewController: BrowserUiLockSubfeatureDelegate {
 
     func browserUiLockSubfeature(_ subfeature: BrowserUiLockSubfeature, didChangeLocked isLocked: Bool) {
         pullToRefreshViewAdapter?.setContentLocked(isLocked)
+        guard isBrowserUiLocked != isLocked else { return }
+        isBrowserUiLocked = isLocked
+        delegate?.tabDidChangeBrowserUiLock(self)
     }
 }
 

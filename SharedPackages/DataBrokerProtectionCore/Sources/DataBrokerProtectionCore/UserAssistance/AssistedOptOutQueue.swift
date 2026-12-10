@@ -79,7 +79,7 @@ public final class AssistedOptOutQueue {
 
     public func configurationDidChange() {
         invalidate()
-        if dependencies.isPausedForRevokedSigningKey { cancelAll() }
+        if dependencies.isPausedForRevokedSigningKey { stopRunningAttempt() }
         cancelAttemptNotEnabled()
     }
 
@@ -145,10 +145,10 @@ public final class AssistedOptOutQueue {
         }
     }
 
-    /// Stops a running attempt the user didn't stop. Its window stays open on the error so the user can try again.
+    /// The profile or sign-in changed, so the session's record no longer applies and its window closes.
     public func cancelAll() {
         invalidate()
-        stopRunningAttempt()
+        if let session { cancel(session.id) }
     }
 
     private func cancelAttemptNotEnabled() {
@@ -219,8 +219,12 @@ public final class AssistedOptOutQueue {
 
     private func availableSnapshot() async throws -> Snapshot? {
         let isAuthenticated = await dependencies.isAuthenticatedUser()
-        guard isAuthenticated, !dependencies.isPausedForRevokedSigningKey else {
+        guard isAuthenticated else {
             cancelAll()
+            return nil
+        }
+        guard !dependencies.isPausedForRevokedSigningKey else {
+            stopRunningAttempt()
             return nil
         }
         cancelAttemptNotEnabled()

@@ -219,6 +219,34 @@ struct AssistedOptOutQueueTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func cancelAllClosesAWindowThatIsNotRunning(afterFailure: Bool) async throws {
+        let fixture = Fixture()
+        let metrics = Metrics()
+        let ended = XCTestExpectation(description: "Run ended")
+        metrics.onEnd = { ended.fulfill() }
+        fixture.dependencies.mockAssistedOptOutRunner.optOutHandler = { throw DataBrokerProtectionError.unknown("failed") }
+        let presenter = Presenter()
+        let queue = AssistedOptOutQueue(dependencies: fixture.dependencies, instrumentation: metrics)
+        queue.presenter = presenter
+        try await queue.start(id: fixture.id)
+        let session = try #require(queue.activeSessions.first)
+        if afterFailure {
+            session.begin()
+            #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
+            #expect(session.phase == .failed)
+        }
+
+        queue.cancelAll()
+
+        #expect(queue.activeSessions.isEmpty)
+        #expect(presenter.dismissals.count == 1)
+        #expect(presenter.dismissals.first === session)
+        let items = try await queue.assistedOptOutList().optOuts.filter { $0.id == fixture.id.description }
+        #expect(items.allSatisfy { $0.state == .waiting })
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
     func failedAttemptShowsAsFailedOnTheDashboardWithoutAStep(isWindowKey: Bool) async throws {
         let fixture = Fixture()
         let metrics = Metrics()
@@ -335,7 +363,8 @@ struct AssistedOptOutQueueTests {
         session.begin()
         #expect(await XCTWaiter.fulfillment(of: [entered], timeout: 5) == .completed)
 
-        queue.cancelAll()
+        fixture.flagger.isUserAssistanceOn = false
+        queue.configurationDidChange()
         #expect(await XCTWaiter.fulfillment(of: [tearingDown], timeout: 5) == .completed)
         session.requestCancel()
         await teardownGate.release()

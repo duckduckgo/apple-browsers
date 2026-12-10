@@ -22,7 +22,7 @@ extension PromoServiceFactory {
 
     static let extensionsAutofillSettingsPromoID = "extensions-autofill-settings"
 
-    /// Extensions promo at the top of Passwords & Autofill settings.
+    /// Extensions promo at the top of Passwords & Autofill settings, where it takes the place of the sync setup promo.
     @MainActor
     static func extensionsAutofillSettings(dependencies: PromoDependencies) -> Promo {
         InternalPromo(
@@ -31,6 +31,7 @@ extension PromoServiceFactory {
             initiated: .app,
             promoType: PromoType(.inlineTip),
             context: .global,
+            conflictingPromoIDs: [syncSetupAutofillPromoID],
             delegate: dependencies.extensionsAutofillSettingsPromoDelegate
         )
     }

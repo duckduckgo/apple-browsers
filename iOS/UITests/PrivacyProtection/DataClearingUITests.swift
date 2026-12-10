@@ -35,6 +35,12 @@ final class DataClearingUITests: UITestCase {
         let url = "https://setcookie.net"
         let pageTitle = "Cookie Test"
         app.openURL(url, expecting: pageTitle)
+        if app.webViews.staticTexts["TestName = TestValue"].exists {
+            // A previous interrupted run can leave the cookie in WebKit after app reset.
+            clearWithFire()
+            app.openURL(url, expecting: pageTitle)
+        }
+        app.assertPageContains("Received no cookies.")
 
         let web = app.webViews
         web.textFields["Cookie name"].tapWhenHittable(in: app)
@@ -69,6 +75,11 @@ final class DataClearingUITests: UITestCase {
         let hostOnlyCookie = cookieText(containing: "ddg_fireproof_host_test=fireproofed")
 
         app.openURL(firstPartyURL, expecting: pageTitle)
+        if parentCookie.exists || hostOnlyCookie.exists {
+            clearWithFire()
+            app.openURL(firstPartyURL, expecting: pageTitle)
+        }
+        app.assertPageContains("No cookies found.")
         app.webViews.buttons["Set Parent Cookie"].tapWhenHittable(in: app)
         XCTAssertTrue(parentCookie.waitForExistence(timeout: UITestTimeouts.navigation))
         app.webViews.buttons["Set Host-Only Cookie"].tapWhenHittable(in: app)
@@ -93,10 +104,10 @@ final class DataClearingUITests: UITestCase {
 
         app.openURL(firstPartyURL, expecting: pageTitle)
         app.assertPageContains("No cookies found.")
+        // The two documents have identical titles and empty states. Start on a blank tab
+        // so the www result cannot satisfy the hsts assertion during navigation.
+        app.openNewTab()
         app.openURL(otherSubdomainURL, expecting: pageTitle)
-        XCTAssertTrue(app.searchEntry.wait(
-            for: NSPredicate(format: "value CONTAINS %@", "hsts.first-party.site"), timeout: UITestTimeouts.navigation
-        ))
         app.assertPageContains("No cookies found.")
     }
 
@@ -105,7 +116,15 @@ final class DataClearingUITests: UITestCase {
 
         let web = app.webViews
         let safeSearch = web.descendants(matching: .any)["Safe search"]
+        let safeSearchOff = web.descendants(matching: .any)["Safe search: off"]
+        XCTAssertTrue(safeSearch.waitForExistence(timeout: UITestTimeouts.navigation) || safeSearchOff.exists)
+        if safeSearchOff.exists {
+            // Fire preserves DuckDuckGo settings cookies across app launches.
+            safeSearchOff.tapWhenHittable(in: app)
+            web.descendants(matching: .any)["Moderate"].tapWhenHittable(in: app)
+        }
         safeSearch.tapWhenHittable(in: app)
+        XCTAssertFalse(safeSearchOff.exists)
         web.descendants(matching: .any)["Off"].tapWhenHittable(in: app)
         app.assertPageContains("Safe search: off")
 

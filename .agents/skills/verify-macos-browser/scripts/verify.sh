@@ -331,6 +331,21 @@ build)
             exit 1
         fi
     fi
+    app="$DERIVED_DATA/Build/Products/$CONFIGURATION/$APP_NAME.app"
+    # The VPN agent's script phase copies the system extension into it on every build, and Xcode doesn't re-sign the
+    # agent when only that changed. Building the login items from scratch signs them again.
+    if [[ -d "$app" ]] && ! codesign --verify --deep --strict "$app" > /dev/null 2>&1; then
+        echo "rebuilding the login items (their signature no longer matches their contents)"
+        for item in "$app"/Contents/Library/LoginItems/*.app; do
+            rm -rf "$DERIVED_DATA/Build/Products/$CONFIGURATION/$(basename "$item")"
+        done
+        if ! xcb "${build_args[@]}" > "$RUN_DIR/rebuild.log" 2>&1; then
+            rm -rf "$build_lock"; grep -m1 -E "error:" "$RUN_DIR/rebuild.log" || tail -20 "$RUN_DIR/rebuild.log"; exit 1
+        fi
+        if ! seal=$(codesign --verify --deep --strict "$app" 2>&1); then
+            rm -rf "$build_lock"; echo "BROKEN SIGNATURE after rebuilding the login items: $(tail -2 <<< "$seal")"; exit 2
+        fi
+    fi
     build_end=$(date +%s)
     rm -rf "$build_lock"
     # The app counts as a production build (LetsMove, real pixels, no AutomationServer) when AppKitExtensions misses
@@ -340,7 +355,6 @@ build)
         echo "  Build into a DerivedData only verify.sh uses: remove $DERIVED_DATA and build again."
         exit 2
     fi
-    app="$DERIVED_DATA/Build/Products/$CONFIGURATION/$APP_NAME.app"
     exe="$app/Contents/MacOS/$APP_NAME"
     [[ -x "$exe" ]] || { echo "BUILD PRODUCT MISSING: $exe"; exit 2; }
     # A build stopped halfway can leave an empty compiled asset catalog that later incremental builds reuse;

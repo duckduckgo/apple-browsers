@@ -292,6 +292,23 @@ final class SyncSetupAttemptOutcomeTests {
     }
 
     @available(macOS 13, *)
+    @Test("Closing a later flow after a confirmed account switch ends it as user_closed", .timeLimit(.minutes(1)))
+    func laterFlowAfterConfirmedSwitch() async throws {
+        controller.devices = [SyncDevice(kind: .desktop, name: "A", id: "a"), SyncDevice(kind: .desktop, name: "B", id: "b")]
+        await controller.recoverDataPressed()
+        await controller.controllerDidFindTwoAccountsDuringRecovery(Self.recoveryKey, setupRole: .sharer, shouldPromptBeforeSwitchingAccounts: true)
+        dialogModel.userConfirmedSwitchAccounts(recoveryCode: "")
+        #expect(dialogModel.shouldShowSwitchAccountsMessage == false)
+
+        await controller.recoverDataPressed()
+        dialogModel.cancelPressed()
+
+        let reasons = wideEvent.completions.map { ($0.0 as? SyncSetupWideEventData)?.statusReason }
+        #expect(!reasons.contains(SyncSetupWideEventData.StatusReason.accountSwitchDeclined))
+        #expect(reasons.last == SyncSetupWideEventData.StatusReason.userClosed)
+    }
+
+    @available(macOS 13, *)
     @Test("Switching accounts records account_switch and succeeds when the recovery code is shown", .timeLimit(.minutes(1)))
     func accountSwitchSucceeds() async throws {
         await controller.recoverDataPressed()

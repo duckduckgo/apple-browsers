@@ -114,6 +114,7 @@ public final class ManagementDialogModel: ObservableObject {
 
     @MainActor
     public func userConfirmedSwitchAccounts(recoveryCode: String) {
+        shouldShowSwitchAccountsMessage = false
         delegate?.userConfirmedSwitchAccounts(recoveryCode: recoveryCode)
     }
 

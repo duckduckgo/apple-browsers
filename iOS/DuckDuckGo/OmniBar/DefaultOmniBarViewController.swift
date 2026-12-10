@@ -521,11 +521,31 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         }
 
         omniBarView.setLayoutMode(newMode, animated: isExpandedPhone)
-        omniBarView.isHomeButtonHidden = !shouldShowHomeButton(in: newMode, for: state)
+        updateHomeButtonLayout(for: state)
 
         let clearButtonHidden = shouldHideClearButton(for: state)
         omniBarView.isClearButtonHidden = clearButtonHidden
 
+        updateAccessorySeparator()
+        updateShadowAppearanceByApplyingLayerMask()
+    }
+
+    private func updateHomeButtonLayout(for state: any OmniBarState) {
+        let layoutMode = omniBarView.layoutMode
+        let movesRefresh = shouldMoveRefreshIntoAddressField(in: layoutMode, for: state)
+
+        omniBarView.isHomeButtonHidden = !shouldShowHomeButton(in: layoutMode, for: state)
+
+        guard !isExpandedPhone else { return }
+        omniBarView.isExternalRefreshButtonHidden = !state.showRefreshOutsideAddressBar || movesRefresh
+        omniBarView.isRefreshButtonHidden = !state.showRefresh || (state.showRefreshOutsideAddressBar && !movesRefresh)
+    }
+
+    func shouldMoveRefreshIntoAddressField(in layoutMode: OmniBarLayoutMode, for state: any OmniBarState) -> Bool {
+        shouldShowHomeButton(in: layoutMode, for: state) && state.showRefreshOutsideAddressBar
+    }
+
+    private func updateAccessorySeparator() {
         let hasTrailingAccessory = !omniBarView.isAIChatButtonHidden || !omniBarView.isModeToggleHidden
         let hasAdjacentButton = !omniBarView.isClearButtonHidden
             || !omniBarView.isVoiceSearchButtonHidden
@@ -533,8 +553,6 @@ final class DefaultOmniBarViewController: OmniBarViewController {
             || !omniBarView.isAbortButtonHidden
             || !omniBarView.isCustomizableButtonHidden
         omniBarView.isShowingSeparator = hasTrailingAccessory && hasAdjacentButton
-
-        updateShadowAppearanceByApplyingLayerMask()
     }
 
     func shouldShowHomeButton(in layoutMode: OmniBarLayoutMode, for state: any OmniBarState) -> Bool {

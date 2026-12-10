@@ -9672,6 +9672,9 @@ extension MainViewController: TabSwitcherButtonDelegate {
 
         // Opening the switcher hides input programmatically; preserve the focus it had before cancellation.
         rememberNewTabPageInputFocusForTabSwitch()
+        if isInputFocused {
+            viewCoordinator.fadeOutInputForCoveringScreen()
+        }
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
         showTabSwitcher(leavingScreenOnceCovered: { [weak self] in self?.leaveInputForTabSwitcher() })
@@ -9682,6 +9685,7 @@ extension MainViewController: TabSwitcherButtonDelegate {
         UIView.performWithoutAnimation {
             performCancel(animated: false)
         }
+        viewCoordinator.restoreInputAfterCoveringScreen()
     }
 
     /// `leaveCurrentScreen` runs once the switcher covers the screen, so whatever it removes fades out with the

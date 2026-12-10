@@ -1812,6 +1812,16 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         requestOmnibarInputFocus(isRequestValid: isFocusRequestValid, completion: onFocus, allowsInactive: allowsInactiveFocus)
     }
 
+    /// Leaves the input as its back control does, wherever that control sits.
+    func goBack() {
+        if host == .omnibar {
+            pixelReporter.reportBackButtonPressed()
+        }
+        // Visual-only snap to the omnibar destination; then route through the shared dismiss handler.
+        applyDismissSnapshotIfLandingOnOmnibar(viewController)
+        contentViewController.onDismissRequested?()
+    }
+
     /// Fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
     var onModeChangeStarted: ((TextEntryMode) -> Void)?
 
@@ -2316,8 +2326,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             isInputVisibleForKeyboard: isInputVisibleForKeyboard,
             isContentOverlaySuppressed: isContentOverlaySuppressed,
             isToggleEnabled: isToggleEnabled,
-            floatingReturnKeyState: makeFloatingReturnKeyState()
+            floatingReturnKeyState: makeFloatingReturnKeyState(),
+            isBackInHostTopBar: isBackInHostTopBar
         )
+    }
+
+    /// A card at the bottom under a top address bar leaves its back control to the host's top bar.
+    private var isBackInHostTopBar: Bool {
+        isOmnibarSession && cardPosition == .bottom && addressBarPositionProvider?()?.isBottom == false
     }
 
     func parkOnNewTabPage(inputMode requestedMode: TextEntryMode) {
@@ -3243,12 +3259,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVCDidTapInlineDismiss(_ vc: UnifiedToggleInputViewController) {
-        if host == .omnibar {
-            pixelReporter.reportBackButtonPressed()
-        }
-        // Visual-only snap to the omnibar destination; then route through the shared dismiss handler.
-        applyDismissSnapshotIfLandingOnOmnibar(vc)
-        contentViewController.onDismissRequested?()
+        goBack()
     }
 
     func unifiedToggleInputVCDidTapAIChatShortcut(_ vc: UnifiedToggleInputViewController) {

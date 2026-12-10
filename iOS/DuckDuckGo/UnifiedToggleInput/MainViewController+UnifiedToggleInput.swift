@@ -144,6 +144,7 @@ extension MainViewController {
         }
 
         setUpAIChatTabChatHeader()
+        setUpFocusedInputTopBar()
 
         // If the Duck.ai fire onboarding flow armed its lock before the coordinator existed
         // (coordinator creation is deferred until after linear onboarding completes), sync
@@ -1263,6 +1264,28 @@ private extension MainViewController {
             editHeaderView.bottomAnchor.constraint(equalTo: viewCoordinator.aiChatTabChatHeaderContainer.bottomAnchor),
         ])
         self.aiChatEditHeaderView = editHeaderView
+    }
+
+    func setUpFocusedInputTopBar() {
+        let bar = FocusedInputTopBarView(usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled)
+        bar.onAction = { [weak self] action in self?.handleFocusedInputTopBarAction(action) }
+        bar.setTabIconState(count: tabManager.currentTabsModel.count,
+                            hasUnread: tabManager.currentTabsModel.hasUnread,
+                            isFireMode: tabManager.currentBrowsingMode == .fire)
+        viewCoordinator.installFocusedInputTopBar(bar)
+        focusedInputTopBar = bar
+    }
+
+    private func handleFocusedInputTopBarAction(_ action: FocusedInputTopBarAction) {
+        switch action {
+        case .back:
+            unifiedToggleInputCoordinator?.goBack()
+        case .chats:
+            PixelKit.fire(FocusedInputTopBarPixel.chatsButtonTapped, frequency: .dailyAndCount)
+            openAIChatHistory(source: .addressBar)
+        case .tabs:
+            requestTabSwitcher()
+        }
     }
 
     func refreshAIChatTabChatHeaderSubscriptionState() {

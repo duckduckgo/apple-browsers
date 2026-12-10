@@ -650,11 +650,45 @@ class MainViewCoordinator {
         case aboveKeyboard
         /// Leaving from above the keyboard, laid out at the top again for the return travel.
         case returning
+
+        /// The card hands its back control to the top bar while it rests, or is about to rest, above the keyboard.
+        var showsFocusedInputTopBar: Bool {
+            self == .awaitingKeyboard || self == .aboveKeyboard
+        }
     }
 
-    private(set) var topBarCardPlacement: TopBarCardPlacement = .top
+    private(set) var topBarCardPlacement: TopBarCardPlacement = .top {
+        didSet { showFocusedInputTopBar(topBarCardPlacement.showsFocusedInputTopBar) }
+    }
+    private var focusedInputTopBar: FocusedInputTopBarView?
     private var topBarCardContentPin: NSLayoutConstraint?
     private lazy var focusedCardMover = FocusedCardMover(card: navigationBarContainer, input: unifiedToggleInputContainer, space: superview)
+
+    /// Sits where the card was at the top, with the controls the card hands over while it rests above the keyboard.
+    func installFocusedInputTopBar(_ bar: FocusedInputTopBarView) {
+        bar.alpha = 0
+        bar.isUserInteractionEnabled = false
+        superview.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.topAnchor),
+            bar.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
+        ])
+        focusedInputTopBar = bar
+    }
+
+    /// Fades in step with the content behind the card, which crossfades rather than moves.
+    private func showFocusedInputTopBar(_ visible: Bool) {
+        guard let bar = focusedInputTopBar, bar.isUserInteractionEnabled != visible else { return }
+        bar.isUserInteractionEnabled = visible
+        if visible {
+            // Focus re-stacks the full-screen focused layers, so the bar goes back above them.
+            superview.insertSubview(bar, aboveSubview: topSlideContainer)
+        }
+        UIView.animate(withDuration: InPlaceCrossfade.fadeOutDuration, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+            bar.alpha = visible ? 1 : 0
+        }
+    }
 
     /// The focus session placed the card above the keyboard, wherever its layout is right now.
     var isTopBarCardAtKeyboard: Bool {

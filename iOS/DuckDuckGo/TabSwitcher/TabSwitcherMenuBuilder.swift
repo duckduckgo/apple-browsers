@@ -81,6 +81,7 @@ struct TabSwitcherMultiSelectMenuActions {
 struct TabSwitcherLongPressMenuActions {
     var onShare: () -> Void
     var onBookmark: () -> Void
+    var makeMultiSelectionAskDuckAIAction: () -> (() -> Void)? = { nil }
     var onSelect: () -> Void
     var onClose: () -> Void
     var onCloseOther: () -> Void
@@ -198,8 +199,13 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func longPressMenuItems(state: TabSwitcherLongPressMenuState,
                             actions: TabSwitcherLongPressMenuActions) -> [UIMenuElement] {
+        let onAskDuckAI = state.isEditing ? actions.makeMultiSelectionAskDuckAIAction() : nil
         return [
             UIMenu(title: "", options: .displayInline, children: [
+                onAskDuckAI.map {
+                    action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, $0,
+                           accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
+                },
                 state.canShare ? action(UserText.shareLinks(withCount: state.pressedCount),
                                         DesignSystemImages.Glyphs.Size16.shareApple,
                                         actions.onShare) : nil,

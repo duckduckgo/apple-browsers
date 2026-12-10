@@ -319,15 +319,63 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         XCTAssertTrue(actions.contains(title: UserText.closeTabs(withCount: 1)))
     }
 
-    func testLongPressMenu_inEditingMode_hidesSelectOption() {
+    @available(iOS 16, *)
+    func testLongPressMenu_whenSelectionDraftIsAvailable_showsAskDuckAIFirstAndCallsItsAction() throws {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,
             pressedContainsWebPages: true, isEditing: true, title: "example.com"
         )
-        let items = builder.longPressMenuItems(state: state, actions: noopLongPressActions)
-        let actions = flatActions(items)
+        var askCount = 0
+        var actions = noopLongPressActions!
+        actions.makeMultiSelectionAskDuckAIAction = { { askCount += 1 } }
 
-        XCTAssertFalse(actions.contains(title: UserText.tabSwitcherSelectTabs(withCount: 1)))
+        let menu = builder.longPressMenu(state: state, actions: actions)
+        let items = flatActions(menu.children)
+        XCTAssertEqual(items.map(\.title), [
+            UserText.actionAskAIChat,
+            UserText.shareLinks(withCount: 1),
+            UserText.bookmarkSelectedTabs(withCount: 1),
+            UserText.closeTabs(withCount: 1),
+            UserText.tabSwitcherCloseOtherTabs(withCount: 2),
+        ])
+        XCTAssertEqual(askCount, 0)
+        let askAction = try XCTUnwrap(items.first(withTitle: UserText.actionAskAIChat))
+        askAction.performWithSender(nil, target: nil)
+        XCTAssertEqual(askCount, 1)
+    }
+
+    func testLongPressMenu_whenSelectionDraftIsUnavailable_preservesExistingActions() {
+        let state = TabSwitcherLongPressMenuState(
+            pressedCount: 1, totalCount: 3,
+            pressedContainsWebPages: true, isEditing: true, title: "example.com"
+        )
+        let menu = builder.longPressMenu(state: state, actions: noopLongPressActions)
+
+        XCTAssertEqual(flatActions(menu.children).map(\.title), [
+            UserText.shareLinks(withCount: 1),
+            UserText.bookmarkSelectedTabs(withCount: 1),
+            UserText.closeTabs(withCount: 1),
+            UserText.tabSwitcherCloseOtherTabs(withCount: 2),
+        ])
+    }
+
+    func testLongPressMenu_outsideSelectionMode_preservesExistingActions() {
+        let state = TabSwitcherLongPressMenuState(
+            pressedCount: 1, totalCount: 3,
+            pressedContainsWebPages: true, isEditing: false, title: "example.com"
+        )
+        var actions = noopLongPressActions!
+        actions.makeMultiSelectionAskDuckAIAction = { {} }
+
+        let menu = builder.longPressMenu(state: state, actions: actions)
+
+        XCTAssertEqual(flatActions(menu.children).map(\.title), [
+            UserText.shareLinks(withCount: 1),
+            UserText.bookmarkSelectedTabs(withCount: 1),
+            UserText.tabSwitcherSelectTabs(withCount: 1),
+            UserText.closeTabs(withCount: 1),
+            UserText.tabSwitcherCloseOtherTabs(withCount: 2),
+        ])
     }
 
     func testLongPressMenu_multipleTabsPressed_hidesSelectOption() {

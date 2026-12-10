@@ -377,6 +377,10 @@ extension TabSwitcherViewController {
         return menuBuilder.longPressMenu(state: state, actions: TabSwitcherLongPressMenuActions(
             onShare: { [weak self] in self?.longPressMenuShareLinks(tabs: tabs) },
             onBookmark: { [weak self] in self?.longPressMenuBookmarkTabs(indexPaths: indexPaths) },
+            makeMultiSelectionAskDuckAIAction: { [weak self] in
+                guard !tabs.isEmpty, tabs.count == indexPaths.count else { return nil }
+                return self?.makeMultiSelectionAskDuckAIAction(including: tabs)
+            },
             onSelect: { [weak self] in self?.longPressMenuSelectTabs(indexPaths: indexPaths) },
             onClose: { [weak self] in self?.longPressMenuCloseTabs(indexPaths: indexPaths) },
             onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) }
@@ -445,20 +449,21 @@ extension TabSwitcherViewController {
 // MARK: Select mode menu actions
 extension TabSwitcherViewController {
 
-    private func multiSelectionAIChatTabs() -> [Tab] {
+    private func multiSelectionAIChatTabs(including contextTabs: [Tab]) -> [Tab] {
         let feature = aiChatMenusFeature
         guard isEditing, feature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
         let orderedTabs = selectedTabs.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
+        guard contextTabs.isEmpty || Set(contextTabs.map(\.uid)).isSubset(of: orderedTabs.map(\.uid)) else { return [] }
         return feature.eligibleMultiSelection(in: orderedTabs,
                                               isPhone: DevicePlatform.isIphone,
                                               configuredLimit: aiChatSettings.aiChatAttachMoreTabsLimit)
     }
 
-    private func makeMultiSelectionAskDuckAIAction() -> (() -> Void)? {
-        let tabs = multiSelectionAIChatTabs()
+    private func makeMultiSelectionAskDuckAIAction(including contextTabs: [Tab] = []) -> (() -> Void)? {
+        let tabs = multiSelectionAIChatTabs(including: contextTabs)
         guard !tabs.isEmpty else { return nil }
         return { [weak self] in
-            guard let self, self.multiSelectionAIChatTabs().map(\.uid) == tabs.map(\.uid) else { return }
+            guard let self, self.multiSelectionAIChatTabs(including: contextTabs).map(\.uid) == tabs.map(\.uid) else { return }
             self.openAIChatWithTabs(tabs)
         }
     }

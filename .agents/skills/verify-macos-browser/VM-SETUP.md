@@ -129,6 +129,27 @@ Accessibility and Screen Recording: `ssh vm-1 '~/verify/ax grants'` must print
 Or run all of it, and a launch and two proofs: `bin/verify-macos-browser selftest --target vm-1` names the first step
 that fails and points back into this file. Run it for `vm-2` too.
 
+## 7. Set up the VPN (once per VM)
+
+Only for VPN proofs (`features/vpn.md`). They build Debug, so the VM must be registered with the team first (SKILL.md,
+Signing). The skill never signs in or answers a system prompt: you do both, once.
+
+1. From your Mac, install a Debug build in the VM and launch it:
+
+   ```bash
+   S=.agents/skills/verify-macos-browser/scripts/verify.sh
+   $S vm vpn-setup vm-1 && $S build vpn-setup --configuration Debug
+   ```
+
+2. In the VM window, sign in to a staging subscription that includes the VPN. Debug builds use the staging backend.
+3. Turn the VPN on from the toolbar's VPN button. macOS asks twice: allow the system extension in System Settings,
+   then allow the VPN configuration. Wait for "DuckDuckGo VPN is ON".
+4. Turn it off in the same popover ("Turn off VPN"), then release the VM: `$S cleanup vpn-setup`.
+
+Check from your Mac: `ssh vm-1 'systemextensionsctl list | grep vpn.network-extension.debug'` shows
+`[activated enabled]`, and `ssh vm-1 'scutil --nc list | grep DuckDuckGo'` shows the VPN `(Disconnected)`. The
+sign-in lives in the keychain and the approvals in the system, which the reset keeps. Repeat for `vm-2`.
+
 ## Gotchas
 
 - **Onboarding.** After each launch in a VM, `build` presses Debug → Skip Onboarding (`--keep-onboarding` to test
@@ -144,3 +165,4 @@ that fails and points back into this file. Run it for `vm-2` too.
 - Whether the keychain dialog appears in a fresh VM at all. Seen once, after an ad-hoc signed copy had run in the
   same VM.
 - Whether "Always Allow" holds for a build signed by another engineer's certificate.
+- Whether a copy of a VM set up for the VPN keeps its sign-in and approvals.

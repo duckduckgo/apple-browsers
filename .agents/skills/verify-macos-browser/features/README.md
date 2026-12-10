@@ -83,6 +83,8 @@ Keep implementation details out; name user paths, stable handles, required state
     window, and browser tools (example `t7_duckai_sidebar`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
+- [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
+  builds in a VM set up once for it (example `t9_vpn_toggle`).
 
 ## Not verifiable yet
 
@@ -97,7 +99,6 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - `How to recognize it`: the entry points and source folders, so a change that touches the feature is caught.
 - `What to do instead`: the report's `unverified` line.
 
-- [VPN](./vpn.md): the VPN button and popover, Settings → VPN, the menu bar app and the system extension.
 - [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the
   background agent (broker runs: the `ddg-check-pir` skill).
 - [Subscriptions](./subscriptions.md): buying, signing in, restoring and managing the subscription, and everything

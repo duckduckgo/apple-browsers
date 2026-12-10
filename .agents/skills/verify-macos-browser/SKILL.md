@@ -15,7 +15,7 @@ evidence, no verdict.
 
 ## 0. Before you start
 
-- **Check that the skill can verify it.** Not verifiable yet: VPN, Personal Information Removal, Subscriptions,
+- **Check that the skill can verify it.** Not verifiable yet: Personal Information Removal, Subscriptions,
   Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
   file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
 - **Ask the user where to run it**, unless they already said:
@@ -63,8 +63,9 @@ What `mac` gives you (`scripts/harness.py`):
 - **Act:** `press(target)` (AX press), `click(target)` (real click), `type(text)`, `key("cmd+t")`. A target is an AX
   id (prefer `AccessibilityIdentifiers` in `macOS/UITests/Common/XCUIApplicationExtension.swift`) or a title;
   `nth=` picks one of several. It never guesses.
-- **Read:** `find(target)`, `tab_count()` (the front window's), `url()`.
-- **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `eventually(what, fn)`, `check(what, ok)`.
+- **Read:** `find(target)`, `tab_count()` (the front window's), `url()`, `vpn()` (the system's VPN state and route).
+- **Assert (they wait):** `expect_tab_count(n)`, `expect_url_contains(text)`, `expect_vpn(on)`, `eventually(what, fn)`,
+  `check(what, ok)`.
 - **Telemetry:** `mark()` right before the action, then `expect_pixel(name, params=)`, `expect_no_pixel(name)`,
   `expect_wide_event(feature, status=)`. Name a pixel as it fires: a `.daily` one fires as `<name>_daily`, so a
   negative check on the plain name can't fail. Pick a negative check the action could plausibly trigger.
@@ -175,13 +176,14 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 Changed the harness, `verify.sh`, `vhelp.py` or `ax.swift`? Run `tests/`, then
 `$V prove .agents/skills/verify-macos-browser/tests/must_fail.py --target vm-1` (PASS: every refusal it covers still refuses;
 the `--base` refusals are covered by `tests/test_base.py`),
-then each `examples/*.py` must PASS.
+then each `examples/*.py` must PASS (`t9_vpn_toggle` in a VM set up for the VPN: VM-SETUP.md, step 7).
 
 ## Running in a VM
 
 - `vm` reserves a free VM (a lock per VM in `~/.ddg-verify-macos/.vm-locks/`), resets the app, its data,
-  Downloads, pasteboard (keychain kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
-- `build` compiles here (one build at a time), copies the app with `tar`, checks its hashes, launches it in the VM
+  Downloads, pasteboard (keychain and the VPN's group containers kept) and copies `ax`. `cleanup` releases it. `NO VM FREE` lists who holds each lock.
+- `build` compiles here (one build at a time), copies the app with `tar` to `/Applications/DuckDuckGo - verify.app`
+  (every run's app, so the VPN's login item and system extension find it), checks its hashes, launches it in the VM
   and presses Debug → Skip Onboarding (`--keep-onboarding` to test onboarding). Pixels stream back over ssh.
 - ssh goes to the local network, which Claude Code's sandbox blocks: run it unsandboxed.
 - `NOT LAUNCHED` in a VM is usually AMFI: a CI build isn't signed with Developer ID, or the VM running a Debug build

@@ -31,7 +31,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
         version: "1.0.0"
     )
 
-    static let timeout: TimeInterval = .minutes(10)
+    static let timeout: TimeInterval = .hours(24)
 
     var globalData: WideEventGlobalData
     var contextData: WideEventContextData
@@ -152,7 +152,7 @@ extension SubscriptionUndoCancellationWideEventData {
         ])
     }
 
-    private static let activationLatencyBucketBounds = [1000, 5000, 10000, 30000, 60000, 300000, 600000]
+    private static let activationLatencyBucketBounds = [1000, 5000, 10000, 30000, 60000, 300000, 600000, 3600000]
 
     private static func activationLatencyBucket(_ ms: Int) -> Int {
         activationLatencyBucketBounds.last { $0 <= ms } ?? 0

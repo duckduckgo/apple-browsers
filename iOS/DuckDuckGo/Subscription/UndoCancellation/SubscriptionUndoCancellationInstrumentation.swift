@@ -30,8 +30,8 @@ protocol SubscriptionUndoCancellationInstrumenting: AnyObject {
 }
 
 enum SubscriptionUndoCancellationError: Error {
-    /// Found during testing: the App Store re-purchase can return success without showing a purchase sheet,
-    /// and the backend confirms it, while the subscription still has auto-renewal off.
+    /// In the sandbox, and possibly in some cases in production (unconfirmed), the App Store re-purchase can return
+    /// success without showing a purchase sheet, and the backend confirms it, while the subscription still has auto-renewal off.
     case renewalNotRestored
 }
 

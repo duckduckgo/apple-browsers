@@ -80,6 +80,7 @@ final class SyncDialogController {
     private let diagnosisHelper: SyncDiagnosisHelper
     private let deviceNameProvider: @MainActor () -> String
     private let syncSetupAttemptTracker: SyncSetupAttemptTracker?
+    private var syncSetupAttemptID: SyncSetupAttemptTracker.AttemptID?
 
     private enum Constants {
         static let authenticationCancelledPromptCountKey = "sync.authentication-cancelled-prompt.presented-count"
@@ -203,6 +204,23 @@ final class SyncDialogController {
                                        existingAccount: syncService.account != nil,
                                        flowVersion: SyncSetupWideEventData.FlowVersion(rawValue: syncSetupFlowVersion) ?? .v1,
                                        uiVersion: .v2)
+        syncSetupAttemptID = syncSetupAttemptTracker?.currentAttemptID
+    }
+
+    private var syncSetupAttempt: SyncSetupAttemptTracker? {
+        guard let syncSetupAttemptTracker, let syncSetupAttemptID,
+              syncSetupAttemptTracker.currentAttemptID == syncSetupAttemptID else {
+            return nil
+        }
+        return syncSetupAttemptTracker
+    }
+
+    private func endSyncSetupAttempt(afterCodePreparationError error: Error) {
+        guard let operationFailure = error as? PairingV2OperationFailure else {
+            syncSetupAttempt?.end(with: .unexpectedFailure, underlyingError: error)
+            return
+        }
+        syncSetupAttempt?.end(with: .pairingV2OperationFailure(operationFailure.context), underlyingError: operationFailure.underlyingError)
     }
 
     @MainActor
@@ -232,6 +250,26 @@ final class SyncDialogController {
             break
         }
         managementDialogModel.currentDialog = currentDialog
+        recordSyncSetupStep(for: currentDialog)
+    }
+
+    private func recordSyncSetupStep(for dialog: ManagementDialogKind) {
+        switch dialog {
+        case .syncAnotherDevicePrompt where !isReturningToAnotherDevicePrompt:
+            syncSetupAttempt?.recordStep(.choiceScreen)
+        case .syncWithAnotherDevice:
+            syncSetupAttempt?.recordStep(.codeScreen)
+        case .enterRecoveryCode:
+            syncSetupAttempt?.recordStep(.codeEntry)
+        case .saveRecoveryCode:
+            syncSetupAttempt?.succeed(.recoveryCodeShown)
+        case .pairingSuccess:
+            syncSetupAttempt?.succeed(.successScreenShown)
+        case .syncThisDeviceFallback:
+            syncSetupAttempt?.recordSyncThisDeviceOffer()
+        default:
+            break
+        }
     }
 
     private func fireSetupOutcomePixel(_ event: SyncSetupPixelKitEvent) {
@@ -328,6 +366,7 @@ final class SyncDialogController {
                 }
                 PixelKit.fire(SyncSetupPixelKitEvent.syncSetupBarcodeScreenShown(.connect, flowVersion: syncSetupFlowVersion))
             } catch {
+                endSyncSetupAttempt(afterCodePreparationError: error)
                 sendPairingV2PresenterStartFailurePixelIfNeeded(error, setupSource: .connect)
                 if syncService.account == nil {
                     if isRecovery {
@@ -349,6 +388,8 @@ final class SyncDialogController {
 
     @discardableResult
     private func switchAccounts(recoveryKey: SyncCode.RecoveryKey) async -> Bool {
+        syncSetupAttempt?.recordAccountSwitch()
+        syncSetupAttempt?.recordStep(.preparingSync)
         defer {
             PixelKit.fire(SyncSwitchAccountPixelKitEvent.syncUserSwitchedAccount)
         }
@@ -364,6 +405,7 @@ final class SyncDialogController {
             let registeredDevices = try await syncService.login(recoveryKey, deviceName: device.name, deviceType: device.type)
             mapDevices(registeredDevices)
         } catch {
+            syncSetupAttempt?.end(with: SyncConnectionError(loginError: error), underlyingError: error)
             PixelKit.fire(SyncSwitchAccountPixelKitEvent.syncUserSwitchedLoginError)
             return false
         }
@@ -455,6 +497,7 @@ final class SyncDialogController {
                 self.presentDialog(for: .syncWithAnotherDevice(codeForDisplayOrPasting: codeForDisplayOrPasting, stringForQRCode: stringForQR))
                 PixelKit.fire(SyncSetupPixelKitEvent.syncSetupBarcodeScreenShown(.exchange, flowVersion: syncSetupFlowVersion))
             } catch {
+                endSyncSetupAttempt(afterCodePreparationError: error)
                 sendPairingV2PresenterStartFailurePixelIfNeeded(error, setupSource: .exchange)
                 managementDialogModel.syncErrorMessage = SyncErrorMessage(type: .unableToSyncToOtherDevice, description: error.localizedDescription)
                 PixelKit.fire(DebugEvent(GeneralPixel.syncLoginError(error: error)))
@@ -466,12 +509,18 @@ final class SyncDialogController {
                                     presentDialogOnCancel: Bool = false,
                                     continueAfterPromptRetry: (@MainActor () -> Void)? = nil) async -> Bool {
         let isPromptNeeded = userAuthenticator.isAuthenticationPromptNeeded(reason: .syncSettings)
+        let attemptID = setupSource == nil ? nil : syncSetupAttemptID
         let authenticationResult = await userAuthenticator.authenticateUser(reason: .syncSettings)
+        let syncSetupAttempt = attemptID == syncSetupAttemptID ? self.syncSetupAttempt : nil
+        if isPromptNeeded, authenticationResult != .noAuthAvailable {
+            syncSetupAttempt?.recordDeviceAuthShown()
+        }
         if let setupSource, isPromptNeeded {
             pixelFiring?.fire(SyncSetupAuthenticationPixelKitEvent.result(.init(authenticationResult), source: setupSource))
         }
         guard authenticationResult.authenticated else {
             if authenticationResult == .noAuthAvailable {
+                syncSetupAttempt?.end(.deviceAuthUnavailable)
                 presentDialog(for: .empty)
                 managementDialogModel.syncErrorMessage = SyncErrorMessage(type: .unableToAuthenticateOnDevice)
                 coordinationDelegate?.didEndFlow()
@@ -481,6 +530,7 @@ final class SyncDialogController {
                 presentDialog(for: .syncAuthenticationCancelled)
                 pixelFiring?.fire(SyncSettingsPixelKitEvent.authenticationCancelledPromptShown)
             } else {
+                syncSetupAttempt?.end(.deviceAuthCancelled)
                 managementDialogModel.currentDialog = nil
                 isFlowAuthenticationDeferred = false
                 isReturningToAnotherDevicePrompt = false
@@ -488,6 +538,7 @@ final class SyncDialogController {
             }
             return false
         }
+        syncSetupAttempt?.recordDeviceAuthPassed(withinGracePeriod: !isPromptNeeded)
         return true
     }
 
@@ -709,6 +760,7 @@ extension SyncDialogController: ManagementDialogModelDelegate {
     func syncThisDeviceOnlyFromPrompt() async {
         guard !managementDialogModel.isBusy else { return }
         pixelFiring?.fire(SyncSettingsPixelKitEvent.anotherDevicePromptOptionTapped(option: .thisDeviceOnly))
+        syncSetupAttempt?.switchMode(to: .singleDevice)
         guard await authenticateDeferredFlowIfNeeded(setupSource: .thisDevice, continueAfterPromptRetry: { [weak self] in
             guard let self else { return }
             managementDialogModel.isConnectingThisDeviceOnly = true
@@ -726,12 +778,19 @@ extension SyncDialogController: ManagementDialogModelDelegate {
         defer { managementDialogModel.isConnectingThisDeviceOnly = false }
         do {
             let device = Self.deviceInfo()
+            syncSetupAttempt?.recordStep(.preparingSync)
             try await syncService.createAccount(deviceName: device.name, deviceType: device.type)
+            syncSetupAttempt?.recordStep(.accountCreated)
             let additionalParameters = syncPromoSource.map { ["source": $0] } ?? [:]
             pixelFiring?.fire(GeneralPixel.syncSignupDirect, options: .parameters(additionalParameters))
             presentDialog(for: .saveRecoveryCode(recoveryCode ?? ""))
             return true
         } catch {
+            if (error as? SyncError) == .accountAlreadyExists {
+                syncSetupAttempt?.end(.alreadySignedIn, underlyingError: error)
+            } else {
+                syncSetupAttempt?.end(with: .accountCreationFailed, underlyingError: error)
+            }
             managementDialogModel.syncErrorMessage = SyncErrorMessage(type: .unableToSyncToServer, description: error.localizedDescription)
             pixelFiring?.fire(DebugEvent(GeneralPixel.syncSignupError(error: error)))
             return false
@@ -741,6 +800,7 @@ extension SyncDialogController: ManagementDialogModelDelegate {
     func syncWithAnotherDeviceFromPrompt() async {
         guard !managementDialogModel.isBusy else { return }
         pixelFiring?.fire(SyncSettingsPixelKitEvent.anotherDevicePromptOptionTapped(option: .syncAnotherDevice))
+        syncSetupAttempt?.switchMode(to: .multiDevice)
         guard await authenticateDeferredFlowIfNeeded(setupSource: .settingsNotSynced, continueAfterPromptRetry: { [weak self] in
             guard let self else { return }
             managementDialogModel.isConnectingAnotherDevice = true
@@ -786,12 +846,15 @@ extension SyncDialogController: ManagementDialogModelDelegate {
 
     func userConfirmedSwitchAccounts(recoveryCode: String) {
         PixelKit.fire(SyncSwitchAccountPixelKitEvent.syncUserAcceptedSwitchingAccount)
+        syncSetupAttempt?.recordStep(.syncConfirmation)
         guard let syncCode = try? SyncCode.decodeBase64String(recoveryCode),
               let recoveryKey = try? syncCode.recovery?.defaultCredentialRecoveryKey() else {
             return
         }
         Task {
-            await switchAccounts(recoveryKey: recoveryKey)
+            if await switchAccounts(recoveryKey: recoveryKey) {
+                syncSetupAttempt?.end(SyncSetupWideEventData.Outcome(status: .success))
+            }
             managementDialogModel.endFlow()
         }
     }
@@ -803,6 +866,7 @@ extension SyncDialogController: ManagementDialogModelDelegate {
                 fireSetupOutcomePixel(pixel)
             }
         case .syncThisDeviceFallback:
+            syncSetupAttempt?.end(.userClosedSyncThisDeviceFallback)
             pixelFiring?.fire(SyncSettingsPixelKitEvent.syncThisDeviceFallbackCancelTapped)
         default:
             break
@@ -847,16 +911,19 @@ extension SyncDialogController: ManagementDialogModelDelegate {
     func syncThisDeviceFromFallback() async {
         guard !managementDialogModel.isBusy else { return }
         pixelFiring?.fire(SyncSettingsPixelKitEvent.syncThisDeviceFallbackSyncTapped)
+        syncSetupAttempt?.switchMode(to: .singleDevice)
         guard await createAccountForThisDeviceOnly() else { return }
         pendingFallbackAbandonedPixel = nil
         fireSetupOutcomePixel(.syncSetupEndedSuccessfulFromFallback(flowVersion: syncSetupFlowVersion))
     }
 
     func switchAccountsCancelled() {
+        syncSetupAttempt?.end(.accountSwitchDeclined)
         PixelKit.fire(SyncSwitchAccountPixelKitEvent.syncUserCancelledSwitchingAccount)
     }
 
     func enterCodeViewDidAppear() {
+        syncSetupAttempt?.closeCodeScreen()
         PixelKit.fire(SyncSetupPixelKitEvent.syncSetupManualCodeEntryScreenShown(flowVersion: syncSetupFlowVersion))
     }
 
@@ -865,21 +932,27 @@ extension SyncDialogController: ManagementDialogModelDelegate {
         authenticationCancelledPromptContinuation = nil
         managementDialogModel.currentDialog = nil
         guard let continuation else {
+            syncSetupAttempt?.end(.deviceAuthCancelled)
             pixelFiring?.fire(SyncSettingsPixelKitEvent.authenticationCancelledPromptDismissed)
             managementDialogModel.endFlow()
             return
         }
         pixelFiring?.fire(SyncSettingsPixelKitEvent.authenticationCancelledPromptRetryTapped)
+        syncSetupAttempt?.recordDeviceAuthShown()
         guard await userAuthenticator.authenticateUser(reason: .syncSettings).authenticated else {
+            syncSetupAttempt?.end(.deviceAuthCancelled)
             pixelFiring?.fire(SyncSettingsPixelKitEvent.authenticationCancelledPromptRetryFailed)
             managementDialogModel.endFlow()
             return
         }
+        syncSetupAttempt?.recordDeviceAuthPassed(withinGracePeriod: false)
         pixelFiring?.fire(SyncSettingsPixelKitEvent.authenticationCancelledPromptRetrySucceeded)
         continuation()
     }
 
     func didEndFlow() {
+        syncSetupAttempt?.end(.userClosed)
+        syncSetupAttemptID = nil
         if let pendingFallbackAbandonedPixel {
             fireSetupOutcomePixel(pendingFallbackAbandonedPixel)
             self.pendingFallbackAbandonedPixel = nil
@@ -1058,6 +1131,7 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
             return false
         }
         if !isConfirmed, !wasDismissedByController {
+            syncSetupAttempt?.end(.syncConfirmationDenied)
             sendSetupEndedAbandonedPixel(setupRole: setupRole, reason: SyncSetupPixelKitEvent.ParameterValue.syncConfirmationDenied)
             managementDialogModel.endFlow()
         } else if isConfirmed {
@@ -1106,6 +1180,7 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
     }
 
     func controllerDidCompletePairingWithAlreadyConnectedAccount(setupRole: SyncSetupRole) {
+        syncSetupAttempt?.end(.alreadyPaired)
         managementDialogModel.syncErrorMessage = SyncErrorMessage(type: .alreadyPairedWithAccount)
         sendSetupEndedFailedPixel(setupRole: setupRole, reason: SyncSetupPixelKitEvent.ParameterValue.alreadyPaired)
     }
@@ -1129,6 +1204,7 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
     }
 
     func controllerDidError(_ error: SyncConnectionError, underlyingError: (any Error)?, setupRole: SyncSetupRole) async {
+        syncSetupAttempt?.end(with: error, underlyingError: underlyingError)
         switch error {
         case .unableToRecognizeCode, .unreadablePairingMessage:
             managementDialogModel.syncErrorMessage = SyncErrorMessage(type: .unableToRecognizeCode)
@@ -1208,6 +1284,7 @@ extension SyncDialogController: SyncConnectionControllerDelegate {
         // For V2 we're intentionally not showing prompt here
         if shouldPromptBeforeSwitchingAccounts && devices.count > 1 {
             managementDialogModel.showSwitchAccountsMessage()
+            syncSetupAttempt?.recordStep(.confirmationScreen)
             PixelKit.fire(SyncSwitchAccountPixelKitEvent.syncAskUserToSwitchAccount)
             return false
         } else {

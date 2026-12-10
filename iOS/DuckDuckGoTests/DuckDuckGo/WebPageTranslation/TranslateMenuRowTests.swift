@@ -28,7 +28,7 @@ final class TranslateMenuRowTests: XCTestCase {
 
     func testIdleOffersToTranslateIntoTheTargetLanguage() {
         XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .idle, locale: locale),
-                       TranslateMenuRow.Content(name: "Translate Page (English)", isEnabled: true, showsDot: false))
+                       TranslateMenuRow.Content(name: "Translate Page (English)", isEnabled: true))
     }
 
     func testTheLanguageStartsWithACapital() {
@@ -40,13 +40,13 @@ final class TranslateMenuRowTests: XCTestCase {
 
     func testTranslatingIsDisabled() {
         XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .translating, locale: locale),
-                       TranslateMenuRow.Content(name: "Translating…", isEnabled: false, showsDot: false))
+                       TranslateMenuRow.Content(name: "Translating…", isEnabled: false))
     }
 
     func testATranslatedPageOffersTheOriginal() {
         for state in [PageTranslationSession.State.partiallyTranslated, .fullyTranslated] {
             XCTAssertEqual(TranslateMenuRow.content(for: offer, state: state, locale: locale),
-                           TranslateMenuRow.Content(name: "Show Original Page", isEnabled: true, showsDot: true))
+                           TranslateMenuRow.Content(name: "Show Original Page", isEnabled: true))
         }
     }
 }

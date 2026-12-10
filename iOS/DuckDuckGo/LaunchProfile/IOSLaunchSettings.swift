@@ -63,7 +63,9 @@ enum IOSLaunchSettings {
         return LaunchSettings(
             [internalUser(store: dependencies.internalUserStore),
              onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument),
-             disableAnimations(setLaunchArgument: dependencies.setLaunchArgument)]
+             disableAnimations(setLaunchArgument: dependencies.setLaunchArgument),
+             autoClearFiveMinuteDelay(setLaunchArgument: dependencies.setLaunchArgument),
+             protectedDomains()]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
@@ -103,6 +105,23 @@ enum IOSLaunchSettings {
         LaunchSetting("debug.disableAnimations",
                       summary: "true turns off UIKit animations for this launch. Applies in UI test mode only.") { (isDisabled: Bool) in
             setLaunchArgument(String(isDisabled), LaunchOptionsHandler.disableAnimations)
+        }
+    }
+
+    static func autoClearFiveMinuteDelay(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.autoClearFiveMinuteDelay",
+                      summary: "Shortens the five-minute Auto Clear delay to five seconds in UI tests.") { (isEnabled: Bool) in
+            setLaunchArgument(String(isEnabled), LaunchOptionsHandler.autoClearFiveMinuteDelay)
+        }
+    }
+
+    static func protectedDomains() -> LaunchSetting {
+        LaunchSetting("debug.trackingProtection.protectedDomains",
+                      summary: "Removes the listed domains from the unprotected sites list.") { (domains: [String]) in
+            let store = DomainsProtectionUserDefaultsStore()
+            for domain in domains {
+                store.enableProtection(forDomain: domain)
+            }
         }
     }
 

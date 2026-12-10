@@ -24,6 +24,8 @@ final class MockOverlayWindowManager: OverlayWindowManaging {
     var displayBlankSnapshotWindowCalled = false
     var removeBlankSnapshotWindowCalled = false
     var removeAuthenticationCoverCalled = false
+    var removeAuthenticationCoverCallCount = 0
+    var onRemoveAuthenticationCover: (() -> Void)?
     var authenticationCover: AuthenticationViewController?
     var authenticationCoverMode: AuthenticationCoverMode?
 
@@ -44,6 +46,8 @@ final class MockOverlayWindowManager: OverlayWindowManaging {
         removeAuthenticationCoverCalled = true
         authenticationCover = nil
         authenticationCoverMode = nil
+        removeAuthenticationCoverCallCount += 1
+        onRemoveAuthenticationCover?()
     }
 
 }

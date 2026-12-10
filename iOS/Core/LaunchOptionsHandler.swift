@@ -31,6 +31,11 @@ public final class LaunchOptionsHandler {
     public static let isOnboardingCompleted = "isOnboardingCompleted"
     /// Set for one launch by `debug.disableAnimations` in a launch profile. Read only in UI test mode.
     public static let disableAnimations = "disableAnimations"
+    public static let autoClearFiveMinuteDelay = "autoClearFiveMinuteDelay"
+
+    public var usesShortAutoClearDelay: Bool {
+        isUITesting && userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.autoClearFiveMinuteDelay] as? String == "true"
+    }
 
     private static let appVariantName = "currentAppVariant"
     private static let automationPort = "automationPort"

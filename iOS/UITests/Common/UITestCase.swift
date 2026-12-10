@@ -81,8 +81,14 @@ class UITestCase: XCTestCase {
     }
 
     /// Relaunches without clearing defaults, reapplying the current profile and optional overrides.
-    func relaunchAppPreservingState(overrides: [String: Any] = [:], file: StaticString = #filePath, line: UInt = #line) {
+    func relaunchAppPreservingState(overrides: [String: Any] = [:],
+                                    delayAfterTermination: TimeInterval = 0,
+                                    file: StaticString = #filePath,
+                                    line: UInt = #line) {
         app.terminate()
+        if delayAfterTermination > 0 {
+            Thread.sleep(forTimeInterval: delayAfterTermination)
+        }
         app.launchArguments.removeAll { $0 == "-clearAllDefaults" }
         mergeLaunchProfile(overrides, file: file, line: line)
         app.launch()

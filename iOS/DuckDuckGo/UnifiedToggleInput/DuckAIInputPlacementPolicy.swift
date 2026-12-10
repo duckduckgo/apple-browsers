@@ -39,17 +39,18 @@ struct DuckAIInputPlacementPolicy {
         return mode == .aiChat && !isPhoneLandscape && isDuckAIAtBottomEnabled ? .bottom : .top
     }
 
-    /// Duck.ai greets with its welcome when its card moves down from a top address bar.
-    func duckAIEmptyState(addressBarPosition: AddressBarPosition, isPhoneLandscape: Bool) -> DuckAIEmptyState {
-        let movesDown = !addressBarPosition.isBottom
-            && cardPosition(for: .aiChat, addressBarPosition: addressBarPosition, isPhoneLandscape: isPhoneLandscape).isBottom
-        return movesDown ? .welcome : .recentsOrLogo
-    }
-
     /// Enrolls the device in the experiment, so it is read only where the card would move.
     private var isDuckAIAtBottomEnabled: Bool {
         guard featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomForTopBar) else { return false }
         let cohort = featureFlagger.resolveCohort(for: FeatureFlag.unifiedToggleInputDuckAIAtBottomForTopBar)
         return cohort as? FeatureFlag.UnifiedToggleInputDuckAIAtBottomForTopBarCohort == .treatment
+    }
+}
+
+extension DuckAIEmptyState {
+
+    /// Duck.ai greets with its welcome where its card actually sits above the keyboard under a top address bar.
+    init(isCardAtBottom: Bool, addressBarPosition: AddressBarPosition) {
+        self = isCardAtBottom && !addressBarPosition.isBottom ? .welcome : .recentsOrLogo
     }
 }

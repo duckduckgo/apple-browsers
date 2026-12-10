@@ -1367,10 +1367,12 @@ class MainViewCoordinator {
         }
     }
 
+    /// A top-bar card above the keyboard has left the top too, but the page it covers keeps its full height.
     private var shouldUnifiedToggleInputOwnBottomAnchor: Bool {
         isUnifiedToggleInputVisible
             && !navigationBarContainer.isHidden
             && !constraints.navigationBarContainerTop.isActive
+            && !isTopBarCardAtKeyboard
     }
 
     private var restingNewTabPageBottomAnchorMode: ContentContainerBottomAnchorMode? {

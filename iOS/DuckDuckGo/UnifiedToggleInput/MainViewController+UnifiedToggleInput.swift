@@ -1724,10 +1724,10 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
                                           onFocus: @escaping (Bool) -> Void) {
         revealAddressBarForEditing()
         defer { finishNewTabPageInputHandoff() }
-        let position: UnifiedToggleInputCardPosition = appSettings.currentAddressBarPosition == .bottom ? .bottom : .top
         let inputMode = tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) } ?? .search
         // activateFromOmnibar sets the initial mode without publishing a user toggle interaction.
         coordinator.updateToggleEnabled(isAIChatSearchInputToggleEnabledForCurrentOnboardingState())
+        let position = placeCardForFocus(in: inputMode, coordinator: coordinator)
         resetSERPFlowForQuery(currentText)
         coordinator.activateFromOmnibar(prefilledText: currentText,
                                         inputMode: inputMode,
@@ -1760,10 +1760,8 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
         let inputMode = textEntryMode
             ?? tabManager.currentTabsModel.currentTab.map { initialOmnibarToggleMode(for: $0) }
             ?? .search
-        let position = focusedCardPosition(for: inputMode)
-        viewCoordinator.placeTopBarCardForFocus(atKeyboard: appSettings.currentAddressBarPosition == .top && position.isBottom)
-        let isToggleEnabled = isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
-        coordinator.updateToggleEnabled(isToggleEnabled)
+        coordinator.updateToggleEnabled(isAIChatSearchInputToggleEnabledForCurrentOnboardingState())
+        let position = placeCardForFocus(in: inputMode, coordinator: coordinator)
         resetSERPFlowForQuery(currentText)
         coordinator.activateFromOmnibar(prefilledText: currentText,
                                         inputMode: inputMode,
@@ -1771,6 +1769,13 @@ extension MainViewController: UnifiedToggleInputOmnibarActivating {
                                         isFocusRequestValid: isRequestValid,
                                         onFocus: onFocus)
         return .intercept
+    }
+
+    /// Every focus entry places the card where the toggle would put it for the mode the session opens in.
+    private func placeCardForFocus(in requestedMode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> UnifiedToggleInputCardPosition {
+        let position = focusedCardPosition(for: coordinator.isToggleEnabled ? requestedMode : .search)
+        viewCoordinator.placeTopBarCardForFocus(atKeyboard: appSettings.currentAddressBarPosition == .top && position.isBottom)
+        return position
     }
 
     private func resetSERPFlowForQuery(_ text: String?) {

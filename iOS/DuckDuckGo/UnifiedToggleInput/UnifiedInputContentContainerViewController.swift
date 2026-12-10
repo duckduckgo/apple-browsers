@@ -90,6 +90,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         guard isInputCardAtBottom != isAtBottom else { return }
         isInputCardAtBottom = isAtBottom
         syncEscapeHatchAboveInput()
+        duckAIPlacementChanged.send()
     }
 
     /// With the bar at the top, a card that moved down to the keyboard takes the escape hatch with it.
@@ -896,16 +897,15 @@ final class UnifiedInputContentContainerViewController: UIViewController {
                 hasUserInteractedWithText: hasUserInteractedWithText,
                 search: .init(hasFavorites: hasFavorites(), hasMessages: hasMessages()),
                 duckAI: duckAIState,
-                duckAIEmptyState: mode == .aiChat ? self?.duckAIEmptyState ?? .recentsOrLogo : .recentsOrLogo)
+                duckAIEmptyState: self?.duckAIEmptyState ?? .recentsOrLogo)
         }
         .eraseToAnyPublisher()
     }
 
-    /// Read only in Duck.ai mode, so the placement experiment enrolls only users who switch to Duck.ai.
+    /// Follows the card the session actually placed; the Duck.ai tab's bottom card never moved down from the bar.
     private var duckAIEmptyState: DuckAIEmptyState {
-        guard !forceBottomBarLayout else { return .recentsOrLogo }
-        return DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
-            .duckAIEmptyState(addressBarPosition: appSettings.currentAddressBarPosition, isPhoneLandscape: isLandscapeOrientation)
+        DuckAIEmptyState(isCardAtBottom: isInputCardAtBottom && !forceBottomBarLayout,
+                         addressBarPosition: appSettings.currentAddressBarPosition)
     }
 
     /// Lazily builds `DuckAISuggestionsSurfaceProvider`, relays its state into the merge input, and attaches

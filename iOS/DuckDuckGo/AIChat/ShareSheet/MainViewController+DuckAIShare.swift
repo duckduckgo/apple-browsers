@@ -21,6 +21,7 @@ import AIChat
 import Core
 import FeatureFlags_iOS
 import os.log
+import PixelKit
 import UIKit
 
 /// Content shared from Ask Duck.ai in the share sheet: the link lands here, and the new Duck.ai tab's input takes
@@ -29,11 +30,8 @@ extension MainViewController {
 
     func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {
         let store = DuckAISharedContentStore.appConfigurationGroup()
-        guard featureFlagger.isFeatureOn(.aiChatShareSheet) else {
-            openAIChatWithSharedText(sharedContentID: sharedContentID, store: store, source: source)
-            return
-        }
-        let instrumentation = DuckAISharePixelReporter()
+        let isEnabled = featureFlagger.isFeatureOn(.aiChatShareSheet)
+        let instrumentation = DuckAISharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
         guard let store, let content = try? store.load(contentID: sharedContentID) else {
             instrumentation.attachFailed(.contentUnavailable)
             store?.remove(contentID: sharedContentID)
@@ -41,51 +39,20 @@ extension MainViewController {
             return
         }
         instrumentation.shareReceived(content)
-        openAIChat(sharedContent: content, store: store, source: source, instrumentation: instrumentation)
-    }
-
-    private func openAIChat(sharedContent content: DuckAISharedContent,
-                            store: DuckAISharedContentStore,
-                            source: AIChatEntryPointSource,
-                            instrumentation: DuckAIShareInstrumentation) {
         // Opens Duck.ai even when it's turned off in Settings: that only hides its entry points, and picking Ask
         // Duck.ai is as deliberate as the widget, which opens it too.
         guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
-            // iPad without the full-tab chat input: nothing takes the files, so only the text goes through.
+            // iPad without the full-tab chat input: nothing takes the files, so only the link or text goes through.
             store.remove(contentID: content.id)
-            if !content.files.isEmpty || content.unsupportedItemCount > 0 {
+            if !content.files.isEmpty {
                 instrumentation.attachFailed(.notAttached)
             }
-            openAIChat(withTextOf: content, source: source)
+            openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
             return
         }
-        openNewDuckAITab(with: content, store: store, source: source)
-    }
-
-    /// With the share sheet turned off remotely, a shared link or text still reaches Duck.ai as the prompt, and the
-    /// input says the files were left out. Nothing is reported.
-    private func openAIChatWithSharedText(sharedContentID: UUID, store: DuckAISharedContentStore?, source: AIChatEntryPointSource) {
-        guard let store, let content = try? store.load(contentID: sharedContentID) else {
-            store?.remove(contentID: sharedContentID)
-            openAIChat(fromDeepLink: true, source: source)
-            return
-        }
-        guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
-            store.remove(contentID: sharedContentID)
-            openAIChat(withTextOf: content, source: source)
-            return
-        }
-        let textOnly = DuckAISharedContent(id: content.id, createdAt: content.createdAt, files: [], text: content.text,
-                                           omittedFileCount: content.files.count + content.leftOutItemCount)
-        openNewDuckAITab(with: textOnly, store: store, source: source)
-    }
-
-    /// Opens a new Duck.ai chat with the share's text as its prompt, unsent, and says when its files were left out.
-    private func openAIChat(withTextOf content: DuckAISharedContent, source: AIChatEntryPointSource) {
-        openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
-        if !content.files.isEmpty || content.leftOutItemCount > 0 {
-            ActionMessageView.present(message: UserText.duckAIShareFilesNotAttached)
-        }
+        // With the share sheet turned off remotely, a shared link or text still reaches Duck.ai, without the files.
+        let landing = isEnabled ? content : DuckAISharedContent(id: content.id, createdAt: content.createdAt, files: [], text: content.text)
+        openNewDuckAITab(with: landing, store: store, source: source)
     }
 
     private func openNewDuckAITab(with content: DuckAISharedContent, store: DuckAISharedContentStore, source: AIChatEntryPointSource) {

@@ -9,8 +9,8 @@
             {
                 "key": "kind",
                 "type": "string",
-                "description": "What was shared: images, PDFs, both, only text or a link, or only files Duck.ai can't take (unsupported).",
-                "enum": ["image", "pdf", "mixed", "text", "unsupported"]
+                "description": "What was shared: images, PDFs, or only text or a link.",
+                "enum": ["image", "pdf", "text"]
             },
             {
                 "key": "file_count",
@@ -31,7 +31,7 @@
             {
                 "key": "reason",
                 "type": "string",
-                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, a PDF was rejected, a shared file is of a type Duck.ai can't take, or this iPad has no full-tab Duck.ai chat input. over_limit: more images than the tier's limit, or more than the 10 files the share sheet action takes. models_unavailable: Duck.ai's model list didn't load in time, so only the text was kept.",
+                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, a PDF was rejected, or this iPad has no full-tab Duck.ai chat input. over_limit: more images than the tier's limit. models_unavailable: Duck.ai's model list didn't load in time, so only the text was kept.",
                 "enum": ["content_unavailable", "file_unreadable", "not_attached", "over_limit", "models_unavailable"]
             }
         ],

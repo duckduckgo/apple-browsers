@@ -82,48 +82,33 @@ final class ActionViewController: UIViewController {
 }
 
 /// Reads every shared item into one `DuckAISharedContent`, in the order shared. Files go straight from the provider's
-/// temporary copy into the store, never into memory, which keeps the extension under its memory limit.
+/// temporary copy into the store, never into memory, which keeps the extension under its memory limit. The activation
+/// rule in Info.plist lets through only images or only PDFs, up to 10, with any link or text, so every item is one of
+/// those.
 private final class SharedContentCollector {
-
-    private static let maximumFileCount = 10
 
     private let store: DuckAISharedContentStore
     private let contentID = UUID()
     private let lock = NSLock()
     private var files: [Int: DuckAISharedContent.File] = [:]
     private var texts: [Int: String] = [:]
-    /// Written only on the main queue, before the loads start.
-    private var omittedFileCount = 0
-    /// Items that gave nothing Duck.ai can take. Guarded by `lock`.
-    private var unsupportedItemCount = 0
 
     init(store: DuckAISharedContentStore) {
         self.store = store
     }
 
-    /// Calls `completion` on the main queue with the share's id, or nil when nothing was shared at all. A share with
-    /// nothing usable still gets an id, so the app opens and says the files couldn't be attached.
+    /// Calls `completion` on the main queue with the share's id, or nil when nothing could be read.
     func collect(from providers: [NSItemProvider], completion: @escaping (UUID?) -> Void) {
         let group = DispatchGroup()
-        var fileCount = 0
         for (index, provider) in providers.enumerated() {
             Logger.lifecycle.debug("Ask Duck.ai: item \(index) types: \(provider.registeredTypeIdentifiers, privacy: .public)")
             switch DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers) {
             case .file(let typeIdentifier):
-                guard fileCount < Self.maximumFileCount else {
-                    omittedFileCount += 1
-                    continue
-                }
-                fileCount += 1
                 group.enter()
                 provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [self] url, error in
                     guard let url else {
+                        // Some sources, such as the screenshot preview, hand over an image object rather than a file.
                         Logger.lifecycle.error("Ask Duck.ai: file unavailable: \(error?.localizedDescription ?? "", privacy: .private)")
-                        guard provider.canLoadObject(ofClass: UIImage.self) else {
-                            markUnsupported()
-                            group.leave()
-                            return
-                        }
                         importImageObject(from: provider, index: index) { group.leave() }
                         return
                     }
@@ -134,11 +119,7 @@ private final class SharedContentCollector {
                 group.enter()
                 provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { [self] item, _ in
                     defer { group.leave() }
-                    // A file link is a file of a type Duck.ai doesn't take, such as a document shared from Files.
-                    guard let url = item as? URL, !url.isFileURL else {
-                        markUnsupported()
-                        return
-                    }
+                    guard let url = item as? URL, !url.isFileURL else { return }
                     record(text: url.absoluteString, index: index)
                 }
             case .text:
@@ -158,17 +139,7 @@ private final class SharedContentCollector {
                     }
                 }
             case nil:
-                guard provider.canLoadObject(ofClass: UIImage.self) else {
-                    markUnsupported()
-                    continue
-                }
-                guard fileCount < Self.maximumFileCount else {
-                    omittedFileCount += 1
-                    continue
-                }
-                fileCount += 1
-                group.enter()
-                importImageObject(from: provider, index: index) { group.leave() }
+                continue
             }
         }
         group.notify(queue: .main) { [self] in
@@ -185,12 +156,10 @@ private final class SharedContentCollector {
             files[index] = try store.importFile(at: url, typeIdentifier: typeIdentifier, preferredName: preferredName, contentID: contentID)
         } catch {
             Logger.lifecycle.error("Ask Duck.ai: file copy failed: \(error.localizedDescription, privacy: .private)")
-            unsupportedItemCount += 1
         }
     }
 
-    /// Some sources, such as the screenshot preview, hand over an image object rather than a file. It is already in
-    /// memory, so it is encoded as PNG and written to the store.
+    /// The image is already in memory, so it is encoded as PNG and written to the store.
     private func importImageObject(from provider: NSItemProvider, index: Int, completion: @escaping () -> Void) {
         guard provider.canLoadObject(ofClass: UIImage.self) else {
             completion()
@@ -200,7 +169,6 @@ private final class SharedContentCollector {
             defer { completion() }
             guard let data = (object as? UIImage)?.pngData() else {
                 Logger.lifecycle.error("Ask Duck.ai: image unavailable: \(error?.localizedDescription ?? "", privacy: .private)")
-                markUnsupported()
                 return
             }
             lock.lock()
@@ -210,15 +178,8 @@ private final class SharedContentCollector {
                                                     preferredName: provider.suggestedName, contentID: contentID)
             } catch {
                 Logger.lifecycle.error("Ask Duck.ai: image write failed: \(error.localizedDescription, privacy: .private)")
-                unsupportedItemCount += 1
             }
         }
-    }
-
-    private func markUnsupported() {
-        lock.lock()
-        defer { lock.unlock() }
-        unsupportedItemCount += 1
     }
 
     private func record(text: String, index: Int) {
@@ -236,13 +197,12 @@ private final class SharedContentCollector {
         var seenTexts = Set<String>()
         let orderedTexts = texts.sorted { $0.key < $1.key }.map(\.value).filter { seenTexts.insert($0).inserted }
         let text = orderedTexts.isEmpty ? nil : orderedTexts.joined(separator: "\n")
-        guard !orderedFiles.isEmpty || text != nil || omittedFileCount + unsupportedItemCount > 0 else {
+        guard !orderedFiles.isEmpty || text != nil else {
             store.remove(contentID: contentID)
             return nil
         }
         do {
-            try store.write(DuckAISharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text,
-                                                omittedFileCount: omittedFileCount, unsupportedItemCount: unsupportedItemCount))
+            try store.write(DuckAISharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text))
             return contentID
         } catch {
             Logger.lifecycle.error("Ask Duck.ai: manifest write failed: \(error.localizedDescription, privacy: .private)")

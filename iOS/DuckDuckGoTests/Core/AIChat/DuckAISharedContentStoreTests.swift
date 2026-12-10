@@ -290,21 +290,6 @@ struct DuckAIShareDeepLinkTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A manifest without an omitted count reads as none left out", .timeLimit(.minutes(1)))
-    func decodesOlderManifest() throws {
-        let id = UUID()
-        let json = #"{"id":"\#(id.uuidString)","createdAt":0,"files":[]}"#
-        let content = try JSONDecoder().decode(DuckAISharedContent.self, from: Data(json.utf8))
-        #expect(content.omittedFileCount == 0)
-        #expect(content.unsupportedItemCount == 0)
-
-        let withCount = DuckAISharedContent(id: id, createdAt: Date(timeIntervalSince1970: 0), files: [], text: nil, omittedFileCount: 3,
-                                            unsupportedItemCount: 2)
-        #expect(withCount.leftOutItemCount == 5)
-        #expect(try JSONDecoder().decode(DuckAISharedContent.self, from: JSONEncoder().encode(withCount)) == withCount)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A shared file's kind comes from its type", .timeLimit(.minutes(1)))
     func fileKinds() {
         #expect(DuckAISharedContent.File(fileName: "a.heic", typeIdentifier: "public.heic").kind == .image)

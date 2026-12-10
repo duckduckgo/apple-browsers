@@ -3890,7 +3890,7 @@ extension UnifiedToggleInputCoordinator {
 
     /// Puts content shared from the share sheet into `tabUID`'s input, unsent. Waits for the model list, because a
     /// model update drops attachments the selected model can't take. Moves the chat to a model that takes every file
-    /// when the selected one doesn't, and says so. If the list fails to load, or hasn't after
+    /// when the selected one doesn't, and says so in the footer. If the list fails to load, or hasn't after
     /// `sharedInputModelsTimeout`, the text lands alone and the input says the files couldn't be attached.
     func attachSharedInput(_ input: DuckAISharedInput, toTab tabUID: TabUID, instrumentation: DuckAIShareInstrumentation,
                            onSettled: @escaping () -> Void = {}) {
@@ -3933,11 +3933,15 @@ extension UnifiedToggleInputCoordinator {
         if !input.files.isEmpty,
            let model = input.capableModel(in: modelStore.models, selectedModelID: selectedModelID),
            model.id != selectedModelID {
+            let previousModel = modelStore.models.first { $0.id == selectedModelID }
             switchModel(to: model)
-            ActionMessageView.present(message: String(format: UserText.duckAIShareModelSwitched, model.shortName))
+            if let previousModel {
+                footerController?.showModelSwitchNotice(CreateImageModelSwitchNotice(previousModel: previousModel, newModel: model,
+                                                                                     reason: .sharedFiles))
+            }
         }
         var imagesOverLimit = 0
-        var otherFilesNotAttached = 0
+        var filesNotAttached = 0
         for file in input.files {
             let countBefore = attachmentCount
             switch file.content {
@@ -3953,7 +3957,7 @@ extension UnifiedToggleInputCoordinator {
             if file.kind == .image, selectedModel?.supportsImageUpload == true {
                 imagesOverLimit += 1
             } else {
-                otherFilesNotAttached += 1
+                filesNotAttached += 1
             }
         }
         if let text = input.text {
@@ -3963,9 +3967,8 @@ extension UnifiedToggleInputCoordinator {
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()
         }
-        reportFilesLeftOut(imagesOverLimit: imagesOverLimit, omitted: input.omittedFileCount,
-                           otherFilesNotAttached: otherFilesNotAttached, unusable: input.unusableItemCount,
-                           unsupported: input.unsupportedItemCount, instrumentation: pending.instrumentation)
+        reportFilesLeftOut(imagesOverLimit: imagesOverLimit, filesNotAttached: filesNotAttached,
+                           unreadable: input.unreadableFileCount, instrumentation: pending.instrumentation)
     }
 
     /// The current tab's share, once a fetch of the model list has failed with none loaded.
@@ -3981,12 +3984,9 @@ extension UnifiedToggleInputCoordinator {
         pendingSharedInputs[pending.tabUID] = nil
         defer { pending.onSettled() }
         let input = pending.input
-        let hasFiles = !input.files.isEmpty || input.omittedFileCount > 0
-        if hasFiles || input.unreadableFileCount > 0 {
+        let hasFiles = !input.files.isEmpty || input.unreadableFileCount > 0
+        if hasFiles {
             pending.instrumentation.attachFailed(.modelsUnavailable)
-        }
-        if input.unsupportedItemCount > 0 {
-            pending.instrumentation.attachFailed(.notAttached)
         }
         guard pending.tabUID == currentTabUID else { return }
         if let text = input.text {
@@ -3995,29 +3995,29 @@ extension UnifiedToggleInputCoordinator {
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()
         }
-        if hasFiles || input.unusableItemCount > 0 {
-            footerController?.showSharedFilesNotAttached(someAttached: false)
+        if hasFiles {
+            footerController?.showSharedFilesNotAttached()
         }
     }
 
-    /// Images over the limit show the input's own limit message, as a paste over the limit does. Anything else left
-    /// out, such as files past the extension's cap or a document type Duck.ai doesn't take, is said in the footer.
-    /// A rejected PDF already shows its error chip.
-    private func reportFilesLeftOut(imagesOverLimit: Int, omitted: Int, otherFilesNotAttached: Int, unusable: Int,
-                                    unsupported: Int, instrumentation: DuckAIShareInstrumentation) {
-        if imagesOverLimit > 0, let message = attachmentController.imageCapacityMessage() {
-            // After the input has echoed the shared text back, which clears the banner as typing does.
-            DispatchQueue.main.async { [weak self] in
-                self?.presentRejectionBanner(message)
-            }
-        } else if omitted > 0 || unusable > 0 || imagesOverLimit > 0 {
-            footerController?.showSharedFilesNotAttached(someAttached: attachmentCount > 0)
-        }
-        if imagesOverLimit > 0 || omitted > 0 {
+    /// Images over the limit show the input's own limit message, as a paste over the limit does. A file that
+    /// couldn't be read is said in the footer. A rejected PDF already shows its error chip.
+    private func reportFilesLeftOut(imagesOverLimit: Int, filesNotAttached: Int, unreadable: Int,
+                                    instrumentation: DuckAIShareInstrumentation) {
+        if imagesOverLimit > 0 {
             instrumentation.attachFailed(.overLimit)
+            if let message = attachmentController.imageCapacityMessage() {
+                // After the input has echoed the shared text back, which clears the banner as typing does.
+                DispatchQueue.main.async { [weak self] in
+                    self?.presentRejectionBanner(message)
+                }
+            }
         }
-        if otherFilesNotAttached > 0 || unsupported > 0 {
+        if filesNotAttached > 0 {
             instrumentation.attachFailed(.notAttached)
+        }
+        if unreadable > 0 {
+            footerController?.showSharedFilesNotAttached()
         }
     }
 }

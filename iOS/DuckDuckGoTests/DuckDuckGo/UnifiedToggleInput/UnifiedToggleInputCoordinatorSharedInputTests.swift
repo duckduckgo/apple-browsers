@@ -55,6 +55,9 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(sut.modelStore.persistedModelId, "vision")
         XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
         XCTAssertEqual(instrumentation.failures, [])
+        let notice = sut.footerItems.first { $0.id == .modelSwitch }?.message
+        XCTAssertNotNil(notice, "Said in the footer's model switch card")
+        XCTAssertNil(notice?.subtitle, "The Create Image reason doesn't apply to shared files")
     }
 
     func testWhenModelsHaveNotLoadedThenTheShareWaitsForThem() {
@@ -123,46 +126,18 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         XCTAssertEqual(instrumentation.failures, [.overLimit])
     }
 
-    func testWhenTheExtensionLeftFilesOutThenItIsReportedAsOverTheLimit() {
+    func testWhenASharedFileCouldNotBeReadThenTheFooterSaysSo() {
         let sut = makeCoordinator(selectedModelId: "vision")
         sut.modelStore.models = [makeModel(id: "vision", images: true)]
         sut.activateForTab(tab)
 
-        var input = makeInput([.image], text: nil)
-        input.omittedFileCount = 2
-        sut.attachSharedInput(input, toTab: tab, instrumentation: instrumentation)
+        let readable = makeInput([.image], text: nil)
+        sut.attachSharedInput(DuckAISharedInput(files: readable.files, text: nil, unreadableFileCount: 1), toTab: tab,
+                              instrumentation: instrumentation)
 
         XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
-        XCTAssertEqual(instrumentation.failures, [.overLimit])
-    }
-
-    func testWhenTheShareHasOnlyFilesDuckAICantTakeThenTheyAreReportedAsNotAttached() {
-        let sut = makeCoordinator(selectedModelId: "vision")
-        sut.modelStore.models = [makeModel(id: "vision", images: true)]
-        sut.activateForTab(tab)
-
-        var input = makeInput([], text: nil)
-        input.unsupportedItemCount = 1
-        sut.attachSharedInput(input, toTab: tab, instrumentation: instrumentation)
-
-        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
-        XCTAssertEqual(instrumentation.failures, [.notAttached])
         XCTAssertEqual(sut.footerItems.first { $0.id == .sharedFilesNotAttached }?.message.title, "Couldn’t attach files",
                        "Said in the footer, not the banner")
-    }
-
-    func testWhenAPhotoIsSharedWithAFileDuckAICantTakeThenTheFooterSaysSomeWereNotAttached() {
-        let sut = makeCoordinator(selectedModelId: "vision")
-        sut.modelStore.models = [makeModel(id: "vision", images: true)]
-        sut.activateForTab(tab)
-
-        var input = makeInput([.image], text: nil)
-        input.unsupportedItemCount = 1
-        sut.attachSharedInput(input, toTab: tab, instrumentation: instrumentation)
-
-        XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
-        XCTAssertEqual(instrumentation.failures, [.notAttached])
-        XCTAssertEqual(sut.footerItems.first { $0.id == .sharedFilesNotAttached }?.message.title, "Couldn’t attach some files")
     }
 
     func testWhenTheShareLandsThenItIsSettledOnceSoItsFilesCanBeDeleted() {

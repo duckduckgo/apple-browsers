@@ -47,15 +47,6 @@ struct DuckAISharedInput: Sendable {
     let text: String?
     /// Files the manifest lists that couldn't be read.
     let unreadableFileCount: Int
-    /// Files the extension left out because the share had more than it takes.
-    var omittedFileCount: Int = 0
-    /// Shared items the extension couldn't use, such as a file of a type Duck.ai doesn't take.
-    var unsupportedItemCount: Int = 0
-
-    /// Shared items that never became something the input can take: unsupported in the extension or unreadable here.
-    var unusableItemCount: Int {
-        unsupportedItemCount + unreadableFileCount
-    }
 
     /// Reads every listed file. Blocks on disk, so call it off the main thread. Images are decoded straight to their
     /// attachment size, so a full-size photo is never held in memory.
@@ -70,18 +61,11 @@ struct DuckAISharedInput: Sendable {
             }
             files.append(file)
         }
-        return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount,
-                                 omittedFileCount: content.omittedFileCount, unsupportedItemCount: content.unsupportedItemCount)
+        return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount)
     }
 
     private static func loadFile(_ listed: DuckAISharedContent.File, at url: URL) -> File? {
-        let firstBytes = DuckAISharedContentStore.firstBytes(of: url)
-        guard !firstBytes.isEmpty else { return nil }
-        // A share written by an older extension can still carry an abstract type such as `public.image`.
-        let typeIdentifier = DuckAISharedContentStore.concreteTypeIdentifier(listed.typeIdentifier, names: [listed.fileName],
-                                                                             firstBytes: firstBytes)
-        let resolved = DuckAISharedContent.File(fileName: listed.fileName, typeIdentifier: typeIdentifier)
-        guard let kind = resolved.kind, let mimeType = resolved.mimeType else { return nil }
+        guard let kind = listed.kind, let mimeType = listed.mimeType else { return nil }
         let content: File.Content
         switch kind {
         case .image:
@@ -91,7 +75,7 @@ struct DuckAISharedInput: Sendable {
             // Mapped, not read: a PDF over the size limit is rejected from its byte count without its pages ever
             // entering memory, and one under it is read only as it's used. The store unlinks the copy but never
             // rewrites it, so the mapping stays valid.
-            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty else { return nil }
             content = .data(data)
         }
         return File(kind: kind, fileName: listed.fileName, mimeType: mimeType, content: content)

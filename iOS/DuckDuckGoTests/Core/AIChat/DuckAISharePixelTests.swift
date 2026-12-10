@@ -36,7 +36,7 @@ struct DuckAISharePixelTests {
     @Test("A received share reports what was shared and how many files", .timeLimit(.minutes(1)), arguments: [
         (["public.jpeg", "public.png"], "image", "2-5"),
         (["com.adobe.pdf"], "pdf", "1"),
-        (["public.heic", "com.adobe.pdf"], "mixed", "2-5"),
+        (["com.adobe.pdf", "com.adobe.pdf"], "pdf", "2-5"),
         ([], "text", "0"),
         (Array(repeating: "public.jpeg", count: 10), "image", "6+")
     ] as [([String], String, String)])
@@ -50,16 +50,6 @@ struct DuckAISharePixelTests {
         #expect(call?.pixel.name == "aichat_share-sheet_received")
         #expect(call?.pixel.parameters == ["kind": kind, "file_count": fileCount])
         #expect(call?.frequency == .dailyAndCount)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("A share of only files Duck.ai can't take reports them as unsupported, not as text", .timeLimit(.minutes(1)))
-    func unsupportedKind() {
-        let unsupportedOnly = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: nil, unsupportedItemCount: 1)
-        let withText = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "hi", unsupportedItemCount: 1)
-
-        #expect(DuckAISharePixel.kind(of: unsupportedOnly) == "unsupported")
-        #expect(DuckAISharePixel.kind(of: withText) == "text")
     }
 
     @available(iOS 16, macOS 13, *)

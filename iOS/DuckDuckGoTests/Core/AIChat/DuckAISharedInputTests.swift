@@ -129,31 +129,13 @@ final class DuckAISharedInputTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A file listed with the abstract image type loads as its own format", .timeLimit(.minutes(1)))
-    func loadsAbstractImageType() throws {
-        let id = UUID()
-        let jpeg = try #require(Self.image(width: 8, height: 8).jpegData(compressionQuality: 0.9))
-        let folder = containerURL.appendingPathComponent("DuckAIShare/\(id.uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try jpeg.write(to: folder.appendingPathComponent("Photo"))
-        let content = DuckAISharedContent(id: id, createdAt: Date(),
-                                          files: [.init(fileName: "Photo", typeIdentifier: "public.image")], text: nil)
-
-        let input = DuckAISharedInput.load(content, from: store)
-
-        #expect(input.files.first?.kind == .image)
-        #expect(input.files.first?.mimeType == "image/jpeg")
-        #expect(input.unreadableFileCount == 0)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("A large image is decoded at the size its attachment keeps", .timeLimit(.minutes(1)))
     func downsamplesLargeImages() throws {
         let id = UUID()
         let source = containerURL.appendingPathComponent("big.png")
         try #require(Self.image(width: 3000, height: 1500).pngData()).write(to: source)
         let file = try store.importFile(at: source, typeIdentifier: "public.png", preferredName: nil, contentID: id)
-        let content = DuckAISharedContent(id: id, createdAt: Date(), files: [file], text: nil, omittedFileCount: 4)
+        let content = DuckAISharedContent(id: id, createdAt: Date(), files: [file], text: nil)
 
         let input = DuckAISharedInput.load(content, from: store)
 
@@ -162,7 +144,6 @@ final class DuckAISharedInputTests {
             return
         }
         #expect(image.size == CGSize(width: 512, height: 256))
-        #expect(input.omittedFileCount == 4)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -1407,6 +1407,17 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertEqual(createImagePixelFiring.noticeDismissedCount, 1)
     }
 
+    func test_whenSharedFilesMovedTheModel_thenTheNoticeHasNoReasonAndClosingItReportsNothing() {
+        sut.showModelSwitchNotice(modelSwitchNotice(reason: .sharedFiles))
+
+        sut.footerVisibilityChanged(isVisible: true)
+        XCTAssertEqual(sut.currentMessages.first?.message.title, "Now using 5.6 Luna")
+        XCTAssertNil(sut.currentMessages.first?.message.subtitle)
+        sut.dismissCurrent()
+
+        XCTAssertTrue(createImagePixelFiring.isEmpty)
+    }
+
     func test_createImagePixels_whenTheNoticeIsClearedAutomatically_reportsNothing() {
         sut.showModelSwitchNotice(modelSwitchNotice())
 
@@ -2005,10 +2016,12 @@ final class UTIFooterControllerTests: XCTestCase {
     }
 
     private func modelSwitchNotice(previousShortName: String = "Mistral",
-                                   newShortName: String = "5.6 Luna") -> CreateImageModelSwitchNotice {
+                                   newShortName: String = "5.6 Luna",
+                                   reason: CreateImageModelSwitchNotice.Reason = .imageCreation) -> CreateImageModelSwitchNotice {
         CreateImageModelSwitchNotice(
             previousModel: model(shortName: previousShortName, provider: .mistral),
-            newModel: model(shortName: newShortName, provider: .openAI)
+            newModel: model(shortName: newShortName, provider: .openAI),
+            reason: reason
         )
     }
 
@@ -2247,7 +2260,7 @@ final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
     }
 
     func testSharedFilesNotAttachedShowsAsATemporaryErrorAndHidesOnItsOwn() {
-        sut.showSharedFilesNotAttached(someAttached: false)
+        sut.showSharedFilesNotAttached()
 
         XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
         XCTAssertEqual(sut.currentMessages.first?.message.title, "Couldn’t attach files")
@@ -2258,14 +2271,8 @@ final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
         XCTAssertTrue(shownIDs.isEmpty)
     }
 
-    func testWhenSomeSharedFilesWereAttachedThenItSaysSome() {
-        sut.showSharedFilesNotAttached(someAttached: true)
-
-        XCTAssertEqual(sut.currentMessages.first?.message.title, "Couldn’t attach some files")
-    }
-
     func testClearingVoiceLeavesTheSharedFilesMessage() {
-        sut.showSharedFilesNotAttached(someAttached: false)
+        sut.showSharedFilesNotAttached()
 
         sut.syncVoiceUnavailable(nil)
 

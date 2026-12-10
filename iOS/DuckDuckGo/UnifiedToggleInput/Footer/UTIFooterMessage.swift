@@ -21,14 +21,23 @@ import AIChat
 import Foundation
 
 struct CreateImageModelSwitchNotice: Equatable {
+
+    /// What moved the model: selecting Create Image, or files shared to Ask Duck.ai that the selected model can't read.
+    enum Reason: Equatable {
+        case imageCreation
+        case sharedFiles
+    }
+
     let previousModelShortName: String
     let newModelShortName: String
     let previousModelHasExtraPrivacyProtections: Bool
+    let reason: Reason
 
-    init(previousModel: AIChatModel, newModel: AIChatModel) {
+    init(previousModel: AIChatModel, newModel: AIChatModel, reason: Reason = .imageCreation) {
         previousModelShortName = previousModel.shortName
         newModelShortName = newModel.shortName
         previousModelHasExtraPrivacyProtections = previousModel.provider == .oss
+        self.reason = reason
     }
 }
 

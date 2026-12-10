@@ -236,11 +236,10 @@ final class UTIFooterController {
         scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
     }
 
-    /// Files shared to Ask Duck.ai that weren't attached, said for as long as voice's reason shows: "some" when others
-    /// from the same share were. Like any temporary error it waits behind a required message, such as the file upload
-    /// privacy notice.
-    func showSharedFilesNotAttached(someAttached: Bool) {
-        let message = mapper.sharedFilesNotAttachedTitle(someAttached: someAttached)
+    /// Files shared to Ask Duck.ai that weren't attached, said for as long as voice's reason shows. Like any temporary
+    /// error it waits behind a required message, such as the file upload privacy notice.
+    func showSharedFilesNotAttached() {
+        let message = UserText.duckAIShareFilesNotAttached
         sharedFilesNotAttachedHide?.cancel()
         let hide = DispatchWorkItem { [weak self] in
             guard let self, sharedFilesNotAttached != nil else { return }
@@ -277,8 +276,10 @@ final class UTIFooterController {
         case .termsConsent: return
         case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached: return
         case .modelSwitch:
+            if modelSwitchNotice?.reason == .imageCreation {
+                createImagePixelFiring.modelSwitchNoticeDismissed()
+            }
             modelSwitchNotice = nil
-            createImagePixelFiring.modelSwitchNoticeDismissed()
         case .usageWarning:
             measurement.warningDismissed()
             viewModel?.dismiss()

@@ -277,7 +277,7 @@ final class AppStorePurchaseFlowTests: XCTestCase {
 
     // MARK: - keepSubscription Tests
 
-    func test_keepSubscription_whenProductNotOwned_returnsNoProductsFoundWithoutPurchasing() async {
+    func test_keepSubscription_whenProductNotOwned_returnsProductNotOwnedWithoutPurchasing() async {
         subscriptionManagerMock.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         storePurchaseManagerMock.areProductsAvailable = true
         storePurchaseManagerMock.purchasedProductIDs = ["otherSubscriptionID"]
@@ -285,7 +285,7 @@ final class AppStorePurchaseFlowTests: XCTestCase {
 
         let result = await sut.keepSubscription(productID: "testSubscriptionID")
 
-        XCTAssertEqual(result, .failure(.noProductsFound))
+        XCTAssertEqual(result, .failure(.productNotOwned))
         XCTAssertFalse(storePurchaseManagerMock.purchaseSubscriptionCalled)
     }
 
@@ -296,18 +296,18 @@ final class AppStorePurchaseFlowTests: XCTestCase {
 
         let result = await sut.keepSubscription(productID: "testSubscriptionID")
 
-        XCTAssertEqual(result, .failure(.noProductsFound))
+        XCTAssertEqual(result, .failure(.productNotOwned))
         XCTAssertFalse(storePurchaseManagerMock.purchaseSubscriptionCalled)
     }
 
-    func test_keepSubscription_whenProductOwnedForDifferentAccount_returnsNoProductsFoundWithoutPurchasing() async {
+    func test_keepSubscription_whenProductOwnedForDifferentAccount_returnsProductNotOwnedWithoutPurchasing() async {
         givenProductOwnedBySignedInAccount()
         storePurchaseManagerMock.purchasedProductAppAccountTokens = ["testSubscriptionID": UUID()]
         storePurchaseManagerMock.purchaseSubscriptionResult = .success((transactionJWS: "transactionJWS", isFreeTrial: false))
 
         let result = await sut.keepSubscription(productID: "testSubscriptionID")
 
-        XCTAssertEqual(result, .failure(.noProductsFound))
+        XCTAssertEqual(result, .failure(.productNotOwned))
         XCTAssertFalse(storePurchaseManagerMock.purchaseSubscriptionCalled)
     }
 
@@ -374,14 +374,14 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         XCTAssertEqual(result, .failure(.cancelledByUser))
     }
 
-    func test_keepSubscription_transactionPendingAuthentication_marksPurchasePending() async {
+    func test_keepSubscription_transactionPendingAuthentication_doesNotMarkPurchasePending() async {
         givenProductOwnedBySignedInAccount()
         storePurchaseManagerMock.purchaseSubscriptionResult = .failure(.transactionPendingAuthentication)
 
         let result = await sut.keepSubscription(productID: "testSubscriptionID")
 
         XCTAssertEqual(result, .failure(.transactionPendingAuthentication))
-        XCTAssertTrue(pendingTransactionHandlerMock.markPurchasePendingCalled)
+        XCTAssertFalse(pendingTransactionHandlerMock.markPurchasePendingCalled)
     }
 
     private func givenProductOwnedBySignedInAccount() {

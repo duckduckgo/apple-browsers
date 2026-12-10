@@ -1,0 +1,52 @@
+{
+    "ios-subscription-undo-cancellation": {
+        "description": "Sent once per tap on Keep Subscription in Subscription Settings, shown to App Store subscribers whose subscription is set to expire. The app re-purchases the current plan in-app; if the account check fails, this device's Apple ID does not own the plan, the plan is not in the App Store product list, or the App Store purchase fails, it opens the App Store subscription management screen instead (method becomes store). It ends as SUCCESS when renewal is seen back on: after the in-app re-purchase is confirmed by the backend, when the App Store screen closes, or on a later app launch or foreground. It ends as CANCELLED when the user closes the App Store purchase sheet. A failed backend confirmation or a purchase waiting for approval leaves it open. It ends unresolved 10 minutes after the purchase or the App Store fallback (timeout), or when the user taps Keep Subscription again (retried): as FAILURE if the account check, locating the plan or the App Store purchase failed, otherwise as UNKNOWN.",
+        "owners": ["hanyutang-sandra"],
+        "meta": {
+            "type": "ios-subscription-undo-cancellation",
+            "version": "0.0"
+        },
+        "feature": {
+            "name": "subscription-undo-cancellation",
+            "status": ["SUCCESS", "FAILURE", "CANCELLED", "UNKNOWN"],
+            "data": {
+                "ext": {
+                    "status_reason": {
+                        "type": "string",
+                        "description": "Why the journey ended on UNKNOWN: `timeout` (10 minutes passed since the purchase or the App Store fallback, or since the tap if neither happened) or `retried` (the user tapped Keep Subscription again). Not sent otherwise.",
+                        "enum": ["timeout", "retried"]
+                    },
+                    "plan": {
+                        "type": "string",
+                        "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us."
+                    },
+                    "free_trial": {
+                        "type": "boolean",
+                        "description": "Whether the subscription had an active free trial offer at the tap."
+                    },
+                    "method": {
+                        "type": "string",
+                        "description": "`in_app` while the in-app re-purchase is used; `store` once the App Store subscription management screen opens as a fallback.",
+                        "enum": ["in_app", "store"]
+                    },
+                    "days_to_expiry": {
+                        "type": "string",
+                        "description": "Days between the tap and the subscription's expiry date, bucketed.",
+                        "enum": ["d0", "d1_to_d3", "d4_to_d7", "d8_plus"]
+                    },
+                    "failing_step": {
+                        "type": "string",
+                        "description": "The step that failed: `check_eligibility` (reading the signed-in account), `locate_product` (finding the current plan in the App Store product list loaded at launch), `billing_flow_purchase` (the App Store purchase, which opens and confirms the sheet in one call on iOS), `confirm_purchase` (backend confirmation). A failed `confirm_purchase` leaves the flow open.",
+                        "enum": ["check_eligibility", "locate_product", "billing_flow_purchase", "confirm_purchase"]
+                    },
+                    "activation_latency_ms_bucketed": {
+                        "type": "string",
+                        "description": "Duration from the App Store purchase result (or the App Store fallback) to renewal being back on, in milliseconds, bucketed using the lower bucket boundary. For an in-app undo confirmed by the backend this is 0, because the purchase and the confirm finish in one call on iOS.",
+                        "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                    },
+                    "error": "errorParameters"
+                }
+            }
+        }
+    }
+}

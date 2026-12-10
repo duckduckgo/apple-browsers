@@ -36,6 +36,7 @@ public enum AppStorePurchaseFlowError: DDGError {
     case missingEntitlements
     case internalError(Error?)
     indirect case confirmationFailed(AppStorePurchaseFlowError)
+    case productNotOwned
 
     public var description: String {
         switch self {
@@ -49,6 +50,7 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .missingEntitlements: "Subscription completed but entitlements are missing"
         case .internalError(let error): "An internal error occurred during purchase: \(String(describing: error))"
         case .confirmationFailed(let error): "Purchase succeeded but confirming it with the backend failed: \(error.description)"
+        case .productNotOwned: "This device's Apple ID does not own the subscription for the signed-in account"
         }
     }
 
@@ -66,6 +68,7 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .internalError: 12907
         case .transactionPendingAuthentication: 12908
         case .confirmationFailed: 12909
+        case .productNotOwned: 12910
         }
     }
 
@@ -87,7 +90,8 @@ public enum AppStorePurchaseFlowError: DDGError {
             (.transactionPendingAuthentication, .transactionPendingAuthentication),
             (.cancelledByUser, .cancelledByUser),
             (.missingEntitlements, .missingEntitlements),
-            (.internalError, .internalError):
+            (.internalError, .internalError),
+            (.productNotOwned, .productNotOwned):
             return true
         case let (.accountCreationFailed(lhsError), .accountCreationFailed(rhsError)):
             return String(describing: lhsError) == String(describing: rhsError)
@@ -133,7 +137,7 @@ public protocol AppStorePurchaseFlow {
 
     /// Turns renewal back on by re-purchasing `productID` for the signed-in account.
     /// Fails with `noProductsFound` if the launch product list is empty or does not hold `productID`,
-    /// or if this device's Apple ID does not own `productID` for the signed-in account.
+    /// and with `productNotOwned` if this device's Apple ID does not own `productID` for the signed-in account.
     /// On success, completes the purchase without its purchase side effects,
     /// and fails with `confirmationFailed` if the backend does not confirm it.
     @MainActor func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
@@ -261,7 +265,7 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         await storePurchaseManager.updatePurchasedProducts()
         guard storePurchaseManager.purchasedProductIDs.contains(productID) else {
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not owned by this device's Apple ID")
-            return .failure(.noProductsFound)
+            return .failure(.productNotOwned)
         }
         let externalID: String
         switch await existingAccountExternalID() {
@@ -271,7 +275,7 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         guard let accountToken = UUID(uuidString: externalID),
               storePurchaseManager.purchasedProductAppAccountTokens[productID] == accountToken else {
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is owned for a different account")
-            return .failure(.noProductsFound)
+            return .failure(.productNotOwned)
         }
 
         let result = await purchaseWithExistingAccount(productID, externalID: externalID)
@@ -283,8 +287,6 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         case .failure(.purchaseFailed(StorePurchaseManagerError.productNotFound)):
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not in the launch product list")
             return .failure(.noProductsFound)
-        case .failure(.transactionPendingAuthentication):
-            pendingTransactionHandler?.markPurchasePending()
         case .failure:
             break
         }

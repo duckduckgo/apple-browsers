@@ -67,7 +67,11 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogSettingsReturn,
                 .subscriptionNotificationsDeniedDialogPresentationFailure,
                 .subscriptionStripePurchaseSuccess,
-                .subscriptionStripePlanChangeSuccess:
+                .subscriptionStripePlanChangeSuccess,
+                .subscriptionSettingsUndoCancellationShown,
+                .subscriptionSettingsUndoCancellationClick,
+                .subscriptionSettingsUndoCancellationSuccess,
+                .subscriptionSettingsUndoCancellationFailure:
             return .standard
         default:
             return .legacyOmitted
@@ -126,6 +130,11 @@ enum SubscriptionPixel: PixelKit.Event {
     // Stripe
     case subscriptionStripePurchaseSuccess
     case subscriptionStripePlanChangeSuccess
+    // Subscription Undo Cancellation
+    case subscriptionSettingsUndoCancellationShown(isTrial: Bool)
+    case subscriptionSettingsUndoCancellationClick(isTrial: Bool)
+    case subscriptionSettingsUndoCancellationSuccess(isTrial: Bool, method: SubscriptionUndoCancellationWideEventData.Method)
+    case subscriptionSettingsUndoCancellationFailure(reason: SubscriptionUndoCancellationWideEventData.FailureReason, error: Error)
 
     var name: String {
         switch self {
@@ -179,6 +188,11 @@ enum SubscriptionPixel: PixelKit.Event {
             // Stripe
         case .subscriptionStripePurchaseSuccess: return "subscription_stripe-purchase_success"
         case .subscriptionStripePlanChangeSuccess: return "subscription_stripe-plan-change_success"
+            // Subscription Undo Cancellation
+        case .subscriptionSettingsUndoCancellationShown: return "subscription_settings_undo_cancellation_shown"
+        case .subscriptionSettingsUndoCancellationClick: return "subscription_settings_undo_cancellation_click"
+        case .subscriptionSettingsUndoCancellationSuccess: return "subscription_settings_undo_cancellation_success"
+        case .subscriptionSettingsUndoCancellationFailure: return "subscription_settings_undo_cancellation_failure"
         }
     }
 
@@ -196,6 +210,7 @@ enum SubscriptionPixel: PixelKit.Event {
         static let daysSincePurchaseKey = "days_since_purchase"
         static let recoveryMethodKey = "recovery_method"
         static let notificationsPermissionKey = "notifications_permission"
+        static let methodKey = "method"
     }
 
     private static func vpnSubscriptionActiveValue(_ isSubscriptionActive: Bool?) -> String {
@@ -243,6 +258,14 @@ enum SubscriptionPixel: PixelKit.Event {
                     SubscriptionPixelsDefaults.daysSincePurchaseKey: daysSincePurchase.rawValue]
         case .subscriptionNotificationsDeniedDialogSettingsReturn(let notificationsPermission):
             return [SubscriptionPixelsDefaults.notificationsPermissionKey: notificationsPermission]
+        case .subscriptionSettingsUndoCancellationShown(let isTrial),
+                .subscriptionSettingsUndoCancellationClick(let isTrial):
+            return [SubscriptionPixelsDefaults.freeTrialKey: String(isTrial)]
+        case .subscriptionSettingsUndoCancellationSuccess(let isTrial, let method):
+            return [SubscriptionPixelsDefaults.freeTrialKey: String(isTrial),
+                    SubscriptionPixelsDefaults.methodKey: method.rawValue]
+        case .subscriptionSettingsUndoCancellationFailure(let reason, _):
+            return [SubscriptionPixelsDefaults.reasonKey: reason.rawValue]
         default:
             return nil
         }
@@ -291,7 +314,11 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogSettingsReturn,
                 .subscriptionNotificationsDeniedDialogPresentationFailure,
                 .subscriptionStripePurchaseSuccess,
-                .subscriptionStripePlanChangeSuccess:
+                .subscriptionStripePlanChangeSuccess,
+                .subscriptionSettingsUndoCancellationShown,
+                .subscriptionSettingsUndoCancellationClick,
+                .subscriptionSettingsUndoCancellationSuccess,
+                .subscriptionSettingsUndoCancellationFailure:
             return [.pixelSource]
         }
     }

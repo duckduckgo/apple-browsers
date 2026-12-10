@@ -1115,6 +1115,61 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state.subscriptionInfo?.status, .notAutoRenewable)
     }
 
+    func testKeepSubscriptionShown_WhenFlagOn_IsReported() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellation]
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+
+        await loadSubscriptionWithoutRefresh()
+
+        XCTAssertEqual(instrumentation.shownCount, 1)
+    }
+
+    func testKeepSubscriptionShown_WhenFlagOff_IsNotReported() async {
+        mockFeatureFlagger.enabledFeatureFlags = []
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+
+        await loadSubscriptionWithoutRefresh()
+
+        XCTAssertEqual(instrumentation.shownCount, 0)
+    }
+
+    func testKeepSubscription_ReportsTapAndResult() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .failure(.cancelledByUser)
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(instrumentation.tappedProductIDs.count, 1)
+        XCTAssertEqual(instrumentation.tappedProductIDs.first, sut.state.subscriptionInfo?.productId)
+        XCTAssertEqual(instrumentation.finishedResults, [.failure(.cancelledByUser)])
+        XCTAssertTrue(instrumentation.storeFallbackSubscriptions.isEmpty)
+    }
+
+    func testKeepSubscription_WhenFallingBackToStore_ReportsTheSubscriptionAfterwards() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .expired, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .failure(.noProductsFound)
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(instrumentation.finishedResults, [.failure(.noProductsFound)])
+        XCTAssertEqual(instrumentation.storeFallbackSubscriptions.count, 1)
+        XCTAssertEqual(instrumentation.storeFallbackSubscriptions.first??.status, .expired)
+    }
+
     // MARK: - Withdrawal
 
     func testWithdrawal_WhenConfirmationIsSet_NotifiesSettingsViewModel() async {
@@ -1171,7 +1226,8 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
 
     private func makeSUT(subscriptionFlowsExecuter: SubscriptionFlowsExecuting? = nil,
                          locale: Locale = Locale(identifier: "en_US"),
-                         cancellationInstrumentation: SubscriptionCancellationInstrumenting = SubscriptionCancellationInstrumentationSpy()) -> SubscriptionSettingsViewModel {
+                         cancellationInstrumentation: SubscriptionCancellationInstrumenting = SubscriptionCancellationInstrumentationSpy(),
+                         undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting = SubscriptionUndoCancellationInstrumentationSpy()) -> SubscriptionSettingsViewModel {
         SubscriptionSettingsViewModel(
             subscriptionManager: mockSubscriptionManager,
             featureFlagger: mockFeatureFlagger,
@@ -1181,7 +1237,8 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
             subscriptionFlowsExecuter: subscriptionFlowsExecuter,
             appStorePurchaseFlow: appStorePurchaseFlow,
             locale: locale,
-            cancellationInstrumentation: cancellationInstrumentation
+            cancellationInstrumentation: cancellationInstrumentation,
+            undoCancellationInstrumentation: undoCancellationInstrumentation
         )
     }
 

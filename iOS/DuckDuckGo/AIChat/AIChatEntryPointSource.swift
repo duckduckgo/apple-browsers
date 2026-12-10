@@ -128,7 +128,7 @@ extension AIChatEntryPointSource {
         switch rawValue {
         case VoiceEntryPointSource.siri.rawValue: return .siri
         case AIChatEntryPointSource.paidSettings.rawValue: return .paidSettings
-        case DuckAIShareDeepLink.sourceValue: return .shareSheet
+        case AIChatShareDeepLink.sourceValue: return .shareSheet
         default: return .deepLinkOther
         }
     }

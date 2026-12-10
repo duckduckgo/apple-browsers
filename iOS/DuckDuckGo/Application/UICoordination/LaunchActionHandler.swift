@@ -207,7 +207,7 @@ final class LaunchActionHandler: LaunchActionHandling {
     }
 
     private func openURL(_ url: URL) {
-        let url = DuckAIShareDeepLink.normalized(url, appBundleIdentifier: Bundle.main.bundleIdentifier)
+        let url = AIChatShareDeepLink.normalized(url, appBundleIdentifier: Bundle.main.bundleIdentifier)
         Logger.sync.debug("App launched with url \(url.shortDescription)")
         fireAppLaunchedWithExternalLinkPixel(url: url)
         guard urlHandler.shouldProcessDeepLink(url) else { return }

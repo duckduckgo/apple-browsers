@@ -257,7 +257,7 @@ final class UTIFooterController {
     /// error it waits behind a required message, such as the file upload privacy notice, and its time starts only
     /// once it shows, so it is never gone before it was seen.
     func showSharedFilesNotAttached() {
-        let message = UserText.duckAIShareFilesNotAttached
+        let message = UserText.aiChatShareFilesNotAttached
         sharedFilesNotAttachedHide?.cancel()
         sharedFilesNotAttachedHide = nil
         if sharedFilesNotAttached != message {

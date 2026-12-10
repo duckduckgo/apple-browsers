@@ -1,5 +1,5 @@
 //
-//  DuckAISharedContent.swift
+//  AIChatSharedContent.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -24,7 +24,7 @@ import UniformTypeIdentifiers
 
 /// What a share extension hands to the app for Duck.ai: files copied into an app group container, and any text or
 /// link shared with them. The app attaches it to a new Duck.ai chat, unsent.
-public struct DuckAISharedContent: Codable, Equatable, Sendable {
+public struct AIChatSharedContent: Codable, Equatable, Sendable {
 
     public struct File: Codable, Equatable, Sendable {
 
@@ -87,13 +87,13 @@ public struct DuckAISharedContent: Codable, Equatable, Sendable {
 
     /// Past the store's 24-hour limit. The sweep that removes such shares runs in the background as the app starts,
     /// so a share can still be opened before it has run.
-    public func isExpired(now: Date = Date(), maximumAge: TimeInterval = DuckAISharedContentStore.maximumAge) -> Bool {
+    public func isExpired(now: Date = Date(), maximumAge: TimeInterval = AIChatSharedContentStore.maximumAge) -> Bool {
         now.timeIntervalSince(createdAt) > maximumAge
     }
 }
 
 /// One item in the share sheet's input, by what the extension does with it.
-public enum DuckAIShareItem: Equatable {
+public enum AIChatShareItem: Equatable {
     /// An image or PDF, copied to disk as the given type.
     case file(typeIdentifier: String)
     case url
@@ -102,7 +102,7 @@ public enum DuckAIShareItem: Equatable {
     case textAndURL
 
     /// Images and PDFs win over a link or text the same item also offers, so a shared photo isn't sent as its file URL.
-    public static func classify(typeIdentifiers: [String]) -> DuckAIShareItem? {
+    public static func classify(typeIdentifiers: [String]) -> AIChatShareItem? {
         let types = typeIdentifiers.compactMap { UTType($0) }
         if let pdf = types.first(where: { $0.conforms(to: .pdf) }) {
             return .file(typeIdentifier: pdf.identifier)
@@ -150,15 +150,15 @@ public enum DuckAIShareItem: Equatable {
 /// The link the share extension opens the app with. Its scheme is the app's bundle identifier plus a suffix, so the
 /// share opens the build whose extension made it, and whose app group holds its files, when several are installed:
 /// every build answers `ddgOpenAIChat://`.
-public enum DuckAIShareDeepLink {
+public enum AIChatShareDeepLink {
 
     static let contentIDParameter = "share"
     /// Same key as `WidgetSourceType.sourceKey`, so entry-point attribution reads it like any other deep link.
     static let sourceParameter = "source"
     public static let sourceValue = "shareSheet"
-    static let schemeSuffix = ".duckai-share"
+    static let schemeSuffix = ".aichat-share"
 
-    /// `<app bundle id>.duckai-share://?share=<id>&source=shareSheet`. The app registers the same scheme in Info.plist.
+    /// `<app bundle id>.aichat-share://?share=<id>&source=shareSheet`. The app registers the same scheme in Info.plist.
     public static func url(contentID: UUID, appBundleIdentifier: String) -> URL {
         var components = URLComponents()
         components.scheme = appBundleIdentifier + schemeSuffix
@@ -189,15 +189,15 @@ public enum DuckAIShareDeepLink {
     }
 }
 
-/// Keeps shared content in `<container>/DuckAIShare/<id>/`: the files, then `manifest.json` once they are all copied.
+/// Keeps shared content in `<container>/AIChatShare/<id>/`: the files, then `manifest.json` once they are all copied.
 /// A folder without a manifest is an unfinished share, which `removeExpired` clears once it is old enough.
-public struct DuckAISharedContentStore: Sendable {
+public struct AIChatSharedContentStore: Sendable {
 
     public enum StoreError: DDGError {
         case invalidFileName
         case contentMismatch
 
-        public static var errorDomain: String { "com.duckduckgo.duckAIShare.StoreError" }
+        public static var errorDomain: String { "com.duckduckgo.aiChatShare.StoreError" }
 
         public var errorCode: Int {
             switch self {
@@ -216,7 +216,7 @@ public struct DuckAISharedContentStore: Sendable {
 
     public static let maximumAge: TimeInterval = 24 * 60 * 60
 
-    static let folderName = "DuckAIShare"
+    static let folderName = "AIChatShare"
     static let manifestFileName = "manifest.json"
     static let fallbackFileName = "Shared file"
     /// Under the file system's 255-byte limit for a name, with room for the " 2" `uniqueFileName` may add.
@@ -230,33 +230,33 @@ public struct DuckAISharedContentStore: Sendable {
     }
 
     /// The store in an app group that both the app and the extension making the share can reach.
-    public static func appGroup(_ identifier: String) -> DuckAISharedContentStore? {
+    public static func appGroup(_ identifier: String) -> AIChatSharedContentStore? {
         guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) else {
             return nil
         }
-        return DuckAISharedContentStore(containerURL: container)
+        return AIChatSharedContentStore(containerURL: container)
     }
 
     /// Copies the file at `sourceURL` into the content's folder, under `preferredName` made safe and unique.
     /// Copying keeps a large file out of memory. Not safe to call concurrently for the same `contentID`.
     /// A type with no MIME type, such as the `public.image` Messages labels photos with, is replaced by the file's own
     /// format, so the app can attach it.
-    public func importFile(at sourceURL: URL, typeIdentifier: String, preferredName: String?, contentID: UUID) throws -> DuckAISharedContent.File {
+    public func importFile(at sourceURL: URL, typeIdentifier: String, preferredName: String?, contentID: UUID) throws -> AIChatSharedContent.File {
         let typeIdentifier = Self.concreteTypeIdentifier(typeIdentifier, names: [sourceURL.lastPathComponent, preferredName],
                                                          firstBytes: Self.firstBytes(of: sourceURL))
         let fileURL = try newFileURL(preferredName: preferredName ?? sourceURL.lastPathComponent, typeIdentifier: typeIdentifier,
                                      contentID: contentID)
         try fileManager.copyItem(at: sourceURL, to: fileURL)
-        return DuckAISharedContent.File(fileName: fileURL.lastPathComponent, typeIdentifier: typeIdentifier)
+        return AIChatSharedContent.File(fileName: fileURL.lastPathComponent, typeIdentifier: typeIdentifier)
     }
 
     /// Writes `data`, such as an image the share sheet handed over as an object rather than a file, into the content's
     /// folder. Not safe to call concurrently for the same `contentID`.
-    public func importData(_ data: Data, typeIdentifier: String, preferredName: String?, contentID: UUID) throws -> DuckAISharedContent.File {
+    public func importData(_ data: Data, typeIdentifier: String, preferredName: String?, contentID: UUID) throws -> AIChatSharedContent.File {
         let fileURL = try newFileURL(preferredName: preferredName ?? Self.fallbackFileName, typeIdentifier: typeIdentifier,
                                      contentID: contentID)
         try data.write(to: fileURL)
-        return DuckAISharedContent.File(fileName: fileURL.lastPathComponent, typeIdentifier: typeIdentifier)
+        return AIChatSharedContent.File(fileName: fileURL.lastPathComponent, typeIdentifier: typeIdentifier)
     }
 
     /// The store's folder is left out of device backups: a share that never lands must not outlive its deletion in
@@ -278,7 +278,7 @@ public struct DuckAISharedContentStore: Sendable {
     }
 
     /// Writes the manifest last and atomically, so the app never reads a share whose files are still being copied.
-    public func write(_ content: DuckAISharedContent) throws {
+    public func write(_ content: AIChatSharedContent) throws {
         let directory = directoryURL(for: content.id)
         try createDirectory(directory)
         let data = try JSONEncoder().encode(content)
@@ -286,15 +286,15 @@ public struct DuckAISharedContentStore: Sendable {
     }
 
     /// Reads a share back. The manifest comes from another process, so its id and file names are checked here.
-    public func load(contentID: UUID) throws -> DuckAISharedContent {
+    public func load(contentID: UUID) throws -> AIChatSharedContent {
         let data = try Data(contentsOf: directoryURL(for: contentID).appendingPathComponent(Self.manifestFileName))
-        let content = try JSONDecoder().decode(DuckAISharedContent.self, from: data)
+        let content = try JSONDecoder().decode(AIChatSharedContent.self, from: data)
         guard content.id == contentID else { throw StoreError.contentMismatch }
         guard content.files.allSatisfy({ Self.isSafeFileName($0.fileName) }) else { throw StoreError.invalidFileName }
         return content
     }
 
-    public func fileURL(for file: DuckAISharedContent.File, contentID: UUID) throws -> URL {
+    public func fileURL(for file: AIChatSharedContent.File, contentID: UUID) throws -> URL {
         guard Self.isSafeFileName(file.fileName) else { throw StoreError.invalidFileName }
         return directoryURL(for: contentID).appendingPathComponent(file.fileName)
     }

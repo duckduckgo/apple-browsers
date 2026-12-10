@@ -55,7 +55,7 @@ struct UTIFooterMessageMapper {
                 ? UserText.utiCreateImageModelSwitchPrivacyPreservingSubtitle
                 : UserText.utiCreateImageModelSwitchSubtitle
         case .sharedFiles:
-            subtitleFormat = notice.leavesExtraPrivacyProtections ? UserText.duckAIShareModelSwitchPrivacyPreservingSubtitle : nil
+            subtitleFormat = notice.leavesExtraPrivacyProtections ? UserText.aiChatShareModelSwitchPrivacyPreservingSubtitle : nil
         }
 
         return UTIFooterMessage(

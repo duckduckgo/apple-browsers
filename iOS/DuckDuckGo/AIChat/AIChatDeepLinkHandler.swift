@@ -80,7 +80,7 @@ struct AIChatDeepLinkHandler {
         // Widget, Control Center and lock-screen entries carry their own source, so they land on
         // `m_aichat_entry_point` as themselves rather than collapsing into `deep_link_other`.
         let source = AIChatEntryPointSource.forDeepLink(url)
-        let sharedContentID = voiceMode ? nil : DuckAIShareDeepLink.contentID(from: url)
+        let sharedContentID = voiceMode ? nil : AIChatShareDeepLink.contentID(from: url)
         mainViewController.dismiss(animated: true) {
             if let sharedContentID {
                 mainViewController.openAIChat(sharedContentID: sharedContentID, source: source)

@@ -211,7 +211,7 @@ class FireExecutor: FireExecuting {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
          },
          clearSharedContent: @escaping (FireRequest.Trigger) -> Void = { trigger in
-             DuckAISharedContentStore.allGroups().forEach { DuckAISharedContentClearing.clear(for: trigger, store: $0) }
+             AIChatSharedContentStore.allGroups().forEach { AIChatSharedContentClearing.clear(for: trigger, store: $0) }
          }) {
         self.backgroundTask = backgroundTask
         self.clearSharedContent = clearSharedContent

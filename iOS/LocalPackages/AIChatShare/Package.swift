@@ -4,14 +4,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "DuckAIShare",
+    name: "AIChatShare",
     platforms: [
         .iOS(.v15)
     ],
     products: [
         .library(
-            name: "DuckAIShare",
-            targets: ["DuckAIShare"]
+            name: "AIChatShare",
+            targets: ["AIChatShare"]
         )
     ],
     dependencies: [
@@ -20,7 +20,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "DuckAIShare",
+            name: "AIChatShare",
             dependencies: [
                 .product(name: "AppRouting", package: "AppRouting"),
                 .product(name: "DDGError", package: "DDGError")
@@ -28,9 +28,9 @@ let package = Package(
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(
-            name: "DuckAIShareTests",
+            name: "AIChatShareTests",
             dependencies: [
-                "DuckAIShare"
+                "AIChatShare"
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         )

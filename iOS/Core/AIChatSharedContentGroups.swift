@@ -1,5 +1,5 @@
 //
-//  DuckAISharedContentGroups.swift
+//  AIChatSharedContentGroups.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -17,34 +17,34 @@
 //  limitations under the License.
 //
 
-import DuckAIShare
+import AIChatShare
 import Foundation
 import FoundationExtensions
 
-public typealias DuckAISharedContent = DuckAIShare.DuckAISharedContent
-public typealias DuckAISharedContentStore = DuckAIShare.DuckAISharedContentStore
-public typealias DuckAIShareItem = DuckAIShare.DuckAIShareItem
-public typealias DuckAIShareDeepLink = DuckAIShare.DuckAIShareDeepLink
-public typealias DuckAISharedContentCollector = DuckAIShare.DuckAISharedContentCollector
+public typealias AIChatSharedContent = AIChatShare.AIChatSharedContent
+public typealias AIChatSharedContentStore = AIChatShare.AIChatSharedContentStore
+public typealias AIChatShareItem = AIChatShare.AIChatShareItem
+public typealias AIChatShareDeepLink = AIChatShare.AIChatShareDeepLink
+public typealias AIChatSharedContentCollector = AIChatShare.AIChatSharedContentCollector
 
 /// Shares for Duck.ai wait in the app group of the extension that made them: Ask Duck.ai's in the app-configuration
 /// group, the DuckDuckGo share extension's in the statistics group, the only one it has.
-extension DuckAISharedContentStore {
+extension AIChatSharedContentStore {
 
-    public static func appConfigurationGroup() -> DuckAISharedContentStore? {
+    public static func appConfigurationGroup() -> AIChatSharedContentStore? {
         appGroup(Global.appConfigurationGroupName)
     }
 
-    public static func statisticsGroup() -> DuckAISharedContentStore? {
+    public static func statisticsGroup() -> AIChatSharedContentStore? {
         appGroup(Bundle.main.appGroup(bundle: .statistics))
     }
 
-    public static func allGroups() -> [DuckAISharedContentStore] {
+    public static func allGroups() -> [AIChatSharedContentStore] {
         [appConfigurationGroup(), statisticsGroup()].compactMap { $0 }
     }
 
     /// The store holding the share, if any still does.
-    public static func containing(contentID: UUID) -> DuckAISharedContentStore? {
+    public static func containing(contentID: UUID) -> AIChatSharedContentStore? {
         allGroups().first { $0.contains(contentID: contentID) }
     }
 }

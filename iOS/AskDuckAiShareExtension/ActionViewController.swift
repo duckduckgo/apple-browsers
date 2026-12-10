@@ -44,18 +44,18 @@ final class ActionViewController: UIViewController {
         hasStarted = true
 
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        guard let store = DuckAISharedContentStore.appConfigurationGroup() else {
+        guard let store = AIChatSharedContentStore.appConfigurationGroup() else {
             Logger.lifecycle.error("Ask Duck.ai: app group container unavailable")
             done()
             return
         }
-        DuckAISharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
+        AIChatSharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
             guard let self else { return }
             guard let contentID else {
                 self.done()
                 return
             }
-            self.openApp(DuckAIShareDeepLink.url(contentID: contentID, appBundleIdentifier: Self.appBundleIdentifier)) { opened in
+            self.openApp(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: Self.appBundleIdentifier)) { opened in
                 // Nothing will read a share the app never opened for.
                 if !opened {
                     store.remove(contentID: contentID)

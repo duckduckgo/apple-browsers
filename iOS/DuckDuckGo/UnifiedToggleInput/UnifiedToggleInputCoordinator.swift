@@ -3880,9 +3880,9 @@ extension UnifiedToggleInputCoordinator {
 
     struct PendingSharedInput {
         let id = UUID()
-        let input: DuckAISharedInput
+        let input: AIChatSharedInput
         let tabUID: TabUID
-        let instrumentation: DuckAIShareInstrumentation
+        let instrumentation: AIChatShareInstrumentation
         /// Called once the share has landed or been given up on, so its files can be deleted.
         let onSettled: () -> Void
         /// False once a Fire burn has removed the share's copy on disk: it then never lands.
@@ -3898,7 +3898,7 @@ extension UnifiedToggleInputCoordinator {
     /// model update drops attachments the selected model can't take. Moves the chat to a model that takes every file
     /// when the selected one doesn't, and says so in the footer. If the list fails to load, or hasn't after
     /// `sharedInputModelsTimeout`, the text lands alone and the input says the files couldn't be attached.
-    func attachSharedInput(_ input: DuckAISharedInput, toTab tabUID: TabUID, instrumentation: DuckAIShareInstrumentation,
+    func attachSharedInput(_ input: AIChatSharedInput, toTab tabUID: TabUID, instrumentation: AIChatShareInstrumentation,
                            isStillShared: @escaping () -> Bool = { true }, onSettled: @escaping () -> Void = {}) {
         if let replaced = pendingSharedInputs[tabUID] {
             settleWithoutModels(replaced)
@@ -4015,7 +4015,7 @@ extension UnifiedToggleInputCoordinator {
     /// Images over the limit show the input's own limit message, as a paste over the limit does. A file that
     /// couldn't be read is said in the footer. A rejected PDF already shows its error chip.
     private func reportFilesLeftOut(imagesOverLimit: Int, filesNotAttached: Int, unreadable: Int,
-                                    instrumentation: DuckAIShareInstrumentation) {
+                                    instrumentation: AIChatShareInstrumentation) {
         if imagesOverLimit > 0 {
             instrumentation.attachFailed(.overLimit)
             if let message = attachmentController.imageCapacityMessage() {

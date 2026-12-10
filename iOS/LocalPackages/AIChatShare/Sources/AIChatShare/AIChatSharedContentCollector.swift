@@ -1,5 +1,5 @@
 //
-//  DuckAISharedContentCollector.swift
+//  AIChatSharedContentCollector.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -22,21 +22,21 @@
 import UniformTypeIdentifiers
 import os.log
 
-/// Reads every shared item into one `DuckAISharedContent`, in the order shared. Files go straight from the provider's
+/// Reads every shared item into one `AIChatSharedContent`, in the order shared. Files go straight from the provider's
 /// temporary copy into the store, never into memory, which keeps the extension under its memory limit. The activation
 /// rules let through only images or only PDFs, up to 10, with any link or text.
-public final class DuckAISharedContentCollector: @unchecked Sendable {
+public final class AIChatSharedContentCollector: @unchecked Sendable {
 
     private static let logger = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "Duck.ai share")
 
-    private let store: DuckAISharedContentStore
+    private let store: AIChatSharedContentStore
     private let contentID = UUID()
     private let lock = NSLock()
-    private var files: [Int: DuckAISharedContent.File] = [:]
+    private var files: [Int: AIChatSharedContent.File] = [:]
     private var texts: [Int: String] = [:]
     private var failedFileCount = 0
 
-    public init(store: DuckAISharedContentStore) {
+    public init(store: AIChatSharedContentStore) {
         self.store = store
     }
 
@@ -47,7 +47,7 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
             // Each provider is read by its own callbacks only, one after another.
             nonisolated(unsafe) let provider = provider
             Self.logger.debug("Duck.ai share: item \(index) types: \(provider.registeredTypeIdentifiers, privacy: .public)")
-            switch DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers) {
+            switch AIChatShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers) {
             case .file(let typeIdentifier):
                 group.enter()
                 provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [self] url, error in
@@ -86,14 +86,14 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
                         let url = url as? URL
                         // A photo or PDF shared as its file's URL, with text beside it: the file, as the share extension
                         // routed it, plus the text unless it only names the file.
-                        if let url, url.isFileURL, DuckAIShareItem.fileTypeIdentifier(of: url) != nil {
+                        if let url, url.isFileURL, AIChatShareItem.fileTypeIdentifier(of: url) != nil {
                             importFile(atFileURL: url, preferredName: provider.suggestedName, index: index)
-                            if let text = text as? String, !DuckAIShareItem.names(url, text: text) {
+                            if let text = text as? String, !AIChatShareItem.names(url, text: text) {
                                 record(text: text, index: index)
                             }
                             return
                         }
-                        guard let prompt = DuckAIShareItem.prompt(text: text as? String, url: url) else { return }
+                        guard let prompt = AIChatShareItem.prompt(text: text as? String, url: url) else { return }
                         record(text: prompt, index: index)
                     }
                 }
@@ -108,7 +108,7 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
 
     /// Some apps share a photo or PDF only as its file's URL. Any other file is left out.
     private func importFile(atFileURL url: URL, preferredName: String?, index: Int) {
-        guard let typeIdentifier = DuckAIShareItem.fileTypeIdentifier(of: url) else { return }
+        guard let typeIdentifier = AIChatShareItem.fileTypeIdentifier(of: url) else { return }
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
         importFile(at: url, typeIdentifier: typeIdentifier, preferredName: preferredName, index: index)
@@ -181,7 +181,7 @@ public final class DuckAISharedContentCollector: @unchecked Sendable {
             return nil
         }
         do {
-            try store.write(DuckAISharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text,
+            try store.write(AIChatSharedContent(id: contentID, createdAt: Date(), files: orderedFiles, text: text,
                                                 failedFileCount: failedFileCount))
             return contentID
         } catch {

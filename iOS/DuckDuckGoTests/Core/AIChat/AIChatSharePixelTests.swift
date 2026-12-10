@@ -1,5 +1,5 @@
 //
-//  DuckAISharePixelTests.swift
+//  AIChatSharePixelTests.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -24,10 +24,10 @@ import Testing
 @testable import DuckDuckGo
 
 @Suite("Ask Duck.ai share sheet pixels")
-struct DuckAISharePixelTests {
+struct AIChatSharePixelTests {
 
-    private static func content(_ typeIdentifiers: [String], text: String? = nil) -> DuckAISharedContent {
-        DuckAISharedContent(id: UUID(), createdAt: Date(),
+    private static func content(_ typeIdentifiers: [String], text: String? = nil) -> AIChatSharedContent {
+        AIChatSharedContent(id: UUID(), createdAt: Date(),
                             files: typeIdentifiers.enumerated().map { .init(fileName: "f\($0.offset)", typeIdentifier: $0.element) },
                             text: text)
     }
@@ -43,7 +43,7 @@ struct DuckAISharePixelTests {
     func receivedParameters(typeIdentifiers: [String], kind: String, fileCount: String) {
         let pixelKit = PixelKitMock()
 
-        DuckAISharePixelReporter(pixelFiring: pixelKit).shareReceived(Self.content(typeIdentifiers, text: "hi"))
+        AIChatSharePixelReporter(pixelFiring: pixelKit).shareReceived(Self.content(typeIdentifiers, text: "hi"))
 
         #expect(pixelKit.actualFireCalls.count == 1)
         let call = pixelKit.actualFireCalls.first
@@ -56,7 +56,7 @@ struct DuckAISharePixelTests {
     @Test("Failure pixel fires under its own name with its reason", .timeLimit(.minutes(1)))
     func failureName() {
         let pixelKit = PixelKitMock()
-        let reporter = DuckAISharePixelReporter(pixelFiring: pixelKit)
+        let reporter = AIChatSharePixelReporter(pixelFiring: pixelKit)
 
         reporter.attachFailed(.fileUnreadable)
 
@@ -68,13 +68,13 @@ struct DuckAISharePixelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("Each failure reports its reason", .timeLimit(.minutes(1)), arguments: [
-        (DuckAISharePixel.AttachFailure.overLimit, "over_limit"),
+        (AIChatSharePixel.AttachFailure.overLimit, "over_limit"),
         (.modelsUnavailable, "models_unavailable")
     ])
-    func failureReasons(failure: DuckAISharePixel.AttachFailure, reason: String) {
+    func failureReasons(failure: AIChatSharePixel.AttachFailure, reason: String) {
         let pixelKit = PixelKitMock()
 
-        DuckAISharePixelReporter(pixelFiring: pixelKit).attachFailed(failure)
+        AIChatSharePixelReporter(pixelFiring: pixelKit).attachFailed(failure)
 
         #expect(pixelKit.actualFireCalls.last?.pixel.parameters == ["reason": reason])
     }

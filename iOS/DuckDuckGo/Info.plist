@@ -145,7 +145,7 @@
 				<string>ddgOpenAIVoiceChat</string>
 				<string>ddgNewEmail</string>
 				<string>ddgCPP</string>
-				<string>$(PRODUCT_BUNDLE_IDENTIFIER).duckai-share</string>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER).aichat-share</string>
 			</array>
 		</dict>
 	</array>

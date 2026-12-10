@@ -68,8 +68,8 @@ struct AIChatEntryPointSourceTests {
     @available(iOS 16, *)
     @Test("The Ask Duck.ai share sheet link resolves to share_sheet", .timeLimit(.minutes(1)))
     func shareSheetSourceResolves() {
-        let url = DuckAIShareDeepLink.url(contentID: UUID(), appBundleIdentifier: "com.duckduckgo.mobile.ios")
-        #expect(AIChatEntryPointSource.forDeepLink(DuckAIShareDeepLink.normalized(url, appBundleIdentifier: "com.duckduckgo.mobile.ios")) == .shareSheet)
+        let url = AIChatShareDeepLink.url(contentID: UUID(), appBundleIdentifier: "com.duckduckgo.mobile.ios")
+        #expect(AIChatEntryPointSource.forDeepLink(AIChatShareDeepLink.normalized(url, appBundleIdentifier: "com.duckduckgo.mobile.ios")) == .shareSheet)
     }
 
     @available(iOS 16, *)

@@ -44,7 +44,7 @@ public struct UnifiedInputTabState: Equatable {
 struct DuckAINewChatInputRequest: Equatable {
     var tool: AIChatRAGTool?
     var createImageEntryPoint: CreateImageEntryPoint?
-    var sharedContent: DuckAISharedContent?
+    var sharedContent: AIChatSharedContent?
 }
 
 protocol UnifiedInputTabStateProviding: AnyObject {

@@ -1,5 +1,5 @@
 //
-//  DuckAISharedInput.swift
+//  AIChatSharedInput.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -19,13 +19,13 @@
 
 import AIChat
 import Core
-import DuckAIShare
+import AIChatShare
 import Foundation
 import ImageIO
 import UIKit
 
 /// A share read back from the store into memory, ready for the Duck.ai input.
-struct DuckAISharedInput: Sendable {
+struct AIChatSharedInput: Sendable {
 
     struct File: Sendable {
 
@@ -36,7 +36,7 @@ struct DuckAISharedInput: Sendable {
             case file(AIChatFileAttachment)
         }
 
-        let kind: DuckAISharedContent.File.Kind
+        let kind: AIChatSharedContent.File.Kind
         let fileName: String
         let mimeType: String
         let content: Content
@@ -52,7 +52,7 @@ struct DuckAISharedInput: Sendable {
 
     /// Reads every listed file. Blocks on disk, so call it off the main thread. Images are decoded straight to their
     /// attachment size, so a full-size photo is never held in memory.
-    static func load(_ content: DuckAISharedContent, from store: DuckAISharedContentStore) -> DuckAISharedInput {
+    static func load(_ content: AIChatSharedContent, from store: AIChatSharedContentStore) -> AIChatSharedInput {
         var files: [File] = []
         var unreadableFileCount = 0
         for listed in content.files {
@@ -64,10 +64,10 @@ struct DuckAISharedInput: Sendable {
             files.append(file)
         }
         // Files the extension couldn't copy count as unreadable too, so the app says they weren't attached.
-        return DuckAISharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount + content.failedFileCount)
+        return AIChatSharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount + content.failedFileCount)
     }
 
-    private static func loadFile(_ listed: DuckAISharedContent.File, at url: URL) -> File? {
+    private static func loadFile(_ listed: AIChatSharedContent.File, at url: URL) -> File? {
         guard let kind = listed.kind, let mimeType = listed.mimeType else { return nil }
         let content: File.Content
         switch kind {
@@ -127,7 +127,7 @@ struct DuckAISharedInput: Sendable {
 /// Which shares a Fire burn removes. A share made after the app last left the foreground was made while the user was
 /// away: it's the one the app is being opened with, so auto-clear, which runs as the app opens, keeps it. The Fire
 /// button removes every share.
-enum DuckAISharedContentClearing {
+enum AIChatSharedContentClearing {
 
     static let leftForegroundKey = "aichat.share-sheet.app-left-foreground-at"
 
@@ -135,7 +135,7 @@ enum DuckAISharedContentClearing {
         defaults.set(date, forKey: leftForegroundKey)
     }
 
-    static func clear(for trigger: FireRequest.Trigger, store: DuckAISharedContentStore?, defaults: UserDefaults = .standard) {
+    static func clear(for trigger: FireRequest.Trigger, store: AIChatSharedContentStore?, defaults: UserDefaults = .standard) {
         guard let store else { return }
         switch trigger {
         case .autoClearOnLaunch, .autoClearOnForeground:

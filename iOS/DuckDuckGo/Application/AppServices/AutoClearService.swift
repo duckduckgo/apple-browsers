@@ -83,7 +83,7 @@ final class AutoClearService: AutoClearServiceProtocol {
             }
         }
         autoClear.startClearingTimer(now.timeIntervalSince1970)
-        DuckAISharedContentClearing.recordLeftForeground(at: now)
+        AIChatSharedContentClearing.recordLeftForeground(at: now)
     }
 
     // MARK: -

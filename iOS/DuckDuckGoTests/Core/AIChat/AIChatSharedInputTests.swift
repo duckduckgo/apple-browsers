@@ -1,5 +1,5 @@
 //
-//  DuckAISharedInputTests.swift
+//  AIChatSharedInputTests.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -25,15 +25,15 @@ import UIKit
 @testable import DuckDuckGo
 
 @Suite("Ask Duck.ai shared input")
-final class DuckAISharedInputTests {
+final class AIChatSharedInputTests {
 
     private let containerURL: URL
-    private let store: DuckAISharedContentStore
+    private let store: AIChatSharedContentStore
 
     init() throws {
         containerURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: containerURL, withIntermediateDirectories: true)
-        store = DuckAISharedContentStore(containerURL: containerURL)
+        store = AIChatSharedContentStore(containerURL: containerURL)
     }
 
     deinit {
@@ -46,13 +46,13 @@ final class DuckAISharedInputTests {
     func autoClearKeepsNewShares(trigger: FireRequest.Trigger) throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let leftForeground = Date()
-        let leftBehind = DuckAISharedContent(id: UUID(), createdAt: leftForeground.addingTimeInterval(-60), files: [], text: "old")
-        let incoming = DuckAISharedContent(id: UUID(), createdAt: leftForeground.addingTimeInterval(60), files: [], text: "new")
+        let leftBehind = AIChatSharedContent(id: UUID(), createdAt: leftForeground.addingTimeInterval(-60), files: [], text: "old")
+        let incoming = AIChatSharedContent(id: UUID(), createdAt: leftForeground.addingTimeInterval(60), files: [], text: "new")
         try store.write(leftBehind)
         try store.write(incoming)
-        DuckAISharedContentClearing.recordLeftForeground(at: leftForeground, defaults: defaults)
+        AIChatSharedContentClearing.recordLeftForeground(at: leftForeground, defaults: defaults)
 
-        DuckAISharedContentClearing.clear(for: trigger, store: store, defaults: defaults)
+        AIChatSharedContentClearing.clear(for: trigger, store: store, defaults: defaults)
 
         #expect(throws: (any Error).self) { try self.store.load(contentID: leftBehind.id) }
         #expect(try store.load(contentID: incoming.id) == incoming)
@@ -62,10 +62,10 @@ final class DuckAISharedInputTests {
     @Test("Auto-clear with no record of leaving the foreground keeps every share", .timeLimit(.minutes(1)))
     func autoClearWithoutRecordKeepsShares() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
-        let share = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: "new")
+        let share = AIChatSharedContent(id: UUID(), createdAt: Date(), files: [], text: "new")
         try store.write(share)
 
-        DuckAISharedContentClearing.clear(for: .autoClearOnLaunch, store: store, defaults: defaults)
+        AIChatSharedContentClearing.clear(for: .autoClearOnLaunch, store: store, defaults: defaults)
 
         #expect(try store.load(contentID: share.id) == share)
     }
@@ -74,11 +74,11 @@ final class DuckAISharedInputTests {
     @Test("The Fire button removes every share", .timeLimit(.minutes(1)))
     func fireButtonRemovesAll() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
-        let share = DuckAISharedContent(id: UUID(), createdAt: Date().addingTimeInterval(60), files: [], text: "new")
+        let share = AIChatSharedContent(id: UUID(), createdAt: Date().addingTimeInterval(60), files: [], text: "new")
         try store.write(share)
-        DuckAISharedContentClearing.recordLeftForeground(at: Date(), defaults: defaults)
+        AIChatSharedContentClearing.recordLeftForeground(at: Date(), defaults: defaults)
 
-        DuckAISharedContentClearing.clear(for: .manualFire, store: store, defaults: defaults)
+        AIChatSharedContentClearing.clear(for: .manualFire, store: store, defaults: defaults)
 
         #expect(throws: (any Error).self) { try self.store.load(contentID: share.id) }
     }
@@ -90,10 +90,10 @@ final class DuckAISharedInputTests {
         let source = containerURL.appendingPathComponent("source.pdf")
         try Data("%PDF".utf8).write(to: source)
         let pdf = try store.importFile(at: source, typeIdentifier: "com.adobe.pdf", preferredName: "Report.pdf", contentID: id)
-        let missing = DuckAISharedContent.File(fileName: "gone.png", typeIdentifier: "public.png")
-        let content = DuckAISharedContent(id: id, createdAt: Date(), files: [pdf, missing], text: "Summarize")
+        let missing = AIChatSharedContent.File(fileName: "gone.png", typeIdentifier: "public.png")
+        let content = AIChatSharedContent(id: id, createdAt: Date(), files: [pdf, missing], text: "Summarize")
 
-        let input = DuckAISharedInput.load(content, from: store)
+        let input = AIChatSharedInput.load(content, from: store)
 
         #expect(input.files.map(\.fileName) == ["Report.pdf"])
         #expect(input.files.first?.kind == .pdf)
@@ -115,9 +115,9 @@ final class DuckAISharedInputTests {
         let source = containerURL.appendingPathComponent("large.pdf")
         try bytes.write(to: source)
         let pdf = try store.importFile(at: source, typeIdentifier: "com.adobe.pdf", preferredName: "Large.pdf", contentID: id)
-        let content = DuckAISharedContent(id: id, createdAt: Date(), files: [pdf], text: nil)
+        let content = AIChatSharedContent(id: id, createdAt: Date(), files: [pdf], text: nil)
 
-        let input = DuckAISharedInput.load(content, from: store)
+        let input = AIChatSharedInput.load(content, from: store)
         store.remove(contentID: id)
 
         guard case .file(let attachment) = input.files.first?.content else {
@@ -135,9 +135,9 @@ final class DuckAISharedInputTests {
         let source = containerURL.appendingPathComponent("big.png")
         try #require(Self.image(width: 3000, height: 1500).pngData()).write(to: source)
         let file = try store.importFile(at: source, typeIdentifier: "public.png", preferredName: nil, contentID: id)
-        let content = DuckAISharedContent(id: id, createdAt: Date(), files: [file], text: nil)
+        let content = AIChatSharedContent(id: id, createdAt: Date(), files: [file], text: nil)
 
-        let input = DuckAISharedInput.load(content, from: store)
+        let input = AIChatSharedInput.load(content, from: store)
 
         guard case .image(let image) = input.files.first?.content else {
             Issue.record("An image loads as an image")
@@ -198,8 +198,8 @@ final class DuckAISharedInputTests {
                     supportedFileTypes: pdf ? ["application/pdf"] : [], entityHasAccess: hasAccess)
     }
 
-    private func input(_ kinds: [DuckAISharedContent.File.Kind]) -> DuckAISharedInput {
-        DuckAISharedInput(files: kinds.map { kind in
+    private func input(_ kinds: [AIChatSharedContent.File.Kind]) -> AIChatSharedInput {
+        AIChatSharedInput(files: kinds.map { kind in
             switch kind {
             case .image: return .init(kind: .image, fileName: "a.png", mimeType: "image/png", content: .image(UIImage()))
             case .pdf: return .init(kind: .pdf, fileName: "a.pdf", mimeType: "application/pdf", content: .file(AIChatFileAttachment(data: Data(), fileName: "a.pdf", mimeType: "application/pdf")))

@@ -1,5 +1,5 @@
 //
-//  DuckAISharePixel.swift
+//  AIChatSharePixel.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -22,12 +22,12 @@ import Foundation
 import PixelKit
 
 /// What the Ask Duck.ai share sheet flow reports.
-protocol DuckAIShareInstrumentation {
-    func shareReceived(_ content: DuckAISharedContent)
-    func attachFailed(_ reason: DuckAISharePixel.AttachFailure)
+protocol AIChatShareInstrumentation {
+    func shareReceived(_ content: AIChatSharedContent)
+    func attachFailed(_ reason: AIChatSharePixel.AttachFailure)
 }
 
-struct DuckAISharePixelReporter: DuckAIShareInstrumentation {
+struct AIChatSharePixelReporter: AIChatShareInstrumentation {
 
     let pixelFiring: (any PixelKitFiring)?
 
@@ -35,16 +35,16 @@ struct DuckAISharePixelReporter: DuckAIShareInstrumentation {
         self.pixelFiring = pixelFiring
     }
 
-    func shareReceived(_ content: DuckAISharedContent) {
-        pixelFiring?.fire(DuckAISharePixel.received(content), frequency: .dailyAndCount)
+    func shareReceived(_ content: AIChatSharedContent) {
+        pixelFiring?.fire(AIChatSharePixel.received(content), frequency: .dailyAndCount)
     }
 
-    func attachFailed(_ reason: DuckAISharePixel.AttachFailure) {
-        pixelFiring?.fire(DuckAISharePixel.attachFailed(reason), frequency: .dailyAndCount)
+    func attachFailed(_ reason: AIChatSharePixel.AttachFailure) {
+        pixelFiring?.fire(AIChatSharePixel.attachFailed(reason), frequency: .dailyAndCount)
     }
 }
 
-enum DuckAISharePixel: PixelKit.Event {
+enum AIChatSharePixel: PixelKit.Event {
 
     enum AttachFailure: String {
         /// The share's folder or manifest couldn't be read.
@@ -59,7 +59,7 @@ enum DuckAISharePixel: PixelKit.Event {
         case modelsUnavailable = "models_unavailable"
     }
 
-    case received(DuckAISharedContent)
+    case received(AIChatSharedContent)
     case attachFailed(AttachFailure)
 
     var name: String {
@@ -84,7 +84,7 @@ enum DuckAISharePixel: PixelKit.Event {
 
     /// `text` when nothing but text or a link was shared. The share sheet doesn't offer Ask Duck.ai for images and PDFs
     /// together.
-    static func kind(of content: DuckAISharedContent) -> String {
+    static func kind(of content: AIChatSharedContent) -> String {
         let kinds = content.files.compactMap(\.kind)
         if kinds.contains(.image) { return "image" }
         if kinds.contains(.pdf) { return "pdf" }

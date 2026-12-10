@@ -159,7 +159,7 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         sut.activateForTab(tab)
 
         let readable = makeInput([.image], text: nil)
-        sut.attachSharedInput(DuckAISharedInput(files: readable.files, text: nil, unreadableFileCount: 1), toTab: tab,
+        sut.attachSharedInput(AIChatSharedInput(files: readable.files, text: nil, unreadableFileCount: 1), toTab: tab,
                               instrumentation: instrumentation)
 
         XCTAssertEqual(sut.viewController.currentAttachments.filter(\.isImage).count, 1)
@@ -184,7 +184,7 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         let sut = makeCoordinator(selectedModelId: "vision")
         sut.modelStore.models = [makeModel(id: "vision", images: true)]
         sut.activateForTab(tab)
-        sut.attachSharedInput(DuckAISharedInput(files: [], text: nil, unreadableFileCount: 1), toTab: tab,
+        sut.attachSharedInput(AIChatSharedInput(files: [], text: nil, unreadableFileCount: 1), toTab: tab,
                               instrumentation: instrumentation)
         XCTAssertNotNil(sut.footerItems.first { $0.id == .sharedFilesNotAttached })
 
@@ -327,8 +327,8 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
         AIChatModel(id: id, name: id, provider: .unknown, supportsImageUpload: images, supportedFileTypes: files, entityHasAccess: true)
     }
 
-    private func makeInput(_ kinds: [DuckAISharedContent.File.Kind], text: String?) -> DuckAISharedInput {
-        let files = kinds.enumerated().map { index, kind -> DuckAISharedInput.File in
+    private func makeInput(_ kinds: [AIChatSharedContent.File.Kind], text: String?) -> AIChatSharedInput {
+        let files = kinds.enumerated().map { index, kind -> AIChatSharedInput.File in
             switch kind {
             case .image:
                 return .init(kind: .image, fileName: "image-\(index).png", mimeType: "image/png",
@@ -337,7 +337,7 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
                 return .init(kind: .pdf, fileName: "file-\(index).pdf", mimeType: "application/pdf", content: .file(UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: makePDFData(), fileName: "file-\(index).pdf", mimeType: "application/pdf")))
             }
         }
-        return DuckAISharedInput(files: files, text: text, unreadableFileCount: 0)
+        return AIChatSharedInput(files: files, text: text, unreadableFileCount: 0)
     }
 
     private func makePDFData() -> Data {
@@ -348,11 +348,11 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
     }
 }
 
-private final class SpyShareInstrumentation: DuckAIShareInstrumentation {
-    private(set) var failures: [DuckAISharePixel.AttachFailure] = []
+private final class SpyShareInstrumentation: AIChatShareInstrumentation {
+    private(set) var failures: [AIChatSharePixel.AttachFailure] = []
 
-    func shareReceived(_ content: DuckAISharedContent) {}
-    func attachFailed(_ reason: DuckAISharePixel.AttachFailure) {
+    func shareReceived(_ content: AIChatSharedContent) {}
+    func attachFailed(_ reason: AIChatSharePixel.AttachFailure) {
         failures.append(reason)
     }
 }

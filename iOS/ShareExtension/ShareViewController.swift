@@ -18,7 +18,7 @@
 //
 
 import AppRouting
-import DuckAIShare
+import AIChatShare
 import InstallStatistics
 import Social
 import UIKit
@@ -36,14 +36,14 @@ class ShareViewController: SLComposeServiceViewController {
     }
 
     /// Set in the Info.plist of the builds that send images and PDFs to Duck.ai; Release leaves it out.
-    private static let sharesFilesToDuckAIKey = "DuckAIShareFiles"
+    private static let sharesFilesToAIChatKey = "AIChatShareFiles"
 
     private var hasStarted = false
 
     override func configurationItems() -> [Any]! {
         guard !hasStarted else { return [] }
         hasStarted = true
-        guard Bundle.main.object(forInfoDictionaryKey: Self.sharesFilesToDuckAIKey) as? Bool == true else {
+        guard Bundle.main.object(forInfoDictionaryKey: Self.sharesFilesToAIChatKey) as? Bool == true else {
             openLinkOrSearch()
             return []
         }
@@ -53,8 +53,8 @@ class ShareViewController: SLComposeServiceViewController {
         // browser's link and search path, as before.
         Self.sharedItems(in: providers) { [weak self] items in
             guard let self else { return }
-            if items.goesToDuckAI {
-                self.shareToDuckAI(providers)
+            if items.goesToAIChat {
+                self.shareToAIChat(providers)
             } else {
                 self.openLinkOrSearch()
             }
@@ -80,7 +80,7 @@ class ShareViewController: SLComposeServiceViewController {
         var hasOtherFile = false
 
         /// Only images or PDFs, with any text.
-        var goesToDuckAI: Bool { !fileTypes.isEmpty && !hasWebLink && !hasOtherFile }
+        var goesToAIChat: Bool { !fileTypes.isEmpty && !hasWebLink && !hasOtherFile }
     }
 
     /// Sorts each shared item, reading a file URL's type from its extension. Calls back on the main queue.
@@ -95,14 +95,14 @@ class ShareViewController: SLComposeServiceViewController {
             lock.unlock()
         }
         for provider in providers {
-            let classified = DuckAIShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers)
+            let classified = AIChatShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers)
             if case .file(let identifier) = classified, let type = UTType(identifier) {
                 update { $0.fileTypes.append(type) }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 group.enter()
                 provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, _ in
                     defer { group.leave() }
-                    if let url = item as? URL, let identifier = DuckAIShareItem.fileTypeIdentifier(of: url), let type = UTType(identifier) {
+                    if let url = item as? URL, let identifier = AIChatShareItem.fileTypeIdentifier(of: url), let type = UTType(identifier) {
                         update { $0.fileTypes.append(type) }
                     } else {
                         update { $0.hasOtherFile = true }
@@ -124,21 +124,21 @@ class ShareViewController: SLComposeServiceViewController {
     }
 
     /// Same handoff as Ask Duck.ai, through the statistics group, the only one this extension has.
-    private func shareToDuckAI(_ providers: [NSItemProvider]) {
+    private func shareToAIChat(_ providers: [NSItemProvider]) {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "STATISTICS_APP_GROUP") as? String,
-              let store = DuckAISharedContentStore.appGroup(group) else {
+              let store = AIChatSharedContentStore.appGroup(group) else {
             cancel()
             return
         }
         let appBundleIdentifier = (Bundle.main.bundleIdentifier ?? "").components(separatedBy: ".").dropLast().joined(separator: ".")
-        DuckAISharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
+        AIChatSharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
             DispatchQueue.main.async {
                 guard let self else { return }
                 guard let contentID else {
                     self.cancel()
                     return
                 }
-                self.openDeepLink(DuckAIShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier)) { opened in
+                self.openDeepLink(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier)) { opened in
                     // Nothing will read a share the app never opened for.
                     if !opened {
                         store.remove(contentID: contentID)

@@ -22,7 +22,7 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>DuckDuckGoGroupIdentifierPrefix</key>
 	<string>$(GROUP_ID_PREFIX)</string>
-	<key>DuckAIShareFiles</key>
+	<key>AIChatShareFiles</key>
 	<true/>
 	<key>STATISTICS_APP_GROUP</key>
 	<string>$(STATISTICS_APP_GROUP)</string>

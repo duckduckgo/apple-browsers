@@ -1,5 +1,5 @@
 //
-//  MainViewController+DuckAIShare.swift
+//  MainViewController+AIChatShare.swift
 //  DuckDuckGo
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
@@ -29,9 +29,9 @@ import UIKit
 extension MainViewController {
 
     func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {
-        let store = DuckAISharedContentStore.containing(contentID: sharedContentID)
+        let store = AIChatSharedContentStore.containing(contentID: sharedContentID)
         let isEnabled = featureFlagger.isFeatureOn(.aiChatShareSheet)
-        let instrumentation = DuckAISharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
+        let instrumentation = AIChatSharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
         guard let store, let content = try? store.load(contentID: sharedContentID), !content.isExpired() else {
             instrumentation.attachFailed(.contentUnavailable)
             store?.remove(contentID: sharedContentID)
@@ -51,11 +51,11 @@ extension MainViewController {
             return
         }
         // With the share sheet turned off remotely, a shared link or text still reaches Duck.ai, without the files.
-        let landing = isEnabled ? content : DuckAISharedContent(id: content.id, createdAt: content.createdAt, files: [], text: content.text)
-        openNewDuckAITab(with: landing, store: store, source: source)
+        let landing = isEnabled ? content : AIChatSharedContent(id: content.id, createdAt: content.createdAt, files: [], text: content.text)
+        openNewAIChatTab(with: landing, store: store, source: source)
     }
 
-    private func openNewDuckAITab(with content: DuckAISharedContent, store: DuckAISharedContentStore, source: AIChatEntryPointSource) {
+    private func openNewAIChatTab(with content: AIChatSharedContent, store: AIChatSharedContentStore, source: AIChatEntryPointSource) {
         guard tabManager.current(createIfNeeded: true) != nil, let currentTab else {
             store.remove(contentID: content.id)
             return
@@ -79,15 +79,15 @@ extension MainViewController {
     /// Reads the files off the main thread, then hands them to the input, which attaches them once the model list is
     /// ready. The share stays on disk until then, so it isn't gone before it has landed (the 24h expiry and the Fire
     /// button clear one the app never finishes). Called when the tab's new chat input is bound, cold launch included.
-    func attachSharedContent(_ content: DuckAISharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID) {
-        let instrumentation = DuckAISharePixelReporter(pixelFiring: featureFlagger.isFeatureOn(.aiChatShareSheet) ? PixelKit.shared : nil)
-        guard let store = DuckAISharedContentStore.containing(contentID: content.id) else {
+    func attachSharedContent(_ content: AIChatSharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID) {
+        let instrumentation = AIChatSharePixelReporter(pixelFiring: featureFlagger.isFeatureOn(.aiChatShareSheet) ? PixelKit.shared : nil)
+        guard let store = AIChatSharedContentStore.containing(contentID: content.id) else {
             instrumentation.attachFailed(.contentUnavailable)
             return
         }
         Task { @MainActor [weak coordinator] in
             let input = await Task.detached(priority: .userInitiated) {
-                DuckAISharedInput.load(content, from: store)
+                AIChatSharedInput.load(content, from: store)
             }.value
             // A Fire burn while the files were read removed the share: it doesn't land.
             guard store.contains(contentID: content.id) else { return }

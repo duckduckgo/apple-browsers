@@ -57,12 +57,6 @@ final class DBPService: NSObject {
         let profileStateManager = DefaultDBPProfileStateManager(keyValueStore: UserDefaults.dbp)
         self.profileStateManager = profileStateManager
 
-        guard appDependencies.featureFlagger.isFeatureOn(.personalInformationRemoval) else {
-            self.dbpIOSManager = nil
-            super.init()
-            return
-        }
-
         if let pixelKit = PixelKit.shared {
             let notificationPixelHandler = DataBrokerProtectionNotificationPixelHandler(pixelKit: pixelKit)
             let notificationService = DefaultDataBrokerProtectionUserNotificationService(

@@ -218,7 +218,7 @@ struct SettingsRootView: View {
     @ViewBuilder func navigationDestinationView(for target: SettingsViewModel.SettingsDeepLinkSection) -> some View {
         switch target {
         case .dbp(let freeScanEntryPoint):
-            if viewModel.isPIREnabled, let vcProvider = viewModel.dataBrokerProtectionViewControllerProvider {
+            if let vcProvider = viewModel.dataBrokerProtectionViewControllerProvider {
                 DataBrokerProtectionViewControllerRepresentation(dbpViewControllerProvider: vcProvider,
                                                                  freeScanEntryPoint: freeScanEntryPoint)
                     .edgesIgnoringSafeArea(.bottom)

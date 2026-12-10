@@ -21,7 +21,6 @@ import Foundation
 import Core
 import Persistence
 import PrivacyConfig
-import FeatureFlags_iOS
 
 enum NewBadgeFeature: Hashable {
     case personalInformationRemoval
@@ -105,19 +104,16 @@ final class NewBadgeVisibilityManager: NewBadgeVisibilityManaging {
 
 struct DefaultNewBadgeConfigProvider: NewBadgeConfigProviding, ReleaseWindowChecking {
 
-    private let featureFlagger: FeatureFlagger
     private let privacyConfigurationManager: PrivacyConfigurationManaging
 
-    init(featureFlagger: FeatureFlagger,
-         privacyConfigurationManager: PrivacyConfigurationManaging) {
-        self.featureFlagger = featureFlagger
+    init(privacyConfigurationManager: PrivacyConfigurationManaging) {
         self.privacyConfigurationManager = privacyConfigurationManager
     }
 
     func isFeatureOn(_ feature: NewBadgeFeature) -> Bool {
         switch feature {
         case .personalInformationRemoval:
-            return featureFlagger.isFeatureOn(.personalInformationRemoval) && privacyConfigurationManager.privacyConfig.isSubfeatureEnabled(DBPSubfeature.goToMarket)
+            return privacyConfigurationManager.privacyConfig.isSubfeatureEnabled(DBPSubfeature.goToMarket)
         }
     }
 

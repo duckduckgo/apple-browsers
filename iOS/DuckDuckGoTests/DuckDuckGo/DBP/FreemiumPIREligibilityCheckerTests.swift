@@ -28,7 +28,7 @@ import Testing
 @Suite("Freemium PIR eligibility")
 struct FreemiumPIREligibilityCheckerTests {
 
-    private let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.personalInformationRemoval, .dbpFreemiumPIR])
+    private let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.dbpFreemiumPIR])
     private let subscriptionManager = SubscriptionManagerMock()
     private let debugSettings = FreemiumPIRDebugSettings(keyValueStore: MockKeyValueFileStore())
     // The checker holds the delegate weakly, so the suite keeps it alive.
@@ -85,15 +85,7 @@ struct FreemiumPIREligibilityCheckerTests {
     @available(iOS 16, *)
     @Test("Entry point hides when the Freemium flag is off", .timeLimit(.minutes(1)))
     func entryPointHidesWhenFreemiumFlagIsOff() {
-        featureFlagger.enabledFeatureFlags = [.personalInformationRemoval]
-
-        #expect(!makeChecker().canShowEntryPoint())
-    }
-
-    @available(iOS 16, *)
-    @Test("Entry point hides when the PIR flag is off", .timeLimit(.minutes(1)))
-    func entryPointHidesWhenPIRFlagIsOff() {
-        featureFlagger.enabledFeatureFlags = [.dbpFreemiumPIR]
+        featureFlagger.enabledFeatureFlags = []
 
         #expect(!makeChecker().canShowEntryPoint())
     }

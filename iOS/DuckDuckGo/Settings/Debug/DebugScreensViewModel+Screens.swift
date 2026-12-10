@@ -254,7 +254,7 @@ extension DebugScreensViewModel {
                     NetworkProtectionDebugViewController(coder: coder)
                 }
             }),
-            AppDependencyProvider.shared.featureFlagger.isFeatureOn(.personalInformationRemoval) ? .controller(title: "PIR", { _ in
+            .controller(title: "PIR", { _ in
                 return self.debugStoryboard.instantiateViewController(identifier: "DataBrokerProtectionDebugViewController") { coder in
                     DataBrokerProtectionDebugViewController(coder: coder,
                                                             databaseDelegate: self.dependencies.databaseDelegate,
@@ -263,7 +263,7 @@ extension DebugScreensViewModel {
                                                             freemiumPIRDebugSettings: self.dependencies.freemiumPIRDebugSettings,
                                                             freemiumDBPUserStateManager: self.dependencies.freemiumDBPUserStateManager)
                 }
-            }) : nil,
+            }),
             webExtensionsDebugScreen,
             .controller(title: "File Size Inspector", { _ in
                 return self.debugStoryboard.instantiateViewController(identifier: "FileSizeDebug") { coder in

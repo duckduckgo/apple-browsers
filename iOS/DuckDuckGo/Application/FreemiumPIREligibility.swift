@@ -70,8 +70,7 @@ final class DefaultFreemiumPIREligibilityChecker: FreemiumPIREligibilityChecking
     }
 
     func canShowEntryPoint() -> Bool {
-        guard featureFlagger.isFeatureOn(.personalInformationRemoval),
-              !subscriptionManager.isUserAuthenticated else {
+        guard !subscriptionManager.isUserAuthenticated else {
             return false
         }
 

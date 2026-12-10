@@ -106,7 +106,6 @@ final class SettingsViewModel: ObservableObject {
         NewBadgeVisibilityManager(
             keyValueStore: keyValueStore,
             configProvider: DefaultNewBadgeConfigProvider(
-                featureFlagger: featureFlagger,
                 privacyConfigurationManager: privacyConfigurationManager
             ),
             currentAppVersionProvider: { AppVersion.shared.versionNumber }
@@ -235,10 +234,6 @@ final class SettingsViewModel: ObservableObject {
     // This affects UI: shows Done button and hides Search Assist link
     var openedFromSERPSettingsButton: Bool = false
 
-    var isPIREnabled: Bool {
-        featureFlagger.isFeatureOn(.personalInformationRemoval)
-    }
-
     var meetsLocaleRequirement: Bool {
         runPrerequisitesDelegate?.meetsLocaleRequirement ?? false
     }
@@ -255,10 +250,9 @@ final class SettingsViewModel: ObservableObject {
             expirationReminderScheduler: expirationReminderScheduler)
     }
 
-    /// Whether this customer can use PIR: the feature flag is on and the app exposes a PIR view controller.
+    /// Whether this customer can use PIR: they meet the locale requirement and the app exposes a PIR view controller.
     var isPIRAvailable: Bool {
-        PIRAvailability.isAvailable(isPIREnabled: isPIREnabled,
-                                    meetsLocaleRequirement: meetsLocaleRequirement,
+        PIRAvailability.isAvailable(meetsLocaleRequirement: meetsLocaleRequirement,
                                     provider: dataBrokerProtectionViewControllerProvider)
     }
 

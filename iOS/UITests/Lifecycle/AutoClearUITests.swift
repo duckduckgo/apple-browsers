@@ -31,13 +31,22 @@ final class AutoClearUITests: UITestCase {
 
     func testWhenAutoClearIsEnabledThenTabsCookiesAndLocalStorageAreClearedAfterBackgrounding() throws {
         let site = try localWebsite()
+        let secondTabURL = "https://example.com/"
         XCTContext.runActivity(named: "Enable Auto Clear after inactivity") { _ in
             app.openSettings()
+            let settingsList = app.descendants(matching: .any)["Settings.List.Main"]
+            let defaultBrowser = settingsList.descendants(matching: .any)["Settings.ListItem.Field_DefaultBrowser"].firstMatch
+            XCTAssertTrue(
+                defaultBrowser.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence),
+                "The Default Browser row was not available.")
             app.openDataClearingSettings()
 
             let dataClearingList = app.descendants(matching: .any)["Settings.List.DataClearing"]
             let automaticallyDelete = dataClearingList.buttons["Settings.DataClearing.AutomaticallyDelete"]
             dataClearingList.swipeUpToReveal(automaticallyDelete, timeout: UITestTimeouts.navigation)
+            XCTAssertTrue(
+                automaticallyDelete.label.hasSuffix("Off") || automaticallyDelete.staticTexts["Off"].exists,
+                "The Automatically Delete Data row should show Off.")
             automaticallyDelete.tapWhenHittable(in: app)
 
             let autoClearList = app.descendants(matching: .any)["Settings.List.AutoClear"]
@@ -70,7 +79,15 @@ final class AutoClearUITests: UITestCase {
             app.incrementStorageCounters()
 
             app.openNewTab()
-            site.open(.first, in: app)
+            // Leave a different origin active so clearing only that origin cannot pass.
+            app.enterSearchText("\(secondTabURL)\r")
+            // The live page may use "Example Domain" only as its HTML title.
+            let examplePage = app.webViews.staticTexts.matching(NSPredicate(
+                format: "label == %@ OR label BEGINSWITH %@",
+                "Example Domain", "This domain is for use in documentation examples"
+            )).firstMatch
+            XCTAssertTrue(examplePage.waitForExistence(timeout: UITestTimeouts.navigation),
+                          "The second origin did not load.")
             app.openTabSwitcher()
             app.assertTabCount(2)
             clearedTabs = [app.tabCell(at: 0), app.tabCell(at: 1)]
@@ -88,6 +105,21 @@ final class AutoClearUITests: UITestCase {
             XCTAssertTrue(
                 app.searchEntry.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.fireAnimation),
                 "Browser did not become available after Auto Clear.")
+            let prompt = "Search or enter address"
+            let promptLabel = app.browserWindow.staticTexts[prompt]
+            let blankAddress = NSPredicate { object, _ in
+                guard let field = object as? XCUIElement, field.exists else { return false }
+                let value = field.value as? String ?? ""
+                return (value.isEmpty || value == prompt) && (field.placeholderValue == prompt || promptLabel.exists)
+            }
+            XCTAssertTrue(
+                app.searchEntry.wait(for: blankAddress, timeout: UITestTimeouts.fireAnimation),
+                "Expected the blank address prompt after Auto Clear.")
+            let oldURL = app.browserWindow.descendants(matching: .any).matching(
+                NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", secondTabURL, secondTabURL)
+            )
+            XCTAssertFalse(oldURL.allElementsBoundByIndex.contains(where: \.isHittable),
+                           "The previous URL should be absent from the browser.")
             XCTAssertTrue(
                 app.browserWindow.buttons["Browser.Toolbar.Button.Bookmarks"].waitForExistence(timeout: UITestTimeouts.elementExistence),
                 "Auto Clear did not show the New Tab toolbar.")
@@ -95,6 +127,11 @@ final class AutoClearUITests: UITestCase {
 
             app.openTabSwitcher()
             app.assertTabCount(1)
+            let tabCount = app.browserWindow.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", "1 Private Tab")).firstMatch
+            XCTAssertTrue(
+                tabCount.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence),
+                "The tab switcher should show one private tab.")
             for tab in clearedTabs {
                 XCTAssertFalse(tab.exists, "A captured pre-clear tab remained in the tab switcher.")
             }

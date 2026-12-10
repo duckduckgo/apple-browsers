@@ -1272,6 +1272,26 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
         webViewCancellables.removeAll()
 
+        // WebKit paints a web view white until its page's first frame, which flashes in dark mode.
+        // Turn that off before any navigation starts: once one has, WebKit keeps showing the old
+        // frame and the change only lands with the new page's first paint.
+        webView.setValue(false, forKey: "drawsBackground")
+        // Restore the default only once the loaded page is on screen: restoring it earlier, e.g. when the tab
+        // was shown just before the load ended, paints white for a frame or two before the page's own frame.
+        webView.publisher(for: \.isLoading)
+            .drop(while: { !$0 })
+            .first(where: { !$0 })
+            .flatMap { [weak webView] _ -> AnyPublisher<Void, Never> in
+                guard let webView else { return Empty().eraseToAnyPublisher() }
+                return webView.publisher(for: \.superview).compactMap { $0 }.first().asVoid().eraseToAnyPublisher()
+            }
+            .sink { [weak webView] _ in
+                webView?.doAfterNextPresentationUpdate {
+                    webView?.setValue(true, forKey: "drawsBackground")
+                }
+            }
+            .store(in: &webViewCancellables)
+
         webView.observe(\.superview, options: .old) { [weak self] _, change in
             // if the webView is being added to superview - reload if needed
             guard case .some(.none) = change.oldValue else { return }
@@ -1718,4 +1738,18 @@ extension Tab {
     static var objcDelegateKeyPath: String { #keyPath(objcDelegate) }
     @objc private var objcDelegate: Any? { delegate }
 
+}
+
+private extension WKWebView {
+
+    /// Runs `block` once WebKit has put the web view's next frame on screen, or right away without the SPI.
+    func doAfterNextPresentationUpdate(_ block: @escaping () -> Void) {
+        let selector = NSSelectorFromString("_doAfterNextPresentationUpdate:")
+        guard responds(to: selector) else {
+            block()
+            return
+        }
+        let objcBlock: @convention(block) () -> Void = block
+        perform(selector, with: objcBlock)
+    }
 }

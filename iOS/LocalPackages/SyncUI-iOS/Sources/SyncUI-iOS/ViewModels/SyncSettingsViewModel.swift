@@ -26,6 +26,7 @@ public protocol SyncManagementViewModelDelegate: AnyObject {
     func authenticateUser() async throws
     var isUserAuthenticationPromptNeeded: Bool { get }
     func syncSetupDeviceAuthWillAppear()
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool)
     func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func showAutoRestoreReady(for continuation: SyncSettingsViewModel.PreservedAccountContinuation)
     func isPreservedAccountPromptNeeded() -> Bool
@@ -380,6 +381,9 @@ public class SyncSettingsViewModel: ObservableObject {
         }
         do {
             try await delegate?.authenticateUser()
+            if setupSource != nil {
+                delegate?.syncSetupDeviceAuthPassed(withinGracePeriod: !isPromptNeeded)
+            }
             fireSetupAuthenticationPixel(.succeeded, source: setupSource, isPromptNeeded: isPromptNeeded)
             return true
         } catch {

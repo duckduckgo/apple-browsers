@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import Onboarding
 @testable import DuckDuckGo_Privacy_Browser
 
 class CapturingOnboardingActionsManager: OnboardingActionsManaging {
@@ -56,7 +57,7 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
     var reportedTelemetryEvent: OnboardingUserScript.TelemetryEvent?
     var submittedQuery: OnboardingUserScript.SubmitQuery?
     var addedFavorites: [OnboardingUserScript.FavoriteSite]?
-    var topSitesPickerAnswerStub = TopSitesPickerAnswer(show: false, existingFavorites: nil)
+    var topSitesPickerAnswerStub = TopSitesPickerAnswer(show: false)
 
     func onboardingStarted() {
         onboardingStartedCalled = true
@@ -97,6 +98,26 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
         setHomeButtonPositionCalled = true
         homeButtonVisible = enabled
     }
+
+    private(set) var personalizationChanges: [(setting: OnboardingPersonalizationSetting, enabled: Bool)] = []
+
+    func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool) {
+        personalizationChanges.append((setting, enabled))
+    }
+
+    private(set) var downloadReasons: [OnboardingDownloadReason] = []
+
+    func setDownloadReason(_ reason: OnboardingDownloadReason) {
+        downloadReasons.append(reason)
+    }
+
+    var aiSearchSettingsToReturn = OnboardingUserScript.AISearchSettings(searchAssist: true, hideAIImages: false)
+    var adBlockingSettingsToReturn = OnboardingUserScript.AdBlockingSettings(youTubeAdBlocking: false, cookiePopUpProtection: true, acceptSomeCookies: false)
+    var searchOrChatModeToReturn = OnboardingUserScript.SearchOrChatMode(mode: .both)
+
+    func aiSearchSettings() -> OnboardingUserScript.AISearchSettings { aiSearchSettingsToReturn }
+    func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings { adBlockingSettingsToReturn }
+    func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode { searchOrChatModeToReturn }
 
     func setDuckAiInAddressBar(enabled: Bool) {
         setDuckAiInAddressBarCalled = true

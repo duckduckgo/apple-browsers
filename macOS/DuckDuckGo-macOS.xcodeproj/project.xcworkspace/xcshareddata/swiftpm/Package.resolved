@@ -1,5 +1,5 @@
 {
-  "originHash" : "86dd923516080828e698c35c8d268fcf613ee9949e580492459cc0f311868500",
+  "originHash" : "eb69819633c3602565c164be3e08e685dd5a120f338b78eddc4007a9bee62740",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "5b73afdb33ceb86e2731614f01b4dca4c7c75a2c",
-        "version" : "23.21.0"
+        "revision" : "79ceaba4c372c32430329ee0f68001e05662121a",
+        "version" : "24.2.0"
       }
     },
     {
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "dba9831bb93b9d01425fa1d65ad28f0596cad4c6",
-        "version" : "9.12.0"
+        "revision" : "a6cf527b218b39fad618387f8bb087fa067c9b0e",
+        "version" : "9.12.1"
       }
     },
     {

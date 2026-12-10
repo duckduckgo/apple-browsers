@@ -12,14 +12,15 @@ judges each check against a run on the base build (compare.py). Elsewhere a chec
 A run passes only when the proof returned, recorded at least one passing check and no failing one, and the app was
 still in the foreground at the end. Anything that goes wrong before the proof's own steps is an error, not a failure.
 """
-import contextlib, importlib.util, inspect, json, os, re, shlex, shutil, signal, sys, time, traceback, urllib.parse, uuid
+import contextlib, functools, importlib.util, inspect, json, os, re, shlex, shutil, signal, sys, time, traceback, urllib.parse, uuid
 
 from . import env
 from .device import Device, fixture, fixture_release, flat_profile, internal_user_keys
 from .env import APP, EVIDENCE, ROOT, SKILL, Busy, DeviceLock, Failed, Missed, SetupFailed, Unsupported, run
-from . import gallery, page
+from . import gallery, page, usage
 from .telemetry import Pixels, WideEvents
 from .video import Video
+from .vt import note_gap, vtrace
 
 TEMPLATE = '''"""What this proves, in one sentence (the user-visible behavior, not the code path)."""
 from verify_ios import steps
@@ -45,16 +46,37 @@ LOCAL_PORT = re.compile(r"(127\.0\.0\.1|localhost|\[::1\]):\d+")   # the fixture
 # Runner codes that mean "absent", as opposed to a refusal or an error that must surface.
 ABSENT = {"NOT_FOUND", "TIMEOUT"}
 
+# Actions that use a raw locator: made by the proof itself rather than inside a steps.* call, each is counted
+# (raw_action) to show how far a proof had to go outside the shared steps. Waits made by assertions don't count.
+RAW_ACTIONS = {"tap", "long-press", "type", "clear", "key", "swipe", "scroll-to", "alert", "wait"}
+
 # What a check should do on the base build, for `prove --base`. Checks outside an `on_base` block are "unchanged".
 BASE_OUTCOMES = ("fail", "pass", "unchanged")
+
+
+def _check_kind(kind):
+    """Tag the checks an assertion records with its kind (for the usage pixels' fail_kind). The outermost assertion
+    wins: expect_pixel's own check() is still a pixel check."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(self, *args, **kw):
+            outer = self._kind
+            self._kind = outer or kind
+            try:
+                return fn(self, *args, **kw)
+            finally:
+                self._kind = outer
+        return inner
+    return wrap
 
 
 class Ios:
     """The handle a proof receives: user actions, reads, waiting assertions, telemetry and evidence for one device."""
 
     def __init__(self, device, evidence, flags=None, device_obj=None, language=None, as_base=False, profile=None):
-        self.device = device                     # "iphone" | "ipad"
-        self.form_factor = "phone" if device == "iphone" else "tablet"   # pixel names end in _ios_<form_factor>
+        self.target = device
+        self.device = env.TARGETS[device].family  # "iphone" | "ipad"
+        self.form_factor = "phone" if self.device == "iphone" else "tablet"   # pixel names end in _ios_<form_factor>
         self.d = device_obj or Device(device)
         self.evidence = evidence
         self.flags = dict(flags or {})
@@ -72,20 +94,29 @@ class Ios:
         self.as_base = as_base                   # this is the base-build run of `prove --base`
         self.base_outcome = "unchanged"          # what checks made now should do on the base build (on_base)
         self.tokens = []                         # tokens issued this run, left out of check keys
+        self._checking = 0                       # inside an assertion: its polls and waits aren't gaps or raw actions
+        self._kind = None                        # the kind of assertion running now (_check_kind)
 
     # transcript ------------------------------------------------------------------
     def _log(self, action, args, fn):
         t0 = time.time()
-        entry = dict(t=time.strftime("%Y-%m-%dT%H:%M:%S%z"), device=self.device, action=action, args=args)
+        entry = dict(t=time.strftime("%Y-%m-%dT%H:%M:%S%z"), device=self.target, action=action, args=args)
+        if action in RAW_ACTIONS and not self._checking and not vtrace.inside("step"):
+            vtrace.count("raw_action", action=action)
         try:
-            out = fn()
-            entry.update(ok=True, result=_trim(out))
-            after = out.get("after") if isinstance(out, dict) else None
-            if isinstance(after, dict) and after.get("changed") is False:
-                self.warnings.append(f"{action} {args[:1]} changed nothing in the UI tree")
-            return out
+            with vtrace.span("proof", action) as trace:
+                out = fn()
+                entry.update(ok=True, result=_trim(out))
+                after = out.get("after") if isinstance(out, dict) else None
+                if isinstance(after, dict) and after.get("changed") is False:
+                    self.warnings.append(f"{action} {args[:1]} changed nothing in the UI tree")
+                    vtrace.count("no_change", action=action)
+                    trace["changed"] = False
+                return out
         except Exception as e:
             entry.update(ok=False, error=f"{type(e).__name__}: {e}", detail=_trim(getattr(e, "extra", None)))
+            if not self._checking and not (action == "wait" and len(args) > 1 and args[1] == "hidden"):
+                note_gap(e)   # an element that never showed, or Unsupported
             raise
         finally:
             entry["ms"] = int((time.time() - t0) * 1000)
@@ -318,6 +349,7 @@ class Ios:
         return self.d.web.handles()
 
     # assertions ------------------------------------------------------------------
+    @_check_kind("check_eventually")
     def eventually(self, what, fn, timeout=8, every=0.3):
         """Poll `fn` until it returns a truthy value; return it, or fail naming `what` and the last value.
         A Failed raised by `fn` counts as "not yet"; on timeout the failure keeps the last one's runner code, so a
@@ -325,12 +357,15 @@ class Ios:
         end, last = time.time() + timeout, None
         while True:
             error = None
+            self._checking += 1
             try:
                 last = fn()
             except SetupFailed:
                 raise
             except Failed as e:
                 last, error = f"<{e}>", e
+            finally:
+                self._checking -= 1
             if last and not error:
                 return self._record(what, True, last)
             if time.time() > end:
@@ -339,6 +374,7 @@ class Ios:
                     f"{what}: not true within {timeout}s (last: {_trim(last)})", **(error.extra if error else {})))
             time.sleep(every)
 
+    @_check_kind("check_other")
     def check(self, what, ok, detail=None):
         """Record a named check; fail the proof if it is false."""
         if not ok:
@@ -346,32 +382,41 @@ class Ios:
         self._record(what, True, detail)
         return True
 
+    @_check_kind("check_url")
     def expect_url_contains(self, text, timeout=10):
         return self.eventually(f"URL contains {text!r}", lambda: text in (self.page_url() or "") and self.page_url(), timeout)
 
+    @_check_kind("check_url")
     def expect_no_web_page(self, timeout=8):
         """The current tab shows no web page (e.g. the new-tab page after the Fire button)."""
         return self.eventually("current tab shows no web page", lambda: self.page_url() is None, timeout)
 
+    @_check_kind("check_web_text")
     def expect_web_text(self, css, value, timeout=8):
         return self.eventually(f"{css} reads {value!r}", lambda: self.d.get(f"web:css={css}")["value"] == value, timeout)
 
+    @_check_kind("check_visible")
     def expect_visible(self, locator, timeout=8):
         return self._expect(f"{locator} visible", lambda: self.wait(locator, "visible", timeout))
 
+    @_check_kind("check_hidden")
     def expect_hidden(self, locator, timeout=8):
         return self._expect(f"{locator} gone", lambda: self.wait(locator, "hidden", timeout))
 
+    @_check_kind("check_focus")
     def expect_keyboard(self, shown, timeout=5):
         return self._expect(f"keyboard {'shown' if shown else 'hidden'}",
                             lambda: self.wait("role=keyboard", "exists" if shown else "hidden", timeout))
 
+    @_check_kind("check_focus")
     def expect_focused(self, element_id, timeout=5):
         return self.eventually(f"{element_id} has focus", lambda: self.focused() == element_id, timeout)
 
+    @_check_kind("check_focus")
     def expect_not_focused(self, element_id, timeout=5):
         return self.eventually(f"{element_id} lost focus", lambda: self.focused() != element_id, timeout)
 
+    @_check_kind("check_hidden")
     def expect_no_alert(self, within=2):
         """No app or iOS alert appears within `within` seconds."""
         try:
@@ -385,6 +430,7 @@ class Ios:
             raise
         self.check("no alert shown", False, "an alert appeared (and was dismissed)")
 
+    @_check_kind("check_pixel")
     def expect_pixel(self, name, params=None, occurrence=0, timeout=10):
         """Wait for pixel `name` to fire after ios.mark(); check `params` is a subset of what it carried."""
         what = f"pixel {name} params {params}" if params else f"pixel {name} fired"
@@ -396,11 +442,13 @@ class Ios:
                 return None
         return px or None
 
+    @_check_kind("check_pixel")
     def expect_no_pixel(self, name, within=3):
         """Pixel `name` does not fire between ios.mark() and `within` seconds from now."""
         return self._expect(f"pixel {name} not fired",
                             lambda: self._log("no pixel", [name, within], lambda: self.pixels.not_fired(name, within)))
 
+    @_check_kind("check_wide_event")
     def expect_wide_event(self, feature, status=None, occurrence=0, timeout=10):
         """Wait for a wide event of `feature` written after ios.mark(); check its status."""
         what = f"wide event {feature}" + (f" status {status}" if status else "")
@@ -425,17 +473,21 @@ class Ios:
 
     def unverified(self, what, why):
         """Name behavior this proof could not verify, and why; it appears in the report."""
+        vtrace.count("unverified")   # the count only: its text is free-form
         self.unverified_items.append(dict(what=what, why=why))
 
     def _expect(self, what, fn, record=True):
         """Run `fn`, an assertion that raises Failed when it doesn't hold, and record its outcome as check `what`.
         Returns what `fn` returned, or True (`record=False` leaves the passing record to the caller)."""
+        self._checking += 1
         try:
             out = fn()
         except SetupFailed:
             raise
         except Failed as e:
             return self._fail(what, getattr(e, "extra", None) or str(e), e)
+        finally:
+            self._checking -= 1
         if record:
             self._record(what, True, out)
         return out or True
@@ -456,7 +508,8 @@ class Ios:
         key = LOCAL_PORT.sub(r"\1:<port>", what)   # tokens and local ports differ per run and checkout; keys don't
         for token, prefix in self.tokens:
             key = key.replace(token, f"<token:{prefix}>")
-        self.checks.append(dict(check=what, ok=ok, detail=_trim(detail), base=self.base_outcome, key=key))
+        self.checks.append(dict(check=what, ok=ok, detail=_trim(detail), base=self.base_outcome, key=key,
+                                kind=self._kind or "check_other"))
         return detail if detail is not None else ok
 
 
@@ -495,9 +548,9 @@ def load(path):
         problems.append("must define run(ios) taking exactly one argument")
     elif inspect.iscoroutinefunction(fn) or inspect.isgeneratorfunction(fn) or inspect.isasyncgenfunction(fn):
         problems.append("run(ios) must be a plain function: an async or generator run() would return without running")
-    devices = getattr(mod, "DEVICES", list(env.PORT_OFFSET))
-    if not isinstance(devices, list) or not devices or any(d not in env.PORT_OFFSET for d in devices) or len(set(devices)) != len(devices):
-        problems.append(f"DEVICES must be a non-empty list of distinct {list(env.PORT_OFFSET)}")
+    devices = getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS))
+    if not isinstance(devices, list) or not devices or any(not isinstance(d, str) or d not in env.TARGETS for d in devices) or len(set(devices)) != len(devices):
+        problems.append(f"DEVICES must be a non-empty list of distinct {list(env.TARGETS)}")
     live = getattr(mod, "LIVE", [])
     if not isinstance(live, list) or not all(isinstance(s, str) for s in live):
         problems.append("LIVE must be a list of service names")
@@ -519,8 +572,8 @@ def load(path):
 
 
 def check_devices(devices):
-    if not devices or any(d not in env.PORT_OFFSET for d in devices) or len(set(devices)) != len(devices):
-        raise Failed(f"devices must be distinct names from {list(env.PORT_OFFSET)}, got {devices}")
+    if not devices or any(not isinstance(d, str) or d not in env.TARGETS for d in devices) or len(set(devices)) != len(devices):
+        raise Failed(f"devices must be distinct names from {list(env.TARGETS)}, got {devices}")
     return devices
 
 
@@ -622,30 +675,52 @@ def profile_problem(profile):
     return None
 
 
-def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, video=True, as_base=False):
+def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, video=True, as_base=False,
+          report_usage=True):
     """Run one proof file on each device, always writing evidence and cleaning up. Returns (exit code, summary).
-    `as_base`: this is the base-build run of `prove --base` (see Ios.on_base)."""
+    `as_base`: this is the base-build run of `prove --base` (see Ios.on_base). `report_usage=False`: the caller
+    (`prove --base`) sends this run's usage pixels itself, once it knows what the base run did."""
+    t0 = time.time()
     mod, problems = load(path)
     if problems:
         return 2, dict(proof=path, ok=False, preflight=problems)
-    devices = check_devices(devices or getattr(mod, "DEVICES", list(env.PORT_OFFSET)))
+    devices = check_devices(devices if devices is not None else getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS)))
     attempt, proof_path = attempt_dir(path, evidence_root(decision_log, evidence_dir))
+    results = []
+    # The run is listed in ~/.ddg-apple-verify/runs/active/ while it goes, so a monitor can find its traces
+    entry = vtrace.register("verify-ios", ROOT, attempt, {d: f"{attempt}/{d}/{TRACE}" for d in devices},
+                            proof=proof_path, devices=devices)
+    try:
+        _prove_devices(mod, attempt, proof_path, devices, keep, decision_log, evidence_dir, video, as_base, results)
+    finally:
+        statuses = [r["status"] for r in results]
+        vtrace.finish(entry, next((st for st in ("cancelled", "error", "fail", "busy") if st in statuses), "pass"))
+    if report_usage:   # never raises; writes each <device>/run.json and sends the attempt pixels
+        usage.proved(path, mod, results, time.time() - t0, video=video, base="base" if as_base else "none")
+    code = exit_code([r["status"] for r in results], any(r.get("problems") for r in results))
+    return code, dict(proof=proof_path, evidence=attempt, report=f"{attempt}/report.md",
+                      results=[{k: r[k] for k in ("device", "status", "reason", "problems", "warnings") if r.get(k)}
+                               for r in results])
+
+
+def _prove_devices(mod, attempt, proof_path, devices, keep, decision_log, evidence_dir, video, as_base, results):
+    """prove's body: run each device into `results`, then write the manifest, index and report."""
     live, flags, language = getattr(mod, "LIVE", []), getattr(mod, "FLAGS", {}), getattr(mod, "LANGUAGE", env.LANGUAGE)
     profile = getattr(mod, "PROFILE", {})
     started = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    results, build = [], None
+    build = None
     old = _catch(_on_signal)
     try:
+        build_error = None
         try:
             build = Device.check_build_current()
         except Failed as e:
-            results = [dict(device=d, status="error", reason=f"setup: {e}", checks=[], problems=[], evidence=None) for d in devices]
-        else:
-            for dev in devices:
-                results.append(_run_device(mod, dev, f"{attempt}/{dev}", keep, flags, language=language, video=video,
-                                           as_base=as_base, profile=profile))
-                if results[-1]["status"] == "cancelled":
-                    break
+            build_error = e
+        for dev in devices:
+            results.append(_run_device(mod, dev, f"{attempt}/{dev}", keep, flags, language=language, video=video,
+                                       as_base=as_base, profile=profile, build_error=build_error))
+            if results[-1]["status"] == "cancelled":
+                break
     except _Stop as e:   # between devices, or before the first one started
         results.append(dict(device="-", status="cancelled", reason=f"cancelled by {e}", checks=[], problems=[], evidence=None))
     finally:
@@ -653,7 +728,7 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
     try:
         add_problems(gallery.problems(gallery.compose(gallery.proof_jobs(attempt, results)), attempt, results))
         manifest = _manifest(proof_path, attempt, devices, live, flags, build, results, started, decision_log,
-                             evidence_dir, video, as_base, profile)
+                             evidence_dir, video, as_base, profile, keep=keep)
         write_index(attempt, results, lambda: page.proof_page(mod, manifest, results, attempt))
         manifest["results"] = _manifest_results(results)   # with any problem writing the page
         with open(f"{attempt}/manifest.json", "w") as f:
@@ -662,79 +737,130 @@ def prove(path, devices=None, keep=False, decision_log=None, evidence_dir=None, 
             f.write(_report(mod, manifest, results, attempt))
     finally:
         _restore(old)
-    code = exit_code([r["status"] for r in results], any(r.get("problems") for r in results))
-    return code, dict(proof=proof_path, evidence=attempt, report=f"{attempt}/report.md",
-                      results=[{k: r[k] for k in ("device", "status", "reason", "problems") if r.get(k)} for r in results])
 
 
-def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=None, video=True, as_base=False, profile=None):
+def _run_device(mod, device, evidence, keep, flags, device_obj=None, language=None, video=True, as_base=False, profile=None,
+                build_error=None):
     lock = DeviceLock(device)
     try:
         lock.acquire(f"prove {os.path.basename(os.path.dirname(evidence))}")
     except Busy as e:
         return dict(device=device, status="busy", reason=str(e), checks=[], problems=[], evidence=None)
     os.makedirs(evidence, exist_ok=True)
+    with vtrace.activate(f"{evidence}/{TRACE}", "harness", "device run", device=device, base=as_base) as run_out:
+        result = _traced_device_run(mod, device, evidence, keep, flags, device_obj, language, video, as_base, profile, lock,
+                                    build_error)
+        run_out.update(status=result["status"])
+    return result
+
+
+def _absent(e):
+    """The run stopped because an element never showed (runner NOT_FOUND or TIMEOUT), for the usage pixels."""
+    from .vt import ABSENT
+    return ((getattr(e, "extra", None) or {}).get("runner") or {}).get("code") in ABSENT
+
+
+def _runtime_major(device_obj):
+    """The iOS major version of the runtime the device ran on, for the usage pixels, or None."""
+    try:
+        return int(device_obj.runtime["version"].split(".")[0]) if device_obj and device_obj.runtime else None
+    except Exception:
+        return None
+
+
+TRACE = "trace.jsonl"   # per device: every step of the run with its timing (.agents/apple-verify-trace/vtrace.py)
+
+
+def _traced_device_run(mod, device, evidence, keep, flags, device_obj, language, video, as_base, profile, lock,
+                       build_error=None):
+    """_run_device inside its trace. Each phase is a span whose `stage` the trace summary adds up (vtrace.summarize):
+    setup, drive, evidence, cleanup; boot, install and launch are Device's own spans, inside whichever phase ran them."""
     t0 = time.time()
     status, reason, ios, phase, recording, problems = "error", None, None, "setup", None, []
+    stop = None   # where and how the run stopped early: {phase, error class}, for the usage pixels' categories
     try:
         try:
-            ios = Ios(device, evidence, flags, device_obj, language, as_base, profile)
-            fixture(user=device)   # before the first launch: a PROFILE's privacyConfigURL may be served by it
-            ios.launch()
-            if video:   # a recording that fails is an evidence problem, never a proof failure
-                try:
-                    recording = Video(ios.d.udid, f"{evidence}/{Video.FILE}").start()
-                except Exception as e:
-                    problems.append(f"could not start the screen recording: {type(e).__name__}: {e}")
-            ios.capture = ios.d.capture_conditions()   # the defaults this run starts from; setters update it
-            ios.pixels = Pixels(ios.d.udid, f"{evidence}/pixels.ndjson")
-            ios.pixels.start()
-            ios.wide_events = WideEvents(ios.d.data_container)
+            with vtrace.span("harness", "setup", stage="setup"):
+                device_obj = device_obj or Device(device)
+                device_obj.require_runtime()
+                if build_error is not None:
+                    stop = dict(phase="build", error="stale_build", stale=(build_error.extra or {}).get("stale"))
+                    raise SetupFailed(str(build_error))
+                ios = Ios(device, evidence, flags, device_obj, language, as_base, profile)
+                fixture(user=device)   # before the first launch: a PROFILE's privacyConfigURL may be served by it
+                ios.launch()
+                if video:   # a recording that fails is an evidence problem, never a proof failure
+                    try:
+                        with vtrace.span("harness", "recording start"):
+                            recording = Video(ios.d.udid, f"{evidence}/{Video.FILE}",
+                                              display=env.TARGETS[device].capture_display).start()
+                    except Exception as e:
+                        problems.append(f"could not start the screen recording: {type(e).__name__}: {e}")
+                ios.capture = ios.d.capture_conditions()   # the defaults this run starts from; setters update it
+                with vtrace.span("harness", "pixel stream start"):
+                    ios.pixels = Pixels(ios.d.udid, f"{evidence}/pixels.ndjson")
+                    ios.pixels.start()
+                ios.wide_events = WideEvents(ios.d.data_container)
             phase = "proof"
-            returned = mod.run(ios)
-            if inspect.isawaitable(returned) or inspect.isgenerator(returned):
-                raise Unsupported("run(ios) returned a coroutine or generator: its body never ran")
+            with vtrace.span("proof", "run", stage="drive"):
+                returned = mod.run(ios)
+                if inspect.isawaitable(returned) or inspect.isgenerator(returned):
+                    raise Unsupported("run(ios) returned a coroutine or generator: its body never ran")
             phase = "after"
-            if ios.profile and not ios.profile_applied:
-                raise Failed("PROFILE was never applied: start the proof with steps.fresh_start (ios.reset)")
-            status, reason = _verdict(ios)
+            with vtrace.span("harness", "verdict", stage="drive") as out:
+                if ios.profile and not ios.profile_applied:
+                    raise Failed("PROFILE was never applied: start the proof with steps.fresh_start (ios.reset)")
+                status, reason = _verdict(ios)
+                out["status"] = status
         except _Stop as e:
             status, reason = "cancelled", f"cancelled by {e}"
+        except env.RuntimeUnavailable as e:
+            status, reason = "skipped", str(e)
         except SetupFailed as e:
             status, reason = "error", f"setup: {e}"
+            stop = stop or dict(phase="setup", error=type(e).__name__)   # a stale build set its own
         except (Failed, AssertionError) as e:
+            stop = dict(phase=phase, error=type(e).__name__, absent=_absent(e))
             status = "fail" if phase == "proof" else "error"
             reason = f"{'' if phase == 'proof' else phase + ': '}{type(e).__name__}: {e}"
+            note_gap(e)
         except Exception as e:
+            stop = dict(phase=phase, error=type(e).__name__)
             status, reason = "error", f"{phase}: {type(e).__name__}: {e}"
+            note_gap(e)
             with open(f"{evidence}/traceback.txt", "w") as f:
                 f.write(traceback.format_exc())
     finally:
         handlers = _ignore_signals()   # a second Ctrl-C must not interrupt evidence collection or cleanup
         try:
-            if ios:
-                problems += _collect(ios, since=t0)   # the final state first, before anything is undone
-            if recording:
-                problems += recording.stop()       # after the final capture, so the video ends on the final state
-            if ios:
-                problems += ios._run_cleanups()
+            with vtrace.span("harness", "evidence", stage="evidence"):
+                if ios:
+                    problems += _collect(ios, since=t0)   # the final state first, before anything is undone
+                if recording:
+                    with vtrace.span("harness", "recording stop"):
+                        problems += recording.stop()       # after the final capture, so the video ends on the final state
+            with vtrace.span("harness", "cleanup", stage="cleanup"):
+                if ios:
+                    problems += ios._run_cleanups()
         finally:
-            try:
-                if ios and ios.pixels:
-                    ios.pixels.stop()
-            finally:
-                if not keep:
-                    problems += _cleanup(device)
-                lock.release()
-                _restore(handlers)
+            with vtrace.span("harness", "cleanup", stage="cleanup", part="device"):
+                try:
+                    if ios and ios.pixels:
+                        ios.pixels.stop()
+                finally:
+                    if ios and not keep:
+                        problems += _cleanup(device)
+                    lock.release()
+                    _restore(handlers)
         result = dict(device=device, status=status, reason=reason, secs=round(time.time() - t0, 1),
                       checks=ios.checks if ios else [], unverified=ios.unverified_items if ios else [],
-                      notes=ios.notes if ios else [], warnings=ios.warnings if ios else [], problems=problems,
+                      notes=ios.notes if ios else [], warnings=[reason] if status == "skipped" else (ios.warnings if ios else []), problems=problems,
                       shots=ios.shots if ios else [],
                       liveHostsSeen=sorted(ios.hosts) if ios else [], launched=ios.launched if ios else None,
                       capture=ios.capture if ios else {}, evidence=evidence,
                       appLog=os.path.exists(f"{evidence}/app.log"),
-                      video=Video.FILE if recording and recording.ok else None)
+                      video=Video.FILE if recording and recording.ok else None, stop=stop,
+                      runtime=_runtime_major(device_obj))
         with open(f"{evidence}/result.json", "w") as f:
             json.dump(result, f, indent=1, default=str)
     return result
@@ -751,7 +877,11 @@ def _verdict(ios):
             raise
         foreground = None   # the run has already failed: don't turn that into an error
     if foreground is not None:
-        ios._record("app still in the foreground at the end", foreground)
+        ios._kind = "app_not_foreground"
+        try:
+            ios._record("app still in the foreground at the end", foreground)
+        finally:
+            ios._kind = None
     if failed:
         return "fail", f"recorded checks failed: {failed}"
     if not checked:
@@ -762,7 +892,7 @@ def _verdict(ios):
 
 
 def exit_code(statuses, problems=False):
-    """cancelled 130 > error 2 > fail 1 > busy 75 > pass 0. A pass with cleanup or evidence problems exits 2."""
+    """cancelled 130 > error 2 > fail 1 > busy 75 > pass or skipped 0. A pass with cleanup or evidence problems exits 2."""
     for status, code in (("cancelled", 130), ("error", 2), ("fail", 1), ("busy", env.EXIT_BUSY)):
         if status in statuses:
             return code
@@ -829,7 +959,7 @@ def _skill_hash():
 
 
 def _manifest(proof_path, attempt, devices, live, flags, build, results, started, decision_log=None, evidence_dir=None,
-              video=True, as_base=False, profile=None):
+              video=True, as_base=False, profile=None, keep=False):
     xcode = run(["xcodebuild", "-version"]).stdout.split()
     hosts = sorted({h for r in results for h in r.get("liveHostsSeen", [])})
     return dict(
@@ -845,8 +975,9 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
         capture={r["device"]: r.get("capture") for r in results if r.get("device") != "-"},
         appLogs={r["device"]: f"{r['device']}/app.log" if r.get("appLog") else None for r in results if r.get("device") != "-"},
         skillSha256=_skill_hash(), xcode=" ".join(xcode[:4]),
-        simulators={r["device"]: dict(udid=(r.get("launched") or {}).get("udid"), type=env.DEVICE_TYPES[r["device"]], runtime=env.RUNTIME)
-                    for r in results if r.get("device") in env.DEVICE_TYPES},
+        simulators={d: dict(udid=(r.get("launched") or {}).get("udid"), type=env.TARGETS[d].type_name,
+                            runtime=(r.get("launched") or {}).get("runtime"))
+                    for r in results if (d := r.get("device")) in env.TARGETS},
         live=live or [], liveHostsSeen=hosts,
         evidenceKind="live services: " + ", ".join(live) if live else "local fixture and app only",
         # the checkout comes from the working directory, so the rerun names it (a before/after run proves another one)
@@ -854,6 +985,7 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
                                                           "--devices", ",".join(devices)]
                                                          + evidence_args(decision_log, evidence_dir)
                                                          + ([] if video else ["--no-video"])
+                                                         + (["--keep"] if keep else [])
                                                          + (["--as-base"] if as_base else [])),
         role="base" if as_base else "this checkout",
         decisionLog=os.path.realpath(decision_log) if decision_log else None,
@@ -865,7 +997,7 @@ def _manifest(proof_path, attempt, devices, live, flags, build, results, started
 
 
 def _manifest_results(results):
-    return [{k: r.get(k) for k in ("device", "status", "reason", "secs", "problems")} for r in results]
+    return [{k: r.get(k) for k in ("device", "status", "reason", "secs", "problems", "warnings")} for r in results]
 
 
 def add_problems(pairs):
@@ -909,7 +1041,11 @@ def _report(mod, m, results, attempt):
     lines += ["", "## Outcome", ""]
     for r in results:
         label = "INCONCLUSIVE" if r["status"] == "error" and (r.get("reason") or "").startswith("setup") else r["status"].upper()
-        lines.append(f"### {r['device']}: {label}" + (f" ({r['reason']})" if r.get("reason") else ""))
+        reason = f" ({r['reason']})" if r.get("reason") and r["status"] != "skipped" else ""
+        lines.append(f"### {r['device']}: {label}{reason}")
+        if r["status"] == "skipped":
+            lines += ["", f"**Warning:** {r['reason']}", ""]
+            continue
         passed = [c["check"] for c in r.get("checks", []) if c["ok"]]
         failed = [c["check"] for c in r.get("checks", []) if not c["ok"]]
         lines += ["", "Passed:"] + [f"- {c}" for c in passed or ["(none)"]]
@@ -925,7 +1061,7 @@ def _report(mod, m, results, attempt):
               f"- Revision: `{m['revision'][:12]}` on `{m['branch']}`{' (uncommitted changes)' if m['dirty'] else ' (clean)'}",
               f"- App build: `{(built.get('sha256') or '?')[:16]}…`, built from this source (checked before running); "
               f"running binary per device: " + ", ".join(f"{d} `{(s or '?')[:16]}…`" for d, s in m["launched"].items()),
-              "- Devices: " + ", ".join(f"{d} ({s['type']}, {s['runtime'].rsplit('.', 1)[-1]})" for d, s in m["simulators"].items()),
+              "- Devices: " + ", ".join(f"{d} ({s['type']}, {(s['runtime'] or 'runtime not recorded').rsplit('.', 1)[-1]})" for d, s in m["simulators"].items()),
               f"- Evidence: {m['evidenceKind']}" + (f". **Undeclared live hosts seen: {', '.join(undeclared)}**" if undeclared else ""),
               f"- Pinned flags: {', '.join(f'{k}={v}' for k, v in m['flags'].items()) or '(none)'}"]
     if m.get("profile"):
@@ -936,7 +1072,9 @@ def _report(mod, m, results, attempt):
     lines += [f"- Capture conditions, {r['device']}: " + ", ".join(f"{k} {v}" for k, v in r["capture"].items() if k != "window")
               for r in runs if r.get("capture")]
     lines += [f"- Rerun: `{m['rerun']}`", "", "## Unverified", ""]
-    lines += [f"- {r['device']}: {u['what']}: {u['why']}" for r in runs for u in r.get("unverified", [])] or ["- (none)"]
+    unverified = [f"- {r['device']}: {u['what']}: {u['why']}" for r in runs for u in r.get("unverified", [])]
+    unverified += [f"- {r['device']}: skipped because its runtime is unavailable" for r in runs if r["status"] == "skipped"]
+    lines += unverified or ["- (none)"]
     return "\n".join(lines) + "\n"
 
 
@@ -975,14 +1113,14 @@ def check_only(paths):
     for p in paths:
         mod, problems = load(p)
         out.append(dict(proof=p, ok=not problems, problems=problems,
-                        devices=getattr(mod, "DEVICES", list(env.PORT_OFFSET)) if mod else None, live=getattr(mod, "LIVE", []) if mod else None))
+                        devices=getattr(mod, "DEVICES", list(env.DEFAULT_TARGETS)) if mod else None, live=getattr(mod, "LIVE", []) if mod else None))
     return out
 
 
 def run_proofs(paths, devices=None, keep=False, decision_log=None, evidence_dir=None, video=True, as_base=False):
     """Preflight every file first: a broken proof fails before any device is touched."""
     evidence_root(decision_log, evidence_dir)   # a bad --decision-log or --evidence-dir fails before anything runs
-    if devices:
+    if devices is not None:
         check_devices(devices)
     checked = check_only(paths)
     if not all(c["ok"] for c in checked):

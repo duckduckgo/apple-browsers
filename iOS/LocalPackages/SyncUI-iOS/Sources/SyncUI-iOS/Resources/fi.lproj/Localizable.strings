@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Siirry tuotantoon";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Sinulla ei ole viimeaikaisia tapahtumia";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Viimeksi synkronoidut tai poistetut laitteet:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Juuri nyt";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Laitetapahtumat eivät ole tilapäisesti saatavilla";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Ei vielä tarkistettu";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Vain tämä laite on synkronoitu";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Poistettu";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ – %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Synkronoitu";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Laitetapahtumat";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Jaa latauslinkki";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Asenna DuckDuckGo-selain laitteisiisi ja synkronoi kirjanmerkkisi ja automaattisen täytön tietosi turvallisesti:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ on lisätty Sync & Backupiin.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d muuta laitetta";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ on lisätty Sync & Backupiin.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Uudet synkronoidut laitteet";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Tarkasta tapahtumat";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Uusi synkronoitu laite";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Saat ilmoituksen aina, kun uusi laite lisätään Sync & Backupiin.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Aktivoi ilmoitukset";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Ilmoita uusista yhteyksistä";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Aktivoi DuckDuckGo-ilmoitukset järjestelmäasetuksista, jos haluat ottaa uusien laitteiden ilmoitukset käyttöön.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Siirry asetuksiin…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "DuckDuckGo tarvitsee ilmoitusluvan";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Ilmoita uusista yhteyksistä";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "Siirry osoitteeseen %@ ja kopioi tekstikoodi.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Lisää synkronointikoodi";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Avaa toinen %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Skannaa QR-koodi synkronointia varten";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "Siirry osoitteeseen %@ hakemaan QR-koodi.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Avaa %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Skannaa toiselta laitteelta";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "Siirry osoitteeseen %@ ja skannaa tämä koodi:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR-koodi";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Siirry kohtaan Asetukset";

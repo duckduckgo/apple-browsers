@@ -66,7 +66,8 @@ enum IOSLaunchSettings {
              disableAnimations(setLaunchArgument: dependencies.setLaunchArgument),
              autoClearFiveMinuteDelay(setLaunchArgument: dependencies.setLaunchArgument),
              protectionFeedback(setLaunchArgument: dependencies.setLaunchArgument),
-             protectedDomains()]
+             protectedDomains(),
+             creditCardsOnByDefault(setLaunchArgument: dependencies.setLaunchArgument)]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
@@ -130,6 +131,14 @@ enum IOSLaunchSettings {
             for domain in domains {
                 store.enableProtection(forDomain: domain)
             }
+        }
+    }
+
+    static func creditCardsOnByDefault(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.autofill.creditCardsOnByDefault",
+                      summary: "Overrides both saved credit card Autofill rollouts in UI tests.") { (isEnabled: Bool) in
+            setLaunchArgument(String(isEnabled), "config.rollout.autofill.autofillCreditCards")
+            setLaunchArgument(String(isEnabled), "config.rollout.autofill.autofillCreditCardsOnByDefault")
         }
     }
 

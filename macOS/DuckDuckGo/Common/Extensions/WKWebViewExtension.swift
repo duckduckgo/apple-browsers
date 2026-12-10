@@ -343,6 +343,30 @@ extension WKWebView {
         }
     }
 
+    /// When on, the page takes the view's dark appearance for its default colors and form controls,
+    /// also when it doesn't declare `color-scheme`. Off, it reports the appearance to `prefers-color-scheme` only.
+    var useSystemAppearance: Bool {
+        get {
+            guard self.responds(to: Selector.useSystemAppearance) else {
+                assertionFailure("WKWebView doesn‘t respond to _useSystemAppearance")
+                return false
+            }
+            return self.value(forKey: NSStringFromSelector(Selector.useSystemAppearance)) as? Bool ?? false
+        }
+        set {
+            // `perform(_:with:)` would pass the boxed value as a pointer where WebKit expects a BOOL.
+            guard self.responds(to: Selector.setUseSystemAppearance),
+                  let method = class_getInstanceMethod(object_getClass(self), Selector.setUseSystemAppearance) else {
+                assertionFailure("WKWebView doesn‘t respond to _setUseSystemAppearance:")
+                return
+            }
+            let imp = method_getImplementation(method)
+            typealias SetUseSystemAppearanceType = @convention(c) (WKWebView, ObjectiveC.Selector, ObjCBool) -> Void
+            let setUseSystemAppearance = unsafeBitCast(imp, to: SetUseSystemAppearanceType.self)
+            setUseSystemAppearance(self, Selector.setUseSystemAppearance, ObjCBool(newValue))
+        }
+    }
+
     @MainActor
     var currentSelectionLanguage: String? {
         get async {
@@ -401,6 +425,8 @@ extension WKWebView {
         static let setPageMuted = NSSelectorFromString("_setPageMuted:")
         static let setAddsVisitedLinks = NSSelectorFromString("_setAddsVisitedLinks:")
         static let addsVisitedLinks = NSSelectorFromString("_addsVisitedLinks")
+        static let setUseSystemAppearance = NSSelectorFromString("_setUseSystemAppearance:")
+        static let useSystemAppearance = NSSelectorFromString("_useSystemAppearance")
         static let isPlayingAudio = "_isPlayingAudio"
         static let webProcessIdentifier = NSSelectorFromString("_webProcessIdentifier")
     }

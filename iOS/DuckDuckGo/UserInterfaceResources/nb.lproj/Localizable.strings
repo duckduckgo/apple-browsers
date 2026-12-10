@@ -1180,12 +1180,6 @@
 /* Login name label for login details on autofill */
 "autofill.logins.details.login-name" = "Tittel";
 
-/* Message for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.message" = "For å lagre dette passordet må du oppgi et nettsted eller et brukernavn.";
-
-/* Title for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.title" = "Nettsted eller brukernavn er nødvendig";
-
 /* Title when adding new autofill login */
 "autofill.logins.details.new-title" = "Legg til passord";
 
@@ -1197,15 +1191,6 @@
 
 /* Password label for login details on autofill */
 "autofill.logins.details.password" = "Passord";
-
-/* Action text for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.action" = "OK";
-
-/* Message for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.message" = "Du har allerede lagret et passord for dette brukernavnet og nettstedet.";
-
-/* Title for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.title" = "Duplisert passord";
 
 /* Username label for login details on autofill */
 "autofill.logins.details.username" = "Brukernavn";
@@ -2955,6 +2940,9 @@
 
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Gå tilbake til …";
+
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Gå tilbake til";
 
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Gå tilbake til %1$@, %2$@";

@@ -64,9 +64,10 @@ final class AIChatBrowserToolsService {
     private let bookmarksDidChange: @MainActor () -> Void
     private let historyManager: HistoryManaging
     private let configuration: AIChatBrowserToolsConfiguration
+    private let openBrowserAccessSettings: @MainActor (String) -> Bool
     private let instrumentation: BrowserToolsPixelInstrumentation
 
-    private var supportedCapabilities: [ClientToolCapability] = [
+    private(set) var supportedCapabilities: [ClientToolCapability] = [
         .listOpenTabs,
         .switchToTab,
         .readTabContent,
@@ -85,11 +86,13 @@ final class AIChatBrowserToolsService {
          bookmarksDidChange: @escaping @MainActor () -> Void = {},
          scopeProvider: BrowserToolScopeProvider? = nil,
          sitePermissionsStore: SitePermissionsStore? = nil,
+         openBrowserAccessSettings: @escaping @MainActor (String) -> Bool = { _ in true },
          capabilities: [ClientToolCapability]? = nil,
          pixelFiring: PixelKitFiring? = PixelKit.shared) {
         self.bookmarksDatabase = bookmarksDatabase
         self.bookmarksDidChange = bookmarksDidChange
         self.historyManager = historyManager
+        self.openBrowserAccessSettings = openBrowserAccessSettings
         configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger)
         instrumentation = BrowserToolsPixelInstrumentation(pixelFiring: pixelFiring)
         injectedScopeProvider = scopeProvider
@@ -238,6 +241,12 @@ extension AIChatBrowserToolsService {
 // MARK: - Tool calls and permissions
 
 extension AIChatBrowserToolsService {
+    /// Returns false only when the caller should fall back to standard AI Features settings.
+    func requestBrowserAccessSettings(from source: AIChatUserScript) -> Bool {
+        guard let binding = binding(for: source), !binding.isBurner else { return false }
+        return openBrowserAccessSettings(binding.ownerTabID)
+    }
+
     func invoke(_ request: ExecuteClientToolRequest, from source: AIChatUserScript) async -> ExecuteClientToolResponse {
         guard let scope = admittedScope(for: source) else {
             return .failure(callId: request.callId, error: .unavailable)

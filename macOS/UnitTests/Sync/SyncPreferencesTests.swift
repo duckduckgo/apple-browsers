@@ -43,7 +43,8 @@ private final class MockUserAuthenticator: UserAuthenticating {
 
 class MockSyncFeatureFlagger: FeatureFlagger {
 
-    var updatesPublisher: AnyPublisher<Void, Never> { PassthroughSubject().eraseToAnyPublisher() }
+    let updates = PassthroughSubject<Void, Never>()
+    var updatesPublisher: AnyPublisher<Void, Never> { updates.eraseToAnyPublisher() }
 
     var internalUserDecider: InternalUserDecider = DefaultInternalUserDecider(store: MockInternalUserStoring())
     var localOverrides: FeatureFlagLocalOverriding?
@@ -117,7 +118,13 @@ final class SyncPreferencesTests: XCTestCase {
         connectionController = MockSyncConnectionControlling()
         pixelKitMock = PixelKitMock()
 
-        syncPreferences = SyncPreferences(
+        syncPreferences = makeSyncPreferences()
+    }
+
+    private func makeSyncPreferences(
+        source: SyncSettingsLaunch? = nil
+    ) -> SyncPreferences {
+        SyncPreferences(
             syncService: ddgSyncing,
             syncBookmarksAdapter: syncBookmarksAdapter,
             syncCredentialsAdapter: syncCredentialsAdapter,
@@ -126,12 +133,18 @@ final class SyncPreferencesTests: XCTestCase {
             appearancePreferences: appearancePreferences,
             userAuthenticator: MockUserAuthenticator(),
             syncPausedStateManager: pausedStateManager,
+            notificationSettings: SyncNotificationSettingsViewModel(provider: SyncNotificationSettings(
+                featureFlagger: featureFlagger,
+                authorizationService: UserNotificationAuthorizationServiceMock(),
+                defaults: .standard
+            )),
             connectionControllerFactory: { [weak self] _, _ in
                 guard let self else { return MockSyncConnectionControlling() }
                 return connectionController
             },
             featureFlagger: featureFlagger,
-            pixelFiring: pixelKitMock
+            pixelFiring: pixelKitMock,
+            source: source
         )
     }
 
@@ -180,6 +193,183 @@ final class SyncPreferencesTests: XCTestCase {
         ddgSyncing.account = SyncAccount(deviceId: "some device", deviceName: "", deviceType: "", userId: "", primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
 
         XCTAssertTrue(syncPreferences.isSyncEnabled)
+    }
+
+    func testDeviceActivityReaderPropagatesStorageFailure() {
+        let storageError = NSError(domain: NSOSStatusErrorDomain, code: -25308)
+        ddgSyncing.makeAuditLogReaderError = storageError
+        XCTAssertThrowsError(try syncPreferences.makeDeviceActivityPageFetcher()) {
+            XCTAssertEqual($0 as NSError, storageError)
+        }
+    }
+
+    func testDeviceActivityReaderCancelsWhenAccountIsGone() {
+        ddgSyncing.makeAuditLogReaderError = SyncError.accountNotFound
+        XCTAssertThrowsError(try syncPreferences.makeDeviceActivityPageFetcher()) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+    }
+
+    func testDeviceActivityAccountTracksFlagAndReadableAccountChanges() async {
+        let account = SyncAccount(deviceId: "device", deviceName: "", deviceType: "", userId: "user",
+                                  primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+        ddgSyncing.account = account
+        ddgSyncing.authState = .active
+        XCTAssertNil(syncPreferences.deviceActivityAccountID)
+
+        func updateAndExpect(_ id: String?, _ update: () -> Void) async {
+            let change = expectation(description: "Device Activity account updated")
+            let subscription = syncPreferences.$deviceActivityAccountID.dropFirst().first { $0 == id }.sink { _ in change.fulfill() }
+            update()
+            await fulfillment(of: [change], timeout: 2)
+            subscription.cancel()
+        }
+
+        await updateAndExpect(account.userId) {
+            featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+            featureFlagger.updates.send(())
+        }
+        ddgSyncing.auditLogAccountIdentifierError = NSError(domain: NSOSStatusErrorDomain, code: -25308)
+        ddgSyncing.account = nil
+        syncPreferences.settingsScreenDidAppear()
+        XCTAssertEqual(syncPreferences.deviceActivityAccountID, account.userId)
+        XCTAssertFalse(syncPreferences.isSyncEnabled)
+        ddgSyncing.auditLogAccountIdentifierError = nil
+
+        // The real service publishes inactive before removing the secure account.
+        ddgSyncing.account = account
+        await updateAndExpect(nil) { ddgSyncing.authState = .inactive }
+        XCTAssertEqual(ddgSyncing.account?.userId, account.userId)
+        syncPreferences.settingsScreenDidAppear()
+        XCTAssertNil(syncPreferences.deviceActivityAccountID)
+        await updateAndExpect(account.userId) {
+            ddgSyncing.account = account
+            ddgSyncing.authState = .active
+        }
+        await updateAndExpect(nil) {
+            featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = false
+            featureFlagger.updates.send(())
+        }
+    }
+
+    func testNotificationTapOpensDeviceActivityOnceForTheCurrentAccount() {
+        let account = SyncAccount(deviceId: "device", deviceName: "", deviceType: "", userId: "user",
+                                  primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+        ddgSyncing.account = account
+        ddgSyncing.authState = .active
+
+        let initialLaunch = SyncSettingsLaunch(deviceActivityAccountID: account.userId)
+        let model = makeSyncPreferences(source: initialLaunch)
+        model.settingsScreenDidAppear()
+        let firstRequest = model.deviceActivityNavigationRequest
+        XCTAssertNotNil(firstRequest)
+
+        let laterLaunch = SyncSettingsLaunch(deviceActivityAccountID: account.userId)
+        model.settingsLaunchDidChange(to: laterLaunch)
+        let latestRequest = model.deviceActivityNavigationRequest
+        XCTAssertNotNil(latestRequest)
+        XCTAssertNotEqual(latestRequest, firstRequest)
+        model.settingsLaunchDidChange(to: laterLaunch)
+        XCTAssertEqual(model.deviceActivityNavigationRequest, latestRequest)
+
+        model.settingsLaunchDidChange(to: SyncSettingsLaunch(deviceActivityAccountID: "previous-account"))
+        XCTAssertEqual(model.deviceActivityNavigationRequest, latestRequest)
+
+        ddgSyncing.authState = .inactive
+        model.settingsLaunchDidChange(to: SyncSettingsLaunch(deviceActivityAccountID: account.userId))
+        XCTAssertEqual(model.deviceActivityNavigationRequest, latestRequest)
+    }
+
+    func testDeviceActivityEntryPreservesEventActionAndDeviceKind() {
+        let device = RegisteredDevice(id: "ipad", name: "iPad", type: "tablet")
+        let date = Date()
+        for (kind, action): (SyncAuditLogEvent.Kind, DeviceActivityEntry.Action) in [(.synced, .synced), (.removed, .removed)] {
+            let entry = DeviceActivityEntry(SyncAuditLogEvent(id: "event", kind: kind, occurredAt: date, device: device))
+            XCTAssertEqual(entry.action, action)
+            XCTAssertEqual(entry.device.kind, .tablet)
+            XCTAssertEqual(entry.date, date)
+            XCTAssertEqual(entry.id, "event")
+        }
+    }
+
+    func testNewDeviceCardRequiresOnlyAuditLogFlagAndPreservesDeviceNames() {
+        let event = SyncLoginEvent(id: "login", occurredAt: Date(), deviceName: "iPad")
+        ddgSyncing.pendingLoginActivity = [event]
+
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = true
+        XCTAssertTrue(syncPreferences.pendingDeviceActivity.isEmpty)
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = false
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+        XCTAssertEqual(syncPreferences.pendingDeviceActivity, [PendingDeviceActivity(id: "login", deviceName: "iPad")])
+    }
+
+    func testOpeningDeviceActivityDismissesOnlyDisplayedEvents() throws {
+        ddgSyncing.authState = .active
+        enableDeviceActivity(for: "user")
+        ddgSyncing.pendingLoginActivity = [
+            .init(id: "shown", occurredAt: Date(), deviceName: "iPad"),
+            .init(id: "later", occurredAt: Date(), deviceName: "iPhone")
+        ]
+
+        XCTAssertNotNil(syncPreferences.makeDeviceActivityViewModel(dismissing: ["shown"]))
+        XCTAssertEqual(ddgSyncing.dismissedPendingLoginEventIDs, [Set(["shown"])])
+        XCTAssertEqual(syncPreferences.pendingDeviceActivity, [PendingDeviceActivity(id: "later", deviceName: "iPhone")])
+        XCTAssertNil(try ddgSyncing.auditLogReviewState(for: "user"))
+    }
+
+    func testDismissalSkipsEmptyIDs() {
+        enableDeviceActivity(for: "user")
+        syncPreferences.dismissPendingDeviceActivity(withIDs: [], for: "user")
+        XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
+    }
+
+    func testDismissalSkipsPreviousAccount() {
+        enableDeviceActivity(for: "user")
+        syncPreferences.dismissPendingDeviceActivity(withIDs: ["event"], for: "previous-account")
+        XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
+    }
+
+    func testDismissalSkipsDisabledAuditLogFlag() {
+        enableDeviceActivity(for: "user")
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = false
+        syncPreferences.dismissPendingDeviceActivity(withIDs: ["event"], for: "user")
+        XCTAssertTrue(ddgSyncing.dismissedPendingLoginEventIDs.isEmpty)
+    }
+
+    func testReviewStateDistinguishesUninitializedEmptyAndUnreadable() throws {
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .uninitialized)
+        try ddgSyncing.setAuditLogReviewState(.init(reviewedThrough: nil, isInitialized: false), for: "user")
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .uninitialized)
+        try ddgSyncing.setAuditLogReviewState(.init(reviewedThrough: nil, isInitialized: true), for: "user")
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .reviewed(through: nil))
+
+        ddgSyncing.auditLogReviewStateError = CocoaError(.fileReadNoPermission)
+        XCTAssertEqual(syncPreferences.deviceActivityReviewState(for: "user"), .unavailable)
+    }
+
+    func testReviewSaveRejectsAccountChangesAndDisabledAuditLog() throws {
+        enableDeviceActivity(for: "user")
+        let date = Date()
+        XCTAssertThrowsError(try syncPreferences.saveDeviceActivityReview(through: date, for: "previous-account")) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+        try syncPreferences.saveDeviceActivityReview(through: date, for: "user")
+        XCTAssertEqual(try ddgSyncing.auditLogReviewState(for: "user")?.reviewedThrough, date)
+
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = false
+        XCTAssertThrowsError(try syncPreferences.saveDeviceActivityReview(through: date.addingTimeInterval(1), for: "user")) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+        XCTAssertEqual(try ddgSyncing.auditLogReviewState(for: "user")?.reviewedThrough, date)
+    }
+
+    private func enableDeviceActivity(for userID: String) {
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginAuditLog.rawValue] = true
+        featureFlagger.isFeatureOn[FeatureFlag.syncLoginNotification.rawValue] = true
+        ddgSyncing.account = SyncAccount(deviceId: "mac", deviceName: "Mac", deviceType: "desktop", userId: userID,
+                                         primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+        syncPreferences.settingsScreenDidAppear()
     }
 
     // MARK: - SYNC ERRORS
@@ -477,11 +667,7 @@ final class SyncPreferencesTests: XCTestCase {
             (.typedURLDuckCom, "typed_url_duck_com"), (.typedURLDuckAI, "typed_url_duck_ai")
         ]
         for (source, expected) in cases {
-            let preferences = SyncPreferences(syncService: ddgSyncing, syncBookmarksAdapter: syncBookmarksAdapter,
-                                              syncCredentialsAdapter: syncCredentialsAdapter, syncCreditCardsAdapter: syncCreditCardsAdapter,
-                                              syncIdentitiesAdapter: syncIdentitiesAdapter, appearancePreferences: appearancePreferences,
-                                              userAuthenticator: MockUserAuthenticator(), syncPausedStateManager: pausedStateManager,
-                                              featureFlagger: featureFlagger, pixelFiring: pixelKitMock, source: source.map { SyncSettingsLaunch(source: $0) })
+            let preferences = makeSyncPreferences(source: source.map { SyncSettingsLaunch(source: $0) })
             preferences.settingsScreenDidAppear()
             XCTAssertEqual(pixelKitMock.actualFireCalls.last?.pixel.parameters?["source"], expected)
             preferences.settingsScreenDidAppear()
@@ -509,6 +695,7 @@ final class SyncPreferencesTests: XCTestCase {
         XCTAssertEqual(SyncDevice(RegisteredDevice(id: "1", name: "Mac", type: "desktop")).kind, .desktop)
         XCTAssertEqual(SyncDevice(RegisteredDevice(id: "2", name: "iPhone", type: "mobile")).kind, .mobile)
         XCTAssertEqual(SyncDevice(RegisteredDevice(id: "3", name: "Unknown", type: "unknown")).kind, .unknown)
+        XCTAssertEqual(SyncDevice(RegisteredDevice(id: "4", name: "iPad", type: "tablet")).kind, .tablet)
     }
 
     func testWhenMappingUndecryptableThirdPartyDeviceThenThirdPartyKindWins() {

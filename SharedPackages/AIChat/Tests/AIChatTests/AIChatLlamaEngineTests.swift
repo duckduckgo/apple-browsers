@@ -99,6 +99,20 @@ struct AIChatLlamaEngineTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A run from a summary chip uses that chip's prompt as the system turn", .timeLimit(.minutes(1)))
+    func chipRunUsesTheChipPrompt() async throws {
+        let request = AIChatLocalRunRequest(requestId: "r1", task: .summarize, instruction: "What are the key takeaways?",
+                                            content: "Mallards are ducks.", action: "key-takeaways")
+
+        _ = try await collect(makeEngine().run(request))
+
+        let messages = try #require(runtime.model.lastMessages)
+        #expect(messages[0].content == AIChatLocalModelPrompt.taskPrompt(for: .summarize, action: "key-takeaways").instructions)
+        #expect(messages[1].content.hasPrefix("What are the key takeaways?\n\n<page>\n"))
+        #expect(runtime.model.lastMaxTokens == 600)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A long page is cut by tokens to leave room for the answer", .timeLimit(.minutes(1)))
     func longPageIsCutToFit() async throws {
         runtime.model.contextSize = 3_000
@@ -235,6 +249,34 @@ struct AIChatLlamaEngineTests {
         #expect(!engine.isModelLoaded)
         _ = try await collect(engine.run(request))
         #expect(runtime.loadCount == 2)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("shutDown returns once a stopped run has ended and the model is freed", .timeLimit(.minutes(1)))
+    func shutDownReturnsAfterTheRunEnds() async throws {
+        let engine = makeEngine()
+        runtime.model.waitsForStop = true
+        let run = Task { try await collect(engine.run(request)) }
+        try await runtime.model.waitUntilGenerating()
+
+        run.cancel()
+        await engine.shutDown()
+
+        #expect(runtime.model.stopWasSeen)
+        #expect(!engine.isModelLoaded)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("After shutDown, a run ends as cancelled without loading the model", .timeLimit(.minutes(1)))
+    func runAfterShutDownDoesNotLoadTheModel() async throws {
+        let engine = makeEngine()
+        await engine.shutDown()
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await collect(engine.run(request))
+        }
+        #expect(runtime.loadCount == 0)
+        #expect(!engine.isModelLoaded)
     }
 
     /// iOS refuses GPU work from an app in the background, which ends a run with `decodeFailed`.

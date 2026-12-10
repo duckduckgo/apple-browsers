@@ -182,7 +182,8 @@ final class AIChatHistoryViewModel: ObservableObject {
     }
 
     func icon(forRowAt indexPath: IndexPath) -> UIImage? {
-        guard let chat = chat(at: indexPath) else { return nil }
+        guard let chat = chat(at: indexPath),
+              chat.pinned || !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat) else { return nil }
         return Self.icon(for: chat)
     }
 
@@ -268,6 +269,9 @@ final class AIChatHistoryViewModel: ObservableObject {
             let result = await fireExecutor.burnChat(chatID: chatId, isFireMode: isFireMode)
             onFinished?()
             guard case .success = result else { return }
+            if isOnDuckAITab() {
+                delegate?.viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: [chatId])
+            }
             guard !isFireMode else { return }
             // Flush the deletion to sync now so the FE doesn't re-pull the chat.
             fireExecutor.scheduleSync()

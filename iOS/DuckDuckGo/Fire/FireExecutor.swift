@@ -148,7 +148,6 @@ class FireExecutor: FireExecuting {
     private let downloadManager: DownloadManaging
     private let favicons: FaviconManaging
     private let historyManager: HistoryManaging
-    private let featureFlagger: FeatureFlagger
     private let fireModeCapability: FireModeCapable
     private let dataClearingCapability: DataClearingCapable
     private let appSettings: AppSettings
@@ -206,7 +205,6 @@ class FireExecutor: FireExecuting {
         self.downloadManager = downloadManager
         self.favicons = favicons
         self.historyManager = historyManager
-        self.featureFlagger = featureFlagger
         self.idManager = idManager
         self.dataStoreWarmupWorker = dataStoreWarmupWorker
         self.fireModeCapability = FireModeCapability.create()
@@ -279,13 +277,10 @@ class FireExecutor: FireExecuting {
     func burn(request: FireRequest,
               applicationState: DataStoreWarmup.ApplicationState) async {
         let singleTabMeasurement: DataClearingPixelsReporter.Measurement?
-        let singleTabOptimizationEnabled: Bool
         if case .tab = request.scope {
-            singleTabOptimizationEnabled = featureFlagger.isFeatureOn(.singleTabBurnOptimization)
             singleTabMeasurement = pixelsReporter.beginMeasurement()
-            pixelsReporter.fireSingleTabBurnRequested(optimized: singleTabOptimizationEnabled, dropped: burnInProgress)
+            pixelsReporter.fireSingleTabBurnRequested(dropped: burnInProgress)
         } else {
-            singleTabOptimizationEnabled = false
             singleTabMeasurement = nil
         }
         var tabClosureDuration: TimeInterval?
@@ -380,8 +375,7 @@ class FireExecutor: FireExecuting {
         // Reset prepared state for next burn cycle
         preparedOptions = []
         if let singleTabMeasurement {
-            pixelsReporter.fireSingleTabBurnFinished(optimized: singleTabOptimizationEnabled,
-                                                     measurement: singleTabMeasurement,
+            pixelsReporter.fireSingleTabBurnFinished(measurement: singleTabMeasurement,
                                                      tabClosure: tabClosureDuration)
         }
     }
@@ -444,6 +438,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChat(chatID: chatID, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: [chatID], isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 
@@ -456,6 +451,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChats(chatIDs: chatIDs, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: Set(chatIDs), isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 

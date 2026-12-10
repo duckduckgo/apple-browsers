@@ -902,7 +902,13 @@ final class AIChatContextualSheetCoordinator {
             return
         }
         guard sheetViewController.parent != nil, let sidebarHost else {
-            sheetViewController.dismiss(animated: animated, completion: completion)
+            if sheetViewController.presentedViewController != nil,
+               let presentingViewController = sheetViewController.presentingViewController,
+               presentingViewController.presentedViewController === sheetViewController {
+                presentingViewController.dismiss(animated: animated, completion: completion)
+            } else {
+                sheetViewController.dismiss(animated: animated, completion: completion)
+            }
             return
         }
         sidebarHost.dismissContextualSidebar(sheetViewController, animated: animated) { [weak self] in
@@ -1694,12 +1700,12 @@ extension AIChatContextualSheetCoordinator: AIChatContextualSheetViewControllerD
     func aiChatContextualSheetViewController(_ viewController: AIChatContextualSheetViewController,
                                              didSubmitPrompt prompt: String,
                                              termsAccepted: Bool,
-                                             localTask: AIChatLocalModelTask?) {
+                                             suggestionId: String?) {
         let hasPageContext: Bool
         if case .attached = sessionState.chipState { hasPageContext = true } else { hasPageContext = false }
         sheetViewController?.notifyInitialNativePromptSubmitted(hasPageContext: hasPageContext)
         selectionJourneyInstrumentation.promptSubmitted()
-        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, localTask: localTask)
+        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, suggestionId: suggestionId)
         delegate?.aiChatContextualSheetCoordinator(self, didSubmitDuckAIPromptWithOrigin: .contextualChat)
     }
 

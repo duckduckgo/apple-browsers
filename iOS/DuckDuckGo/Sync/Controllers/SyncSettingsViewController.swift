@@ -223,7 +223,9 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
                 UserDefaults.standard.set(ServerEnvironment.production.description, forKey: UserDefaultsWrapper<String>.Key.syncEnvironment.rawValue)
             },
             autoRestoreProvider: syncAutoRestoreHandler,
-            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow)
+            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow),
+            deviceActivityViewModel: DeviceActivityViewModel.make(syncService: syncService),
+            notificationSettingsViewModel: SyncNotificationSettingsViewModel(provider: SyncNotificationSettings())
         )
         self.viewModel = viewModel
 
@@ -237,6 +239,9 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         setUpSyncInvalidObjectsInfo(viewModel)
         setUpSyncFeatureFlags(viewModel)
         setUpAIChatSyncFeatureFlag(viewModel)
+        setUpDeviceActivityFeatureFlag(viewModel)
+        setUpPendingLoginEvents(viewModel)
+        setUpSyncNotificationsFeatureFlag(viewModel)
         refreshForState(syncService.authState)
 
         syncService.authStatePublisher
@@ -253,6 +258,40 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
     
     @MainActor required dynamic init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    func showDeviceActivity() {
+        guard viewModel.canShowDeviceActivity else { return }
+        let showActivity = { [weak self] in
+            guard let self, self.viewModel.canShowDeviceActivity,
+                  !self.viewModel.isDeviceActivityPresented else { return }
+            self.navigationController?.popToViewController(self, animated: false)
+            self.viewModel.isDeviceActivityPresented = true
+        }
+        let presenter: UIViewController
+        if let navigationController, navigationController.presentedViewController != nil {
+            presenter = navigationController
+        } else {
+            presenter = self
+        }
+        guard let sheet = presenter.presentedViewController else {
+            showActivity()
+            return
+        }
+
+        let dismissSheet = {
+            guard presenter.presentedViewController === sheet else {
+                showActivity()
+                return
+            }
+            presenter.dismiss(animated: false, completion: showActivity)
+        }
+        if sheet.presentedViewController != nil {
+            // Complete the nested dismissal before removing its presenter.
+            sheet.dismiss(animated: false, completion: dismissSheet)
+        } else {
+            dismissSheet()
+        }
     }
 
     func authenticateUser(completion: @escaping (UserAuthenticator.AuthError?) -> Void) {
@@ -291,6 +330,46 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
             .sink { [weak self] in
                 guard let self else { return }
                 viewModel.isAIChatSyncEnabled = self.featureFlagger.isFeatureOn(.aiChatSync)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setUpPendingLoginEvents(_ viewModel: SyncSettingsViewModel) {
+        syncService.pendingLoginEventsPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak viewModel] events in
+                viewModel?.pendingLoginEvents = events.map { .init(id: $0.id, deviceName: $0.deviceName) }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func setUpDeviceActivityFeatureFlag(_ viewModel: SyncSettingsViewModel) {
+        viewModel.isDeviceActivityAvailable = featureFlagger.isFeatureOn(.syncLoginAuditLog)
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                let isAvailable = self.featureFlagger.isFeatureOn(.syncLoginAuditLog)
+                viewModel.isDeviceActivityAvailable = isAvailable
+                if !isAvailable {
+                    viewModel.isDeviceActivityPresented = false
+                    viewModel.deviceActivityViewModel?.cancelAndClear()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private var areSyncNotificationsAvailable: Bool {
+        featureFlagger.isFeatureOn(.syncLoginAuditLog) && featureFlagger.isFeatureOn(.syncLoginNotification)
+    }
+
+    private func setUpSyncNotificationsFeatureFlag(_ viewModel: SyncSettingsViewModel) {
+        viewModel.areSyncNotificationsAvailable = areSyncNotificationsAvailable
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                viewModel.areSyncNotificationsAvailable = self.areSyncNotificationsAvailable
             }
             .store(in: &cancellables)
     }

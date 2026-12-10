@@ -20,6 +20,7 @@
 #if DEBUG || ALPHA
 
 import AIChat
+import BrowserServicesKit
 import Configuration
 import Core
 import DDGSync
@@ -36,15 +37,30 @@ extension IOSLaunchSettings {
                           aiChatDebugSettings: AIChatDebugSettingsHandling,
                           statistics: StatisticsUserDefaults,
                           customConfigurationURLs urlStore: CustomConfigurationURLStoring,
-                          appKeyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+                          appKeyValueStore: @escaping () throws -> ThrowingKeyValueStoring,
+                          keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics)]
+        + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
+        + segmentSkipAnalytics(keyValueStore)
+    }
+
+    /// The same stored flags as the Segment Skip section of the Ad Blocking debug screen.
+    static func segmentSkipAnalytics(_ keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
+        [LaunchSetting("debug.segmentSkip.analyticsEnabled",
+                       summary: "Stores the Segment Skip analytics consent.") { (isOn: Bool) in
+            SegmentSkipPreferences(store: try keyValueStore()).analyticsEnabled = isOn
+        },
+         LaunchSetting("debug.segmentSkip.shouldHideDisclosure",
+                       summary: "Pins the Segment Skip analytics disclaimer hidden (true) or shown (false).") { (isHidden: Bool) in
+            SegmentSkipPreferences(store: try keyValueStore()).shouldHideDisclosure = isHidden
+        }]
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {
@@ -94,6 +110,78 @@ extension IOSLaunchSettings {
         }, write: { (days: Int) in
             statistics.installDate = Calendar.current.date(byAdding: .day, value: -days, to: Date())
         })
+    }
+
+    static func atRiskSegmentFakes(_ storage: any KeyedStoring<AtRiskSegmentDebugOverridesKeys>) -> [LaunchSetting] {
+        let defaultBrowserOptions: [Bool?] = [nil, false, true]
+        return [
+            LaunchSetting("debug.atRiskSegments.installAgeDays",
+                          summary: "At-risk segments use this install age instead of the real one, or \"actual\".",
+                          validate: { (value: AtRiskSegmentInstallAgeLaunchValue) in
+                if case .days(let days) = value, days < 0 {
+                    throw LaunchSettingInvalidValue("use 0 or more days.")
+                }
+            }, write: { value in
+                switch value {
+                case .actual: storage.installAgeDays = nil
+                case .days(let days): storage.installAgeDays = days
+                }
+            }),
+            .choice("debug.atRiskSegments.defaultBrowser",
+                    summary: "At-risk segments use this default-browser answer instead of asking the system.",
+                    options: defaultBrowserOptions,
+                    name: { isDefault in
+                switch isDefault {
+                case .none: "actual"
+                case .some(false): "notDefault"
+                case .some(true): "default"
+                }
+            }, write: { storage.isDefaultBrowser = $0 }),
+            LaunchSetting("debug.atRiskSegments.activeDays",
+                          summary: "At-risk segments treat these days before today (0–27) as active instead of the real history, or \"actual\".",
+                          validate: { (value: AtRiskSegmentActiveDaysLaunchValue) in
+                if case .days(let days) = value, !days.allSatisfy(AtRiskSegmentWindow.all.contains) {
+                    throw LaunchSettingInvalidValue("use days from 0 to 27.")
+                }
+            }, write: { value in
+                switch value {
+                case .actual: storage.activeDayOffsets = nil
+                case .days(let days): storage.activeDayOffsets = days.sorted()
+                }
+            })
+        ]
+    }
+
+    enum AtRiskSegmentInstallAgeLaunchValue: Decodable {
+        case actual
+        case days(Int)
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let days = try? container.decode(Int.self) {
+                self = .days(days)
+            } else if try container.decode(String.self) == "actual" {
+                self = .actual
+            } else {
+                throw LaunchSettingInvalidValue("use \"actual\" or 0 or more days.")
+            }
+        }
+    }
+
+    enum AtRiskSegmentActiveDaysLaunchValue: Decodable {
+        case actual
+        case days([Int])
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let days = try? container.decode([Int].self) {
+                self = .days(days)
+            } else if try container.decode(String.self) == "actual" {
+                self = .actual
+            } else {
+                throw LaunchSettingInvalidValue("use \"actual\" or a list of days from 0 to 27.")
+            }
+        }
     }
 
     static func syncEnvironment(_ appDefaults: UserDefaults) -> LaunchSetting {

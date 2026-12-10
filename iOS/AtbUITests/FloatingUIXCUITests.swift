@@ -632,6 +632,20 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
     }
 
+    func verifyScrollLockedViewportHeightUnitClearsTheChrome() {
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        let bottomControl = app.buttons["Viewport bottom control"]
+        XCTAssertTrue(app.staticTexts["100vh matches 100lvh"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["100vh fits the visible viewport"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(bottomControl.waitForHittable(timeout: timeout))
+        assertClearsBottomChrome(bottomControl)
+
+        bottomControl.tap()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["100vh exceeds the visible viewport"].waitForExistence(timeout: timeout))
+        collapseChrome()
+    }
+
     /// The footer's frame from its label, which is vertically centred in the 56pt footer.
     private func footer(_ label: XCUIElement) -> CGRect {
         let frame = label.frame
@@ -1865,8 +1879,12 @@ class FloatingUIXCUITestCase: XCTestCase {
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <title>Viewport Height</title>
+        <script>
+          if (location.search === '?locked') document.documentElement.classList.add('locked');
+        </script>
         <style>
           body { min-height: 5000px; margin: 0; }
+          html.locked, html.locked body { height: 100vh; min-height: 0; overflow: hidden; }
           #overlay { position: fixed; top: 0; left: 0; right: 0; height: 100vh; display: flex; flex-direction: column;
                      justify-content: space-between; background: #eef3ff; }
           #overlay button { min-height: 44px; }
@@ -1875,12 +1893,16 @@ class FloatingUIXCUITestCase: XCTestCase {
       </head>
       <body>
         <div id="overlay">
-          <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p></div>
-          <button aria-label="Viewport bottom control">Bottom</button>
+          <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p><p id="fit"></p><p id="status"></p></div>
+          <button aria-label="Viewport bottom control" onclick="unlockPage()">Bottom</button>
         </div>
         <div id="vh" class="probe" style="height: 100vh"></div>
         <div id="lvh" class="probe" style="height: 100lvh"></div>
         <script>
+          function unlockPage() {
+            document.documentElement.classList.remove('locked');
+            document.getElementById('status').textContent = 'Page unlocked';
+          }
           const height = id => Math.round(document.getElementById(id).getBoundingClientRect().height);
           const update = () => {
             const viewportHeight = height('vh');
@@ -1888,9 +1910,14 @@ class FloatingUIXCUITestCase: XCTestCase {
             document.getElementById('units').textContent = viewportHeight === largeViewportHeight
               ? '100vh matches 100lvh'
               : '100vh is ' + viewportHeight + ', 100lvh is ' + largeViewportHeight;
+            document.getElementById('fit').textContent = viewportHeight <= innerHeight + 1
+              ? '100vh fits the visible viewport'
+              : '100vh exceeds the visible viewport';
           };
           addEventListener('resize', update);
-          setInterval(update, 200);
+          const observer = new ResizeObserver(update);
+          observer.observe(document.getElementById('vh'));
+          observer.observe(document.getElementById('lvh'));
           update();
         </script>
       </body>
@@ -2003,6 +2030,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     func testStatusBarScrollEdgeInBothBarPositions() { verifyStatusBarScrollEdgeInBothBarPositions() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
     func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
+    func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
@@ -2045,6 +2073,7 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testNewTabPageAddressBarRelocation() { verifyNewTabPageAddressBarRelocation() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
     func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
+    func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
     func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
     func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }

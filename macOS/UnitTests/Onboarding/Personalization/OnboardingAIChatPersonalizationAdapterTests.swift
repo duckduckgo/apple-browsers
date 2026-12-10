@@ -28,7 +28,7 @@ struct OnboardingAIChatPersonalizationAdapterTests {
     private let keyValueStore = InMemoryThrowingKeyValueStore()
 
     private func makeSUT() -> OnboardingAIChatPersonalizationAdapter {
-        OnboardingAIChatPersonalizationAdapter(aiChatPreferencesStorage: storage, keyValueStore: keyValueStore)
+        OnboardingAIChatPersonalizationAdapter(aiChatPreferencesStorage: storage, omnibarModeStore: NewTabPageOmnibarModeStore(keyValueStore: keyValueStore))
     }
 
     @available(macOS 13, *)
@@ -50,7 +50,7 @@ struct OnboardingAIChatPersonalizationAdapterTests {
 
         sut.newTabTabToggleDefaultToAIChat = true
 
-        #expect(NewTabPageOmnibarConfigProvider.storedMode(in: keyValueStore) == .ai)
+        #expect(NewTabPageOmnibarModeStore(keyValueStore: keyValueStore).mode == .ai)
         #expect(sut.newTabTabToggleDefaultToAIChat)
     }
 
@@ -63,7 +63,7 @@ struct OnboardingAIChatPersonalizationAdapterTests {
 
         sut.newTabTabToggleDefaultToAIChat = false
 
-        #expect(NewTabPageOmnibarConfigProvider.storedMode(in: keyValueStore) == .search)
+        #expect(NewTabPageOmnibarModeStore(keyValueStore: keyValueStore).mode == .search)
         #expect(!sut.newTabTabToggleDefaultToAIChat)
     }
 

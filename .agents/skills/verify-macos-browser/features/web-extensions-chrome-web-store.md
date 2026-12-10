@@ -1,0 +1,117 @@
+# Web extensions: Chrome Web Store
+
+The user adds a supported extension (today, password managers: Bitwarden, 1Password, LastPass, iCloud Passwords,
+and for internal users also Proton Pass and Dashlane) from its Chrome Web Store page with "Add to
+DuckDuckGo", or from Settings → Password Manager Extensions → "Get". After they confirm its permissions, the
+extension gets a toolbar button that opens its popup, and the browser turns off its own autofill. In Settings they
+switch it off or on, allow it in Fire Windows, read its details and remove it. An extension outside the catalog shows
+"Unsupported extension"; internal users can install it anyway with "Internal override". Extensions the app ships
+itself are in [bundled](./web-extensions-bundled.md).
+
+## Sub-features
+
+- `webext-cws-install`: "Add to DuckDuckGo" on a catalog extension's store page, then "Add Extension" in the
+  permissions sheet, installs it.
+- `webext-cws-internal-override`: on an extension outside the catalog, "Internal override" turns "Unsupported
+  extension" into "Add to DuckDuckGo" (internal users only).
+- `webext-cws-settings`: Settings → Password Manager Extensions lists Added and Available extensions; "Get" opens the
+  store page; a switch turns an added extension off or on; More Options has Details and "Allow in Fire Windows".
+- `webext-cws-remove`: "Remove from DuckDuckGo" (store page, toolbar button's menu, Settings) and "Remove" in the
+  sheet remove it.
+- `webext-cws-toolbar`: the extension's toolbar button opens its popup; its right-click menu has the extension's own
+  items and "Remove from DuckDuckGo".
+- `webext-cws-permissions`: an extension asking at runtime for more access shows "Allow “<name>” additional access?";
+  an update that needs new permissions dims its button until "Accept Permissions".
+
+## How to get to it (user POV)
+
+Ids and titles come from source (paths under `macOS/DuckDuckGo/` unless they say otherwise). Everything here needs
+macOS 15.4 or later and `webExtensions` (on) or `webExtensionsInternal` (internal-only). The catalog comes from the
+privacy configuration's `extensionsCatalog`; each catalog extension also has a flag (`webExtensionBitwarden`,
+`webExtensionOnePassword`, `webExtensionICloudPasswords`, internal-only), and with it off the installed extension is
+disabled remotely. The store page also needs the `chromeWebstorePatching` configuration feature, which has no Swift
+flag (`FLAGS` can't pin it).
+
+- `webext-cws-install`: open `https://chromewebstore.google.com/detail/<store id>` (store ids in
+  `SharedPackages/WebExtensions/Sources/WebExtensions/ChromeWebStore/ChromeWebStoreCatalog.swift`; Bitwarden is
+  `nngceckbapebfimnlniiiahkandclblb`). The page's own install button is relabeled: a web AXButton titled "Add to
+  DuckDuckGo" (no id). It opens a sheet over the window: "Add “<name>”?", "It can:" and the permissions, checkbox
+  "Allow in Fire Windows", buttons "Cancel" and "Add Extension" (no ids;
+  `WebExtensions/View/WebExtensionAlert+Configuration.swift`). A failure shows "Couldn’t Complete Extension Request".
+  After install, a popover "“<name>” added!" points at the new toolbar button.
+- `webext-cws-internal-override`: on a store page of an extension outside the catalog, the button reads "Unsupported
+  extension"; below it is the link "Internal override" (an AXLink, plus an AXStaticText with the same text). Shown
+  only to internal users.
+- `webext-cws-settings`: Settings (cmd+,) → `PreferencesSidebar.extensionsButton` ("Password Manager Extensions,
+  BETA"), or `duck://settings/extensions`. Sections "Added" and "Available" (password managers only). Every element of
+  a row has the id `Preferences.Extensions.<catalog entry>` (`bitwarden`, `onePassword`, `lastPass`,
+  `iCloudPasswords`, …): its image, name, publisher button, and either "Get" (Available) or a switch (AXToggle) and
+  the "More Options" menu button (Added). More Options: "Details", "Allow in Fire Windows", "Remove from
+  DuckDuckGo". Details shows Version, Source, Permissions and "Remove Extension"
+  (`Preferences/View/PreferencesExtensionsManagementView.swift`).
+- `webext-cws-remove`: the store page's "Remove from DuckDuckGo" (once installed); the toolbar button's right-click
+  menu; Settings → More Options or Details → "Remove Extension"; Debug → Web Extensions → "<name> v<version>" →
+  "Remove the extension". From Settings, a sheet asks "Remove “<name>”?" with "Remove" and "Cancel".
+- `webext-cws-toolbar`: one button per extension that declares an action, next to the application menu button. Its
+  AX id is the extension's install UUID and it has no title (the tooltip is the extension's name), so a proof can't
+  name it in advance; buttons hide on native pages (Settings, New Tab Page). The popup is an `NSPopover` below the
+  button; a second click or a tab switch closes it. Internal users also get "Check for Updates…" and "Extension
+  Compatibility Log…" in its menu (`WebExtensions/WebExtensionNavigationBarUpdater.swift`). In a Fire Window a
+  button shows only for an extension allowed there.
+- `webext-cws-permissions`: an NSAlert "Allow “<name>” additional access?" with "Allow" and "Cancel"; Return picks
+  Cancel (`WebExtensions/View/WebExtensionPermissionPrompt.swift`). For an update: Debug → Web Extensions → "<name>
+  v<version>" → "Simulate Update Needing New Permissions" dims the button with a "!" badge; clicking it shows
+  "<name> needs new permissions" and "Accept Permissions" (`webExtensionUpdatePermissionsPrompt`, on).
+
+## Driving it
+
+Preconditions:
+
+- `LIVE = ["chromewebstore.google.com", …]`: the store page and the extension package (from `clients2.google.com`)
+  are live. Add the hosts the extension opens itself: Bitwarden opens a "Getting Started" tab on bitwarden.com.
+- `AUTOMATION = True`; `navigate()` opens the store page as setup. The action under proof is the button.
+- Pin `webExtensions` and the extension's own flag in `FLAGS`.
+- A VM run starts with no extension installed. On this Mac, check Settings first: a row under Added means the store
+  page offers "Remove from DuckDuckGo" instead.
+
+Per sub-feature:
+
+- `webext-cws-install`: wait (up to 20 s) for `find("Add to DuckDuckGo")`, `mark()`, `click("Add to DuckDuckGo")`
+  (a real click: it's a web button), wait for `find("Add Extension")`, `press("Add Extension")`. Proof:
+  `m_mac_web_extension_installed` fires (param `extension` is the catalog entry, `bitwarden`, or `other`), and the
+  Settings row has an AXToggle with value 1 under "Added". Proved by `examples/t10_cws_install.py`. Not proved: the
+  toolbar button and the "added!" popover; Bitwarden's welcome tab takes the front, and the popover closes on a tab
+  switch.
+- `webext-cws-internal-override`: not driven in a proof. By hand on vm-1, with uBlock Origin Lite
+  (`ddkjiahejlhfcafbddmgiahcphecmpfh`): `click("Internal override", nth=0)` (the AXLink) turned "Unsupported
+  extension" into "Add to DuckDuckGo". Covered by `ChromeWebStoreCatalogTests`
+  (`testOnlyInternalUsersCanInstallExtensionsOutsideTheCatalog`).
+- `webext-cws-settings`: the added state is proved by `examples/t10_cws_install.py`. Not driven: the switch (expect
+  `web_extension_disabled_macos` / `web_extension_enabled_macos`, daily-and-count, so `_count`), Details
+  (`web_extension_details_opened_macos`), "Get" (`web_extension_get_clicked_macos`, opens the store page in a new
+  tab). Covered by `macOS/UnitTests/WebExtensions/ExtensionsManagementPreferencesTests.swift`.
+- `webext-cws-remove`: from Settings, `mark()`, `click("More Options")`, `click("Remove from DuckDuckGo")`, wait for
+  `find("Remove “<name>”?")`, `press("Remove")`. Proof: `m_mac_web_extension_uninstalled` fires, and the row shows
+  "Get" and no AXToggle (it moved to Available). Proved by `examples/t10_cws_install.py`. The store page and toolbar
+  paths aren't driven.
+- `webext-cws-toolbar`: blocked for a worked proof: the button's id is a per-install UUID with no title. By hand: in
+  `ax dump`, the nameless AXButton to the left of `NavigationBarViewController.optionsButton` with an id shaped like a
+  UUID. Clicking it fires `web_extension_toolbar_clicked_macos`. Covered by
+  `macOS/UnitTests/WebExtensions/WebExtensionNavigationBarUpdaterTests.swift`.
+- `webext-cws-permissions`: not driven; a runtime request needs the extension's own UI. Covered by
+  `WebExtensionPermissionPromptTests` and `WebExtensionNavigationBarUpdaterTests`.
+
+No XCUITest covers the store page, the Settings pane or toolbar buttons.
+
+## Gotchas
+
+- The store page loads slowly in a VM: give the first `find` 20 s. The button reads "Add to DuckDuckGo" only after
+  content-scope-scripts relabels it; until then the store's own button is hidden.
+- The sheets and alerts have no AX ids, but their button titles are unique while they show. "Remove" also matches
+  "Remove from DuckDuckGo" while a menu that holds it is open.
+- `find("Added")` also matches Debug menu items such as "bookmark-added-sync": match `value="Added"`.
+- `find` with no match is an error, not an empty list, so prove that something is gone by reading what replaced it
+  (the row's "Get").
+- Bitwarden opens its own tab after install. Other extensions may too: count tabs only before install.
+- A password manager's popup or autofill needs native messaging to its desktop app, which a VM doesn't have: drive
+  those flows on a Mac that has the desktop app, not in a worked proof.

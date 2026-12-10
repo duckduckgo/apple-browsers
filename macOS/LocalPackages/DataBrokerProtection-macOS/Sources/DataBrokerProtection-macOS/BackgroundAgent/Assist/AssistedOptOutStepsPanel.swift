@@ -21,6 +21,7 @@ import DesignResourcesKit
 import DesignResourcesKitIcons
 import SwiftUI
 import SwiftUIExtensions
+import UIComponents
 
 /// How far the record has got, shown by the marker beside it in the side panel.
 enum AssistedOptOutRecordState: Equatable {
@@ -65,7 +66,9 @@ struct AssistedOptOutStepsPanel: View {
             header
             if session.phase == .submitted {
                 AssistedOptOutSentCard(record: session.record, brokerName: session.broker.name)
+                    .assistedOptOutReveal(.easeOut(duration: 0.45).delay(0.1), offset: CGSize(width: 0, height: 10), scale: 0.98)
                 whatHappensNext
+                    .assistedOptOutReveal(.easeOut(duration: 0.4).delay(0.6), offset: CGSize(width: 0, height: 4))
             } else {
                 AssistedOptOutRecordCard(session: session)
                 if session.isOnPrivateEmailStep, session.phase == .agentInControl || session.phase == .userTurn {
@@ -84,11 +87,14 @@ struct AssistedOptOutStepsPanel: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: session.phase == .submitted ? .center : .top, spacing: 8) {
             if session.phase == .submitted {
-                AssistedOptOutRecordMarker(state: .done)
-                    .frame(width: 32, height: 32)
+                Image("AssistedOptOutPaperPlane", bundle: .module)
+                    .resizable()
+                    .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
+                    .assistedOptOutReveal(.timingCurve(0.2, 0.9, 0.3, 1.2, duration: 0.7).delay(0.05),
+                                          offset: CGSize(width: -22, height: 18), rotation: .degrees(-14), scale: 0.7)
             }
             VStack(alignment: .leading, spacing: session.phase == .submitted ? 2 : 6) {
                 Text(title)
@@ -100,6 +106,9 @@ struct AssistedOptOutStepsPanel: View {
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
             }
             .fixedSize(horizontal: false, vertical: true)
+            .assistedOptOutReveal(session.phase == .submitted ? .easeOut(duration: 0.5).delay(0.25) : nil, offset: CGSize(width: 0, height: 4))
+            // The header stays on screen across phases; a new identity on submission lets it reveal again.
+            .id(session.phase == .submitted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -196,6 +205,7 @@ struct AssistedOptOutStepsPanel: View {
                                                               stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
                 }
             }
+            .assistedOptOutReveal(.easeOut(duration: 0.4).delay(0.9), offset: CGSize(width: 0, height: 4))
         case .failed:
             VStack(alignment: .leading, spacing: 16) {
                 feedbackBox
@@ -299,10 +309,12 @@ private struct AssistedOptOutSentCard: View {
 
     var body: some View {
         let green = Color(designSystemColor: .statusGreen, palette: palette)
-        AssistedOptOutRecordRow(record: record, brokerName: brokerName, state: .done, showsDetails: false) {
+        AssistedOptOutRecordRow(record: record, brokerName: brokerName, state: .done, showsDetails: false,
+                                markerReveal: .spring(response: 0.38, dampingFraction: 0.55).delay(0.3)) {
             Text(AssistedOptOutText.requestSent)
                 .font(.system(size: 12))
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
+                .assistedOptOutReveal(.easeOut(duration: 0.35).delay(0.4), offset: CGSize(width: -4, height: 0))
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -319,12 +331,14 @@ private struct AssistedOptOutRecordRow<Status: View>: View {
     let brokerName: String
     let state: AssistedOptOutRecordState
     var showsDetails = true
+    var markerReveal: Animation?
     @ViewBuilder let status: () -> Status
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             AssistedOptOutRecordMarker(state: state)
                 .frame(width: 24, height: 24)
+                .assistedOptOutReveal(markerReveal, scale: 0.4)
                 .accessibilityLabel(state.accessibilityLabel)
             VStack(alignment: .leading, spacing: 2) {
                 Text(record?.name ?? brokerName)
@@ -551,5 +565,62 @@ private extension View {
     /// Fades the view in as it rises into place the first time it appears.
     func assistedOptOutEntrance(offsetY: CGFloat, hasEntered: Binding<Bool>) -> some View {
         modifier(AssistedOptOutEntranceModifier(offsetY: offsetY, hasEntered: hasEntered))
+    }
+}
+
+/// Animates the view in from the given offset, rotation and scale the first time it appears. A nil animation, or Reduce Motion, shows it in place.
+private struct AssistedOptOutRevealModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let animation: Animation?
+    let offset: CGSize
+    let rotation: Angle
+    let scale: CGFloat
+    @State private var isRevealed = false
+
+    func body(content: Content) -> some View {
+        let isHidden = animation != nil && !reduceMotion && !isRevealed
+        content
+            .scaleEffect(isHidden ? scale : 1)
+            .rotationEffect(isHidden ? rotation : .zero)
+            .offset(isHidden ? offset : .zero)
+            .opacity(isHidden ? 0 : 1)
+            .onAppear {
+                guard let animation, !reduceMotion else { return }
+                // Wait a runloop so the hidden frame commits before the animation starts.
+                DispatchQueue.main.async {
+                    withAnimation(animation) { isRevealed = true }
+                }
+            }
+    }
+}
+
+private extension View {
+    func assistedOptOutReveal(_ animation: Animation?, offset: CGSize = .zero, rotation: Angle = .zero, scale: CGFloat = 1) -> some View {
+        modifier(AssistedOptOutRevealModifier(animation: animation, offset: offset, rotation: rotation, scale: scale))
+    }
+}
+
+/// A confetti burst over the whole window shortly after the removal request is sent.
+@MainActor
+struct AssistedOptOutCelebration: View {
+    private static let configuration = ConfettiView.Configuration(particleCount: 140, duration: 3.2)
+
+    @ObservedObject var session: AssistedOptOutSession
+    @State private var isBursting = false
+
+    var body: some View {
+        ZStack {
+            if isBursting {
+                ConfettiView(configuration: Self.configuration)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .task(id: session.phase == .submitted) {
+            isBursting = false
+            guard session.phase == .submitted else { return }
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            isBursting = !Task.isCancelled
+        }
     }
 }

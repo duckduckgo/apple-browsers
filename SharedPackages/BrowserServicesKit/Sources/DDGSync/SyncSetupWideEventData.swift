@@ -27,7 +27,7 @@ public final class SyncSetupWideEventData: WideEventData {
         featureName: "sync-setup",
         mobileMetaType: "ios-sync-setup",
         desktopMetaType: "macos-sync-setup",
-        version: "1.0.0"
+        version: "1.0.1"
     )
 
     public static let currentLaunchID = UUID().uuidString
@@ -57,6 +57,7 @@ public final class SyncSetupWideEventData: WideEventData {
     public var flowVersion: FlowVersion
     public var uiVersion: UIVersion
     public var deviceAuthShown = false
+    public var deviceAuthGracePeriod: Bool?
     public var cameraPermission: CameraPermission?
 #if os(macOS)
     public var syncThisDeviceFallback: Bool? = false
@@ -280,6 +281,7 @@ extension SyncSetupWideEventData {
         static let lastStep = "feature.data.ext.last_step"
         static let steps = "feature.data.ext.steps"
         static let deviceAuthShown = "feature.data.ext.device_auth_shown"
+        static let deviceAuthGracePeriod = "feature.data.ext.device_auth_grace_period"
         static let cameraPermission = "feature.data.ext.camera_permission"
         static let syncThisDeviceFallback = "feature.data.ext.sync_this_device_fallback"
         static let statusReason = "feature.data.ext.status_reason"
@@ -316,6 +318,7 @@ extension SyncSetupWideEventData {
             (Key.lastStep, steps.last?.rawValue),
             (Key.steps, stepsParameter),
             (Key.deviceAuthShown, deviceAuthShown),
+            (Key.deviceAuthGracePeriod, deviceAuthGracePeriod),
             (Key.cameraPermission, cameraPermission?.rawValue),
             (Key.syncThisDeviceFallback, syncThisDeviceFallback),
             (Key.statusReason, statusReason),

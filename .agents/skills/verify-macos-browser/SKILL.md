@@ -15,6 +15,9 @@ evidence, no verdict.
 
 ## 0. Before you start
 
+- **Check that the skill can verify it.** Not verifiable yet: VPN, Personal Information Removal, Subscriptions,
+  Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
+  file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
 - **Ask the user where to run it**, unless they already said:
   - **In a VM** (`--target vm`, or `vm-1`/`vm-2`): never touches their screen. Offer it when one is set up
     (`ssh vm-1 true` works); otherwise mention `VM-SETUP.md` once.
@@ -224,5 +227,5 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
 ## Feature map
 
 `features/` holds only maintained files, each with a fixed contract (see `features/README.md`); today Duck.ai's tab
-and sidebar, app state restoration, and web extensions (bundled and Chrome Web Store). Update the
-file when a run teaches something new about reaching or observing the feature.
+and sidebar, app state restoration, and web extensions (bundled and Chrome Web Store), plus the features the
+skill can't verify yet. Update the file when a run teaches something new about reaching or observing the feature.

@@ -6,7 +6,8 @@ point is incomplete when the change touches others.
 
 The map holds only features someone keeps current: a file here was filled from source and from proofs that pass. Add
 a file only when you will maintain it, with a worked proof in `examples/`. An area with no file has no map yet: read
-the source for its entry points, and write down what you learn in a new file if you'll keep it current.
+the source for its entry points, and write down what you learn in a new file if you'll keep it current. A feature
+this skill can't drive yet is under Not verifiable yet instead, with why.
 `tests/test_features.py` fails when a file listed here is missing, a file isn't listed, or a file breaks the contract.
 
 ## Baseline preconditions
@@ -85,3 +86,24 @@ Keep implementation details out; name user paths, stable handles, required state
   - [Chrome Web Store](./web-extensions-chrome-web-store.md): extensions the user adds from the store page or
     Settings → Password Manager Extensions, the Internal override, toolbar buttons, removal and updates (examples
     `t10_cws_install`, `t11_cws_update`).
+
+## Not verifiable yet
+
+Features this skill can't drive today. When a claim is about one, don't build or reserve a VM for it: report it
+Unverified with the reason its file gives, and verify the rest of the change as usual. SKILL.md names the same list,
+so an agent stops before it starts. A file here moves to Features once a worked proof passes.
+
+Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s in order:
+
+- `Why it can't be verified`: what fails in a verify build or VM, with the source of each fact, and what would
+  unblock it.
+- `How to recognize it`: the entry points and source folders, so a change that touches the feature is caught.
+- `What to do instead`: the report's `unverified` line.
+
+- [VPN](./vpn.md): the VPN button and popover, Settings → VPN, the menu bar app and the system extension.
+- [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the
+  background agent (broker runs: the `ddg-check-pir` skill).
+- [Subscriptions](./subscriptions.md): buying, signing in, restoring and managing the subscription, and everything
+  it unlocks.
+- [Touch ID and password prompts](./device-authentication.md): the prompt before passwords, cards, export and some
+  Sync settings.

@@ -24,6 +24,7 @@ import XCTest
 final class LocalUITestWebsite {
     static let childLinkTitle = "Open child test page"
     static let refreshedHeading = "Refreshed browsing test page"
+    static let duckAISettingsHeading = "Duck.ai Settings route reached"
 
     struct Page {
         let path: String
@@ -44,7 +45,7 @@ final class LocalUITestWebsite {
     private let state: PageState
     let hostAndPort: String
 
-    init() throws {
+    init(serveDuckAISettings: Bool = false) throws {
         let server = HttpServer()
         let state = PageState()
         let pages: [Page] = [.first, .second, .child] + (0..<4).map(Page.bookmark)
@@ -130,6 +131,23 @@ final class LocalUITestWebsite {
                         }
                     }
                 }
+            }
+        }
+        if serveDuckAISettings {
+            server["/"] = { request in
+                guard request.queryParams.count == 1,
+                      request.queryParams.first?.0 == "settings",
+                      request.queryParams.first?.1 == "open" else { return .notFound }
+                let html = """
+                <!doctype html>
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <h1>\(Self.duckAISettingsHeading)</h1>
+                """
+                let body = Array(html.utf8)
+                return .raw(200, "OK", [
+                    "Content-Type": "text/html; charset=utf-8",
+                    "Content-Length": String(body.count),
+                ]) { try $0.write(body) }
             }
         }
         server.listenAddressIPv4 = "127.0.0.1"

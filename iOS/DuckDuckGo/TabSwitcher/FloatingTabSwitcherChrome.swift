@@ -21,6 +21,7 @@ import UIKit
 import Core
 import DesignResourcesKit
 import DesignResourcesKitIcons
+import Persistence
 
 /// The floating ("liquid glass") tab switcher chrome. It uses system bars to render liquid glass
 /// on iOS 26+ and falls back to solid bar backgrounds on earlier versions.
@@ -61,6 +62,38 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     private var interfaceMode: TabSwitcherViewController.InterfaceMode = .regularSize
 
     var actions = TabSwitcherChromeActions()
+
+    private let duoSupportSettings: any KeyedStoring<DuoSupportDebugKeys> = UserDefaults.app.keyedStoring()
+    private let verticalBarControls: VerticalBarControlsView = {
+        let controls = VerticalBarControlsView()
+        controls.topCapsuleTint = UIColor(designSystemColor: .accentPrimary)
+        return controls
+    }()
+    private var refreshForVerticalBarChange: (() -> Void)?
+
+    /// Drawn on the accent-tinted top capsule, matching the prominent Done in the navigation bar.
+    private lazy var verticalBarDoneButton: UIButton = {
+        var configuration = UIButton.Configuration.plain()
+        configuration.image = DesignSystemImages.Glyphs.Size24.check
+        configuration.baseForegroundColor = .white
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.actions.onDoneTapped?()
+        })
+        button.accessibilityLabel = UserText.navigationTitleDone
+        button.accessibilityIdentifier = "TabSwitcher.Button.Done"
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: BrowserChromeButton.toolbarButtonSize),
+            button.heightAnchor.constraint(equalToConstant: BrowserChromeButton.toolbarButtonSize),
+        ])
+        return button
+    }()
+
+    /// On iPhone Duo's front screen Done joins the browser's controls in the vertical bar, as Safari does.
+    private var hostsDoneInVerticalBar: Bool {
+        guard let hostView, UIDevice.current.userInterfaceIdiom == .phone else { return false }
+        return VerticalBarControlsView.hasVerticalBar(in: hostView) && duoSupportSettings.hostsControlsInVerticalBar
+    }
 
     var fireButton: UIBarButtonItem {
         fireItem
@@ -207,6 +240,17 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         closeTabsItem.accessibilityIdentifier = "TabSwitcher.Button.CloseSelected"
 
         attachTopScrollViewInteraction()
+        registerForVerticalBarChanges(in: view)
+    }
+
+    private func registerForVerticalBarChanges(in view: UIView) {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            view.registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { [weak self] (_: UIView, _) in
+                self?.refreshForVerticalBarChange?()
+            }
+        }
+#endif
     }
 
     var scrollViewTopInteraction: UIInteraction?
@@ -342,6 +386,12 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
 
         let isDoneEnabled = params.canDismissOnEmpty || params.totalCount > 0
         doneItem.isEnabled = isDoneEnabled
+        verticalBarDoneButton.isEnabled = isDoneEnabled
+        refreshForVerticalBarChange = { [weak self] in
+            self?.update(state: state, tabsStyle: tabsStyle, canShowSelectionMenu: canShowSelectionMenu, isEditing: isEditing)
+        }
+        let showsDoneInVerticalBar = params.interfaceMode == .regularSize && !isEditing && hostsDoneInVerticalBar
+        verticalBarControls.setButtons(top: showsDoneInVerticalBar ? [verticalBarDoneButton] : [], bottom: [])
 
         if params.interfaceMode == .editingLargeSize {
             navigationItem.title = nil
@@ -373,7 +423,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
             navigationItem.title = nil
             navigationItem.titleView = centerTitleView()
             navigationItem.leftBarButtonItems = [tabsStyleItem]
-            navigationItem.rightBarButtonItems = [doneItem]
+            navigationItem.rightBarButtonItems = showsDoneInVerticalBar ? [] : [doneItem]
 
             var items: [UIBarButtonItem] = [editMenuItem, .flexibleSpace(), fireItem, .flexibleSpace(), plusItem]
             if params.showAIChat {
@@ -440,7 +490,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         NSLayoutConstraint.deactivate(layoutConstraints)
         layoutConstraints = []
 
-        [navigationBar, toolbar, fallbackTopBackgroundView, contentView].forEach { $0.removeFromSuperview() }
+        [navigationBar, toolbar, fallbackTopBackgroundView, contentView, verticalBarControls].forEach { $0.removeFromSuperview() }
 
         // Content sits behind the glass bars so it scrolls under them.
         hostView.addSubview(contentView)
@@ -449,6 +499,8 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         }
         hostView.addSubview(toolbar)
         hostView.addSubview(navigationBar)
+        hostView.addSubview(verticalBarControls)
+        verticalBarControls.translatesAutoresizingMaskIntoConstraints = false
 
         let topGuide: UILayoutGuide
         if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
@@ -466,6 +518,11 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
             contentView.leadingAnchor.constraint(equalTo: hostView.safeAreaLayoutGuide.leadingAnchor),
             contentView.trailingAnchor.constraint(equalTo: hostView.safeAreaLayoutGuide.trailingAnchor),
             contentView.bottomAnchor.constraint(equalTo: hostView.bottomAnchor),
+
+            verticalBarControls.topAnchor.constraint(equalTo: hostView.topAnchor),
+            verticalBarControls.bottomAnchor.constraint(equalTo: hostView.bottomAnchor),
+            verticalBarControls.leadingAnchor.constraint(equalTo: hostView.leadingAnchor),
+            verticalBarControls.trailingAnchor.constraint(equalTo: hostView.trailingAnchor),
         ]
 
         if #available(iOS 26.0, *) {

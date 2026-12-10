@@ -357,6 +357,10 @@ final class UnifiedSuggestionsHost {
         viewModel.releaseEscapeHatch(after: delay)
     }
 
+    func rideWithCard(_ glide: FocusedCardGlide) {
+        viewModel.rideWithCard(glide)
+    }
+
     /// iPhone landscape suppresses the empty state (no room) — matches the unfocused NTP.
     func setLandscape(_ value: Bool) {
         viewModel.setLandscape(value)

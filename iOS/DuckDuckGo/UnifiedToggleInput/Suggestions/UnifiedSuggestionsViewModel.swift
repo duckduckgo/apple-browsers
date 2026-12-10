@@ -74,6 +74,7 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     @Published private(set) var embeddedEscapeHatchGeometry: EmbeddedEscapeHatchGeometry?
     /// Hidden while the input card glides across the hatch's place.
     @Published private(set) var isEscapeHatchHeld = false
+    @Published private(set) var cardRide = FocusedCardRide()
     var embeddedEscapeHatchFrame: CGRect? { embeddedEscapeHatchGeometry?.frame }
     var embeddedEscapeHatchDestinationFrame: CGRect? {
         embeddedEscapeHatchGeometry?.destinationFrame(contentTopInset: contentTopInset)
@@ -358,6 +359,12 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     func releaseEscapeHatch(after delay: TimeInterval) {
         guard isEscapeHatchHeld else { return }
         withAnimation(.easeOut(duration: CardLandingReveal.fadeInDuration).delay(delay)) { isEscapeHatchHeld = false }
+    }
+
+    func rideWithCard(_ glide: FocusedCardGlide) {
+        withAnimation(FocusedCardMover.glideAnimation) {
+            cardRide = FocusedCardRide(count: cardRide.count + 1, travel: glide.travel)
+        }
     }
 
     func setEmbeddedEscapeHatchGeometry(_ geometry: EmbeddedEscapeHatchGeometry?) {

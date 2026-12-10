@@ -17,7 +17,15 @@
 //  limitations under the License.
 //
 
+import SwiftUI
 import UIKit
+
+/// A glide of the focused card: when it first reaches its slot, and how far it travels to get there.
+struct FocusedCardGlide {
+    let arrivalTime: TimeInterval
+    /// The card's start offset from its slot; content resting on the card starts there too.
+    let travel: CGFloat
+}
 
 /// Moves the focused input card between the top bar and the keyboard. The glide is a transform, so the extra
 /// layout passes a keyboard or mode change triggers can't make the card jump.
@@ -27,6 +35,8 @@ final class FocusedCardMover {
     /// overshoots it by about 2.5% of the travel and settles by about 0.4 s.
     private static let glideSpring = GlideSpring(perceptualDuration: 0.32, bounce: 0.24)
     private static let transformAnimationKey = "transform"
+    /// The glide's spring for SwiftUI content that moves with the card.
+    static var glideAnimation: Animation { glideSpring.animation }
 
     private static let appearDuration: TimeInterval = 0.2
     private static let sinkDuration: TimeInterval = 0.3
@@ -44,8 +54,7 @@ final class FocusedCardMover {
 
     /// Moves the card to its new layout at once, then glides it there from where it is on screen right now, even
     /// mid-glide. `animations` run on the same spring and measure the card at its final place.
-    /// Returns how long the card takes to first reach its slot, for what should appear as it lands.
-    func glide(applyLayout: () -> Void, animations: @escaping () -> Void) -> TimeInterval {
+    func glide(applyLayout: () -> Void, animations: @escaping () -> Void) -> FocusedCardGlide {
         let startY = presentedMinY(of: input)
         UIView.performWithoutAnimation {
             card.layer.removeAnimation(forKey: Self.transformAnimationKey)
@@ -56,11 +65,12 @@ final class FocusedCardMover {
             space.layoutIfNeeded()
             card.transform = CGAffineTransform(translationX: 0, y: startY - minY(of: input))
         }
+        let travel = card.transform.ty
         Self.glideSpring.animate {
             self.card.transform = .identity
             animations()
         }
-        return Self.glideSpring.arrivalTime
+        return FocusedCardGlide(arrivalTime: Self.glideSpring.arrivalTime, travel: travel)
     }
 
     /// Moves the card to its new layout inside an animation already running, such as a rotation, on that animation's timing.
@@ -158,6 +168,8 @@ private struct GlideSpring {
                            options: options, animations: animations)
         }
     }
+
+    var animation: Animation { .spring(response: perceptualDuration, dampingFraction: dampingRatio) }
 
     /// When the spring first crosses its target.
     var arrivalTime: TimeInterval {

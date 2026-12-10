@@ -116,6 +116,7 @@ struct UnifiedSuggestionsView: View {
                                                    isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
                                                    inputBottomClearance: viewModel.inputBottomClearance,
                                                    topBarBottomInWindow: viewModel.topBarBottomInWindow,
+                                                   cardRide: viewModel.cardRide,
                                                    contentTopInset: viewModel.contentTopInset,
                                                    usesScrollableEscapeHatch: usesScrollableEscapeHatch,
                                                    // The hidden hatch has no logo to place, so it reports no geometry.
@@ -153,7 +154,8 @@ struct UnifiedSuggestionsView: View {
                                       escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
                                       isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
                                       inputBottomClearance: viewModel.inputBottomClearance,
-                                      topBarBottomInWindow: viewModel.topBarBottomInWindow)
+                                      topBarBottomInWindow: viewModel.topBarBottomInWindow,
+                                      cardRide: viewModel.cardRide)
             .opacity(isVisible ? 1 : 0)
             .allowsHitTesting(isVisible)
             .accessibilityHidden(!isVisible)

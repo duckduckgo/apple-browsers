@@ -778,21 +778,26 @@ extension MainViewController {
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
         backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
-        // Unseen: the focused content is covered by its old look, or not shown at all.
-        coordinator.contentViewController.holdEscapeHatch()
+        // A card rising to the top bar glides across the hatch's place; one sinking to the keyboard carries it.
+        if !position.isBottom {
+            coordinator.contentViewController.holdEscapeHatch()
+        }
         // The page's modules sit against the card, so they move to their new pose with it.
         let placeModulesWithCard: () -> Void = { [weak self] in
             self?.refreshFocusedNewTabPagePose(animated: false)
             self?.revealNewTabPageModulesUnderGlidingCard()
         }
         // The content crossfades in place, so its insets for the new card position apply at once.
-        let cardArrival = coordinator.contentViewController.placeContentWithoutAnimation {
+        let glide = coordinator.contentViewController.placeContentWithoutAnimation {
             viewCoordinator.moveTopBarCard(to: position,
                                            motion: motion,
                                            resize: { coordinator.moveOmnibarCard(to: position, inputMode: mode) },
                                            alongside: placeModulesWithCard)
         }
-        revealEscapeHatches(after: cardArrival, coordinator: coordinator)
+        revealEscapeHatches(after: glide.arrivalTime, coordinator: coordinator)
+        if position.isBottom {
+            coordinator.contentViewController.rideWithCard(glide)
+        }
         // The glide commits the mode, so the new look is the new mode's.
         if let backdropView {
             revealNewLook(of: backdropView, backdrop, coordinator: coordinator)

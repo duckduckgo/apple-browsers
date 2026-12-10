@@ -98,7 +98,8 @@ private struct WelcomeHeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// Duck.ai's backdrop above a bottom input card: the page's sections stacked up from the card, or the welcome when there are none.
+/// Duck.ai's backdrop above a bottom input card: the page's sections stacked up from the card, and the welcome
+/// centred in the space left above them.
 struct DuckAIWelcomeStackView: View {
 
     var syncPromo: AnyView?
@@ -106,10 +107,15 @@ struct DuckAIWelcomeStackView: View {
     var escapeHatch: EscapeHatchModel?
     var showsEscapeHatch = true
     var isEscapeHatchHeld = false
+    /// Draws the hatch the way the page draws it in Search: the redesigned module, or the legacy card and pill.
+    var usesRedesignedEscapeHatch = false
     /// The card's height above the host's bottom edge.
     var inputBottomClearance: CGFloat = 0
     /// Where the focused top bar ends, in window coordinates.
     var topBarBottomInWindow: CGFloat = 0
+    var cardRide = FocusedCardRide()
+
+    @State private var sectionsHeight: CGFloat = 0
 
     var body: some View {
         if let messagesModel {
@@ -123,13 +129,14 @@ struct DuckAIWelcomeStackView: View {
         let layout = UnifiedSuggestionsContentResolver.welcomeLayout(hasEscapeHatch: escapeHatch != nil,
                                                                      hasSyncPromo: syncPromo != nil,
                                                                      hasMessages: hasMessages)
-        return Group {
-            if layout.showsLogo {
-                // Centred between the top bar and the card, which the clearance places where the keyboard ends up.
-                DuckAIWelcomeView(bandTopInWindow: topBarBottomInWindow)
-                    .padding(.bottom, inputBottomClearance)
-            } else {
+        let sectionsReach = layout.sectionsBottomUp.isEmpty ? 0 : sectionsHeight + Metrics.gapAboveInput
+        return ZStack {
+            // The clearance places the card where the keyboard ends up, so the welcome never moves with it.
+            DuckAIWelcomeView(bandTopInWindow: topBarBottomInWindow)
+                .padding(.bottom, inputBottomClearance + sectionsReach)
+            if !layout.sectionsBottomUp.isEmpty {
                 sections(layout.sectionsBottomUp)
+                    .modifier(RidesWithFocusedCard(ride: cardRide))
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
@@ -142,6 +149,8 @@ struct DuckAIWelcomeStackView: View {
                 VStack(spacing: Metrics.sectionSpacing) {
                     ForEach(sectionsBottomUp.reversed(), id: \.self, content: section)
                 }
+                .background(GeometryReader { Color.clear.preference(key: SectionsHeightKey.self, value: $0.size.height) })
+                .onPreferenceChange(SectionsHeightKey.self) { sectionsHeight = $0 }
                 .padding(.bottom, inputBottomClearance + Metrics.gapAboveInput)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .bottom)
             }
@@ -158,13 +167,11 @@ struct DuckAIWelcomeStackView: View {
         switch section {
         case .escapeHatch:
             if let escapeHatch {
-                RedesignedEscapeHatchView(model: escapeHatch)
-                    .frame(maxWidth: .infinity)
+                escapeHatchView(escapeHatch)
                     .padding(.horizontal, Metrics.horizontalMargin)
                     .opacity(showsEscapeHatch && !isEscapeHatchHeld ? 1 : 0)
                     .allowsHitTesting(showsEscapeHatch)
                     .accessibilityHidden(!showsEscapeHatch)
-                    .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
                     .transition(.identity)
             }
         case .syncPromo:
@@ -177,13 +184,61 @@ struct DuckAIWelcomeStackView: View {
         }
     }
 
+    @ViewBuilder
+    private func escapeHatchView(_ escapeHatch: EscapeHatchModel) -> some View {
+        if usesRedesignedEscapeHatch {
+            RedesignedEscapeHatchView(model: escapeHatch)
+                .frame(maxWidth: .infinity)
+                .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+        } else {
+            EscapeHatchView(model: escapeHatch)
+        }
+    }
+
     private enum Metrics {
-        /// Keeps the welcome where the design places it, and every section clear of the focused top bar.
+        /// Keeps every section clear of the focused top bar.
         static let topBarClearance: CGFloat = 70
         static let horizontalMargin: CGFloat = 16
         static let sectionSpacing: CGFloat = 16
         static let gapAboveInput: CGFloat = 8
     }
+}
+
+private struct SectionsHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// The latest glide of the focused card, for content resting on it.
+struct FocusedCardRide: Equatable {
+    var count = 0
+    var travel: CGFloat = 0
+}
+
+/// Starts the content at the card's old place and brings it in with the card, fading in on the way.
+private struct RidesWithFocusedCard: ViewModifier, Animatable {
+    /// Animates towards `ride.count`; the distance left to it is the share of the travel still to go.
+    var progress: Double
+    let ride: FocusedCardRide
+
+    init(ride: FocusedCardRide) {
+        self.ride = ride
+        progress = Double(ride.count)
+    }
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let remaining = min(max(Double(ride.count) - progress, -1), 1)
+        content
+            .offset(y: ride.travel * remaining)
+            .opacity(min(max((1 - remaining) / Self.fadeInShareOfTravel, 0), 1))
+    }
+
+    private static let fadeInShareOfTravel = 0.6
 }
 
 /// Reads whether the page has messages, so the stack updates as they come and go.

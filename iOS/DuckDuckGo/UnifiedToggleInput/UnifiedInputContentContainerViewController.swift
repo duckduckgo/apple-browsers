@@ -398,6 +398,11 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         unifiedSuggestionsHost?.releaseEscapeHatch(after: delay)
     }
 
+    /// The sections stacked on a bottom card glide in with it.
+    func rideWithCard(_ glide: FocusedCardGlide) {
+        unifiedSuggestionsHost?.rideWithCard(glide)
+    }
+
     /// Calls `perform` once the suggestions answer the current mode's query, or after `limit` if they don't by then.
     /// A newer call replaces a pending one.
     func whenSuggestionsSettle(within limit: TimeInterval, perform: @escaping () -> Void) {

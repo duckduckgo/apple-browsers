@@ -717,11 +717,11 @@ class MainViewCoordinator {
     }
 
     /// The one real card moves between the top bar and the keyboard while it resizes; a crossfade between two
-    /// copies would read as a doubled view. Returns how long the card takes to reach its new slot.
+    /// copies would read as a doubled view.
     func moveTopBarCard(to position: UnifiedToggleInputCardPosition,
                         motion: FocusedCardMotion,
                         resize: @escaping () -> CGFloat,
-                        alongside: @escaping () -> Void) -> TimeInterval {
+                        alongside: @escaping () -> Void) -> FocusedCardGlide {
         let applyLayout: () -> Void
         switch position {
         case .bottom:
@@ -741,7 +741,7 @@ class MainViewCoordinator {
             return focusedCardMover.glide(applyLayout: applyLayout, animations: animations)
         case .withRunningAnimation(let duration):
             focusedCardMover.move(applyLayout: applyLayout, animations: animations)
-            return duration
+            return FocusedCardGlide(arrivalTime: duration, travel: 0)
         }
     }
 

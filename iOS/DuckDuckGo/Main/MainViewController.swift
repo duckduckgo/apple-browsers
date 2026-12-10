@@ -2169,7 +2169,9 @@ class MainViewController: UIViewController {
 
         let barView = viewCoordinator.omniBar.barView
         let fieldSize = barView.restingSearchFieldSize
-        let centerX = view.bounds.midX
+        // The navigation bar stays beside iPhone Duo's vertical bar, so centre on the space it occupies.
+        let verticalBarInsets = BrowserToolbarView.verticalBarInsets(in: view)
+        let centerX = view.bounds.inset(by: UIEdgeInsets(top: 0, left: verticalBarInsets.left, bottom: 0, right: verticalBarInsets.right)).midX
         let centerY: CGFloat
         switch appSettings.currentAddressBarPosition {
         case .top:

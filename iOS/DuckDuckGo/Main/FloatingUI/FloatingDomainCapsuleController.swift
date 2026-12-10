@@ -280,10 +280,15 @@ final class FloatingDomainCapsuleController {
             boundsMaxY: view.bounds.maxY,
             safeAreaInsets: view.safeAreaInsets,
             capsuleHeight: capsuleHeight)
-        return CGRect(x: view.bounds.midX - capsuleWidth / 2,
+        return CGRect(x: Self.centerX(expandedFrame: expandedFrame, in: view) - capsuleWidth / 2,
                       y: restCenterY - capsuleHeight / 2,
                       width: capsuleWidth,
                       height: capsuleHeight)
+    }
+
+    /// The bar's centre, which is off the view's centre when the bar sits beside iPhone Duo's vertical bar.
+    private static func centerX(expandedFrame: CGRect, in view: UIView) -> CGFloat {
+        expandedFrame.isEmpty ? view.bounds.midX : expandedFrame.midX
     }
 
     /// Top bar and Reduce Motion: the pill holds the bar's `expandedFrame` through the cross-fade,
@@ -298,7 +303,10 @@ final class FloatingDomainCapsuleController {
         let width = rest.width + (expandedFrame.width - rest.width) * morphP
         let height = rest.height + (expandedFrame.height - rest.height) * morphP
         let centerY = rest.midY + (expandedFrame.midY - rest.midY) * morphP
-        applyGeometry(frame: CGRect(x: view.bounds.midX - width / 2, y: centerY - height / 2, width: width, height: height),
+        applyGeometry(frame: CGRect(x: Self.centerX(expandedFrame: expandedFrame, in: view) - width / 2,
+                                    y: centerY - height / 2,
+                                    width: width,
+                                    height: height),
                       cornerRadius: nil,
                       addressBarPosition: addressBarPosition)
     }

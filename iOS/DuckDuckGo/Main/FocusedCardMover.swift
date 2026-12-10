@@ -28,7 +28,6 @@ final class FocusedCardMover {
     private static let glideSpring = GlideSpring(perceptualDuration: 0.32, bounce: 0.24)
     private static let transformAnimationKey = "transform"
 
-    /// The minimum ride, so a keyboard that reports no duration still moves the card instead of snapping it.
     private static let appearDuration: TimeInterval = 0.2
 
     private let card: UIView
@@ -61,6 +60,17 @@ final class FocusedCardMover {
             animations()
         }
         return Self.glideSpring.arrivalTime
+    }
+
+    /// Moves the card to its new layout inside an animation already running, such as a rotation, on that animation's timing.
+    func move(applyLayout: () -> Void, animations: () -> Void) {
+        card.layer.removeAnimation(forKey: Self.transformAnimationKey)
+        card.transform = .identity
+        input.transform = .identity
+        input.alpha = 1
+        applyLayout()
+        animations()
+        space.layoutIfNeeded()
     }
 
     /// Places the card in its new slot at once and fades it in there, for an entry that shouldn't cross the screen.

@@ -642,6 +642,13 @@ class MainViewCoordinator {
 
     // MARK: - Top address bar: Duck.ai card above the keyboard
 
+    /// How the card reaches a new slot: its own glide for a mode switch, or the timing of an animation already
+    /// running that moves the whole screen, such as a rotation.
+    enum FocusedCardMotion {
+        case glide
+        case withRunningAnimation(duration: TimeInterval)
+    }
+
     /// Where the focused card sits while the address bar is at the top, and whether its layout has caught up.
     enum TopBarCardPlacement: Equatable {
         case top
@@ -732,12 +739,12 @@ class MainViewCoordinator {
         topBarCardPlacement = .aboveKeyboard
     }
 
-    /// Mode switch mid-session: the one real card glides between the top bar and the keyboard while it resizes.
-    /// A crossfade between two copies would read as a doubled view.
-    /// Returns how long the card takes to reach its new slot.
-    func glideTopBarCard(to position: UnifiedToggleInputCardPosition,
-                         resize: @escaping () -> CGFloat,
-                         alongside: @escaping () -> Void) -> TimeInterval {
+    /// The one real card moves between the top bar and the keyboard while it resizes; a crossfade between two
+    /// copies would read as a doubled view. Returns how long the card takes to reach its new slot.
+    func moveTopBarCard(to position: UnifiedToggleInputCardPosition,
+                        motion: FocusedCardMotion,
+                        resize: @escaping () -> CGFloat,
+                        alongside: @escaping () -> Void) -> TimeInterval {
         let applyLayout: () -> Void
         switch position {
         case .bottom:
@@ -747,10 +754,17 @@ class MainViewCoordinator {
             topBarCardPlacement = .top
             applyLayout = restoreTopBarCardTopLayout
         }
-        return focusedCardMover.glide(applyLayout: applyLayout) {
+        let animations = {
             self.constraints.navigationBarContainerHeight.constant = resize()
             self.superview.layoutIfNeeded()
             alongside()
+        }
+        switch motion {
+        case .glide:
+            return focusedCardMover.glide(applyLayout: applyLayout, animations: animations)
+        case .withRunningAnimation(let duration):
+            focusedCardMover.move(applyLayout: applyLayout, animations: animations)
+            return duration
         }
     }
 

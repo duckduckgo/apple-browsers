@@ -4102,7 +4102,7 @@ class MainViewController: UIViewController {
         self.showMenuHighlighterIfNeeded()
         updateChromeForDuckPlayer()
 
-        coordinator.animate { _ in
+        coordinator.animate { context in
             toolbarSnapshot?.alpha = 0
             if isShowingToolbar {
                 self.viewCoordinator.toolbar.alpha = 1
@@ -4115,6 +4115,7 @@ class MainViewController: UIViewController {
             self.swipeTabsCoordinator?.invalidateLayout()
             self.deferredFireOrientationPixel()
             self.refreshFocusedNewTabPagePose()
+            self.placeFocusedCardForNewOrientation(alongside: context)
         } completion: { [weak self] _ in
             guard let self else {
                 assertionFailure()
@@ -4169,7 +4170,6 @@ class MainViewController: UIViewController {
         }
 
         ViewHighlighter.updatePositions()
-        placeFocusedCardForCurrentOrientation()
         // iOS reframes the keyboard post-rotation with no animation, so the UTI height can only
         // be corrected now; ease it so it settles into place instead of hard-snapping.
         UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseInOut) {

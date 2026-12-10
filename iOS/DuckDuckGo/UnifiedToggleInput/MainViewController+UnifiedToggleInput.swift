@@ -761,14 +761,17 @@ extension MainViewController {
         coordinator.pushContentInsets()
     }
 
-    /// Orientation is an input to the card's placement, so a rotation places it again as a mode switch does.
-    func placeFocusedCardForCurrentOrientation() {
+    /// Orientation is an input to the card's placement, so a rotation places it again, moving with the rotation.
+    func placeFocusedCardForNewOrientation(alongside transition: UIViewControllerTransitionCoordinatorContext) {
         guard let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession else { return }
-        moveTopBarCardIfNeeded(for: coordinator.inputMode, coordinator: coordinator)
+        moveTopBarCardIfNeeded(for: coordinator.inputMode, coordinator: coordinator,
+                               motion: .withRunningAnimation(duration: transition.transitionDuration))
     }
 
-    /// The card glides between the top bar and the keyboard while the content behind it crossfades in place.
-    private func moveTopBarCardIfNeeded(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
+    /// The card moves between the top bar and the keyboard while the content behind it crossfades in place.
+    private func moveTopBarCardIfNeeded(for mode: TextEntryMode,
+                                        coordinator: UnifiedToggleInputCoordinator,
+                                        motion: MainViewCoordinator.FocusedCardMotion = .glide) {
         guard appSettings.currentAddressBarPosition == .top else { return }
         let position = focusedCardPosition(for: mode)
         guard position.isBottom != viewCoordinator.isTopBarCardAtKeyboard else { return }
@@ -784,9 +787,10 @@ extension MainViewController {
         }
         // The content crossfades in place, so its insets for the new card position apply at once.
         let cardArrival = coordinator.contentViewController.placeContentWithoutAnimation {
-            viewCoordinator.glideTopBarCard(to: position,
-                                            resize: { coordinator.moveOmnibarCard(to: position, inputMode: mode) },
-                                            alongside: placeModulesWithCard)
+            viewCoordinator.moveTopBarCard(to: position,
+                                           motion: motion,
+                                           resize: { coordinator.moveOmnibarCard(to: position, inputMode: mode) },
+                                           alongside: placeModulesWithCard)
         }
         revealEscapeHatches(after: cardArrival, coordinator: coordinator)
         // The glide commits the mode, so the new look is the new mode's.

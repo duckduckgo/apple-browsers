@@ -134,7 +134,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     let bookmarkManager: BookmarkManager
     let fireproofDomains: FireproofDomains
-    private let featureFlagger: FeatureFlagger
+    let featureFlagger: FeatureFlagger
     private let aiChatMenuConfig: AIChatMenuVisibilityConfigurable
     private let nativeStorageHandler: DuckAiNativeStorageHandling?
     private let pinnedTabsManagerProvider: PinnedTabsManagerProviding = Application.appDelegate.pinnedTabsManagerProvider

@@ -219,4 +219,36 @@ struct IPadHomeButtonTests {
         #expect(delegate.homePressedCount == 1)
         #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: AddressBarHomeButtonPixel.pressed, frequency: .dailyAndCount)])
     }
+
+    // MARK: - Settings toggle
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning the Settings toggle on saves the preference and fires the daily on pixel", .timeLimit(.minutes(1)))
+    func settingsToggleOnSavesAndFiresOnPixel() {
+        let pixelFiring = PixelKitMock()
+
+        SettingsViewModel.setShowHomeButtonOnIPad(true, appSettings: appSettings, pixelFiring: pixelFiring)
+
+        #expect(appSettings.showHomeButtonOnIPad)
+        #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: AddressBarHomeButtonPixel.settingOn, frequency: .daily)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Turning the Settings toggle off saves the preference and fires the daily off pixel", .timeLimit(.minutes(1)))
+    func settingsToggleOffSavesAndFiresOffPixel() {
+        let pixelFiring = PixelKitMock()
+        appSettings.showHomeButtonOnIPad = true
+
+        SettingsViewModel.setShowHomeButtonOnIPad(false, appSettings: appSettings, pixelFiring: pixelFiring)
+
+        #expect(!appSettings.showHomeButtonOnIPad)
+        #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: AddressBarHomeButtonPixel.settingOff, frequency: .daily)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Settings toggle pixels use their defined names", .timeLimit(.minutes(1)))
+    func settingsTogglePixelNames() {
+        #expect(AddressBarHomeButtonPixel.settingOn.name == "address-bar_home-button_setting_on")
+        #expect(AddressBarHomeButtonPixel.settingOff.name == "address-bar_home-button_setting_off")
+    }
 }

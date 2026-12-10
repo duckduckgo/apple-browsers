@@ -4891,6 +4891,9 @@ Take back control of your personal information with the browser designed for dat
 /* Footer (iPad only) shown below the Hide Tab Bar While Scrolling toggle, explaining where the behavior applies */
 "settings.appearance.hide.tab.bar.while.scrolling.footer" = "Available on most websites. Duck.ai, maps, and games may keep the tab bar visible.";
 
+/* Settings screen toggle (iPad only) that shows a Home button in the address bar, which opens a New Tab Page in the current tab */
+"settings.appearance.show.home.button" = "Show Home Button";
+
 /* Settings screen cell for opening links in associated apps */
 "settings.associated.apps" = "Open Links in Associated Apps";
 

@@ -355,26 +355,23 @@ private struct AssistedOptOutRecordRow<Status: View>: View {
 @MainActor
 private struct AssistedOptOutProgressBar: View {
     @Environment(\.designSystemPalette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let count: Int
     let current: Int
     let state: AssistedOptOutRecordState
-    @State private var isDimmed = false
 
     var body: some View {
         HStack(spacing: 3) {
             ForEach(0..<max(count, 1), id: \.self) { index in
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(color(at: index))
-                    .opacity(index == current && state == .running && isDimmed ? 0.45 : 1)
-                    .frame(height: 4)
+                if index == current && state == .running {
+                    AssistedOptOutPulsingSegment(color: color(at: index))
+                } else {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(color(at: index))
+                        .frame(height: 4)
+                }
             }
         }
         .accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { isDimmed = true }
-        }
     }
 
     private func color(at index: Int) -> Color {
@@ -459,10 +456,7 @@ private struct AssistedOptOutErrorCard: View {
 @MainActor
 private struct AssistedOptOutRecordMarker: View {
     @Environment(\.designSystemPalette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: AssistedOptOutRecordState
-    @State private var isSpinning = false
-    @State private var isPulsing = false
 
     var body: some View {
         switch state {
@@ -475,29 +469,8 @@ private struct AssistedOptOutRecordMarker: View {
                         .foregroundColor(Color(designSystemColor: .accentContentPrimary, palette: palette))
                 )
         case .running:
-            let accent = Color(designSystemColor: .accentPrimary, palette: palette)
-            let dotIsFull = isPulsing || reduceMotion
             ring(.containerBorderSecondary)
-                .overlay(
-                    Circle()
-                        .trim(from: 0, to: 0.25)
-                        .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .padding(1)
-                        .rotationEffect(.degrees(isSpinning ? 360 : 0))
-                )
-                .overlay(
-                    Circle()
-                        .fill(accent.opacity(0.9))
-                        .frame(width: 5, height: 5)
-                        .scaleEffect(dotIsFull ? 1 : 0.6)
-                        .opacity(dotIsFull ? 1 : 0.45)
-                )
-                .onAppear {
-                    if !reduceMotion {
-                        withAnimation(.timingCurve(0.55, 0.15, 0.45, 0.85, duration: 1).repeatForever(autoreverses: false)) { isSpinning = true }
-                        withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { isPulsing = true }
-                    }
-                }
+                .overlay(AssistedOptOutRunningIndicator())
         case .userTurn:
             ring(.statusYellowPrimary)
                 .overlay(Circle().fill(Color(designSystemColor: .statusYellowPrimary, palette: palette)).frame(width: 8, height: 8))
@@ -516,6 +489,56 @@ private struct AssistedOptOutRecordMarker: View {
         Circle()
             .fill(Color(designSystemColor: .surfaceTertiary, palette: palette))
             .overlay(Circle().strokeBorder(Color(designSystemColor: color, palette: palette), lineWidth: 2))
+    }
+}
+
+/// A separate view so its animation starts again each time the run goes back to running.
+@MainActor
+private struct AssistedOptOutRunningIndicator: View {
+    @Environment(\.designSystemPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isSpinning = false
+    @State private var isPulsing = false
+
+    var body: some View {
+        let accent = Color(designSystemColor: .accentPrimary, palette: palette)
+        let dotIsFull = isPulsing || reduceMotion
+        ZStack {
+            Circle()
+                .trim(from: 0, to: 0.25)
+                .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .padding(1)
+                .rotationEffect(.degrees(isSpinning ? 360 : 0))
+            Circle()
+                .fill(accent.opacity(0.9))
+                .frame(width: 5, height: 5)
+                .scaleEffect(dotIsFull ? 1 : 0.6)
+                .opacity(dotIsFull ? 1 : 0.45)
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.timingCurve(0.55, 0.15, 0.45, 0.85, duration: 1).repeatForever(autoreverses: false)) { isSpinning = true }
+            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { isPulsing = true }
+        }
+    }
+}
+
+/// A separate view so the pulse starts again on each new step.
+@MainActor
+private struct AssistedOptOutPulsingSegment: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let color: Color
+    @State private var isDimmed = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 2)
+            .fill(color)
+            .opacity(isDimmed ? 0.45 : 1)
+            .frame(height: 4)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { isDimmed = true }
+            }
     }
 }
 

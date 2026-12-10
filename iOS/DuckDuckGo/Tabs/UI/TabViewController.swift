@@ -149,6 +149,7 @@ class TabViewController: UIViewController {
             /// Every error page except the one that offers the Try Reloading Page reload.
             enum Standard {
                 static let headerFont = UIFont.systemFont(ofSize: 20, weight: .semibold)
+                static let messageFont = UIFont.systemFont(ofSize: 16)
                 static let spacingAfterHeader: CGFloat = 11
                 static let labelsMaxWidth: CGFloat = 400
                 static let spacingAfterMessage: CGFloat = 21

@@ -56,6 +56,7 @@ extension TabViewController {
         typealias KeepsCrashing = Constants.ErrorPage.KeepsCrashing
         let isKeepsCrashing = offersReloadWithoutProtections
         errorHeader.font = isKeepsCrashing ? KeepsCrashing.headerFont : Standard.headerFont
+        errorMessage.font = isKeepsCrashing ? KeepsCrashing.messageFont : Standard.messageFont
         errorLabelsStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterHeader : Standard.spacingAfterHeader, after: errorHeader)
         errorLabelsStackWidthConstraint.constant = isKeepsCrashing ? KeepsCrashing.labelsMaxWidth : Standard.labelsMaxWidth
         errorLabelsStack.setCustomSpacing(isKeepsCrashing ? KeepsCrashing.spacingAfterMessage : Standard.spacingAfterMessage, after: errorMessage)
@@ -221,7 +222,7 @@ extension TabViewController {
 
         errorMessage = UILabel()
         errorMessage.translatesAutoresizingMaskIntoConstraints = false
-        errorMessage.font = .systemFont(ofSize: 16)
+        errorMessage.font = Constants.ErrorPage.Standard.messageFont
         errorMessage.numberOfLines = 0
         errorMessage.textAlignment = .center
         errorMessage.text = UserText.webPageLoadErrorMessage

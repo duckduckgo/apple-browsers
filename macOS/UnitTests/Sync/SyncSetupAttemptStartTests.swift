@@ -259,6 +259,10 @@ private final class StubUserAuthenticator: UserAuthenticating {
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool {
         true
     }
+
+    func canAuthenticate() -> Bool {
+        true
+    }
 }
 
 private extension Array {

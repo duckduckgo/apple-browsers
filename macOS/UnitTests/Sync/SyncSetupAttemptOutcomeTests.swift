@@ -183,12 +183,30 @@ final class SyncSetupAttemptOutcomeTests {
     @available(macOS 13, *)
     @Test("No device auth available ends the attempt as device_auth_unavailable", .timeLimit(.minutes(1)))
     func deviceAuthUnavailable() async throws {
+        authenticator.isAuthAvailable = false
         authenticator.result = .noAuthAvailable
 
         await controller.syncWithAnotherDevicePressed(source: nil)
 
         try expectOutcome(.deviceAuthUnavailable)
         #expect(completed?.attempt.deviceAuthShown == false)
+        #expect(completed?.attempt.steps.contains(.deviceAuth) == false)
+    }
+
+    @available(macOS 13, *)
+    @Test("The device_auth step is recorded when the prompt appears, before the user answers it", .timeLimit(.minutes(1)))
+    func deviceAuthRecordedBeforePrompt() async throws {
+        var stepsDuringPrompt: [SyncSetupWideEventData.Step]?
+        var shownDuringPrompt: Bool?
+        authenticator.onAuthenticate = { [unowned self] in
+            stepsDuringPrompt = openAttempt?.steps
+            shownDuringPrompt = openAttempt?.deviceAuthShown
+        }
+
+        await controller.syncWithAnotherDevicePressed(source: nil)
+
+        #expect(stepsDuringPrompt?.last == .deviceAuth)
+        #expect(shownDuringPrompt == true)
     }
 
     @available(macOS 13, *)
@@ -200,6 +218,8 @@ final class SyncSetupAttemptOutcomeTests {
         await controller.syncWithAnotherDevicePressed(source: nil)
 
         try expectOutcome(.deviceAuthCancelled)
+        #expect(completed?.attempt.deviceAuthShown == true)
+        #expect(completed?.attempt.steps.last == .deviceAuth)
     }
 
     @available(macOS 13, *)
@@ -350,9 +370,12 @@ final class SyncSetupAttemptOutcomeTests {
 private final class OutcomeStubUserAuthenticator: UserAuthenticating {
     var result = DeviceAuthenticationResult.success
     var isPromptNeeded = true
+    var isAuthAvailable = true
+    var onAuthenticate: (() -> Void)?
 
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason) async -> DeviceAuthenticationResult {
-        result
+        onAuthenticate?()
+        return result
     }
 
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason, result: @escaping (DeviceAuthenticationResult) -> Void) {
@@ -361,5 +384,9 @@ private final class OutcomeStubUserAuthenticator: UserAuthenticating {
 
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool {
         isPromptNeeded
+    }
+
+    func canAuthenticate() -> Bool {
+        isAuthAvailable
     }
 }

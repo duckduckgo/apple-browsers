@@ -510,11 +510,11 @@ final class SyncDialogController {
                                     continueAfterPromptRetry: (@MainActor () -> Void)? = nil) async -> Bool {
         let isPromptNeeded = userAuthenticator.isAuthenticationPromptNeeded(reason: .syncSettings)
         let attemptID = setupSource == nil ? nil : syncSetupAttemptID
-        let authenticationResult = await userAuthenticator.authenticateUser(reason: .syncSettings)
-        let syncSetupAttempt = attemptID == syncSetupAttemptID ? self.syncSetupAttempt : nil
-        if isPromptNeeded, authenticationResult != .noAuthAvailable {
+        if attemptID != nil, isPromptNeeded, userAuthenticator.canAuthenticate() {
             syncSetupAttempt?.recordDeviceAuthShown()
         }
+        let authenticationResult = await userAuthenticator.authenticateUser(reason: .syncSettings)
+        let syncSetupAttempt = attemptID == syncSetupAttemptID ? self.syncSetupAttempt : nil
         if let setupSource, isPromptNeeded {
             pixelFiring?.fire(SyncSetupAuthenticationPixelKitEvent.result(.init(authenticationResult), source: setupSource))
         }

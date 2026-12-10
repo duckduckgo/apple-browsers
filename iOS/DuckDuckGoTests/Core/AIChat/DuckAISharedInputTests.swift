@@ -41,25 +41,6 @@ final class DuckAISharedInputTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A link shared on its own asks for a summary", .timeLimit(.minutes(1)),
-          arguments: ["https://example.com/a", "HTTP://example.com"])
-    func bareLinkPrefillsSummary(link: String) {
-        let content = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: link)
-
-        #expect(content.prefillingSummaryForBareLink().text
-                == "\(UserText.aiChatSuggestionSummarizePagePrompt)\n\n\(link)")
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Shared text, or a link with text, lands as it is", .timeLimit(.minutes(1)),
-          arguments: ["What is this?", "Look\n\nhttps://example.com", "mailto:a@example.com", "https:notes"])
-    func otherTextIsKept(text: String) {
-        let content = DuckAISharedContent(id: UUID(), createdAt: Date(), files: [], text: text)
-
-        #expect(content.prefillingSummaryForBareLink().text == text)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("Auto-clear keeps the shares made since the app left the foreground", .timeLimit(.minutes(1)),
           arguments: [FireRequest.Trigger.autoClearOnLaunch, .autoClearOnForeground])
     func autoClearKeepsNewShares(trigger: FireRequest.Trigger) throws {

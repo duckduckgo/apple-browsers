@@ -32,14 +32,13 @@ extension MainViewController {
         let store = DuckAISharedContentStore.appConfigurationGroup()
         let isEnabled = featureFlagger.isFeatureOn(.aiChatShareSheet)
         let instrumentation = DuckAISharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
-        guard let store, let stored = try? store.load(contentID: sharedContentID), !stored.isExpired() else {
+        guard let store, let content = try? store.load(contentID: sharedContentID), !content.isExpired() else {
             instrumentation.attachFailed(.contentUnavailable)
             store?.remove(contentID: sharedContentID)
             openAIChat(fromDeepLink: true, source: source)
             return
         }
-        instrumentation.shareReceived(stored)
-        let content = stored.prefillingSummaryForBareLink()
+        instrumentation.shareReceived(content)
         // Opens Duck.ai even when it's turned off in Settings: that only hides its entry points, and picking Ask
         // Duck.ai is as deliberate as the widget, which opens it too.
         guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
@@ -104,17 +103,5 @@ extension MainViewController {
             coordinator.attachSharedInput(input, toTab: tabUID, instrumentation: instrumentation,
                                           isStillShared: { store.contains(contentID: content.id) }) { _ = removeShare() }
         }
-    }
-}
-
-extension DuckAISharedContent {
-
-    /// A link shared on its own lands as a ready-to-send summary request, as on Android.
-    func prefillingSummaryForBareLink() -> DuckAISharedContent {
-        guard files.isEmpty, let text, !text.contains(where: \.isWhitespace),
-              let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()),
-              url.host?.isEmpty == false else { return self }
-        let prompt = "\(UserText.aiChatSuggestionSummarizePagePrompt)\n\n\(text)"
-        return DuckAISharedContent(id: id, createdAt: createdAt, files: files, text: prompt)
     }
 }

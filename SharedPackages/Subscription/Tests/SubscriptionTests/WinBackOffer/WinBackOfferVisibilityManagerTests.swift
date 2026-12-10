@@ -390,7 +390,214 @@ final class WinBackOfferVisibilityManagerTests: XCTestCase {
         XCTAssertTrue(mockStore.offerRedeemed)
     }
 
+    // MARK: - Feature flag transitions
+
+    func testWhenFlagIsOffAtLaunch_ItDoesNotFetchTheSubscription() async {
+        // Given
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .autoRenewable))
+
+        // When
+        manager = makeManager()
+        _ = manager.isOfferAvailable
+        _ = manager.shouldShowLaunchMessage
+        await settle()
+
+        // Then
+        XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 0)
+    }
+
+    func testWhenFlagIsOnAtLaunch_ItFetchesTheSubscriptionOnce() async {
+        // Given
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .autoRenewable))
+
+        // When
+        manager = makeManager()
+        _ = manager.isOfferAvailable
+        _ = manager.shouldShowLaunchMessage
+        await settle()
+
+        // Then
+        XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 1)
+    }
+
+    func testWhenFlagTurnsOnAfterLaunch_AnActiveSubscriberIsNotOfferedTheWinBack() async {
+        // Given an active subscriber with a stored churn date and a recent offer presentation
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .autoRenewable))
+        mockStore.churnDate = Date().addingTimeInterval(-10 * .day)
+        mockStore.offerPresentationDate = Date().addingTimeInterval(-1 * .day)
+        manager = makeManager()
+        await settle()
+
+        // When
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        _ = manager.isOfferAvailable
+        await settle()
+
+        // Then
+        XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 1)
+        XCTAssertFalse(manager.isOfferAvailable)
+        XCTAssertFalse(manager.shouldShowUrgencyMessage)
+    }
+
+    func testWhenFlagTurnsOnAfterLaunch_AnActiveSubscriberIsNotShownTheLaunchMessage() async {
+        // Given
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .autoRenewable))
+        mockStore.churnDate = Date().addingTimeInterval(-4 * .day)
+        manager = makeManager()
+        await settle()
+
+        // When
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        _ = manager.shouldShowLaunchMessage
+        await settle()
+
+        // Then
+        XCTAssertFalse(manager.shouldShowLaunchMessage)
+    }
+
+    func testWhenFlagTurnsOnAfterLaunch_ItRecordsTheChurnOfALapsedSubscriber() async {
+        // Given
+        let expiryDate = Date().addingTimeInterval(-10 * .day)
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: expiryDate))
+        manager = makeManager()
+        await settle()
+        XCTAssertNil(mockStore.churnDate)
+
+        // When
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        _ = manager.shouldShowLaunchMessage
+        await settle()
+
+        // Then
+        XCTAssertEqual(mockStore.churnDate, expiryDate)
+        XCTAssertTrue(manager.shouldShowLaunchMessage)
+    }
+
+    func testWhenSubscriptionExpiresWhileFlagIsOff_ItRecordsTheChurnOnceTheFlagTurnsOn() async {
+        // Given
+        let expiryDate = Date().addingTimeInterval(-10 * .day)
+        let expiredSubscription = createMockSubscription(status: .expired, expiryDate: expiryDate)
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager = SubscriptionManagerMock()
+        manager = makeManager()
+
+        // When the subscription expires while the flag is off
+        mockSubscriptionManager.resultSubscription = .success(expiredSubscription)
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(expiredSubscription))
+        await settle()
+
+        // Then nothing is recorded yet
+        XCTAssertNil(mockStore.churnDate)
+
+        // When the flag turns on
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        _ = manager.shouldShowLaunchMessage
+        await settle()
+
+        // Then
+        XCTAssertEqual(mockStore.churnDate, expiryDate)
+    }
+
+    func testWhenUserResubscribesWhileFlagIsOff_TheOfferIsNotAvailableOnceTheFlagIsBackOn() async {
+        // Given a lapsed user with the offer running and the flag on
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-10 * .day)))
+        manager = makeManager()
+        await settle()
+        mockStore.offerPresentationDate = Date().addingTimeInterval(-1 * .day)
+        mockStore.didDismissUrgencyMessage = true
+        XCTAssertTrue(manager.isOfferAvailable)
+
+        // When the flag turns off and the user resubscribes
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        let activeSubscription = createMockSubscription(status: .autoRenewable)
+        mockSubscriptionManager.resultSubscription = .success(activeSubscription)
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(activeSubscription))
+        await settle()
+
+        // Then the offer state is cleared while the flag is off
+        XCTAssertNil(mockStore.offerPresentationDate)
+        XCTAssertFalse(mockStore.didDismissUrgencyMessage)
+
+        // When the flag turns back on
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+
+        // Then
+        XCTAssertFalse(manager.isOfferAvailable)
+        XCTAssertFalse(manager.shouldShowLaunchMessage)
+        XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 1)
+    }
+
+    func testWhenFlagTurnsOffWhileOfferIsRunning_TheOfferIsHiddenAndReturnsWhenTheFlagIsBackOn() async {
+        // Given
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-10 * .day)))
+        manager = makeManager()
+        await settle()
+        mockStore.offerPresentationDate = Date().addingTimeInterval(-1 * .day)
+        XCTAssertTrue(manager.isOfferAvailable)
+
+        // When
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+
+        // Then
+        XCTAssertFalse(manager.isOfferAvailable)
+
+        // When
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+
+        // Then
+        XCTAssertTrue(manager.isOfferAvailable)
+    }
+
+    func testWhenFlagIsOffAtLaunchAndTurnsOnThenOff_NoOfferIsShownAndTheCheckRunsOnce() async {
+        // Given
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockSubscriptionManager = SubscriptionManagerMock()
+        mockSubscriptionManager.resultSubscription = .success(createMockSubscription(status: .expired, expiryDate: Date().addingTimeInterval(-10 * .day)))
+        manager = makeManager()
+
+        // When
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        _ = manager.shouldShowLaunchMessage
+        await settle()
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = true
+        _ = manager.shouldShowLaunchMessage
+        await settle()
+        mockFeatureFlagProvider.isWinBackOfferFeatureEnabled = false
+
+        // Then
+        XCTAssertFalse(manager.shouldShowLaunchMessage)
+        XCTAssertFalse(manager.isOfferAvailable)
+        XCTAssertEqual(mockSubscriptionManager.getSubscriptionCallCount, 1)
+    }
+
     // MARK: - Helpers
+
+    private func makeManager() -> WinBackOfferVisibilityManager {
+        WinBackOfferVisibilityManager(
+            subscriptionManager: mockSubscriptionManager,
+            winbackOfferStore: mockStore,
+            winbackOfferFeatureFlagProvider: mockFeatureFlagProvider
+        )
+    }
+
+    private func settle() async {
+        try? await Task.sleep(nanoseconds: 100_000_000)
+    }
 
     private func createMockSubscription(status: DuckDuckGoSubscription.Status, expiryDate: Date = Date().addingTimeInterval(30 * .day)) -> DuckDuckGoSubscription {
         DuckDuckGoSubscription(

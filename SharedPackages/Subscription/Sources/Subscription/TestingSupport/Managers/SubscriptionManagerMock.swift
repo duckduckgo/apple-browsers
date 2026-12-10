@@ -324,7 +324,9 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         }
     }
 
+    public private(set) var getSubscriptionCallCount = 0
     public func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription? {
+        getSubscriptionCallCount += 1
         switch resultSubscription {
         case .success(let success):
             return success

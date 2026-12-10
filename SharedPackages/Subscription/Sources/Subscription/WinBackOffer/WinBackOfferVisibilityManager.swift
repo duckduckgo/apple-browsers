@@ -69,6 +69,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private let timeBeforeOfferAvailability: TimeInterval
 
     private var hasActiveSubscription: Bool = false
+    private var hasRequestedSubscriptionCheck = false
     private var subscriptionObservation: AnyCancellable?
 
     public init(subscriptionManager: any SubscriptionStatusProviding,
@@ -85,7 +86,9 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         self.timeBeforeOfferAvailability = timeBeforeOfferAvailability
 
         observeSubscriptionDidChange()
-        checkCachedSubscription()
+        if isWinBackOfferFeatureFlagOn {
+            checkSubscriptionIfNeeded()
+        }
     }
 
     public var shouldShowUrgencyMessage: Bool {
@@ -141,8 +144,15 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         set { winbackOfferStore.didDismissUrgencyMessage = newValue }
     }
 
-    private var isFeatureEnabled: Bool {
+    private var isWinBackOfferFeatureFlagOn: Bool {
         winbackOfferFeatureFlagProvider.isWinBackOfferFeatureEnabled
+    }
+
+    /// Whether the feature flag is on. When it is, starts the subscription check if it hasn't run yet.
+    private var isFeatureEnabled: Bool {
+        guard isWinBackOfferFeatureFlagOn else { return false }
+        checkSubscriptionIfNeeded()
+        return true
     }
 
     public func setLaunchMessagePresented(_ newValue: Bool) {
@@ -168,22 +178,26 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         return now.timeIntervalSince(startDate) >= Constants.offerAvailabilityPeriod - 1 * TimeInterval.day
     }
 
-    private func checkCachedSubscription() {
-        guard isFeatureEnabled else { return }
-        Task {
-            guard let currentSubscription = try? await subscriptionManager.getSubscription() else {
+    /// Reads the current subscription once, the first time the feature flag is on.
+    private func checkSubscriptionIfNeeded() {
+        guard !hasRequestedSubscriptionCheck else { return }
+        hasRequestedSubscriptionCheck = true
+
+        Task { @MainActor [weak self, subscriptionManager] in
+            guard let currentSubscription = try? await subscriptionManager.getSubscription(),
+                  let self else {
                 return
             }
 
             hasActiveSubscription = currentSubscription.status.isActive
 
-            storeChurnDateIfNeeded(subscription: currentSubscription)
+            if isWinBackOfferFeatureFlagOn {
+                storeChurnDateIfNeeded(subscription: currentSubscription)
+            }
         }
     }
 
     private func observeSubscriptionDidChange() {
-        guard isFeatureEnabled else { return }
-
         subscriptionObservation = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
             guard let self, case .subscriptionChanged(let subscription) = update.event else { return }
 
@@ -210,7 +224,9 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
 
             hasActiveSubscription = isNowActive
 
-            storeChurnDateIfNeeded(subscription: newSubscription)
+            if isWinBackOfferFeatureFlagOn {
+                storeChurnDateIfNeeded(subscription: newSubscription)
+            }
         }
     }
 

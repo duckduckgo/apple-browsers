@@ -24,6 +24,61 @@
             "channel"
         ]
     },
+    "web_extension_update_disabled_macos": {
+        "description": "Fires each time an update turns off an enabled Chrome Web Store catalog extension because the new version lacks the user's approval, either when the update is committed or when it fails its first load. Extensions the catalog doesn't list never fire it. Reports the new version.",
+        "owners": ["ayoy"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": [],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "web_extension_version", "channel"]
+    },
+    "web_extension_update_permissions_prompt_shown_macos": {
+        "description": "Fires when the prompt asking to accept the permissions an update added, or to remove the extension the update turned off, is shown: unasked, once, after an update turned the extension off during launch; when the user clicks the extension's toolbar button; or again after Accept, because the access the extension needs changed since the prompt was shown.",
+        "owners": ["jleandroperez"],
+        "triggers": ["impression", "user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension",
+            "channel",
+            {
+                "key": "source",
+                "type": "string",
+                "enum": ["automatic", "toolbar_click", "permissions_changed"],
+                "description": "What showed the prompt: opened unasked (automatic), a click on the extension's toolbar button (toolbar_click), or Accept after the access the extension needs changed (permissions_changed)."
+            }
+        ]
+    },
+    "web_extension_update_permissions_accepted_macos": {
+        "description": "Fires when the user accepts, in the update permissions prompt, the permissions an update added, and the extension is turned back on.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_update_permissions_remove_clicked_macos": {
+        "description": "Fires when the user clicks Remove in the update permissions prompt, before confirming the removal. A confirmed removal also fires m_mac_web_extension_uninstalled.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "pixelSource", "web_extension", "channel"]
+    },
+    "web_extension_update_permissions_accept_failed_macos": {
+        "description": "Fires when accepting the permissions an update added fails, for example because the extension couldn't be turned back on. A change in the access the extension needs shows the prompt again instead.",
+        "owners": ["jleandroperez"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "channel"
+        ]
+    },
     "web_extension_update_download_failed_macos": {
         "description": "Fires when downloading an extension update fails, excluding cancellation. Daily counts affected installations; count counts failures. No package URL, hash or version is sent.",
         "owners": ["diegoreymendez"],
@@ -455,7 +510,7 @@
     "m_mac_web_extension_daily_ad_blocking_state": {
         "description": "Fires once daily to report whether YouTube ad blocking is currently enabled (feature flag on and user opted in).",
         "owners": ["miasma13"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",
@@ -469,6 +524,17 @@
                 "key": "analytics_enabled",
                 "type": "string",
                 "description": "Whether the user opted in to anonymous breakage reports for YouTube ad blocking (true/false)"
+            },
+            {
+                "key": "segment_skip_status",
+                "type": "string",
+                "description": "The Segment Skip mode in effect; off while the feature is off",
+                "enum": ["ask", "skip", "off"]
+            },
+            {
+                "key": "segment_skip_analytics_enabled",
+                "type": "boolean",
+                "description": "Whether the user opted in to anonymous Segment Skip breakage reports and Segment Skip is on; false while the feature is off"
             },
             "channel"
         ]
@@ -526,6 +592,34 @@
     "web_extension_api_gaps_lastpass_macos": {
         "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the LastPass extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
         "owners": ["diegoreymendez"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
+    "web_extension_api_gaps_protonpass_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the Proton Pass extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
+    "web_extension_api_gaps_dashlane_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the Dashlane extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
         "triggers": ["user_interaction", "page_load"],
         "suffixes": ["daily"],
         "parameters": [
@@ -600,7 +694,7 @@
         ]
     },
     "web_extension_enabled_macos": {
-        "description": "Fires when a disabled extension is turned back on, from Settings → Extensions or the debug menu. Bundled extensions never fire it.",
+        "description": "Fires when a disabled extension is turned back on, from Settings → Extensions, the debug menu, or by accepting the permissions an update added. Bundled extensions never fire it.",
         "owners": ["ayoy"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
@@ -684,7 +778,7 @@
         "parameters": ["appVersion", "pixelSource", "web_extension_count", "web_extension_enabled_count", "channel"]
     },
     "web_extension_toolbar_clicked_macos": {
-        "description": "Fires when the user clicks an extension's toolbar button and the click performs its action, such as opening its popup. A click that closes the open popup, or on a disabled action, doesn't fire it.",
+        "description": "Fires when the user clicks an extension's toolbar button and the click performs its action, such as opening its popup. A click that closes the open popup, or on a disabled action, doesn't fire it. A click on the button of an extension an update turned off fires web_extension_update_permissions_prompt_shown_macos instead.",
         "owners": ["ayoy"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
@@ -729,12 +823,6 @@
             "appVersion",
             "pixelSource",
             "channel",
-            {
-                "key": "last_stage",
-                "type": "string",
-                "enum": ["none", "background_received", "config_read", "settings_checked", "site_checked", "response_sent"],
-                "description": "Optional: present only while the cpmInitProgress subfeature is on. Furthest init step the extension reported for the silent tab's page: the background received init, read its configuration, read the user setting, checked the site, or answered the page's init (response_sent). None means no step was reported or attributable to the tab. Marks travel over the same native channel that can fail, so none cannot distinguish a lost report from an init that never started. A mark is never counted as an answer. Temporary: removed when the investigation of failures after the background wakes is closed."
-            },
             {
                 "key": "tabs",
                 "type": "string",

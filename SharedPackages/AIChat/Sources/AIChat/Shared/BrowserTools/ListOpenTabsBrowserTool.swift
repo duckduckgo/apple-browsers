@@ -65,8 +65,8 @@ public final class ListOpenTabsBrowserTool: BrowserTool {
         guard (1...Self.maxLimit).contains(limit) else { return .failure(.invalidArguments) }
 
         guard let (tabs, selectedTabID) = openTabs(context) else { return .failure(.unavailable) }
-        let httpsTabs = tabs.filter { $0.url.scheme?.lowercased() == "https" }
-        let pages: [JSONValue] = httpsTabs.prefix(limit).map { tab in
+        let webTabs = tabs.filter { ["http", "https"].contains($0.url.scheme?.lowercased() ?? "") }
+        let pages: [JSONValue] = webTabs.prefix(limit).map { tab in
             [
                 "tabId": .string(tab.id),
                 "title": .string(tab.title),

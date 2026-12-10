@@ -700,7 +700,7 @@
                 "key": "entry_point",
                 "description": "Where the user turned Create Image on.",
                 "type": "string",
-                "enum": ["tools_menu", "chat_header_new_image", "new_chat_hint"]
+                "enum": ["tools_menu", "chat_header_new_image", "new_chat_hint", "sidebar_new_image"]
             }
         ]
     },
@@ -743,6 +743,13 @@
         "description": "Fires when the user taps the inline Learn more link on the attachment privacy card in the Unified Toggle Input or iPad address bar. The first valid attachment staged at the time of the tap is a file.",
         "owners": ["aataraxiaa"],
         "triggers": ["other"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "unified_input_surface"]
+    },
+    "aichat_unified_input_default_model_nudge_settings_tapped": {
+        "description": "Fires when the user taps the Settings link on the default model nudge in the Unified Toggle Input footer. The nudge shows only in a new chat on iPhone, on the Duck.ai tab or the contextual chat sheet, once the user keeps starting new chats on the same model other than the new-chat default. On the Duck.ai tab the link opens Duck.ai settings at the default model picker; on the contextual chat sheet it closes the sheet and opens Duck.ai settings in a new tab.",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "unified_input_surface"]
     }

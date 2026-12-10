@@ -4,7 +4,7 @@
         "owners": ["pballart"],
         "meta": {
             "type": "ios-sync-setup",
-            "version": "0.0"
+            "version": "0.1"
         },
         "feature": {
             "name": "sync-setup",
@@ -78,7 +78,6 @@
                             "account_created",
                             "sync_this_device_offer",
                             "restore_offer",
-                            "error_screen",
                             "recovery_code_shown",
                             "success_screen_shown"
                         ]
@@ -91,6 +90,10 @@
                     "device_auth_shown": {
                         "type": "boolean",
                         "description": "Whether the device auth prompt appeared."
+                    },
+                    "device_auth_grace_period": {
+                        "type": "boolean",
+                        "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through."
                     },
                     "camera_permission": {
                         "type": "string",
@@ -213,7 +216,11 @@
                 "ai_chat",
                 "ai_chat_history",
                 "promotion_passwords_import",
-                "remote_message"
+                "promotion_passwords_import_autofill_settings",
+                "promotion_passwords_import_data_import_hub",
+                "remote_message",
+                "typed_url_duck_com",
+                "typed_url_duck_ai"
             ]
         }
     }

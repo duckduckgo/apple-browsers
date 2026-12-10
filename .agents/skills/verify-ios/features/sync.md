@@ -89,7 +89,7 @@ Preconditions:
   before Sync starts. The key is saved, so later relaunches stay on dev too. Proof of it: the Sync & Backup screen
   shows a red "Dev environment" badge, and Settings > All debug options > Sync > Environment reads "Development"
   ("Click to switch to Production"); `sync_backup_manage` checks both once. Declare
-  `LIVE = ["dev-sync-use.duckduckgo.com"]`. A dev-server failure is environment, not a product bug. A build from
+  `LIVE = ["sync-staging.duckduckgo.com"]`. A dev-server failure is environment, not a product bug. A build from
   before launch profiles (an old `--base`) ignores `PROFILE`; the launch then fails rather than run on production.
 - **Pin the setup UI and pairing protocol.** `FLAGS = {**steps.SYNC_FLAGS}` pins `syncImprovedPairingFlow` (remote,
   on by default; off, texts differ and the synced screen offers the older delete action instead of Turn Off Sync &
@@ -182,9 +182,17 @@ delete). They run against production with the CI recovery code; don't copy their
   "Add Bookmark" on a web page.
 - **Promo flags.** `syncPromotionBookmarks` and `syncPromotionPasswords` don't take local overrides, so those promos
   follow the live configuration: runs against it are exploratory, and can change with a remote rollout. For a
-  repeatable run, serve a privacy configuration with those features set and pass it as `privacyConfigURL` in
-  `PROFILE` (with `"internalUser": true`; see the `ddg-ios-launch-profile` skill); `syncPromotionRedesign` can be pinned off to get the standard design, which has no
-  install-age rule.
+  repeatable run, serve a privacy configuration with those features set and pass its URL as `privacyConfigURL` in
+  `PROFILE`, with `"internalUser": true` ([Starting state](./shared-steps.md#starting-state-profile)):
+
+  ```python
+  CONFIG = steps.embedded_privacy_config()
+  CONFIG["features"]["syncPromotion"]["features"]["bookmarks"]["state"] = "disabled"   # or "enabled"
+  PROFILE = {**steps.SYNC_DEV_PROFILE, "internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)}
+  ```
+
+  Each launch waits until the app logs `CONFIG_OVERRIDE_APPLIED` for that URL. Pin `syncPromotionRedesign` off in
+  `FLAGS` to get the standard design, which has no install-age rule.
 - **A removed device's account outlives it.** "Sync This Device" off and Remove Device keep the account on the server;
   only Turn Off with "Also delete server data?" deletes it.
 - **The switch-account alert closes itself.** `promptToSwitchAccounts`

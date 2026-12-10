@@ -152,6 +152,10 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     private(set) var isLoadingInstalledExtensions = false
 
+    /// Parsed extensions an update turned off, which have no context to read their icon and name from.
+    @MainActor
+    private var updateDisabledExtensionCache: [String: WKWebExtension] = [:]
+
     /// Parsed extensions captured by `unloadAllExtensions()` so that `reloadInstalledExtensions()`
     /// can re-create their contexts without re-reading and re-parsing them from disk. Cleared once
     /// consumed by a reload.
@@ -221,6 +225,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Answers `chrome.idle.queryState` for extension pages.
     private let idleHandler = WebExtensionIdleMessageHandler()
     private let clipboardReadHandler: WebExtensionClipboardReadMessageHandler
+    /// Answers `navigator.credentials.get` for the extensions allowed to use their service's passkeys.
+    private let passkeyHandler: WebExtensionPasskeyMessageHandler
     private let downloadHandler: WebExtensionDownloadMessageHandler
 
     /// Answers `chrome.privacy.services` calls for extension pages.
@@ -239,8 +245,11 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     public let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring
     /// Captured at manager creation so one startup cannot mix the enabled and disabled upgrade paths.
     public let isCPMUpgradeBeforeLoadEnabled: Bool
+    /// Read once at creation, so a change applies after an app restart.
+    public let isBlankFrameOptimizationEnabled: Bool
     /// Independent kill switch for restarting the context when a failed background view is still retained.
     private let isCPMBackgroundLoadRestartEnabled: @MainActor () -> Bool
+    private let isUpdatePermissionsPromptEnabled: @MainActor () -> Bool
     /// Whether the app is suspended; background-load recovery waits for the foreground.
     private let isApplicationInBackground: @MainActor () -> Bool
 
@@ -304,6 +313,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                 isApplicationInBackground: @escaping @MainActor () -> Bool = { false },
                 isCPMStableBaseURLEnabled: @escaping @MainActor () -> Bool = { false },
                 isCPMUpgradeBeforeLoadEnabled: Bool = false,
+                isUpdatePermissionsPromptEnabled: @escaping @MainActor () -> Bool = { false },
+                isBlankFrameOptimizationEnabled: Bool = false,
                 messageRouter: WebExtensionMessageRouting? = nil,
                 handlerProvider: WebExtensionHandlerProviding? = nil,
                 nativeMessagingHandler: WebExtensionNativeMessagingHandling? = nil,
@@ -337,6 +348,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         clipboardReadHandler = WebExtensionClipboardReadMessageHandler()
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             clipboardReadHandler, contentWorld: .page, name: WebExtensionAPIStubScript.clipboardReadMessageHandlerName)
+        passkeyHandler = WebExtensionPasskeyMessageHandler()
+        controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
+            passkeyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.passkeyMessageHandlerName)
         // `chrome.privacy.services` settings are kept by the app, which decides who controls each one.
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             privacyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.privacyMessageHandlerName)
@@ -373,11 +387,13 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         self.now = now
         self.cpmMessagingHealthMonitor = cpmMessagingHealthMonitor ?? CPMMessagingHealthMonitor(pixelFiring: pixelFiring, isUnmeasuredPage: { _ in false })
         self.isCPMUpgradeBeforeLoadEnabled = isCPMUpgradeBeforeLoadEnabled
+        self.isBlankFrameOptimizationEnabled = isBlankFrameOptimizationEnabled
         self.cpmNetworkProcessRecovery = CPMNetworkProcessRecovery(
             isEnabled: isCPMNetworkProcessRecoveryEnabled,
             featureFlagUpdates: cpmNetworkProcessRecoveryFeatureFlagUpdates
         )
         self.isCPMBackgroundLoadRestartEnabled = isCPMBackgroundLoadRestartEnabled
+        self.isUpdatePermissionsPromptEnabled = isUpdatePermissionsPromptEnabled
         self.backgroundLoadRecoveryCooldown = backgroundLoadRecoveryCooldown
         self.isApplicationInBackground = isApplicationInBackground
         self.messageRouter = messageRouter ?? WebExtensionMessageRouter()
@@ -432,6 +448,11 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         privacyHandler.store = privacySettings
         clipboardReadHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
         clipboardReadHandler.hasPermission = { [weak self] in self?.permissionController?.isGranted(.clipboardRead, to: $0.uniqueIdentifier) == true }
+        passkeyHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
+        passkeyHandler.chromeWebStoreIdentifier = { [weak self] context in
+            let storeIdentity = self?.installationStore.installedExtension(withUniqueIdentifier: context.uniqueIdentifier)?.storeIdentity
+            return storeIdentity?.store == .chromeWebStore ? storeIdentity?.id : nil
+        }
         privacyHandler.extensionIdentifier = { [weak self] url in
             self?.extensionContext(for: url)?.uniqueIdentifier
         }
@@ -602,7 +623,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
         if embeddedType != nil {
             // A manifest's DDG identifier is not proof that it came from the app bundle. Verify its source URL, too.
-            let isBundled = EmbeddedWebExtensionRegistry.all.contains {
+            let isBundled = EmbeddedWebExtensionRegistry.allPackages.contains {
                 bundledExtensionURL($0)?.standardizedFileURL == sourceURL.standardizedFileURL
             }
             if isBundled {
@@ -868,6 +889,23 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         storePixelsReporter?.backdateInstalls(by: interval)
     }
 
+    /// Debug: turns the extension off as an update needing new permissions would, by forgetting what the user approved.
+    @MainActor
+    public func simulateUpdateDisabled(identifier: String) async throws {
+        try await disableExtension(identifier: identifier)
+
+        guard var installed = installationStore.installedExtension(withUniqueIdentifier: identifier) else {
+            throw WebExtensionError.extensionNotInstalled
+        }
+
+        try permissionController?.forget(identifier)
+        installed.isDisabledByUpdate = true
+        installationStore.update(installed)
+
+        await cacheUpdateDisabledExtensions()
+        notifyUpdate()
+    }
+
     @MainActor
     public func scriptletDebugInfo() -> [ScriptletDebugInfo] {
         guard let config = scriptletConfiguration else { return [] }
@@ -959,7 +997,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
             throw WebExtensionError.embeddedExtensionCannotBeDisabled
         }
         // A disabled extension can still be loaded when it was disabled while installed extensions were loading.
-        guard !installedExtension.isDisabled || context(for: identifier) != nil else { return }
+        // An explicit disable also replaces the state an update left behind.
+        guard !installedExtension.isDisabled || installedExtension.isDisabledByUpdate || context(for: identifier) != nil else { return }
 
         Logger.webExtensions.debug("🔄 Disabling extension '\(identifier)'")
         await unloadGuard.awaitSettled(context(for: identifier))
@@ -981,6 +1020,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
         var disabledExtension = installedExtension
         disabledExtension.isDisabled = true
+        disabledExtension.isDisabledByUpdate = false
         installationStore.update(disabledExtension)
 
         // Unloading an extension that was disabled while loading doesn't change its state.
@@ -1044,6 +1084,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         try await validateStoreExtensionEnable(identifier: identifier, generation: generation, installed: installedExtension, ownedContext: enabledContext)
         var enabledExtension = installedExtension
         enabledExtension.isDisabled = false
+        enabledExtension.isDisabledByUpdate = false
         enabledExtension.needsInitialUpdateActivationValidation = false
         installationStore.update(enabledExtension)
         reportLifecycleEvent(.loaded(identifier: identifier, type: nil))
@@ -1327,7 +1368,20 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
             }
         }
 
+        await cacheUpdateDisabledExtensions()
         notifyUpdate()
+    }
+
+    /// Parses the extensions an earlier update turned off, since they are never loaded.
+    /// Runs whatever the prompt's flag says, so turning the flag on later needs no relaunch.
+    @MainActor
+    private func cacheUpdateDisabledExtensions() async {
+        for installed in installationStore.installedExtensions where installed.isDisabledByUpdate && updateDisabledExtensionCache[installed.uniqueIdentifier] == nil {
+            guard let url = storageProvider.resolveInstalledExtension(identifier: installed.resourceIdentifier),
+                  let webExtension = try? await WKWebExtension.makeCopyingErrors(at: url),
+                  installationStore.installedExtension(withUniqueIdentifier: installed.uniqueIdentifier) == installed else { continue }
+            updateDisabledExtensionCache[installed.uniqueIdentifier] = webExtension
+        }
     }
 
     @MainActor
@@ -1493,6 +1547,38 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     }
 
     @MainActor
+    public func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? {
+        guard let webExtension = updateDisabledExtensions[identifier] else { return nil }
+        return permissionController?.accessMissingForUpdate(webExtension, for: identifier)
+    }
+
+    @MainActor
+    public func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {
+        guard let current = updatePermissionRequest(for: identifier) else { throw WebExtensionError.extensionNotInstalled }
+        // The user approved what they were shown, and another update since then may need more.
+        guard current == request else { throw WebExtensionError.updatePermissionsChanged }
+        try permissionController?.approveUpdate(request, for: identifier)
+        try await enableExtension(identifier: identifier)
+    }
+
+    @MainActor
+    public var updateDisabledExtensions: [String: WKWebExtension] {
+        guard isUpdatePermissionsPromptEnabled() else {
+            return [:]
+        }
+
+        // The saved record decides, so enabling, disabling or removing the extension needs no cache upkeep.
+        return updateDisabledExtensionCache.filter { identifier, _ in
+            installationStore.installedExtension(withUniqueIdentifier: identifier)?.isDisabledByUpdate == true && context(for: identifier) == nil
+        }
+    }
+
+    @MainActor
+    public var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] {
+        updateDisabledExtensions.merging(contexts.map { ($0.uniqueIdentifier, $0.webExtension) }) { $1 }
+    }
+
+    @MainActor
     public func isRemotelyDisabled(identifier: String) -> Bool {
         guard let remoteDisableEnforcer, let installedExtension = installedExtension(identifier: identifier) else { return false }
         return remoteDisableEnforcer.isRemotelyDisabled(installedExtension)
@@ -1633,6 +1719,13 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         replyHandler(clipboardReadHandler.readText(for: message), nil)
     }
 
+    /// Answers a passkey request from an extension page in a tab, where the controller's own message
+    /// handlers are not installed.
+    @MainActor
+    public func handlePasskeyMessage(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        passkeyHandler.reply(to: message, replyHandler: replyHandler)
+    }
+
     /// Answers a `chrome.privacy.services` call from an extension page in a tab, where the
     /// controller's own message handlers are not installed.
     @MainActor
@@ -1679,7 +1772,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     func pixelExtension(for storeIdentity: WebExtensionStoreIdentity?) -> WebExtensionPixelExtension {
         guard let storeIdentity, storeIdentity.store == .chromeWebStore,
-              let entry = chromeWebStore?.catalogEntry(of: storeIdentity.id) else {
+              let entry = chromeWebStore?.catalogEntry(of: storeIdentity.id)
+                ?? ChromeWebStoreID.pixelEntriesOutsideTheCatalog[storeIdentity.id] else {
             return .other
         }
         return .catalog(entry)
@@ -1975,6 +2069,7 @@ extension WebExtensionManager {
                                                     name: candidate.displayName, version: candidate.version, storeIdentity: installed.storeIdentity,
                                                     permissions: candidate.requiredPermissionNames,
                                                     matchPatterns: candidate.allRequestedMatchPatterns.map(\.string), isDisabled: disabled,
+                                                    isDisabledByUpdate: disabled && (installed.isDisabledByUpdate || !installed.isDisabled),
                                                     cpmOriginIdentifier: installed.cpmOriginIdentifier, packageIdentifier: prepared.identifier,
                                                     consumedVersionOverrideIdentifier: versionOverrideIdentifier,
                                                     needsInitialUpdateActivationValidation: true)
@@ -1982,9 +2077,14 @@ extension WebExtensionManager {
             try unloadForStoreUpdate(incumbent, installed: installed, generation: generation)
             // This is the sole publication point. No suspension or payload deletion separates the final check and update.
             installationStore.update(replacement)
+            // Kept even when the update isn't turned off here, because its first load can still turn it off.
+            updateDisabledExtensionCache[identifier] = candidate
             _ = didCommitStoreUpdate(replacement, versionOverrideIdentifier)
             pixelFiring.fire(.updateApplied(extension: pixelExtension(for: replacement.storeIdentity)))
-            if disabled, !installed.isDisabled { reportEnabledStateChange(isEnabled: false, storeIdentity: installed.storeIdentity) }
+            if disabled, !installed.isDisabled {
+                reportEnabledStateChange(isEnabled: false, storeIdentity: installed.storeIdentity)
+                reportUpdateDisabled(replacement)
+            }
             notifyUpdate()
             if let identity = replacement.storeIdentity {
                 NotificationCenter.default.post(name: .chromeWebStoreExtensionChanged, object: self, userInfo: ["extensionId": identity.id])
@@ -1996,8 +2096,9 @@ extension WebExtensionManager {
         }
         // The selected package is durable now. An activation error must never discard it or restore an older version.
         if application == .whileInactive, !replacement.isDisabled {
+            // A first load that lacks approval turns the extension off, which observers need to hear about too.
+            defer { notifyUpdate() }
             _ = try await loadInitialExtensionUpdate(replacement, ownedGeneration: generation)
-            notifyUpdate()
         }
         return replacement.isDisabled ? .installedDisabled : .applied
     }
@@ -2096,14 +2197,26 @@ extension WebExtensionManager {
             }
             _ = try currentStoreInstallation(installed, generation: generation)
             if error is WebExtensionLoader.PermissionPreparationError,
-               var current = installationStore.installedExtension(withUniqueIdentifier: identifier), current.packageIdentifier == installed.packageIdentifier {
-                current.isDisabled = true
-                installationStore.update(current)
+               let current = installationStore.installedExtension(withUniqueIdentifier: identifier), current.packageIdentifier == installed.packageIdentifier {
+                disableUnapprovedUpdate(current)
             } else {
                 reportUpdateInstallationFailureIfNeeded(error, outcome: .loadFailure, storeIdentity: installed.storeIdentity)
             }
             throw error
         }
+    }
+
+    /// Turns off an update whose first load lacks approval, and reports it when that turns an enabled extension off.
+    private func disableUnapprovedUpdate(_ current: InstalledWebExtension) {
+        var disabled = current
+        disabled.isDisabled = true
+        disabled.isDisabledByUpdate = !current.isDisabled || current.isDisabledByUpdate
+        installationStore.update(disabled)
+        if current.isDisabled {
+            return
+        }
+
+        reportUpdateDisabled(disabled)
     }
 
     private func currentStoreInstallation(_ installed: InstalledWebExtension, generation: UUID?) throws -> InstalledWebExtension {
@@ -2249,5 +2362,11 @@ private extension WebExtensionManager {
     func reportEnabledStateChange(isEnabled: Bool, storeIdentity: WebExtensionStoreIdentity?) {
         let reported = pixelExtension(for: storeIdentity)
         pixelFiring.fire(isEnabled ? .enabled(extension: reported) : .disabled(extension: reported))
+    }
+
+    /// Reports an update that turned the extension off. Only catalog extensions report it.
+    private func reportUpdateDisabled(_ updated: InstalledWebExtension) {
+        guard case .catalog(let catalogEntry) = pixelExtension(for: updated.storeIdentity) else { return }
+        pixelFiring.fire(.updateDisabled(extension: catalogEntry, version: WebExtensionPixelExtension.version(updated.version)))
     }
 }

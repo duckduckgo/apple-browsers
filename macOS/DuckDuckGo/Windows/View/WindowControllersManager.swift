@@ -67,6 +67,7 @@ protocol WindowControllersManagerProtocol: AnyObject {
 
     func open(_ url: URL, source: Tab.TabContent.URLSource, target window: NSWindow?, with: NSEvent?)
     func showTab(with content: Tab.TabContent)
+    func showTab(with content: Tab.TabContent, in windowController: MainWindowController)
     func openTab(_ tab: Tab, afterParentTab parentTab: Tab, selected: Bool)
 }
 
@@ -114,11 +115,25 @@ final class WindowControllersManager: WindowControllersManagerProtocol {
     init(pinnedTabsManagerProvider: PinnedTabsManagerProviding,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
          internalUserDecider: InternalUserDecider,
-         pinningManager: PinningManager) {
+         pinningManager: PinningManager,
+         featureFlagger: FeatureFlagger) {
         self.pinnedTabsManagerProvider = pinnedTabsManagerProvider
         self.subscriptionFeatureAvailability = subscriptionFeatureAvailability
         self.internalUserDecider = internalUserDecider
         self.pinningManager = pinningManager
+        pasteTextFlagCancellable = featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .filter { !featureFlagger.isFeatureOn(.aiChatPasteText) }
+            .sink { [weak self] in self?.clearAIChatPastedTexts() }
+    }
+
+    /// Unselected tabs and shared pins outlive any omnibar, so their pasted texts would come back with the flag.
+    private func clearAIChatPastedTexts() {
+        let tabs = allTabCollectionViewModels.flatMap(\.tabCollection.loadedTabs)
+            + pinnedTabsManagerProvider.currentPinnedTabManagers.flatMap(\.tabCollection.loadedTabs)
+        for tab in tabs {
+            tab.addressBarSharedTextState.setAIChatPastedTexts([])
+        }
     }
 
     /**
@@ -142,6 +157,7 @@ final class WindowControllersManager: WindowControllersManagerProtocol {
     private let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
     private let internalUserDecider: InternalUserDecider
     private let pinningManager: PinningManager
+    private var pasteTextFlagCancellable: AnyCancellable?
 
     /// find Main Window Controller being currently interacted with even when ⌘-clicked in background
     func mainWindowController(for sourceWindow: NSWindow?) -> MainWindowController? {
@@ -434,9 +450,11 @@ extension WindowControllersManager {
             return
         }
 
-        let viewController = windowController.mainViewController
-        let tabCollectionViewModel = viewController.tabCollectionViewModel
-        tabCollectionViewModel.insertOrAppendNewTab(content)
+        showTab(with: content, in: windowController)
+    }
+
+    func showTab(with content: Tab.TabContent, in windowController: MainWindowController) {
+        windowController.mainViewController.tabCollectionViewModel.insertOrAppendNewTab(content)
         windowController.window?.orderFront(nil)
     }
 

@@ -24,6 +24,13 @@ import os.log
 import WebKit
 import WebPageTranslation
 
+/// A translation offer for one page: the banner shows it, or only the menu does.
+struct PageTranslationOffer: Equatable {
+    let offer: TranslationOffer
+    let showsBanner: Bool
+    let url: URL
+}
+
 /// Decides what translation to offer for a loaded page: reads a text sample, detects its language
 /// and applies the offer rules. One instance is shared by all tabs.
 @MainActor
@@ -34,17 +41,24 @@ final class PageTranslationOfferProvider {
     private let capability: WebPageTranslationCapable
     private let settings: WebPageTranslationSettings
     private let deviceLanguages: () -> [String]
+    private let asksToTranslate: () -> Bool
+    /// Shared with the tabs, which report what the user does with an offer.
+    let instrumentation: WebPageTranslationInstrumenting
 
     init(detector: PageLanguageDetector,
          manifest: @escaping () -> TranslationManifest?,
          capability: WebPageTranslationCapable,
          settings: WebPageTranslationSettings,
-         deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages }) {
+         deviceLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
+         asksToTranslate: @escaping () -> Bool = { true },
+         instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentation()) {
         self.detector = detector
         self.manifest = manifest
         self.capability = capability
         self.settings = settings
         self.deviceLanguages = deviceLanguages
+        self.asksToTranslate = asksToTranslate
+        self.instrumentation = instrumentation
     }
 
     /// Read live, so turning the flag off remotely stops detection on the next page load.
@@ -66,13 +80,38 @@ final class PageTranslationOfferProvider {
             return nil
         }
 
+        guard let sample = await sample(in: webView) else {
+            return nil
+        }
+        return await decision(forSample: sample)
+    }
+
+    /// The language the page reads in now, without the offer rules or their pixels; nil when it's unclear.
+    func pageLanguage(in webView: WKWebView) async -> String? {
+        guard let sample = await sample(in: webView) else {
+            return nil
+        }
+        return await detector.detectLanguage(of: sample)
+    }
+
+    private func sample(in webView: WKWebView) async -> String? {
         let script = "(() => (document.body?.innerText ?? '').slice(0, \(settings.sampleLength)))()"
         do {
-            let sample = try await webView.evaluateJavaScript(script, contentWorld: .defaultClient) as? String
-            return await decision(forSample: sample ?? "")
+            return try await webView.evaluateJavaScript(script, contentWorld: .defaultClient) as? String ?? ""
         } catch {
             Logger.webPageTranslation.error("Reading the page sample failed: \(error.localizedDescription, privacy: .public)")
             return nil
+        }
+    }
+
+    /// The page's offer, banner or menu-only; nil when there's none.
+    /// With "Ask to Translate Pages" off, a banner offer is shown in the menu only.
+    func offer(in webView: WKWebView) async -> PageTranslationOffer? {
+        guard let url = webView.url else { return nil }
+        switch await decision(in: webView) {
+        case .banner(let offer): return PageTranslationOffer(offer: offer, showsBanner: asksToTranslate(), url: url)
+        case .menuOnly(let offer): return PageTranslationOffer(offer: offer, showsBanner: false, url: url)
+        case .noOffer, nil: return nil
         }
     }
 
@@ -90,6 +129,14 @@ final class PageTranslationOfferProvider {
         let language = await detector.detectLanguage(of: sample)
         let decision = manifest.offerDecision(detectedLanguage: language, deviceLanguages: deviceLanguages())
         Logger.webPageTranslation.info("Translation offer: \(String(describing: decision), privacy: .public)")
+        switch decision {
+        case .noOffer(.missingLanguage):
+            instrumentation.fire(.notOffered(reason: .missingLanguage, sourceLanguage: language))
+        case .noOffer(.unreliable):
+            instrumentation.fire(.notOffered(reason: .unreliable, sourceLanguage: nil))
+        case .banner, .menuOnly, .noOffer(.firstDeviceLanguage):
+            break
+        }
         return decision
     }
 }

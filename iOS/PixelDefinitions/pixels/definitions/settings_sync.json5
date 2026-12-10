@@ -12,6 +12,25 @@
                 "type": "string",
                 "description": "Whether Sync is enabled when the screen is shown.",
                 "enum": ["0", "1"]
+            },
+            {
+                "key": "source",
+                "type": "string",
+                "description": "The recognized Sync launch source. Unknown entry points are reported as other. No URL, query, fragment or pairing code is sent.",
+                "enum": [
+                    "sync-start",
+                    "sync-backup",
+                    "data_import_summary",
+                    "promotion_data_import_summary",
+                    "promotion_bookmarks",
+                    "promotion_passwords",
+                    "promotion_ai_chat",
+                    "promotion_bookmarks_multi_device",
+                    "promotion_passwords_multi_device",
+                    "typed_url_duck_com",
+                    "typed_url_duck_ai",
+                    "other"
+                ]
             }
         ]
     },

@@ -116,6 +116,14 @@ extension DeviceSyncCoordinator: SyncDeviceFlowLaunching {
             await dialogController.syncWithAnotherDevicePressed(source: source)
         }
     }
+
+    @MainActor
+    func startSyncSetupFlow(source: SyncDeviceButtonTouchpoint) {
+        presentDialog()
+        Task {
+            await dialogController.syncSetupPressed(source: source)
+        }
+    }
 }
 
 extension DeviceSyncCoordinator: SyncSettingsViewHandling {
@@ -131,19 +139,9 @@ extension DeviceSyncCoordinator: SyncSettingsViewHandling {
         dialogController.refreshDevices()
     }
 
-    func turnOffSyncPressed() {
-        presentDialog()
-        dialogController.turnOffSyncPressed()
-    }
-
     func presentDeviceDetails(_ device: SyncUI_macOS.SyncDevice) async {
         presentDialog()
         await dialogController.presentDeviceDetails(device)
-    }
-
-    func presentRemoveDevice(_ device: SyncUI_macOS.SyncDevice) {
-        presentDialog()
-        dialogController.presentRemoveDevice(device)
     }
 
     func presentDeleteAccount() async {
@@ -176,5 +174,23 @@ extension DeviceSyncCoordinator {
             return nil
         }
         self.init(syncService: syncService, syncPausedStateManager: errorHandler)
+    }
+
+    @MainActor
+    static func openPairingFromAddressBarIfNeeded(for query: String, isSuggestionSelected: Bool, beforeOpeningPairing: () -> Void = {}) -> Bool {
+        guard let syncService = NSApp.delegateTyped.syncService,
+              let destination = SyncPairingURL(addressBarQuery: query,
+                             isSuggestionSelected: isSuggestionSelected,
+                             syncService: syncService,
+                             featureFlagger: Application.appDelegate.featureFlagger),
+              let coordinator = DeviceSyncCoordinator() else { return false }
+
+        beforeOpeningPairing()
+        let source: SyncDeviceButtonTouchpoint = destination == .duckCom ? .typedURLDuckCom : .typedURLDuckAI
+        Application.appDelegate.windowControllersManager.showTab(with: .settings(pane: .sync, syncSource: SyncSettingsLaunch(source: source)))
+        Task { @MainActor in
+            await coordinator.syncWithAnotherDevicePressed(source: source)
+        }
+        return true
     }
 }

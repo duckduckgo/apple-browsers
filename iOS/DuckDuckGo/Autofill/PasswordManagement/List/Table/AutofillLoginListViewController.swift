@@ -88,15 +88,7 @@ final class AutofillLoginListViewController: UIViewController {
                         action: #selector(addButtonPressed))
     }()
 
-    private lazy var moreButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.setImage(DesignSystemImages.Glyphs.Size24.moreApple, for: .normal)
-        button.showsMenuAsPrimaryAction = true
-        button.menu = moreMenu
-        return button
-    }()
-
-    private lazy var moreBarButtonItem = UIBarButtonItem(customView: moreButton)
+    private lazy var moreBarButtonItem = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal, menu: moreMenu)
 
     private lazy var moreMenu: UIMenu = {
         if #available(iOS 18.2, *) {
@@ -1133,7 +1125,7 @@ extension AutofillLoginListViewController: AutofillLoginDetailsViewControllerDel
 extension AutofillLoginListViewController: ImportPasswordsViaSyncViewControllerDelegate {
 
     func importPasswordsViaSyncViewControllerDidRequestOpenSync(_ viewController: ImportPasswordsViaSyncViewController) {
-        segueToSync()
+        segueToSync(source: SyncSettingsViewController.SourceConstants.passwordsImportPromotion)
     }
 
 }

@@ -51,7 +51,6 @@ final class RemoteMessagingService: RemoteMessagingDebugHandling {
          configurationStore: ConfigurationStore,
          privacyConfigurationManager: PrivacyConfigurationManaging,
          configurationURLProvider: ConfigurationURLProviding,
-         syncService: DDGSyncing,
          winBackOfferService: WinBackOfferService,
          freemiumPIREligibilityChecker: FreemiumPIREligibilityChecking,
          freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
@@ -60,6 +59,7 @@ final class RemoteMessagingService: RemoteMessagingDebugHandling {
          remoteMessagingImageLoader: RemoteMessagingImageLoading,
          idleReturnEligibilityManager: IdleReturnEligibilityManaging,
          aiChatBonusStateProvider: AIChatBonusStateProviding,
+         featureUsageProvider: FeatureUsageProviding,
          dbpRunPrerequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared
     ) {
@@ -93,13 +93,13 @@ final class RemoteMessagingService: RemoteMessagingDebugHandling {
             remoteMessagingSurfacesProvider: DefaultRemoteMessagingSurfacesProvider(),
             duckPlayerStorage: DefaultDuckPlayerStorage(),
             configurationURLProvider: configurationURLProvider,
-            syncService: syncService,
             winBackOfferService: winBackOfferService,
             freemiumPIREligibilityChecker: freemiumPIREligibilityChecker,
             freemiumDBPUserStateManager: freemiumDBPUserStateManager,
             profileStateManager: profileStateManager,
             idleReturnEligibilityManager: idleReturnEligibilityManager,
             aiChatBonusStateProvider: aiChatBonusStateProvider,
+            featureUsageProvider: featureUsageProvider,
             dbpRunPrerequisitesDelegate: dbpRunPrerequisitesDelegate
         )
         remoteMessagingClient.registerBackgroundRefreshTaskHandler()

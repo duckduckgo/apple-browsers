@@ -50,7 +50,9 @@ extension MainViewController {
         if let pendingHeight {
             viewCoordinator.constraints.navigationBarContainerHeight.constant = pendingHeight
         }
-        if !showsFocusedSurfaceDirectly {
+        if showsFocusedSurfaceDirectly {
+            holdBottomInputForNewTabOpening(coordinator: coordinator)
+        } else {
             holdBottomInputAtPredictedKeyboardTop(coordinator: coordinator)
         }
         coordinator.viewController.setTextHorizontalShift(0)
@@ -97,6 +99,12 @@ extension MainViewController {
             self?.refreshFloatingToolbarBackdrop()
         }
         animator.startAnimation()
+    }
+
+    func holdBottomInputForNewTabOpening(coordinator: UnifiedToggleInputCoordinator) {
+        guard isFloatingUIEnabled, isNewTabPageVisible, newTabTransitions.isOpeningNewTab, !keyboardShowing else { return }
+        holdBottomInputAtPredictedKeyboardTop(coordinator: coordinator)
+        releaseBottomInputHoldWhenKeyboardShows()
     }
 
     private func holdBottomInputAtPredictedKeyboardTop(coordinator: UnifiedToggleInputCoordinator) {
@@ -315,6 +323,9 @@ extension MainViewController {
                                          safeAreaTop: view.safeAreaInsets.top,
                                          bottomInputHeight: coordinator.editingHeight(),
                                          showsModules: coordinator.contentViewController.isShowingRedesignedSearchModules)
+        // The focused frame is the input card, the resting one the whole input view, so the modules travel from where
+        // they start rather than from the resting frame's bottom.
+        pose.modulesOffset += transitionSource.modulesOverlapWithSearchInput
         // The same input view travels between the chrome and the slot, top pinned in both, and its height changes with the
         // mode. Aligning its top keeps it landing on the slot whatever height it had when the slot was measured.
         let focusedInputViewFrame = inputContainer.untransformedFrame(of: inputContainer.bounds, in: view)

@@ -231,6 +231,7 @@ struct BrowsingMenuSheetView: View {
                     MenuRowButton(entryData: item, isHighlighted: isHighlighted) {
                         select(item)
                     }
+                    .disabled(!item.isEnabled)
                     .listRowBackground(Color.rowBackgroundColor)
                 }
             }
@@ -256,6 +257,7 @@ extension BrowsingMenuModel {
         let action: () -> Void
         let tag: Tag?
         let accessibilityIdentifier: String?
+        var isEnabled: Bool = true
 
         func hash(into hasher: inout Hasher) {
             hasher.combine(id)
@@ -276,6 +278,7 @@ extension BrowsingMenuModel {
         enum Detail {
             case text(String)
             case badge(String)
+            case count(Int)
         }
 
         /// New tabs bring their own transition, so the menu gets out of the way at once.
@@ -305,10 +308,14 @@ extension BrowsingMenuModel.Entry {
             customDotColor,
             detailText,
             detailBadge,
+            detailCount,
             entryTag,
             identifier,
+            isEnabled,
             action):
-            let detail: Detail? = if let detailBadge {
+            let detail: Detail? = if let detailCount {
+                .count(detailCount)
+            } else if let detailBadge {
                 .badge(detailBadge)
             } else if let detailText {
                 .text(detailText)
@@ -317,14 +324,15 @@ extension BrowsingMenuModel.Entry {
             }
             self.init(
                 name: name,
-                accessibilityLabel: accessibilityLabel,
+                accessibilityLabel: accessibilityLabel ?? detailCount.map { UserText.browsingMenuItemWithNewCount(name: name, count: $0) },
                 image: image,
-                showNotificationDot: showNotificationDot,
+                showNotificationDot: showNotificationDot && detailCount == nil,
                 customDotColor: customDotColor,
                 detail: detail,
                 action: action,
                 tag: tag ?? entryTag,
                 accessibilityIdentifier: identifier,
+                isEnabled: isEnabled,
             )
         }
     }
@@ -386,14 +394,31 @@ private struct MenuRowButton: View {
                             .foregroundStyle(Color(designSystemColor: .textSecondary))
                     case .badge(let string):
                         BadgeView(text: string)
+                    case .count(let count):
+                        CountBadge(count: count)
                     }
                 }
             }
         }
     }
 
+    struct CountBadge: View {
+        let count: Int
+
+        var body: some View {
+            Text("\(count)")
+                .daxFootnoteSemibold()
+                .foregroundStyle(Color(designSystemColor: .accentContentPrimary))
+                .padding(.horizontal, Metrics.countBadgeHorizontalPadding)
+                .frame(minWidth: Metrics.countBadgeSize, minHeight: Metrics.countBadgeSize)
+                .background(Capsule().fill(Color(designSystemColor: .accentPrimary)))
+        }
+    }
+
     private struct Metrics {
         static let dotSize: CGFloat = 8.0
+        static let countBadgeSize: CGFloat = 22.0
+        static let countBadgeHorizontalPadding: CGFloat = 6.0
         static let detailStackSpacing: CGFloat = 4.0
         static let iconTitleHorizontalSpacing: CGFloat = 16
         static let textDotHorizontalSpacing: CGFloat = 4
@@ -462,7 +487,7 @@ private struct BrowsingMenuHeaderView: View {
         Button(action: onDismiss) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(CloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle())
         .accessibilityLabel(UserText.keyCommandClose)
     }
 

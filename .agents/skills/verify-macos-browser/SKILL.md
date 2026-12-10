@@ -10,15 +10,21 @@ Prove the change on the running app, not by reading code. A proof is: the action
 state, and a second, independent read that shows it (AX state, page URL, a log line, a pixel). No
 evidence, no verdict.
 
-**How it gets used.** Agents don't pick this skill on their own: name it in the task, or invoke `/verify-macos-browser`.
+**How it gets used.** Agents don't pick this skill on their own (`disable-model-invocation` in Claude Code,
+`allow_implicit_invocation: false` in Codex): name it in the task, or invoke `/verify-macos-browser`.
 
 ## 0. Before you start
 
+- **Check that the skill can verify it.** Not verifiable yet: VPN, Personal Information Removal, Subscriptions,
+  Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
+  file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
 - **Ask the user where to run it**, unless they already said:
   - **In a VM** (`--target vm`, or `vm-1`/`vm-2`): never touches their screen. Offer it when one is set up
     (`ssh vm-1 true` works); otherwise mention `VM-SETUP.md` once.
   - **On this Mac** (`--target mac`): drives their screen; tell them and wait for an OK. The process running it
     needs the Accessibility and Screen Recording grants; an agent's shell often has neither.
+  - **Unattended** (no one to answer): use `--target vm` if `ssh vm-1 true` works; otherwise mark the claim
+    Unverified with the reason and return. Never use `--target mac` without an OK.
 - **New Mac, checkout, Xcode or macOS, or a new VM?** `bin/verify-macos-browser selftest [--target vm-1|vm-2|mac]`
   checks each step in order and names the first that fails, why, and the fix. A new Mac also needs the signing
   assets once (see Signing).
@@ -40,7 +46,7 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 **Copy the closest example.** `examples/` are worked proofs of the harness, kept passing, not recipes:
 `t1_launch_doctor`, `t2_tabs` (Cmd+T, Cmd+W, tab count), `t3_fixture_page` (local page, no live service),
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
-`t7_duckai_sidebar` (see `features/`). The docstring is the claim
+`t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T) (see `features/`). The docstring is the claim
 (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
@@ -147,7 +153,7 @@ $S doctor <topic>; $S ax <topic> dump|find|press|clickel|click|type|key …; $S 
 $S mark|expect-pixel|expect-no-pixel|expect-wide-event <topic> …; $S web <topic> url; $S cleanup <topic>
 ```
 
-A `<topic>` is 14 characters at most (`prove` derives one): a longer app name quits at launch until #8345 lands.
+A `<topic>` is 14 characters at most (`prove` derives one); `verify.sh` refuses a longer one.
 
 Call it as a single command (one permission rule covers it). Exit codes: `0` ok, `1` a check failed, `2` error.
 Other state: `set-default <topic> <key> <type> <value>` before `build` (most preferences are read at launch). Never use
@@ -213,5 +219,5 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
 ## Feature map
 
 `features/` holds only maintained files, each with a fixed contract (see `features/README.md`); today Duck.ai's tab
-and sidebar. Update the
-file when a run teaches something new about reaching or observing the feature.
+and sidebar, and app state restoration, plus the features the skill can't verify yet. Update the file when a run
+teaches something new about reaching or observing the feature.

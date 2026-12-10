@@ -33,7 +33,7 @@ struct RemoveDeviceView: View {
         switch device.kind {
         case .current, .desktop:
             return Image(.syncRemoveDeviceDesktop)
-        case .mobile, .thirdParty, .unknown:
+        case .mobile, .tablet, .thirdParty, .unknown:
             return Image(.syncRemoveDeviceMobile)
         }
     }
@@ -43,13 +43,8 @@ struct RemoveDeviceView: View {
             VStack(alignment: .center, spacing: 20) {
                 illustration
                     .accessibilityHidden(true)
-                if model.isImprovedPairingFlowEnabled {
-                    SyncUIViews.DialogTitle(text: UserText.removeDeviceConfirmTitleImproved(device.name))
-                    SyncUIViews.CenteredBody(text: UserText.removeDeviceConfirmMessageImproved(device.name))
-                } else {
-                    SyncUIViews.DialogTitle(text: UserText.removeDeviceConfirmTitle)
-                    SyncUIViews.CenteredMarkdownBody(text: UserText.removeDeviceConfirmMessage(device.name))
-                }
+                SyncUIViews.DialogTitle(text: UserText.removeDeviceConfirmTitleImproved(device.name))
+                SyncUIViews.CenteredBody(text: UserText.removeDeviceConfirmMessageImproved(device.name))
             }
         } buttons: {
             Spacer()
@@ -72,7 +67,7 @@ struct RemoveDeviceView: View {
                         ProgressView()
                             .controlSize(.small)
                     }
-                    Text(model.isImprovedPairingFlowEnabled ? UserText.removeDeviceConfirmButtonImproved : UserText.removeDeviceConfirmButton)
+                    Text(UserText.removeDeviceConfirmButtonImproved)
                 }
             }
             .buttonStyle(DismissActionButtonStyle(textColor: Color(designSystemColor: .destructivePrimary),
@@ -97,14 +92,5 @@ struct RemoveDeviceView: View {
 #Preview("Other Device") {
     RemoveDeviceView(device: SyncDevice(kind: .mobile, name: "Androidz", id: "mobile-device"))
         .environmentObject(ManagementDialogModel())
-}
-
-#Preview("Improved Pairing Flow") {
-    RemoveDeviceView(device: SyncDevice(kind: .current, name: "Work Laptop", id: "current-device"))
-        .environmentObject({
-            let model = ManagementDialogModel()
-            model.isImprovedPairingFlowEnabled = true
-            return model
-        }())
 }
 #endif

@@ -18,6 +18,7 @@
 //
 
 import UIKit
+import BrowserServicesKit
 import Core
 import HangMetrics
 import Persistence
@@ -152,9 +153,12 @@ struct Foreground: ForegroundHandling {
                 // Mark that the app has successfully launched at least once
                 // This helps distinguish database corruption from fresh installs/restores
                 BoolFileMarker(name: .hasSuccessfullyLaunchedBefore)?.mark()
+                appDependencies.startupFailureInstrumentation.recordSuccessfulStartup()
 
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()
+
+                services.atRiskSegmentMonitor.evaluateIfNeeded()
 
                 // Present the age request, or failing that any eligible modal prompt
                 appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
@@ -168,6 +172,7 @@ struct Foreground: ForegroundHandling {
         services.subscriptionService.resume()
         services.autofillService.resume()
         services.maliciousSiteProtectionService.resume()
+        services.segmentSkipPrefixListService.resume()
         services.syncService.resume()
         services.remoteMessagingService.resume()
         services.statisticsService.resume()
@@ -245,7 +250,6 @@ struct Foreground: ForegroundHandling {
 
 // MARK: Handle application suspension (applicationWillResignActive(_:))
 
-/// No active use case currently, but could apply to scenarios like pausing/resuming a game or video during a system alert.
 extension Foreground {
 
     /// Called when the app is **briefly** paused due to user actions or system interruptions
@@ -258,9 +262,12 @@ extension Foreground {
     ///
     /// **Important note**
     /// By default, suspend any services in the `onTransition()` method of the `Background` state.
-    /// Use this method only to pause specific tasks, like video playback, when the app displays a system alert.
+    /// Show the App Lock cover here so the App Switcher can capture it before the app enters the background.
     func willLeave() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
+        let isSystemPromptInProgress = UserAuthenticator.isAuthenticationInProgress
+            || appDependencies.mainCoordinator.tabManager.isSitePermissionAuthorizationInProgress
+        sceneDependencies.authenticationService.showCoverBeforeBackgrounding(isSystemPromptInProgress: isSystemPromptInProgress)
         services.applicationShortcutItemsService.suspend()
     }
 
@@ -270,6 +277,7 @@ extension Foreground {
     /// Use this method to revert any actions performed in `willLeave()` (if applicable).
     func didReturn() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
+        sceneDependencies.authenticationService.removeCoverAfterInterruption()
         services.applicationShortcutItemsService.resume()
     }
 
@@ -299,11 +307,11 @@ extension Foreground {
     /// If confirmed this scenario never occurs, this code should be removed.
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling {
         keyboardPresenter.foregroundDidEnd()
-        return Connected(stateContext: Launching.StateContext(didFinishLaunchingStartTime: 0,
-                                                              appDependencies: appDependencies),
+        return Connected(stateContext: Launching.StateContext(appDependencies: appDependencies),
                          actionToHandle: actionToHandle,
                          window: window,
-                         lastBackgroundDateStorage: lastBackgroundDateStorage)
+                         lastBackgroundDateStorage: lastBackgroundDateStorage,
+                         isReattachingWindow: true)
     }
 
 }

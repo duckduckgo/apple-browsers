@@ -35,7 +35,8 @@ let package = Package(
     dependencies: [
         .package(path: "../DDGError"),
         .package(path: "../PixelKit"),
-        .package(path: "../BrowserServicesKit")
+        .package(path: "../BrowserServicesKit"),
+        .package(path: "../Infrastructure/SystemFrameworksExtensions")
     ],
     targets: [
         .target(
@@ -43,7 +44,8 @@ let package = Package(
             dependencies: [
                 .product(name: "DDGError", package: "DDGError"),
                 .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
-                .product(name: "PixelKit", package: "PixelKit")
+                .product(name: "PixelKit", package: "PixelKit"),
+                .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions")
             ],
             swiftSettings: strictConcurrencySettings
         ),

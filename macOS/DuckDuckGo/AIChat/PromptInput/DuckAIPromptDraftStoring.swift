@@ -35,8 +35,12 @@ protocol DuckAIPromptDraftStoring: AnyObject {
     var aiChatAttachments: [AIChatImageAttachment] { get }
     var aiChatTabAttachments: [AIChatTabAttachment] { get }
     var aiChatFileAttachments: [AIChatFileAttachment] { get }
+    var aiChatPastedTexts: [AIChatPastedText] { get }
 
-    /// Insertion-ordered union of image, file and tab attachments — the carousel renders from this.
+    /// The chip that filled this draft; kept with the draft across tab switches and mode toggles, cleared when the text empties.
+    var filledPromptSuggestion: PromptSuggestionRef? { get set }
+
+    /// Insertion-ordered union of image, file, tab and pasted-text attachments — the carousel renders from this.
     var aiChatPanelAttachments: [AIChatPanelAttachment] { get }
     var panelAttachmentsPublisher: AnyPublisher<[AIChatPanelAttachment], Never> { get }
 
@@ -49,6 +53,7 @@ protocol DuckAIPromptDraftStoring: AnyObject {
     func setAIChatAttachments(_ attachments: [AIChatImageAttachment])
     func setAIChatTabAttachments(_ attachments: [AIChatTabAttachment])
     func setAIChatFileAttachments(_ attachments: [AIChatFileAttachment])
+    func setAIChatPastedTexts(_ pastedTexts: [AIChatPastedText])
     func setAIChatModelPick(_ pick: DuckAIModelPick)
 }
 

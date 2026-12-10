@@ -20,6 +20,7 @@
 import WebKit
 import Core
 import Combine
+import ConcurrencyExtensions
 import CombineExtensions
 import StoreKit
 import LocalAuthentication
@@ -178,6 +179,7 @@ class TabViewController: UIViewController {
     var webViewTopAnchorConstraint: NSLayoutConstraint?
     var webViewBottomAnchorConstraint: NSLayoutConstraint?
     private var webViewLayoutConstraints: [NSLayoutConstraint] = []
+    private var isWebViewLentForPreview = false
     private var fullscreenStateObserver: NSKeyValueObservation?
     private var webViewBackgroundsBeforeFullscreen: (webView: UIColor?, scrollView: UIColor?)?
     var daxContextualOnboardingController: UIViewController? {
@@ -319,7 +321,6 @@ class TabViewController: UIViewController {
     private(set) var webView: WKWebView!
     private let autofillPromptKeyboardHandler = AutofillPromptKeyboardHandler()
     private(set) lazy var pageSignalsMonitor = PageSignalsMonitor(tld: storageCache.tld,
-                                                                  isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) },
                                                                   eventMapping: PageSignalsEventMapper(pixelFiring: pixelFiring))
     private var hasAppliedFloatingUIScrollViewInsets = false
     private var hasDeferredFloatingUIInsets = false
@@ -857,6 +858,7 @@ class TabViewController: UIViewController {
     private var lastMainFramePageContextResponse: (url: URL, mimeType: String?)?
 
     var browserToolsService: AIChatBrowserToolsService?
+    var downloadMetadataStore: DownloadMetadataStore?
     private var browserToolsSurfaceVisible = false
     private var browserToolsPermissionPresenter: AIChatToolPermissionPresenter?
 
@@ -874,13 +876,51 @@ class TabViewController: UIViewController {
     }
 
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
-    private lazy var translationBannerPresenter = TranslationBannerPresenter(appSettings: appSettings)
+    private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
+    private lazy var translationBannerPresenter: TranslationBannerPresenter = {
+        let presenter = TranslationBannerPresenter(appSettings: appSettings, autoDismissDelay: { [weak self] in
+            guard let self else { return 5 }
+            let milliseconds = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDismissDelayMilliseconds
+            return TimeInterval(milliseconds) / 1000
+        })
+        // Only the user's swipe or the timeout: a banner closed by leaving the page leaves the next page its own offer.
+        presenter.onOfferDismissed = { [weak self] in
+            guard let self else { return }
+            pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+            if let pageTranslationOffer {
+                declinedTranslationSite = translationSite(for: pageTranslationOffer.url)
+            }
+        }
+        return presenter
+    }()
     var pageTranslator: PageTranslating?
     private var pageTranslationBridge: PageTranslationBridge?
     /// Made on the first Translate, for the current bridge.
     private var pageTranslationSession: PageTranslationSession?
     /// Counts main-frame loads, so work started on a page can tell the tab has left it; pushState and replaceState don't count.
     private var pageLoads = 0
+    private(set) var pageTranslationOffer: PageTranslationOffer? {
+        // An open menu shows the Translate row only while there's an offer.
+        didSet {
+            guard pageTranslationOffer != oldValue else { return }
+            delegate?.tabDidChangePageTranslationState(self)
+        }
+    }
+    /// The page the user went back to the original of; it doesn't get the banner again.
+    private var revertedTranslationURL: URL?
+    /// The site whose banner the user let go by without translating. Its other pages don't get the banner until the
+    /// tab goes to another site.
+    private var declinedTranslationSite: String?
+
+    /// Whether the menu was closed while this tab's translation showed, which retires the menu's translation dots.
+    private var hasSeenTranslationInMenu = false
+
+    /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
+    // Never pruned; each entry is tiny, and a tab rarely translates many pages.
+    private var translatedPages: [String: (offer: PageTranslationOffer, state: PageTranslationSession.State)] = [:]
+    private var translatedPageID: String?
+    /// A restored page has no session.
+    private var restoredTranslationState: PageTranslationSession.State?
     var browserToolScopeFactory: (@MainActor () -> BrowserToolScope?)?
     var tabAttachmentSource: MultiTabAttachmentSource?
 
@@ -966,6 +1006,7 @@ class TabViewController: UIViewController {
         )
         coordinator.browserToolsOwner = tabModel
         coordinator.browserToolsService = browserToolsService
+        coordinator.downloadMetadataStore = downloadMetadataStore
         coordinator.browserToolScopeFactory = browserToolScopeFactory
         coordinator.delegate = self
         initializedAIChatContextualSheetCoordinator = coordinator
@@ -1181,6 +1222,7 @@ class TabViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        returnWebViewLentForPreview()
         setSitePermissionsGeolocationActive(true)
         installDuckAISwipeNewChatIfNeeded()
         
@@ -1421,14 +1463,14 @@ class TabViewController: UIViewController {
                       bottom: max(first.bottom, second.bottom), right: max(first.right, second.right)))
     }
 
-    /// Sized from the bars alone, so the keyboard doesn't change `vh`, and only once the chrome settles, so the
-    /// page isn't relaid out on every frame of a collapse.
+    /// The range comes from the bars alone, so the keyboard doesn't change `vh`. The layout size only follows the
+    /// chrome once it settles, so the page isn't relaid out on every frame of a collapse.
     @available(iOS 26, *)
     private func updateWebViewViewportSizesOverride(obscuredInsets: UIEdgeInsets,
                                                     contextualOnboardingTopInset: CGFloat,
                                                     barsVisibilityPercent: CGFloat,
                                                     tracksChrome: Bool) {
-        guard let webView = webView as? WebView, barsVisibilityPercent == 0 || barsVisibilityPercent == 1 else { return }
+        guard let webView = webView as? WebView else { return }
         guard tracksChrome, !shouldUseFloatingAIChrome, !isAITab,
               webView.fullscreenState == .notInFullscreen,
               UIDevice.current.userInterfaceIdiom == .phone,
@@ -1448,7 +1490,9 @@ class TabViewController: UIViewController {
         } else {
             return
         }
-        webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: obscuredInsets)
+        let isChromeSettled = barsVisibilityPercent == 0 || barsVisibilityPercent == 1
+        let current = isChromeSettled ? obscuredInsets : (webView.floatingChromeInsets?.current ?? obscuredInsets)
+        webView.floatingChromeInsets = .init(minimum: range.minimum, maximum: range.maximum, current: current)
     }
 
     private static func inset(_ insets: UIEdgeInsets, by offset: UIEdgeInsets) -> UIEdgeInsets {
@@ -1522,13 +1566,14 @@ class TabViewController: UIViewController {
         )
         // Clear before either setter: WebKit can synchronously call back into scrollViewDidScroll.
         hasDeferredFloatingUIInsets = false
-        updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
-                                                   barsVisibilityPercent: barsVisibilityPercent,
-                                                   tracksChrome: !isUnifiedToggleInputAffectingLayout)
+        // Before the obscured insets: changing them makes WebKit hold back an override sent in the same pass.
         updateWebViewViewportSizesOverride(obscuredInsets: obscuredInsets,
                                            contextualOnboardingTopInset: effectiveContextualOnboardingTopInset,
                                            barsVisibilityPercent: barsVisibilityPercent,
                                            tracksChrome: !isUnifiedToggleInputAffectingLayout)
+        updateWebViewObscuredInsetsFollowingChrome(obscuredInsets,
+                                                   barsVisibilityPercent: barsVisibilityPercent,
+                                                   tracksChrome: !isUnifiedToggleInputAffectingLayout)
         if shouldUpdateScrollInsets {
             WebViewScrollViewInsetUpdater.update(webView.scrollView, insets: obscuredInsets,
                                                isFloatingUIEnabled: true, animated: animateTopAlignment)
@@ -1660,6 +1705,7 @@ class TabViewController: UIViewController {
         super.viewWillTransition(to: size, with: coordinator)
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.updateContextualOnboardingLayoutForFloatingUIIfNeeded()
+            (self?.webView as? WebView)?.resendLayoutParametersOverride()
         }
     }
 
@@ -2213,6 +2259,10 @@ class TabViewController: UIViewController {
 
         guard let newURL = newURL else { return }
 
+        forgetRevertedTranslationIfLeavingPage(for: newURL)
+        forgetDeclinedTranslationIfLeavingSite(for: newURL)
+        forgetTranslationIfLeavingPage(for: newURL)
+
         if url == nil {
             url = newURL
         } else if addressBarURLFilter.shouldUpdate(for: newURL) {
@@ -2558,6 +2608,7 @@ class TabViewController: UIViewController {
     }
 
     @IBAction func onBottomOfScreenTapped(_ sender: UITapGestureRecognizer) {
+        chromeDelegate?.recordToolbarRevealBottomTap(from: self)
         showBars()
     }
 
@@ -2742,6 +2793,8 @@ class TabViewController: UIViewController {
     }
 
     func dismiss() {
+        // A tab closed mid-snapshot would otherwise leave its web view running behind the current tab.
+        returnWebViewLentForPreview()
         browserToolsWillLeaveScreen()
         closeDelegateSessionFindInPage()
         setSitePermissionsGeolocationActive(false)
@@ -2786,6 +2839,7 @@ class TabViewController: UIViewController {
     private func handleFullscreenStateChange(_ state: WKWebView.FullscreenState) {
         switch state {
         case .enteringFullscreen:
+            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             handOverWebViewLayoutToWebKit()
         case .notInFullscreen:
             restoreWebViewLayoutAfterFullscreen()
@@ -2877,12 +2931,10 @@ class TabViewController: UIViewController {
         var loadedWebExtensions: String?
         var adBlockingScriptletsVersion: String?
         var cpmExtensionLoaded = false
-        var cpmExtensionDroppedCallbacks = 0
         if #available(iOS 18.4, *), let webExtensionManager {
             loadedWebExtensions = webExtensionManager.loadedWebExtensionsString()
             adBlockingScriptletsVersion = webExtensionManager.adBlockingScriptletsVersion()
             cpmExtensionLoaded = webExtensionManager.isAutoconsentExtensionLoaded
-            cpmExtensionDroppedCallbacks = webExtensionManager.eventsListener.droppedCallbacksCount
         }
 
         return PrivacyDashboardViewController.BreakageAdditionalInfo(currentURL: currentURL,
@@ -2900,10 +2952,10 @@ class TabViewController: UIViewController {
                                                                      autoplayBlockingMode: autoplaySettings.currentAutoplayBlockingMode.rawValue,
                                                                      isAfterSuppressedXSafariRedirect: safariRedirectHandler.isAfterSuppressedXSafariRedirect(for: currentURL),
                                                                      isAfterTabTermination: isAfterTabTermination,
+                                                                     isBlankFrameOptimized: userScriptsDependencies.isBlankFrameOptimizationEnabled,
                                                                      loadedWebExtensions: loadedWebExtensions,
                                                                      adBlockingExtensionScriptletsVersion: adBlockingScriptletsVersion,
                                                                      cpmExtensionLoaded: cpmExtensionLoaded,
-                                                                     cpmExtensionDroppedCallbacks: cpmExtensionDroppedCallbacks,
                                                                      pageSignals: pageSignalsMonitor.pageSignals)
     }
 
@@ -3021,19 +3073,56 @@ extension TabViewController: LoginFormDetectionDelegate {
     
 }
 
-// The page's translation shows on the same bar as page loads.
+// The translation's progress shows in the translation banner; a swiped-away banner stays away.
 extension TabViewController: PageTranslationProgress {
 
-    func translationDidStart() {
-        progressWorker.didStartLoading(.translation)
+    func translationDidProgress(_ progress: PageTranslationSession.Progress) {
+        translationBannerPresenter.update(TranslationBannerState(progress))
     }
 
-    func translationDidProgress(_ fraction: Double) {
-        progressWorker.progressDidChange(fraction, for: .translation)
-    }
-
+    /// The check for a whole page; a failure or an empty page just closes the banner.
     func translationDidFinish() {
-        progressWorker.didFinishLoading(.translation)
+        if let finished = TranslationBannerState.finished(pageTranslationState) {
+            translationBannerPresenter.update(finished)
+        } else {
+            translationBannerPresenter.dismiss(animated: true)
+        }
+    }
+
+    func translationStateDidChange(_ state: PageTranslationSession.State) {
+        if state == .partiallyTranslated || state == .fullyTranslated {
+            pageTranslationInstrumentation?.fire(.translated)   // PixelKit sends it once per install
+        }
+        rememberTranslatedPage(state)
+        delegate?.tabDidChangePageTranslationState(self)
+    }
+
+    /// Only on the tab the user is looking at; Retry is offered for this page only.
+    func translationDidFail(_ failure: PageTranslationFailure) {
+        guard view.window != nil else { return }
+        let addressBarBottom = appSettings.currentAddressBarPosition.isBottom
+        let location = ActionMessageView.PresentationLocation.withBottomBar(andAddressBarBottom: addressBarBottom)
+        let message: String
+        switch failure {
+        case .offline:
+            message = UserText.translationErrorOffline
+        case .notEnoughStorage:
+            message = UserText.translationErrorNotEnoughStorage
+        case .translationFailed:
+            message = UserText.translationErrorTranslationFailed
+        case .downloadFailed:
+            let pageLoad = pageLoads
+            ActionMessageView.present(message: UserText.translationErrorDownloadFailed,
+                                      actionTitle: UserText.translationErrorRetry,
+                                      presentationLocation: location,
+                                      onAction: { [weak self] in
+                guard let self, pageLoads == pageLoad, let offer = pageTranslationOffer?.offer else { return }
+                // The download was already agreed to, so it doesn't ask again.
+                startTranslation(offer, downloading: true, entry: .retry)
+            })
+            return
+        }
+        ActionMessageView.present(message: message, presentationLocation: location)
     }
 }
 
@@ -3224,27 +3313,67 @@ extension TabViewController: WKNavigationDelegate {
 
         let pageLoad = pageLoads
         Task { [weak self, weak webView] in
+            guard let webView else { return }
+            // Detecting the language of translated text would offer the wrong translation.
+            // A single-page site may have shown another page since; its content isn't translated.
+            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id], !Self.isOtherPage(url, than: page.offer.url) {
+                restoreTranslatedPage(id: id, offer: page.offer, state: page.state)
+                return
+            }
             // Dropped if another page started loading while detecting; a URL change within the page, such as replaceState, keeps it.
-            guard let webView, case .banner(let offer) = await provider.decision(in: webView),
+            guard let pageOffer = await provider.offer(in: webView),
                   let self, pageLoads == pageLoad else { return }
-            showTranslationBanner(offer)
+            pageTranslationOffer = pageOffer
+            let userSkipped = declinedTranslationSite != nil && translationSite(for: pageOffer.url) == declinedTranslationSite
+            guard pageOffer.showsBanner, !userSkipped,
+                  Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
+            // Some pages redirect right after loading; showing the banner at once would flash it.
+            let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
+            await Self.waitBeforeTranslationBanner(milliseconds: delay)
+            // Another page, or a translation started from the menu meanwhile, has its own banner.
+            guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
+            showTranslationBanner(pageOffer.offer)
         }
     }
 
     /// One prompt at a time, and only on the tab the user is looking at.
     private func showTranslationBanner(_ offer: TranslationOffer) {
+        guard delegate?.tabIsShowingOtherPrompt(self) != true, let addressBar = translationBannerAddressBar() else {
+            return
+        }
+        // The banner keeps the offer until translatePage knows whether a download is needed: it then shows the
+        // progress, or closes for the download sheet without flashing a progress state first.
+        var isTranslating = false
+        translationBannerPresenter.present(offer, in: self, nextTo: addressBar) { [weak self] in
+            guard !isTranslating else { return }
+            isTranslating = true
+            self?.translatePage(offer, entry: .banner)
+        }
+        pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
+    }
+
+    /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
+    /// other prompts, since the user just asked for it.
+    private func showTranslationProgress(_ offer: TranslationOffer, downloading: Bool) {
+        let state: TranslationBannerState = downloading ? .downloading(0) : .translating(0)
+        if translationBannerPresenter.isPresented {
+            translationBannerPresenter.update(state)
+        } else if let addressBar = translationBannerAddressBar() {
+            translationBannerPresenter.present(offer, state: state, in: self, nextTo: addressBar)
+        }
+    }
+
+    /// The address bar the banner sits next to, when this tab is on screen; also keeps the banner clear of the chrome.
+    private func translationBannerAddressBar() -> UIView? {
         guard view.window != nil,
-              delegate?.tabIsShowingOtherPrompt(self) != true,
               let addressBar = chromeDelegate?.addressBarChromeView,
               addressBar.window === view.window else {
-            return
+            return nil
         }
         if floatingUIManager.isFloatingUIEnabled, let chromeDelegate {
             translationBannerPresenter.chromeInsets = chromeDelegate.floatingWebViewObscuredInsets(for: 0)
         }
-        translationBannerPresenter.present(offer, in: self, nextTo: addressBar) { [weak self] in
-            self?.translatePage(offer)
-        }
+        return addressBar
     }
 
     /// One bridge per tab: rebuilt scripts (a config refresh, protections toggled) keep the page and its bundle, whose
@@ -3260,39 +3389,181 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     /// Translates at once when the pair is installed or already downloading; otherwise asks first, since the user decides on the download.
-    private func translatePage(_ offer: TranslationOffer) {
+    private func translatePage(_ offer: TranslationOffer, entry: WebPageTranslationPixel.Entry) {
         guard let pageTranslator else { return }
+        declinedTranslationSite = nil
+        hasSeenTranslationInMenu = false
         let pageLoad = pageLoads
         Task { [weak self] in
-            guard await pageTranslator.needsDownload(offer.pairID) else {
-                self?.startTranslation(offer)
+            let needsDownload = await pageTranslator.needsDownload(offer.pairID)
+            // The page can navigate on its own while this waits, or while the sheet is up; the offer was for the page that showed it.
+            guard let self, pageLoads == pageLoad else { return }
+            guard needsDownload else {
+                startTranslation(offer, downloading: false, entry: entry)
                 return
             }
+            // Closing the sheet without downloading leaves no banner behind.
+            translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
-                // The page can navigate on its own while the sheet is up; the offer was for the page that showed it.
                 guard let self, pageLoads == pageLoad else { return }
-                self.startTranslation(offer)
+                pageTranslationInstrumentation?.fire(.downloadSheetConfirmed(pair: offer.pairID))
+                self.startTranslation(offer, downloading: true, entry: entry)
             }
-            self?.present(sheet, animated: true)
+            present(sheet, animated: true)
+            pageTranslationInstrumentation?.fire(.downloadSheetShown(pair: offer.pairID))
         }
     }
 
-    private func startTranslation(_ offer: TranslationOffer) {
+    var pageTranslationState: PageTranslationSession.State {
+        pageTranslationSession?.state ?? restoredTranslationState ?? .idle
+    }
+
+    var isPageTranslated: Bool {
+        pageTranslationState == .partiallyTranslated || pageTranslationState == .fullyTranslated
+    }
+
+    /// The menu's dots point at Show Original until the user has opened and closed the menu once on the translation.
+    var showsTranslationMenuDot: Bool {
+        isPageTranslated && !hasSeenTranslationInMenu
+    }
+
+    func browsingMenuDidClose() {
+        if isPageTranslated {
+            hasSeenTranslationInMenu = true
+        }
+    }
+
+    func translatePageFromMenu(_ offer: TranslationOffer) {
+        translationBannerPresenter.dismiss(animated: true)
+        translatePage(offer, entry: .menu)
+    }
+
+    /// Reloading is the only way back: the page's original text isn't kept.
+    func showOriginalPage() {
+        cancelPageTranslation()
+        revertedTranslationURL = webView.url
+        pageTranslationInstrumentation?.fire(.showOriginal)
+        reload()
+    }
+
+    static func showsTranslationBanner(at url: URL, reverted: URL?) -> Bool {
+        guard let reverted else {
+            return true
+        }
+        return !isSamePage(url, as: reverted)
+    }
+
+    /// 0 shows the banner at once; the sleep helper asserts a positive interval.
+    static func waitBeforeTranslationBanner(milliseconds: Int) async {
+        guard milliseconds > 0 else { return }
+        try? await Task.sleep(interval: TimeInterval(milliseconds) / 1000)
+    }
+
+    /// Pages share a site when they share a registrable domain, so `espn.es` and `www.espn.es` are one site.
+    private func translationSite(for url: URL) -> String? {
+        trackerAnimationDomain(for: url)
+    }
+
+    private func startTranslation(_ offer: TranslationOffer, downloading: Bool, entry: WebPageTranslationPixel.Entry) {
         guard let bridge = pageTranslationBridge, let pageTranslator else { return }
+        pageTranslationInstrumentation?.fire(.translateStarted(entry: entry, pair: offer.pairID, downloaded: downloading))
+        showTranslationProgress(offer, downloading: downloading)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager)
+        let instrumentation = pageTranslationInstrumentation
         let session = pageTranslationSession ?? PageTranslationSession(bridge: bridge,
                                                                        translator: pageTranslator,
                                                                        batchCharacterLimit: { settings.batchCharacterLimit },
-                                                                       progress: self)
+                                                                       progress: self,
+                                                                       report: { instrumentation?.report($0) })
         pageTranslationSession = session
         session.start(offer)
     }
 
-    /// Stops the page's translation, if any, and clears its bar; a bar that a page load has taken over stays.
+    /// The same URL apart from its fragment.
+    static func isSamePage(_ url: URL, as page: URL) -> Bool {
+        func withoutFragment(_ url: URL) -> URL? {
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.fragment = nil
+            return components?.url
+        }
+        return withoutFragment(url) == withoutFragment(page)
+    }
+
+    /// Show Original reloads the page, so the reverted page is known by its URL rather than its load; any change
+    /// other than an in-page link lets the banner come back.
+    private func forgetRevertedTranslationIfLeavingPage(for newURL: URL) {
+        if let revertedTranslationURL, !Self.isSamePage(newURL, as: revertedTranslationURL) {
+            self.revertedTranslationURL = nil
+        }
+    }
+
+    /// Going to another site lets the declined site's banner come back on the way back.
+    private func forgetDeclinedTranslationIfLeavingSite(for newURL: URL) {
+        if let declinedTranslationSite, translationSite(for: newURL) != declinedTranslationSite {
+            self.declinedTranslationSite = nil
+        }
+    }
+
+    /// Single-page sites show another page without loading one. The offer stays, for the same site, so the menu can
+    /// translate the new content.
+    /// Remove this once single-page sites are supported properly, with new content translated as it arrives.
+    private func forgetTranslationIfLeavingPage(for newURL: URL) {
+        guard let pageTranslationOffer, Self.isOtherPage(newURL, than: pageTranslationOffer.url) else { return }
+        self.pageTranslationOffer = PageTranslationOffer(offer: pageTranslationOffer.offer, showsBanner: false, url: newURL)
+        guard isPageTranslated else {
+            forgetPageTranslation()
+            return
+        }
+        // Some sites only change the path and keep the translated text. Once the new content has had time to show,
+        // it's new only if it reads in the page's language again.
+        let pageLoad = pageLoads
+        Task { [weak self] in
+            try? await Task.sleep(interval: Self.translatedContentCheckDelay)
+            guard let self, pageLoads == pageLoad, isPageTranslated, let webView, webView.url?.path == newURL.path,
+                  let language = await pageTranslationOfferProvider?.pageLanguage(in: webView),
+                  pageLoads == pageLoad, pageTranslationOffer.offer.isSourceLanguage(language) else { return }
+            forgetPageTranslation()
+        }
+    }
+
+    /// How long a single-page site gets to show the new page's content before its language is checked.
+    private static let translatedContentCheckDelay: TimeInterval = 0.5
+
+    private func forgetPageTranslation() {
+        cancelPageTranslation()
+        translatedPageID = nil
+    }
+
+    /// Only a new path: sites also rewrite the query and fragment of the page on screen, e.g. with replaceState.
+    static func isOtherPage(_ url: URL, than page: URL) -> Bool {
+        url.path != page.path
+    }
+
     private func cancelPageTranslation() {
         pageTranslationSession?.cancel()
         pageTranslationSession = nil
-        progressWorker.didCancelLoading(.translation)
+        translationBannerPresenter.dismiss(animated: false)
+        if restoredTranslationState != nil {
+            restoredTranslationState = nil
+            delegate?.tabDidChangePageTranslationState(self)
+        }
+    }
+
+    private func rememberTranslatedPage(_ state: PageTranslationSession.State) {
+        guard state == .partiallyTranslated || state == .fullyTranslated, let pageTranslationOffer, let webView else { return }
+        let id = translatedPageID ?? UUID().uuidString
+        if translatedPageID == nil {
+            translatedPageID = id
+            webView.markTranslatedPage(id)
+        }
+        translatedPages[id] = (pageTranslationOffer, state)
+    }
+
+    private func restoreTranslatedPage(id: String, offer: PageTranslationOffer, state: PageTranslationSession.State) {
+        translatedPageID = id
+        pageTranslationOffer = offer
+        restoredTranslationState = state
+        delegate?.tabDidChangePageTranslationState(self)
     }
 
     /// `nil` unless the last observed main-frame response was for this URL.
@@ -3340,7 +3611,7 @@ extension TabViewController: WKNavigationDelegate {
         case .autoPreviewPersist:
             // Legacy URLSession path. ICS persists to Downloads. Transient types fall here when the
             // walletPassDownload failsafe is off.
-            let (policy, download) = await startDownload(with: navigationResponse)
+            let (policy, download) = await startDownload(with: navigationResponse, origin: downloadOrigin)
             mostRecentAutoPreviewDownloadID = download?.id
             return policy
 
@@ -3361,9 +3632,10 @@ extension TabViewController: WKNavigationDelegate {
                 }
                 return .allow
             }
+            let origin = downloadOrigin
             switch await presentSaveToDownloadsAlert(with: downloadMetadata) {
             case .success:
-                let (policy, _) = await startDownload(with: navigationResponse)
+                let (policy, _) = await startDownload(with: navigationResponse, origin: origin)
                 return policy
             case .cancelled:
                 return .cancel
@@ -3407,10 +3679,12 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
+            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
-            translationBannerPresenter.dismiss(animated: false)
             cancelPageTranslation()
+            pageTranslationOffer = nil
+            translatedPageID = nil
         }
         if webView === self.webView, case .available = aiChatContextualAttachMoreTabsFeature.state {
             if initialAIChatPromptSession.didStartNavigation(navigation) {
@@ -3639,6 +3913,57 @@ extension TabViewController: WKNavigationDelegate {
                 completion(image)
             }
         }
+    }
+
+    /// Captures a preview of a tab that isn't on screen. WebKit draws a web view only while it's in a window, so the
+    /// web view alone sits at the back of `host` until the snapshot is taken. Moving this controller's view instead
+    /// would make UIKit send it appearance calls, and `viewDidAppear` would mark the tab as viewed.
+    func preparePreviewOffScreen(in host: UIView, completion: @escaping (UIImage?) -> Void) {
+        guard isViewLoaded, let webView, webView.window == nil, webView.superview === webViewContainer else {
+            completion(nil)
+            return
+        }
+
+        isWebViewLentForPreview = true
+        webView.translatesAutoresizingMaskIntoConstraints = true
+        // Clear of the safe area, or WebKit pads the page under the status bar and the preview starts blank.
+        webView.frame = host.bounds.inset(by: host.safeAreaInsets)
+        webView.accessibilityElementsHidden = true
+        host.insertSubview(webView, at: 0)
+
+        // WebKit stops drawing out of a window, so a snapshot taken at once can come back blank.
+        Self.waitForNextFrame(in: webView) { [weak self] in
+            guard let self else { completion(nil); return }
+            preparePreview { [weak self, weak host] image in
+                guard let self else { completion(nil); return }
+                // Dropped if the tab was shown or closed, or the host was cleared, before the capture finished:
+                // the image may be blank, or be saved after the closed tab's preview was deleted.
+                let wasCapturedInHost = isWebViewLentForPreview && host != nil && webView.superview === host
+                returnWebViewLentForPreview()
+                completion(wasCapturedInHost ? image : nil)
+            }
+        }
+    }
+
+    private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping () -> Void) {
+        var isDone = false
+        let finish = {
+            guard !isDone else { return }
+            isDone = true
+            next()
+        }
+        webView.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))",
+                                    arguments: [:], in: nil, in: .defaultClient) { _ in finish() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: finish)
+    }
+
+    /// Also runs when the tab appears or is dismissed before its preview is taken.
+    private func returnWebViewLentForPreview() {
+        guard isWebViewLentForPreview else { return }
+        isWebViewLentForPreview = false
+        webView.accessibilityElementsHidden = false
+        webViewContainer.addSubview(webView)
+        pinWebViewToContainer()
     }
 
     func preparePreviewForTabTransition(completion: @escaping (UIImage?) -> Void) {
@@ -4862,7 +5187,16 @@ extension TabViewController {
         completion(.allow(appLinks: .enabled))
     }
 
-    private func startDownload(with navigationResponse: WKNavigationResponse) async -> (responsePolicy: WKNavigationResponsePolicy, download: Download?) {
+    private var downloadOrigin: DownloadOrigin {
+        guard !tabModel.fireTab else { return .fire }
+        var host = webView.backForwardList.currentItem?.safeURL?.host
+        if host == nil, let openingTab, !openingTab.tabModel.fireTab {
+            host = openingTab.webView?.backForwardList.currentItem?.safeURL?.host
+        }
+        return .regular(siteDomain: DownloadMetadataStore.normalizedSite(host))
+    }
+
+    private func startDownload(with navigationResponse: WKNavigationResponse, origin: DownloadOrigin) async -> (responsePolicy: WKNavigationResponsePolicy, download: Download?) {
         let downloadManager = AppDependencyProvider.shared.downloadManager
         let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
         let url = navigationResponse.response.url!
@@ -4879,7 +5213,8 @@ extension TabViewController {
             do {
                 if let download = try downloadManager.makeDownload(navigationResponse: navigationResponse,
                                                                     cookieStore: cookieStore,
-                                                                    temporary: persistICS ? false : nil) {
+                                                                    temporary: persistICS ? false : nil,
+                                                                    origin: origin) {
                     downloadManager.startDownload(download)
                     return (.cancel, download)
                 }
@@ -4915,7 +5250,8 @@ extension TabViewController {
               !downloadMetaData.mimeType.isHTML,
               let download = try? downloadManager.makeDownload(response: response,
                                                                cookieStore: cookieStore,
-                                                               temporary: true)
+                                                               temporary: true,
+                                                               origin: downloadOrigin)
         else {
             temporaryDownloadForPreviewedFile?.cancel()
             temporaryDownloadForPreviewedFile = nil
@@ -4927,6 +5263,7 @@ extension TabViewController {
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        let origin = downloadOrigin
         let delegate = InlineWKDownloadDelegate()
         // temporary delegate held strongly in callbacks
         // after destination decision WKDownload delegate will be set
@@ -4956,7 +5293,8 @@ extension TabViewController {
                                                to: downloadManager,
                                                with: navigationResponse.response,
                                                suggestedFilename: suggestedFilename,
-                                               isTemporary: false))
+                                               isTemporary: false,
+                                               origin: origin))
                     } cancelHandler: {
                         callback(nil)
                     }
@@ -4975,7 +5313,8 @@ extension TabViewController {
                                            to: downloadManager,
                                            with: navigationResponse.response,
                                            suggestedFilename: suggestedFilename,
-                                           isTemporary: true))
+                                           isTemporary: true,
+                                           origin: origin))
                 }
 
                 delegate.decideDestinationCallback = nil
@@ -4996,7 +5335,8 @@ extension TabViewController {
                           to downloadManager: DownloadManager,
                           with response: URLResponse,
                           suggestedFilename: String,
-                          isTemporary: Bool) -> URL? {
+                          isTemporary: Bool,
+                          origin: DownloadOrigin) -> URL? {
 
         let downloadSession = WKDownloadSession(download)
         let download: Download?
@@ -5005,7 +5345,8 @@ extension TabViewController {
                                                     suggestedFilename: suggestedFilename,
                                                     downloadSession: downloadSession,
                                                     cookieStore: nil,
-                                                    temporary: isTemporary)
+                                                    temporary: isTemporary,
+                                                    origin: origin)
         } catch let error as DownloadError {
             Logger.general.error("Failed to transfer download: \(error.description, privacy: .public)")
             DispatchQueue.main.async {
@@ -5298,6 +5639,7 @@ extension TabViewController: WKUIDelegate {
             PixelKit.fire(Pixel.Event.aiChatTabDidTerminate, frequency: .dailyAndCount, options: .parameters([:]))
         }
         PixelKit.fire(Pixel.Event.webKitDidTerminate, frequency: .dailyAndStandard)
+        BlankFrameOptimizationsExperiment.fireTabTerminatedMetric()
 
         if let reasonName {
             PixelKit.fire(Pixel.Event.webContentProcessTerminated(reason: reasonName), frequency: .dailyAndCount)
@@ -5849,10 +6191,7 @@ extension ConsentStatusInfo {
             consentReloadLoop: consentReloadLoop,
             consentRule: consentRule,
             consentHeuristicEnabled: consentHeuristicEnabled,
-            cpmDashboardState: .applied,
             cpmStage: cpmStage.flatMap(CookieConsentCPMStage.init(rawValue:)),
-            cpmErrors: cpmErrors,
-            cpmQueueSize: cpmQueueSize,
             cpmConfigVersion: cpmConfigVersion
         )
     }

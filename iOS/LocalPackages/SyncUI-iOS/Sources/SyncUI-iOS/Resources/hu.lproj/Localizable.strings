@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Váltás éles környezetre";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Nincs legutóbbi tevékenységed";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Nemrég szinkronizált vagy eltávolított eszközök:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Épp most";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Az eszköztevékenység átmenetileg nem érhető el";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Még nincs áttekintve";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Csak ez az eszköz van szinkronizálva";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Eltávolítva";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ – %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Szinkronizálva";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Eszköztevékenység";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Letöltési link megosztása";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Telepítsd a DuckDuckGo böngészőt az eszközeidre, hogy biztonságosan szinkronizálhasd a könyvjelzőidet és az űrlapokon automatikusan megadásra kerülő adataidat:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ hozzáadva a Sync & Backup szolgáltatáshoz.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d további";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ hozzáadva a Sync & Backup szolgáltatáshoz.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Új szinkronizált eszközök";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Tevékenység áttekintése";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Új szinkronizált eszköz";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Értesítést kapsz, valahányszor új eszköz kerül hozzáadásra a Sync & Backup szolgáltatáshoz.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Értesítések engedélyezése";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Értesítés az új kapcsolatokról";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Az új eszköz értesítéseinek bekapcsolásához engedélyezd a DuckDuckGo értesítéseit a rendszerbeállításokban.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Beállítások megnyitása…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Értesítési engedélyt igényel a DuckDuckGo számára";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Értesítés az új kapcsolatokról";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "nyisd meg a %@ címet, és másold ki a szöveges kódot.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Add meg a szinkronizálási kódot";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Nyisd meg a másik %@ alkalmazást";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "QR-kód beolvasása szinkronizáláshoz";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "nyisd meg a %@ címet a QR-kód megjelenítéséhez.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Nyisd meg a %@ alkalmazást,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Beolvasás másik eszközről";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "nyisd meg a %@ címet, és olvasd be ezt a kódot:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR-kód";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Lépj a Beállítások menübe";

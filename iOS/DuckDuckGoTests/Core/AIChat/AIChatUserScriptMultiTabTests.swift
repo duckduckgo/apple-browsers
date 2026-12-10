@@ -56,17 +56,18 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         delivered.expectedFulfillmentCount = 2
         webView.onPrompt = { _ in delivered.fulfill() }
 
-        script.submitting(localTask: .summarize) {
+        script.submitting(suggestionId: "summarize-page") {
             script.submitPrompt("Summarize this page.", attachments: .none, modelId: nil)
         }
         script.submitPrompt("hello", attachments: .none, modelId: nil)
         await fulfillment(of: [delivered], timeout: 1)
 
-        let localTasks = webView.prompts.map { prompt -> AIChatLocalModelTask? in
+        let queries = webView.prompts.compactMap { prompt -> AIChatNativePrompt.Query? in
             guard case .query(let query) = prompt.tool else { return nil }
-            return query.localTask
+            return query
         }
-        XCTAssertEqual(localTasks, [.summarize, nil])
+        XCTAssertEqual(queries.map(\.suggestionId), ["summarize-page", nil])
+        XCTAssertEqual(queries.map(\.localTask), [.summarize, nil])
     }
 
     func testEmptyContextsWithoutCurrentPageOmitsPageContext() async throws {
@@ -1139,6 +1140,7 @@ private final class MultiTabInputBox: AIChatInputBoxHandling {
     var persistedModelId: String?
     var persistedReasoningEffort: AIChatReasoningEffort?
     var isSubmitBlockedByRecoveryCard = false
+    var voiceInChatAvailability: AIChatVoiceInChatAvailability?
     var isTermsOfServiceShownOnPage = false
     var isAIChatPromoVisible: Bool?
     @Published var aiChatStatus: AIChatStatusValue = .unknown

@@ -25,8 +25,7 @@ import XCTest
 import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import NewTabPage
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -450,6 +449,28 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenModelPickIsPerTab_ThenPickingTheSuggestedModelInATabStandsTheWarningDown() throws {
+        let sut = try makeUsageLimitsProvider(seed: .approachingDaily75, isModelPickPerTab: true)
+
+        XCTAssertEqual(sut.provider.usageLimits()?.message, UserText.aiChatUsageWarningsDailyUsage(percent: 75))
+        sut.provider.modelPicked(modelId: "claude-haiku-4-5", previousModelId: "claude-opus-4-8")
+
+        XCTAssertNil(sut.provider.usageLimits())
+    }
+
+    @MainActor
+    func testWhenModelPickIsPerTab_ThenTheUsageLimitsSwitchStandsTheWarningDownAndLeavesTheModelToTheTab() throws {
+        let sut = try makeUsageLimitsProvider(seed: .approachingDaily75, isModelPickPerTab: true)
+        let defaultModelId = sut.provider.selectedModelId
+
+        XCTAssertEqual(sut.provider.selectUsageLimitsCta(modelId: "claude-haiku-4-5"), .handled)
+
+        XCTAssertNil(sut.provider.usageLimits())
+        XCTAssertEqual(sut.provider.selectedModelId, defaultModelId)
+        XCTAssertEqual(sut.persistor.selectedModelId, "claude-opus-4-8")
+    }
+
+    @MainActor
     func testUsageLimits_isNilWhenTheFeatureFlagIsOff() throws {
         let sut = try makeUsageLimitsProvider(seed: .approachingDaily75, isUsageWarningsEnabled: false)
 
@@ -489,7 +510,8 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     private func makeUsageLimitsProvider(
         seed: DuckAiUsageSnapshotSeed?,
         selectedModelId: String = "claude-opus-4-8",
-        isUsageWarningsEnabled: Bool = true
+        isUsageWarningsEnabled: Bool = true,
+        isModelPickPerTab: Bool = false
     ) throws -> (provider: NewTabPageOmnibarConfigProvider, persistor: MockAIChatPreferencesPersisting) {
         let paid = ["plus", "pro"]
         let free = ["free"] + paid
@@ -515,6 +537,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
 
         let flagger = MockFeatureFlagger()
         flagger.featuresStub[FeatureFlag.aiChatUsageWarnings.rawValue] = isUsageWarningsEnabled
+        flagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = isModelPickPerTab
 
         let provider = try makeProvider(
             persistor: persistor,
@@ -745,7 +768,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
             availableModelsProvider: { models }
         )
 
-        let notice = provider.activateImageGeneration()
+        let notice = provider.activateImageGeneration(fromModelId: nil)
 
         XCTAssertEqual(persistor.selectedModelId, "preferred-image-model")
         XCTAssertEqual(persistor.selectedModelShortName, "Luna")
@@ -763,7 +786,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
             availableModelsProvider: { [previousModel, imageModel] }
         )
 
-        let notice = provider.activateImageGeneration()
+        let notice = provider.activateImageGeneration(fromModelId: nil)
 
         XCTAssertEqual(
             notice,
@@ -772,6 +795,40 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
                 secondaryText: UserText.aiChatCreateImageModelSwitchPrivacySubtitle("Open Model")
             )
         )
+    }
+
+    func testActivateImageGeneration_fromATabModelBuildsTheNoticeFromItWithoutKeepingAPick() throws {
+        let persistor = MockAIChatPreferencesPersisting()
+        let flagger = flaggerWithUpdatedCreateImageOn()
+        flagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
+        let tabModel = makeModel(id: "oss-model", shortName: "Open Model", provider: .oss)
+        let imageModel = makeModel(id: "image-model", shortName: "Luna", supportsImageGeneration: true, label: .everydayUse)
+        let provider = try makeProvider(persistor: persistor, featureFlagger: flagger, availableModelsProvider: { [tabModel, imageModel] })
+        let defaultModelId = provider.selectedModelId
+
+        let notice = provider.activateImageGeneration(fromModelId: "oss-model")
+
+        XCTAssertEqual(
+            notice,
+            NewTabPageDataModel.OmnibarCreateImageModelSwitch(
+                message: UserText.aiChatCreateImageModelSwitchTitle("Luna"),
+                secondaryText: UserText.aiChatCreateImageModelSwitchPrivacySubtitle("Open Model")
+            )
+        )
+        XCTAssertEqual(provider.selectedModelId, defaultModelId)
+        XCTAssertNil(persistor.selectedModelId)
+    }
+
+    func testPreferredImageGenerationModelId_ignoresTheSelectedModel() throws {
+        let persistor = MockAIChatPreferencesPersisting()
+        persistor.selectedModelId = "selected-image-model"
+        let models = [
+            makeModel(id: "selected-image-model", supportsImageGeneration: true, label: .usesLimitsFaster),
+            makeModel(id: "preferred-image-model", supportsImageGeneration: true, label: .everydayUse)
+        ]
+        let provider = try makeProvider(persistor: persistor, featureFlagger: flaggerWithUpdatedCreateImageOn(), availableModelsProvider: { models })
+
+        XCTAssertEqual(provider.preferredImageGenerationModelId, "preferred-image-model")
     }
 
     func testActivateImageGeneration_clearsInvalidReasoningEffort() throws {
@@ -788,7 +845,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
             availableModelsProvider: { models }
         )
 
-        _ = provider.activateImageGeneration()
+        _ = provider.activateImageGeneration(fromModelId: nil)
 
         XCTAssertNil(persistor.selectedReasoningEffort)
     }
@@ -807,7 +864,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
             availableModelsProvider: { models }
         )
 
-        _ = provider.activateImageGeneration()
+        _ = provider.activateImageGeneration(fromModelId: nil)
 
         XCTAssertNil(persistor.selectedReasoningEffort)
     }
@@ -833,7 +890,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
             availableModelsProvider: { models }
         )
 
-        _ = provider.activateImageGeneration()
+        _ = provider.activateImageGeneration(fromModelId: nil)
 
         XCTAssertEqual(persistor.selectedReasoningEffort, AIChatReasoningEffort.medium.rawValue)
     }
@@ -1149,6 +1206,29 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     }
 
     @MainActor
+    func testPromptSuggestions_followFlagAndChatLimit() throws {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.featuresStub = ["aiChatPromptSuggestions": false]
+        let storage = ObservableChatStorage()
+        let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting(), featureFlagger: featureFlagger, duckAiStorageHandler: storage)
+        XCTAssertNil(provider.promptSuggestions)
+
+        featureFlagger.featuresStub = ["aiChatPromptSuggestions": true]
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+        XCTAssertNotNil(provider.promptSuggestions)
+
+        sendChats(5, through: storage)
+        XCTAssertNotNil(provider.promptSuggestions, "No set was seen, so none latches")
+
+        provider.promptSuggestionsShown(set: .file)
+        let sets = try XCTUnwrap(provider.promptSuggestions)
+        XCTAssertTrue(sets.file.isEmpty)
+        XCTAssertFalse(sets.image.isEmpty)
+        XCTAssertFalse(sets.createImage.isEmpty)
+    }
+
+    @MainActor
     func testShowSuggestedPrompts_staysFalseOnceChatsAreDeleted() throws {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub = ["aiChatNtpSuggestedPrompts": true]
@@ -1397,8 +1477,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
                                             modelsLoaded: Bool = true,
                                             userTier: AIChatUserTier? = .free,
                                             storage: DuckAiNativeStorageHandling? = nil,
-                                            burnerStorage: DuckAiNativeStorageHandling? = nil,
-                                            windowControllersManager: WindowControllersManagerMock? = nil) throws -> NewTabPageOmnibarConfigProvider {
+                                            burnerStorage: DuckAiNativeStorageHandling? = nil) throws -> NewTabPageOmnibarConfigProvider {
         let flagger = flaggerWithReasoningOn()
         flagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
         let models = [makeModel(id: "luna", supportedReasoningEffort: [.none, .high]),
@@ -1414,7 +1493,7 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
             featureFlagger: flagger,
             aiChatPreferencesPersistor: persistor,
             searchPreferences: makeSearchPreferences(),
-            windowControllersManager: windowControllersManager ?? WindowControllersManagerMock(),
+            windowControllersManager: WindowControllersManagerMock(),
             duckAiStorageHandlerProvider: { $0.isBurner ? burnerStorage : storage },
             availableModelsProvider: { models },
             newChatDefaults: newChatDefaults,
@@ -1544,70 +1623,19 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testWhenUserDefaultChangesAfterAPick_ThenPagesStartOnTheNewDefault() async throws {
+    func testWhenUserDefaultChanges_ThenPagesAreToldToDropTheirPicksOnMain() async throws {
         let storage = try DuckAiNativeStorageHandler(.memory())
         let provider = try makeNewChatDefaultProvider(persistor: MockAIChatPreferencesPersisting(), storage: storage)
-        provider.selectedModelId = "luna"
-        let pickEnded = expectation(description: "pick ended")
-        let cancellable = provider.selectedModelIdPublisher.filter { $0 == nil }.sink { _ in pickEnded.fulfill() }
+        let told = expectation(description: "pages told to drop their picks")
+        let cancellable = provider.userDefaultModelChangesPublisher.sink {
+            XCTAssertTrue(Thread.isMainThread)
+            told.fulfill()
+        }
 
-        try storage.putUserDefaultModel("terra")
+        DispatchQueue.global().async { try? storage.putUserDefaultModel("luna") }
 
-        await fulfillment(of: [pickEnded], timeout: 1)
-        XCTAssertEqual(provider.selectedModelId, "terra")
-        XCTAssertEqual(provider.newChatModelPixelParameters(sentModelId: "terra", sentReasoningEffort: nil)?.parameters["model_source"], "user_default")
+        await fulfillment(of: [told], timeout: 1)
         cancellable.cancel()
-    }
-
-    func testWhenAnotherTabShowsTheNewTabPageAfterAPick_ThenThePickEnds() async throws {
-        let (windowControllersManager, tabsChanged, tabs) = makeWindowWithNewTabPage()
-        let provider = try makeNewChatDefaultProvider(persistor: MockAIChatPreferencesPersisting(), windowControllersManager: windowControllersManager)
-        provider.selectedModelId = "luna"
-        let pickEnded = expectation(description: "pick ended")
-        let cancellable = provider.selectedModelIdPublisher.filter { $0 == nil }.sink { _ in pickEnded.fulfill() }
-
-        tabs.append(tab: Tab(content: .newtab))
-        tabsChanged.send()
-
-        await fulfillment(of: [pickEnded], timeout: 1)
-        XCTAssertEqual(provider.selectedModelId, "terra")
-        cancellable.cancel()
-    }
-
-    func testWhenTabsChangeWithoutShowingAnotherNewTabPage_ThenThePickStays() async throws {
-        let (windowControllersManager, tabsChanged, tabs) = makeWindowWithNewTabPage()
-        let provider = try makeNewChatDefaultProvider(persistor: MockAIChatPreferencesPersisting(), windowControllersManager: windowControllersManager)
-        provider.selectedModelId = "luna"
-
-        tabs.append(tab: Tab(content: .none), selected: false)
-        tabsChanged.send()
-        await Task.yield()
-
-        XCTAssertEqual(provider.selectedModelId, "luna")
-    }
-
-    func testWhenReturningToTheSameNewTabPageAfterAnotherTab_ThenThePickStays() async throws {
-        let (windowControllersManager, tabsChanged, tabs) = makeWindowWithNewTabPage()
-        let provider = try makeNewChatDefaultProvider(persistor: MockAIChatPreferencesPersisting(), windowControllersManager: windowControllersManager)
-        provider.selectedModelId = "luna"
-
-        tabs.append(tab: Tab(content: .none))
-        tabsChanged.send()
-        await Task.yield()
-        tabs.select(at: .unpinned(0))
-        tabsChanged.send()
-        await Task.yield()
-
-        XCTAssertEqual(provider.selectedModelId, "luna")
-    }
-
-    private func makeWindowWithNewTabPage() -> (WindowControllersManagerMock, PassthroughSubject<Void, Never>, TabCollectionViewModel) {
-        let windowControllersManager = WindowControllersManagerMock()
-        let tabsChanged = PassthroughSubject<Void, Never>()
-        let tabs = TabCollectionViewModel(tabCollection: TabCollection(tabs: [Tab(content: .newtab)]), windowControllersManager: windowControllersManager)
-        windowControllersManager.tabsChanged = tabsChanged.eraseToAnyPublisher()
-        windowControllersManager.customAllTabCollectionViewModels = [tabs]
-        return (windowControllersManager, tabsChanged, tabs)
     }
 
     func testWhenUserDefaultIsSet_ThenItAppliesOutsideDuckAiModeFromRegularStorage() throws {
@@ -1642,36 +1670,29 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         XCTAssertNil(provider.selectedReasoningEffort)
     }
 
-    func testWhenNewChatDefaultIsOnAndModelPicked_ThenGlobalPreferencesAreNotWritten() throws {
+    func testWhenNewChatDefaultIsOn_ThenEachTabKeepsItsOwnPick() throws {
+        let provider = try makeNewChatDefaultProvider(persistor: MockAIChatPreferencesPersisting())
+
+        XCTAssertTrue(provider.isModelPickPerTab)
+    }
+
+    func testWhenNewChatDefaultIsOff_ThenThePickIsShared() throws {
+        let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting())
+
+        XCTAssertFalse(provider.isModelPickPerTab)
+    }
+
+    func testWhenNewChatDefaultIsOnAndModelPicked_ThenNativeKeepsNoPickAndWritesNoPreferences() throws {
         let persistor = MockAIChatPreferencesPersisting()
         let provider = try makeNewChatDefaultProvider(persistor: persistor)
 
         provider.selectedModelId = "luna"
         provider.selectedReasoningEffort = AIChatReasoningEffort.high.rawValue
 
-        XCTAssertEqual(provider.selectedModelId, "luna")
-        XCTAssertEqual(provider.selectedReasoningEffort, AIChatReasoningEffort.high.rawValue)
-        XCTAssertNil(persistor.selectedModelId)
-        XCTAssertNil(persistor.selectedReasoningEffort)
-    }
-
-    func testWhenNewChatDefaultIsOnAndOtherModelPicked_ThenDefaultEffortNoLongerApplies() throws {
-        let provider = try makeNewChatDefaultProvider(persistor: MockAIChatPreferencesPersisting())
-
-        provider.selectedModelId = "luna"
-
-        XCTAssertNil(provider.selectedReasoningEffort)
-    }
-
-    func testWhenNewChatDefaultIsOnAndChatSubmitted_ThenPickResetsToDefault() throws {
-        let provider = try makeNewChatDefaultProvider(persistor: MockAIChatPreferencesPersisting())
-        provider.selectedModelId = "luna"
-        provider.selectedReasoningEffort = AIChatReasoningEffort.high.rawValue
-
-        provider.chatSubmitted()
-
         XCTAssertEqual(provider.selectedModelId, "terra")
         XCTAssertEqual(provider.selectedReasoningEffort, AIChatReasoningEffort.none.rawValue)
+        XCTAssertNil(persistor.selectedModelId)
+        XCTAssertNil(persistor.selectedReasoningEffort)
     }
 
     func testWhenNewChatDefaultIsOnAndWebEchoesDefault_ThenItIsNotStoredAsPick() throws {
@@ -1690,9 +1711,10 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
 
         XCTAssertEqual(provider.newChatModelPixelParameters(sentModelId: "terra", sentReasoningEffort: "none")?.parameters,
                        ["model_source": "default", "model_id": "terra", "reasoning_effort": "none"])
-        provider.selectedModelId = "luna"
         XCTAssertEqual(provider.newChatModelPixelParameters(sentModelId: "luna", sentReasoningEffort: nil)?.parameters,
                        ["model_source": "picked", "model_id": "luna"])
+        XCTAssertEqual(provider.newChatModelPixelParameters(sentModelId: "terra", sentReasoningEffort: "high")?.parameters,
+                       ["model_source": "picked", "model_id": "terra", "reasoning_effort": "high"])
         XCTAssertNil(provider.newChatModelPixelParameters(sentModelId: nil, sentReasoningEffort: "none"))
     }
 
@@ -1707,17 +1729,6 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
         let provider = try makeProvider(persistor: MockAIChatPreferencesPersisting())
 
         XCTAssertNil(provider.newChatModelPixelParameters(sentModelId: "luna", sentReasoningEffort: "high"))
-    }
-
-    func testWhenNewChatDefaultIsOffAndChatSubmitted_ThenPersistedPickIsKept() throws {
-        let persistor = MockAIChatPreferencesPersisting()
-        let provider = try makeProvider(persistor: persistor, availableModelsProvider: { [self] in [makeModel(id: "luna")] })
-        provider.selectedModelId = "luna"
-
-        provider.chatSubmitted()
-
-        XCTAssertEqual(persistor.selectedModelId, "luna")
-        XCTAssertEqual(provider.selectedModelId, "luna")
     }
 }
 
@@ -1770,4 +1781,113 @@ private final class NewChatDefaultModelsService: AIChatModelsProviding {
     var result: Result<AIChatModelsResponse, Error> = .success(AIChatModelsResponse(models: []))
 
     func fetchModels() async throws -> AIChatModelsResponse { try result.get() }
+}
+
+// MARK: - Default model nudge
+
+extension NewTabPageOmnibarConfigProviderTests {
+
+    private func makeNudgeProvider(nudgeKeyValueStore: MockKeyValueStore,
+                                   tabOpener: MockAIChatTabOpener,
+                                   isNudgeOn: Bool = true) throws -> NewTabPageOmnibarConfigProvider {
+        let flagger = flaggerWithReasoningOn()
+        flagger.featuresStub[FeatureFlag.aiChatNewChatDefaultModel.rawValue] = true
+        flagger.featuresStub[FeatureFlag.aiChatDefaultModelNudge.rawValue] = isNudgeOn
+        let models = [makeModel(id: "luna", supportedReasoningEffort: [.none]),
+                      makeModel(id: "terra", supportedReasoningEffort: [.none])]
+        let newChatDefaults = AIChatNewChatDefaultSource()
+        newChatDefaults.userTier = .free
+        newChatDefaults.update(models: models, serverDefault: .model(id: "terra", reasoningEffort: AIChatReasoningEffort.none))
+        let storage = DuckAiNativeMemoryStorageHandler()
+        return NewTabPageOmnibarConfigProvider(
+            keyValueStore: try makeStore(),
+            aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(),
+            featureFlagger: flagger,
+            aiChatPreferencesPersistor: MockAIChatPreferencesPersisting(),
+            searchPreferences: makeSearchPreferences(),
+            windowControllersManager: WindowControllersManagerMock(),
+            duckAiStorageHandlerProvider: { _ in storage },
+            availableModelsProvider: { models },
+            newChatDefaults: newChatDefaults,
+            defaultModelNudgeStore: DuckAiDefaultModelNudgeStore(keyValueStore: nudgeKeyValueStore),
+            aiChatTabOpener: tabOpener,
+            firePixel: { _ in }
+        )
+    }
+
+    /// Sends chats on `modelId` from the page until the nudge is due for it.
+    private func sendChatsUntilNudgeIsDue(on modelId: String, with provider: NewTabPageOmnibarConfigProvider, store: MockKeyValueStore) {
+        while !DuckAiDefaultModelNudgeStore(keyValueStore: store).state.isDue(for: modelId) {
+            provider.defaultModelNudgeInputShown(requestingWebView: nil)
+            provider.modelPicked(modelId: modelId, previousModelId: nil)
+            provider.defaultModelNudgeChatSubmitted(modelId: modelId)
+            provider.defaultModelNudgeInputLeft()
+        }
+    }
+
+    func testWhenNudgeIsDueAndModelIsPickedAgain_ThenUsageLimitsCarryTheNudge() throws {
+        let store = MockKeyValueStore()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener())
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        XCTAssertNil(provider.usageLimits(), "Nothing picked yet, so the page is on the default")
+
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+        XCTAssertEqual(provider.usageLimits(), .defaultModelNudge)
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.nudgesShown, 1)
+    }
+
+    func testWhenNudgeIsClosed_ThenItIsRecordedAndGone() throws {
+        let store = MockKeyValueStore()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener())
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+        XCTAssertEqual(provider.usageLimits(), .defaultModelNudge)
+
+        provider.dismissUsageLimits()
+
+        XCTAssertNil(provider.usageLimits())
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.dismissals, 1)
+    }
+
+    func testWhenNudgeButtonIsClicked_ThenDefaultModelSettingsOpen() throws {
+        let store = MockKeyValueStore()
+        let tabOpener = MockAIChatTabOpener()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: tabOpener)
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+        XCTAssertEqual(provider.usageLimits(), .defaultModelNudge)
+
+        XCTAssertEqual(provider.selectUsageLimitsCta(modelId: nil), .handled)
+
+        XCTAssertTrue(tabOpener.openAIChatTabCalled)
+        XCTAssertTrue(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.settingsOpened)
+        XCTAssertNil(provider.usageLimits())
+    }
+
+    func testWhenNudgeFlagIsOff_ThenNudgeNeverShows() throws {
+        let store = MockKeyValueStore()
+        DuckAiDefaultModelNudgeStore(keyValueStore: store).recordSentChat(nonDefaultModelId: "luna")
+        DuckAiDefaultModelNudgeStore(keyValueStore: store).recordSentChat(nonDefaultModelId: "luna")
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener(), isNudgeOn: false)
+
+        provider.defaultModelNudgeInputShown(requestingWebView: nil)
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+
+        XCTAssertNil(provider.usageLimits())
+        XCTAssertEqual(DuckAiDefaultModelNudgeStore(keyValueStore: store).state.nudgesShown, 0)
+    }
+
+    func testWhenPageLeavesDuckAiMode_ThenNudgeDoesNotShow() throws {
+        let store = MockKeyValueStore()
+        let provider = try makeNudgeProvider(nudgeKeyValueStore: store, tabOpener: MockAIChatTabOpener())
+        sendChatsUntilNudgeIsDue(on: "luna", with: provider, store: store)
+
+        provider.modelPicked(modelId: "luna", previousModelId: "terra")
+
+        XCTAssertNil(provider.usageLimits())
+    }
 }

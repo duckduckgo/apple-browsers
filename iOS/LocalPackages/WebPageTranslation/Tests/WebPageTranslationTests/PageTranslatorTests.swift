@@ -40,15 +40,28 @@ struct PageTranslatorTests {
         var specs: [ModelSpec] = []
     }
 
+    /// The installed pairs, shared so a test can uninstall one after the translator is made.
+    final class InstalledPairs: @unchecked Sendable {
+        var ids: Set<String>
+        /// Installed versions by pair id; "1.0" when missing.
+        var versions: [String: String] = [:]
+
+        init(_ ids: Set<String>) {
+            self.ids = ids
+        }
+    }
+
     struct FakeModelsProvider: TranslationModelsProviding {
-        let installed: Set<String>
+        let installed: InstalledPairs
         var installs = StubInstalls()
         var downloading: Set<String> = []
 
-        func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL)? {
-            guard installed.contains(pairID) else { return nil }
+        func installedPair(_ pairID: String) -> (pair: TranslationManifest.Pair, folder: URL, version: String)? {
+            guard installed.ids.contains(pairID) else { return nil }
             let languages = pairID.split(separator: "-").map(String.init)
-            return (PageTranslatorTests.pair(from: languages[0], to: languages[1]), URL(fileURLWithPath: "/models/\(pairID)"))
+            return (PageTranslatorTests.pair(from: languages[0], to: languages[1]),
+                    URL(fileURLWithPath: "/models/\(pairID)"),
+                    installed.versions[pairID] ?? "1.0")
         }
 
         func install(_ pairID: String) -> AsyncThrowingStream<Double, Error> {
@@ -65,15 +78,19 @@ struct PageTranslatorTests {
     private let loads = Loads()
 
     private let installs = StubInstalls()
+    private let installed = InstalledPairs([])
+    private let recorder = EventRecorder()
 
-    private func makeTranslator(installed: Set<String> = ["fr-en", "de-en"]) -> PageTranslator {
+    private func makeTranslator(installed ids: Set<String> = ["fr-en", "de-en"]) -> PageTranslator {
         let engine = engine
         let loads = loads
+        installed.ids = ids
         return PageTranslator(modelsProvider: FakeModelsProvider(installed: installed, installs: installs),
                               loadEngine: { spec in
                                   loads.specs.append(spec)
                                   return engine
-                              })
+                              },
+                              report: recorder.report)
     }
 
     static func pair(from source: String, to target: String) -> TranslationManifest.Pair {
@@ -97,7 +114,7 @@ struct PageTranslatorTests {
         #expect(updates == [PageTranslationUpdate(id: 1, text: "Bonjour (en)"),
                             PageTranslationUpdate(id: 3, text: "Merci (en)"),
                             PageTranslationUpdate(id: 2, tree: "<b>Salut</b> (en)")])
-        #expect(loads.specs.map(\.modelPath) == ["/models/fr-en/model.bin"])
+        #expect(loads.specs.map(\.modelPath) == ["/models/fr-en/model"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -131,6 +148,35 @@ struct PageTranslatorTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("loading a model reports its pair and time, once per load", .timeLimit(.minutes(1)))
+    func reportsEachModelLoad() async throws {
+        let translator = makeTranslator()
+
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+        _ = try await translator.translate([Self.unit(2, "Merci")], pairID: "fr-en")
+        _ = try await translator.translate([Self.unit(3, "Danke")], pairID: "de-en")
+
+        let loads = recorder.events.compactMap {
+            if case .modelLoaded(let pairID, let duration) = $0, duration >= 0 { return pairID }
+            return nil
+        }
+        #expect(loads == ["fr-en", "de-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a pair is loaded only after it's translated, and until another pair is", .timeLimit(.minutes(1)))
+    func reportsWhichPairIsLoaded() async throws {
+        let translator = makeTranslator()
+        #expect(!translator.isLoaded("fr-en"))
+
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+        #expect(translator.isLoaded("fr-en"))
+
+        _ = try await translator.translate([Self.unit(2, "Danke")], pairID: "de-en")
+        #expect(!translator.isLoaded("fr-en"))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("the loaded model is reused for the same pair and replaced for another", .timeLimit(.minutes(1)))
     func reusesLoadedEngineForSamePair() async throws {
         let translator = makeTranslator()
@@ -141,6 +187,56 @@ struct PageTranslatorTests {
 
         _ = try await translator.translate([Self.unit(3, "Danke")], pairID: "de-en")
         #expect(loads.specs.map(\.sourceLang) == ["fr", "de"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a pack updated since its model was loaded is loaded again", .timeLimit(.minutes(1)))
+    func updatedPackIsLoadedAgain() async throws {
+        let translator = makeTranslator()
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+
+        installed.versions["fr-en"] = "2.0"
+        _ = try await translator.translate([Self.unit(2, "Merci")], pairID: "fr-en")
+
+        #expect(loads.specs.count == 2)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a model loaded while its pack was swapped isn't used, and the next translation loads the new pack", .timeLimit(.minutes(1)))
+    func modelLoadedDuringSwapIsLoadedAgain() async throws {
+        let installed = InstalledPairs(["fr-en"])
+        let loads = loads
+        let translator = PageTranslator(modelsProvider: FakeModelsProvider(installed: installed),
+                                        loadEngine: { [engine] spec in
+                                            loads.specs.append(spec)
+                                            // The update's swap lands while the first load opens the files.
+                                            if loads.specs.count == 1 {
+                                                installed.versions["fr-en"] = "2.0"
+                                            }
+                                            return engine
+                                        })
+
+        await #expect(throws: PageTranslatorError.packChanged("fr-en")) {
+            try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+        }
+        #expect(engine.calls.isEmpty)
+
+        _ = try await translator.translate([Self.unit(2, "Merci")], pairID: "fr-en")
+        #expect(loads.specs.count == 2)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("a cached model whose pack was deleted isn't used again", .timeLimit(.minutes(1)))
+    func deletedPackIsNotUsedFromCache() async throws {
+        let translator = makeTranslator()
+        _ = try await translator.translate([Self.unit(1, "Bonjour")], pairID: "fr-en")
+
+        installed.ids.remove("fr-en")
+
+        await #expect(throws: PageTranslatorError.notInstalled("fr-en")) {
+            try await translator.translate([Self.unit(2, "Merci")], pairID: "fr-en")
+        }
+        #expect(loads.specs.count == 1)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -157,7 +253,7 @@ struct PageTranslatorTests {
     @available(iOS 16, macOS 13, *)
     @Test("only a pair that's neither installed nor downloading needs a download", .timeLimit(.minutes(1)))
     func needsDownloadOnlyWhenMissingAndNotDownloading() async {
-        let translator = PageTranslator(modelsProvider: FakeModelsProvider(installed: ["fr-en"], downloading: ["es-en"]))
+        let translator = PageTranslator(modelsProvider: FakeModelsProvider(installed: InstalledPairs(["fr-en"]), downloading: ["es-en"]))
 
         #expect(await !translator.needsDownload("fr-en"))
         #expect(await !translator.needsDownload("es-en"))

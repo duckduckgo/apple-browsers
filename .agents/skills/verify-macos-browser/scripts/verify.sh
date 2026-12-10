@@ -207,6 +207,11 @@ VM_RESET='shopt -s nullglob
 for _ in 1 2 3 4 5 6 7 8 9 10; do pkill -f "DuckDuckGo - verify-.*\.app/Contents/MacOS" || break; sleep 1; done
 pkill -9 -f "DuckDuckGo - verify-.*\.app/Contents/MacOS"
 pkill -INT -x screencapture; sleep 1; pkill -9 -x screencapture
+# ddg-check-pir: a seed registers the PIR agent with launchd, which restarts a killed agent, and its teardown is skipped
+# when ssh drops or the run is killed. The VM is reserved, so anything still running from ~/verify is from a dead run.
+launchctl bootout "gui/$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug" 2>/dev/null
+for _ in 1 2 3 4 5; do pkill -f "$HOME/verify/" || break; sleep 1; done
+pkill -9 -f "$HOME/verify/"
 cd ~/Library
 data() { local t c; t=$(getconf DARWIN_USER_TEMP_DIR) c=$(getconf DARWIN_USER_CACHE_DIR)
     printf "%s\n" "Application Support/$1" "Caches/$1" "Containers/$1" "WebKit/$1" "HTTPStorages/$1" \
@@ -222,6 +227,7 @@ mkdir -p ~/verify; for d in ~/verify/*/; do rm -rf "$d"; done
 check() { local what=$1; shift; if "$@" >/dev/null 2>&1; then printf "check\t%s\tok\n" "$what"; else printf "check\t%s\tfail\n" "$what"; fi; }
 none() { while IFS= read -r p; do [[ -e "$p" && ( ! -d "$p" || -n "$(ls -A "$p")" ) ]] && return 1; done; return 0; }
 check "app and recorders stopped" eval "! pgrep -f \"DuckDuckGo - verify-.*\\.app/Contents/MacOS\" && ! pgrep -x screencapture"
+check "PIR agent stopped" eval "! launchctl print \"gui/\$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug\" && ! pgrep -f \"\$HOME/verify/\""
 check "app data and temp files removed" eval "data \"$1\" | none"
 check "app defaults and pinned flags removed" eval "! defaults read \"$1\""
 check "Downloads empty" eval "[[ -z \"\$(ls -A ~/Downloads)\" ]]"
@@ -292,7 +298,8 @@ build)
     done
     echo $$ > "$build_lock/pid"; echo "$topic" > "$build_lock/topic"
     build_start=$(date +%s)
-    xcb() { (cd "$worktree" && SPM_FORCE_DEBUG=1 xcodebuild -workspace DuckDuckGo.xcworkspace -scheme "macOS Browser" \
+    # The macOS project, as CI builds it: the workspace adds the iOS project, whose private packages macOS doesn't need.
+    xcb() { (cd "$worktree" && SPM_FORCE_DEBUG=1 xcodebuild -project macOS/DuckDuckGo-macOS.xcodeproj -scheme "macOS Browser" \
                 -derivedDataPath "$DERIVED_DATA" "$@"); }
     # DEPLOYMENT_LOCATION=NO: a LocalOverrides.xcconfig that installs into /Applications/DEBUG leaves only a symlink here.
     build_args=(-configuration "$CONFIGURATION" -destination "platform=macOS" -skipPackagePluginValidation -skipMacroValidation

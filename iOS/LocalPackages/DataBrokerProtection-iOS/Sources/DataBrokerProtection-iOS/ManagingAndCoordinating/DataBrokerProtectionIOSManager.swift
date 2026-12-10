@@ -81,6 +81,8 @@ public class DBPIOSInterface {
 
         func resetAllNotificationStatesForDebug()
 
+        func seedEmailOptOutTestRecords() throws -> [String]
+
         @discardableResult
         func startDebugServer(contentBlocking: DBPWebViewContentBlocking?) async -> Bool
         func stopDebugServer()
@@ -116,6 +118,7 @@ public class DBPIOSInterface {
         func saveProfile(_ profile: DataBrokerProtectionCore.DataBrokerProtectionProfile) async throws
         func deleteAllUserProfileData() throws
         func matchRemovedByUser(with id: Int64) throws
+        func confirmOptOutEmailSent(recordIds: [Int64]) throws
     }
 
     public protocol DataBrokerProtectionViewControllerProvider: AnyObject {
@@ -696,6 +699,15 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DatabaseDelegate {
     public func matchRemovedByUser(with id: Int64) throws {
         try vaultResources().database.matchRemovedByUser(id)
     }
+
+    public func confirmOptOutEmailSent(recordIds: [Int64]) throws {
+        let resources = try vaultResources()
+        try UserSentOptOutEmailRecorder(database: resources.database,
+                                        pixelHandler: resources.jobDependencies.pixelHandler,
+                                        featureFlagger: featureFlagger,
+                                        vpnBypassService: resources.jobDependencies.vpnBypassService)
+            .record(recordIds: recordIds)
+    }
 }
 
 extension DataBrokerProtectionIOSManager: JobQueueManagerDelegate {
@@ -850,6 +862,14 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DebugCommandsDelegate 
 
     public func resetAllNotificationStatesForDebug() {
         userNotificationService.resetAllNotificationStatesForDebug()
+    }
+
+    public func seedEmailOptOutTestRecords() throws -> [String] {
+#if DBP_DEBUG_TOOLS
+        try DataBrokerProtectionDebugEmailOptOutSeeder(database: vaultResources().database).seed()
+#else
+        []
+#endif
     }
 
     private var canStartDebugServer: Bool {
@@ -1132,6 +1152,7 @@ extension DataBrokerProtectionIOSManager: DBPIOSInterface.DataBrokerProtectionVi
                                                   userEventsDelegate: self,
                                                   privacyConfigManager: self.privacyConfigManager,
                                                   contentScopeProperties: contentScopeProperties,
+                                                  emailOptOutFeatureFlagger: featureFlagger,
                                                   webUISettings: DataBrokerProtectionWebUIURLSettings(.dbp),
                                                   openURLHandler: quickLinkOpenURLHandler,
                                                   feedbackViewCreator: feedbackViewCreator,

@@ -21,6 +21,7 @@ import XCTest
 @_spi(Testing) import Persistence
 import Bookmarks
 import DDGSync
+@_spi(Testing) import WideEvent
 import History
 import BrowserServicesKit
 import RemoteMessaging
@@ -28,14 +29,20 @@ import RemoteMessagingTestsUtils
 import DataBrokerProtection_iOS
 @testable import Configuration
 import Core
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
 import SystemSettingsPiPTutorialTestSupport
 import Combine
 import PrivacyConfig
+import SegmentSkipPrefixList
 import AIChat
 import AIChatTestingUtilities
+
+private final class MockSubscriptionExpirationReminderSchedulerForMainVC: SubscriptionExpirationReminderScheduling {
+    func scheduleReminder(daysBeforeCancel: Int) async {}
+    func scheduleReminder(timeBeforeCancel: TimeInterval) async {}
+}
 
 private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibilityManaging {
     func isFeatureAvailable() -> Bool { false }
@@ -51,6 +58,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
     private var makeHost: ((HomePageConfiguration) -> MainViewController)!
     private var tutorialSettingsMock: MockTutorialSettings!
     private var contextualOnboardingLogicMock: ContextualOnboardingLogicMock!
+    private var onboardingPixelReporter: OnboardingPixelReporterMock!
 
     let mockWebsiteDataManager = MockWebsiteDataManager()
     let keyValueStore: ThrowingKeyValueStoring = MockKeyValueFileStore()
@@ -73,7 +81,11 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             featureFlagger: MockFeatureFlagger()
         )
 
-        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(), subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
+        let homePageConfiguration = HomePageConfiguration(remoteMessagingStore: MockRemoteMessagingStore(),
+                                                          subscriptionDataReporter: MockSubscriptionDataReporter(),
+                                                          isStillOnboarding: { false },
+                                                          promoGate: ActivationPromoGate(),
+                                                          promptExposureReporter: MockPromptExposureReporter())
         let tabsModel = TabsModel(desktop: true)
         tutorialSettingsMock = MockTutorialSettings(hasSeenOnboarding: false)
         contextualOnboardingLogicMock = ContextualOnboardingLogicMock()
@@ -93,6 +105,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         let textZoomCoordinatorProvider = MockTextZoomCoordinatorProvider()
         let subscriptionDataReporter = MockSubscriptionDataReporter()
         let onboardingPixelReporter = OnboardingPixelReporterMock()
+        self.onboardingPixelReporter = onboardingPixelReporter
         let tabsPersistence = TabsModelPersistence(normalStore: keyValueStore, fireStore: MockKeyValueFileStore(), legacyStore: MockKeyValueStore())
         let variantManager = MockVariantManager()
         let daxDialogsFactory = ContextualDaxDialogFactory(contextualOnboardingLogic: contextualOnboardingLogicMock,
@@ -109,7 +122,10 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                                                                               internalUserDecider: MockInternalUserDecider(),
                                                                               syncErrorHandler: CapturingAdapterErrorHandler(),
                                                                               webExtensionAvailability: nil,
-                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()))
+                                                                              aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+                                                                              segmentSkipPrefixList: SegmentSkipPrefixListManager(directory: FileManager.default.temporaryDirectory,
+                                                                                                                                  keyValueStore: InMemoryThrowingKeyValueStore(),
+                                                                                                                                  isEnabled: { false }))
 
         let fireModel = TabsModel(tabs: [], desktop: false, mode: .fire)
         let modelProvider = TabsModelProvider(normalTabsModel: tabsModel, fireModeTabsModel: fireModel, persistence: tabsPersistence)
@@ -177,6 +193,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 appSettings: AppSettingsMock(),
                 previewsSource: MockTabPreviewsSource(),
                 tabManager: tabManager,
+                downloadManager: DownloadManager(),
                 syncPausedStateManager: CapturingSyncPausedStateManager(),
                 subscriptionDataReporter: subscriptionDataReporter,
                 contextualOnboardingLogic: self.contextualOnboardingLogicMock,
@@ -189,12 +206,12 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 afterInactivityOptionAdapter: AfterInactivityOptionAdapter(initialOption: .lastUsedTab, keyValueStore: self.keyValueStore),
                 lastTabShortcutAdapter: LastTabShortcutAdapter(keyValueStore: self.keyValueStore),
                 syncAutoRestoreHandler: syncAutoRestoreHandler,
+                syncSetupAttemptTracker: SyncSetupAttemptTracker(wideEvent: WideEventMock(), isEnabled: { false }),
                 contentScopeExperimentsManager: MockContentScopeExperimentManager(),
                 fireproofing: fireproofing,
                 favicons: Favicons(),
                 textZoomCoordinatorProvider: textZoomCoordinatorProvider,
                 websiteDataManager: self.mockWebsiteDataManager,
-                appDidFinishLaunchingStartTime: nil,
                 maliciousSiteProtectionPreferencesManager: MockMaliciousSiteProtectionPreferencesManager(),
                 aiChatSettings: aiChatSettings,
                 aiChatAddressBarExperience: AIChatAddressBarExperience(featureFlagger: featureFlagger,
@@ -228,7 +245,9 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 darkReaderFeatureSettings: MockDarkReaderFeatureSettings(),
                 onboardingManager: OnboardingManagerMock(),
                 usageContextProvider: UsageContextProvider(),
-                promptExposureReporter: MockPromptExposureReporter()
+                promptExposureReporter: MockPromptExposureReporter(),
+                wideEvent: WideEventMock(),
+                subscriptionExpirationReminderScheduler: MockSubscriptionExpirationReminderSchedulerForMainVC()
             )
         }
         sut = makeHost(homePageConfiguration)
@@ -251,8 +270,11 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             remoteMessagingStore: ActivationRemoteMessagingStore(message: makeRemoteMessage(id: "message")),
             subscriptionDataReporter: MockSubscriptionDataReporter(),
             isStillOnboarding: { false },
+            promoGate: ActivationPromoGate(),
             promptExposureReporter: MockPromptExposureReporter()
         )
+        configuration.prepareForNTP(openedAfterIdle: false)
+        XCTAssertFalse(configuration.homeMessages.isEmpty)
         let host = makeHost(configuration)
 
         host.loadViewIfNeeded()
@@ -270,6 +292,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             remoteMessagingStore: ActivationRemoteMessagingStore(message: makeRemoteMessage(id: "message")),
             subscriptionDataReporter: MockSubscriptionDataReporter(),
             isStillOnboarding: { false },
+            promoGate: ActivationPromoGate(),
             promptExposureReporter: MockPromptExposureReporter()
         )
         let host = makeHost(configuration)
@@ -308,7 +331,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(tray.eligibilityRequests.contains(.autocomplete(query: query)))
     }
 
-    func testWhenSuggestionTrayActivatesThenPromoPreparationRespectsCoordinationMode() throws {
+    func testWhenSuggestionTrayActivatesThenRemoteMessageIsPreparedBeforeEligibility() throws {
         let websiteURL = try XCTUnwrap(URL(string: "https://example.com"))
         let message = RemoteMessageModel(
             id: "message",
@@ -318,25 +341,6 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
             exclusionRules: [],
             isMetricsEnabled: false
         )
-        let legacyStore = ActivationRemoteMessagingStore(message: message)
-        let legacyConfiguration = HomePageConfiguration(
-            remoteMessagingStore: legacyStore,
-            subscriptionDataReporter: MockSubscriptionDataReporter(),
-            isStillOnboarding: { false },
-            promptExposureReporter: MockPromptExposureReporter()
-        )
-        let legacyHost = makeHost(legacyConfiguration)
-        let legacyTray = makeSuggestionTraySpy(for: legacyHost, websiteURL: websiteURL)
-        legacyHost.suggestionTrayController = legacyTray
-        let legacyMessagesBeforeFocus = legacyConfiguration.homeMessages
-        legacyStore.resetFetches()
-
-        legacyHost.onTextFieldWillBeginEditing(legacyHost.viewCoordinator.omniBar.barView, tapped: false)
-
-        XCTAssertEqual(legacyTray.eligibilityRequests, [.favorites])
-        XCTAssertTrue(legacyStore.fetchedTriggerFilters.isEmpty)
-        XCTAssertEqual(legacyConfiguration.homeMessages, legacyMessagesBeforeFocus)
-
         let coordinatedStore = ActivationRemoteMessagingStore(message: message)
         let gate = ActivationPromoGate()
         let coordinatedConfiguration = HomePageConfiguration(
@@ -651,6 +655,41 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
         XCTAssertTrue(contextualOnboardingLogicMock.didCallEnableAddFavoriteFlow)
     }
 
+    // MARK: - iPad tab bar Fire button
+
+    func testWhenDuckAIFireOnboardingIsRunningThenTabsBarFireTapShowsOnboardingFireConfirmation() {
+        for state in [DuckAIFireOnboardingState.awaitingFirstResponse, .active] {
+            sut.duckAIFireOnboardingFlow.state = state
+
+            XCTAssertTrue(sut.tabsBarDidPressFireButton(TabsBarViewController.create()))
+        }
+        XCTAssertTrue(onboardingPixelReporter.didCallMeasureDuckAIFireButtonCTAAction)
+    }
+
+    func testWhenDuckAIFireOnboardingIsNotRunningThenTabsBarKeepsItsOwnFireConfirmation() {
+        for state in [DuckAIFireOnboardingState.idle, .completed] {
+            sut.duckAIFireOnboardingFlow.state = state
+
+            XCTAssertFalse(sut.tabsBarDidPressFireButton(TabsBarViewController.create()))
+        }
+        XCTAssertFalse(onboardingPixelReporter.didCallMeasureDuckAIFireButtonCTAAction)
+    }
+
+    func testWhenTabsBarIsVisibleThenFireConfirmationAnchorsToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = false
+
+        XCTAssertTrue(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
+
+    func testWhenTabsBarIsHiddenThenFireConfirmationDoesNotAnchorToTabsBarFireButton() {
+        let tabsBar = TabsBarViewController.create()
+        sut.tabsBarController = tabsBar
+        sut.viewCoordinator.tabBarContainer.isHidden = true
+
+        XCTAssertFalse(sut.fireConfirmationSource() === tabsBar.fireButton)
+    }
 }
 
 @MainActor
@@ -672,7 +711,6 @@ private final class SuggestionTrayEligibilitySpy: SuggestionTrayViewController {
 
 @MainActor
 private final class ActivationPromoGate: PromoGating {
-    let mode = PromoCoordinationMode.coordinated
     private let arbiter = PromoQueueLeaseArbiter()
     private let cooldownPolicy = MockPromoQueueCooldownPolicy()
     private(set) var acquiredMessageIDs: [String] = []

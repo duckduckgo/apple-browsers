@@ -132,7 +132,7 @@ public final class WebExtensionRemoteDisableEnforcer {
         let extensionsToDisable = manager.webExtensionIdentifiers
             .compactMap { manager.installedExtension(identifier: $0) }
             .filter { (isSweeping && isFromChromeWebStore($0)) || isRemotelyDisabled($0) }
-            .filter { !$0.isDisabled || manager.context(for: $0.uniqueIdentifier) != nil }
+            .filter { !$0.isDisabled || $0.isDisabledByUpdate || manager.context(for: $0.uniqueIdentifier) != nil }
 
         var sweptCount = 0
         for installedExtension in extensionsToDisable {

@@ -54,6 +54,7 @@ enum AssistedOptOutRecordState: Equatable {
 @MainActor
 struct AssistedOptOutStepsPanel: View {
     @Environment(\.designSystemPalette) private var palette
+    @Environment(\.openURL) private var openURL
     @ObservedObject var session: AssistedOptOutSession
     let close: () -> Void
     let stop: () -> Void
@@ -168,28 +169,29 @@ struct AssistedOptOutStepsPanel: View {
     }
 
     private var feedbackBox: some View {
-        var note = AttributedString(AssistedOptOutText.experimentalNote + " ")
-        var link = AttributedString(AssistedOptOutText.sendFeedback)
-        link.link = DataBrokerProtectionNotificationCommand.showFeedbackForm.url
-        link.font = .system(size: 12, weight: .medium)
-        note.append(link)
-        return HStack(alignment: .top, spacing: 10) {
-            Image(nsImage: DesignSystemImages.Glyphs.Size16.feedback)
-                .renderingMode(.template)
-                .foregroundColor(Color(designSystemColor: .accentPrimary, palette: palette))
-                .accessibilityHidden(true)
-            Text(note)
-                .font(.system(size: 12))
-                .lineSpacing(2)
-                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-                .tint(Color(designSystemColor: .textLink, palette: palette))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Image(nsImage: DesignSystemImages.Color.Size24.feedback)
+                    .accessibilityHidden(true)
+                Text(AssistedOptOutText.experimentalNote)
+                    .font(.system(size: 12))
+                    .lineSpacing(2)
+                    .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button {
+                openURL(DataBrokerProtectionNotificationCommand.showFeedbackForm.url)
+            } label: {
+                Text(AssistedOptOutText.sendFeedback)
+                    .fontWeight(.bold)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(DismissActionButtonStyle(topPadding: 5, bottomPadding: 5, pillShape: true,
+                                                 stateColors: .assistedOptOutDismiss(palette: palette)))
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 12)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
     }
 
     @ViewBuilder
@@ -273,7 +275,7 @@ private struct AssistedOptOutRecordCard: View {
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(designSystemColor: .statusYellowPrimary, palette: palette), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(designSystemColor: .statusYellowTertiary, palette: palette), lineWidth: 1))
                     .assistedOptOutEntrance(offsetY: 6, hasEntered: $turnHasEntered)
                     .padding(.top, 8)
             }
@@ -360,14 +362,14 @@ private struct AssistedOptOutProgressBar: View {
     let state: AssistedOptOutRecordState
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             ForEach(0..<max(count, 1), id: \.self) { index in
                 if index == current && state == .running {
                     AssistedOptOutPulsingSegment(color: color(at: index))
                 } else {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(color(at: index))
-                        .frame(height: 4)
+                        .frame(height: 3)
                 }
             }
         }
@@ -376,7 +378,7 @@ private struct AssistedOptOutProgressBar: View {
 
     private func color(at index: Int) -> Color {
         if index < current { return Color(designSystemColor: .statusGreen, palette: palette) }
-        guard index == current else { return Color(designSystemColor: .controlsFillSecondary, palette: palette) }
+        guard index == current else { return Color(designSystemColor: .surfaceDecorationTertiary, palette: palette) }
         switch state {
         case .userTurn: return Color(designSystemColor: .statusYellowPrimary, palette: palette)
         case .running, .done, .failed: return Color(designSystemColor: .accentPrimary, palette: palette)
@@ -472,8 +474,8 @@ private struct AssistedOptOutRecordMarker: View {
             ring(.containerBorderSecondary)
                 .overlay(AssistedOptOutRunningIndicator())
         case .userTurn:
-            ring(.statusYellowPrimary)
-                .overlay(Circle().fill(Color(designSystemColor: .statusYellowPrimary, palette: palette)).frame(width: 8, height: 8))
+            Image(nsImage: DesignSystemImages.Color.Size24.history)
+                .resizable()
         case .failed:
             Circle()
                 .fill(Color(designSystemColor: .statusRed, palette: palette))
@@ -534,7 +536,7 @@ private struct AssistedOptOutPulsingSegment: View {
         RoundedRectangle(cornerRadius: 2)
             .fill(color)
             .opacity(isDimmed ? 0.45 : 1)
-            .frame(height: 4)
+            .frame(height: 3)
             .onAppear {
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { isDimmed = true }

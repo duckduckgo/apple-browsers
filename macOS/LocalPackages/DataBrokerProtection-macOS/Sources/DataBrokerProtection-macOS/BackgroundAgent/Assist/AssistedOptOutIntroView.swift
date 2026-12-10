@@ -18,6 +18,7 @@
 
 import DataBrokerProtectionCore
 import DesignResourcesKit
+import DesignResourcesKitIcons
 import SwiftUI
 import SwiftUIExtensions
 
@@ -55,7 +56,18 @@ struct AssistedOptOutIntroView: View {
 
     private var copy: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AssistedOptOutBrokerLogo(broker: session.broker, size: 44, loadFavicon: loadFavicon)
+            HStack(spacing: 6) {
+                Image(nsImage: DesignSystemImages.Color.Size96.duckDuckGo)
+                    .resizable()
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+                Image(nsImage: DesignSystemImages.Glyphs.Size16.chevronRight)
+                    .renderingMode(.template)
+                    .foregroundColor(Color(designSystemColor: .iconsTertiary, palette: palette))
+                    .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
+                AssistedOptOutBrokerLogo(broker: session.broker, size: 44, loadFavicon: loadFavicon)
+            }
             Text(AssistedOptOutText.readyToRemove(brokerName))
                 .font(.system(size: 32, weight: .medium))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))

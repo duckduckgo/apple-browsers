@@ -44,11 +44,11 @@ enum AssistedOptOutText {
 
     static let experimentalNote = NSLocalizedString("pir.assisted.experimental-note", bundle: .module,
                                                  value: "Got feedback on this process? Good or bad, we'd love to hear from you.",
-                                                 comment: "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback link.")
+                                                 comment: "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback button.")
 
     static let sendFeedback = NSLocalizedString("pir.assisted.send-feedback", bundle: .module,
                                                  value: "Send Feedback",
-                                                 comment: "Inline link after the feedback prompt. Opens the feedback form in the browser.")
+                                                 comment: "Button below the feedback prompt. Opens the feedback form in the browser.")
 
     static func removingFrom(_ brokerName: String) -> String {
         let format = NSLocalizedString("pir.assisted.removing-from", bundle: .module,

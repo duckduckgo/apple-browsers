@@ -2660,7 +2660,7 @@
       }
     },
     "pir.assisted.experimental-note" : {
-      "comment" : "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback link.",
+      "comment" : "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback button.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2972,7 +2972,7 @@
       }
     },
     "pir.assisted.send-feedback" : {
-      "comment" : "Inline link after the feedback prompt. Opens the feedback form in the browser.",
+      "comment" : "Button below the feedback prompt. Opens the feedback form in the browser.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

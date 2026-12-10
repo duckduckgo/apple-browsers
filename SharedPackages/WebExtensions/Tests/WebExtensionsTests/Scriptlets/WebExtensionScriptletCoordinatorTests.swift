@@ -27,6 +27,7 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
     var mockProvider: MockScriptletProvider!
     var mockStore: MockScriptletStore!
     var mockInstaller: MockScriptletInstaller!
+    var mockManifestWriter: MockExtensionManifestWriter!
     var mockPathResolver: MockInstallationPathResolver!
     var cacheRootDirectory: URL!
     var installationDirectory: URL!
@@ -40,6 +41,7 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
         mockProvider = MockScriptletProvider()
         mockStore = MockScriptletStore()
         mockInstaller = MockScriptletInstaller()
+        mockManifestWriter = MockExtensionManifestWriter()
         mockPathResolver = MockInstallationPathResolver()
 
         let tempDir = FileManager.default.temporaryDirectory
@@ -53,6 +55,7 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
             scriptletProvider: mockProvider,
             installationTracker: mockStore,
             installer: mockInstaller,
+            manifestWriter: mockManifestWriter,
             cacheRootDirectory: cacheRootDirectory,
             installationPathResolver: mockPathResolver
         )
@@ -63,6 +66,7 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
     override func tearDown() {
         coordinator = nil
         mockPathResolver = nil
+        mockManifestWriter = nil
         mockInstaller = nil
         mockStore = nil
         mockProvider = nil
@@ -198,6 +202,46 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
                        "V1 should record version 1.0 (captured at publish time), not 999.0 (current provider version)")
     }
 
+    // MARK: - Manifest
+
+    func testWhenScriptletsInstalledThenManifestIsWrittenInInstallationDirectoryBeforeReload() async {
+        mockProvider.scriptletsMap[testType] = testScriptlets
+        mockProvider.versionMap[testType] = "1.0"
+        let pathResolver: MockInstallationPathResolver = mockPathResolver
+        var reloadCountWhenWritten: Int?
+        mockManifestWriter.onWrite = { reloadCountWhenWritten = pathResolver.reloadCallCount }
+
+        await coordinator.onExtensionEnabled(for: testType)
+
+        XCTAssertEqual(mockManifestWriter.writeCallCount, 1)
+        XCTAssertEqual(mockManifestWriter.lastType, testType)
+        XCTAssertEqual(mockManifestWriter.lastExtensionDirectory, installationDirectory)
+        XCTAssertEqual(reloadCountWhenWritten, 0)
+        XCTAssertEqual(mockPathResolver.reloadCallCount, 1)
+    }
+
+    func testWhenInstallationFailsThenManifestIsNotWritten() async {
+        mockProvider.scriptletsMap[testType] = testScriptlets
+        mockProvider.versionMap[testType] = "1.0"
+        mockInstaller.shouldThrowError = true
+
+        await coordinator.onExtensionEnabled(for: testType)
+
+        XCTAssertEqual(mockManifestWriter.writeCallCount, 0)
+    }
+
+    func testWhenManifestWriteFailsThenInstalledVersionIsNotUpdatedAndExtensionIsNotReloaded() async {
+        mockProvider.scriptletsMap[testType] = testScriptlets
+        mockProvider.versionMap[testType] = "1.0"
+        mockManifestWriter.shouldThrowError = true
+
+        await coordinator.onExtensionEnabled(for: testType)
+
+        XCTAssertEqual(mockManifestWriter.writeCallCount, 1)
+        XCTAssertNil(mockStore.installedVersion(for: testType))
+        XCTAssertEqual(mockPathResolver.reloadCallCount, 0)
+    }
+
     // MARK: - Held until the initial load
 
     func testWhenExtensionEnabledBeforeInitialLoadThenInstallAndReloadAreHeldUntilItFinishes() async {
@@ -271,6 +315,7 @@ final class WebExtensionScriptletCoordinatorTests: XCTestCase {
             scriptletProvider: mockProvider,
             installationTracker: mockStore,
             installer: mockInstaller,
+            manifestWriter: mockManifestWriter,
             cacheRootDirectory: cacheRootDirectory,
             installationPathResolver: mockPathResolver
         )

@@ -50,6 +50,7 @@ public final class WebExtensionScriptletCoordinator {
     private let scriptletProvider: ScriptletProviding
     private let installationTracker: ScriptletInstallationTracking
     private let installer: ScriptletInstalling
+    private let manifestWriter: ExtensionManifestWriting
     private let pixelFiring: WebExtensionPixelFiring
     private let cacheRootDirectory: URL
 
@@ -68,6 +69,7 @@ public final class WebExtensionScriptletCoordinator {
         scriptletProvider: ScriptletProviding,
         installationTracker: ScriptletInstallationTracking,
         installer: ScriptletInstalling,
+        manifestWriter: ExtensionManifestWriting = ExtensionManifestWriter(),
         pixelFiring: WebExtensionPixelFiring = NoOpWebExtensionPixelFiring(),
         cacheRootDirectory: URL,
         installationPathResolver: any WebExtensionInstallationPathResolving
@@ -75,6 +77,7 @@ public final class WebExtensionScriptletCoordinator {
         self.scriptletProvider = scriptletProvider
         self.installationTracker = installationTracker
         self.installer = installer
+        self.manifestWriter = manifestWriter
         self.pixelFiring = pixelFiring
         self.cacheRootDirectory = cacheRootDirectory
         self.installationPathResolver = installationPathResolver
@@ -181,6 +184,8 @@ public final class WebExtensionScriptletCoordinator {
 
         do {
             try await installer.installScriptlets(scriptlets, cacheRootDirectory: cacheRootDirectory, to: installationDirectory)
+            // Ensure this stays before the reload, so the extension loads with the manifest written from the new signed one.
+            _ = try manifestWriter.writeManifest(for: type, in: installationDirectory)
 
             guard !Task.isCancelled, enabledTypes.contains(type) else { return }
 

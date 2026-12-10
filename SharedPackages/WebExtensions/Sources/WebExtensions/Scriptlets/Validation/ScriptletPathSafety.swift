@@ -25,7 +25,12 @@ import Foundation
 /// or `/etc/passwd` would cause writes to escape the intended directory.
 enum ScriptletPathSafety {
 
-    /// Rejects names that are empty, absolute, contain `.` / `..` segments, or contain a NUL byte.
+    /// Top-level files the installer must not replace: the app writes `manifest.json` from the signed
+    /// `extension-manifest.json`, and `background.js` runs with every permission the extension has.
+    private static let reservedNames: Set<String> = ["manifest.json", "background.js"]
+
+    /// Rejects names that are empty, absolute, contain `.` / `..` segments, contain a NUL byte,
+    /// or name a reserved top-level file.
     static func validateName(_ name: String) throws {
         guard !name.isEmpty,
               !name.hasPrefix("/"),
@@ -35,6 +40,13 @@ enum ScriptletPathSafety {
 
         let segments = name.split(separator: "/", omittingEmptySubsequences: false)
         guard segments.allSatisfy({ $0 != ".." && $0 != "." }) else {
+            throw ScriptletError.invalidName(name: name)
+        }
+
+        // Compared without empty segments and ignoring case, because macOS's default file system is case-insensitive,
+        // so `Manifest.json` would replace `manifest.json`.
+        let path = segments.filter { !$0.isEmpty }.joined(separator: "/").lowercased()
+        guard !reservedNames.contains(path) else {
             throw ScriptletError.invalidName(name: name)
         }
     }

@@ -117,7 +117,6 @@ final class AssistedOptOutBackgroundView: NSView {
 }
 
 @MainActor
-/// Hosts decoration drawn over the window without taking clicks from the views below it.
 final class AssistedOptOutPassthroughHostingView<Content: View>: NSHostingView<Content> {
     required init(rootView: Content) {
         super.init(rootView: rootView)

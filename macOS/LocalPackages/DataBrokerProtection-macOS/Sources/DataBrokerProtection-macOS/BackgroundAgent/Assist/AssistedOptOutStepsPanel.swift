@@ -568,7 +568,6 @@ private extension View {
     }
 }
 
-/// Animates the view in from the given offset, rotation and scale the first time it appears. A nil animation, or Reduce Motion, shows it in place.
 private struct AssistedOptOutRevealModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let animation: Animation?
@@ -600,7 +599,6 @@ private extension View {
     }
 }
 
-/// A confetti burst over the whole window shortly after the removal request is sent.
 @MainActor
 struct AssistedOptOutCelebration: View {
     private static let configuration = ConfettiView.Configuration(particleCount: 140, duration: 3.2)

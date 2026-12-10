@@ -41,20 +41,6 @@ struct TabSidebarItem: Hashable {
     var showsCrashIndicator = false
 }
 
-extension TabSidebarItem {
-
-    /// What a rail favicon's badge shows: crash wins over audio, as on the tab bar's pinned tabs.
-    enum RailBadge: Equatable {
-        case crash
-        case audio(AudioState)
-    }
-
-    var railBadge: RailBadge? {
-        if showsCrashIndicator { return .crash }
-        return audio.map(RailBadge.audio)
-    }
-}
-
 struct TabSidebarContent: Equatable {
     var pinned: [TabSidebarItem] = []
     var tabs: [TabSidebarItem] = []

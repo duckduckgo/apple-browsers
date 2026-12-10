@@ -9669,25 +9669,19 @@ extension MainViewController: TabSwitcherButtonDelegate {
 
         // Opening the switcher hides input programmatically; preserve the focus it had before cancellation.
         rememberNewTabPageInputFocusForTabSwitch()
-        if isInputFocused {
-            viewCoordinator.fadeOutInputForCoveringScreen()
-        }
         // Keyboard focus left pending by an earlier switcher that never reported its dismissal is stale now.
         pendingTabSwitcherKeyboard = nil
-        showTabSwitcher(leavingScreenOnceCovered: { [weak self] in self?.leaveInputForTabSwitcher() })
-    }
-
-    /// Without animations: the input's own resize would otherwise ease the page back into place under the switcher.
-    private func leaveInputForTabSwitcher() {
-        UIView.performWithoutAnimation {
-            performCancel(animated: false)
+        if let coordinator = unifiedToggleInputCoordinator, coordinator.isOmnibarSession {
+            leaveUnifiedToggleInputAsBackDoes(coordinator) { [weak self] in self?.showTabSwitcher() }
+        } else {
+            UIView.performWithoutAnimation {
+                performCancel(animated: false)
+            }
+            showTabSwitcher()
         }
-        viewCoordinator.restoreInputAfterCoveringScreen()
     }
 
-    /// `leaveCurrentScreen` runs once the switcher covers the screen, so whatever it removes fades out with the
-    /// switcher's presentation instead of leaving the page on its own before it.
-    func showTabSwitcher(leavingScreenOnceCovered leaveCurrentScreen: (() -> Void)? = nil) {
+    func showTabSwitcher() {
         if !tabManager.currentTabsModel.allowsEmpty
             && tabManager.current(createIfNeeded: true) == nil {
             fatalError("Unable to get current tab")
@@ -9699,29 +9693,11 @@ extension MainViewController: TabSwitcherButtonDelegate {
         // Don't clear `openedAfterIdle` on switcher open — the after-idle session
         // ends on actual tab transition (see `transitionTo`), not on peeking.
         hideNotificationBarIfBrokenSitePromptShown()
-        if let leaveCurrentScreen, isPreviewCapturedFromScreen {
-            // The screen shows the page only once the input has gone, so it's captured after that.
-            presentTabSwitcher(afterPresenting: {
-                leaveCurrentScreen()
-                self.updatePreviewForCurrentTab()
-            })
-        } else {
-            // A web view's snapshot leaves out anything over the page, the input included.
-            updatePreviewForCurrentTab(reportingSnapshotTimeout: true) {
-                self.presentTabSwitcher(afterPresenting: leaveCurrentScreen)
+        updatePreviewForCurrentTab(reportingSnapshotTimeout: true) {
+            ViewHighlighter.hideAll()
+            Task { @MainActor in
+                await self.segueToTabSwitcher()
             }
-        }
-    }
-
-    /// Pages without a web view are captured from what the screen shows.
-    private var isPreviewCapturedFromScreen: Bool {
-        tabManager.current()?.link == nil
-    }
-
-    private func presentTabSwitcher(afterPresenting: (() -> Void)?) {
-        ViewHighlighter.hideAll()
-        Task { @MainActor in
-            await self.segueToTabSwitcher(afterPresenting: afterPresenting)
         }
     }
 }

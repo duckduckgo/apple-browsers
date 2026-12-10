@@ -692,29 +692,6 @@ class MainViewCoordinator {
         bar.setShown(visible)
     }
 
-    /// The focused input and its content dissolve into the screen behind them as a screen opens over it,
-    /// instead of riding the keyboard away before that screen shows.
-    func fadeOutInputForCoveringScreen() {
-        UIView.animate(withDuration: 0.15, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
-            self.focusedInputLayers.forEach { $0.alpha = 0 }
-            self.focusedInputTopBar?.alpha = 0
-        }
-    }
-
-    /// Once the covering screen is up and the input has left.
-    func restoreInputAfterCoveringScreen() {
-        focusedInputLayers.forEach {
-            $0.layer.removeAnimation(forKey: "opacity")
-            $0.alpha = 1
-        }
-        focusedInputTopBar?.layer.removeAnimation(forKey: "opacity")
-        focusedInputTopBar?.alpha = focusedInputTopBar?.isShown == true ? 1 : 0
-    }
-
-    private var focusedInputLayers: [UIView] {
-        [navigationBarContainer, unifiedInputContentContainer, focusedStateBackground].compactMap { $0 }
-    }
-
     /// The focus session placed the card above the keyboard, wherever its layout is right now.
     var isTopBarCardAtKeyboard: Bool {
         topBarCardPlacement != .top

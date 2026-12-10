@@ -1828,7 +1828,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             pixelReporter.reportBackButtonPressed()
         }
         // Visual-only snap to the omnibar destination; then route through the shared dismiss handler.
-        applyDismissSnapshotIfLandingOnOmnibar(viewController)
+        applyDismissSnapshotIfLandingOnOmnibar()
         contentViewController.onDismissRequested?()
     }
 
@@ -3286,16 +3286,16 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         let isUnmodifiedPrefill = omnibarPrefilledText.map { !$0.isEmpty && currentText == $0 } ?? false
         let prefilledText = isUnmodifiedPrefill ? "" : currentText
         // Defer to the dismiss completion — its side-effects clobber the in-flight UTI mid-collapse otherwise.
-        applyDismissSnapshotIfLandingOnOmnibar(vc)
+        applyDismissSnapshotIfLandingOnOmnibar()
         onAnimatedDismissToOmnibar?({ [weak self] in
             self?.delegate?.unifiedToggleInputDidRequestAIChat(prefilledText: prefilledText)
         })
     }
 
-    private func applyDismissSnapshotIfLandingOnOmnibar(_ vc: UnifiedToggleInputViewController) {
+    func applyDismissSnapshotIfLandingOnOmnibar() {
         switch delegate?.unifiedToggleInputDismissDestination() ?? .omnibar(.empty) {
         case .omnibar(let snapshot):
-            vc.applyDismissSnapshot(snapshot)
+            viewController.applyDismissSnapshot(snapshot)
         case .newTabPageRestingCard:
             break
         }

@@ -1652,6 +1652,13 @@ extension MainViewController {
         completion?()
     }
 
+    /// Back's animated dismiss without Back's own pixels, for a control that leaves the input before acting.
+    func leaveUnifiedToggleInputAsBackDoes(_ coordinator: UnifiedToggleInputCoordinator, then completion: @escaping () -> Void) {
+        cancelPendingAppOpenKeyboard()
+        coordinator.applyDismissSnapshotIfLandingOnOmnibar()
+        dismissUnifiedToggleInputOmnibarSession(coordinator: coordinator, completion: completion)
+    }
+
     /// Routes a UTI omnibar-session dismiss to the matching chrome — Duck.ai header restore for
     /// AI tabs, standard omnibar morph for everything else.
     func dismissUnifiedToggleInputOmnibarSession(coordinator: UnifiedToggleInputCoordinator,

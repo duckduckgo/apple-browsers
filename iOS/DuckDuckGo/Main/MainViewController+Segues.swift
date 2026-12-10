@@ -242,13 +242,12 @@ extension MainViewController {
         present(DownloadsListHostingController(), animated: true)
     }
 
-    func segueToTabSwitcher(afterPresenting: (() -> Void)? = nil) async {
+    func segueToTabSwitcher() async {
         Logger.lifecycle.debug(#function)
 
         // Guard against concurrent presentations
         guard tabSwitcherController == nil else {
             Logger.lifecycle.debug("Tab switcher presentation already in progress or active")
-            afterPresenting?()
             return
         }
 
@@ -265,7 +264,6 @@ extension MainViewController {
         // Check again after async work in case another presentation started
         guard tabSwitcherController == nil else {
             Logger.lifecycle.debug("Tab switcher presentation already in progress")
-            afterPresenting?()
             return
         }
 
@@ -304,7 +302,7 @@ extension MainViewController {
 
         // Released as the tab manager starts covering the page, so the keyboard leaves with it and stays down on Done.
         duckAIInputFocus.release()
-        present(controller, animated: true, completion: afterPresenting)
+        present(controller, animated: true)
     }
 
     func segueToSettings() {

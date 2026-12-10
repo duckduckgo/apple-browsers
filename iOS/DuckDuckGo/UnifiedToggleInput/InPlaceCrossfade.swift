@@ -23,10 +23,11 @@ import UIKit
 /// already in its final layout, fades in. Every step overrides inherited timing, so it can run inside another animation.
 enum InPlaceCrossfade {
 
-    static let fadeOutDuration: TimeInterval = 0.2
-    static let revealDuration: CFTimeInterval = 0.4
+    /// Timed to the card's glide: the new look is in by the time the card settles into its slot.
+    static let fadeOutDuration: TimeInterval = 0.15
+    static let revealDuration: CFTimeInterval = 0.25
     /// The share of the reveal the new look stays hidden, so it doesn't double up with the old one.
-    static let revealHoldFraction: NSNumber = 0.25
+    static let revealHoldFraction: NSNumber = 0.2
     /// The longest a view stays hidden waiting for its new look, so a slow answer never leaves it blank.
     static let maximumWaitForNewLook: TimeInterval = 0.5
     private static let revealKey = "inPlaceCrossfadeReveal"
@@ -92,12 +93,15 @@ enum CardLandingReveal {
         view.layer.add(hold, forKey: holdKey)
     }
 
-    static func release(_ view: UIView) {
+    /// The view stays hidden for `delay`, then fades in.
+    static func release(_ view: UIView, after delay: TimeInterval) {
         guard view.layer.animation(forKey: holdKey) != nil else { return }
         view.layer.removeAnimation(forKey: holdKey)
         let fadeIn = CABasicAnimation(keyPath: "opacity")
         fadeIn.fromValue = 0
         fadeIn.toValue = view.layer.opacity
+        fadeIn.beginTime = view.layer.convertTime(CACurrentMediaTime(), from: nil) + delay
+        fadeIn.fillMode = .backwards
         fadeIn.duration = fadeInDuration
         fadeIn.timingFunction = CAMediaTimingFunction(name: .easeOut)
         view.layer.add(fadeIn, forKey: fadeInKey)

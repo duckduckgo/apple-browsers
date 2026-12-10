@@ -354,9 +354,9 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
         withTransaction(transaction) { isEscapeHatchHeld = true }
     }
 
-    func releaseEscapeHatch() {
+    func releaseEscapeHatch(after delay: TimeInterval) {
         guard isEscapeHatchHeld else { return }
-        withAnimation(.easeOut(duration: CardLandingReveal.fadeInDuration)) { isEscapeHatchHeld = false }
+        withAnimation(.easeOut(duration: CardLandingReveal.fadeInDuration).delay(delay)) { isEscapeHatchHeld = false }
     }
 
     func setEmbeddedEscapeHatchGeometry(_ geometry: EmbeddedEscapeHatchGeometry?) {

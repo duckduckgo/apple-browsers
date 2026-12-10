@@ -730,10 +730,10 @@ extension MainViewController {
         escapeHatch.map(CardLandingReveal.hold)
     }
 
-    private func revealEscapeHatchesAsCardLands(coordinator: UnifiedToggleInputCoordinator) {
-        coordinator.contentViewController.releaseEscapeHatch()
+    private func revealEscapeHatches(after cardArrival: TimeInterval, coordinator: UnifiedToggleInputCoordinator) {
+        coordinator.contentViewController.releaseEscapeHatch(after: cardArrival)
         if let pageEscapeHatch = (newTabPageViewController as? NewTabPageInputTransitionSource)?.focusedEscapeHatchView {
-            CardLandingReveal.release(pageEscapeHatch)
+            CardLandingReveal.release(pageEscapeHatch, after: cardArrival)
         }
     }
 
@@ -783,15 +783,12 @@ extension MainViewController {
             self?.revealNewTabPageModulesUnderGlidingCard()
         }
         // The content crossfades in place, so its insets for the new card position apply at once.
-        coordinator.contentViewController.placeContentWithoutAnimation {
+        let cardArrival = coordinator.contentViewController.placeContentWithoutAnimation {
             viewCoordinator.glideTopBarCard(to: position,
                                             resize: { coordinator.moveOmnibarCard(to: position, inputMode: mode) },
-                                            alongside: placeModulesWithCard,
-                                            completion: { [weak self, weak coordinator] in
-                                                guard let coordinator else { return }
-                                                self?.revealEscapeHatchesAsCardLands(coordinator: coordinator)
-                                            })
+                                            alongside: placeModulesWithCard)
         }
+        revealEscapeHatches(after: cardArrival, coordinator: coordinator)
         // The glide commits the mode, so the new look is the new mode's.
         if let backdropView {
             revealNewLook(of: backdropView, backdrop, coordinator: coordinator)

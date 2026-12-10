@@ -240,11 +240,11 @@ final class UnifiedSuggestionsHost {
     }
 
     /// Content placed inside `changes` takes its final layout at once, whatever animation surrounds it.
-    func placeContentWithoutAnimation(_ changes: () -> Void) {
+    func placeContentWithoutAnimation<Result>(_ changes: () -> Result) -> Result {
         let wasPlacing = placesContentWithoutAnimation
         placesContentWithoutAnimation = true
         defer { placesContentWithoutAnimation = wasPlacing }
-        changes()
+        return changes()
     }
 
     func performInputModeChange(to mode: TextEntryMode, contentLayers: [CALayer] = [], onResizeStarted: (() -> Void)? = nil, _ changes: @escaping () -> Void) {
@@ -353,8 +353,8 @@ final class UnifiedSuggestionsHost {
         viewModel.holdEscapeHatch()
     }
 
-    func releaseEscapeHatch() {
-        viewModel.releaseEscapeHatch()
+    func releaseEscapeHatch(after delay: TimeInterval) {
+        viewModel.releaseEscapeHatch(after: delay)
     }
 
     /// iPhone landscape suppresses the empty state (no room) — matches the unfocused NTP.

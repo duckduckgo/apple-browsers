@@ -23,16 +23,14 @@ import UIKit
 /// layout passes a keyboard or mode change triggers can't make the card jump.
 final class FocusedCardMover {
 
-    private enum Glide {
-        static let duration: TimeInterval = 0.45
-        static let damping: CGFloat = 0.9
-        static let transformKey = "transform"
-    }
+    /// One spring for both directions, read off the design prototype: the card reaches its slot in about 0.19 s,
+    /// overshoots it by about 2.5% of the travel and settles by about 0.4 s.
+    private static let glideSpring = GlideSpring(perceptualDuration: 0.32, bounce: 0.24)
+    private static let transformAnimationKey = "transform"
 
     /// The minimum ride, so a keyboard that reports no duration still moves the card instead of snapping it.
     private static let minimumKeyboardRide: TimeInterval = 0.25
 
-    private var glideCount = 0
     private let card: UIView
     private let input: UIView
     private let space: UIView
@@ -46,13 +44,11 @@ final class FocusedCardMover {
 
     /// Moves the card to its new layout at once, then glides it there from where it is on screen right now, even
     /// mid-glide. `animations` run on the same spring and measure the card at its final place.
-    /// `completion` runs once the card lands, and not for a glide a newer one replaced.
-    func glide(applyLayout: () -> Void, animations: @escaping () -> Void, completion: @escaping () -> Void) {
-        glideCount += 1
-        let glideNumber = glideCount
+    /// Returns how long the card takes to first reach its slot, for what should appear as it lands.
+    func glide(applyLayout: () -> Void, animations: @escaping () -> Void) -> TimeInterval {
         let startY = presentedMinY(of: input)
         UIView.performWithoutAnimation {
-            card.layer.removeAnimation(forKey: Glide.transformKey)
+            card.layer.removeAnimation(forKey: Self.transformAnimationKey)
             card.transform = .identity
             input.transform = .identity
             input.alpha = 1
@@ -60,14 +56,11 @@ final class FocusedCardMover {
             space.layoutIfNeeded()
             card.transform = CGAffineTransform(translationX: 0, y: startY - minY(of: input))
         }
-        UIView.animate(withDuration: Glide.duration, delay: 0, usingSpringWithDamping: Glide.damping, initialSpringVelocity: 0,
-                       options: [.allowUserInteraction, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]) {
+        Self.glideSpring.animate {
             self.card.transform = .identity
             animations()
-        } completion: { _ in
-            guard glideNumber == self.glideCount else { return }
-            completion()
         }
+        return Self.glideSpring.arrivalTime
     }
 
     /// Runs the card's move inside the keyboard's own animation, so both travel as one.
@@ -101,5 +94,38 @@ final class FocusedCardMover {
             return minY(of: view)
         }
         return presented.convert(presented.bounds, to: presentedSpace).minY
+    }
+}
+
+/// A spring described the way SwiftUI's `spring(duration:bounce:)` is: `perceptualDuration` is one undamped
+/// period, and a bounce above 0 overshoots.
+private struct GlideSpring {
+    let perceptualDuration: TimeInterval
+    let bounce: CGFloat
+
+    private var dampingRatio: CGFloat { 1 - bounce }
+    private var angularFrequency: CGFloat { 2 * .pi / perceptualDuration }
+
+    /// Ignores an enclosing animation's timing, as animations nested in it can ignore this one's.
+    func animate(_ animations: @escaping () -> Void) {
+        let options: UIView.AnimationOptions = [.allowUserInteraction, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]
+        if #available(iOS 17.0, *) {
+            UIView.animate(springDuration: perceptualDuration, bounce: bounce, initialSpringVelocity: 0, delay: 0,
+                           options: options, animations: animations)
+        } else {
+            UIView.animate(withDuration: settlingDuration, delay: 0, usingSpringWithDamping: dampingRatio, initialSpringVelocity: 0,
+                           options: options, animations: animations)
+        }
+    }
+
+    /// When the spring first crosses its target.
+    var arrivalTime: TimeInterval {
+        let dampedShare = (1 - dampingRatio * dampingRatio).squareRoot()
+        return (.pi - atan2(dampedShare, dampingRatio)) / (angularFrequency * dampedShare)
+    }
+
+    /// When the overshoot has decayed below a thousandth of the travel.
+    private var settlingDuration: TimeInterval {
+        log(1000) / (dampingRatio * angularFrequency)
     }
 }

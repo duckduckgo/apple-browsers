@@ -720,10 +720,10 @@ class MainViewCoordinator {
 
     /// Mode switch mid-session: the one real card glides between the top bar and the keyboard while it resizes.
     /// A crossfade between two copies would read as a doubled view.
+    /// Returns how long the card takes to reach its new slot.
     func glideTopBarCard(to position: UnifiedToggleInputCardPosition,
                          resize: @escaping () -> CGFloat,
-                         alongside: @escaping () -> Void,
-                         completion: @escaping () -> Void) {
+                         alongside: @escaping () -> Void) -> TimeInterval {
         let applyLayout: () -> Void
         switch position {
         case .bottom:
@@ -733,11 +733,11 @@ class MainViewCoordinator {
             topBarCardPlacement = .top
             applyLayout = restoreTopBarCardTopLayout
         }
-        focusedCardMover.glide(applyLayout: applyLayout, animations: {
+        return focusedCardMover.glide(applyLayout: applyLayout) {
             self.constraints.navigationBarContainerHeight.constant = resize()
             self.superview.layoutIfNeeded()
             alongside()
-        }, completion: completion)
+        }
     }
 
     /// On the NTP the card returns to its page slot from the top layout, kept where it is on screen.

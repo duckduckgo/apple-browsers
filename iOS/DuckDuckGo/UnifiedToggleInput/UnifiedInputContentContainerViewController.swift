@@ -394,8 +394,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         unifiedSuggestionsHost?.holdEscapeHatch()
     }
 
-    func releaseEscapeHatch() {
-        unifiedSuggestionsHost?.releaseEscapeHatch()
+    func releaseEscapeHatch(after delay: TimeInterval) {
+        unifiedSuggestionsHost?.releaseEscapeHatch(after: delay)
     }
 
     /// Calls `perform` once the suggestions answer the current mode's query, or after `limit` if they don't by then.
@@ -417,12 +417,9 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         }
     }
 
-    func placeContentWithoutAnimation(_ changes: () -> Void) {
-        guard let unifiedSuggestionsHost else {
-            changes()
-            return
-        }
-        unifiedSuggestionsHost.placeContentWithoutAnimation(changes)
+    func placeContentWithoutAnimation<Result>(_ changes: () -> Result) -> Result {
+        guard let unifiedSuggestionsHost else { return changes() }
+        return unifiedSuggestionsHost.placeContentWithoutAnimation(changes)
     }
 
     func performInputModeChange(to mode: TextEntryMode, onResizeStarted: (() -> Void)? = nil, _ changes: @escaping () -> Void) {

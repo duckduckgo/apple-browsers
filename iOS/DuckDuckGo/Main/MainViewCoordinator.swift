@@ -645,7 +645,7 @@ class MainViewCoordinator {
     /// Where the focused card sits while the address bar is at the top, and whether its layout has caught up.
     enum TopBarCardPlacement: Equatable {
         case top
-        /// Placed above the keyboard, still laid out at the top until the keyboard rises.
+        /// Placed above the keyboard, still laid out at the top until the input shows.
         case awaitingKeyboard
         case aboveKeyboard
         /// Leaving from above the keyboard, laid out at the top again for the return travel.
@@ -721,19 +721,15 @@ class MainViewCoordinator {
         topBarCardPlacement = atKeyboard ? .awaitingKeyboard : .top
     }
 
-    /// On the NTP the card travels from its inline slot, so it takes the keyboard pose straight away.
+    /// The card takes the keyboard pose straight away and rises with the keyboard from there.
     private func enterTopBarCardAtKeyboard() {
-        pinContentTopForTopBarCard()
-        guard newTabPageInputPresentation.transition == .inlineInput else { return }
-        applyTopBarCardKeyboardLayout()
+        switch TopBarCardFocusEntry(newTabPageTransition: newTabPageInputPresentation.transition) {
+        case .travelsFromPage:
+            applyTopBarCardKeyboardLayout()
+        case .appearsAtKeyboard:
+            focusedCardMover.appear(applyLayout: applyTopBarCardKeyboardLayout)
+        }
         topBarCardPlacement = .aboveKeyboard
-    }
-
-    /// Off the NTP the card waits at the top, then rides the keyboard's own animation to its pose.
-    func rideKeyboardWithTopBarCard(duration: TimeInterval, keyboardCurve: UInt, keyboardVisible: Bool) {
-        guard keyboardVisible, topBarCardPlacement == .awaitingKeyboard else { return }
-        topBarCardPlacement = .aboveKeyboard
-        focusedCardMover.rideKeyboard(duration: duration, keyboardCurve: keyboardCurve) { self.applyTopBarCardKeyboardLayout() }
     }
 
     /// Mode switch mid-session: the one real card glides between the top bar and the keyboard while it resizes.

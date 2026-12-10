@@ -103,6 +103,13 @@ struct DuckAIInputPlacementPolicyTests {
         #expect(DuckAIEmptyState(isCardAtBottom: false, addressBarPosition: .bottom) == .recentsOrLogo)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func cardOpeningAtTheKeyboardTravelsOnlyFromThePageInlineInput() {
+        #expect(TopBarCardFocusEntry(newTabPageTransition: .inlineInput) == .travelsFromPage)
+        #expect(TopBarCardFocusEntry(newTabPageTransition: .omnibar) == .appearsAtKeyboard)
+    }
+
     private func makeFlagger(isOn: Bool, cohort: Cohort) -> MockFeatureFlagger {
         let flagger = MockFeatureFlagger(enabledFeatureFlags: isOn ? [Self.flag] : [])
         flagger.cohorts = [Self.flag: cohort]

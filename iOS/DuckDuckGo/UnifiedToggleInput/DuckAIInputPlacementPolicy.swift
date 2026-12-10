@@ -47,6 +47,18 @@ struct DuckAIInputPlacementPolicy {
     }
 }
 
+/// How a focus session that opens above the keyboard, under a top address bar, takes the card there.
+enum TopBarCardFocusEntry: Equatable {
+    /// From the page's inline input, so the card travels from where it was on the page.
+    case travelsFromPage
+    /// From the top bar: crossing the screen would read as a mode switch, so the card appears at its slot.
+    case appearsAtKeyboard
+
+    init(newTabPageTransition: NewTabPageInputPresentation.Transition) {
+        self = newTabPageTransition == .inlineInput ? .travelsFromPage : .appearsAtKeyboard
+    }
+}
+
 extension DuckAIEmptyState {
 
     /// Duck.ai greets with its welcome where its card actually sits above the keyboard under a top address bar.

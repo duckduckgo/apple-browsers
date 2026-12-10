@@ -29,7 +29,7 @@ final class FocusedCardMover {
     private static let transformAnimationKey = "transform"
 
     /// The minimum ride, so a keyboard that reports no duration still moves the card instead of snapping it.
-    private static let minimumKeyboardRide: TimeInterval = 0.25
+    private static let appearDuration: TimeInterval = 0.2
 
     private let card: UIView
     private let input: UIView
@@ -63,13 +63,17 @@ final class FocusedCardMover {
         return Self.glideSpring.arrivalTime
     }
 
-    /// Runs the card's move inside the keyboard's own animation, so both travel as one.
-    /// `keyboardCurve` is the notification's raw `UIView.AnimationCurve` value.
-    func rideKeyboard(duration: TimeInterval, keyboardCurve: UInt, applyLayout: @escaping () -> Void) {
-        let options = UIView.AnimationOptions(rawValue: keyboardCurve << 16).union([.beginFromCurrentState, .allowUserInteraction])
-        UIView.animate(withDuration: max(duration, Self.minimumKeyboardRide), delay: 0, options: options) {
+    /// Places the card in its new slot at once and fades it in there, for an entry that shouldn't cross the screen.
+    func appear(applyLayout: () -> Void) {
+        UIView.performWithoutAnimation {
+            card.transform = .identity
             applyLayout()
-            self.space.layoutIfNeeded()
+            space.layoutIfNeeded()
+            card.alpha = 0
+        }
+        UIView.animate(withDuration: Self.appearDuration, delay: 0,
+                       options: [.curveEaseOut, .allowUserInteraction, .overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]) {
+            self.card.alpha = 1
         }
     }
 

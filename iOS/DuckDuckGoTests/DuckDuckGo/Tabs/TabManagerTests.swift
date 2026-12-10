@@ -246,8 +246,57 @@ final class TabManagerTests: XCTestCase {
         let manager = try makeManager(tabsModel, historyManager: mockHistoryManager)
         
         let viewModel = manager.viewModel(for: tab)
-        
+
         XCTAssertEqual(viewModel.tab.uid, tab.uid)
+    }
+
+    func testWhenPageReplacedWithNewTabPageThenTabShowsNewTabPageAndKeepsPage() throws {
+        let url = URL(string: "https://example.com/page")!
+        let tab = Tab(link: Link(title: "Page", url: url))
+        let manager = try makeManager(TabsModel(tabs: [tab], desktop: false))
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+
+        manager.replacePageWithNewTabPage(in: tab)
+
+        XCTAssertNil(tab.link)
+        XCTAssertNil(manager.controller(for: tab))
+        XCTAssertEqual(tab.pageBeforeHome?.link.url, url)
+    }
+
+    func testWhenPageBeforeHomeRestoredThenTabShowsPageAgain() throws {
+        let url = URL(string: "https://example.com/page")!
+        let tab = Tab(link: Link(title: "Page", url: url))
+        let manager = try makeManager(TabsModel(tabs: [tab], desktop: false))
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+        manager.replacePageWithNewTabPage(in: tab)
+
+        let controller = try XCTUnwrap(manager.restorePageBeforeHome(in: tab))
+
+        XCTAssertEqual(tab.link?.url, url)
+        XCTAssertNil(tab.pageBeforeHome)
+        XCTAssertTrue(manager.controller(for: tab) === controller)
+    }
+
+    func testWhenNewTabPageControllerExistsThenRestoringPageBeforeHomeReplacesIt() throws {
+        let tab = Tab(link: Link(title: "Page", url: URL(string: "https://example.com/page")!))
+        let manager = try makeManager(TabsModel(tabs: [tab], desktop: false))
+        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
+        manager.replacePageWithNewTabPage(in: tab)
+        let newTabPageController = try XCTUnwrap(manager.current(createIfNeeded: true))
+
+        let controller = try XCTUnwrap(manager.restorePageBeforeHome(in: tab))
+
+        XCTAssertFalse(controller === newTabPageController)
+        XCTAssertTrue(manager.controller(for: tab) === controller)
+    }
+
+    func testWhenTabHasNoPageBeforeHomeThenRestoreDoesNothing() throws {
+        let tabsModel = TabsModel(desktop: false)
+        let tab = try XCTUnwrap(tabsModel.get(tabAt: 0))
+        let manager = try makeManager(tabsModel)
+
+        XCTAssertNil(manager.restorePageBeforeHome(in: tab))
+        XCTAssertNil(tab.link)
     }
 
     func testWhenFireModeResolvedAtLaunchThenMidSessionFlagChangeDoesNotAffectBrowsingMode() throws {

@@ -229,10 +229,11 @@ struct NewTabPageSessionWideEventDataTests {
             .deleteData,
             .customButton,
             .homeButton,
+            .backButton,
             .menuItemSelected,
         ]
 
-        #expect(successActions.count == 13)
+        #expect(successActions.count == 14)
 
         for action in successActions {
             // No reason attached, so the sender never writes `status_reason` for a
@@ -277,6 +278,7 @@ struct NewTabPageSessionWideEventDataTests {
             (.deleteData, "delete_data"),
             (.customButton, "custom_button"),
             (.homeButton, "home_button"),
+            (.backButton, "back_button"),
             (.menuItemSelected, "menu_item_selected"),
             (.noActionTimeout, "no_action_timeout"),
             (.maxDurationExceeded, "max_duration_exceeded"),

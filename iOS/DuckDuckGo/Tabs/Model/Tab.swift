@@ -88,10 +88,19 @@ public class Tab: NSObject, NSCoding {
     var wasInputFocusedBeforeTabSwitch = false
     var delegateSessionFindInPageQuery = ""
 
+    struct PageBeforeHome {
+        let link: Link
+        let interactionState: Data?
+    }
+
+    /// The page the Home button replaced with the New Tab Page, so Back can return to it; deliberately not persisted.
+    var pageBeforeHome: PageBeforeHome?
+
     var link: Link? {
         didSet {
             if link != nil {
                 wasInputFocusedBeforeTabSwitch = false
+                pageBeforeHome = nil
             }
             notifyObservers()
         }

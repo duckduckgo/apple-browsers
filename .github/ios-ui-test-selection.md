@@ -1,6 +1,8 @@
 # iOS UI test selection
 
-Classify new XCTest methods in [ios-ui-test-selection.json](ios-ui-test-selection.json).
+Classify new XCTest methods in [ios-ui-test-selection.json](ios-ui-test-selection.json). The
+workflow retains its shared launch setup check for classes that inherit directly
+from `XCTestCase`. That check is separate from Xcode's compiled method inventory.
 The ordinary workflow runs the methods listed under `ordinary` on the devices
 allowed by its existing test plans. After the build, Xcode enumerates the
 compiled UI test methods. The workflow rejects unclassified methods and unknown

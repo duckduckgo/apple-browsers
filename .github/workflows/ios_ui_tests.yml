@@ -141,13 +141,24 @@ jobs:
           checkout_ref=$(git rev-parse HEAD)
           echo "checkout-ref=$checkout_ref" >> "$GITHUB_OUTPUT"
           requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
+          # Empty enrollment is a no-op even if the ordinary plan is restricted.
+          if [[ "$NIGHTLY_ONLY" == true ]] && jq -e '.nightly | length == 0' "$selection" > /dev/null; then
+            echo 'include=[]' >> "$GITHUB_OUTPUT"
+            echo 'has-tests=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Enforce shared launch setup independently of compiled method selection.
+          # KeyboardSettingsUITests and GlobalPrivacyControlUITests from main own launch setup outside UITestCase.
+          invalid_classes=$(grep -r 'class.*:.*XCTestCase' iOS/UITests --include='*.swift' \
+            | grep -v 'class UITestCase:' \
+            | grep -v 'class KeyboardSettingsUITests: XCTestCase' \
+            | grep -v 'class GlobalPrivacyControlUITests: XCTestCase' || true)
+          if [[ -n "$invalid_classes" ]]; then
+            echo "::error::Unsupported UI test base class (KeyboardSettingsUITests and GlobalPrivacyControlUITests are allowlisted): $invalid_classes"
+            exit 1
+          fi
           if [[ "$NIGHTLY_ONLY" == true ]]; then
-            # Empty enrollment is a no-op even if the ordinary plan is restricted.
-            if jq -e '.nightly | length == 0' "$selection" > /dev/null; then
-              echo 'include=[]' >> "$GITHUB_OUTPUT"
-              echo 'has-tests=false' >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
             if ! jq -e '.testTargets[0] | .selectedTests == null and ((.skippedTests // []) | length == 0)' \
                 'iOS/UITests/UI Tests.xctestplan' > /dev/null; then
               echo "::error::Migration nightly requires an unrestricted UI Tests.xctestplan."
@@ -158,8 +169,12 @@ jobs:
                {test: $test, device: ., "device-name": (if . == "iphone" then $iphone_name else $ipad_name end)}]
               | unique_by(.test, .device)
               ' "$selection")
+            if ! jq -e 'length > 0' <<< "$matrix" > /dev/null; then
+              echo "::error::Migration nightly enrollment has no device entries."
+              exit 1
+            fi
             echo "include=$matrix" >> "$GITHUB_OUTPUT"
-            echo "has-tests=$(jq 'length > 0' <<< "$matrix")" >> "$GITHUB_OUTPUT"
+            echo 'has-tests=true' >> "$GITHUB_OUTPUT"
             echo "Resolved nightly matrix: $matrix"
             exit 0
           fi

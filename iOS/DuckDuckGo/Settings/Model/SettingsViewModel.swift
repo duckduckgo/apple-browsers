@@ -442,6 +442,27 @@ final class SettingsViewModel: ObservableObject {
         )
     }
 
+    var isHomeButtonOnIPadSettingAvailable: Bool {
+        isPad && featureFlagger.isFeatureOn(.iPadHomeButton)
+    }
+
+    var showHomeButtonOnIPadBinding: Binding<Bool> {
+        Binding<Bool>(
+            get: {
+                self.appSettings.showHomeButtonOnIPad
+            },
+            set: {
+                self.objectWillChange.send()
+                Self.setShowHomeButtonOnIPad($0, appSettings: self.appSettings, pixelFiring: self.pixelFiring)
+            }
+        )
+    }
+
+    static func setShowHomeButtonOnIPad(_ isOn: Bool, appSettings: AppSettings, pixelFiring: (any PixelKitFiring)?) {
+        appSettings.showHomeButtonOnIPad = isOn
+        pixelFiring?.fire(isOn ? AddressBarHomeButtonPixel.settingOn : AddressBarHomeButtonPixel.settingOff, frequency: .daily)
+    }
+
     var refreshButtonPositionBinding: Binding<RefreshButtonPosition> {
         Binding<RefreshButtonPosition>(
             get: {

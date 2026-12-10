@@ -52,11 +52,28 @@ jobs:
             } >> "$GITHUB_OUTPUT"
           fi
 
+      # Closing a bot PR rejects that build. Without this, every run would open a new PR for it.
+      - name: Check for a closed PR with this build
+        id: rejected
+        if: steps.update.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Update offline games to ${{ steps.update.outputs.version }}
+        run: |
+          count="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$PR_BRANCH" --state closed --json title,mergedAt \
+            --jq "[.[] | select(.mergedAt == null and .title == env.TITLE)] | length")"
+          if [ "$count" != "0" ]; then
+            echo "::notice::${TITLE} was closed without merging, so it is skipped"
+            echo "closed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create or update PR
         id: create-pr
-        if: steps.update.outputs.version != ''
+        if: steps.update.outputs.version != '' && steps.rejected.outputs.closed != 'true'
         uses: peter-evans/create-pull-request@v8
         with:
+          # The default token starts no workflows, so the bot PR would get no CI run.
+          token: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
           add-paths: |
             SharedPackages/BrowserServicesKit/Sources/OfflineGames/Resources/games/
             SharedPackages/BrowserServicesKit/Sources/OfflineGames/games-offline.json
@@ -67,34 +84,35 @@ jobs:
           body: ${{ steps.update.outputs.body }}
           reviewers: ${{ env.OWNER }}
 
+      - name: Find the owner's Asana user
+        id: assignee
+        if: steps.create-pr.outputs.pull-request-url && steps.existing.outputs.task_url == ''
+        run: |
+          mapping="$(curl -fLSs "https://raw.githubusercontent.com/duckduckgo/apple-toolbox/main/actions/asana-get-user-id-for-github-handle/github-asana-user-id-mapping.yml")" || true
+          assignee="$(echo "$mapping" | grep "^${OWNER}:" | awk '{print $2}' | tr -d '"')" || true
+          [ -n "$assignee" ] || echo "::warning::No Asana user found for ${OWNER}"
+          echo "gid=${assignee}" >> "$GITHUB_OUTPUT"
+
       - name: Create Asana task
         id: create-asana-task
         if: steps.create-pr.outputs.pull-request-url && steps.existing.outputs.task_url == ''
-        env:
-          ASANA_ACCESS_TOKEN: ${{ secrets.ASANA_ACCESS_TOKEN }}
-          VERSION: ${{ steps.update.outputs.version }}
-          PR_URL: ${{ steps.create-pr.outputs.pull-request-url }}
-        run: |
-          mapping="$(curl -fLSs "https://raw.githubusercontent.com/duckduckgo/apple-toolbox/main/actions/asana-get-user-id-for-github-handle/github-asana-user-id-mapping.yml")"
-          assignee="$(echo "$mapping" | grep "^${OWNER}:" | awk '{print $2}' | tr -d '"')" || true
-          [ -n "$assignee" ] || echo "::warning::No Asana user found for ${OWNER}"
+        uses: duckduckgo/native-github-asana-sync@v2.5.1
+        with:
+          action: create-asana-task
+          asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          asana-project: ${{ env.ASANA_PROJECT_ID }}
+          asana-section: ${{ env.ASANA_SECTION_ID }}
+          asana-task-name: Update offline games to ${{ steps.update.outputs.version }}
+          asana-task-description: "PR: ${{ steps.create-pr.outputs.pull-request-url }}"
+          asana-task-assignee: ${{ steps.assignee.outputs.gid }}
 
-          payload="$(jq -n --arg project "$ASANA_PROJECT_ID" --arg section "$ASANA_SECTION_ID" \
-            --arg name "Update offline games to ${VERSION}" --arg notes "PR: ${PR_URL}" --arg assignee "$assignee" \
-            '{data: ({memberships: [{project: $project, section: $section}], name: $name, notes: $notes}
-              + (if $assignee == "" then {} else {assignee: $assignee} end))}')"
-          task_id="$(curl -fLSs "https://app.asana.com/api/1.0/tasks" \
-            --header "Authorization: Bearer ${ASANA_ACCESS_TOKEN}" \
-            --header "Content-Type: application/json" \
-            --data "$payload" | jq -r '.data.gid')"
-          echo "task_url=https://app.asana.com/0/0/${task_id}/f" >> "$GITHUB_OUTPUT"
-
+      # The action leaves taskId empty, or "0", when Asana refuses the task.
       - name: Add the Asana task to the PR
-        if: steps.create-asana-task.outputs.task_url
+        if: steps.create-asana-task.outputs.taskId != '' && steps.create-asana-task.outputs.taskId != '0'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
-          TASK_URL: ${{ steps.create-asana-task.outputs.task_url }}
+          TASK_URL: https://app.asana.com/0/0/${{ steps.create-asana-task.outputs.taskId }}/f
         run: |
           gh pr view -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --json body --jq '.body' \
             | sed "s|^Task/Issue URL:.*|Task/Issue URL: ${TASK_URL}|" \

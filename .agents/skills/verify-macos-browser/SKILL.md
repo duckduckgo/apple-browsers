@@ -212,8 +212,11 @@ here, copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
   with the team's development certificate and Xcode's profiles, so it runs only on a Mac or VM registered with the
   team. Once per VM, read its UDID (`ssh vm-1 'system_profiler SPHardwareDataType | grep "Provisioning UDID"'`) and
   add it in the Apple Developer portal under Devices; keep Xcode signed in to the team. `build` passes
-  `-allowProvisioningUpdates`, so Xcode adds the new device to the profiles. Its first build is a full build. A VM
-  that ran the other configuration's signature may ask once for keychain access (VM-SETUP.md, step 4).
+  `-allowProvisioningUpdates`, so Xcode fetches a profile it doesn't have, but it keeps one it has even when that one
+  predates the registration. `build` checks every embedded profile and stops with `PROFILE WITHOUT THIS VM`, naming
+  them: move those out of `~/Library/Developer/Xcode/UserData/Provisioning Profiles` and build again. Its first build
+  is a full build. A VM that ran the other configuration's signature may ask once for keychain access (VM-SETUP.md,
+  step 4).
 
 ## Stop and ask the user
 

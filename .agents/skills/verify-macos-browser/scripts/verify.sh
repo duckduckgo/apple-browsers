@@ -310,7 +310,7 @@ build)
     # DEPLOYMENT_LOCATION=NO: a LocalOverrides.xcconfig that installs into /Applications/DEBUG leaves only a symlink here.
     build_args=(-configuration "$CONFIGURATION" -destination "platform=macOS" -skipPackagePluginValidation -skipMacroValidation
                 -skipPackageUpdates DEPLOYMENT_LOCATION=NO "PRODUCT_NAME_PREFIX=$APP_NAME" build)
-    # Lets Xcode add a newly registered VM to the development profiles.
+    # Lets Xcode fetch a development profile it doesn't have yet.
     if [[ "$CONFIGURATION" == Debug ]]; then build_args=(-allowProvisioningUpdates "${build_args[@]}"); fi
     log="$RUN_DIR/build.log"
     if ! xcb "${build_args[@]}" > "$log" 2>&1; then
@@ -359,6 +359,15 @@ build)
     (( launch )) || { echo "built $app"; exit 0; }
 
     target_app="$app"
+    if [[ -n "$VM" && "$CONFIGURATION" == Debug ]]; then
+        udid=$(on_target 'system_profiler SPHardwareDataType' | awk -F': ' '/Provisioning UDID/ {print $2}')
+        if ! missing=$(helper profiles "$app" "$udid"); then
+            echo "PROFILE WITHOUT THIS VM ($VM): $missing"
+            echo "  Register the VM with the team, then move those profiles out of"
+            echo "  ~/Library/Developer/Xcode/UserData/Provisioning Profiles and build again (SKILL.md, Signing)."
+            exit 2
+        fi
+    fi
     if [[ -n "$VM" ]]; then
         # tar, not scp -r: scp follows the frameworks' symlinks and breaks the signature.
         on_target 'rm -rf ~/verify/"$1"; mkdir -p ~/verify/"$1"' "$topic"

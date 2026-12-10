@@ -441,6 +441,10 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
     case unifiedToggleInputDuckAIAtBottomForTopBar
 
+    /// With the Duck.ai card above the keyboard under a top address bar, Return adds a new line instead of a floating key (iPhone only).
+    /// https://app.asana.com/1/137249556945/project/1214463053803990/task/1221104391033810
+    case unifiedToggleInputDuckAIAtBottomEnterInsertsNewline
+
     /// Controls the attachment privacy disclosure in Duck.ai on iPad.
     /// https://app.asana.com/1/137249556945/task/1218992416130371
     case aiChatAttachmentPrivacyIPad
@@ -1157,6 +1161,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnlyWithCohort(UnifiedToggleInputDuckAIAtBottomForTopBarCohort.treatment),
                    source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputDuckAIAtBottomForTopBar),
                    cohortType: UnifiedToggleInputDuckAIAtBottomForTopBarCohort.self)
+        case .unifiedToggleInputDuckAIAtBottomEnterInsertsNewline:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline))
         case .aiChatAttachmentPrivacyIPad:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.iPadAttachmentPrivacy))
         case .freeTrialConversionWideEvent:

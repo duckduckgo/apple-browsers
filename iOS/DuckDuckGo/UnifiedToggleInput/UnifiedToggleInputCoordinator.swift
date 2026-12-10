@@ -268,7 +268,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
     private(set) var committedInputMode: TextEntryMode = .search
     private(set) var cardPosition: UnifiedToggleInputCardPosition = .bottom {
-        didSet { syncBottomInputCard() }
+        didSet {
+            syncBottomInputCard()
+            syncInputBehaviorToHandler()
+            updateFloatingReturnKeyState()
+        }
     }
     private(set) var isInputVisibleForKeyboard: Bool = true
     /// Window-space X of the resting omnibar placeholder text, captured at focus time (before the
@@ -393,7 +397,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     private var submitsAIChatPromptOnKeyboardReturn: Bool {
-        (isOmnibarNewAIChatPrompt || isContextualChatState) && !isTermsOfServiceInEffect
+        (isOmnibarNewAIChatPrompt || isContextualChatState) && !isTermsOfServiceInEffect && !returnInsertsNewlineAboveKeyboard
+    }
+
+    /// Under the sub-flag, a card above the keyboard keeps Return as a new line and sends with the card's button.
+    private var returnInsertsNewlineAboveKeyboard: Bool {
+        isCardAboveKeyboardUnderTopBar && featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline)
     }
 
     private var usesReturnKeySubmitButtonStyle: Bool {
@@ -402,6 +411,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     private var usesFloatingReturnKey: Bool {
         isOmnibarEditing && isInputVisibleForKeyboard && isOmnibarNewAIChatPrompt && !isTermsOfServiceInEffect
+            && !returnInsertsNewlineAboveKeyboard
     }
 
     private var cancellables = Set<AnyCancellable>()
@@ -1833,7 +1843,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // Runs inside the caller's glide, so the card resizes, and the toggle slides, on the same spring as it moves.
         viewController.restartToggleSlideFromCurrentPosition()
         updateInputMode(inputMode, animated: true)
+        let usedFloatingReturnKey = usesFloatingReturnKey
         cardPosition = position
+        if usesFloatingReturnKey != usedFloatingReturnKey {
+            onFloatingReturnKeyAvailabilityChanged?()
+        }
         viewController.apply(computeRenderState().viewConfig, animated: false)
         viewController.view.layoutIfNeeded()
         return editingHeight()
@@ -2327,12 +2341,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             isContentOverlaySuppressed: isContentOverlaySuppressed,
             isToggleEnabled: isToggleEnabled,
             floatingReturnKeyState: makeFloatingReturnKeyState(),
-            isBackInHostTopBar: isBackInHostTopBar
+            isBackInHostTopBar: isCardAboveKeyboardUnderTopBar
         )
     }
 
-    /// A card at the bottom under a top address bar leaves its back control to the host's top bar.
-    private var isBackInHostTopBar: Bool {
+    /// The card rests above the keyboard under a top address bar, where back moves to the host's top bar.
+    private var isCardAboveKeyboardUnderTopBar: Bool {
         isOmnibarSession && cardPosition == .bottom && addressBarPositionProvider?()?.isBottom == false
     }
 

@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import FeatureFlags_iOS
 import XCTest
 @testable import DuckDuckGo
 
@@ -287,6 +288,44 @@ final class UTIRenderStateTests: XCTestCase {
         XCTAssertFalse(sut.viewController.handler.usesReturnKeySubmitButtonStyle)
     }
 
+    // MARK: - Return inserts a new line above the keyboard
+
+    func test_duckAICardAboveKeyboardUnderTopBar_returnInsertsNewline_onlyUnderTheSubFlag() {
+        for isSubFlagOn in [false, true] {
+            sut = makeCoordinator(entersInsertNewline: isSubFlagOn, addressBarPosition: .top)
+            sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+            sut.setText("how")
+
+            XCTAssertEqual(sut.viewController.handler.submitsAIChatOnKeyboardReturn, !isSubFlagOn)
+            XCTAssertEqual(sut.computeRenderState().isFloatingReturnKeyVisible, !isSubFlagOn)
+        }
+    }
+
+    func test_returnInsertsNewlineSubFlag_keepsSubmittingWhereTheCardIsNotAboveTheKeyboardUnderATopBar() {
+        let placements: [(AddressBarPosition, UnifiedToggleInputCardPosition)] = [(.top, .top), (.bottom, .bottom)]
+        for (addressBarPosition, cardPosition) in placements {
+            sut = makeCoordinator(entersInsertNewline: true, addressBarPosition: addressBarPosition)
+            sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: cardPosition)
+            sut.setText("how")
+
+            XCTAssertTrue(sut.viewController.handler.submitsAIChatOnKeyboardReturn)
+        }
+    }
+
+    func test_returnInsertsNewlineSubFlag_switchesWhenTheCardMovesAboveTheKeyboard() {
+        sut = makeCoordinator(entersInsertNewline: true, addressBarPosition: .top)
+        var availabilityChanges = 0
+        sut.onFloatingReturnKeyAvailabilityChanged = { availabilityChanges += 1 }
+        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .top)
+        XCTAssertTrue(sut.viewController.handler.submitsAIChatOnKeyboardReturn)
+
+        _ = sut.moveOmnibarCard(to: .bottom, inputMode: .aiChat)
+
+        XCTAssertFalse(sut.viewController.handler.submitsAIChatOnKeyboardReturn)
+        XCTAssertFalse(sut.computeRenderState().isFloatingReturnKeyVisible)
+        XCTAssertEqual(availabilityChanges, 1)
+    }
+
     // MARK: - Terms of Service disclaimer
 
     func test_omnibarNewAIChat_whenTheDisclaimerIsOnScreen_returnAddsANewLineAndSubmitReadsAsk() {
@@ -514,6 +553,16 @@ final class UTIRenderStateTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private func makeCoordinator(entersInsertNewline: Bool,
+                                 addressBarPosition: AddressBarPosition) -> UnifiedToggleInputCoordinator {
+        let flags: [FeatureFlag] = entersInsertNewline ? [.unifiedToggleInputDuckAIAtBottomEnterInsertsNewline] : []
+        let coordinator = UnifiedToggleInputCoordinator(host: .omnibar,
+                                                        isToggleEnabled: true,
+                                                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: flags))
+        coordinator.addressBarPositionProvider = { addressBarPosition }
+        return coordinator
+    }
 
     private var termsOfServiceStore: DuckAiTermsOfServiceStore {
         DuckAiTermsOfServiceStore(keyValueStore: UserDefaults(suiteName: termsSuiteName)!)

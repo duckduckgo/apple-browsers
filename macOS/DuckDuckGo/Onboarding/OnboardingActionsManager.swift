@@ -42,6 +42,15 @@ enum OnboardingSteps: String, CaseIterable {
     case topSitesPicker
     case addressBarMode
     case searchOrChat
+    case downloadReason
+    case aiModel
+    case aiSearchSettings
+    case adBlocking
+    case keepDuckAI
+    case newTabMode
+
+    /// Steps only the segmented onboarding treatment shows.
+    static let segmentedSteps: Set<OnboardingSteps> = [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode]
 }
 
 enum OnboardingRow: String, Decodable {
@@ -217,11 +226,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
 
         let activeSteps = steps(for: resolveSegmentedCohort())
-        // `exclude` only lists steps the v4 page knows. POC: the mocked page knows `topSitesPicker`.
-        let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
-                                       exclude: excludedSteps.map(\.rawValue),
                                        steps: activeSteps.map(\.rawValue),
                                        order: "v4",
                                        env: env,
@@ -237,17 +243,18 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     private func steps(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> [OnboardingSteps] {
+        let standardSteps = OnboardingSteps.allCases.filter { !OnboardingSteps.segmentedSteps.contains($0) && isStepActive($0) }
         switch cohort {
         case .treatment:
             Logger.general.debug("Segmented onboarding cohort: treatment")
             // Same steps as control until the download reason steps are added.
-            return OnboardingSteps.allCases.filter(isStepActive)
+            return standardSteps
         case .control:
             Logger.general.debug("Segmented onboarding cohort: control")
-            return OnboardingSteps.allCases.filter(isStepActive)
+            return standardSteps
         case nil:
             Logger.general.debug("Segmented onboarding cohort: not enrolled")
-            return OnboardingSteps.allCases.filter(isStepActive)
+            return standardSteps
         }
     }
 
@@ -264,6 +271,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             // The Duck.ai path's dialogs need the rebranded layout, which needs macOS 13.
             guard #available(macOS 13, *) else { return false }
             return featureFlagger.isFeatureOn(.onboardingSearchOrChat)
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            return true
         }
     }
 
@@ -607,14 +616,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .onboardingStepCompleteCleanerBrowsing
         case .customize:
             pixel = .onboardingStepCompleteCustomize
-        case .addressBarMode:
-            // No pixel for addressBarMode as it's the last step before final
-            pixel = nil
         case .topSitesPicker:
             // Measured with the shared onboarding pixel only, from addFavorites.
             pixel = nil
-        case .searchOrChat:
-            // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
+        case .addressBarMode, .searchOrChat, .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Newer steps have no step-complete pixel; the cross-platform onboarding pixels (`OnboardingSharedPixelEvent`) measure them.
             pixel = nil
         }
         if let pixel {
@@ -660,6 +666,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .searchOrChat:
             // Measured on submit, from the query's mode and source.
             pixel = nil
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Added with the segmented onboarding pixels.
+            pixel = nil
         }
         if let pixel {
             onboardingSharedPixelHandler.fire(pixel)
@@ -690,6 +699,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .topSitesPicker(.shown)
         case .searchOrChat:
             pixel = .searchChatToggle(.shown)
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Added with the segmented onboarding pixels.
+            pixel = nil
         }
         if let pixel {
             onboardingSharedPixelHandler.fire(pixel)

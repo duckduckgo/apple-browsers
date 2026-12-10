@@ -21,7 +21,6 @@ import Foundation
 /// Configuration needed to set up the FE onboarding
 struct OnboardingConfiguration: Codable, Equatable {
     var stepDefinitions: StepDefinitions
-    var exclude: [String]
     var steps: [String]
     var order: String
     var env: String

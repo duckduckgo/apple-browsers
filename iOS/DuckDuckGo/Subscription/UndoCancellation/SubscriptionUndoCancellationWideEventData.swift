@@ -42,7 +42,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
     let isTrial: Bool
     let daysToExpiry: DaysToExpiry
     let startDate: Date
-    var method: Method = .inApp
+    var method: SubscriptionUndoCancellationMethod = .inApp
     var failingStep: Step?
     var activationDuration: WideEvent.MeasuredInterval?
     var subscriptionChecker: (() async throws -> DuckDuckGoSubscription?)?
@@ -102,7 +102,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
         }
     }
 
-    func markFailed(reason: FailureReason, error: Error) {
+    func markFailed(reason: SubscriptionUndoCancellationFailureReason, error: Error) {
         failingStep = reason.step
         errorData = WideEventErrorData(error: error, description: reason.rawValue)
     }
@@ -119,34 +119,11 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
 
 extension SubscriptionUndoCancellationWideEventData {
 
-    enum Method: String, Codable, CaseIterable {
-        case inApp = "in_app"
-        case store
-    }
-
     enum Step: String, Codable, CaseIterable {
         case checkEligibility = "check_eligibility"
         case billingFlowInit = "billing_flow_init"
         case billingFlowPurchase = "billing_flow_purchase"
         case confirmPurchase = "confirm_purchase"
-    }
-
-    enum FailureReason: String, CaseIterable {
-        case productNotOwned = "product_not_owned"
-        case accountUnavailable = "account_unavailable"
-        case productNotFound = "product_not_found"
-        case billingFlowFailed = "billing_flow_failed"
-        case confirmRequestFailed = "confirm_request_failed"
-        case confirmNotActive = "confirm_not_active"
-
-        var step: Step {
-            switch self {
-            case .productNotOwned: return .checkEligibility
-            case .accountUnavailable, .productNotFound: return .billingFlowInit
-            case .billingFlowFailed: return .billingFlowPurchase
-            case .confirmRequestFailed, .confirmNotActive: return .confirmPurchase
-            }
-        }
     }
 
     enum StatusReason: String {
@@ -197,5 +174,17 @@ extension WideEventParameter {
         static let daysToExpiry = "feature.data.ext.days_to_expiry"
         static let failingStep = "feature.data.ext.failing_step"
         static let activationLatency = "feature.data.ext.activation_latency_ms_bucketed"
+    }
+}
+
+extension SubscriptionUndoCancellationFailureReason {
+
+    var step: SubscriptionUndoCancellationWideEventData.Step {
+        switch self {
+        case .productNotOwned: return .checkEligibility
+        case .accountUnavailable, .productNotFound: return .billingFlowInit
+        case .billingFlowFailed, .renewalNotRestored: return .billingFlowPurchase
+        case .confirmRequestFailed, .confirmNotActive: return .confirmPurchase
+        }
     }
 }

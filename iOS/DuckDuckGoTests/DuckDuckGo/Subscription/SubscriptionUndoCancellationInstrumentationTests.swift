@@ -31,7 +31,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
     private let productID = "ddg.privacy.pro.monthly.renews.us"
 
     private func subscription(status: DuckDuckGoSubscription.Status = .notAutoRenewable,
-                              expiresIn days: Double = 5,
+                              expiresIn days: Int = 5,
                               activeOffers: [DuckDuckGoSubscription.Offer] = []) -> DuckDuckGoSubscription {
         DuckDuckGoSubscription(productId: productID,
                                name: "Test Subscription",
@@ -91,19 +91,72 @@ struct SubscriptionUndoCancellationInstrumentationTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("An in-app re-purchase confirmed by the backend fires success with in_app and completes the flow as SUCCESS", .timeLimit(.minutes(1)))
+    @Test("An in-app re-purchase confirmed by the backend fires success with in_app once the refreshed subscription renews", .timeLimit(.minutes(1)))
     func inAppSuccess() throws {
         let pixelKit = PixelKitMock()
         let wideEvent = WideEventMock()
         let instrumentation = makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent)
 
         instrumentation.keepSubscriptionFinished(with: .success("jws"))
+        #expect(wideEvent.completions.isEmpty)
+
+        instrumentation.inAppPurchaseRefreshed(subscription: subscription(status: .autoRenewable))
 
         #expect(pixelKit.actualFireCalls.last == ExpectedFireCall(pixel: SubscriptionPixel.subscriptionSettingsUndoCancellationSuccess(isTrial: false, method: .inApp),
                                                                   frequency: .dailyAndCount))
         let completion = try #require(wideEvent.completions.first)
         #expect(wideEvent.completions.count == 1)
         #expect(completion.1 == .success())
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An in-app re-purchase confirmed while renewal is still off fails billing_flow_purchase once and leaves the flow open", .timeLimit(.minutes(1)))
+    func inAppSuccessWithoutRenewalFailsAndStaysOpen() throws {
+        let pixelKit = PixelKitMock()
+        let wideEvent = WideEventMock()
+        let instrumentation = makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent)
+
+        instrumentation.keepSubscriptionFinished(with: .success("jws"))
+        instrumentation.inAppPurchaseRefreshed(subscription: subscription(status: .notAutoRenewable))
+        instrumentation.inAppPurchaseRefreshed(subscription: subscription(status: .notAutoRenewable))
+
+        #expect(firedPixelNames(pixelKit) == ["subscription_settings_undo_cancellation_click", "subscription_settings_undo_cancellation_failure"])
+        #expect(pixelKit.actualFireCalls.last?.pixel.parameters == ["reason": "renewal_not_restored"])
+        let data = try #require(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
+        #expect(data.jsonParameters()["feature.data.ext.failing_step"] as? String == "billing_flow_purchase")
+        #expect(data.jsonParameters()["feature.data.ext.method"] as? String == "in_app")
+        #expect(wideEvent.completions.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failure after the flow was already completed elsewhere fires no failure pixel", .timeLimit(.minutes(1)))
+    func failureAfterFlowCompletedElsewhereFiresNoFailure() throws {
+        let pixelKit = PixelKitMock()
+        let wideEvent = WideEventMock()
+        let instrumentation = makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent)
+        instrumentation.keepSubscriptionFinished(with: .success("jws"))
+        let flow = try #require(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
+        wideEvent.completeFlow(flow, status: .success(), onComplete: { _, _ in })
+
+        instrumentation.inAppPurchaseRefreshed(subscription: subscription(status: .notAutoRenewable))
+
+        #expect(firedPixelNames(pixelKit) == ["subscription_settings_undo_cancellation_click"])
+        #expect(flow.failingStep == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Renewal seen after a confirmed re-purchase with renewal off still completes as SUCCESS", .timeLimit(.minutes(1)))
+    func renewalAfterRenewalNotRestoredSucceeds() {
+        let pixelKit = PixelKitMock()
+        let wideEvent = WideEventMock()
+        let instrumentation = makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent)
+        instrumentation.keepSubscriptionFinished(with: .success("jws"))
+        instrumentation.inAppPurchaseRefreshed(subscription: subscription(status: .notAutoRenewable))
+
+        instrumentation.inAppPurchaseRefreshed(subscription: subscription(status: .autoRenewable))
+
+        #expect(firedPixelNames(pixelKit).last == "subscription_settings_undo_cancellation_success")
+        #expect(wideEvent.completions.first?.1 == .success())
     }
 
     @available(iOS 16, macOS 13, *)
@@ -298,7 +351,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
         let instrumentation = SubscriptionUndoCancellationInstrumentation(pixelFiring: pixelKit, wideEvent: wideEvent)
 
         instrumentation.keepSubscriptionFinished(with: .success("jws"))
-        instrumentation.storeFallbackFinished(subscription: subscription(status: .autoRenewable))
+        instrumentation.inAppPurchaseRefreshed(subscription: subscription(status: .autoRenewable))
 
         #expect(pixelKit.actualFireCalls.isEmpty)
         #expect(wideEvent.completions.isEmpty)
@@ -345,15 +398,16 @@ struct SubscriptionUndoCancellationWideEventDataTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("After the timeout, a failed purchase setup or purchase ends as FAILURE, otherwise UNKNOWN timeout", .timeLimit(.minutes(1)), arguments: [
-        (SubscriptionUndoCancellationWideEventData.FailureReason?.none, WideEventStatus.unknown(reason: "timeout")),
+        (SubscriptionUndoCancellationFailureReason?.none, WideEventStatus.unknown(reason: "timeout")),
         (.productNotOwned, .unknown(reason: "timeout")),
         (.accountUnavailable, .failure),
         (.productNotFound, .failure),
         (.billingFlowFailed, .failure),
+        (.renewalNotRestored, .failure),
         (.confirmRequestFailed, .unknown(reason: "timeout")),
         (.confirmNotActive, .unknown(reason: "timeout"))
     ])
-    func timeoutOutcome(reason: SubscriptionUndoCancellationWideEventData.FailureReason?, expected: WideEventStatus) async {
+    func timeoutOutcome(reason: SubscriptionUndoCancellationFailureReason?, expected: WideEventStatus) async {
         let data = makeData(start: Date().addingTimeInterval(-SubscriptionUndoCancellationWideEventData.timeout - 1), status: .notAutoRenewable)
         if let reason {
             data.markFailed(reason: reason, error: TestError())
@@ -364,14 +418,14 @@ struct SubscriptionUndoCancellationWideEventDataTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("Days to expiry are bucketed like Android", .timeLimit(.minutes(1)), arguments: [
-        (0.0, SubscriptionUndoCancellationWideEventData.DaysToExpiry.d0),
+        (0, SubscriptionUndoCancellationWideEventData.DaysToExpiry.d0),
         (1, .d1To3),
         (3, .d1To3),
         (4, .d4To7),
         (7, .d4To7),
         (8, .d8Plus)
     ])
-    func daysToExpiryBuckets(days: Double, expected: SubscriptionUndoCancellationWideEventData.DaysToExpiry) {
+    func daysToExpiryBuckets(days: Int, expected: SubscriptionUndoCancellationWideEventData.DaysToExpiry) {
         #expect(SubscriptionUndoCancellationWideEventData.DaysToExpiry(from: tapDate, to: tapDate.addingTimeInterval(.days(days))) == expected)
     }
 }

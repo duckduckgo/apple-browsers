@@ -215,12 +215,14 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         undoCancellationInstrumentation.keepSubscriptionFinished(with: result)
         switch result {
         case .success:
-            _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+            let didRefresh = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
             // The App Store can return success without showing the purchase sheet or turning renewal back on, while a second attempt works.
             if retryRepurchase,
                featureFlagger.isFeatureOn(.subscriptionUndoCancellationRetry),
                state.subscriptionInfo?.status == .notAutoRenewable {
                 await repurchase(productID: productID, retryRepurchase: false)
+            } else if didRefresh, let refreshedSubscription = state.subscriptionInfo {
+                undoCancellationInstrumentation.inAppPurchaseRefreshed(subscription: refreshedSubscription)
             }
         case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
             break

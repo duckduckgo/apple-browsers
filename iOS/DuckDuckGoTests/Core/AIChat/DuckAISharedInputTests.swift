@@ -98,8 +98,8 @@ final class DuckAISharedInputTests {
         #expect(input.files.map(\.fileName) == ["Report.pdf"])
         #expect(input.files.first?.kind == .pdf)
         #expect(input.files.first?.mimeType == "application/pdf")
-        if case .data(let data) = input.files.first?.content {
-            #expect(data == Data("%PDF".utf8))
+        if case .file(let attachment) = input.files.first?.content {
+            #expect(attachment.data == Data("%PDF".utf8))
         } else {
             Issue.record("A PDF loads as data")
         }
@@ -120,12 +120,12 @@ final class DuckAISharedInputTests {
         let input = DuckAISharedInput.load(content, from: store)
         store.remove(contentID: id)
 
-        guard case .data(let data) = input.files.first?.content else {
+        guard case .file(let attachment) = input.files.first?.content else {
             Issue.record("A PDF loads as data")
             return
         }
-        #expect(data.count == bytes.count)
-        #expect(data == bytes)
+        #expect(attachment.data.count == bytes.count)
+        #expect(attachment.data == bytes)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -187,7 +187,7 @@ final class DuckAISharedInputTests {
         DuckAISharedInput(files: kinds.map { kind in
             switch kind {
             case .image: return .init(kind: .image, fileName: "a.png", mimeType: "image/png", content: .image(UIImage()))
-            case .pdf: return .init(kind: .pdf, fileName: "a.pdf", mimeType: "application/pdf", content: .data(Data()))
+            case .pdf: return .init(kind: .pdf, fileName: "a.pdf", mimeType: "application/pdf", content: .file(AIChatFileAttachment(data: Data(), fileName: "a.pdf", mimeType: "application/pdf")))
             }
         }, text: nil, unreadableFileCount: 0)
     }

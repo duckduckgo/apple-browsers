@@ -31,7 +31,8 @@ struct DuckAISharedInput: Sendable {
         enum Content: Sendable {
             /// Already scaled down to what an attachment sends.
             case image(UIImage)
-            case data(Data)
+            /// Built off the main thread, as opening a PDF to count its pages can take a while.
+            case file(AIChatFileAttachment)
         }
 
         let kind: DuckAISharedContent.File.Kind
@@ -76,7 +77,8 @@ struct DuckAISharedInput: Sendable {
             // entering memory, and one under it is read only as it's used. The store unlinks the copy but never
             // rewrites it, so the mapping stays valid.
             guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty else { return nil }
-            content = .data(data)
+            content = .file(UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: data, fileName: listed.fileName,
+                                                                                    mimeType: mimeType))
         }
         return File(kind: kind, fileName: listed.fileName, mimeType: mimeType, content: content)
     }

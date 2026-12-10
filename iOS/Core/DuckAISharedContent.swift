@@ -65,6 +65,12 @@ public struct DuckAISharedContent: Codable, Equatable, Sendable {
         self.files = files
         self.text = text
     }
+
+    /// Past the store's 24-hour limit. The sweep that removes such shares runs in the background as the app starts,
+    /// so a share can still be opened before it has run.
+    public func isExpired(now: Date = Date(), maximumAge: TimeInterval = DuckAISharedContentStore.maximumAge) -> Bool {
+        now.timeIntervalSince(createdAt) > maximumAge
+    }
 }
 
 /// One item in the share sheet's input, by what the extension does with it.
@@ -202,9 +208,19 @@ public struct DuckAISharedContentStore: Sendable {
         return DuckAISharedContent.File(fileName: fileURL.lastPathComponent, typeIdentifier: typeIdentifier)
     }
 
+    /// The store's folder is left out of device backups: a share that never lands must not outlive its deletion in
+    /// a backup.
+    private func createDirectory(_ directory: URL) throws {
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        var root = rootURL
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try root.setResourceValues(values)
+    }
+
     private func newFileURL(preferredName: String, typeIdentifier: String, contentID: UUID) throws -> URL {
         let directory = directoryURL(for: contentID)
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try createDirectory(directory)
         let existing = Set((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [])
         let baseName = Self.safeFileName(preferredName, typeIdentifier: typeIdentifier)
         return directory.appendingPathComponent(Self.uniqueFileName(baseName, existing: existing.union([Self.manifestFileName])))
@@ -213,7 +229,7 @@ public struct DuckAISharedContentStore: Sendable {
     /// Writes the manifest last and atomically, so the app never reads a share whose files are still being copied.
     public func write(_ content: DuckAISharedContent) throws {
         let directory = directoryURL(for: content.id)
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try createDirectory(directory)
         let data = try JSONEncoder().encode(content)
         try data.write(to: directory.appendingPathComponent(Self.manifestFileName), options: .atomic)
     }
@@ -230,6 +246,12 @@ public struct DuckAISharedContentStore: Sendable {
     public func fileURL(for file: DuckAISharedContent.File, contentID: UUID) throws -> URL {
         guard Self.isSafeFileName(file.fileName) else { throw StoreError.invalidFileName }
         return directoryURL(for: contentID).appendingPathComponent(file.fileName)
+    }
+
+    /// Whether the share is still waiting on disk. A Fire burn removes it, so a share the app has read but not yet
+    /// attached must not land after one.
+    public func contains(contentID: UUID) -> Bool {
+        fileManager.fileExists(atPath: directoryURL(for: contentID).appendingPathComponent(Self.manifestFileName).path)
     }
 
     public func remove(contentID: UUID) {

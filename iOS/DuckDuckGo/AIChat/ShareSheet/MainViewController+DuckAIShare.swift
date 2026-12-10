@@ -32,7 +32,7 @@ extension MainViewController {
         let store = DuckAISharedContentStore.appConfigurationGroup()
         let isEnabled = featureFlagger.isFeatureOn(.aiChatShareSheet)
         let instrumentation = DuckAISharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
-        guard let store, let content = try? store.load(contentID: sharedContentID) else {
+        guard let store, let content = try? store.load(contentID: sharedContentID), !content.isExpired() else {
             instrumentation.attachFailed(.contentUnavailable)
             store?.remove(contentID: sharedContentID)
             openAIChat(fromDeepLink: true, source: source)
@@ -91,6 +91,8 @@ extension MainViewController {
             let input = await Task.detached(priority: .userInitiated) {
                 DuckAISharedInput.load(content, from: store)
             }.value
+            // A Fire burn while the files were read removed the share: it doesn't land.
+            guard store.contains(contentID: content.id) else { return }
             if input.unreadableFileCount > 0 {
                 instrumentation.attachFailed(.fileUnreadable)
             }
@@ -99,7 +101,9 @@ extension MainViewController {
                 _ = removeShare()
                 return
             }
-            coordinator.attachSharedInput(input, toTab: tabUID, instrumentation: instrumentation) { _ = removeShare() }
+            // Checked again as the share lands, since it can wait for the model list or its tab.
+            coordinator.attachSharedInput(input, toTab: tabUID, instrumentation: instrumentation,
+                                          isStillShared: { store.contains(contentID: content.id) }) { _ = removeShare() }
         }
     }
 }

@@ -149,6 +149,35 @@ final class DuckAISharedContentStoreTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A share is listed until it's removed, and the store's folder is left out of backups", .timeLimit(.minutes(1)))
+    func containsAndBackupExclusion() throws {
+        let id = UUID()
+        #expect(!store.contains(contentID: id))
+        let file = try store.importFile(at: makeSourceFile(named: "a.pdf"), typeIdentifier: "com.adobe.pdf",
+                                        preferredName: nil, contentID: id)
+        #expect(!store.contains(contentID: id), "Not until its manifest is written")
+        try store.write(DuckAISharedContent(id: id, createdAt: Date(), files: [file], text: nil))
+        #expect(store.contains(contentID: id))
+
+        let folder = try store.fileURL(for: file, contentID: id).deletingLastPathComponent().deletingLastPathComponent()
+        #expect(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+
+        store.removeAll()
+        #expect(!store.contains(contentID: id))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A share older than 24 hours is expired, so it isn't opened", .timeLimit(.minutes(1)))
+    func expiry() {
+        let now = Date()
+        let fresh = DuckAISharedContent(id: UUID(), createdAt: now.addingTimeInterval(-23 * 60 * 60), files: [], text: "hi")
+        let old = DuckAISharedContent(id: UUID(), createdAt: now.addingTimeInterval(-25 * 60 * 60), files: [], text: "hi")
+
+        #expect(!fresh.isExpired(now: now))
+        #expect(old.isExpired(now: now))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Removing a share deletes its files", .timeLimit(.minutes(1)))
     func removeDeletesShare() throws {
         let id = UUID()

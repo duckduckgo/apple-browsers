@@ -140,6 +140,24 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
                        "Said in the footer, not the banner")
     }
 
+    func testWhenFireRemovesTheShareWhileItWaitsThenNothingLandsAndItIsSettled() {
+        let sut = makeCoordinator(selectedModelId: "vision")
+        sut.activateForTab(tab)
+        var isStillShared = true
+        var settledCount = 0
+
+        sut.attachSharedInput(makeInput([.image], text: "Private"), toTab: tab, instrumentation: instrumentation,
+                              isStillShared: { isStillShared }, onSettled: { settledCount += 1 })
+        isStillShared = false
+        sut.modelStore.models = [makeModel(id: "vision", images: true)]
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
+        XCTAssertEqual(sut.currentText, "")
+        XCTAssertEqual(instrumentation.failures, [])
+        XCTAssertEqual(settledCount, 1)
+    }
+
     func testWhenTheShareLandsThenItIsSettledOnceSoItsFilesCanBeDeleted() {
         let sut = makeCoordinator(selectedModelId: "vision")
         sut.activateForTab(tab)
@@ -262,7 +280,7 @@ final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
                 return .init(kind: .image, fileName: "image-\(index).png", mimeType: "image/png",
                              content: .image(UIImage(systemName: "photo")!))
             case .pdf:
-                return .init(kind: .pdf, fileName: "file-\(index).pdf", mimeType: "application/pdf", content: .data(makePDFData()))
+                return .init(kind: .pdf, fileName: "file-\(index).pdf", mimeType: "application/pdf", content: .file(UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: makePDFData(), fileName: "file-\(index).pdf", mimeType: "application/pdf")))
             }
         }
         return DuckAISharedInput(files: files, text: text, unreadableFileCount: 0)

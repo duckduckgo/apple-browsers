@@ -3881,6 +3881,8 @@ extension UnifiedToggleInputCoordinator {
         let instrumentation: DuckAIShareInstrumentation
         /// Called once the share has landed or been given up on, so its files can be deleted.
         let onSettled: () -> Void
+        /// False once a Fire burn has removed the share's copy on disk: it then never lands.
+        let isStillShared: () -> Bool
         /// The model list hadn't loaded in time while this share's tab was in the background. It settles without
         /// files when the tab comes back, unless the list has loaded by then.
         var timedOutWithoutModels = false
@@ -3893,11 +3895,12 @@ extension UnifiedToggleInputCoordinator {
     /// when the selected one doesn't, and says so in the footer. If the list fails to load, or hasn't after
     /// `sharedInputModelsTimeout`, the text lands alone and the input says the files couldn't be attached.
     func attachSharedInput(_ input: DuckAISharedInput, toTab tabUID: TabUID, instrumentation: DuckAIShareInstrumentation,
-                           onSettled: @escaping () -> Void = {}) {
+                           isStillShared: @escaping () -> Bool = { true }, onSettled: @escaping () -> Void = {}) {
         if let replaced = pendingSharedInputs[tabUID] {
             settleWithoutModels(replaced)
         }
-        let pending = PendingSharedInput(input: input, tabUID: tabUID, instrumentation: instrumentation, onSettled: onSettled)
+        let pending = PendingSharedInput(input: input, tabUID: tabUID, instrumentation: instrumentation, onSettled: onSettled,
+                                         isStillShared: isStillShared)
         pendingSharedInputs[tabUID] = pending
         applyPendingSharedInputIfReady()
         DispatchQueue.main.asyncAfter(deadline: .now() + sharedInputModelsTimeout) { [weak self] in
@@ -3928,6 +3931,7 @@ extension UnifiedToggleInputCoordinator {
         guard let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID], !modelStore.models.isEmpty else { return }
         pendingSharedInputs[tabUID] = nil
         defer { pending.onSettled() }
+        guard pending.isStillShared() else { return }
         let input = pending.input
         let selectedModelID = modelStore.persistedModelId
         if !input.files.isEmpty,
@@ -3947,10 +3951,7 @@ extension UnifiedToggleInputCoordinator {
             switch file.content {
             case .image(let image):
                 addImageAttachment(image: image, fileName: file.fileName)
-            case .data(let data):
-                let attachment = UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: data,
-                                                                                          fileName: file.fileName,
-                                                                                          mimeType: file.mimeType)
+            case .file(let attachment):
                 addFileAttachment(attachment, source: Self.sharedFileAttachmentSource)
             }
             guard attachmentCount == countBefore else { continue }
@@ -3983,6 +3984,7 @@ extension UnifiedToggleInputCoordinator {
     private func settleWithoutModels(_ pending: PendingSharedInput) {
         pendingSharedInputs[pending.tabUID] = nil
         defer { pending.onSettled() }
+        guard pending.isStillShared() else { return }
         let input = pending.input
         let hasFiles = !input.files.isEmpty || input.unreadableFileCount > 0
         if hasFiles {

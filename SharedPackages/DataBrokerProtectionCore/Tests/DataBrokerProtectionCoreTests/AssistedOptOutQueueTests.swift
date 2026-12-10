@@ -236,7 +236,8 @@ struct AssistedOptOutQueueTests {
         #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
         #expect(session.steps.titles.isEmpty)
 
-        try fixture.setOptOutActions(#"[{"id":"assist","actionType":"userAssist","step":"Verify you're human"}]"#)
+        fixture.setOptOutAction(UserAssistAction(id: "assist")
+            .with(json: Data(#"{"id":"assist","actionType":"userAssist","step":"Verify you're human"}"#.utf8)))
         ended = XCTestExpectation(description: "Second run ended")
         session.begin()
         #expect(await XCTWaiter.fulfillment(of: [ended], timeout: 5) == .completed)
@@ -735,12 +736,11 @@ private struct Fixture {
         database.optOutToReturn = database.brokerProfileQueryDataToReturn.first?.optOutJobData.first
     }
 
-    func setOptOutActions(_ json: String) throws {
+    func setOptOutAction(_ action: Action) {
         guard let data = database.brokerProfileQueryDataToReturn.first else { return }
-        let objects = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]] ?? []
         let old = data.dataBroker
         let broker = DataBroker(id: old.id, name: old.name, url: old.url,
-                                steps: [Step(type: .scan, actions: []), Step(type: .optOut, actions: try Step.parse(objects))],
+                                steps: [Step(type: .scan, actions: []), Step(type: .optOut, actions: [action])],
                                 version: old.version, schedulingConfig: old.schedulingConfig, optOutUrl: old.optOutUrl,
                                 eTag: old.eTag, removedAt: nil)
         database.dataBrokersToReturn = [broker]

@@ -567,19 +567,16 @@ final class TabTests: XCTestCase {
     @available(macOS 15.4, *)
     @MainActor
     func testWhenExtensionRequestsSnapshotThenExtensionPageIsCaptured() async throws {
-        let context = WKWebExtensionContext(for: try await makeWebExtension(name: "Snapshot Test"))
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let context = try await loadWebExtensionContext(named: "Snapshot Test", host: "snapshot", into: controller)
+        defer { try? controller.unload(context) }
 
         tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
-        let pageTab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
-        let pageWebView = pageTab.webView
+        let pageWebView = try await loadExtensionPage(of: context, into: tab)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 64, height: 48),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = pageWebView
         pageWebView.frame = NSRect(x: 0, y: 0, width: 64, height: 48)
-        tab.webExtensionPageWebView = pageWebView
-        pageWebView.loadHTMLString("<html><body style='background: red'></body></html>", baseURL: nil)
-        let loaded = keyValueObservingExpectation(for: pageWebView, keyPath: "loading", expectedValue: false)
-        await fulfillment(of: [loaded], timeout: 5)
 
         let configuration = WKSnapshotConfiguration()
         configuration.afterScreenUpdates = false
@@ -589,7 +586,63 @@ final class TabTests: XCTestCase {
 
         XCTAssertEqual(image.size.width, 32)
         XCTAssertEqual(image.size.height, 24)
-        withExtendedLifetime((pageTab, window)) {}
+        withExtendedLifetime(window) {}
+    }
+
+    /// Another extension with access to all URLs must not get the page's web view: WebKit injects scripts through it,
+    /// so the script would run as the extension that owns the page.
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenTabShowsExtensionPageThenOnlyTheOwningExtensionGetsItsWebView() async throws {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let owner = try await loadWebExtensionContext(named: "Owner", host: "owner", into: controller)
+        defer { try? controller.unload(owner) }
+        let other = try await loadWebExtensionContext(named: "Other", host: "other", into: controller)
+        defer { try? controller.unload(other) }
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let pageWebView = try await loadExtensionPage(of: owner, into: tab)
+
+        XCTAssertTrue(tab.webView(for: owner) === pageWebView)
+        XCTAssertNil(tab.webView(for: other))
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenTabShowsWebsiteThenEveryExtensionGetsItsWebView() async throws {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let context = try await loadWebExtensionContext(named: "Website Test", host: "website", into: controller)
+        defer { try? controller.unload(context) }
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+
+        XCTAssertTrue(tab.webView(for: context) === tab.webView)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    private func loadWebExtensionContext(named name: String, host: String,
+                                         into controller: WKWebExtensionController) async throws -> WKWebExtensionContext {
+        let context = WKWebExtensionContext(for: try await makeWebExtension(name: name, pages: [
+            "page.html": "<html><body style='background: red'>\(name)</body></html>"
+        ]))
+        context.baseURL = URL(string: "webkit-extension://\(host)/")!
+        try controller.load(context)
+        return context
+    }
+
+    /// Shows the context's page in the tab's extension page web view, as `BrowserTabViewController` does.
+    @available(macOS 15.4, *)
+    @MainActor
+    private func loadExtensionPage(of context: WKWebExtensionContext, into tab: Tab) async throws -> DuckDuckGo_Privacy_Browser.WebView {
+        let pageWebView = DuckDuckGo_Privacy_Browser.WebView(frame: .zero, configuration: try XCTUnwrap(context.webViewConfiguration),
+                                                             featureFlagger: MockFeatureFlagger())
+        tab.webExtensionPageWebView = pageWebView
+        pageWebView.load(URLRequest(url: context.baseURL.appendingPathComponent("page.html")))
+        let loaded = keyValueObservingExpectation(for: pageWebView, keyPath: "loading", expectedValue: false)
+        await fulfillment(of: [loaded], timeout: 5)
+        XCTAssertEqual(pageWebView.url, context.baseURL.appendingPathComponent("page.html"))
+        return pageWebView
     }
 
     /// Pages stay on disk until teardown, so tests can load them.

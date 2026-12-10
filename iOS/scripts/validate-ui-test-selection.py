@@ -44,50 +44,31 @@ def require_matches(expected, actual, label):
 
 
 def resolve(selection, discovery):
-    ordinary = selection["ordinary"]
-    nightly = selection["nightly"]
-    if not isinstance(ordinary, dict) or not isinstance(nightly, list):
-        raise ValueError("Expected ordinary class-to-method map and nightly entry list")
+    standard = selection["standard"]
+    if not isinstance(standard, dict):
+        raise ValueError("Expected a standard class-to-method map")
 
     compiled = compiled_tests(discovery)
-    registered = set()
-
-    def register(selector):
-        if selector in registered:
-            raise ValueError(f"Duplicate or overlapping selector: {selector}")
-        registered.add(selector)
-
-    for name, methods in ordinary.items():
+    standard_ids = set()
+    for name, methods in standard.items():
         if not isinstance(methods, list) or not methods:
-            raise ValueError(f"Empty or invalid ordinary method list: {name}")
+            raise ValueError(f"Empty or invalid standard method list: {name}")
         for method in methods:
             if not isinstance(method, str) or method.endswith("()"):
                 raise ValueError(f"Expected a plain method name: {name}/{method}")
-            register(test_id(f"{name}/{method}"))
+            selector = test_id(f"{name}/{method}")
+            if selector in standard_ids:
+                raise ValueError(f"Duplicate standard selector: {selector}")
+            standard_ids.add(selector)
 
-    expanded = []
-    for entry in nightly:
-        selector = entry["selector"]
-        devices = entry["devices"]
-        if (not isinstance(devices, list) or not devices
-                or any(device not in ("iphone", "ipad") for device in devices)
-                or len(set(devices)) != len(devices)):
-            raise ValueError(f"Invalid device list for {selector}: {devices}")
-
-        if "/" in selector:
-            matches = [test_id(selector)]
-        else:
-            if selector in ordinary:
-                raise ValueError(f"Whole-class nightly registration overlaps ordinary coverage: {selector}")
-            matches = sorted(test for test in compiled if test.startswith(selector + "/"))
-            if not matches:
-                raise ValueError(f"Nightly class has no compiled tests: {selector}")
-        for method in matches:
-            register(method)
-            expanded.append({"selector": method, "devices": devices})
-
-    require_matches(registered, compiled, "Compiled iOS UI test inventory")
-    return {"ordinary": ordinary, "nightly": expanded}
+    missing = standard_ids - compiled
+    if missing:
+        raise ValueError(f"Standard iOS UI tests missing from compiled inventory: {', '.join(sorted(missing))}")
+    nightly = {}
+    for selector in sorted(compiled - standard_ids):
+        name, method = selector.split("/")
+        nightly.setdefault(name, []).append(method)
+    return {"standard": standard, "nightly": nightly}
 
 
 def native_test_ids(nodes):

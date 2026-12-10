@@ -14,7 +14,7 @@ on:
   workflow_call:
     inputs:
       nightly-only:
-        description: "Use the migration nightly enrollment and unrestricted test plan"
+        description: "Run the methods assigned to the migration nightly"
         type: boolean
         default: false
       test:
@@ -156,12 +156,7 @@ jobs:
         tar -xzf build-artifact/build-products.tar.gz -C DerivedData
         case "$DEVICE" in
           iphone) test_plan='UI Tests' ;;
-          ipad)
-            test_plan='iPad UI Tests'
-            if [[ "$NIGHTLY_ONLY" == true ]]; then
-              test_plan='UI Tests'
-            fi
-            ;;
+          ipad) test_plan='iPad UI Tests' ;;
           *)
             echo "::error::Unsupported device key '$DEVICE'."
             exit 1
@@ -194,14 +189,14 @@ jobs:
         esac
         selection='DerivedData/Build/Products/ios-ui-test-selection.json'
         if [[ "$NIGHTLY_ONLY" == true ]]; then
-          selectors=$(jq -er --arg class "$TEST_CLASS" --arg device "$DEVICE" '
-            .nightly[] | select((.selector | split("/")[0]) == $class and (.devices | index($device))) | .selector
+          selectors=$(jq -er --arg class "$TEST_CLASS" '
+            .nightly[$class][] | $class + "/" + .
             ' "$selection")
         else
           test_plan=$(<test-plan-name)
           selectors=$(jq -er --arg class "$TEST_CLASS" --slurpfile plan "UITests/$test_plan.xctestplan" '
             ($plan[0].testTargets[0].skippedTests // [] | map(rtrimstr("()"))) as $skipped
-            | .ordinary[$class][] | $class + "/" + .
+            | .standard[$class][] | $class + "/" + .
             | select(. as $test | ($skipped | index($test)) == null)
             ' "$selection")
         fi

@@ -42,7 +42,7 @@ on:
   workflow_call:
     inputs:
       nightly-only:
-        description: "Run only tests registered for the migration nightly"
+        description: "Run compiled tests outside the standard suite"
         type: boolean
         default: false
       branch:
@@ -91,7 +91,6 @@ jobs:
     outputs:
       include: ${{ steps.matrix.outputs.include }}
       checkout-ref: ${{ steps.matrix.outputs.checkout-ref }}
-      has-tests: ${{ steps.matrix.outputs.has-tests }}
       run-production: ${{ steps.modes.outputs.run-production }}
       run-internal: ${{ steps.modes.outputs.run-internal }}
       diagnostics-mode: ${{ steps.modes.outputs.diagnostics-mode }}
@@ -137,16 +136,8 @@ jobs:
           NIGHTLY_ONLY: ${{ inputs.nightly-only == true }}
         run: |
           selection='.github/ios-ui-test-selection.json'
-          jq -e '(.ordinary | type) == "object" and (.nightly | type) == "array"' "$selection" > /dev/null
           checkout_ref=$(git rev-parse HEAD)
           echo "checkout-ref=$checkout_ref" >> "$GITHUB_OUTPUT"
-          requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
-          # Empty enrollment is a no-op even if the ordinary plan is restricted.
-          if [[ "$NIGHTLY_ONLY" == true ]] && jq -e '.nightly | length == 0' "$selection" > /dev/null; then
-            echo 'include=[]' >> "$GITHUB_OUTPUT"
-            echo 'has-tests=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
 
           # Enforce shared launch setup independently of compiled method selection.
           # KeyboardSettingsUITests and GlobalPrivacyControlUITests from main own launch setup outside UITestCase.
@@ -164,22 +155,10 @@ jobs:
               echo "::error::Migration nightly requires an unrestricted UI Tests.xctestplan."
               exit 1
             fi
-            matrix=$(jq -c --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
-              [.nightly[] | (.selector | split("/")[0]) as $test | .devices[] |
-               {test: $test, device: ., "device-name": (if . == "iphone" then $iphone_name else $ipad_name end)}]
-              | unique_by(.test, .device)
-              ' "$selection")
-            if ! jq -e 'length > 0' <<< "$matrix" > /dev/null; then
-              echo "::error::Migration nightly enrollment has no device entries."
-              exit 1
-            fi
-            echo "include=$matrix" >> "$GITHUB_OUTPUT"
-            echo 'has-tests=true' >> "$GITHUB_OUTPUT"
-            echo "Resolved nightly matrix: $matrix"
             exit 0
           fi
-          ordinary=$(jq -c '.ordinary | keys' "$selection")
-          tests=$(jq -c '[.nightly[].selector | split("/")[0]] + (.ordinary | keys) | unique' "$selection")
+          tests=$(jq -ec '.standard | keys' "$selection")
+          requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
 
           # Resolve device eligibility from the test plans. iPad is explicitly opt-in.
           phone_tests=$(jq -c --argjson tests "$tests" '
@@ -193,16 +172,16 @@ jobs:
             ' 'iOS/UITests/iPad UI Tests.xctestplan')
 
           # Validate the plans before applying optional device/class filters.
-          jq -en --argjson tests "$tests" --argjson ordinary "$ordinary" --argjson phone "$phone_tests" --argjson ipad "$pad_tests" '
+          jq -en --argjson tests "$tests" --argjson phone "$phone_tests" --argjson ipad "$pad_tests" '
             ($phone + $ipad) as $eligible |
             if ($eligible - $tests | length) > 0 then
               error("Test plans must reference known classes, not individual methods")
-            elif ($ordinary - $eligible | length) > 0 then
-              error("An ordinary UI test class is excluded from both device plans")
+            elif ($tests - $eligible | length) > 0 then
+              error("A standard UI test class is excluded from both device plans")
             else true end' > /dev/null
 
           # Create one matrix entry per eligible class/device pair.
-          matrix=$(jq -cn --argjson tests "$ordinary" --argjson requested "$requested" \
+          matrix=$(jq -cn --argjson tests "$tests" --argjson requested "$requested" \
             --argjson phone "$phone_tests" --argjson ipad "$pad_tests" \
             --arg devices "$DEVICES" --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
             {include: [
@@ -221,19 +200,18 @@ jobs:
               error("Requested class is unknown or not eligible for selected devices")
             else true end' <<< "$matrix" > /dev/null
           echo "include=$(jq -c '.include' <<< "$matrix")" >> "$GITHUB_OUTPUT"
-          echo "has-tests=true" >> "$GITHUB_OUTPUT"
           echo "Resolved matrix: $matrix"
 
   build-for-testing:
     name: Build UI Tests
     runs-on: ['image:osx-27-edge', ui-tests]
 
-    needs: [should-run-checks, setup-tests]
-    if: needs.should-run-checks.outputs.should_run == 'true' && needs.setup-tests.outputs.has-tests == 'true'
+    needs: setup-tests
 
     timeout-minutes: 45
 
     outputs:
+      include: ${{ steps.resolve-selection.outputs.include }}
       artifact-name: ${{ steps.package.outputs.artifact-name }}
       ios-version: ${{ steps.select-simulator.outputs.ios-version }}
     steps:
@@ -311,8 +289,11 @@ jobs:
         | xcbeautify
 
     - name: Resolve compiled UI test selection
+      id: resolve-selection
       env:
         DESTINATION: ${{ steps.select-simulator.outputs.destination }}
+        NIGHTLY_ONLY: ${{ inputs.nightly-only == true }}
+        STANDARD_MATRIX: ${{ needs.setup-tests.outputs.include }}
       run: |
         pattern='iOS UI Tests_UI Tests_*.xctestrun'
         count=$(find DerivedData/Build/Products -type f -name "$pattern" | wc -l | tr -d ' ')
@@ -324,11 +305,21 @@ jobs:
         xcodebuild test-without-building -xctestrun "$xctestrun" -destination "$DESTINATION" \
           -enumerate-tests -test-enumeration-format json -test-enumeration-style flat \
           -test-enumeration-output-path discovered-tests.json
+        selection='DerivedData/Build/Products/ios-ui-test-selection.json'
         python3 scripts/validate-ui-test-selection.py resolve ../.github/ios-ui-test-selection.json discovered-tests.json \
-          > DerivedData/Build/Products/ios-ui-test-selection.json
+          > "$selection"
+        include=$STANDARD_MATRIX
+        if [[ "$NIGHTLY_ONLY" == true ]]; then
+          include=$(jq -c --arg iphone_name "$IPHONE_DEVICE_NAME" '
+            [.nightly | keys[] | {test: ., device: "iphone", "device-name": $iphone_name}]
+            ' "$selection")
+          echo "Resolved nightly matrix: $include"
+        fi
+        echo "include=$include" >> "$GITHUB_OUTPUT"
 
     - name: Package build products
       id: package
+      if: steps.resolve-selection.outputs.include != '[]'
       env:
         RUN_ID: ${{ github.run_id }}
         RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -338,6 +329,7 @@ jobs:
         echo "artifact-name=$artifact_name" >> "$GITHUB_OUTPUT"
 
     - name: Upload immutable build products
+      if: steps.resolve-selection.outputs.include != '[]'
       uses: ./.github/actions/upload-artifact-with-retry
       with:
         name: ${{ steps.package.outputs.artifact-name }}
@@ -364,13 +356,13 @@ jobs:
   ui-tests-production:
     name: UI Tests
     needs: [setup-tests, build-for-testing]
-    if: needs.setup-tests.outputs.has-tests == 'true' && needs.setup-tests.outputs.run-production == 'true'
+    if: needs.build-for-testing.outputs.include != '[]' && needs.setup-tests.outputs.run-production == 'true'
     strategy:
       # PRs run only production; allow up to eight class/device jobs at once.
       fail-fast: false
       max-parallel: 8
       matrix:
-        include: ${{ fromJSON(needs.setup-tests.outputs.include) }}
+        include: ${{ fromJSON(needs.build-for-testing.outputs.include) }}
     uses: ./.github/workflows/ios_run_ui_test.yml
     with:
       test: ${{ matrix.test }}
@@ -386,13 +378,13 @@ jobs:
   ui-tests-internal:
     name: UI Tests
     needs: [setup-tests, build-for-testing]
-    if: needs.setup-tests.outputs.has-tests == 'true' && needs.setup-tests.outputs.run-internal == 'true'
+    if: needs.build-for-testing.outputs.include != '[]' && needs.setup-tests.outputs.run-internal == 'true'
     strategy:
       # Keep internal at four, so scheduled/manual both-mode runs peak at twelve workers in total.
       fail-fast: false
       max-parallel: 4
       matrix:
-        include: ${{ fromJSON(needs.setup-tests.outputs.include) }}
+        include: ${{ fromJSON(needs.build-for-testing.outputs.include) }}
     uses: ./.github/workflows/ios_run_ui_test.yml
     with:
       test: ${{ matrix.test }}
@@ -407,7 +399,7 @@ jobs:
 
   test-report:
     name: Report test results
-    if: always() && needs.should-run-checks.outputs.should_run == 'true' && needs.setup-tests.outputs.has-tests != 'false'
+    if: always() && needs.build-for-testing.outputs.include != '' && needs.build-for-testing.outputs.include != '[]'
     needs: [should-run-checks, setup-tests, build-for-testing, ui-tests-production, ui-tests-internal]
     runs-on: ubuntu-latest
 
@@ -433,7 +425,7 @@ jobs:
       if: always()
       working-directory: ${{ github.workspace }}
       env:
-        MATRIX: ${{ needs.setup-tests.outputs.include }}
+        MATRIX: ${{ needs.build-for-testing.outputs.include }}
         RUN_PRODUCTION: ${{ needs.setup-tests.outputs.run-production }}
         RUN_INTERNAL: ${{ needs.setup-tests.outputs.run-internal }}
       run: |
@@ -462,7 +454,7 @@ jobs:
       if: always()
       working-directory: ${{ github.workspace }}
       env:
-        MATRIX: ${{ needs.setup-tests.outputs.include }}
+        MATRIX: ${{ needs.build-for-testing.outputs.include }}
         RUN_PRODUCTION: ${{ needs.setup-tests.outputs.run-production }}
         RUN_INTERNAL: ${{ needs.setup-tests.outputs.run-internal }}
         RUN_ID: ${{ github.run_id }}

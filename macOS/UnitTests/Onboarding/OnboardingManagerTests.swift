@@ -140,7 +140,7 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testConfigurationSteps_WhenSearchOrChatFlagOn_AppendsSearchOrChatAndKeepsExclude() {
+    func testConfigurationSteps_WhenSearchOrChatFlagOn_AppendsSearchOrChat() {
         let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
                                   homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
 
@@ -154,16 +154,47 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
     }
 
-    func testConfiguration_WhenSegmentedControl_SendsDefaultSteps() {
+    func testConfiguration_WhenSegmentedControl_SendsDefaultStepsWithoutPaths() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.control
 
         XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+        XCTAssertNil(manager.configuration.paths)
     }
 
-    func testConfiguration_WhenSegmentedTreatment_SendsDefaultSteps() {
+    func testConfiguration_WhenNotEnrolledInSegmented_SendsNoPaths() {
+        XCTAssertNil(manager.configuration.paths)
+    }
+
+    func testConfiguration_WhenSegmentedTreatment_SendsStepsUpToDownloadReason() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
 
-        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "downloadReason"])
+    }
+
+    func testConfiguration_WhenSegmentedTreatment_SendsEachReasonPath() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        XCTAssertEqual(manager.configuration.paths, OnboardingPaths(downloadReason: [
+            "browserPrivately": OnboardingPath(steps: ["makeDefaultSingle", "systemSettings", "customize", "addressBarMode"]),
+            "privateAIChat": OnboardingPath(steps: ["makeDefaultSingle", "aiModel", "systemSettings", "customize", "newTabMode"]),
+            "noAI": OnboardingPath(steps: ["makeDefaultSingle", "aiSearchSettings", "systemSettings", "customize", "keepDuckAI"]),
+            "blockAds": OnboardingPath(steps: ["makeDefaultSingle", "adBlocking", "systemSettings", "customize", "addressBarMode"])
+        ]))
+    }
+
+    @MainActor
+    func testConfiguration_WhenSegmentedTreatment_AndSearchOrChatAndTopSitesPickerOn_AddsThemToThePaths() {
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat, .onboardingFavoritesStepExperiment],
+                                  aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()),
+                                  segmentedCohort: .treatment)
+
+        XCTAssertEqual(manager.configuration.paths, OnboardingPaths(downloadReason: [
+            "browserPrivately": OnboardingPath(steps: ["makeDefaultSingle", "systemSettings", "customize", "topSitesPicker", "addressBarMode", "searchOrChat"]),
+            "privateAIChat": OnboardingPath(steps: ["makeDefaultSingle", "aiModel", "systemSettings", "customize", "newTabMode", "searchOrChat"]),
+            "noAI": OnboardingPath(steps: ["makeDefaultSingle", "aiSearchSettings", "systemSettings", "customize", "topSitesPicker", "keepDuckAI", "searchOrChat"]),
+            "blockAds": OnboardingPath(steps: ["makeDefaultSingle", "adBlocking", "systemSettings", "customize", "topSitesPicker", "addressBarMode", "searchOrChat"])
+        ]))
     }
 
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {
@@ -769,9 +800,11 @@ class OnboardingManagerTests: XCTestCase {
     @MainActor
     private func makeManager(enabledFlags: [FeatureFlag],
                              aiChatPreferencesStorage: AIChatPreferencesStorage,
-                             homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor) -> OnboardingActionsManager {
+                             homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor,
+                             segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = enabledFlags
+        featureFlagger.resolveCohortStub = segmentedCohort
         return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },

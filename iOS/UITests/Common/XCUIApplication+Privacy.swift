@@ -136,7 +136,7 @@ extension XCUIApplication {
 
     func dismissProtectionFeedback(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
-            privacyDashboard.staticTexts["Site not working? Let us know."].waitForExistence(timeout: UITestTimeouts.elementExistence),
+            privacyDashboard.staticTexts["Site not working? Let us know."].waitForExistence(timeout: UITestTimeouts.navigation),
             "Protection feedback prompt did not appear.",
             file: file,
             line: line)

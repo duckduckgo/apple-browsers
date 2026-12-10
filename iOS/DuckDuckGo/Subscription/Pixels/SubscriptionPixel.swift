@@ -66,7 +66,8 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogSettingsReturn,
                 .subscriptionNotificationsDeniedDialogPresentationFailure,
                 .subscriptionStripePurchaseSuccess,
-                .subscriptionStripePlanChangeSuccess:
+                .subscriptionStripePlanChangeSuccess,
+                .subscriptionStripeCheckoutOpened:
             return .standard
         default:
             return .legacyOmitted
@@ -125,6 +126,7 @@ enum SubscriptionPixel: PixelKit.Event {
     // Stripe
     case subscriptionStripePurchaseSuccess
     case subscriptionStripePlanChangeSuccess
+    case subscriptionStripeCheckoutOpened
 
     var name: String {
         switch self {
@@ -178,6 +180,7 @@ enum SubscriptionPixel: PixelKit.Event {
             // Stripe
         case .subscriptionStripePurchaseSuccess: return "subscription_stripe-purchase_success"
         case .subscriptionStripePlanChangeSuccess: return "subscription_stripe-plan-change_success"
+        case .subscriptionStripeCheckoutOpened: return "subscription_stripe-checkout_opened"
         }
     }
 
@@ -290,7 +293,8 @@ enum SubscriptionPixel: PixelKit.Event {
                 .subscriptionNotificationsDeniedDialogSettingsReturn,
                 .subscriptionNotificationsDeniedDialogPresentationFailure,
                 .subscriptionStripePurchaseSuccess,
-                .subscriptionStripePlanChangeSuccess:
+                .subscriptionStripePlanChangeSuccess,
+                .subscriptionStripeCheckoutOpened:
             return [.pixelSource]
         }
     }

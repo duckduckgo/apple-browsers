@@ -958,6 +958,12 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         updateDuckAIChromeSegmentedControlState()
     }
 
+    /// Lays out tabs added or changed while the tab sidebar hid the tab bar.
+    func reloadTabsAfterBeingHidden() {
+        pinnedTabsCollectionView?.reloadData()
+        tabCollectionViewModelDidMultipleChanges(tabCollectionViewModel)
+    }
+
     // MARK: - Trailing buttons
 
     /// Moves the Duck.ai controls and the Fire button, in order, to the end of `stack`, or back to the tab bar when `nil`.

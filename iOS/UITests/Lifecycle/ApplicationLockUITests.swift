@@ -70,10 +70,7 @@ final class ApplicationLockUITests: UITestCase {
                 "Application Lock did not request authentication automatically after relaunch.")
 
             let passcodeField = springboard.secureTextFields.firstMatch
-            XCTAssertTrue(
-                passcodeField.waitForExistence(timeout: UITestTimeouts.elementExistence),
-                "System passcode field did not appear.")
-            passcodeField.typeText("password\n")
+            springboard.enterSimulatorPasscode()
 
             springboard.waitForSystemAuthenticationToDismiss(reason: authenticationReason, passcodeField: passcodeField)
 

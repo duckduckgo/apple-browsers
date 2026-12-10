@@ -151,12 +151,18 @@ extension MainViewController {
     }
 
     /// Closes that follow a new chat or a picked chat go through `setIPadChatListSidebarOpen` and aren't reported.
-    fileprivate func closeIPadChatListSidebar(from source: AIChatHistorySidebarPixel.CloseSource) {
+    fileprivate func closeIPadChatListSidebar(from source: AIChatHistorySidebarPixel.CloseSource, endsEditing: Bool = true) {
         if iPadChatListSidebarState.isOpen, let tab = iPadChatListSidebarTab {
             iPadChatListSidebarState.instrumentation.sidebarClosed(source: source,
                                                                   layout: iPadChatListSidebarLayout(tabWidth: tab.view.bounds.width))
         }
-        setIPadChatListSidebarOpen(false)
+        setIPadChatListSidebarOpen(false, endsEditing: endsEditing)
+    }
+
+    /// Focusing the chat's input is a tap on the chat beside the list, so it closes and the keyboard stays up.
+    func closeIPadChatListSidebarForInputFocus() {
+        guard iPadChatListSidebarState.isOpen else { return }
+        closeIPadChatListSidebar(from: .outsideTap, endsEditing: false)
     }
 
     private var iPadChatListSidebarTab: TabViewController? {
@@ -167,11 +173,13 @@ extension MainViewController {
         IPadChatListSidebarContainerView.isOverlay(forTabWidth: tabWidth) ? .overlay : .column
     }
 
-    func setIPadChatListSidebarOpen(_ isOpen: Bool) {
+    func setIPadChatListSidebarOpen(_ isOpen: Bool, endsEditing: Bool = true) {
         iPadChatListSidebarState.isOpen = isOpen
         guard let tab = iPadChatListSidebarState.sidebar?.navigationController.parent as? TabViewController else { return }
         // Opening the list means switching or starting a chat, so the keyboard goes down either way.
-        tab.view.endEditing(true)
+        if endsEditing {
+            tab.view.endEditing(true)
+        }
         tab.setChatListSidebarOpen(isOpen, animated: true)
     }
 

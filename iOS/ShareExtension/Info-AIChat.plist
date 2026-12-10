@@ -71,7 +71,17 @@ OR (SUBQUERY (
         || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf"
     ).@count &lt;= 10
 ).@count == extensionItems.@count
-AND extensionItems.@count &gt;= 1)</string>
+AND extensionItems.@count &gt;= 1
+AND SUBQUERY (
+    extensionItems,
+    $extensionItem,
+    SUBQUERY (
+        $extensionItem.attachments,
+        $attachment,
+        ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image"
+        || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf"
+    ).@count &gt;= 1
+).@count &gt;= 1)</string>
 		</dict>
 		<key>NSExtensionPrincipalClass</key>
 		<string>ShareExtension.ShareViewController</string>

@@ -4013,7 +4013,8 @@ extension UnifiedToggleInputCoordinator {
     }
 
     /// Images over the limit show the input's own limit message, as a paste over the limit does. A file that
-    /// couldn't be read is said in the footer. A rejected PDF already shows its error chip.
+    /// couldn't be read, or one the input left out without a chip, is said in the footer. A rejected PDF already
+    /// shows its error chip.
     private func reportFilesLeftOut(imagesOverLimit: Int, filesNotAttached: Int, unreadable: Int,
                                     instrumentation: AIChatShareInstrumentation) {
         if imagesOverLimit > 0 {
@@ -4028,7 +4029,7 @@ extension UnifiedToggleInputCoordinator {
         if filesNotAttached > 0 {
             instrumentation.attachFailed(.notAttached)
         }
-        if unreadable > 0 {
+        if filesNotAttached > 0 || unreadable > 0 {
             footerController?.showSharedFilesNotAttached()
         }
     }

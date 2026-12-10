@@ -22,6 +22,7 @@
     {
       "selectedTests" : [
         "AppLaunchUITests",
+        "DuckAIIPadUITests",
         "IPadDuckAIBarControlsUITests",
         "DuckAIChromeShortcutUITests"
       ],

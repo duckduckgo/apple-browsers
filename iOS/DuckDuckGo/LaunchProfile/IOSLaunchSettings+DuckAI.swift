@@ -20,6 +20,8 @@
 #if DEBUG || ALPHA
 
 import AIChat
+import Core
+import Foundation
 import LaunchProfile
 
 /// Duck.ai settings, written through `AIChatUserSettingsStore` like a change in Settings. They persist.
@@ -47,6 +49,15 @@ extension IOSLaunchSettings {
                 summary: "Mode the address bar starts in. Read only while the aiChatOmnibarDefaultPosition flag is on.",
                 options: DefaultOmnibarMode.allCases,
                 name: \.rawValue) { store.setDefaultOmnibarMode($0) }
+    }
+
+    static func resetDuckAIEnabled(defaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("debug.duckAI.useDefaultEnabled",
+                      summary: "Clears the saved Duck.ai master preference so the app uses its default.") { (reset: Bool) in
+            if reset {
+                defaults.removeObject(forKey: AppConfigurationKeyNames.isAIChatEnabled)
+            }
+        }
     }
 
     static func pageSummariesModel(_ store: AIChatUserSettingsStore) -> LaunchSetting {

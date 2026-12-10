@@ -21,6 +21,7 @@
   "testTargets" : [
     {
       "skippedTests" : [
+        "DuckAIIPadUITests",
         "IPadDuckAIBarControlsUITests",
         "DuckAIChromeShortcutUITests"
       ],

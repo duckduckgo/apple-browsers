@@ -2181,7 +2181,8 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
         recordUserOpenedTab()
         recordDuckAISessionPendingExit(.searchStarted)
         newTabTransitions.open {
-            newTab(reuseExisting: false, allowingKeyboard: true)
+            newTab(reuseExisting: false, allowingKeyboard: true, inputMode: .search)
+            // The legacy page has no picked mode, so its session started in the remembered one.
             unifiedToggleInputCoordinator?.syncInputModeFromExternalSource(.search)
         }
     }

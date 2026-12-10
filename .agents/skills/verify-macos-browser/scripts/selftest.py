@@ -10,6 +10,8 @@ a target stops at its first failure:
     nothing left running and the VM released;
   --target mac: the Accessibility and Screen Recording grants of the process that will drive (read only, never a
     prompt), then the same proofs ON YOUR SCREEN. `all` is vm-1 and vm-2, never your screen.
+  --vpn (VMs only): also the VM's one-time VPN setup (VM-SETUP.md section 7), read over ssh before the build, and the
+    worked VPN proof, a Debug build, after the others.
 Nothing here changes a setting; a failure only names the fix.
 """
 import json
@@ -26,8 +28,14 @@ STEPS_DOC = "VM-SETUP.md"
 SIGNING_DOC = "SKILL.md, Signing"
 TARGETS = ("mac", "vm-1", "vm-2", "all")
 PROOFS = (os.path.join(harness.SKILL, "tests", "must_fail.py"), os.path.join(harness.SKILL, "examples", "t3_fixture_page.py"))
-LEFT_RUNNING = "DuckDuckGo - verify-.*[.]app/Contents/MacOS"   # the app, on this Mac or in a VM
+VPN_PROOF = os.path.join(harness.SKILL, "examples", "t9_vpn_toggle.py")
+VPN_EXTENSION = "com.duckduckgo.macos.vpn.network-extension.debug"
+VPN_CONFIGURATION = "com.duckduckgo.macos.vpn.debug"
+LEFT_RUNNING = "DuckDuckGo - verify[^/]*[.]app/Contents/"   # the app and its agents, on this Mac or in a VM
 LOCAL_LEFT = "ServerAliveInterval=15|" + LEFT_RUNNING           # also verify.sh's ssh streams and tunnels
+
+PROOF_FIX = "open the report.md named; a setup failure there (NOT LAUNCHED, NOT READY, …) has the fix of the step above"
+VPN_SETUP = f"{STEPS_DOC} section 7"
 
 # The fix for each step: one string, or {marker in the why: fix} with "" as the default.
 FIX = {
@@ -69,13 +77,25 @@ FIX = {
                            "(Terminal, Claude), restart it; or use a VM (VM-SETUP.md)",
     "Screen Recording grant": "System Settings → Privacy & Security → Screen & System Audio Recording: add the app that "
                               "runs the agent, restart it; or use a VM (VM-SETUP.md)",
-    "proof": "open the report.md named; a setup failure there (NOT LAUNCHED, NOT READY, …) has the fix of the step above",
+    "proof": PROOF_FIX,
+    "VPN system extension activated": f"{VPN_SETUP} (sign in, turn the VPN on once, allow the system extension); the VM "
+                                      f"must be registered with the team ({SIGNING_DOC})",
+    "VPN configuration installed and off": {
+        "is on": "turn it off in the VM: the toolbar's VPN button, its switch, then Turn off VPN",
+        "": f"{VPN_SETUP} (turn the VPN on once and allow the VPN configuration)",
+    },
+    "prove t9_vpn_toggle.py": {
+        "vpnButton": f"no VPN button: sign in to a staging subscription that includes the VPN ({VPN_SETUP})",
+        "PROFILE WITHOUT THIS VM": f"register the VM with the team, then move the stale profiles aside ({SIGNING_DOC})",
+        "DuckDuckGo VPN connected": "the VPN didn't connect: open the report.md named and features/vpn.md, Gotchas",
+        "": PROOF_FIX,
+    },
     "nothing left running": "kill the processes named (they belong to a verify run that didn't clean up)",
 }
 
 
 def fix_for(step, why):
-    fix = FIX["proof" if step.startswith("prove ") else step]
+    fix = FIX[step] if step in FIX else FIX["proof" if step.startswith("prove ") else step]
     if isinstance(fix, dict):
         return next((f for marker, f in fix.items() if marker and marker in why), fix[""])
     return fix
@@ -182,6 +202,23 @@ def judge_proof(code, out):
     return f"{out.get('verdict', 'INCONCLUSIVE')}: {out.get('reason') or out.get('problems')} (report: {out.get('report')})"
 
 
+def judge_vpn_extension(listing):
+    """`systemextensionsctl list`: the Debug VPN extension activated and enabled (older builds' copies may linger)."""
+    states = re.findall(rf"{re.escape(VPN_EXTENSION)} .*?\[([^\]]+)\]", listing)
+    if "activated enabled" in states:
+        return None
+    return f"{VPN_EXTENSION} is {', '.join(states)}" if states else f"no {VPN_EXTENSION} in systemextensionsctl list"
+
+
+def judge_vpn_configuration(listing):
+    """`scutil --nc list`: the DuckDuckGo VPN configuration there, and off: a VPN left on fails every run's reset."""
+    line = next((line for line in listing.splitlines() if f"({VPN_CONFIGURATION})" in line), None)
+    if line is None:
+        return "no DuckDuckGo VPN configuration in scutil --nc list"
+    state = re.search(r"\((\w+)\)", line)
+    return f"the VPN is on ({state[1]})" if state and state[1] in ("Connected", "Connecting", "Reasserting") else None
+
+
 def judge_left(pids_text):
     return f"still running: {' | '.join(pids_text.strip().splitlines())}" if pids_text.strip() else None
 
@@ -200,8 +237,8 @@ def _run(argv, env=None, timeout=3600):
 class Run:
     """One selftest: its folder, the topic verify.sh runs under, and the facts later steps read."""
 
-    def __init__(self, folder):
-        self.folder, self.topic, self.info = folder, harness.topic_of(folder), {}
+    def __init__(self, folder, vpn=False):
+        self.folder, self.topic, self.info, self.vpn = folder, harness.topic_of(folder), {}, vpn
 
     def sh(self, where, *args, timeout=3600):
         """verify.sh with its run folder in <selftest>/<where>/: build.log, transcript, vm, launch state."""
@@ -251,7 +288,7 @@ class Run:
                 ("unit tests", unit_tests)]
 
     # one target
-    def proof_steps(self, target, reports):
+    def proof_steps(self, target, reports, proofs=PROOFS):
         def prove(path):
             def check():
                 code, out = harness.prove(path, target, self.folder)
@@ -259,7 +296,7 @@ class Run:
                     reports.append(out["report"])
                 return judge_proof(code, out)
             return check
-        return [(f"prove {os.path.basename(path)}", prove(path)) for path in PROOFS]
+        return [(f"prove {os.path.basename(path)}", prove(path)) for path in proofs]
 
     def mac_steps(self, reports, before):
         def grant(name):
@@ -334,10 +371,14 @@ class Run:
             # the grants themselves: a screencapture without Screen Recording still writes the wallpaper
             ("Accessibility grant over ssh", lambda: judge_grant(grants(), "accessibility")),
             ("Screen Recording grant over ssh", lambda: judge_grant(grants(), "screen-recording")),
+            *([("VPN system extension activated", lambda: judge_vpn_extension(remote("sysext", "systemextensionsctl list")[1])),
+               ("VPN configuration installed and off", lambda: judge_vpn_configuration(remote("nc", "scutil --nc list")[1]))]
+              if self.vpn else []),
             ("app launches and shows a window", launch),
             ("VM released", release),
         ]
-        return steps, state, [*self.proof_steps(host, reports), ("nothing left running", left),
+        proofs = (*PROOFS, VPN_PROOF) if self.vpn else PROOFS
+        return steps, state, [*self.proof_steps(host, reports, proofs), ("nothing left running", left),
                               ("VM lock released at the end", unlocked_after)]
 
     def target(self, name):
@@ -361,11 +402,11 @@ def _pgrep(pattern):
     return subprocess.run(["pgrep", "-fl", pattern], capture_output=True, text=True).stdout
 
 
-def selftest(target="all", evidence_dir=None):
-    """Returns (exit code, result). 0 everything passed, 1 a step failed."""
+def selftest(target="all", evidence_dir=None, vpn=False):
+    """Returns (exit code, result). 0 everything passed, 1 a step failed. vpn: VMs only (the caller refuses mac)."""
     t0 = time.time()
     folder = harness._new_attempt("selftest", harness.evidence_root(evidence_dir))
-    run = Run(folder)
+    run = Run(folder, vpn)
     _say(f"verify-macos-browser selftest of {harness.ROOT} → {folder}")
     host = run_steps(run.host_steps(), _say)
     targets = {}

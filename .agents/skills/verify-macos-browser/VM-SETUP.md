@@ -146,8 +146,9 @@ Signing). The skill never signs in or answers a system prompt: you do both, once
    then allow the VPN configuration. Wait for "DuckDuckGo VPN is ON".
 4. Turn it off in the same popover ("Turn off VPN"), then release the VM: `$S cleanup vpn-setup`.
 
-Check from your Mac: `ssh vm-1 'systemextensionsctl list | grep vpn.network-extension.debug'` shows
-`[activated enabled]`, and `ssh vm-1 'scutil --nc list | grep DuckDuckGo'` shows the VPN `(Disconnected)`. The
+Check from your Mac: `bin/verify-macos-browser selftest --target vm-1 --vpn` runs the usual steps, plus two VPN
+checks before the build (the extension `[activated enabled]`, the VPN configuration there and off) and
+`examples/t9_vpn_toggle.py` after the other proofs. Each VPN failure names the part of this section to redo. The
 sign-in lives in the keychain and the approvals in the system, which the reset keeps. Repeat for `vm-2`.
 
 ## Gotchas

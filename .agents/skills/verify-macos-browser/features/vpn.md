@@ -32,9 +32,10 @@ The VPN shows only with a signed-in subscription that has the VPN entitlement. S
 Preconditions: `CONFIGURATION = "Debug"` (the CI configuration embeds the system extension without its entitlement:
 `macOS/Configuration/Extensions/NetworkProtection/DuckDuckGoVPNSysex.xcconfig`); a VM registered with the team
 (SKILL.md, Signing) and set up once for the VPN (VM-SETUP.md, step 7: a staging subscription signed in, the system
-extension and the VPN configuration allowed); the VPN off at the start, which the VM reset checks; `LIVE` naming
-`duckduckgo.com` for the staging subscription backend and VPN servers. A VM only: on this Mac the app runs from
-DerivedData, and macOS activates a system extension only from an app in `/Applications`.
+extension and the VPN configuration allowed; `selftest --target <vm> --vpn` checks it); the VPN off at the start,
+which the VM reset checks; `LIVE` naming `duckduckgo.com` for the staging subscription backend and VPN servers. A VM
+only: on this Mac the app runs from DerivedData, and macOS activates a system extension only from an app in
+`/Applications`.
 
 - `vpn-popover-toggle`: press `NavigationBarViewController.vpnButton`, then `TunnelControllerView.vpnToggle`. Prove
   it with `mac.expect_vpn(True)`: the system reports the VPN Connected and the default route goes through a `utun`

@@ -176,7 +176,8 @@ for code that is there is a stale module in DerivedData: move it out and rebuild
 Changed the harness, `verify.sh`, `vhelp.py` or `ax.swift`? Run `tests/`, then
 `$V prove .agents/skills/verify-macos-browser/tests/must_fail.py --target vm-1` (PASS: every refusal it covers still refuses;
 the `--base` refusals are covered by `tests/test_base.py`),
-then each `examples/*.py` must PASS (`t9_vpn_toggle` in a VM set up for the VPN: VM-SETUP.md, step 7).
+then each `examples/*.py` must PASS (`t9_vpn_toggle` in a VM set up for the VPN: VM-SETUP.md, step 7;
+`selftest --target <vm> --vpn` checks that setup and runs it).
 
 ## Running in a VM
 

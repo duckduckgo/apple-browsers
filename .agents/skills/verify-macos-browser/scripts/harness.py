@@ -439,7 +439,9 @@ class Mac:
             parts = dict(p.split("=", 1) for p in read.split() if "=" in p)
             through = parts.get("route", "").startswith("utun")
             ok = parts.get("vpn") == "connected" and through if on else parts.get("vpn") in ("disconnected", "none") and not through
-            return read if ok else _Miss(read)
+            if ok:
+                return read
+            return _Miss(read + (" (no DuckDuckGo VPN configuration here: VM-SETUP.md step 7)" if on and parts.get("vpn") == "none" else ""))
         what = "DuckDuckGo VPN connected, traffic through utun" if on else "DuckDuckGo VPN off, traffic not through utun"
         return self.eventually(what, state, timeout)
 

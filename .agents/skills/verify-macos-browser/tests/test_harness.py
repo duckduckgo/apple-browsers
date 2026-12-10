@@ -363,6 +363,13 @@ class VPNStateTests(unittest.TestCase):
             with self.subTest(read=read):
                 self.assertTrue(self.mac(read).expect_vpn(False, timeout=1))
 
+    def test_a_vpn_never_set_up_says_where_to_set_it_up(self):
+        mac = self.mac("vpn=none route=en0")
+        with self.assertRaises(harness.CheckFailed):
+            mac.expect_vpn(True, timeout=1)
+        self.assertIn("vpn=none route=en0", mac.rec.checks[-1][2])
+        self.assertIn("VM-SETUP.md step 7", mac.rec.checks[-1][2])
+
     def test_a_vpn_still_on_fails_the_check(self):
         mac = self.mac("vpn=connected route=utun4")
         with self.assertRaises(harness.CheckFailed):

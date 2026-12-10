@@ -18,6 +18,7 @@
 
 import BrowserServicesKit
 import FeatureFlags_macOS
+import Foundation
 import os.log
 import Persistence
 import PrivacyConfig
@@ -44,8 +45,7 @@ struct DetectedPasswordManagerExtensionsStore {
     /// Most recently detected first, each with the browser it was last detected in.
     var extensions: [DetectedPasswordManagerExtension] {
         do {
-            guard let data = try keyValueStore.object(forKey: key) as? Data else { return [] }
-            return try JSONDecoder().decode([DetectedPasswordManagerExtension].self, from: data)
+            return try storedExtensions()
         } catch {
             Logger.webExtensions.error("Could not read the detected password manager extensions: \(error.localizedDescription)")
             return []
@@ -59,12 +59,18 @@ struct DetectedPasswordManagerExtensionsStore {
 
         // A Set has no order, so the catalog order keeps each import's entries stable.
         let latest = ChromeWebStoreID.allCases.filter(detected.contains).map { DetectedPasswordManagerExtension(extensionID: $0, browser: browser) }
-        let earlier = extensions.filter { !detected.contains($0.extensionID) }
 
         do {
+            let earlier = try storedExtensions().filter { !detected.contains($0.extensionID) }
             try keyValueStore.set(try JSONEncoder().encode(latest + earlier), forKey: key)
         } catch {
             Logger.webExtensions.error("Could not save the detected password manager extensions: \(error.localizedDescription)")
         }
+    }
+
+    private func storedExtensions() throws -> [DetectedPasswordManagerExtension] {
+        guard let data = try keyValueStore.object(forKey: key) as? Data else { return [] }
+        let entries = try JSONSerialization.jsonObject(with: data) as? [Any] ?? []
+        return entries.compactMap { try? JSONDecoder().decode(DetectedPasswordManagerExtension.self, from: JSONSerialization.data(withJSONObject: $0)) }
     }
 }

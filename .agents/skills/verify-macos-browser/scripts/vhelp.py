@@ -401,7 +401,8 @@ def write_reset(run_dir, where, checks, kept=()):
 
 def cmd_reset_record(run_dir, where):
     """reset.json for a VM, from the reset's output on stdin."""
-    write_reset(run_dir, where, parse_checks(sys.stdin.read()))
+    text = sys.stdin.read()
+    write_reset(run_dir, where, parse_checks(text), kept=[l.split("\t", 1)[1] for l in text.splitlines() if l.startswith("kept\t")])
 
 
 # The Debug app's own app groups (DeveloperID.xcconfig gives Debug `.debug` ones): the downloaded privacy config and its

@@ -345,6 +345,31 @@ class TabCountTests(unittest.TestCase):
         self.assertEqual(mac.tab_count(), 0)
 
 
+class VPNStateTests(unittest.TestCase):
+    """expect_vpn reads the system's VPN state and default route, independent of what the app shows."""
+    def mac(self, *reads):
+        mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
+        reads = list(reads)
+        mac._sh = lambda *a: (0, reads.pop(0) if len(reads) > 1 else reads[0]) if a == ("vpn",) else self.fail(f"ran {a}")
+        return mac
+
+    def test_connected_needs_the_system_state_and_the_route_through_the_tunnel(self):
+        mac = self.mac("vpn=connecting route=en0", "vpn=connected route=en0", "vpn=connected route=utun4")
+        mac.expect_vpn(True, timeout=5)
+        self.assertEqual(mac.rec.checks[-1][:2], ("DuckDuckGo VPN connected, traffic through utun", True))
+
+    def test_off_means_disconnected_or_never_set_up(self):
+        for read in ("vpn=disconnected route=en0", "vpn=none route=en0"):
+            with self.subTest(read=read):
+                self.assertTrue(self.mac(read).expect_vpn(False, timeout=1))
+
+    def test_a_vpn_still_on_fails_the_check(self):
+        mac = self.mac("vpn=connected route=utun4")
+        with self.assertRaises(harness.CheckFailed):
+            mac.expect_vpn(False, timeout=1)
+        self.assertIn("vpn=connected route=utun4", mac.rec.checks[-1][2])
+
+
 class TelemetryNeedsMarkTests(unittest.TestCase):
     def test_expect_pixel_without_mark_is_refused_before_running_anything(self):
         mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())

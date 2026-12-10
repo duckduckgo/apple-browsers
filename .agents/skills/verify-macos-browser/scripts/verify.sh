@@ -12,6 +12,8 @@
 #                                       wait until ready, start the PixelKit stream; in a VM, copy the app there
 #                                       and skip onboarding unless --keep-onboarding; --no-launch stops after the build
 #   doctor  <topic>                     fail if the source, the binaries or the process don't match the build
+#   vpn     <topic>                     the system's DuckDuckGo VPN state and the default route's interface:
+#                                       vpn=connected|connecting|disconnected|...|none route=<interface>
 #   ax      <topic> <ax-args...>        drive the app through the accessibility tree (see ax.swift)
 #   shot    <topic> <name>              screenshot of the app's window only, if the app is frontmost
 #   record  <topic> start|stop          screen recording to recording.mp4: in a VM its whole screen; on this Mac
@@ -140,7 +142,7 @@ ax() {
 # sha256 of the binary and its .debug.dylib, as vhelp hash prints them.
 target_hashes() {
     if [[ -z "$VM" ]]; then helper hash "$1" "$1.debug.dylib"; return; fi
-    on_target 'cd ~/verify/"$1"/"$2.app"/Contents/MacOS && for f in "$2" "$2.debug.dylib"; do printf "%s\t%s\n" "$f" "$(shasum -a 256 "$f" | cut -d" " -f1)"; done' "$topic" "$APP_NAME" \
+    on_target 'cd "/Applications/$1.app/Contents/MacOS" && for f in "$1" "$1.debug.dylib"; do printf "%s\t%s\n" "$f" "$(shasum -a 256 "$f" | cut -d" " -f1)"; done' "$APP_NAME" \
         | python3 -I -c 'import json,sys; print(json.dumps(dict(l.rstrip("\n").split("\t") for l in sys.stdin if l.strip())))'
 }
 
@@ -201,10 +203,17 @@ write_default() {  # app|config key type value
     grep -qxF "$1 $2" "$RUN_DIR/defaults_written" 2>/dev/null || echo "$1 $2" >> "$RUN_DIR/defaults_written"
 }
 
+# The system's DuckDuckGo VPN state (none: never set up here) and the interface the default route uses: utun while the
+# VPN carries all traffic. A read of the system, independent of what the app shows.
+VPN_STATE='state=$(scutil --nc list | grep "com.duckduckgo.macos.vpn" | grep -oE "\((Connected|Connecting|Disconnected|Disconnecting|Reasserting|Invalid)\)" | head -1 | tr -d "()" | tr "[:upper:]" "[:lower:]")
+echo "vpn=${state:-none} route=$(route -n get 1.1.1.1 2>/dev/null | sed -n "s/.*interface: //p")"'
+
 # Resets everything a run can leave in the VM, so each run (both sides of prove --base) starts from the same state:
 # the app and recorders, the debug app's data and defaults (pinned flags too), its temp and cache folders, ~/Downloads
-# and the pasteboard. The keychain is kept. Then one "check<TAB>what<TAB>ok|fail" line per state read back, and last
-# the macOS version. $2 non-empty is a test seam: a file left in Downloads, so a check fails.
+# and the pasteboard. The keychain is kept: a staging subscription signed in once stays. So do the VPN's group
+# containers: its system extension runs without the app and keeps using them. Then one "check<TAB>what<TAB>ok|fail"
+# line per state read back, a "kept<TAB>what" line per thing kept on purpose, and last the macOS version.
+# $2 non-empty is a test seam: a file left in Downloads, so a check fails.
 # bash, so an unmatched glob is just skipped.
 VM_RESET='shopt -s nullglob
 for _ in 1 2 3 4 5 6 7 8 9 10; do pkill -f "DuckDuckGo - verify-.*\.app/Contents/MacOS" || break; sleep 1; done
@@ -213,23 +222,31 @@ pkill -INT -x screencapture; sleep 1; pkill -9 -x screencapture
 # ddg-check-pir: a seed registers the PIR agent with launchd, which restarts a killed agent, and its teardown is skipped
 # when ssh drops or the run is killed. The VM is reserved, so anything still running from ~/verify is from a dead run.
 launchctl bootout "gui/$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug" 2>/dev/null
+# The VPN agent, a login item launchd restarts: it would recreate the app groups. The browser starts it again.
+launchctl bootout "gui/$(id -u)/com.duckduckgo.macos.vpn.debug" 2>/dev/null
 for _ in 1 2 3 4 5; do pkill -f "$HOME/verify/" || break; sleep 1; done
 pkill -9 -f "$HOME/verify/"
 cd ~/Library
+vpn_groups() { printf "%s\n" "Group Containers/"HKE973VLUW.*network-protection* "Group Containers/"HKE973VLUW.com.ddg.ipc*; }
 data() { local t c; t=$(getconf DARWIN_USER_TEMP_DIR) c=$(getconf DARWIN_USER_CACHE_DIR)
     printf "%s\n" "Application Support/$1" "Caches/$1" "Containers/$1" "WebKit/$1" "HTTPStorages/$1" \
         "Saved Application State/$1.savedState" "Group Containers/"HKE973VLUW.* Caches/wide-event-validation-log.jsonl \
-        "$t$1" "$t"*"+$1" "$c$1" "$c"*"+$1"; }
+        "$t$1" "$t"*"+$1" "$c$1" "$c"*"+$1" | grep -vxF -f <(vpn_groups; echo /); }
 data "$1" | while IFS= read -r p; do rm -rf "$p" 2>/dev/null; done   # macOS keeps the WebKit T/*+<bundle> folders: emptied
 defaults delete "$1" >/dev/null 2>&1; defaults delete com.duckduckgo.wide-pixel.storage >/dev/null 2>&1
 rm -f "Preferences/$1.plist" Preferences/com.duckduckgo.wide-pixel.storage.plist
 killall -u "$USER" cfprefsd 2>/dev/null; sleep 1
 find ~/Downloads -mindepth 1 -delete 2>/dev/null; [[ -n "$2" ]] && touch ~/Downloads/verify-reset-seam
 pbcopy < /dev/null
-mkdir -p ~/verify; for d in ~/verify/*/; do rm -rf "$d"; done
+mkdir -p ~/verify; for d in ~/verify/*/ "/Applications/DuckDuckGo - verify-"*.app; do rm -rf "$d"; done
+[[ -n "$(vpn_groups)" ]] && printf "kept\tthe VPN group containers (%s): its system extension runs without the app\n" \
+    "$(vpn_groups | sed "s|.*/HKE973VLUW.||" | paste -sd, - | sed "s/,/, /g")"
 check() { local what=$1; shift; if "$@" >/dev/null 2>&1; then printf "check\t%s\tok\n" "$what"; else printf "check\t%s\tfail\n" "$what"; fi; }
 none() { while IFS= read -r p; do [[ -e "$p" && ( ! -d "$p" || -n "$(ls -A "$p")" ) ]] && return 1; done; return 0; }
 check "app and recorders stopped" eval "! pgrep -f \"DuckDuckGo - verify-.*\\.app/Contents/MacOS\" && ! pgrep -x screencapture"
+check "no verify app in /Applications" eval "! compgen -G \"/Applications/DuckDuckGo - verify-*.app\""
+check "DuckDuckGo VPN off (a run left it on: turn it off in the app)" \
+    eval "! scutil --nc list | grep -qE \"\\((Connected|Connecting)\\).*com\\.duckduckgo\\.macos\\.vpn\""
 check "PIR agent stopped" eval "! launchctl print \"gui/\$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug\" && ! pgrep -f \"\$HOME/verify/\""
 check "app data and temp files removed" eval "data \"$1\" | none"
 check "app defaults and pinned flags removed" eval "! defaults read \"$1\""
@@ -384,13 +401,14 @@ build)
     fi
     if [[ -n "$VM" ]]; then
         # tar, not scp -r: scp follows the frameworks' symlinks and breaks the signature.
-        on_target 'rm -rf ~/verify/"$1"; mkdir -p ~/verify/"$1"' "$topic"
-        (cd "$(dirname "$app")" && tar -cf - "$APP_NAME.app") | ssh "${SSH_OPTS[@]}" "$VM" "cd ~/verify/$topic && tar -xf -" \
+        # /Applications: macOS activates a system extension (the VPN's) only from an app there.
+        on_target 'rm -rf "/Applications/$1.app"' "$APP_NAME"
+        (cd "$(dirname "$app")" && tar -cf - "$APP_NAME.app") | ssh "${SSH_OPTS[@]}" "$VM" "cd /Applications && tar -xf -" \
             || { echo "COPY FAILED: $VM"; exit 2; }
         copied=$(target_hashes | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin), sort_keys=True))')
         built=$(python3 -I -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1]), sort_keys=True))' "$hashes_json")
         [[ "$copied" == "$built" ]] || { echo "COPY MISMATCH: the app in $VM differs from the build"; exit 2; }
-        target_app="~/verify/$topic/$APP_NAME.app"
+        target_app="/Applications/$APP_NAME.app"
         sync_ax
     fi
 
@@ -466,6 +484,9 @@ build)
         echo "onboarding skipped"
     fi
     echo "pid=$pid language=$language locale=$locale automation=$automation${VM:+ vm=$VM}"
+    ;;
+vpn)
+    on_target "$VPN_STATE"
     ;;
 doctor)
     [[ -f "$RUN_DIR/build.json" ]] || { echo "NO BUILD: run verify.sh build first"; exit 2; }
@@ -683,7 +704,10 @@ cleanup)
         rm "$RUN_DIR/defaults_written"
     fi
     rm -f "$RUN_DIR/automation_token" "$RUN_DIR/flags"
+    vpn_left=""
     if [[ -n "$VM" ]]; then
+        state=$(on_target "$VPN_STATE")
+        [[ "$state" == vpn=connect* ]] && vpn_left="VPN LEFT ON in $VM ($state): a proof that turns it on turns it off at the end"
         [[ "$(cat "$VM_LOCKS/$VM/topic" 2>/dev/null)" == "$topic" ]] && rm -rf "$VM_LOCKS/$VM"
         rm -f "$RUN_DIR/vm"
         echo "released $VM"
@@ -695,6 +719,7 @@ cleanup)
         if [[ -n "$leftovers" ]]; then echo "[VERIFY] lines left:"; echo "$leftovers"; exit 1; fi
     fi
     echo "evidence: $RUN_DIR"
+    [[ -z "$vpn_left" ]] || { echo "$vpn_left"; exit 1; }
     ;;
 *)
     usage

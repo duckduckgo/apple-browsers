@@ -130,6 +130,12 @@ class _Stop(BaseException):
 
 
 # ---------------------------------------------------------------- the run record and its verdict
+class _Miss(str):
+    """A read that doesn't satisfy a check yet: falsy, so eventually() keeps polling, and shown as its last value."""
+    def __bool__(self):
+        return False
+
+
 class Record:
     def __init__(self):
         self.checks = []        # (name, ok, detail, what the base build should do) in the order they ran
@@ -421,6 +427,21 @@ class Mac:
 
     def expect_tab_count(self, n, timeout=8):
         return self.eventually(f"{n} tab(s) open", lambda: self.tab_count() == n, timeout)
+
+    def vpn(self):
+        """The system's DuckDuckGo VPN state and default route: "vpn=connected route=utun4". Not what the app shows."""
+        return self._do("vpn").strip()
+
+    def expect_vpn(self, on, timeout=30):
+        """The VPN connected and carrying all traffic (on), or off (disconnected, or never set up here)."""
+        def state():
+            read = self.vpn()
+            parts = dict(p.split("=", 1) for p in read.split() if "=" in p)
+            through = parts.get("route", "").startswith("utun")
+            ok = parts.get("vpn") == "connected" and through if on else parts.get("vpn") in ("disconnected", "none") and not through
+            return read if ok else _Miss(read)
+        what = "DuckDuckGo VPN connected, traffic through utun" if on else "DuckDuckGo VPN off, traffic not through utun"
+        return self.eventually(what, state, timeout)
 
     def expect_url_contains(self, text, timeout=8):
         return self.eventually(f"URL contains {text!r}", lambda: text in self.url(), timeout)

@@ -132,7 +132,7 @@ final class DeviceAuthenticator: UserAuthenticating {
         }
     }
 
-    init(idleStateProvider: DeviceIdleStateProvider = QuartzIdleStateProvider(),
+    init(idleStateProvider: DeviceIdleStateProvider = IOKitIdleStateProvider(),
          authenticationService: DeviceAuthenticationService = LocalAuthenticationService(),
          autofillPreferences: AutofillPreferences = AutofillPreferences(),
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {

@@ -790,6 +790,12 @@ class MainViewCoordinator {
         topBarCardPlacement = .top
     }
 
+    /// A dismiss that stopped early has already laid the card out at the top; a new focus may have placed it since.
+    private func endReturningTopBarCardPlacement() {
+        guard topBarCardPlacement == .returning else { return }
+        topBarCardPlacement = .top
+    }
+
     private func resetTopBarCardPlacement() {
         guard isTopBarCardAtKeyboard else { return }
         topBarCardPlacement = .top
@@ -1010,6 +1016,7 @@ class MainViewCoordinator {
             guard position == .end else {
                 input?.restoreGlassAfterOmnibarTransition()
                 self.performOmnibarDismissInterruptCleanup()
+                self.endReturningTopBarCardPlacement()
                 return
             }
             self.omnibarDismissInterruptCleanup = nil

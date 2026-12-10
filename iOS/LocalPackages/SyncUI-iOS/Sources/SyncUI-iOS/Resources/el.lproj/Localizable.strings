@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Μετάβαση στην παραγωγή";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Δεν έχεις πρόσφατη δραστηριότητα";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Συσκευές που συγχρονίστηκαν ή αφαιρέθηκαν πιο πρόσφατα:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Ακριβώς τώρα";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Η δραστηριότητα συσκευής δεν είναι διαθέσιμη προσωρινά";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Δεν έχει ελεγχθεί ακόμα";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Μόνο αυτή η συσκευή είναι συγχρονισμένη";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Αφαιρέθηκε";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Συγχρονισμένη";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Δραστηριότητα συσκευής";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Κοινή χρήση συνδέσμου λήψης";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Εγκαταστήστε το πρόγραμμα περιήγησης DuckDuckGo στις συσκευές σας για να αρχίσετε να συγχρονίζετε με ασφάλεια τους σελιδοδείκτες και τα δεδομένα αυτόματης συμπλήρωσης:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "Η συσκευή %@ προστέθηκε στο Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d ακόμη";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "Οι συσκευές %@ προστέθηκαν στο Sync & Backup.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Νέες συγχρονισμένες συσκευές";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Έλεγχος δραστηριότητας";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Νέα συγχρονισμένη συσκευή";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Λάβε ειδοποίηση κάθε φορά που προστίθεται νέα συσκευή στο Sync & Backup.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Ενεργοποίηση ειδοποιήσεων";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Ειδοποιήσεις για Νέες συνδέσεις";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Ενεργοποίησε τις ειδοποιήσεις για το DuckDuckGo στις Ρυθμίσεις συστήματος για να ενεργοποιήσεις τις Ειδοποιήσεις νέας συσκευής.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Μετάβαση στις Ρυθμίσεις…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Απαιτείται άδεια ειδοποιήσεων για το DuckDuckGo";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Ειδοποιήσεις για Νέες συνδέσεις";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "πήγαινε στο %@ και αντίγραψε τον κωδικό κειμένου.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Συμπλήρωσε τον κωδικό συγχρονισμού";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Άνοιξε ένα άλλο %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Σάρωσε τον κωδικό QR για συγχρονισμό";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "πήγαινε στη διεύθυνση %@ για να εμφανίσεις τον κωδικό QR.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Άνοιξε το %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Σάρωση από άλλη συσκευή";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "πήγαινε στο %@ και σάρωσε αυτόν τον κωδικό:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "Κωδικός QR";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Μεταβείτε στις Ρυθμίσεις";

@@ -125,7 +125,7 @@ class FirefoxDataImporterTests: XCTestCase {
 
         _ = await importer.importData(types: [.history])
 
-        XCTAssertEqual(store.extensions, [.lastPass: .firefox])
+        XCTAssertEqual(store.extensions, [DetectedPasswordManagerExtension(extensionID: .lastPass, browser: .firefox)])
     }
 
     @MainActor

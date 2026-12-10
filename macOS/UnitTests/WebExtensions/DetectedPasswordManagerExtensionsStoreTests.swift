@@ -42,27 +42,28 @@ final class DetectedPasswordManagerExtensionsStoreTests: XCTestCase {
     }
 
     func testWhenNothingWasRecorded_ThenNoExtensionIsDetected() {
-        XCTAssertEqual(store.extensions, [:])
+        XCTAssertEqual(store.extensions, [])
     }
 
-    func testWhenExtensionsAreRecorded_ThenTheyAreDetectedInThatBrowser() {
-        store.record([.bitwarden, .iCloudPasswords], in: .chrome)
+    func testWhenExtensionsAreRecorded_ThenTheyAreDetectedInThatBrowserInCatalogOrder() {
+        store.record([.iCloudPasswords, .bitwarden], in: .chrome)
 
-        XCTAssertEqual(store.extensions, [.bitwarden: .chrome, .iCloudPasswords: .chrome])
+        XCTAssertEqual(store.extensions, [detected(.bitwarden, in: .chrome), detected(.iCloudPasswords, in: .chrome)])
     }
 
-    func testWhenExtensionsAreRecordedTwice_ThenBothResultsAreKept() {
+    func testWhenExtensionsAreRecordedTwice_ThenTheLatestComeFirst() {
         store.record([.bitwarden], in: .chrome)
         store.record([.onePassword], in: .chrome)
 
-        XCTAssertEqual(store.extensions, [.bitwarden: .chrome, .onePassword: .chrome])
+        XCTAssertEqual(store.extensions, [detected(.onePassword, in: .chrome), detected(.bitwarden, in: .chrome)])
     }
 
-    func testWhenAnExtensionIsRecordedInSeveralBrowsers_ThenTheLatestBrowserIsKept() {
+    func testWhenAnExtensionIsRecordedAgain_ThenItMovesFirstWithTheLatestBrowser() {
         store.record([.bitwarden], in: .chrome)
+        store.record([.onePassword], in: .chrome)
         store.record([.bitwarden], in: .firefox)
 
-        XCTAssertEqual(store.extensions, [.bitwarden: .firefox])
+        XCTAssertEqual(store.extensions, [detected(.bitwarden, in: .firefox), detected(.onePassword, in: .chrome)])
     }
 
     func testWhenPromosAreOff_ThenNothingIsRecorded() {
@@ -70,7 +71,7 @@ final class DetectedPasswordManagerExtensionsStoreTests: XCTestCase {
 
         store.record([.bitwarden], in: .chrome)
 
-        XCTAssertEqual(store.extensions, [:])
+        XCTAssertEqual(store.extensions, [])
     }
 
     func testWhenPromosAreTurnedOn_ThenExtensionsAreRecorded() {
@@ -80,7 +81,7 @@ final class DetectedPasswordManagerExtensionsStoreTests: XCTestCase {
         flags.featuresStub[FeatureFlag.passwordManagerExtensionPromos.rawValue] = true
         store.record([.onePassword], in: .chrome)
 
-        XCTAssertEqual(store.extensions, [.onePassword: .chrome])
+        XCTAssertEqual(store.extensions, [detected(.onePassword, in: .chrome)])
     }
 
     func testWhenPromosAreTurnedOff_ThenEarlierResultsAreKeptAndNewOnesIgnored() {
@@ -89,6 +90,10 @@ final class DetectedPasswordManagerExtensionsStoreTests: XCTestCase {
         flags.featuresStub[FeatureFlag.passwordManagerExtensionPromos.rawValue] = false
         store.record([.onePassword], in: .chrome)
 
-        XCTAssertEqual(store.extensions, [.bitwarden: .chrome])
+        XCTAssertEqual(store.extensions, [detected(.bitwarden, in: .chrome)])
+    }
+
+    private func detected(_ extensionID: ChromeWebStoreID, in browser: DataImport.Source) -> DetectedPasswordManagerExtension {
+        DetectedPasswordManagerExtension(extensionID: extensionID, browser: browser)
     }
 }

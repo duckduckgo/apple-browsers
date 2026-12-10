@@ -2777,6 +2777,10 @@ class TabViewController: UIViewController {
     private func resetDashboardInfo() {
         if let url = url {
             if didGoBackForward, let privacyInfo = previousPrivacyInfosByURL[url] {
+                // The cache is per URL, while the user scripts a page runs belong to its history entry.
+                if let host = url.host {
+                    privacyInfo.update(protectionStatus: makeProtectionStatus(for: host))
+                }
                 self.privacyInfo = privacyInfo
                 didGoBackForward = false
             } else {

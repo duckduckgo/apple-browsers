@@ -1781,7 +1781,7 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(controller.errorMessage.font, TabViewController.Constants.ErrorPage.Standard.messageFont)
     }
 
-    func testWhenTryReloadingPageIsTappedOnAnUnprotectedSiteThenUserScriptsRunInTheMainFrameOnlyWithoutTheDashboardNote() async throws {
+    func testWhenTryReloadingPageIsTappedOnAnUnprotectedSiteThenUserScriptsRunInTheMainFrameOnlyAndThePrivacyDashboardSaysSo() async throws {
         let (controller, userContentController) = try await makeReducedReloadTabViewController(isSiteProtected: false)
         defer { controller.prepareForDataClearing() }
 
@@ -1792,8 +1792,9 @@ final class TabManagerTests: XCTestCase {
         XCTAssertEqual(userContentController.userScriptFrameScope, .mainFrameOnly)
         XCTAssertEqual(controller.terminationReloadMonitor.pendingAttempt?.mode, .mainFrameOnly)
         controller.webView(controller.webView, didCommit: nil)
-        XCTAssertEqual(try protectionStatusJSON(of: controller)["userScriptsMainFrameOnly"] as? Bool, false,
-                       "The dashboard shows protections off, without the note")
+        let status = try protectionStatusJSON(of: controller)
+        XCTAssertEqual(status["userScriptsMainFrameOnly"] as? Bool, true, "The dashboard leaves out the tracker blocking sentence itself")
+        XCTAssertEqual(status["allowlisted"] as? Bool, true)
     }
 
     func testWhenAPageWithUserScriptsInTheMainFrameOnlyIsTerminatedAgainThenItsReloadKeepsThem() async throws {

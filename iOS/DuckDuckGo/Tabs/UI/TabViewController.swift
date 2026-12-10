@@ -2831,8 +2831,7 @@ class TabViewController: UIViewController {
                                 enabledFeatures: enabledFeatures,
                                 allowlisted: isAllowlisted,
                                 denylisted: false,
-                                userScriptsMainFrameOnly: userScriptScope.committed == .mainFrameOnly
-                                    && config.isProtected(domain: host))
+                                userScriptsMainFrameOnly: userScriptScope.committed == .mainFrameOnly)
     }
  
     private func onPrivacyInfoChanged() {

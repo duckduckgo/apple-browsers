@@ -55,8 +55,9 @@ if cmd == "appearance" {
 guard let target = ProcessInfo.processInfo.environment["VERIFY_APP"], !target.isEmpty else {
     print("Set VERIFY_APP to the app name, e.g. verify-<topic>"); exit(1)
 }
-// By the bundle's file name, not localizedName: under another language the app's InfoPlist.strings name it "DuckDuckGo".
-guard let app = NSWorkspace.shared.runningApplications.first(where: { ($0.bundleURL?.lastPathComponent ?? "").contains(target) }) else {
+// By the executable's name, not localizedName: under another language the app's InfoPlist.strings name it "DuckDuckGo".
+// Not the bundle's: in a VM every run's app is "DuckDuckGo - verify.app".
+guard let app = NSWorkspace.shared.runningApplications.first(where: { ($0.executableURL?.lastPathComponent ?? "").contains(target) }) else {
     print("APP NOT RUNNING: \(target)"); exit(1)
 }
 let root = AXUIElementCreateApplication(app.processIdentifier)

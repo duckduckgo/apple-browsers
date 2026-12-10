@@ -69,6 +69,10 @@ shift 2
 
 RUN_DIR="${VERIFY_RUN_DIR:-$VERIFY_HOME/$topic}"
 APP_NAME="DuckDuckGo - verify-$topic"
+# In a VM every run's app goes to this one path: macOS activates a system extension (the VPN's) only from an app in
+# /Applications, and launches a login item (the VPN agent) from the path it was first registered at, which a run's own
+# copy must therefore replace. The executable keeps the run's name.
+VM_APP="/Applications/DuckDuckGo - verify.app"
 mkdir -p "$RUN_DIR"
 VM=$(cat "$RUN_DIR/vm" 2>/dev/null || true)
 
@@ -87,7 +91,7 @@ on_target() {
     ssh "${SSH_OPTS[@]}" "$VM" "bash -s -- $quoted" <<< "$script"
 }
 
-app_pid() { on_target 'pgrep -f "$1.app/Contents/MacOS" | head -1 || true' "$APP_NAME"; }
+app_pid() { on_target 'pgrep -f "/Contents/MacOS/$1( |$)" | head -1 || true' "$APP_NAME"; }
 # C locale: ps prints lstart in the session's locale (ssh forwards LANG and LC_*), and only en_US matches this format.
 epoch_of_pid() { on_target 'export LC_ALL=C; date -j -f "%a %b %d %T %Y" "$(ps -o lstart= -p "$1" | sed "s/^ *//; s/ *$//")" +%s' "$1"; }
 
@@ -142,7 +146,7 @@ ax() {
 # sha256 of the binary and its .debug.dylib, as vhelp hash prints them.
 target_hashes() {
     if [[ -z "$VM" ]]; then helper hash "$1" "$1.debug.dylib"; return; fi
-    on_target 'cd "/Applications/$1.app/Contents/MacOS" && for f in "$1" "$1.debug.dylib"; do printf "%s\t%s\n" "$f" "$(shasum -a 256 "$f" | cut -d" " -f1)"; done' "$APP_NAME" \
+    on_target 'cd "$1/Contents/MacOS" && for f in "$2" "$2.debug.dylib"; do printf "%s\t%s\n" "$f" "$(shasum -a 256 "$f" | cut -d" " -f1)"; done' "$VM_APP" "$APP_NAME" \
         | python3 -I -c 'import json,sys; print(json.dumps(dict(l.rstrip("\n").split("\t") for l in sys.stdin if l.strip())))'
 }
 
@@ -216,8 +220,8 @@ echo "vpn=${state:-none} route=$(route -n get 1.1.1.1 2>/dev/null | sed -n "s/.*
 # $2 non-empty is a test seam: a file left in Downloads, so a check fails.
 # bash, so an unmatched glob is just skipped.
 VM_RESET='shopt -s nullglob
-for _ in 1 2 3 4 5 6 7 8 9 10; do pkill -f "DuckDuckGo - verify-.*\.app/Contents/MacOS" || break; sleep 1; done
-pkill -9 -f "DuckDuckGo - verify-.*\.app/Contents/MacOS"
+for _ in 1 2 3 4 5 6 7 8 9 10; do pkill -f "DuckDuckGo - verify[^/]*\.app/Contents/" || break; sleep 1; done
+pkill -9 -f "DuckDuckGo - verify[^/]*\.app/Contents/"
 pkill -INT -x screencapture; sleep 1; pkill -9 -x screencapture
 # ddg-check-pir: a seed registers the PIR agent with launchd, which restarts a killed agent, and its teardown is skipped
 # when ssh drops or the run is killed. The VM is reserved, so anything still running from ~/verify is from a dead run.
@@ -238,13 +242,13 @@ rm -f "Preferences/$1.plist" Preferences/com.duckduckgo.wide-pixel.storage.plist
 killall -u "$USER" cfprefsd 2>/dev/null; sleep 1
 find ~/Downloads -mindepth 1 -delete 2>/dev/null; [[ -n "$2" ]] && touch ~/Downloads/verify-reset-seam
 pbcopy < /dev/null
-mkdir -p ~/verify; for d in ~/verify/*/ "/Applications/DuckDuckGo - verify-"*.app; do rm -rf "$d"; done
+mkdir -p ~/verify; for d in ~/verify/*/ "/Applications/DuckDuckGo - verify"*.app; do rm -rf "$d"; done
 [[ -n "$(vpn_groups)" ]] && printf "kept\tthe VPN group containers (%s): its system extension runs without the app\n" \
     "$(vpn_groups | sed "s|.*/HKE973VLUW.||" | paste -sd, - | sed "s/,/, /g")"
 check() { local what=$1; shift; if "$@" >/dev/null 2>&1; then printf "check\t%s\tok\n" "$what"; else printf "check\t%s\tfail\n" "$what"; fi; }
 none() { while IFS= read -r p; do [[ -e "$p" && ( ! -d "$p" || -n "$(ls -A "$p")" ) ]] && return 1; done; return 0; }
-check "app and recorders stopped" eval "! pgrep -f \"DuckDuckGo - verify-.*\\.app/Contents/MacOS\" && ! pgrep -x screencapture"
-check "no verify app in /Applications" eval "! compgen -G \"/Applications/DuckDuckGo - verify-*.app\""
+check "app and recorders stopped" eval "! pgrep -f \"DuckDuckGo - verify[^/]*\\.app/Contents/\" && ! pgrep -x screencapture"
+check "no verify app in /Applications" eval "! compgen -G \"/Applications/DuckDuckGo - verify*.app\""
 check "DuckDuckGo VPN off (a run left it on: turn it off in the app)" \
     eval "! scutil --nc list | grep -qE \"\\((Connected|Connecting)\\).*com\\.duckduckgo\\.macos\\.vpn\""
 check "PIR agent stopped" eval "! launchctl print \"gui/\$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug\" && ! pgrep -f \"\$HOME/verify/\""
@@ -401,14 +405,14 @@ build)
     fi
     if [[ -n "$VM" ]]; then
         # tar, not scp -r: scp follows the frameworks' symlinks and breaks the signature.
-        # /Applications: macOS activates a system extension (the VPN's) only from an app there.
-        on_target 'rm -rf "/Applications/$1.app"' "$APP_NAME"
-        (cd "$(dirname "$app")" && tar -cf - "$APP_NAME.app") | ssh "${SSH_OPTS[@]}" "$VM" "cd /Applications && tar -xf -" \
+        on_target 'rm -rf "$1"' "$VM_APP"
+        (cd "$(dirname "$app")" && tar -cf - -s ",^$APP_NAME.app,${VM_APP##*/}," "$APP_NAME.app") \
+            | ssh "${SSH_OPTS[@]}" "$VM" "cd /Applications && tar -xf -" \
             || { echo "COPY FAILED: $VM"; exit 2; }
         copied=$(target_hashes | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin), sort_keys=True))')
         built=$(python3 -I -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1]), sort_keys=True))' "$hashes_json")
         [[ "$copied" == "$built" ]] || { echo "COPY MISMATCH: the app in $VM differs from the build"; exit 2; }
-        target_app="/Applications/$APP_NAME.app"
+        target_app="$VM_APP"
         sync_ax
     fi
 

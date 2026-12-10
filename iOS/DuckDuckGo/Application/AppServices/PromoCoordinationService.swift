@@ -103,11 +103,23 @@ final class PromoCoordinationService {
         self.promptExposureReporter = promptExposureReporter
     }
 
-    func presentModalPromptIfNeeded(from viewController: ModalPromptPresenter) {
+    /// `foreground` is the foreground that asked; a launch that waited on authentication or data clearing
+    /// can finish after the user already left it.
+    func presentModalPromptIfNeeded(from viewController: ModalPromptPresenter, in foreground: ForegroundID) {
         modalPromptCoordinationManager.reconcilePresentedModal()
 
         guard launchSourceManager.source == .standard else {
             Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Launched from non-standard source.")
+            return
+        }
+
+        guard foreground == launchSourceManager.currentForeground else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Its foreground has ended.")
+            return
+        }
+
+        guard !launchSourceManager.isOpenedWithIntent else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Opened with intent.")
             return
         }
 

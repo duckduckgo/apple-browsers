@@ -39,12 +39,60 @@ final class PromoCoordinationServicePromoQueueTests {
     func coordinatedModalAdmission() {
         let service = makeService()
 
-        service.presentModalPromptIfNeeded(from: presenter)
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
 
         #expect(manager.capturedModalLease != nil)
         #expect(arbiter.snapshot.hasModalLease)
         #expect(manager.reconcilePresentedModalCallCount == 1)
         #expect(cooldownPolicy.modalAdmissionCallCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An intent launch skips modal admission without using a lease or cooldown", .timeLimit(.minutes(1)))
+    func intentLaunchSkipsModalAdmission() {
+        launchSourceManager.markOpenedWithIntent()
+        let service = makeService()
+
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
+
+        #expect(manager.reconcilePresentedModalCallCount == 1)
+        #expect(!manager.didCallPresentModalPromptIfNeeded)
+        #expect(!arbiter.snapshot.hasModalLease)
+        #expect(cooldownPolicy.modalAdmissionCallCount == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The next foreground after an intent launch admits the modal", .timeLimit(.minutes(1)))
+    func nextForegroundAfterIntentLaunchAdmitsModal() {
+        let launchSourceManager = LaunchSourceManager()
+        launchSourceManager.markOpenedWithIntent()
+        let service = makeService(launchSourceManager: launchSourceManager)
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
+
+        launchSourceManager.endForeground()
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
+
+        #expect(manager.didCallPresentModalPromptIfNeeded)
+        #expect(cooldownPolicy.modalAdmissionCallCount == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A launch that finishes after its foreground ended makes no admission attempt", .timeLimit(.minutes(1)))
+    func staleForegroundMakesNoAdmissionAttempt() {
+        let launchSourceManager = LaunchSourceManager()
+        let service = makeService(launchSourceManager: launchSourceManager)
+        let interruptedForeground = launchSourceManager.currentForeground
+        launchSourceManager.markOpenedWithIntent()
+        launchSourceManager.endForeground()
+        let iconForeground = launchSourceManager.currentForeground
+
+        service.presentModalPromptIfNeeded(from: presenter, in: interruptedForeground)
+        #expect(cooldownPolicy.modalAdmissionCallCount == 0)
+        #expect(!manager.didCallPresentModalPromptIfNeeded)
+
+        service.presentModalPromptIfNeeded(from: presenter, in: iconForeground)
+        #expect(cooldownPolicy.modalAdmissionCallCount == 1)
+        #expect(manager.didCallPresentModalPromptIfNeeded)
     }
 
     @available(iOS 16, *)
@@ -53,7 +101,7 @@ final class PromoCoordinationServicePromoQueueTests {
         let remoteMessageLease = try acquiredRemoteMessageLease(from: arbiter.acquireRemoteMessageLease(for: "message"))
         let service = makeService()
 
-        service.presentModalPromptIfNeeded(from: presenter)
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
 
         #expect(!manager.didCallPresentModalPromptIfNeeded)
         #expect(cooldownPolicy.modalAdmissionCallCount == 0)
@@ -92,7 +140,7 @@ final class PromoCoordinationServicePromoQueueTests {
         cooldownPolicy.modalAdmissionDecision = .blocked(until: .distantFuture)
         let service = makeService()
 
-        service.presentModalPromptIfNeeded(from: presenter)
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
 
         #expect(!manager.didCallPresentModalPromptIfNeeded)
         #expect(arbiter.snapshot.owner == nil)
@@ -125,9 +173,9 @@ final class PromoCoordinationServicePromoQueueTests {
         #expect(cooldownPolicy.recordConfirmedRemoteMessageAppearanceCallCount == 1)
     }
 
-    private func makeService() -> PromoCoordinationService {
+    private func makeService(launchSourceManager: LaunchSourceManaging? = nil) -> PromoCoordinationService {
         PromoCoordinationService(
-            launchSourceManager: launchSourceManager,
+            launchSourceManager: launchSourceManager ?? self.launchSourceManager,
             modalPromptCoordinationManager: manager,
             promoQueueLeaseArbiter: arbiter,
             promoQueueCooldownPolicy: cooldownPolicy,

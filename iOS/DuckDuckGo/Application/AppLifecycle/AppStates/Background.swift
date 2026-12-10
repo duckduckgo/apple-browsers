@@ -81,6 +81,7 @@ struct Background: BackgroundHandling {
         services.reportingService.suspend()
         services.eventHubService.suspend()
 
+        appDependencies.launchSourceManager.endForeground()
         appDependencies.mainCoordinator.onBackground()
 
         cleanScreenTimeDataOniOS26()

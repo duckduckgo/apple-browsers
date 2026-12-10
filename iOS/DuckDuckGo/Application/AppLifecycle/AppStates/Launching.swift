@@ -487,9 +487,12 @@ struct Launching: LaunchingHandling {
         let inactivityStateStore = InactivityNotificationStateStore(
             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore
         )
+        let launchSourceManager = launchSourceManager
+        OpenedWithIntentSignal.handler = { launchSourceManager.markOpenedWithIntent() }
         let notificationServiceManager = NotificationServiceManager(
             mainCoordinator: mainCoordinator,
             inactivityStateStore: inactivityStateStore,
+            launchSourceManager: launchSourceManager,
             handleAppAction: { action in
                 (UIApplication.shared.delegate as? AppDelegate)?.appStateMachine.handle(action)
             }

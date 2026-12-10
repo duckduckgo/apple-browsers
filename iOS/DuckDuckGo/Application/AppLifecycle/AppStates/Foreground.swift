@@ -136,6 +136,15 @@ struct Foreground: ForegroundHandling {
 
         configureAppearance()
 
+        let launchSourceManager = appDependencies.launchSourceManager
+        switch launchAction {
+        case .openURL, .handleShortcutItem, .handleUserActivity:
+            launchSourceManager.markOpenedWithIntent()
+        case .standardLaunch:
+            break
+        }
+        let foreground = launchSourceManager.currentForeground
+
         interactionManager.start(
             launchAction: launchAction,
             /// Handle **WebView related logic** here that could be affected by `AutoClear` feature.
@@ -161,7 +170,7 @@ struct Foreground: ForegroundHandling {
                 services.atRiskSegmentMonitor.evaluateIfNeeded()
 
                 // Present the age request, or failing that any eligible modal prompt
-                appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
+                appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded(in: foreground)
             }
         )
 
@@ -236,6 +245,8 @@ struct Foreground: ForegroundHandling {
     }
 
     func handle(_ action: AppAction) {
+        // Marked on receipt: a link that arrives while authentication is pending is later overwritten in `source` by the captured standard launch.
+        appDependencies.launchSourceManager.markOpenedWithIntent()
         switch action {
         case .openURL(let url):
             launchActionHandler.handleLaunchAction(.openURL(url))
@@ -307,6 +318,7 @@ extension Foreground {
     /// If confirmed this scenario never occurs, this code should be removed.
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling {
         keyboardPresenter.foregroundDidEnd()
+        appDependencies.launchSourceManager.endForeground()
         return Connected(stateContext: Launching.StateContext(appDependencies: appDependencies),
                          actionToHandle: actionToHandle,
                          window: window,

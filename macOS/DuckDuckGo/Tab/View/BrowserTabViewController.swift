@@ -671,7 +671,7 @@ final class BrowserTabViewController: NSViewController {
     private func addWebViewToViewHierarchy(_ webView: WebView, tab: Tab) {
         let container = WebViewContainerView(tab: tab, webView: webView, frame: view.bounds)
         self.webViewContainer = container
-        // The tab keeps a web view transparent until its first load ends; show a dark-aware background behind it.
+        // The tab keeps a web view transparent until its first page is on screen; show a dark-aware background behind it.
         if webView.value(forKey: "drawsBackground") as? Bool == false {
             container.wantsLayer = true
             let background = NSColor(singleUseColor: .duckAIWebViewBackground)

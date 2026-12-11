@@ -565,7 +565,7 @@ struct HomePageConfigurationTests {
 
         sut.handleAppBackgrounded()
         sut.handleAppForegrounded()
-        service.presentModalPromptIfNeeded(from: MockModalPromptPresenter())
+        service.presentModalPromptIfNeeded(from: MockModalPromptPresenter(), in: launchSourceManager.currentForeground)
 
         #expect(history.recordedDates == [now])
         #expect(store.hasShownRemoteMessageCallCount == 0)
@@ -704,7 +704,7 @@ struct HomePageConfigurationTests {
         sut.handleAppBackgrounded()
         store.noTriggerMessage = nil
         sut.handleAppForegrounded()
-        service.presentModalPromptIfNeeded(from: MockModalPromptPresenter())
+        service.presentModalPromptIfNeeded(from: MockModalPromptPresenter(), in: launchSourceManager.currentForeground)
 
         #expect(sut.homeMessages.isEmpty)
         #expect(modalManager.didCallPresentModalPromptIfNeeded)

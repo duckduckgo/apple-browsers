@@ -36,6 +36,7 @@ struct SearchInAppIntent: AppIntent {
     
     @MainActor
     func perform() async throws -> some IntentResult & OpensIntent {
+        OpenedWithIntentSignal.send()
         PixelKit.fire(Pixel.Event.appIntentPerformed, options: .parameters(["type": "search"]))
         await UIApplication.shared.open(AppDeepLinkSchemes.newSearch.url)
         return .result()

@@ -36,4 +36,16 @@ final class MockLaunchSourceManager: LaunchSourceManaging {
 
     }
 
+    var isOpenedWithIntent = false
+    var currentForeground = ForegroundID(value: 0)
+
+    func markOpenedWithIntent() {
+        isOpenedWithIntent = true
+    }
+
+    func endForeground() {
+        isOpenedWithIntent = false
+        currentForeground = ForegroundID(value: currentForeground.value + 1)
+    }
+
 }

@@ -146,7 +146,7 @@ final class LaunchActionHandlerTests {
     let shortcutItemHandler = MockShortcutItemHandler()
     let userActivityHandler = MockUserActivityHandler()
     let keyboardPresenter = MockKeyboardPresenter()
-    let launchSourceManager = MockLaunchSourceManager()
+    let launchSourceManager = LaunchSourceManager()
     let idleReturnDelegate = MockIdleReturnLaunchDelegate()
     let pixelKitMock = PixelKitMock()
     lazy var launchActionHandler = makeHandler()
@@ -297,13 +297,10 @@ final class LaunchActionHandlerTests {
         let action = LaunchAction.openURL(url)
         
         #expect(launchSourceManager.source == .standard)
-        #expect(launchSourceManager.setSourceCallCount == 0)
         
         launchActionHandler.handleLaunchAction(action)
         
         #expect(launchSourceManager.source == .URL)
-        #expect(launchSourceManager.lastSetSource == .URL)
-        #expect(launchSourceManager.setSourceCallCount == 1)
     }
     
     @Test("LaunchSourceManager is set to shortcut when handling shortcut item action")
@@ -312,13 +309,10 @@ final class LaunchActionHandlerTests {
         let action = LaunchAction.handleShortcutItem(shortcutItem)
         
         #expect(launchSourceManager.source == .standard)
-        #expect(launchSourceManager.setSourceCallCount == 0)
         
         launchActionHandler.handleLaunchAction(action)
         
         #expect(launchSourceManager.source == .shortcut)
-        #expect(launchSourceManager.lastSetSource == .shortcut)
-        #expect(launchSourceManager.setSourceCallCount == 1)
     }
     
     @Test("LaunchSourceManager is set to standard when standard launch")
@@ -332,8 +326,6 @@ final class LaunchActionHandlerTests {
         launchActionHandler.handleLaunchAction(action)
         
         #expect(launchSourceManager.source == .standard)
-        #expect(launchSourceManager.lastSetSource == .standard)
-        #expect(launchSourceManager.setSourceCallCount == 2)
     }
     
     @Test("LaunchSourceManager source is set before URL processing when shouldProcessDeepLink is false")
@@ -346,8 +338,6 @@ final class LaunchActionHandlerTests {
         launchActionHandler.handleLaunchAction(action)
         
         #expect(launchSourceManager.source == .URL)
-        #expect(launchSourceManager.lastSetSource == .URL)
-        #expect(launchSourceManager.setSourceCallCount == 1)
         #expect(!urlHandler.handleURLCalled)
     }
     
@@ -359,17 +349,14 @@ final class LaunchActionHandlerTests {
         let urlAction = LaunchAction.openURL(URL(string: "https://example.com")!)
         launchActionHandler.handleLaunchAction(urlAction)
         #expect(launchSourceManager.source == .URL)
-        #expect(launchSourceManager.setSourceCallCount == 1)
         
         let shortcutAction = LaunchAction.handleShortcutItem(UIApplicationShortcutItem(type: "TestType", localizedTitle: "Test"))
         launchActionHandler.handleLaunchAction(shortcutAction)
         #expect(launchSourceManager.source == .shortcut)
-        #expect(launchSourceManager.setSourceCallCount == 2)
         
         let keyboardAction = LaunchAction.standardLaunch(lastBackgroundDate: Date(), isFirstForeground: false)
         launchActionHandler.handleLaunchAction(keyboardAction)
         #expect(launchSourceManager.source == .standard)
-        #expect(launchSourceManager.setSourceCallCount == 3)
     }
     
     @Test("LaunchSourceManager integration with all LaunchAction types")
@@ -378,6 +365,7 @@ final class LaunchActionHandlerTests {
         let testCases: [(LaunchAction, LaunchSource)] = [
             (.openURL(URL(string: "https://example.com")!), .URL),
             (.handleShortcutItem(UIApplicationShortcutItem(type: "TestType", localizedTitle: "Test")), .shortcut),
+            (.handleUserActivity(NSUserActivity(activityType: "TestActivity")), .standard),
             (.standardLaunch(lastBackgroundDate: Date(), isFirstForeground: false), .standard)
         ]
         
@@ -385,8 +373,6 @@ final class LaunchActionHandlerTests {
             launchActionHandler.handleLaunchAction(action)
 
             #expect(launchSourceManager.source == expectedSource, "Failed at index \(index) for action \(action)")
-            #expect(launchSourceManager.lastSetSource == expectedSource, "Failed at index \(index) for action \(action)")
-            #expect(launchSourceManager.setSourceCallCount == index + 1, "Failed at index \(index) for action \(action)")
         }
     }
 

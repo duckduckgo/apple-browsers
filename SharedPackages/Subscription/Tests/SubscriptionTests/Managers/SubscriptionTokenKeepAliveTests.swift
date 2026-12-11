@@ -105,7 +105,7 @@ struct SubscriptionTokenKeepAliveTests {
     func tokenReadFails() async {
         let now = issuedAt.addingTimeInterval(.days(20))
         let provider = FakeTokenProvider(token: token(issuedAt: issuedAt))
-        provider.localReadError = URLError(.unknown)
+        provider.localReadError = .tokenTemporarilyUnavailable(underlying: URLError(.unknown))
         let keepAlive = makeKeepAlive(provider: provider, flag: FlagState(isOn: true), now: now)
 
         #expect(await keepAlive.refreshIfNeeded() == .failed(retryAt: now.addingTimeInterval(.hours(6))))
@@ -116,7 +116,7 @@ struct SubscriptionTokenKeepAliveTests {
     @Test("A token removed before it could be read reports no token and schedules nothing", .timeLimit(.minutes(1)))
     func tokenRemovedBeforeRead() async {
         let provider = FakeTokenProvider(token: token(issuedAt: issuedAt))
-        provider.localReadError = SubscriptionManagerError.noTokenAvailable
+        provider.localReadError = .noTokenAvailable
         let keepAlive = makeKeepAlive(provider: provider, flag: FlagState(isOn: true), now: issuedAt.addingTimeInterval(.days(20)))
 
         let outcome = await keepAlive.refreshIfNeeded()
@@ -130,7 +130,7 @@ struct SubscriptionTokenKeepAliveTests {
     func refreshFailure() async {
         let now = issuedAt.addingTimeInterval(.days(16))
         let provider = FakeTokenProvider(token: token(issuedAt: issuedAt))
-        provider.refreshError = URLError(.notConnectedToInternet)
+        provider.refreshError = .tokenTemporarilyUnavailable(underlying: URLError(.notConnectedToInternet))
         let keepAlive = makeKeepAlive(provider: provider, flag: FlagState(isOn: true), now: now)
 
         #expect(await keepAlive.refreshIfNeeded() == .failed(retryAt: now.addingTimeInterval(.hours(6))))
@@ -140,7 +140,7 @@ struct SubscriptionTokenKeepAliveTests {
     @Test("A refresh that ends the session reports no token and schedules nothing", .timeLimit(.minutes(1)))
     func refreshEndsSession() async {
         let provider = FakeTokenProvider(token: token(issuedAt: issuedAt))
-        provider.refreshError = SubscriptionManagerError.noTokenAvailable
+        provider.refreshError = .noTokenAvailable
         let keepAlive = makeKeepAlive(provider: provider, flag: FlagState(isOn: true), now: issuedAt.addingTimeInterval(.days(16)))
 
         let outcome = await keepAlive.refreshIfNeeded()
@@ -177,7 +177,7 @@ struct SubscriptionTokenKeepAliveTests {
         let keepAlive = makeKeepAlive(provider: provider, flag: FlagState(isOn: true), now: issuedAt.addingTimeInterval(.days(1)))
 
         #expect(await keepAlive.refreshIfNeeded() == .notDue(nextRefresh: issuedAt.addingTimeInterval(.days(15))))
-        provider.refreshError = URLError(.notConnectedToInternet)
+        provider.refreshError = .tokenTemporarilyUnavailable(underlying: URLError(.notConnectedToInternet))
         provider.token = token(issuedAt: issuedAt.addingTimeInterval(-.days(20)))
         _ = await keepAlive.refreshIfNeeded()
 
@@ -201,7 +201,7 @@ struct SubscriptionTokenKeepAliveTests {
 
         intervals.maxAge = .minutes(2)
         intervals.retry = .minutes(1)
-        provider.refreshError = URLError(.notConnectedToInternet)
+        provider.refreshError = .tokenTemporarilyUnavailable(underlying: URLError(.notConnectedToInternet))
         #expect(await keepAlive.refreshIfNeeded() == .failed(retryAt: now.addingTimeInterval(.minutes(1))))
 
         provider.refreshError = nil
@@ -346,9 +346,9 @@ private final class Intervals: @unchecked Sendable {
 private final class FakeTokenProvider: SubscriptionTokenRefreshing, @unchecked Sendable {
     var token: TokenContainer?
     var refreshedToken: TokenContainer?
-    var refreshError: Error?
+    var refreshError: SubscriptionTokenError?
     var stateOverride: LocalSubscriptionTokenState?
-    var localReadError: Error?
+    var localReadError: SubscriptionTokenError?
     var onForceRefresh: (() -> Void)?
     var backupRenewal: (() async -> Void)?
     private(set) var requestedPolicies: [AuthTokensCachePolicy] = []
@@ -365,7 +365,7 @@ private final class FakeTokenProvider: SubscriptionTokenRefreshing, @unchecked S
         return token == nil ? .missing : .present
     }
 
-    func getTokenContainer(policy: AuthTokensCachePolicy) async throws -> TokenContainer {
+    func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
         requestedPolicies.append(policy)
         if policy == .local, let localReadError { throw localReadError }
         if policy == .localForceRefresh {
@@ -373,7 +373,7 @@ private final class FakeTokenProvider: SubscriptionTokenRefreshing, @unchecked S
             if let refreshError { throw refreshError }
             token = refreshedToken ?? token
         }
-        guard let token else { throw SubscriptionManagerError.noTokenAvailable }
+        guard let token else { throw .noTokenAvailable }
         return token
     }
 

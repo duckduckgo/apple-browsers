@@ -131,7 +131,7 @@ Per sub-feature:
   with "Got it", shows above the results. The UI is unlocked: Cmd+T opens a tab. Proved by
   `examples/t9_onboarding.py`; suggestions are covered by `OnboardingUITests` (`testSearchOnlyToSearch`,
   `testSearchAndDuckAIToSearch`).
-- `onboarding-exit-duckai`: `click("Ask AI", nth=1)`, then press "Plan a perfect day in London". Proof: `url()`
+- `onboarding-exit-duckai`: `click("Ask AI")`, then press "Plan a perfect day in London". Proof: `url()`
   contains duck.ai, the prompt shows in Duck.ai's page, the address bar reads "Duck.ai", and Cmd+T opens nothing:
   the Duck.ai path keeps the browser locked. Its first dialog is "That’s Duck.ai!" with "Try it", and the Fire
   button is highlighted. Verified in a VM; the answer streams from the live model, so it isn't in an example.
@@ -160,8 +160,8 @@ Per sub-feature:
   raw click lands on the page.
 - Don't run `swift` or `osascript` in the VM: it has no developer tools, so `swift` opens their installer, and
   `osascript` waits on an automation permission prompt. Build helpers on the host and copy the binary.
-- `find` matches by substring: "Ask AI" also matches the tab group "Search or ask AI" (`nth=0`), and "Search
-  Privately" matches the text area and its placeholder. Read `find` before choosing `nth`.
+- `find` matches by substring: "Ask AI" also lists the tab group "Search or ask AI", and "Search Privately" lists
+  the text area and its placeholder. `click` only counts the exact match, so `click("Ask AI", nth=1)` fails.
 - Search & Duck.ai is preselected. Keeping it sent nothing in these runs, so `aichat_onboarding_toggle_preference_on`
   didn't fire; only a change to Search Only fired `…_off`. Observed, not confirmed as intended: check with the pixel's
   owners before relying on either.

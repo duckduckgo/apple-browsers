@@ -101,6 +101,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     public var remoteDisableEnforcer: WebExtensionRemoteDisableEnforcer?
     /// Tells the embedded extension when the user's allowlist changes. See `installUserAllowlistNotifier`.
     var userAllowlistNotifier: UserAllowlistChangeNotifier?
+    /// Decides which sites the ad blocking extension runs on. See `installAdBlockingSiteAccess`.
+    var adBlockingSiteAccessObserver: AdBlockingSiteAccessObserver?
     /// Subscription events waiting for the embedded extension to pull them. See `sendSubscriptionEvent`.
     let subscriptionEventOutbox = WebExtensionEventOutbox()
     let controller: WKWebExtensionController
@@ -1991,6 +1993,8 @@ extension WebExtensionManager: WKWebExtensionControllerDelegate {
                                        promptForPermissionToAccess urls: Set<URL>,
                                        in tab: (any WKWebExtensionTab)?,
                                        for extensionContext: WKWebExtensionContext) async -> (Set<URL>, Date?) {
+        // The ad blocking extension's host access comes only from `applyAdBlockingSiteAccess`.
+        guard extensionContext.duckDuckGoWebExtensionType != .adBlockingExtension else { return ([], nil) }
         guard let permissionController else { return (urls, nil) }
         let granted = await permissionController.request(WebExtensionPermissionRequest(urls: urls), for: extensionContext)
         return (granted ? urls : [], nil)
@@ -2000,6 +2004,7 @@ extension WebExtensionManager: WKWebExtensionControllerDelegate {
                                        promptForPermissionMatchPatterns matchPatterns: Set<WKWebExtension.MatchPattern>,
                                        in tab: (any WKWebExtensionTab)?,
                                        for extensionContext: WKWebExtensionContext) async -> (Set<WKWebExtension.MatchPattern>, Date?) {
+        guard extensionContext.duckDuckGoWebExtensionType != .adBlockingExtension else { return ([], nil) }
         guard let permissionController else { return (matchPatterns, nil) }
         let granted = await permissionController.request(WebExtensionPermissionRequest(matchPatterns: matchPatterns), for: extensionContext)
         return (granted ? matchPatterns : [], nil)

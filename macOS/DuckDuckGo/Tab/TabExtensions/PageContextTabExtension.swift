@@ -294,7 +294,11 @@ final class PageContextTabExtension {
                     self.fireExtractionOutcome(for: result)
                     if Self.shouldDeliverCollectionResult(pageContext, wasForced: wasForced, cached: self.cachedPageContext) {
                         Task {
-                            await self.handle(pageContext)
+                            if Self.isFailedCollection(pageContext, wasForced: wasForced) {
+                                await self.handleCollectionFailure(.unavailable)
+                            } else {
+                                await self.handle(pageContext)
+                            }
                         }
                     }
                 } else if self.pendingSignalsOnlyCollection {
@@ -389,6 +393,12 @@ final class PageContextTabExtension {
         return wasForced && cached?.hasAttachedPage != true
     }
 
+    /// A collect the user asked for that came back with no page to attach (the script threw, or the
+    /// page was empty). A non-attachable context isn't a failure: it says what the page is.
+    static func isFailedCollection(_ result: AIChatPageContextData?, wasForced: Bool) -> Bool {
+        wasForced && result?.hasAttachedPage != true && result?.attachable != false
+    }
+
     /// Whether turning auto-attach on can re-push what's cached instead of collecting afresh. Only
     /// a cached context that actually carries the page qualifies: a metadata-only payload (the
     /// document chip shown while auto-attach was off) would otherwise be re-pushed forever and the
@@ -418,6 +428,17 @@ final class PageContextTabExtension {
                 hasContextBeenConsumedByChat = false
             }
         }
+    }
+
+    /// Tells Duck.ai why a read the user asked for attached nothing, in place of a page context.
+    @MainActor
+    private func handleCollectionFailure(_ error: AIChatPageContextError) async {
+        guard featureFlagger.isFeatureOn(.aiChatPageContext) else {
+            return
+        }
+        shouldForceContextCollection = false
+        cachedPageContext = nil
+        aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContextCollectionFailed(error)
     }
 
     private func forcingNonAttachableIfNeeded(_ pageContext: AIChatPageContextData?) -> AIChatPageContextData? {
@@ -676,16 +697,24 @@ final class PageContextTabExtension {
                 self.fireExtractionPixel(.success, trigger: trigger, latency: latency, contextType: .pdf)
             case .tooLarge(let pageContext):
                 Logger.aiChat.debug("🚫 PageContext: document over size ceiling host=\(url.host ?? "nil", privacy: .public)")
-                await self.handle(pageContext)
+                // The user asked for this document, so Duck.ai says why it isn't attached (unless that
+                // would wipe a page that's already attached). An automatic collect only shows what the tab is.
+                if wasForced {
+                    if Self.shouldDeliverCollectionResult(nil, wasForced: wasForced, cached: self.cachedPageContext) {
+                        await self.handleCollectionFailure(.tooLarge)
+                    }
+                } else {
+                    await self.handle(pageContext)
+                }
                 self.fireExtractionPixel(.prevented(PageContextExtractionOutcome.documentTooLargeCategory), trigger: trigger, latency: latency)
             case .unavailable:
                 Logger.aiChat.debug("⚠️ PageContext: document bytes unavailable host=\(url.host ?? "nil", privacy: .public)")
                 // A forced collect has the FE awaiting the `getAIChatPageContext` response. Answer it
-                // with a non-attachable context rather than letting it sit out the timeout — but go
-                // through the same gate as markdown, so a failed read can't wipe a page that's
-                // already attached (a re-triggered "Ask About Page" on an attached PDF).
+                // with the failure rather than letting it sit out the timeout — but go through the same
+                // gate as markdown, so a failed read can't wipe a page that's already attached (a
+                // re-triggered "Ask About Page" on an attached PDF).
                 if Self.shouldDeliverCollectionResult(nil, wasForced: wasForced, cached: self.cachedPageContext) {
-                    await self.handle(DocumentPageContextProvider.metadataContext(url: url, title: title, attachable: false))
+                    await self.handleCollectionFailure(.unavailable)
                 }
                 self.fireExtractionPixel(.failure(.documentUnavailable), trigger: trigger, latency: latency, contextType: .pdf)
             }

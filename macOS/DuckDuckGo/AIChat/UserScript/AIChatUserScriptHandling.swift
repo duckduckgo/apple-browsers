@@ -529,8 +529,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             let hasAttachedContent = pageContext?.attached != false
                 && pageContext?.hasAttachedPage == true
             if !hasAttachedContent {
-                let collected = await requestPageContextAndWait()
-                return PageContextResponse(pageContext: collected)
+                // The user asked for this page, so coming back empty-handed is a failed read: say so,
+                // rather than a bare nil Duck.ai can't tell from "no page".
+                guard let collected = await requestPageContextAndWait(),
+                      collected.pageContext != nil || collected.pageContextError != nil else {
+                    return PageContextResponse.collectionFailed(.unavailable)
+                }
+                return collected
             }
         }
 
@@ -545,13 +550,12 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     /// fires (it serves auto-collect/navigation flows), so the FE may also receive it that way.
     /// Mirrors `PageContextUserScript.collectAndWait`.
     @MainActor
-    private func requestPageContextAndWait(timeout: TimeInterval = 5) async -> AIChatPageContextData? {
-        let collectedContext = AsyncStream<AIChatPageContextData?> { continuation in
+    private func requestPageContextAndWait(timeout: TimeInterval = 5) async -> PageContextResponse? {
+        let collectedContext = AsyncStream<PageContextResponse?> { continuation in
             var cancellable: AnyCancellable?
             cancellable = pageContextSubject
-                // An unavailable linked page isn't this collection's result.
-                .filter { $0.pageContextError == nil }
-                .map(\.pageContext)
+                // An unavailable linked page isn't this collection's result; a failed collect is.
+                .filter { $0.pageContextError == nil || $0.isCollectionFailure }
                 .first()
                 .sink { result in
                     continuation.yield(result)
@@ -561,7 +565,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             pageContextRequestedSubject.send()
         }
 
-        return await withTaskGroup(of: AIChatPageContextData?.self) { group in
+        return await withTaskGroup(of: PageContextResponse?.self) { group in
             group.addTask {
                 for await result in collectedContext { return result }
                 return nil
@@ -689,7 +693,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     func submitAIChatPageContext(_ response: PageContextResponse) {
         messageHandling.setData(response.pageContext, forMessageType: .pageContext)
-        pageContextError = response.pageContextError
+        // A failed collect answers the attach that asked for it; kept, it would resurface on a later pull.
+        pageContextError = response.isCollectionFailure ? nil : response.pageContextError
         hasAttachedPageContext = response.pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
         pageContextSubject.send(response)
     }
@@ -771,8 +776,14 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         // The JS-bridge consumer is always a tab-picker flow (sidebar's `@` picker), so the result
         // is always a tab-picker context — stamp `tabId` so the duck.ai web app sees the
         // discriminator and treats it as "additional context", not "current page".
-        let extracted = await Self.extractPageContext(forTabId: params.tabId, origin: origin, in: windowControllersManager)
-        return AIChatTabContentResponse(pageContext: extracted?.withTabId(params.tabId))
+        switch await Self.readPageContext(forTabId: params.tabId, origin: origin, in: windowControllersManager) {
+        case .read(let context):
+            return AIChatTabContentResponse(pageContext: context.withTabId(params.tabId))
+        case .tooLarge:
+            return AIChatTabContentResponse(pageContext: nil, pageContextError: .tooLarge)
+        case .failed:
+            return AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)
+        }
     }
 
     /// Extracts a fresh `AIChatPageContextData` from the given `Tab` by invoking its

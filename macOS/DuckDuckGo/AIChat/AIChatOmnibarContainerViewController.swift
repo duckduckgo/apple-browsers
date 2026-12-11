@@ -1564,7 +1564,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // is right, since it shows under the disclaimer.
         if omnibarController.termsOfServiceDisclaimer.isRequired {
             usageWarningCardView.updateForTermsOfService(sendButton: termsOfServiceSendButton,
-                                                         stackingAttachmentPrivacy: shouldShowAttachmentPrivacyDisclosure)
+                                                         stacking: termsOfServiceStackedLine)
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
@@ -1601,6 +1601,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     // MARK: - Terms of Service disclaimer
+
+    private var termsOfServiceStackedLine: AIChatUsageWarningCardView.StackedLine? {
+        .underTermsOfService(
+            pageContextErrorsEnabled: omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) && omnibarController.isPasteTextEnabled,
+            temporaryError: lastAttachmentError,
+            showsAttachmentPrivacy: { shouldShowAttachmentPrivacyDisclosure })
+    }
 
     /// The controller decides whether an Ask click accepts, and the send button reads "Ask" only while it would.
     private func applyTermsOfServiceDisclaimerState() {
@@ -2740,6 +2747,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             case .unreadable:
                 self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
             case .tooLarge:
+                // The newest failure shows, and the older temporary error would outrank this one.
+                self.lastAttachmentError = nil
                 self.isPageTooLargeErrorShown = true
             case nil:
                 self.isPageTooLargeErrorShown = false

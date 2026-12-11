@@ -14,6 +14,8 @@
 		<string>match AppStore com.duckduckgo.mobile.ios.alpha.ShareExtension</string>
 		<key>com.duckduckgo.mobile.ios.alpha.OpenAction2</key>
 		<string>match AppStore com.duckduckgo.mobile.ios.alpha.OpenAction2</string>
+		<key>com.duckduckgo.mobile.ios.alpha.AskDuckAiShareExtension</key>
+		<string>match AppStore com.duckduckgo.mobile.ios.alpha.AskDuckAiShareExtension</string>
 		<key>com.duckduckgo.mobile.ios.alpha.Widgets</key>
 		<string>match AppStore com.duckduckgo.mobile.ios.alpha.Widgets</string>
 		<key>com.duckduckgo.mobile.ios.alpha.NetworkExtension</key>

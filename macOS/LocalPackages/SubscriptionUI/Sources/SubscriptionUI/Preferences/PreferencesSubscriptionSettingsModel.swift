@@ -107,7 +107,7 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
     private var fetchSubscriptionDetailsTask: Task<(), Never>?
     let withdrawal: PreferencesSubscriptionWithdrawalModel
 
-    private var subscriptionChangeObserver: Any?
+    private var subscriptionChangeObserver: AnyCancellable?
 
     @Published public var settingsState: PreferencesSubscriptionSettingsState = .subscriptionPendingActivation
 
@@ -159,8 +159,9 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
 
         self.email = subscriptionManager.userEmail
 
-        subscriptionChangeObserver = NotificationCenter.default.addObserver(forName: .subscriptionDidChange, object: nil, queue: .main) { _ in
-            Logger.general.debug("SubscriptionDidChange notification received")
+        subscriptionChangeObserver = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged = update.event, let self else { return }
+            Logger.general.debug("Subscription change received")
             guard self.fetchSubscriptionDetailsTask == nil else { return }
             self.fetchSubscriptionDetailsTask = Task { [weak self] in
                 defer {
@@ -205,12 +206,6 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
         withdrawal.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
-    }
-
-    deinit {
-        if let subscriptionChangeObserver {
-            NotificationCenter.default.removeObserver(subscriptionChangeObserver)
-        }
     }
 
     @MainActor

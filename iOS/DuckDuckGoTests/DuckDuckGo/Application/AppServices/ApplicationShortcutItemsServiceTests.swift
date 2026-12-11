@@ -19,6 +19,7 @@
 
 import Testing
 import UIKit
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
 @MainActor
@@ -33,6 +34,7 @@ struct ApplicationShortcutItemsServiceTests {
         var updates = recorder.updates.makeAsyncIterator()
         let service = ApplicationShortcutItemsService(
             shortcutItemProviders: [{ shortcutItem }],
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             notificationCenter: NotificationCenter(),
             applicationStateProvider: { .active },
             shortcutItemsUpdater: recorder.record)
@@ -55,6 +57,7 @@ struct ApplicationShortcutItemsServiceTests {
                 providerCalled.send(())
                 return shortcutItem
             }],
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             notificationCenter: NotificationCenter(),
             applicationStateProvider: { .background },
             shortcutItemsUpdater: recorder.record)
@@ -75,6 +78,7 @@ struct ApplicationShortcutItemsServiceTests {
         let recorder = ShortcutItemsRecorder()
         let service = ApplicationShortcutItemsService(
             shortcutItemProviders: [provider.shortcutItem],
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             notificationCenter: NotificationCenter(),
             applicationStateProvider: { .active },
             shortcutItemsUpdater: recorder.record)
@@ -96,6 +100,7 @@ struct ApplicationShortcutItemsServiceTests {
         let recorder = ShortcutItemsRecorder()
         let service = ApplicationShortcutItemsService(
             shortcutItemProviders: [],
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             notificationCenter: NotificationCenter(),
             applicationStateProvider: { .inactive },
             currentShortcutItemsProvider: { [retainedShortcutItem, removedShortcutItem] },
@@ -114,6 +119,7 @@ struct ApplicationShortcutItemsServiceTests {
         let recorder = ShortcutItemsRecorder()
         let service = ApplicationShortcutItemsService(
             shortcutItemProviders: [],
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             notificationCenter: NotificationCenter(),
             applicationStateProvider: { .background },
             currentShortcutItemsProvider: { [shortcutItem] },
@@ -134,6 +140,7 @@ struct ApplicationShortcutItemsServiceTests {
         var updates = recorder.updates.makeAsyncIterator()
         let service = ApplicationShortcutItemsService(
             shortcutItemProviders: [{ shortcutItem }],
+            subscriptionStatusProvider: SubscriptionManagerMock(),
             notificationCenter: notificationCenter,
             applicationStateProvider: { .active },
             shortcutItemsUpdater: recorder.record)
@@ -141,6 +148,28 @@ struct ApplicationShortcutItemsServiceTests {
         service.resume()
         _ = await updates.next()
         notificationCenter.post(name: .aiChatSettingsChanged, object: nil)
+
+        _ = await updates.next()
+        #expect(recorder.recordedItems.count == 2)
+    }
+
+    @available(iOS 16.0, *)
+    @Test("Subscription updates refresh shortcut items while active", .timeLimit(.minutes(1)))
+    func subscriptionUpdatesRefreshShortcutItemsWhileActive() async {
+        let subscriptionManager = SubscriptionManagerMock()
+        let shortcutItem = UIApplicationShortcutItem(type: "test", localizedTitle: "Test")
+        let recorder = ShortcutItemsRecorder()
+        var updates = recorder.updates.makeAsyncIterator()
+        let service = ApplicationShortcutItemsService(
+            shortcutItemProviders: [{ shortcutItem }],
+            subscriptionStatusProvider: subscriptionManager,
+            notificationCenter: NotificationCenter(),
+            applicationStateProvider: { .active },
+            shortcutItemsUpdater: recorder.record)
+
+        service.resume()
+        _ = await updates.next()
+        subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []))
 
         _ = await updates.next()
         #expect(recorder.recordedItems.count == 2)

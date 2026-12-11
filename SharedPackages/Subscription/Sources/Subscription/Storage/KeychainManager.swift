@@ -28,7 +28,7 @@ import UIKit
 import AppKit
 #endif
 
-public extension Logger {
+extension Logger {
     private static let subscriptionSubsystem = "Subscription"
     static let keychainManager = Logger(subsystem: Self.subscriptionSubsystem, category: "KeychainManager")
 }
@@ -161,7 +161,7 @@ public final class KeychainManager: KeychainManaging {
         cancellables.removeAll()
         if !writingBacklog.isEmpty {
             for key in writingBacklog.keys.sorted() {
-                self.pixelHandler.handle(pixel: .deallocatedWithBacklog(key: key))
+                self.pixelHandler.handle(pixel: .keychainBacklog(.deallocatedWithBacklog(key: key)))
             }
             Logger.keychainManager.error("Deallocating with \(self.writingBacklog.count, privacy: .public) unprocessed backlog items")
         }
@@ -248,7 +248,7 @@ public final class KeychainManager: KeychainManaging {
     private func addToWritingBacklog(_ data: Data, forKey key: String, isBacklogRetry: Bool) {
         writingBacklog[key] = data
         if !isBacklogRetry {
-            pixelHandler.handle(pixel: .dataAddedToTheBacklog(key: key))
+            pixelHandler.handle(pixel: .keychainBacklog(.dataAddedToTheBacklog(key: key)))
         }
         scheduleBacklogRetryIfNeeded()
     }
@@ -439,14 +439,14 @@ public final class KeychainManager: KeychainManaging {
         if !writtenKeys.isEmpty {
             Logger.keychainManager.log("Successfully processed \(writtenKeys.count, privacy: .public) backlog items")
             for key in writtenKeys {
-                self.pixelHandler.handle(pixel: .dataWroteFromBacklog(key: key))
+                self.pixelHandler.handle(pixel: .keychainBacklog(.dataWroteFromBacklog(key: key)))
             }
         }
 
         if !failedKeys.isEmpty {
             Logger.keychainManager.error("Failed to process \(failedKeys.count, privacy: .public) backlog items")
             for key in failedKeys {
-                self.pixelHandler.handle(pixel: .failedToWriteDataFromBacklog(key: key))
+                self.pixelHandler.handle(pixel: .keychainBacklog(.failedToWriteDataFromBacklog(key: key)))
             }
         }
     }

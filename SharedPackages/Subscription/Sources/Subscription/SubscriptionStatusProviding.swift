@@ -22,13 +22,18 @@ import Networking
 /// Whether the user is signed in, their subscription and the features it includes.
 public protocol SubscriptionStatusProviding: SubscriptionAuthenticationStateProvider {
 
+    /// Opens a stream of subscription updates. The first update is the current state (`.current`), then each change follows
+    /// in the order the state changed, carrying the state after it. Act on the update's values: reading this provider's
+    /// properties after an update can already return a newer state.
+    /// - Returns: The stream. It ends when the caller stops iterating it.
+    func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate>
+
     /// Retrieve the purchased subscription.
     /// - Parameter forceRefresh: When `true`, skips the cache and fetches the subscription from the remote backend. When `false`, returns the cached subscription if available, otherwise fetches remotely.
     /// - Returns: The subscription if available, or `nil` if no subscription exists on the backend.
     /// - Throws: `SubscriptionTokenError.noTokenAvailable` if the user is not authenticated. `SubscriptionManagerError.noLocalSubscription` if the token is invalid and no cached subscription is available.
     /// - Note: When a forced fetch returns a subscription that differs from the cached one, the token is refreshed too, so the
-    ///   entitlements follow the new plan.
-    /// - Note: This method may post `.subscriptionDidChange` notifications from an arbitrary async context. Subscribers must dispatch to the main thread if needed (e.g. `.receive(on: DispatchQueue.main)`).
+    ///   entitlements follow the new plan. When the subscription changes, `subscriptionUpdates()` delivers a `.subscriptionChanged` update.
     @discardableResult func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription?
 
     /// - Returns: true is a subscription (expired or not) is present, false otherwise.

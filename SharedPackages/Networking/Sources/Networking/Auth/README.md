@@ -356,10 +356,10 @@ A refresh token lives 30 days and is replaced on every refresh. A token that's n
 
 - **Background task**: `com.duckduckgo.app.subscriptionTokenRefresh`, a `BGProcessingTaskRequest` that needs network. It is scheduled no earlier than the date the next refresh is due, and rescheduled after every run.
 - **Foreground**: each time the app becomes active, after `restoreMissingTokenIfPossible()`, so a restored session is checked too.
-- **Sign-in**: on `.accountDidSignIn`, to schedule the task for the new session.
+- **Sign-in**: on an `.authenticationChanged` subscription update that reports the user signed in, to schedule the task for the new session.
 - **Debug menu**: on request. See [Debugging](#debugging).
 
-Sign-out (`.accountDidSignOut`) cancels the scheduled task.
+An `.authenticationChanged` update that reports the user signed out cancels the scheduled task. A sign-out that sends no update, such as the one after a rejected refresh, leaves the task scheduled until its next run finds no token and cancels it.
 
 ### What a run does
 

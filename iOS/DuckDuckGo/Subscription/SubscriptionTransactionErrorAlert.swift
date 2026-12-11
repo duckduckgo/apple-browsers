@@ -32,7 +32,7 @@ enum SubscriptionTransactionErrorAlert {
     }
 
     /// Whether to show an alert and which message type. Returns nil when no alert should be shown (e.g. user cancelled).
-    /// Intentionally does not show alerts for missingEntitlements, failedToSetSubscription, or subscriptionExpired
+    /// Intentionally does not show alerts for failedToSetSubscription or subscriptionExpired
     /// (may resolve later or are not actionable via a generic error dialog).
     static func displayContent(for error: SubscriptionPurchaseError?) -> MessageType? {
         guard let error = error else { return nil }
@@ -43,9 +43,9 @@ enum SubscriptionTransactionErrorAlert {
             return .activeSubscription
         case .failedToRestorePastPurchase, .purchaseFailed, .purchasePendingTransaction:
             return .appStore
-        case .failedToGetSubscriptionOptions, .generalError:
+        case .failedToGetSubscriptionOptions, .generalError, .missingEntitlements:
             return .backend
-        case .missingEntitlements, .failedToSetSubscription, .subscriptionExpired:
+        case .failedToSetSubscription, .subscriptionExpired:
             return nil
         }
     }

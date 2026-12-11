@@ -203,7 +203,7 @@ final class SubscriptionUserScriptHandlerTests: XCTestCase {
 
     // MARK: - Auth Update Push Tests
 
-    func testThatSubscriptionDidChangeNotificationTriggersAuthUpdate() {
+    func testThatSubscriptionChangeTriggersAuthUpdate() {
         let mockBroker = MockUserScriptMessagePusher()
         let mockWebView = WKWebView()
         let mockUserScript = SubscriptionUserScript(handler: handler, debugHost: nil)
@@ -212,14 +212,14 @@ final class SubscriptionUserScriptHandlerTests: XCTestCase {
         handler.setWebView(mockWebView)
         handler.setUserScript(mockUserScript)
 
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
+        subscriptionManager.sendUpdate(.subscriptionChanged(nil))
         let result = XCTWaiter().wait(for: [mockBroker.pushExpectation], timeout: 1)
         XCTAssertEqual(result, .completed)
 
         XCTAssertEqual(mockBroker.lastPushedMethod, SubscriptionUserScript.MessageName.authUpdate.rawValue)
     }
 
-    func testThatAccountDidSignInNotificationTriggersAuthUpdate() {
+    func testThatSignInTriggersAuthUpdate() {
         let mockBroker = MockUserScriptMessagePusher()
         let mockWebView = WKWebView()
         let mockUserScript = SubscriptionUserScript(handler: handler, debugHost: nil)
@@ -228,14 +228,14 @@ final class SubscriptionUserScriptHandlerTests: XCTestCase {
         handler.setWebView(mockWebView)
         handler.setUserScript(mockUserScript)
 
-        NotificationCenter.default.post(name: .accountDidSignIn, object: nil)
+        subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: []))
         let result = XCTWaiter().wait(for: [mockBroker.pushExpectation], timeout: 1)
         XCTAssertEqual(result, .completed)
 
         XCTAssertEqual(mockBroker.lastPushedMethod, SubscriptionUserScript.MessageName.authUpdate.rawValue)
     }
 
-    func testThatAccountDidSignOutNotificationTriggersAuthUpdate() {
+    func testThatSignOutTriggersAuthUpdate() {
         let mockBroker = MockUserScriptMessagePusher()
         let mockWebView = WKWebView()
         let mockUserScript = SubscriptionUserScript(handler: handler, debugHost: nil)
@@ -244,11 +244,28 @@ final class SubscriptionUserScriptHandlerTests: XCTestCase {
         handler.setWebView(mockWebView)
         handler.setUserScript(mockUserScript)
 
-        NotificationCenter.default.post(name: .accountDidSignOut, object: nil)
+        subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: false, entitlements: []))
         let result = XCTWaiter().wait(for: [mockBroker.pushExpectation], timeout: 1)
         XCTAssertEqual(result, .completed)
 
         XCTAssertEqual(mockBroker.lastPushedMethod, SubscriptionUserScript.MessageName.authUpdate.rawValue)
+    }
+
+    func testThatEntitlementsChangeDoesNotTriggerAuthUpdate() {
+        let mockBroker = MockUserScriptMessagePusher()
+        let mockWebView = WKWebView()
+        let mockUserScript = SubscriptionUserScript(handler: handler, debugHost: nil)
+        mockBroker.pushExpectation.isInverted = true
+
+        handler.setBroker(mockBroker)
+        handler.setWebView(mockWebView)
+        handler.setUserScript(mockUserScript)
+
+        subscriptionManager.sendUpdate(.entitlementsChanged(userInitiated: false))
+        let result = XCTWaiter().wait(for: [mockBroker.pushExpectation], timeout: 0.2)
+        XCTAssertEqual(result, .completed)
+
+        XCTAssertNil(mockBroker.lastPushedMethod)
     }
 
 }

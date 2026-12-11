@@ -266,6 +266,7 @@ final class AppDependencyProvider: DependencyProvider {
         )
         self.freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(
             wideEvent: wideEvent,
+            subscriptionStatusProvider: subscriptionManager,
             pixelHandler: FreeTrialPixelHandler(),
             subscriptionFetcher: { try? await subscriptionManager.getSubscription() },
             isFeatureEnabled: { featureFlagger.isFeatureOn(.freeTrialConversionWideEvent) }

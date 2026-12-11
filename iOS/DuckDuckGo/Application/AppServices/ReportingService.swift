@@ -85,10 +85,10 @@ final class ReportingService {
                                                                returningUserProvider: returningUserProvider,
                                                                installDateProvider: installDateProvider,
                                                                settingsProvider: settingsProvider)
-        addNotificationsObserver()
+        addNotificationsObserver(subscriptionStatusProvider: appDependencies.subscriptionManager)
     }
 
-    private func addNotificationsObserver() {
+    private func addNotificationsObserver(subscriptionStatusProvider: any SubscriptionStatusProviding) {
         NotificationCenter.default.addObserver(forName: .didFetchConfigurationOnForeground,
                                                object: nil,
                                                queue: .main) { _ in
@@ -139,10 +139,10 @@ final class ReportingService {
 
         // User purchased subscription
 
-        NotificationCenter.default.publisher(for: .userDidPurchaseSubscription)
+        subscriptionStatusProvider.subscriptionUpdatesPublisher()
             .receive(on: attributedMetricManager.workQueue)
-            .sink { [weak self] notification in
-                let isFreeTrial = notification.userInfo?[UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial] as? Bool
+            .sink { [weak self] update in
+                guard case .purchased(let isFreeTrial) = update.event else { return }
                 self?.attributedMetricManager.process(trigger: .userDidSubscribe(isFreeTrial: isFreeTrial))
             }
             .store(in: &cancellables)

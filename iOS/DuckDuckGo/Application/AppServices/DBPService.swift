@@ -101,6 +101,7 @@ final class DBPService: NSObject {
                 pixelKit: pixelKit,
                 wideEvent: appDependencies.wideEvent,
                 subscriptionManager: dbpSubscriptionManager,
+                subscriptionStatusProvider: appDependencies.subscriptionManager,
                 quickLinkOpenURLHandler: { url in
                     func openQuickLink() {
                         let quickLinkURLString = AppDeepLinkSchemes.quickLink.appending(url.absoluteString)

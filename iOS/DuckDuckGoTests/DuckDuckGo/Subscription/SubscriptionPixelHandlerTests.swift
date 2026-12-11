@@ -245,7 +245,7 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
 
     func testKeychainDataAddedToBacklogPixel() {
         let handler = SubscriptionPixelHandler(source: subscriptionSource, pixelKit: pixelKit)
-        handler.handle(pixel: .dataAddedToTheBacklog(key: mainTokenKey))
+        handler.handle(pixel: .keychainBacklog(.dataAddedToTheBacklog(key: mainTokenKey)))
 
         assertDailyAndCountPixel(
             baseName: SubscriptionPixel.subscriptionKeychainManagerDataAddedToTheBacklog(subscriptionSource, tokenType: .main).name,
@@ -260,7 +260,7 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
 
     func testKeychainDeallocatedWithBacklogPixel() {
         let handler = SubscriptionPixelHandler(source: subscriptionSource, pixelKit: pixelKit)
-        handler.handle(pixel: .deallocatedWithBacklog(key: mainTokenKey))
+        handler.handle(pixel: .keychainBacklog(.deallocatedWithBacklog(key: mainTokenKey)))
 
         assertDailyAndCountPixel(
             baseName: SubscriptionPixel.subscriptionKeychainManagerDeallocatedWithBacklog(subscriptionSource, tokenType: .main).name,
@@ -275,7 +275,7 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
 
     func testKeychainDataWroteFromBacklogPixel() {
         let handler = SubscriptionPixelHandler(source: subscriptionSource, pixelKit: pixelKit)
-        handler.handle(pixel: .dataWroteFromBacklog(key: mainTokenKey))
+        handler.handle(pixel: .keychainBacklog(.dataWroteFromBacklog(key: mainTokenKey)))
 
         assertDailyAndCountPixel(
             baseName: SubscriptionPixel.subscriptionKeychainManagerDataWroteFromBacklog(subscriptionSource, tokenType: .main).name,
@@ -290,7 +290,7 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
 
     func testKeychainFailedToWriteFromBacklogPixel() {
         let handler = SubscriptionPixelHandler(source: subscriptionSource, pixelKit: pixelKit)
-        handler.handle(pixel: .failedToWriteDataFromBacklog(key: mainTokenKey))
+        handler.handle(pixel: .keychainBacklog(.failedToWriteDataFromBacklog(key: mainTokenKey)))
 
         assertDailyAndCountPixel(
             baseName: SubscriptionPixel.subscriptionKeychainManagerFailedToWriteDataFromBacklog(subscriptionSource, tokenType: .main).name,
@@ -305,7 +305,7 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
 
     func testKeychainBacklogPixelForTheBackupTokenReportsTheBackupTokenType() {
         let handler = SubscriptionPixelHandler(source: subscriptionSource, pixelKit: pixelKit)
-        handler.handle(pixel: .dataAddedToTheBacklog(key: backupTokenKey))
+        handler.handle(pixel: .keychainBacklog(.dataAddedToTheBacklog(key: backupTokenKey)))
 
         assertDailyAndCountPixel(
             baseName: SubscriptionPixel.subscriptionKeychainManagerDataAddedToTheBacklog(subscriptionSource, tokenType: .backup).name,
@@ -320,7 +320,7 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
 
     func testKeychainBacklogPixelForAnotherItemHasNoTokenType() {
         let handler = SubscriptionPixelHandler(source: subscriptionSource, pixelKit: pixelKit)
-        handler.handle(pixel: .dataAddedToTheBacklog(key: "unrelated-key"))
+        handler.handle(pixel: .keychainBacklog(.dataAddedToTheBacklog(key: "unrelated-key")))
 
         assertDailyAndCountPixel(
             baseName: SubscriptionPixel.subscriptionKeychainManagerDataAddedToTheBacklog(subscriptionSource, tokenType: nil).name,

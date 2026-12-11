@@ -62,6 +62,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     private let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
     private lazy var subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
+    private lazy var subscriptionDebugSettings = SubscriptionDebugSettings(userDefaults: subscriptionUserDefaults)
     private let reporter: SubscriptionDataReporting
     private var debugSettings: any SubscriptionDebugSettingsPersisting
 
@@ -383,19 +384,19 @@ final class SubscriptionDebugViewController: UITableViewController {
                     button.sizeToFit()
                 }
 
-                let currentRegionOverride = subscriptionUserDefaults.storefrontRegionOverride
+                let currentRegionOverride = subscriptionDebugSettings.storefrontRegionOverride
 
                 button.menu = UIMenu(options: [.singleSelection], children: [
                     UIAction(title: "None", state: currentRegionOverride == nil ? .on : .off, handler: { [weak self] _ in
-                        self?.subscriptionUserDefaults.storefrontRegionOverride = nil
+                        self?.subscriptionDebugSettings.storefrontRegionOverride = nil
                         adjustMenuButtonWidth()
                     }),
                     UIAction(title: "USA", state: currentRegionOverride == .usa ? .on : .off, handler: { [weak self] _ in
-                        self?.subscriptionUserDefaults.storefrontRegionOverride = .usa
+                        self?.subscriptionDebugSettings.storefrontRegionOverride = .usa
                         adjustMenuButtonWidth()
                     }),
                     UIAction(title: "Rest of World", state: currentRegionOverride == .restOfWorld ? .on : .off, handler: { [weak self] _ in
-                        self?.subscriptionUserDefaults.storefrontRegionOverride = .restOfWorld
+                        self?.subscriptionDebugSettings.storefrontRegionOverride = .restOfWorld
                         adjustMenuButtonWidth()
                     }),
                 ])
@@ -410,7 +411,7 @@ final class SubscriptionDebugViewController: UITableViewController {
                 cell.selectionStyle = .none
 
                 let toggle = UISwitch()
-                toggle.isOn = subscriptionUserDefaults.noSubscriptionProductsOverride
+                toggle.isOn = subscriptionDebugSettings.noSubscriptionProductsOverride
                 toggle.addTarget(self, action: #selector(noProductsOverrideChanged(_:)), for: .valueChanged)
                 cell.accessoryView = toggle
             case .none:
@@ -577,7 +578,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     }
 
     @objc private func noProductsOverrideChanged(_ sender: UISwitch) {
-        subscriptionUserDefaults.noSubscriptionProductsOverride = sender.isOn
+        subscriptionDebugSettings.noSubscriptionProductsOverride = sender.isOn
     }
 
     func showAlert(title: String, message: String? = nil) {

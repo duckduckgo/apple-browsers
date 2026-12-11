@@ -44,7 +44,8 @@ final public class DataBrokerProtectionViewController: UIViewController {
 
     private let feedbackViewCreator: () -> (any View)
     private let openURLHandler: (URL) -> Void
-    private var reloadObserver: NSObjectProtocol?
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
+    private var reloadObserver: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
     private let isWebViewInspectable: Bool
     private let freeScanEntryPoint: FreemiumDBPEntryPoint?
@@ -106,6 +107,7 @@ final public class DataBrokerProtectionViewController: UIViewController {
                 openURLHandler: @escaping (URL) -> Void,
                 feedbackViewCreator: @escaping () -> (any View),
                 isWebViewInspectable: Bool = false,
+                subscriptionStatusProvider: any SubscriptionStatusProviding,
                 freeScanEntryPoint: FreemiumDBPEntryPoint? = nil) {
         self.openURLHandler = openURLHandler
         self.feedbackViewCreator = feedbackViewCreator
@@ -118,17 +120,12 @@ final public class DataBrokerProtectionViewController: UIViewController {
         self.contentScopeProperties = contentScopeProperties
         self.emailOptOutFeatureFlagger = emailOptOutFeatureFlagger
         self.isWebViewInspectable = isWebViewInspectable
+        self.subscriptionStatusProvider = subscriptionStatusProvider
         self.freeScanEntryPoint = freeScanEntryPoint
 
         super.init(nibName: nil, bundle: nil)
     }
 
-    deinit {
-        if let reloadObserver {
-            NotificationCenter.default.removeObserver(reloadObserver)
-        }
-    }
-    
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -246,9 +243,8 @@ final public class DataBrokerProtectionViewController: UIViewController {
     }
 
     private func subscribeToSubscriptionChangeNotifications() {
-        reloadObserver = NotificationCenter.default.addObserver(forName: .subscriptionDidChange,
-                                                                object: nil,
-                                                                queue: .main) { [weak self] _ in
+        reloadObserver = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged = update.event else { return }
             // Refresh the web UI under the subscription flow so PIR handshakes with the new auth state.
             self?.webView.reload()
         }

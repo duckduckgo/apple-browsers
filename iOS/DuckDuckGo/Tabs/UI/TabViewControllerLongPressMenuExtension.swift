@@ -142,6 +142,7 @@ extension TabViewController {
             userScriptsDependencies: userScriptsDependencies,
             contentBlockingAssetsPublisher: contentBlockingAssetsPublisher,
             subscriptionDataReporter: subscriptionDataReporter,
+            subscriptionStatusProvider: subscriptionStatusProvider,
             contextualOnboardingPresenter: contextualOnboardingPresenter,
             contextualOnboardingLogic: contextualOnboardingLogic,
             onboardingPixelReporter: onboardingPixelReporter,

@@ -1619,6 +1619,7 @@ final class TabManagerTests: XCTestCase {
                           userScriptsDependencies: DefaultScriptSourceProvider.Dependencies.makeMock(),
                           contentBlockingAssetsPublisher: PassthroughSubject<ContentBlockingUpdating.NewContent, Never>().eraseToAnyPublisher(),
                           subscriptionDataReporter: MockSubscriptionDataReporter(),
+                          subscriptionStatusProvider: SubscriptionManagerMock(),
                           contextualOnboardingPresenter: ContextualOnboardingPresenterMock(),
                           contextualOnboardingLogic: ContextualOnboardingLogicMock(),
                           onboardingPixelReporter: OnboardingPixelReporterMock(),

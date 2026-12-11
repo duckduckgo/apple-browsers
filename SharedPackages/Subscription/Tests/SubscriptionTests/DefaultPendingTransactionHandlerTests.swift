@@ -168,13 +168,8 @@ final class DefaultPendingTransactionHandlerTests: XCTestCase {
 
 private final class MockSubscriptionPixelHandler: SubscriptionPixelHandling {
     var handledPixels: [SubscriptionPixelType] = []
-    var handledKeychainPixels: [KeychainManager.Pixel] = []
 
     func handle(pixel: SubscriptionPixelType) {
         handledPixels.append(pixel)
-    }
-
-    func handle(pixel: KeychainManager.Pixel) {
-        handledKeychainPixels.append(pixel)
     }
 }

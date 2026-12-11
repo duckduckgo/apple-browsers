@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import Combine
 import Common
 import FoundationExtensions
 import os.log
@@ -74,48 +75,46 @@ public protocol FreeTrialConversionInstrumentationService: AnyObject {
 public final class DefaultFreeTrialConversionInstrumentationService: FreeTrialConversionInstrumentationService {
 
     private let wideEvent: WideEventManaging
-    private let notificationCenter: NotificationCenter
+    private let subscriptionStatusProvider: any SubscriptionStatusProviding
     private let pixelHandler: FreeTrialPixelHandling?
     private let subscriptionFetcher: () async -> DuckDuckGoSubscription?
     private let isFeatureEnabled: () -> Bool
-    private var subscriptionObserver: NSObjectProtocol?
+    private var subscriptionObservation: AnyCancellable?
 
+    /// Creates the service.
+    /// - Parameters:
+    ///   - wideEvent: Records the free trial conversion wide event.
+    ///   - subscriptionStatusProvider: Delivers the subscription changes the service reacts to.
+    ///   - pixelHandler: Fires the free trial pixels.
+    ///   - subscriptionFetcher: Returns the current subscription when a change carries none.
+    ///   - isFeatureEnabled: Whether the wide event is enabled, read on every change.
     public init(
         wideEvent: WideEventManaging,
-        notificationCenter: NotificationCenter = .default,
+        subscriptionStatusProvider: any SubscriptionStatusProviding,
         pixelHandler: FreeTrialPixelHandling? = nil,
         subscriptionFetcher: @escaping () async -> DuckDuckGoSubscription?,
         isFeatureEnabled: @escaping () -> Bool = { true }
     ) {
         self.wideEvent = wideEvent
-        self.notificationCenter = notificationCenter
+        self.subscriptionStatusProvider = subscriptionStatusProvider
         self.pixelHandler = pixelHandler
         self.subscriptionFetcher = subscriptionFetcher
         self.isFeatureEnabled = isFeatureEnabled
     }
 
-    deinit {
-        if let observer = subscriptionObserver {
-            notificationCenter.removeObserver(observer)
-        }
-    }
-
     /// Starts observing subscription changes to automatically manage the wide event lifecycle.
     /// Call this once during app initialization.
     public func startObservingSubscriptionChanges() {
-        guard subscriptionObserver == nil else { return }
+        guard subscriptionObservation == nil else { return }
 
-        subscriptionObserver = notificationCenter.addObserver(
-            forName: .subscriptionDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
+        subscriptionObservation = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
+            guard case .subscriptionChanged(let changedSubscription) = update.event else { return }
             Task {
                 guard let self else { return }
-                // Attempt to fetch subscription snapshot from notification payload. Fallback to cache-first fetch when payload is missing.
+                // Use the subscription the change carries. Fall back to a cache-first fetch when it carries none.
                 let subscription: DuckDuckGoSubscription
-                if let subscriptionFromPayload = notification.userInfo?[UserDefaultsCacheKey.subscription] as? DuckDuckGoSubscription {
-                    subscription = subscriptionFromPayload
+                if let changedSubscription {
+                    subscription = changedSubscription
                 } else if let fetched = await self.subscriptionFetcher() {
                     subscription = fetched
                 } else {

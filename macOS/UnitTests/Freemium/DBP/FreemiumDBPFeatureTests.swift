@@ -345,7 +345,7 @@ final class FreemiumDBPFeatureTests: XCTestCase {
         // When
         sut.subscribeToDependencyUpdates()
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         // Then
         wait(for: [expectation], timeout: 2.0)
@@ -379,7 +379,7 @@ final class FreemiumDBPFeatureTests: XCTestCase {
         // When
         sut.subscribeToDependencyUpdates()
         mockSubscriptionManager.resultTokenContainer = nil
-        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(nil))
 
         // Then
         wait(for: [expectation], timeout: 2.0)

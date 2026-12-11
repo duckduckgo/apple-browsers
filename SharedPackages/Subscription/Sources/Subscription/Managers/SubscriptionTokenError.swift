@@ -21,7 +21,7 @@ import Foundation
 
 /// Why a subscription token couldn't be returned.
 public enum SubscriptionTokenError: DDGError {
-    /// The user is signed out: `isUserAuthenticated` is already false and the sign-out notification has already been sent.
+    /// The user is signed out: `isUserAuthenticated` is already false. An `.authenticationChanged` update is not guaranteed.
     case noTokenAvailable
     /// No token can be returned right now, but the session and the last known entitlements are kept.
     /// - Parameter underlying: The failure that prevented getting the token, such as a network, server or keychain error.

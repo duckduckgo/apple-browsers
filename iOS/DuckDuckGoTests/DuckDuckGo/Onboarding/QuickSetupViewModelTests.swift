@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import Onboarding
 @_spi(Testing) import Persistence
 @_spi(Testing) import Subscription
 import Testing

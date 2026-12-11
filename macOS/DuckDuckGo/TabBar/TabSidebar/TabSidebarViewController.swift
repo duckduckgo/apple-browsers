@@ -79,9 +79,6 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     private lazy var listWidthConstraint = listView.widthAnchor.constraint(equalToConstant: width)
     /// Bumped by each presentation change, so a superseded collapse doesn't narrow the list when it ends.
     private var animationGeneration = 0
-    /// Follows the setting; held here as `@Published` emits before it stores.
-    private var showsPinnedTabsGrid: Bool
-    private var pinnedTabsGridCancellable: AnyCancellable?
 
     init(adapter: TabSidebarContentAdapter,
          appearancePreferences: AppearancePreferences,
@@ -91,7 +88,6 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         self.themeManager = themeManager
         self.state = TabSidebarPresentationState(layout: appearancePreferences.isTabSidebarCompact ? .compact : .expanded)
         self.expandedWidth = Self.clampedWidth(appearancePreferences.tabSidebarWidth ?? Constants.defaultWidth)
-        self.showsPinnedTabsGrid = appearancePreferences.tabSidebarPinnedTabsGrid
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -162,21 +158,13 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     }
 
     /// The titlebar's and the list's empty-space menu.
-    func makeSidebarMenu() -> NSMenu {
+    private func makeSidebarMenu() -> NSMenu {
         let menu = NSMenu()
         let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsHorizontally), keyEquivalent: "")
         item.target = self
         item.state = .on
         menu.addItem(item)
-        let grid = NSMenuItem(title: UserText.tabSidebarPinnedTabsGrid, action: #selector(togglePinnedTabsGrid), keyEquivalent: "")
-        grid.target = self
-        grid.state = appearancePreferences.tabSidebarPinnedTabsGrid ? .on : .off
-        menu.addItem(grid)
         return menu
-    }
-
-    @objc private func togglePinnedTabsGrid() {
-        appearancePreferences.tabSidebarPinnedTabsGrid.toggle()
     }
 
     @objc private func showTabsHorizontally() {
@@ -187,13 +175,6 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         super.viewDidLoad()
         subscribeToThemeChanges()
         applyThemeStyle()
-        pinnedTabsGridCancellable = appearancePreferences.$tabSidebarPinnedTabsGrid
-            .dropFirst()
-            .removeDuplicates()
-            .sink { [weak self] isOn in
-                self?.showsPinnedTabsGrid = isOn
-                self?.updateList()
-            }
     }
 
     private var listConfiguration: TabSidebarListViewController.Configuration {
@@ -639,16 +620,5 @@ private final class TabSidebarResizeHandle: NSView {
                 stop.pointee = true
             }
         }
-    }
-}
-
-extension TabSidebarViewController: NSMenuItemValidation {
-
-    /// The titlebar keeps one menu, so its check follows the setting each time it opens.
-    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        if menuItem.action == #selector(togglePinnedTabsGrid) {
-            menuItem.state = appearancePreferences.tabSidebarPinnedTabsGrid ? .on : .off
-        }
-        return true
     }
 }

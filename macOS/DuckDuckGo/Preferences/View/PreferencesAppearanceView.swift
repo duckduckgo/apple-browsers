@@ -231,10 +231,6 @@ extension Preferences {
                     PreferencePaneSection(UserText.tabs) {
                         ToggleMenuItem(UserText.showTabsInSidebar, isOn: $model.showTabsInSidebar)
                             .accessibilityIdentifier("Preferences.AppearanceView.showTabsInSidebarToggle")
-                        ToggleMenuItem(UserText.tabSidebarPinnedTabsGrid, isOn: $model.tabSidebarPinnedTabsGrid)
-                            .accessibilityIdentifier("Preferences.AppearanceView.tabSidebarPinnedTabsGridToggle")
-                            .padding(.leading, 19)
-                            .disabled(!model.showTabsInSidebar)
                     }
                 }
 

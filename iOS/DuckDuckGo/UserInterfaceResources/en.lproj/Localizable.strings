@@ -4268,13 +4268,13 @@ https://duckduckgo.com/mac";
 "onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Block video ads on YouTube";
 
 /* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
-"onboarding.personalization.addressBarToggle.cta.primary" = "Open tabs with AI chat";
+"onboarding.personalization.addressBarToggle.cta.primary" = "Open Tabs with AI chat";
 
 /* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.cta.secondary" = "Not Now";
 
 /* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
-"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap";
+"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap.";
 
 /* Title of the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.title" = "Want new tabs to open with AI chat?";

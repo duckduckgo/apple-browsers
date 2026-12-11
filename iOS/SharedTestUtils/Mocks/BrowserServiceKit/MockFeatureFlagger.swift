@@ -57,10 +57,14 @@ final class MockFeatureFlagger: FeatureFlagger {
         self.enabledFeatureFlags = enabledFeatureFlags
     }
 
+    /// Every flag `isFeatureOn` was asked about, in order.
+    private(set) var checkedFeatureFlags: [FeatureFlag] = []
+
     func isFeatureOn<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> Bool {
         guard let flag = featureFlag as? FeatureFlag else {
             return false
         }
+        checkedFeatureFlags.append(flag)
         guard enabledFeatureFlags.contains(flag) else {
             return false
         }

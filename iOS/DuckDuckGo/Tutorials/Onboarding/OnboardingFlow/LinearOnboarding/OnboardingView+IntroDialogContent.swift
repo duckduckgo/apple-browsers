@@ -32,7 +32,8 @@ extension OnboardingView {
         private let content: OnboardingIntroStepContent
         private let skipOnboardingView: AnyView?
         private let continueAction: () -> Void
-        private let skipAction: () -> Void
+        /// The returning-user button. Returns `.legacy` when this dialog should swap in the skip screen.
+        private let secondaryAction: (() -> ReturningUserIntroRouting)?
         private let onSkipOnboardingPresented: () -> Void
 
         @State private var showSkipOnboarding = false
@@ -51,7 +52,7 @@ extension OnboardingView {
             isVisible: Binding<Bool>,
             skipTypingAnimation: Binding<Bool>,
             continueAction: @escaping () -> Void,
-            skipAction: @escaping () -> Void,
+            secondaryAction: (() -> ReturningUserIntroRouting)?,
             onSkipOnboardingPresented: @escaping () -> Void
         ) {
             self.content = content
@@ -59,7 +60,7 @@ extension OnboardingView {
             self._isVisible = isVisible
             self._skipTypingAnimation = skipTypingAnimation
             self.continueAction = continueAction
-            self.skipAction = skipAction
+            self.secondaryAction = secondaryAction
             self.onSkipOnboardingPresented = onSkipOnboardingPresented
         }
 
@@ -112,8 +113,12 @@ extension OnboardingView {
                         }
                         .buttonStyle(onboardingTheme.primaryButtonStyle.style)
 
-                        if skipOnboardingView != nil {
-                            Button(action: showSkipOnboardingDialog) {
+                        if let secondaryAction {
+                            Button {
+                                if secondaryAction() == .legacy {
+                                    showSkipOnboardingDialog()
+                                }
+                            } label: {
                                 Text(content.secondaryCTA)
                             }
                             .buttonStyle(onboardingTheme.secondaryButtonStyle.style)
@@ -140,7 +145,6 @@ extension OnboardingView {
         /// before we reset `skipTypingAnimation` and mount the new view.
         private func showSkipOnboardingDialog() {
             isVisible = false
-            skipAction()
 
             // Reduce Motion: jump to final state.
             guard !reduceMotion else {

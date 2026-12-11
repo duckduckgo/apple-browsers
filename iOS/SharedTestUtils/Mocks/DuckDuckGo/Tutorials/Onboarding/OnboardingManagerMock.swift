@@ -22,7 +22,7 @@ import Core
 import Onboarding
 @testable import DuckDuckGo
 
-final class OnboardingManagerMock: OnboardingStepsProvider, OnboardingDownloadReasonHandling, OnboardingAddToDockVisibilityManager, OnboardingFlowManaging {
+final class OnboardingManagerMock: OnboardingStepsProvider, OnboardingDownloadReasonHandling, OnboardingAddToDockVisibilityManager, OnboardingFlowManaging, OnboardingSearchAndAIForcing {
 
     private(set) var didCallSettingsURLPath = false
     private(set) var didCallConfigureOnboardingFlow = false
@@ -40,6 +40,8 @@ final class OnboardingManagerMock: OnboardingStepsProvider, OnboardingDownloadRe
     var userHasSeenAddToDockPromoDuringOnboarding: Bool = false
 
     var currentOnboardingFlow: OnboardingFlowType = .default
+
+    var forcesSearchAndAI = false
 
     func configureOnboardingFlow(from url: URL?) {
         didCallConfigureOnboardingFlow = true

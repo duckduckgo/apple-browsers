@@ -120,6 +120,9 @@ public enum iOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215151176422651?focus=true
     case customProductPageDuckAiOnboardingFlow
 
+    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1213835979102827
+    case onboardingReinstallerQuickSetup
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220296514602367
     case contextualOnboardingTimeLimit
 

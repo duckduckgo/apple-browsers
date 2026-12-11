@@ -3067,6 +3067,18 @@ public struct UserText {
             public static let resumeOnboardingCTA = NSLocalizedString("onboarding.skip.cta.resumeOnboarding", value: "Show Tutorial", comment: "The title of the button to resume the onboarding.")
         }
 
+        /// Not localized yet: the copy goes through translation before the flag is turned on.
+        public enum QuickSetup {
+            public static let title = NotLocalizedString("onboarding.quickSetup.title", value: "Welcome back!", comment: "Title of the onboarding screen for returning users that offers a few settings before they start browsing.")
+            public static let message = NotLocalizedString("onboarding.quickSetup.message", value: "Want to customize anything?", comment: "Message below the title of the onboarding screen for returning users that offers a few settings.")
+            public static let defaultBrowserRow = NotLocalizedString("onboarding.quickSetup.row.defaultBrowser", value: "Set DuckDuckGo as default", comment: "Row on the returning-user onboarding screen that opens iOS Settings to set DuckDuckGo as the default browser.")
+            public static let addToDockRow = NotLocalizedString("onboarding.quickSetup.row.addToDock", value: "Add App to Your Dock", comment: "Row on the returning-user onboarding screen that shows how to add the app to the dock.")
+            public static let addressBarPositionRow = NotLocalizedString("onboarding.quickSetup.row.addressBarPosition", value: "Address bar position", comment: "Row on the returning-user onboarding screen that sets the address bar position. Its value is Top or Bottom.")
+            public static let addressBarModeRow = NotLocalizedString("onboarding.quickSetup.row.addressBarMode", value: "Address bar", comment: "Row on the returning-user onboarding screen that chooses whether the address bar offers search only or search and Duck.ai.")
+            public static let addressBarModeSearchAndAI = NotLocalizedString("onboarding.quickSetup.value.searchAndAI", value: "Search & AI", comment: "Value of the Address bar row when the address bar offers both search and Duck.ai.")
+            public static let addressBarModeSearchOnly = NotLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
+        }
+
         public enum BrowsersComparison {
             public static let title = NSLocalizedString("onboarding.highlights.browsers.title", value: "Protections activated!", comment: "The title of the dialog to show the privacy features that DuckDuckGo offers")
             public static let cta = NSLocalizedString("onboarding.browsers.cta", value: "Choose Your Browser", comment: "Button to change the default browser")

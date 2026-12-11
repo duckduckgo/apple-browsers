@@ -42,6 +42,7 @@ protocol OnboardingIntroContentProviding {
     var tryVPNContent: OnboardingTryVPNContent { get }
     var vpnActivationContent: OnboardingVPNActivationContent { get }
     var subscriptionReminderContent: OnboardingSubscriptionReminderContent { get }
+    var quickSetupContent: OnboardingQuickSetupContent { get }
 }
 
 struct OnboardingIntroContentProvider: OnboardingIntroContentProviding {
@@ -161,6 +162,28 @@ extension OnboardingIntroContentProvider {
             restorePromptStepContent: restoreOnboardingContent,
             skipFlowStepContent: skipOnboardingContent,
             daxAnimation: .thumbUp
+        )
+    }
+
+}
+
+// MARK: - Content Provider + Quick Setup (Welcome back!)
+
+struct OnboardingQuickSetupContent: Equatable {
+    let title: String
+    let message: String
+    let primaryCTA: String
+    let daxAnimation: DaxAnimation
+}
+
+extension OnboardingIntroContentProvider {
+
+    var quickSetupContent: OnboardingQuickSetupContent {
+        OnboardingQuickSetupContent(
+            title: UserText.Onboarding.QuickSetup.title,
+            message: UserText.Onboarding.QuickSetup.message,
+            primaryCTA: UserText.Onboarding.Skip.confirmSkipOnboardingCTA,
+            daxAnimation: .wingBottom
         )
     }
 

@@ -339,12 +339,11 @@ extension OnboardingView {
                     isVisible: $showBubbleContent,
                     skipTypingAnimation: $skipTypingAnimation,
                     restoreAction: {
-                        model.restoreSyncAccountAction()
                         animateContentTransition {
-                            model.startOnboardingAction(isResumingOnboarding: false)
+                            model.restoreSyncAccountAndContinueAction()
                         }
                     },
-                    skipAction: {
+                    secondaryAction: returningUserSecondaryAction {
                         model.restorePromptSkipAction()
                         model.skipOnboardingAction()
                     },
@@ -363,12 +362,35 @@ extension OnboardingView {
                             model.startOnboardingAction(isResumingOnboarding: false)
                         }
                     },
-                    skipAction: model.skipOnboardingAction,
+                    secondaryAction: dialogType == .default ? nil : returningUserSecondaryAction(measure: model.skipOnboardingAction),
                     onSkipOnboardingPresented: {
                         model.skipOnboardingPresented()
                     }
                 )
             }
+        }
+
+        /// "I've been here before" and "Skip". Opens Quick Setup here, or returns `.legacy` so the dialog swaps in the skip screen.
+        private func returningUserSecondaryAction(measure: @escaping () -> Void) -> () -> ReturningUserIntroRouting {
+            return {
+                measure()
+                let routing = model.returningUserIntroRouting()
+                if routing == .quickSetup {
+                    animateContentTransition {
+                        model.showQuickSetupAction()
+                    }
+                }
+                return routing
+            }
+        }
+
+        private func quickSetupView(content: OnboardingQuickSetupContent) -> some View {
+            QuickSetupContent(
+                content: content,
+                model: model.quickSetupViewModel,
+                isVisible: $showBubbleContent,
+                startBrowsingAction: model.confirmQuickSetupAction
+            )
         }
 
         private func setDefaultBrowserView(content: OnboardingComparisonContent) -> some View {
@@ -494,6 +516,8 @@ extension OnboardingView {
                 searchExperienceSelectionView(content: content)
             case let .duckAIQueryDialog(content):
                 duckAIQuerySelectionView(content: content)
+            case let .quickSetupDialog(content):
+                quickSetupView(content: content)
             }
         }
 
@@ -741,6 +765,8 @@ extension OnboardingView {
                 return content.daxAnimation
             case .duckAIQueryDialog(let content):
                 return content.daxAnimation
+            case .quickSetupDialog(let content):
+                return content.daxAnimation
             }
         }
 
@@ -904,7 +930,7 @@ private extension OnboardingView {
         case .downloadReasonDialog,
              .aiSearchSettingsDialog, .aiModelDialog,
              .toggleInputModeDialog, .keepDuckAIDialog, .adBlockingDialog, .tryVPNDialog,
-             .vpnActivationDialog, .subscriptionReminderDialog:
+             .vpnActivationDialog, .subscriptionReminderDialog, .quickSetupDialog:
             return BubbleBackedDialogConfiguration(
                 tailOffset: tailLeadingOffset,
                 tailDirection: .leading,

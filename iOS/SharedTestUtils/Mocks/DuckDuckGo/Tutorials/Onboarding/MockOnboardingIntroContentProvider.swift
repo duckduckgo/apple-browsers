@@ -39,9 +39,19 @@ class MockOnboardingIntroContentProvider: OnboardingIntroContentProviding {
     var tryVPNContent: OnboardingTryVPNContent = .mock
     var vpnActivationContent: OnboardingVPNActivationContent = .mock
     var subscriptionReminderContent: OnboardingSubscriptionReminderContent = .mock
+    var quickSetupContent: OnboardingQuickSetupContent = .mock
 }
 
 // MARK: - Helpers
+
+extension OnboardingQuickSetupContent {
+    static let mock = OnboardingQuickSetupContent(
+        title: "Quick Setup",
+        message: "Message",
+        primaryCTA: "Start Browsing",
+        daxAnimation: .wingBottom
+    )
+}
 
 extension OnboardingVPNActivationContent {
     static let mock = OnboardingVPNActivationContent(

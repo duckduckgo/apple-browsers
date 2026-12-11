@@ -1923,6 +1923,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// Hides the input with the draft kept; the too-large error goes, as it does on close.
     func inputHidden() {
         isPageTooLargeErrorShown = false
+        // Nothing was seen: an error masked while hidden must not count when the panel comes back.
+        pendingPageErrorReports.removeAll()
         omnibarController.inputHidden()
     }
 

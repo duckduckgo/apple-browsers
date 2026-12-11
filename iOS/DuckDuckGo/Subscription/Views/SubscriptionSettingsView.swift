@@ -61,8 +61,8 @@ struct SubscriptionSettingsViewV2: View {
     @State var isShowingSupportView = false
     @State var isShowingPlansView = false
     @State var isShowingUpgradeView = false
-    @State var isShowingTransactionError = false
-    @State private var transactionErrorMessageType: SubscriptionTransactionErrorAlert.MessageType = .general
+    @State var isShowingCancelDowngradeError = false
+    @State private var cancelDowngradeErrorMessageType: SubscriptionTransactionErrorAlert.MessageType = .general
 
     // MARK: - Onboarding state
 
@@ -95,16 +95,16 @@ struct SubscriptionSettingsViewV2: View {
                     isShowingSubscriptionError = true
                 }
             }
-            .onChange(of: viewModel.transactionError) { value in
+            .onChange(of: viewModel.cancelDowngradeError) { value in
                 if let messageType = SubscriptionTransactionErrorAlert.displayContent(for: value) {
-                    transactionErrorMessageType = messageType
-                    isShowingTransactionError = true
+                    cancelDowngradeErrorMessageType = messageType
+                    isShowingCancelDowngradeError = true
                 }
             }
-            .alert(isPresented: $isShowingTransactionError) {
+            .alert(isPresented: $isShowingCancelDowngradeError) {
                 SubscriptionTransactionErrorAlert.alert(
-                    for: transactionErrorMessageType,
-                    onDismiss: { viewModel.clearTransactionError() }
+                    for: cancelDowngradeErrorMessageType,
+                    onDismiss: { viewModel.clearCancelDowngradeError() }
                 )
             }
     }

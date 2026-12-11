@@ -1217,7 +1217,7 @@
                 "key": "entry",
                 "type": "string",
                 "description": "Which entry point opened the App Store subscription management screen",
-                "enum": ["cancellation", "manage", "undo_cancellation"]
+                "enum": ["cancellation", "manage"]
             },
             "freeTrial",
             {

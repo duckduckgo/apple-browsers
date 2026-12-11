@@ -37,7 +37,6 @@ enum SubscriptionOnboardingLaunchFailureReason: String {
 enum SubscriptionCancellationEntry: String {
     case cancellation
     case manage
-    case undoCancellation = "undo_cancellation"
 }
 
 enum SubscriptionDaysSincePurchaseBucket: String, Codable {

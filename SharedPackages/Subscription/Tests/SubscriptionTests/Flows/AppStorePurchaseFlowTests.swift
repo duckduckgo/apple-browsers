@@ -374,14 +374,14 @@ final class AppStorePurchaseFlowTests: XCTestCase {
         XCTAssertEqual(result, .failure(.cancelledByUser))
     }
 
-    func test_keepSubscription_transactionPendingAuthentication_marksPurchasePending() async {
+    func test_keepSubscription_transactionPendingAuthentication_doesNotMarkPurchasePending() async {
         givenProductOwnedBySignedInAccount()
         storePurchaseManagerMock.purchaseSubscriptionResult = .failure(.transactionPendingAuthentication)
 
         let result = await sut.keepSubscription(productID: "testSubscriptionID")
 
         XCTAssertEqual(result, .failure(.transactionPendingAuthentication))
-        XCTAssertTrue(pendingTransactionHandlerMock.markPurchasePendingCalled)
+        XCTAssertFalse(pendingTransactionHandlerMock.markPurchasePendingCalled)
     }
 
     private func givenProductOwnedBySignedInAccount() {

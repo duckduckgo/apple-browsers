@@ -77,7 +77,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         var isKeepingSubscription: Bool = false
         var cancelPendingDowngradeDetails: String?
         var cancelDowngradeTransactionStatus: CancelDowngradeOverlayStatus?
-        var transactionError: SubscriptionPurchaseError?
+        var cancelDowngradeError: SubscriptionPurchaseError?
 
         // Used to display stripe WebUI
         var stripeViewModel: SubscriptionExternalLinkViewModel?
@@ -105,8 +105,8 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     // Read only View State - Should only be modified from the VM
     @Published private(set) var state: State
 
-    /// Transaction error from cancel pending downgrade or Keep Subscription; use this for alert binding so SwiftUI reliably updates when set from callbacks.
-    @Published private(set) var transactionError: SubscriptionPurchaseError?
+    /// Cancel-downgrade error; use this for alert binding so SwiftUI reliably updates when set from callbacks.
+    @Published private(set) var cancelDowngradeError: SubscriptionPurchaseError?
 
     enum OnboardingSetupState {
         case hidden
@@ -196,13 +196,11 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     /// Turns renewal back on by re-purchasing the current product, or opens Apple's Manage Subscriptions sheet
     /// if the re-purchase fails for any reason other than the user cancelling or the purchase pending approval.
-    /// Shows the transaction error alert if the backend does not confirm the re-purchase.
     @MainActor
     func keepSubscription() async {
         guard !state.isKeepingSubscription, let subscription = state.subscriptionInfo else { return }
         state.isKeepingSubscription = true
         defer { state.isKeepingSubscription = false }
-        clearTransactionError()
 
         let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
         switch await appStorePurchaseFlow.keepSubscription(productID: productID) {
@@ -210,10 +208,11 @@ final class SubscriptionSettingsViewModel: ObservableObject {
             _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
         case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
             break
-        case .failure(.confirmationFailed(let error)):
-            setTransactionError(error)
+        case .failure(.confirmationFailed):
+            _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: true, loadingIndicator: false)
         case .failure:
-            await manageAppleSubscription(entry: .undoCancellation)
+            // No cancellation entry
+            await manageAppleSubscription(entry: nil)
         }
     }
 
@@ -447,8 +446,8 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         case .apple:
             guard state.cancelDowngradeTransactionStatus == nil else { return }
             state.cancelDowngradeTransactionStatus = .planChangeInProgress
-            state.transactionError = nil
-            transactionError = nil
+            state.cancelDowngradeError = nil
+            cancelDowngradeError = nil
             PixelKit.fire(Pixel.Event.subscriptionCancelPendingDowngradeClick)
             Task { await self.runCancelHandler() }
         case .google:
@@ -464,10 +463,10 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     private func runCancelHandler() async {
         guard let productId = state.subscriptionInfo?.availableChanges?.currentProductId else {
             state.cancelDowngradeTransactionStatus = nil
-            setTransactionError(nil)
+            setCancelDowngradeError(nil)
             return
         }
-        let setError: (AppStorePurchaseFlowError?) -> Void = { [weak self] in self?.setTransactionError($0) }
+        let setError: (AppStorePurchaseFlowError?) -> Void = { [weak self] in self?.setCancelDowngradeError($0) }
         let setStatus: (SubscriptionTransactionStatus) -> Void = { [weak self] in self?.setCancelDowngradeStatus($0) }
         await subscriptionFlowsExecuter.performTierChange(to: productId,
                                                           changeType: "upgrade",
@@ -490,13 +489,13 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         }
     }
 
-    /// Called by cancel pending downgrade and Keep Subscription when an error occurs.
+    /// Called by the cancel-downgrade performer callbacks when an error occurs.
     /// Maps AppStorePurchaseFlowError to SubscriptionPurchaseError so the view can reuse the same alert logic as the purchase flow.
     @MainActor
-    func setTransactionError(_ error: AppStorePurchaseFlowError?) {
+    func setCancelDowngradeError(_ error: AppStorePurchaseFlowError?) {
         let mapped = subscriptionPurchaseError(from: error)
-        state.transactionError = mapped
-        transactionError = mapped
+        state.cancelDowngradeError = mapped
+        cancelDowngradeError = mapped
     }
 
     private func subscriptionPurchaseError(from error: AppStorePurchaseFlowError?) -> SubscriptionPurchaseError? {
@@ -517,10 +516,10 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         }
     }
 
-    /// Called by the view when the user dismisses the transaction error alert.
-    func clearTransactionError() {
-        state.transactionError = nil
-        transactionError = nil
+    /// Called by the view when the user dismisses the cancel-downgrade error alert.
+    func clearCancelDowngradeError() {
+        state.cancelDowngradeError = nil
+        cancelDowngradeError = nil
     }
 
     // MARK: -
@@ -658,17 +657,21 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     // MARK: -
 
-    @MainActor private func manageAppleSubscription(entry: SubscriptionCancellationEntry) async {
+    @MainActor private func manageAppleSubscription(entry: SubscriptionCancellationEntry?) async {
         Logger.subscription.log("Managing Apple Subscription")
         if let subscriptionBefore = state.subscriptionInfo, subscriptionBefore.isActive {
             let url = subscriptionManager.url(for: .manageSubscriptionsInAppStore)
             if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
                 do {
                     try await AppStore.showManageSubscriptions(in: windowScene)
-                    cancellationInstrumentation.manageSubscriptionSheetShown()
+                    if entry != nil {
+                        cancellationInstrumentation.manageSubscriptionSheetShown()
+                    }
                     await refetchAndDetectCancellation(since: subscriptionBefore, entry: entry)
                 } catch {
-                    cancellationInstrumentation.appStoreSheetFailed(error)
+                    if entry != nil {
+                        cancellationInstrumentation.appStoreSheetFailed(error)
+                    }
                     self.openURL(url)
                 }
             } else {
@@ -677,10 +680,11 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         }
     }
 
-    @MainActor private func refetchAndDetectCancellation(since subscriptionBefore: DuckDuckGoSubscription, entry: SubscriptionCancellationEntry) async {
+    @MainActor private func refetchAndDetectCancellation(since subscriptionBefore: DuckDuckGoSubscription, entry: SubscriptionCancellationEntry?) async {
         // Force a refetch so the status reflects any change made in the App Store, and update Settings with it.
         _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: true, loadingIndicator: false)
-        guard subscriptionBefore.status == .autoRenewable,
+        guard let entry,
+              subscriptionBefore.status == .autoRenewable,
               state.subscriptionInfo?.status == .notAutoRenewable else { return }
         cancellationInstrumentation.appStoreSubscriptionCancelled(entry: entry, subscription: subscriptionBefore)
     }

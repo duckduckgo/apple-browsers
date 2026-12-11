@@ -283,8 +283,6 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         case .failure(.purchaseFailed(StorePurchaseManagerError.productNotFound)):
             Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not in the launch product list")
             return .failure(.noProductsFound)
-        case .failure(.transactionPendingAuthentication):
-            pendingTransactionHandler?.markPurchasePending()
         case .failure:
             break
         }

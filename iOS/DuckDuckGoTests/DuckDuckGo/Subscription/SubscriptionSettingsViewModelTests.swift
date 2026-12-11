@@ -670,22 +670,22 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertNil(sut.state.cancelDowngradeTransactionStatus)
     }
 
-    func testSetTransactionError_SetsTransactionErrorInState() async  {
+    func testSetCancelDowngradeError_SetsCancelDowngradeErrorInState() async  {
         sut = makeSUT()
         let error = AppStorePurchaseFlowError.purchaseFailed(NSError(domain: "Test", code: -1))
 
-        sut.setTransactionError(error)
+        sut.setCancelDowngradeError(error)
 
-        XCTAssertEqual(sut.state.transactionError, .purchaseFailed)
+        XCTAssertEqual(sut.state.cancelDowngradeError, .purchaseFailed)
     }
 
-    func testClearTransactionError_ClearsErrorInState() {
+    func testClearCancelDowngradeError_ClearsErrorInState() {
         sut = makeSUT()
-        sut.setTransactionError(AppStorePurchaseFlowError.purchaseFailed(NSError(domain: "Test", code: -1)))
+        sut.setCancelDowngradeError(AppStorePurchaseFlowError.purchaseFailed(NSError(domain: "Test", code: -1)))
 
-        sut.clearTransactionError()
+        sut.clearCancelDowngradeError()
 
-        XCTAssertNil(sut.state.transactionError)
+        XCTAssertNil(sut.state.cancelDowngradeError)
     }
 
     // MARK: - Onboarding State
@@ -1064,29 +1064,18 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionProductID, subscription.productId)
     }
 
-    func testKeepSubscription_WhenConfirmationFails_ShowsTransactionErrorAlert() async {
+    func testKeepSubscription_WhenConfirmationFails_ReloadsStatus() async {
         mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         appStorePurchaseFlow.keepSubscriptionResult = .failure(.confirmationFailed(.purchaseFailed(NSError(domain: "Test", code: -1))))
         sut = makeSUT()
         await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
 
         await sut.keepSubscription()
 
-        XCTAssertEqual(sut.transactionError, .purchaseFailed)
-        XCTAssertEqual(sut.state.subscriptionInfo?.status, .notAutoRenewable)
-    }
-
-    func testKeepSubscription_WhenConfirmationMissesEntitlements_ShowsNoAlert() async {
-        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
-        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        appStorePurchaseFlow.keepSubscriptionResult = .failure(.confirmationFailed(.missingEntitlements))
-        sut = makeSUT()
-        await loadSubscriptionWithoutRefresh()
-
-        await sut.keepSubscription()
-
-        XCTAssertNil(SubscriptionTransactionErrorAlert.displayContent(for: sut.transactionError))
+        XCTAssertEqual(sut.state.subscriptionInfo?.status, .autoRenewable)
+        XCTAssertFalse(sut.isEligibleToKeepSubscription)
     }
 
     func testKeepSubscription_WhenCancelledByUser_KeepsStatusWithoutRefresh() async {

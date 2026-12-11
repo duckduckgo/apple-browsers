@@ -42,6 +42,9 @@ extension OnboardingRebranding {
         @Environment(\.onboardingTheme) private var theme
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+        /// Global Y of the bubble's bottom edge; Dax is sized to fit the space below it.
+        @State private var bubbleBottomY: CGFloat = 0
+
         let content: OnboardingEndOfJourneyContent
         let onAction: (OnboardingEndOfJourneyAction) -> Void
 
@@ -78,23 +81,30 @@ extension OnboardingRebranding {
         }
 
         var body: some View {
-            OnboardingBubbleView(tailPosition: content.daxAnimation != nil && !OnboardingBubbleAnimationMetrics.shouldHideBubbleTail(for: dynamicTypeSize) ? .bottom(offset: 0.2, direction: .leading) : nil) {
-                dialogContent
-            }
-            .if(content.isManuallyDismissable) { view in
-                view.onboardingDismissable {
-                    onAction(.manualDismiss)
-                }
-            }
-            .padding(theme.contextualOnboardingMetrics.containerPadding)
-            .applyMaxDialogWidth(iPhoneLandscape: theme.contextualOnboardingMetrics.maxContainerWidth, iPad: theme.contextualOnboardingMetrics.maxContainerWidth)
-            .overlay {
-                // Bottom, keyboard-aware Dax on every non-compact device. Hidden on compact (no room)
-                // and when the content opts out (e.g. the chat-path completion).
+            ZStack(alignment: .top) {
+                // Dax at the bottom of the screen, only when the content provides one (iPad)
+                // and the device isn't compact.
                 if let daxAnimation = content.daxAnimation, !OnboardingBubbleAnimationMetrics.isCompactDevice {
-                    ScreenBottomDaxOverlay(animation: daxAnimation)
+                    ScreenBottomDaxOverlay(animation: daxAnimation, bubbleBottomY: bubbleBottomY)
                 }
+
+                OnboardingBubbleView(tailPosition: content.daxAnimation != nil && !OnboardingBubbleAnimationMetrics.shouldHideBubbleTail(for: dynamicTypeSize) ? .bottom(offset: 0.2, direction: .leading) : nil) {
+                    dialogContent
+                }
+                .if(content.isManuallyDismissable) { view in
+                    view.onboardingDismissable {
+                        onAction(.manualDismiss)
+                    }
+                }
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: EndOfJourneyBubbleBottomPreferenceKey.self, value: proxy.frame(in: .global).maxY)
+                    }
+                )
+                .padding(theme.contextualOnboardingMetrics.containerPadding)
+                .applyMaxDialogWidth(iPhoneLandscape: theme.contextualOnboardingMetrics.maxContainerWidth, iPad: theme.contextualOnboardingMetrics.maxContainerWidth)
             }
+            .onPreferenceChange(EndOfJourneyBubbleBottomPreferenceKey.self) { bubbleBottomY = $0 }
         }
 
         @ViewBuilder
@@ -171,71 +181,89 @@ extension OnboardingEndOfJourneyIcon {
 
 // MARK: - Screen-Bottom Dax Overlay
 
-/// Positions Dax at the screen bottom via global coordinates; re-anchors to the keyboard's
-/// top edge when the keyboard is visible so it doesn't get covered. Renders beyond the
-/// hosting controller's bounds (which doesn't clip).
+/// Reports the bubble's bottom edge (global Y) so the overlay can size Dax to the space below it.
+private struct EndOfJourneyBubbleBottomPreferenceKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+/// Dax standing at the bottom of the screen, or on top of the keyboard when it's visible.
+/// Scaled down to fit between the bubble and that edge (never above `maxDaxHeight`), and hidden
+/// below `DaxAnimation.minVisibleHeight`, e.g. iPad landscape with the keyboard up.
+/// Uses global coordinates, so it can draw outside the hosting view's bounds.
 struct ScreenBottomDaxOverlay: View {
     let animation: DaxAnimation
+    /// Global Y of the bubble's bottom edge. `0` until measured; Dax stays hidden until then.
+    let bubbleBottomY: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var keyboard = KeyboardResponder()
 
-    private static let screenBottomPadding: CGFloat = 60
-    /// `0` so Dax's bounding box rests directly on the keyboard's top edge.
+    /// Space kept between the bubble (including its tail) and the top of Dax.
+    private static let gapBelowBubble: CGFloat = 24
+    /// Matches Dax's size on the intro screen (`.thumbUp` at ~0.72 on iPad). This bubble is shorter,
+    /// so without a cap Dax would show at full size and look bigger than on the intro.
+    private static let maxDaxHeight: CGFloat = 253
+    /// Gap between Dax's feet and the bottom safe area when the keyboard is hidden.
+    private static let screenBottomPadding: CGFloat = 0
+    /// Gap between Dax's feet and the keyboard's top edge.
     private static let keyboardTopPadding: CGFloat = 0
-    /// Matches the standard iOS keyboard show/hide curve.
+    /// Approximates the keyboard's show/hide timing (its exact curve isn't available to SwiftUI).
     private static let keyboardFollowAnimation: Animation = .easeInOut(duration: 0.25)
-
-    private var xOffset: CGFloat {
-        switch animation.position {
-        case .left(_, let xOffset): return xOffset
-        default: return 0
-        }
-    }
 
     var body: some View {
         GeometryReader { proxy in
             let globalFrame = proxy.frame(in: .global)
-            let windowHeight: CGFloat = {
-                UIApplication.shared.connectedScenes
-                    .compactMap { $0 as? UIWindowScene }
-                    .first?
-                    .keyWindow?.bounds.height ?? globalFrame.maxY
-            }()
+            let keyWindow = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first?
+                .keyWindow
+            let windowHeight = keyWindow?.bounds.height ?? globalFrame.maxY
+            // Where the background illustration ends; Dax stands on it.
+            let screenFloorY = windowHeight - (keyWindow?.safeAreaInsets.bottom ?? 0) - Self.screenBottomPadding
 
-            let xCenter = animation.size.width / 2 + xOffset
+            // Global Y of the keyboard's top edge, when visible.
+            let keyboardTopY: CGFloat? = keyboard.keyboardFrame.height > 0
+                ? keyboard.keyboardFrame.minY - Self.keyboardTopPadding
+                : nil
 
-            // Anchor above the screen bottom, or above the keyboard top when visible.
-            // `keyboardFrame` is in window coords; convert to local via `globalFrame.minY`.
-            let distanceToScreenBottom = windowHeight - globalFrame.maxY
-            let screenBottomYCenter = proxy.size.height + distanceToScreenBottom - Self.screenBottomPadding - animation.size.height / 2
+            // Dax stands on the keyboard when visible, otherwise on the screen floor. The animation's own `bottomPadding` is ignored
+            let floorY = keyboardTopY ?? screenFloorY
+            let availableHeight = min(Self.maxDaxHeight, floorY - bubbleBottomY - Self.gapBelowBubble)
 
-            let yCenter: CGFloat = {
-                let keyboardFrame = keyboard.keyboardFrame
-                guard keyboardFrame.height > 0 else { return screenBottomYCenter }
-                let localKeyboardTop = keyboardFrame.minY - globalFrame.minY
-                return localKeyboardTop - Self.keyboardTopPadding - animation.size.height / 2
-            }()
-
-            // Reduce Motion: freeze at the intended final frame.
-            let mode: LottiePlaybackMode = {
-                if reduceMotion {
-                    let finalProgress = animation.twoStagesAnimation.map { AnimationProgressTime($0) } ?? 1.0
-                    return .paused(at: .progress(finalProgress))
+            if bubbleBottomY > 0, let fitted = animation.scaledToFit(maxHeight: availableHeight) {
+                Lottie.LottieView {
+                    try await DotLottieFile.asset(named: animation.animationName)
                 }
-                return .playing(.toProgress(1, loopMode: .playOnce))
-            }()
-
-            Lottie.LottieView {
-                try await DotLottieFile.asset(named: animation.animationName)
+                .playbackMode(playbackMode)
+                .resizable()
+                // Stable ID: resizing with the keyboard doesn't restart the animation.
+                .id(animation.animationName)
+                .frame(width: fitted.size.width, height: fitted.size.height)
+                .position(x: fitted.size.width / 2 + xOffset(of: fitted),
+                          y: floorY - globalFrame.minY - fitted.size.height / 2)
+                .animation(reduceMotion ? nil : Self.keyboardFollowAnimation, value: keyboard.keyboardFrame)
             }
-            .playbackMode(mode)
-            .resizable()
-            .frame(width: animation.size.width, height: animation.size.height)
-            .position(x: xCenter, y: yCenter)
-            .animation(reduceMotion ? nil : Self.keyboardFollowAnimation, value: keyboard.keyboardFrame)
         }
         .allowsHitTesting(false)
+    }
+
+    /// Reduce Motion: freeze at the intended final frame.
+    private var playbackMode: LottiePlaybackMode {
+        if reduceMotion {
+            let finalProgress = animation.twoStagesAnimation.map { AnimationProgressTime($0) } ?? 1.0
+            return .paused(at: .progress(finalProgress))
+        }
+        return .playing(.toProgress(1, loopMode: .playOnce))
+    }
+
+    private func xOffset(of animation: DaxAnimation) -> CGFloat {
+        switch animation.position {
+        case .left(_, let xOffset): return xOffset
+        default: return 0
+        }
     }
 }
 

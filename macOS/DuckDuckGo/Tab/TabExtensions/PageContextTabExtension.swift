@@ -435,7 +435,9 @@ final class PageContextTabExtension {
     /// Tells the sidebar a page the user asked for couldn't be read. Never replaces a page already
     /// attached, and leaves passive collects alone: they send a bare nil.
     private func deliverReadFailure(_ error: AIChatPageContextError) {
-        guard cachedPageContext?.hasAttachedPage != true else { return }
+        guard featureFlagger.isFeatureOn(.aiChatPageContext),
+              !isLinkedPageInSlot, !isLinkedPageUnavailable,
+              cachedPageContext?.hasAttachedPage != true else { return }
         cachedPageContext = nil
         aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContextError(error)
     }

@@ -144,7 +144,7 @@ struct ContextualOnboardingContentProviderTests {
         let content = sut.endOfJourneyContent
 
         // THEN
-        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .thumbUp
+        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .wingLeft
         #expect(content.daxAnimation == expectedDaxAnimation)
     }
 
@@ -158,7 +158,7 @@ struct ContextualOnboardingContentProviderTests {
         let content = sut.endOfJourneyContent
 
         // THEN
-        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .thumbUp
+        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .wingLeft
         #expect(content.daxAnimation == expectedDaxAnimation)
     }
 
@@ -173,7 +173,7 @@ struct ContextualOnboardingContentProviderTests {
 
         // THEN
         #expect(content.message == UserText.Onboarding.ContextualOnboarding.EndOfJourney.aiMessage)
-        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .thumbUp
+        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .wingLeft
         #expect(content.daxAnimation == expectedDaxAnimation)
     }
 

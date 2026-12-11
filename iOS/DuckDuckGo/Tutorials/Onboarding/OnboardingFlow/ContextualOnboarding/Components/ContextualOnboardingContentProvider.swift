@@ -115,7 +115,7 @@ extension ContextualOnboardingContentProvider {
             primaryAction: .tryDuckAI,
             secondaryCTA: tryAI.secondaryCTA,
             secondaryAction: .skip,
-            daxAnimation: isIphone ? nil : .thumbUp,
+            daxAnimation: isIphone ? nil : .wingLeft,
             isManuallyDismissable: false
         )
     }
@@ -130,7 +130,7 @@ extension ContextualOnboardingContentProvider {
             primaryAction: .completeAndActivateSearch,
             secondaryCTA: nil,
             secondaryAction: nil,
-            daxAnimation: isIphone ? nil : .thumbUp,
+            daxAnimation: isIphone ? nil : .wingLeft,
             isManuallyDismissable: true
         )
     }

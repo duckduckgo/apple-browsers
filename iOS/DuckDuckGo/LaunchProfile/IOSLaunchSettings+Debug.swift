@@ -44,7 +44,8 @@ extension IOSLaunchSettings {
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
-         daysSinceInstall(statistics)]
+         daysSinceInstall(statistics),
+         resetToolbarRevealTip(appDefaults)]
         + atRiskSegmentFakes(appDefaults.keyedStoring())
         + customConfigurationURLs(urlStore)
         + subscriptionTokenRefresh(appKeyValueStore)
@@ -61,6 +62,15 @@ extension IOSLaunchSettings {
                        summary: "Pins the Segment Skip analytics disclaimer hidden (true) or shown (false).") { (isHidden: Bool) in
             SegmentSkipPreferences(store: try keyValueStore()).shouldHideDisclosure = isHidden
         }]
+    }
+
+    static func resetToolbarRevealTip(_ appDefaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("debug.resetToolbarRevealTip",
+                      summary: "Resets the toolbar reveal tip before the next eligible toolbar hide.") { (shouldReset: Bool) in
+            if shouldReset {
+                ToolbarRevealTipPresenter.requestReset(in: appDefaults)
+            }
+        }
     }
 
     static func onboardingUserType(_ settings: AppSettings) -> LaunchSetting {

@@ -32,6 +32,7 @@ let package = Package(
         .library(name: "History", targets: ["History"]),
         .library(name: "Suggestions", targets: ["Suggestions"]),
         .library(name: "SpecialErrorPages", targets: ["SpecialErrorPages"]),
+        .library(name: "OfflineGames", targets: ["OfflineGames"]),
         .library(name: "DuckPlayer", targets: ["DuckPlayer"]),
         .library(name: "MaliciousSiteProtection", targets: ["MaliciousSiteProtection"]),
         .library(name: "PixelExperimentKit", targets: ["PixelExperimentKit"]),
@@ -411,6 +412,13 @@ let package = Package(
             ]
         ),
         .target(
+            name: "OfflineGames",
+            exclude: ["games-offline.json"],
+            resources: [
+                .copy("Resources/games")
+            ]
+        ),
+        .target(
             name: "DuckPlayer",
             dependencies: [
                 .product(name: "Common", package: "Common"),
@@ -778,6 +786,10 @@ let package = Package(
                 .product(name: "UserScript", package: "UserScript"),
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
+        .testTarget(
+            name: "OfflineGamesTests",
+            dependencies: ["OfflineGames"]
         ),
         .testTarget(
             name: "SpecialErrorPagesTests",

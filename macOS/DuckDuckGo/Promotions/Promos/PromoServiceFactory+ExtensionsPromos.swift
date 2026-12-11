@@ -20,19 +20,19 @@ import Foundation
 
 extension PromoServiceFactory {
 
-    static let extensionsAutofillSettingsPromoID = "extensions-autofill-settings"
+    static let extensionsPasswordSettingsPromoID = "extensions-password-settings"
 
-    /// Extensions promo at the top of Passwords & Autofill settings, where it takes the place of the sync setup promo.
+    /// Extensions promo at the top of Passwords & Autofill settings. The sync setup promo goes first there; this one shows when it doesn't.
     @MainActor
-    static func extensionsAutofillSettings(dependencies: PromoDependencies) -> Promo {
+    static func extensionsPasswordSettings(dependencies: PromoDependencies) -> Promo {
         InternalPromo(
-            id: extensionsAutofillSettingsPromoID,
+            id: extensionsPasswordSettingsPromoID,
             triggers: [.autofillSettingsOpened],
             initiated: .app,
             promoType: PromoType(.inlineTip),
             context: .global,
             conflictingPromoIDs: [syncSetupAutofillPromoID],
-            delegate: dependencies.extensionsAutofillSettingsPromoDelegate
+            delegate: dependencies.extensionsPasswordSettingsPromoDelegate
         )
     }
 }

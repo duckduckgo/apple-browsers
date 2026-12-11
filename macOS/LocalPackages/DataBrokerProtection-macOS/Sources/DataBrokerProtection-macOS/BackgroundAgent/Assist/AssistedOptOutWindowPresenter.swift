@@ -76,6 +76,7 @@ final class AssistedOptOutWindowPresenter: AssistedOptOutPresenting {
         } else {
             if !applicationIsActive { activateApplication() }
             window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
         }
     }
 
@@ -102,19 +103,21 @@ final class AssistedOptOutWindowPresenter: AssistedOptOutPresenting {
 @MainActor
 final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
     private static let addressItem = NSToolbarItem.Identifier("AssistedOptOutAddress")
-    private static let statusItem = NSToolbarItem.Identifier("AssistedOptOutStatus")
+    private static let panelWidth: CGFloat = 300
 
     private let session: AssistedOptOutSession
     private let page = AssistedOptOutPageModel()
     private let confirmStop: AssistedOptOutStopConfirmation
     private let onClose: @MainActor () -> Void
     private let pageView = NSView()
-    private let edgeView = AssistedOptOutEdgeOverlayView()
+    private let lockView = AssistedOptOutPageLockView()
     private let coverView: NSView
+    private var panelViews: [NSView] = []
+    private var panelWidths: [(constraint: NSLayoutConstraint, width: CGFloat)] = []
     private var cancellables = Set<AnyCancellable>()
     private var isClosed = false
     private var isConfirmingStop = false
-    private weak var statusToolbarItem: NSToolbarItem?
+    private weak var embeddedWebView: WKWebView?
 
     init(session: AssistedOptOutSession, window: NSWindow,
          loadFavicon: @escaping @MainActor (AssistedOptOut.DataBroker) async -> Data?,
@@ -123,7 +126,11 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         self.session = session
         self.confirmStop = confirmStop
         self.onClose = onClose
-        coverView = AssistedOptOutHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutPageCover(session: session)))
+        coverView = AssistedOptOutHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutPageCover(
+            session: session,
+            close: { [weak window] in window?.performClose(nil) },
+            loadFavicon: loadFavicon
+        )))
         window.title = AssistedOptOutText.removingFrom(session.broker.name)
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
@@ -137,7 +144,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         window.toolbar = toolbar
-        window.contentView = makeContentView(loadFavicon: loadFavicon)
+        window.contentView = makeContentView()
         observeSession()
     }
 
@@ -156,10 +163,10 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
 
     static func presentStopConfirmation(in window: NSWindow, broker: AssistedOptOut.DataBroker, completion: @escaping @MainActor (Bool) -> Void) {
         let alert = NSAlert()
-        alert.messageText = AssistedOptOutText.stopConfirmationTitle(broker.name)
-        alert.informativeText = AssistedOptOutText.stopConfirmationDetail
+        alert.messageText = AssistedOptOutText.stopConfirmationTitle
+        alert.informativeText = AssistedOptOutText.stopConfirmationDetail(broker.name)
         alert.addButton(withTitle: AssistedOptOutText.keepGoing)
-        alert.addButton(withTitle: AssistedOptOutText.stop).hasDestructiveAction = true
+        alert.addButton(withTitle: AssistedOptOutText.stopAndClose).hasDestructiveAction = true
         alert.beginSheetModal(for: window) { response in
             MainActor.assumeMainThread {
                 completion(response == .alertSecondButtonReturn)
@@ -167,18 +174,23 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         }
     }
 
-    private func makeContentView(loadFavicon: @escaping @MainActor (AssistedOptOut.DataBroker) async -> Data?) -> NSView {
+    private func makeContentView() -> NSView {
         let content = AssistedOptOutBackgroundView()
+        pageView.wantsLayer = true
+        pageView.layer?.backgroundColor = NSColor.black.cgColor
         let panel = AssistedOptOutHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutStepsPanel(
             session: session,
             close: { [weak self] in self?.window?.performClose(nil) },
-            loadFavicon: loadFavicon
+            stop: { [weak self] in self?.confirmStopping() }
         )))
         // A separator's orientation comes from its initial frame. A zero frame makes it horizontal, and its height then collapses the window.
         let divider = NSBox(frame: NSRect(x: 0, y: 0, width: 1, height: 100))
         divider.boxType = .separator
+        let panelWidth = panel.widthAnchor.constraint(equalToConstant: Self.panelWidth)
+        let dividerWidth = divider.widthAnchor.constraint(equalToConstant: 1)
+        panelWidths = [(panelWidth, Self.panelWidth), (dividerWidth, 1)]
 
-        for (view, superview) in [(coverView, pageView), (pageView, content), (edgeView, content),
+        for (view, superview) in [(coverView, pageView), (pageView, content), (lockView, content),
                                   (divider, content), (panel, content)] as [(NSView, NSView)] {
             view.translatesAutoresizingMaskIntoConstraints = false
             superview.addSubview(view)
@@ -190,13 +202,14 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
             divider.leadingAnchor.constraint(equalTo: pageView.trailingAnchor),
             divider.topAnchor.constraint(equalTo: content.topAnchor),
             divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            divider.widthAnchor.constraint(equalToConstant: 1),
+            dividerWidth,
             panel.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
             panel.topAnchor.constraint(equalTo: content.topAnchor),
             panel.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             panel.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            panel.widthAnchor.constraint(equalToConstant: 320)
-        ] + pinned(coverView, to: pageView) + pinned(edgeView, to: pageView))
+            panelWidth
+        ] + pinned(coverView, to: pageView) + pinned(lockView, to: pageView))
+        panelViews = [divider, panel]
         return content
     }
 
@@ -231,11 +244,14 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
 
     private func embed(_ webView: WKWebView) {
         guard webView.superview !== pageView else { return }
+        // Try again runs on a new web view, so the failed run's page goes.
+        embeddedWebView?.removeFromSuperview()
+        embeddedWebView = webView
         webView.removeFromSuperview()
         webView.translatesAutoresizingMaskIntoConstraints = false
         pageView.addSubview(webView, positioned: .below, relativeTo: coverView)
         NSLayoutConstraint.activate(pinned(webView, to: pageView))
-        (webView as? UserInputIgnoring)?.ignoresUserInput = ignoresPageInput(in: session.phase)
+        updatePageLock(of: webView, for: session.phase)
         page.observe(webView)
     }
 
@@ -245,27 +261,23 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         let showsPage = hasLoadedPage || phase == .userTurn || phase == .submitted
         if showsPage, !hasLoadedPage { page.revealPage() }
         coverView.isHidden = phase != .ready && showsPage
-        styleStatusItem(for: phase)
-        switch phase {
-        case .ready, .submitted, .queued, .agentInControl:
-            edgeView.setEdge(.none)
-        case .userTurn:
-            edgeView.setEdge(.user)
-            if let webView = session.webView { window?.makeFirstResponder(webView) }
+        // The start screen fills the window; the side panel appears once the run starts.
+        let showsPanel = phase != .ready
+        panelViews.forEach { $0.isHidden = !showsPanel }
+        panelWidths.forEach { $0.constraint.constant = showsPanel ? $0.width : 0 }
+        if phase == .userTurn, let webView = session.webView {
+            window?.makeFirstResponder(webView)
         }
-        (session.webView as? UserInputIgnoring)?.ignoresUserInput = ignoresPageInput(in: phase)
+        lockView.isLocked = Self.locksPage(in: phase)
+        if let webView = embeddedWebView { updatePageLock(of: webView, for: phase) }
     }
 
-    /// The user can watch but not type or click into the page while DuckDuckGo fills it in.
-    private func ignoresPageInput(in phase: AssistedAttemptPhase) -> Bool {
-        phase == .queued || phase == .agentInControl
+    private func updatePageLock(of webView: WKWebView, for phase: AssistedAttemptPhase) {
+        (webView as? UserInputIgnoring)?.ignoresUserInput = Self.locksPage(in: phase)
     }
 
-    private func styleStatusItem(for phase: AssistedAttemptPhase) {
-        guard #available(macOS 26.0, *), let statusToolbarItem else { return }
-        let isAgentInControl = phase == .queued || phase == .agentInControl
-        statusToolbarItem.style = isAgentInControl ? .prominent : .plain
-        statusToolbarItem.backgroundTintColor = isAgentInControl ? .black : nil
+    private static func locksPage(in phase: AssistedAttemptPhase) -> Bool {
+        phase == .queued || phase == .agentInControl || phase == .submitted || phase == .failed
     }
 
     override func close() {
@@ -274,7 +286,7 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.addressItem, .flexibleSpace, Self.statusItem]
+        [Self.addressItem, .flexibleSpace]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -283,21 +295,9 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        let view: NSView
-        switch itemIdentifier {
-        case Self.addressItem:
-            view = NSHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutAddress(session: session, page: page)))
-        case Self.statusItem:
-            view = NSHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutStatus(session: session)))
-        default:
-            return nil
-        }
+        guard itemIdentifier == Self.addressItem else { return nil }
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        item.view = view
-        if itemIdentifier == Self.statusItem {
-            statusToolbarItem = item
-            styleStatusItem(for: session.phase)
-        }
+        item.view = NSHostingView(rootView: AssistedOptOutAppearanceRoot(content: AssistedOptOutAddress(session: session, page: page)))
         return item
     }
 
@@ -306,20 +306,24 @@ final class AssistedOptOutWindowController: NSWindowController, NSWindowDelegate
         switch session.phase {
         case .submitted:
             return true
-        case .ready:
-            // Nothing has started yet, so cancel without asking.
+        case .ready, .failed:
+            // Nothing is running, so cancel without asking.
             session.requestCancel()
             return false
         case .queued, .agentInControl, .userTurn:
-            break
+            confirmStopping()
+            return false
         }
-        guard !isConfirmingStop else { return false }
+    }
+
+    /// Asks before stopping a running removal, from the Stop button or the window's close button.
+    private func confirmStopping() {
+        guard let window, !isConfirmingStop else { return }
         isConfirmingStop = true
-        confirmStop(sender, session.broker) { [weak self] confirmed in
+        confirmStop(window, session.broker) { [weak self] confirmed in
             self?.isConfirmingStop = false
             if confirmed { self?.session.requestCancel() }
         }
-        return false
     }
 
     func windowWillClose(_ notification: Notification) {

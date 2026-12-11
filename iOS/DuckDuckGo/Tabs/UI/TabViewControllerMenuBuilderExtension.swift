@@ -33,6 +33,7 @@ import DuckPlayer
 import UIComponents
 import FeatureFlags_iOS
 import PixelKit
+import Subscription
 import AIChat
 import WebPageTranslation
 
@@ -118,6 +119,10 @@ extension TabViewController {
 
         if shouldShowReportBrokenSite {
             entries.append(buildReportBrokenSiteEntry())
+        }
+
+        if let hideToolbarEntry = buildHideToolbarEntry(useSmallIcon: true) {
+            entries.append(hideToolbarEntry)
         }
 
         if link != nil {
@@ -526,6 +531,15 @@ extension TabViewController {
                                          action: { [weak self] in
             self?.onReportBrokenSiteAction()
         })
+    }
+
+    private func buildHideToolbarEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        guard canRequestHideToolbar else { return nil }
+        return .regular(name: UserText.actionHideToolbar,
+                        image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.expand : DesignSystemImages.Glyphs.Size24.expand,
+                        accessibilityIdentifier: "BrowsingMenu.HideToolbar") { [weak self] in
+            self?.requestHideToolbar()
+        }
     }
     
     private func buildClearDataEntry(clearTabsAndData: @escaping () -> Void, useSmallIcon: Bool = true) -> BrowsingMenuEntry {
@@ -1012,10 +1026,12 @@ extension TabViewController {
                 detailBadge = UserText.actionVPNFreeTrialBadge
                 accessibilityLabel = "\(UserText.actionVPN), \(UserText.actionVPNFreeTrialBadge)"
             }
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .noPromo:
             showNotificationDot = false
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .subscribed:
             if case .connected = AppDependencyProvider.shared.connectionObserver.recentValue {
                 image = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOn : DesignSystemImages.Glyphs.Size24.vpn
@@ -1035,12 +1051,13 @@ extension TabViewController {
                                          showNotificationDot: showNotificationDot,
                                          customDotColor: customDotColor,
                                          detailText: showStatusStringInDetail ? detailText : nil,
-                                         detailBadge: detailBadge) { [weak self] in
+                                         detailBadge: detailBadge) { [weak self, pixelFiring] in
             self?.onOpenVPNAction(with: vpnPromoHelper)
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
-                PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick)
+                pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                  options: .parameters([AttributionParameter.origin: origin.rawValue]))
             case .subscribed:
                 break
             }
@@ -1236,6 +1253,10 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         guard shouldShowReportBrokenSite else { return nil }
         return buildReportBrokenSiteEntry(useSmallIcon: false)
     }
+
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? {
+        buildHideToolbarEntry(useSmallIcon: false)
+    }
     
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? {
         return buildUseNewDuckAddressEntry(useSmallIcon: false)
@@ -1253,10 +1274,13 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     private func buildTranslateEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
         guard pageTranslationOfferProvider?.isEnabled == true, let offer = pageTranslationOffer?.offer else { return nil }
         let state = pageTranslationState
-        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current)
+        // The small-icon entry is for the popup menu, which shows no detail text.
+        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current, languageInDetail: !useSmallIcon)
         return BrowsingMenuEntry.regular(name: content.name,
+                                         accessibilityLabel: content.accessibilityLabel,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
                                          showNotificationDot: showsTranslationMenuDot,
+                                         detailText: content.detail,
                                          isEnabled: content.isEnabled) { [weak self] in
             // The open menu can show an older page or state than the tab's; act on the tab's.
             guard let self, let offer = pageTranslationOffer?.offer else { return }

@@ -24,6 +24,26 @@ import XCTest
 @available(macOS 15.4, iOS 18.4, *)
 @MainActor
 final class CPMNetworkProcessRecoveryTests: XCTestCase {
+    func testReadingIdentifierDoesNotCreateNetworkProcess() throws {
+        let store = WKWebsiteDataStore.nonPersistent()
+        let existsKey = "_networkProcessExists"
+        try XCTSkipUnless(store.responds(to: NSSelectorFromString(existsKey)))
+        XCTAssertEqual(store.value(forKey: existsKey) as? Bool, false)
+
+        XCTAssertNil(CPMNetworkProcessRecovery.networkProcessIdentifier(store))
+
+        XCTAssertEqual(store.value(forKey: existsKey) as? Bool, false)
+    }
+
+    func testReadingIdentifierReturnsExistingProcessIdentifier() throws {
+        let store = WKWebsiteDataStore.nonPersistent()
+        let identifierKey = "_networkProcessIdentifier"
+        try XCTSkipUnless(store.responds(to: NSSelectorFromString(identifierKey)))
+        let identifier = try XCTUnwrap(store.value(forKey: identifierKey) as? NSNumber).int32Value
+
+        XCTAssertEqual(CPMNetworkProcessRecovery.networkProcessIdentifier(store), identifier)
+    }
+
     private let flagUpdates = PassthroughSubject<Void, Never>()
     private var flagReads = 0
     private var processReads = 0

@@ -1,5 +1,5 @@
 //
-//  ExtensionsAutofillSettingsPromoView.swift
+//  ExtensionsPasswordSettingsPromoView.swift
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -25,7 +25,7 @@ import SwiftUIExtensions
 import WebExtensions
 
 /// Card in Passwords & Autofill settings that offers to add a password manager extension, or points to the ones the catalog has.
-struct ExtensionsAutofillSettingsPromoView: View {
+struct ExtensionsPasswordSettingsPromoView: View {
 
     let offer: PasswordManagerPromoOffer
     let onViewExtensions: () -> Void
@@ -125,6 +125,7 @@ struct ExtensionsAutofillSettingsPromoView: View {
         case .install(let listing, _):
             HStack(spacing: Metrics.buttonSpacing) {
                 Button(UserText.notNow, action: onDismiss)
+                    .buttonStyle(DismissActionButtonStyle(stateColors: .themedDismissButton))
                 primaryButton(UserText.extensionsPromoInstallButton) {
                     onAddExtension(listing)
                 }
@@ -136,9 +137,7 @@ struct ExtensionsAutofillSettingsPromoView: View {
 
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(.borderedProminent)
-            // On the button alone: a tint on the row would also color "Not Now".
-            .rebrandedControlTint()
+            .buttonStyle(DefaultActionButtonStyle(enabled: true, stateColors: .themedActionButton))
     }
 
     private enum Metrics {

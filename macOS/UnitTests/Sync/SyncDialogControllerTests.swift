@@ -41,6 +41,9 @@ private final class MockUserAuthenticator: UserAuthenticating {
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool {
         stubIsAuthenticationPromptNeeded
     }
+    func canAuthenticate() -> Bool {
+        true
+    }
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason, result: @escaping (DeviceAuthenticationResult) -> Void) {
         result(nextResult())
     }

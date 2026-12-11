@@ -57,7 +57,7 @@ final class ExtensionsPromoDelegateTests: XCTestCase {
         sut.visibleOfferPublisher
             .sink { [unowned self] in visibleOffers.append($0) }
             .store(in: &cancellables)
-        let task = Task { await sut.show(history: PromoHistoryRecord(id: PromoServiceFactory.extensionsAutofillSettingsPromoID), force: false) }
+        let task = Task { await sut.show(history: PromoHistoryRecord(id: PromoServiceFactory.extensionsPasswordSettingsPromoID), force: false) }
         await fulfillment(of: [visibleExpectation], timeout: 1)
         return task
     }

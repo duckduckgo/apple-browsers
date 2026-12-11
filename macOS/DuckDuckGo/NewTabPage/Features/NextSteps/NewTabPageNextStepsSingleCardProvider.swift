@@ -56,6 +56,7 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
     private let subscriptionCardVisibilityManager: HomePageSubscriptionCardVisibilityManaging
     private let syncService: DDGSyncing?
     private let adBlockingAvailability: AdBlockingAvailabilityProviding
+    private let passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding
 
     private let scheduler: AnySchedulerOf<DispatchQueue>
 
@@ -80,6 +81,12 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         static let maxVisibleCards = 3
     }
 
+    /// Placeholder names in the `passwordManagerInstall` card's copy, spelled as in the New Tab Page's strings.
+    private enum PasswordManagerInstallPlaceholder {
+        static let extensionName = "extensionName"
+        static let browserName = "browserName"
+    }
+
     /// Which card level to show first in the list of cards.
     /// This is used to swap the card order after `cardLevel1DemonstrationDays` have passed.
     private var firstCardLevel: NewTabPageDataModel.CardLevel {
@@ -94,6 +101,8 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
 
     /// Cards for the card list sorted in default order, grouped according to their level.
     private let defaultAdvancedCards = [
+        LeveledCard(cardID: .passwordManagerDiscover, level: .level1),
+        LeveledCard(cardID: .passwordManagerInstall, level: .level1),
         LeveledCard(cardID: .personalizeBrowser, level: .level1),
         LeveledCard(cardID: .emailProtection, level: .level1),
         LeveledCard(cardID: .defaultApp, level: .level2),
@@ -117,6 +126,22 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
     }
 
     @Published private var cardList: [NewTabPageDataModel.CardID] = []
+
+    /// Refreshed with the card list, so the password manager cards and the offer always agree.
+    private var passwordManagerOffer: PasswordManagerPromoOffer?
+
+    func replacements(for card: NewTabPageDataModel.CardID) -> [String: String]? {
+        guard card == .passwordManagerInstall, case .install(let listing, let browser) = passwordManagerOffer else { return nil }
+        return [
+            PasswordManagerInstallPlaceholder.extensionName: listing.name,
+            PasswordManagerInstallPlaceholder.browserName: browser.importSourceName
+        ]
+    }
+
+    func iconUri(for card: NewTabPageDataModel.CardID) -> String? {
+        guard card == .passwordManagerInstall, case .install(let listing, _) = passwordManagerOffer else { return nil }
+        return listing.iconURL?.absoluteString
+    }
 
     var isNextStepsCardsComplete: Bool {
         appearancePreferences.isContinueSetUpCardsViewOutdated || appearancePreferences.continueSetUpCardsClosed
@@ -166,6 +191,8 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
          subscriptionCardVisibilityManager: HomePageSubscriptionCardVisibilityManaging,
          syncService: DDGSyncing?,
          adBlockingAvailability: AdBlockingAvailabilityProviding,
+         passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding,
+         passwordManagerPromoOfferChanges: AnyPublisher<Void, Never>,
          scheduler: AnySchedulerOf<DispatchQueue> = DispatchQueue.main.eraseToAnyScheduler()) {
         self.cardActionHandler = cardActionHandler
         self.pixelHandler = pixelHandler
@@ -182,9 +209,11 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         self.subscriptionCardVisibilityManager = subscriptionCardVisibilityManager
         self.syncService = syncService
         self.adBlockingAvailability = adBlockingAvailability
+        self.passwordManagerPromoOfferDecider = passwordManagerPromoOfferDecider
         self.scheduler = scheduler
 
         observeCardVisibilityChanges()
+        observePasswordManagerPromoOfferChanges(passwordManagerPromoOfferChanges)
         observeKeyWindowChanges()
         observeNewTabPageWebViewDidAppear()
         observeNextStepsCardsDebugReset()
@@ -230,6 +259,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
     ///   - updateOrder: When true, refreshes the full visible stack (NTP appear only). Mid-session refreshes prune the current stack without reordering.
     ///   - recordNewCardImpression: Whether to record an impression for the newly visible card if the first card in the list has changed after the refresh. Defaults to true.
     func refreshCardList(updateOrder: Bool = false, recordNewCardImpression: Bool = true) {
+        passwordManagerOffer = MainActor.assumeMainThread(passwordManagerPromoOfferDecider.decideOffer)
         let cards = visibleCards(updateOrder: updateOrder)
 
         if cards.isEmpty && !hasRemainingEligibleCards() {
@@ -406,6 +436,11 @@ private extension NewTabPageNextStepsSingleCardProvider {
             return syncService?.featureFlags.contains(.all) == true && syncService?.authState == .inactive
         case .youtubeAdBlocking:
             return adBlockingAvailability.isEnabled
+        case .passwordManagerDiscover:
+            return passwordManagerOffer == .discover
+        case .passwordManagerInstall:
+            if case .install = passwordManagerOffer { return true }
+            return false
         }
     }
 
@@ -449,6 +484,15 @@ private extension NewTabPageNextStepsSingleCardProvider {
             .combineLatest(appearancePreferences.$didChangeAnyNewTabPageCustomizationSetting.removeDuplicates())
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
+                self?.refreshCardList()
+            }
+            .store(in: &cancellables)
+    }
+
+    func observePasswordManagerPromoOfferChanges(_ offerChanges: AnyPublisher<Void, Never>) {
+        offerChanges
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
                 self?.refreshCardList()
             }
             .store(in: &cancellables)

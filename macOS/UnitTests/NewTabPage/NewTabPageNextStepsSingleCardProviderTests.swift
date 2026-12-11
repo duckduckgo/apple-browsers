@@ -49,6 +49,8 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
     private var subscriptionCardVisibilityManager: MockHomePageSubscriptionCardVisibilityManaging!
     private var syncService: MockDDGSyncing!
     private var featureFlagger: MockFeatureFlagger!
+    private var passwordManagerPromoOfferDecider: MockPasswordManagerPromoOfferDecider!
+    private var passwordManagerPromoOfferChanges: PassthroughSubject<Void, Never>!
 
     @MainActor
     override func setUp() async throws {
@@ -73,6 +75,8 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         subscriptionCardVisibilityManager = MockHomePageSubscriptionCardVisibilityManaging()
         syncService = MockDDGSyncing(authState: .inactive, isSyncInProgress: false)
         featureFlagger = MockFeatureFlagger()
+        passwordManagerPromoOfferDecider = await MockPasswordManagerPromoOfferDecider()
+        passwordManagerPromoOfferChanges = PassthroughSubject()
 
         keyValueStore = MockKeyValueFileStore()
         legacyKeyValueStore = MockKeyValueStore()
@@ -95,6 +99,8 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         subscriptionCardVisibilityManager = nil
         syncService = nil
         featureFlagger = nil
+        passwordManagerPromoOfferDecider = nil
+        passwordManagerPromoOfferChanges = nil
         super.tearDown()
     }
 
@@ -275,6 +281,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
     @MainActor
     func testWhenNewTabPageWebViewAppearsThenTimesShownIsIncrementedForFirstCard() {
         // GIVEN
+        passwordManagerPromoOfferDecider.offer = .discover
         let firstCard = NewTabPageNextStepsSingleCardProvider.defaultAdvancedCards[0]
         let secondCard = NewTabPageNextStepsSingleCardProvider.defaultAdvancedCards[1]
         persistor.setTimesShown(0, for: firstCard)
@@ -990,7 +997,7 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
 
         triggerNewTabPageView(on: testProvider)
 
-        let expectedCards: [NewTabPageDataModel.CardID] = [.defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .subscription, .personalizeBrowser, .emailProtection, .sync]
+        let expectedCards: [NewTabPageDataModel.CardID] = [.defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .subscription, .passwordManagerDiscover, .passwordManagerInstall, .personalizeBrowser, .emailProtection, .sync]
 
         XCTAssertEqual(persistor.orderedCardIDs, expectedCards, "Order should be persisted after swap")
         XCTAssertEqual(testProvider.cards, [.defaultApp, .youtubeAdBlocking, .addAppToDockMac])
@@ -1067,7 +1074,82 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         XCTAssertFalse(testProvider.cards.contains(.youtubeAdBlocking))
     }
 
+    // MARK: - Password Manager Cards
+
+    @MainActor
+    func testWhenThereIsNoPasswordManagerOfferThenNeitherPasswordManagerCardIsVisible() {
+        persistor.orderedCardIDs = [.passwordManagerDiscover, .passwordManagerInstall]
+        let testProvider = createProvider()
+        triggerNewTabPageView(on: testProvider)
+
+        XCTAssertFalse(testProvider.cards.contains(.passwordManagerDiscover))
+        XCTAssertFalse(testProvider.cards.contains(.passwordManagerInstall))
+    }
+
+    @MainActor
+    func testWhenThereIsADiscoverOfferThenOnlyTheDiscoverCardIsVisible() {
+        passwordManagerPromoOfferDecider.offer = .discover
+        persistor.orderedCardIDs = [.passwordManagerDiscover, .passwordManagerInstall]
+        let testProvider = createProvider()
+        triggerNewTabPageView(on: testProvider)
+
+        XCTAssertTrue(testProvider.cards.contains(.passwordManagerDiscover))
+        XCTAssertFalse(testProvider.cards.contains(.passwordManagerInstall))
+        XCTAssertNil(testProvider.replacements(for: .passwordManagerInstall))
+        XCTAssertNil(testProvider.iconUri(for: .passwordManagerInstall))
+    }
+
+    @MainActor
+    func testWhenThereIsAnInstallOfferThenOnlyTheInstallCardIsVisibleAndNamesTheExtensionAndBrowser() throws {
+        passwordManagerPromoOfferDecider.offer = .install(try onePasswordListing(), detectedIn: .chrome)
+        persistor.orderedCardIDs = [.passwordManagerDiscover, .passwordManagerInstall]
+        let testProvider = createProvider()
+        triggerNewTabPageView(on: testProvider)
+
+        XCTAssertTrue(testProvider.cards.contains(.passwordManagerInstall))
+        XCTAssertFalse(testProvider.cards.contains(.passwordManagerDiscover))
+        XCTAssertEqual(testProvider.replacements(for: .passwordManagerInstall),
+                       ["extensionName": "1Password", "browserName": DataImport.Source.chrome.importSourceName])
+        XCTAssertEqual(testProvider.iconUri(for: .passwordManagerInstall), "https://example.com/1password-80.png")
+        XCTAssertNil(testProvider.replacements(for: .passwordManagerDiscover))
+    }
+
+    @MainActor
+    func testWhenTheOfferGoesAwayThenThePasswordManagerCardIsRemoved() {
+        passwordManagerPromoOfferDecider.offer = .discover
+        persistor.orderedCardIDs = [.passwordManagerDiscover, .passwordManagerInstall]
+        let testProvider = createProvider()
+        triggerNewTabPageView(on: testProvider)
+        XCTAssertTrue(testProvider.cards.contains(.passwordManagerDiscover))
+
+        let cardRemoved = expectation(description: "Card is removed")
+        let cancellable = testProvider.cardsPublisher.sink { cards in
+            if !cards.contains(.passwordManagerDiscover) {
+                cardRemoved.fulfill()
+            }
+        }
+        passwordManagerPromoOfferDecider.offer = nil
+        passwordManagerPromoOfferChanges.send()
+        wait(for: [cardRemoved], timeout: 1.0)
+        cancellable.cancel()
+
+        XCTAssertFalse(testProvider.cards.contains(.passwordManagerDiscover))
+    }
+
     // MARK: - Helper Functions
+
+    @MainActor
+    private func onePasswordListing() throws -> ChromeWebStoreListing {
+        let settings = ["id": "id",
+                        "name": "1Password",
+                        "cwsUri": "https://chromewebstore.google.com/detail/1password",
+                        "iconUri": "https://example.com/1password-80.png"]
+        let configuration = MockPrivacyConfiguration()
+        configuration.subfeatureSettings = String(data: try JSONEncoder().encode(settings), encoding: .utf8)
+        let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: configuration),
+                                            isExtensionsEnabled: { true })
+        return try XCTUnwrap(catalog.listing(of: .onePassword))
+    }
 
     private func createProvider(
         defaultBrowserIsDefault: Bool? = nil,
@@ -1179,6 +1261,8 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
             subscriptionCardVisibilityManager: testSubscriptionCardVisibilityManager,
             syncService: testSyncService,
             adBlockingAvailability: testAdBlockingAvailability,
+            passwordManagerPromoOfferDecider: passwordManagerPromoOfferDecider,
+            passwordManagerPromoOfferChanges: passwordManagerPromoOfferChanges.eraseToAnyPublisher(),
             scheduler: .immediate
         )
     }
@@ -1216,5 +1300,5 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
 }
 
 extension NewTabPageNextStepsSingleCardProvider {
-    static let defaultAdvancedCards: [NewTabPageDataModel.CardID] = [.personalizeBrowser, .emailProtection, .defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .sync, .subscription]
+    static let defaultAdvancedCards: [NewTabPageDataModel.CardID] = [.passwordManagerDiscover, .passwordManagerInstall, .personalizeBrowser, .emailProtection, .defaultApp, .youtubeAdBlocking, .addAppToDockMac, .bringStuff, .sync, .subscription]
 }

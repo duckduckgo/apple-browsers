@@ -49,6 +49,8 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
     private let syncLauncher: SyncDeviceFlowLaunching?
     private let pixelFiring: (any PixelKitFiring)?
     private let videoPresenter: AddToDockVideoPresenting
+    private let passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding
+    private let windowControllersManager: WindowControllersManagerProtocol
 
     var duckPlayerURL: String {
         let duckPlayerSettings = privacyConfigurationManager.privacyConfig.settings(for: .duckPlayer)
@@ -67,7 +69,9 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
          syncLauncher: SyncDeviceFlowLaunching? = nil,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger,
-         videoPresenter: AddToDockVideoPresenting) {
+         videoPresenter: AddToDockVideoPresenting,
+         passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding,
+         windowControllersManager: WindowControllersManagerProtocol) {
 
         self.defaultBrowserProvider = defaultBrowserProvider
         self.dockCustomizer = dockCustomizer
@@ -80,6 +84,8 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
         self.syncLauncher = syncLauncher
         self.pixelFiring = pixelFiring
         self.videoPresenter = videoPresenter
+        self.passwordManagerPromoOfferDecider = passwordManagerPromoOfferDecider
+        self.windowControllersManager = windowControllersManager
     }
 
     @MainActor func performAction(for card: NewTabPageDataModel.CardID, refreshCardsAction: (() -> Void)?) {
@@ -103,6 +109,10 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
             performSyncAction(completion: refreshCardsAction)
         case .youtubeAdBlocking:
             performYoutubeAdBlockingAction()
+        case .passwordManagerDiscover:
+            performPasswordManagerDiscoverAction()
+        case .passwordManagerInstall:
+            performPasswordManagerInstallAction()
         }
     }
 }
@@ -156,6 +166,18 @@ private extension NewTabPageNextStepsCardsActionHandler {
 
         let tab = Tab(content: .url(url, source: .link), shouldLoadInBackground: true)
         tabOpener.openTab(tab)
+    }
+
+    // Both password manager cards go where the Passwords & Autofill settings promo goes.
+    @MainActor
+    func performPasswordManagerDiscoverAction() {
+        windowControllersManager.showTab(with: .settings(pane: .extensions))
+    }
+
+    @MainActor
+    func performPasswordManagerInstallAction() {
+        guard case .install(let listing, _) = passwordManagerPromoOfferDecider.decideOffer() else { return }
+        windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 
     func performPersonalizeBrowserAction() {

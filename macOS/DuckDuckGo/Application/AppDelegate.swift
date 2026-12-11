@@ -569,18 +569,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Each extensions promo needs its own: an instance tracks a single showing.
     @MainActor
     private func makeExtensionsPromoDelegate() -> ExtensionsPromoDelegate {
-        ExtensionsPromoDelegate(
-            decider: PasswordManagerPromoOfferDecider(
-                availability: webExtensionAvailability,
-                featureFlagger: featureFlagger,
-                webExtensionManager: { [weak self] in self?.webExtensionManager },
-                detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger)
-            ),
-            offerChanges: featureFlagger.updatesPublisher
-                .merge(with: NotificationCenter.default.publisher(for: .chromeWebStoreExtensionChanged).asVoid())
-                .merge(with: NotificationCenter.default.publisher(for: .dataImportComplete).asVoid())
-                .eraseToAnyPublisher()
+        ExtensionsPromoDelegate(decider: makePasswordManagerPromoOfferDecider(), offerChanges: passwordManagerPromoOfferChanges)
+    }
+
+    @MainActor
+    func makePasswordManagerPromoOfferDecider() -> PasswordManagerPromoOfferDecider {
+        PasswordManagerPromoOfferDecider(
+            availability: webExtensionAvailability,
+            featureFlagger: featureFlagger,
+            webExtensionManager: { [weak self] in self?.webExtensionManager },
+            detectedExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: keyValueStore, featureFlagger: featureFlagger)
         )
+    }
+
+    /// Fires when the password manager offer may have changed.
+    var passwordManagerPromoOfferChanges: AnyPublisher<Void, Never> {
+        featureFlagger.updatesPublisher
+            .merge(with: NotificationCenter.default.publisher(for: .chromeWebStoreExtensionChanged).asVoid())
+            .merge(with: NotificationCenter.default.publisher(for: .dataImportComplete).asVoid())
+            .eraseToAnyPublisher()
     }
 
     lazy var vpnUpsellUserDefaultsPersistor: VPNUpsellUserDefaultsPersistor = {

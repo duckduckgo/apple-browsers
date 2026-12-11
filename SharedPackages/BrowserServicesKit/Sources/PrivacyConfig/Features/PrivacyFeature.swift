@@ -1224,6 +1224,9 @@ public enum ExtensionManagementSubfeature: String, PrivacySubfeature {
     /// Enables web extensions for internal users on macOS, independently of `isLaunchedExtensions`.
     /// https://app.asana.com/1/137249556945/project/1201899738287924/task/1220747893847476
     case isLaunchedExtensionsInternal
+    /// Allows promoting third-party password manager extensions from the extensions catalog.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221311793918739
+    case passwordManagerPromos
 }
 
 public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature {

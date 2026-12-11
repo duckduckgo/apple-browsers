@@ -973,6 +973,7 @@ struct UserText {
     static let aiChatAttachTabsModalAttachButton = NSLocalizedString("aichat.attach-tabs-modal.attach", value: "Add", comment: "Confirm button in the AI chat add-tabs modal, adds the selected tabs")
     static let aiChatAttachTabsModalUpdateButton = NSLocalizedString("aichat.attach-tabs-modal.update", value: "Update", comment: "Confirm button in the AI chat add-tabs modal when it opened with tabs already attached, since confirming can remove them as well as add")
     static let aiChatAttachTabsStaleSelection = NSLocalizedString("aichat.attach-tabs.stale-selection", value: "That tab changed since the list was shown.", comment: "Error shown when a tab picked from the attach menu, the add-tabs modal or the @-mention picker can't be attached because it has closed or moved to another page since the list was built")
+    static let aiChatAttachTabPageUnreadable = NSLocalizedString("aichat.attach-tabs.page-unreadable", value: "This page can't be read. Try attaching it again.", comment: "Error shown when a tab the user attached to the Duck.ai prompt can't be read (it timed out, has no content or failed to load), so it wasn't attached")
     static func aiChatAttachTabsModalCount(selected: Int, maximum: Int) -> String {
         let message = NSLocalizedString("aichat.attach-tabs-modal.count", value: "%1$d of %2$d", comment: "Counter in the header of the AI chat add-tabs modal, reading e.g. '2 of 3'. First parameter is how many tabs are selected, second is the maximum allowed.")
         return String(format: message, selected, maximum)

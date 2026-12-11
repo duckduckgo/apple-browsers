@@ -9707,6 +9707,41 @@ extension MainViewController: TabSwitcherDelegate {
         newTabTransitions.open(openChatTab)
     }
 
+    var tabSwitcherSupportsAIChatDrafts: Bool {
+        unifiedToggleInputFeature.isFullTabChatInputAvailable && aiChatSettings.isAIChatEnabled
+    }
+
+    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
+        let mode = tabSwitcher.selectedBrowsingMode
+        tabSwitcher.dismiss(animated: true) { [weak self] in
+            guard let self, self.tabManager.currentBrowsingMode == mode,
+                  !self.clearInProgress, self.tabSwitcherSupportsAIChatDrafts,
+                  let currentTab = self.currentTab else { return }
+            self.setUpUnifiedToggleInputIfNeeded()
+            guard self.unifiedToggleInputCoordinator != nil else { return }
+
+            let tabsModel = self.tabManager.tabsModel(for: mode)
+            let attachments = feature.eligibleTabs(in: tabs).compactMap { tab -> UnifiedToggleInputTabAttachment? in
+                guard let link = tab.link, tabsModel.tabs.contains(where: { $0 === tab }) else { return nil }
+                return UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle, url: link.url,
+                                                       source: .tabPicker, isFromTabSwitcher: true)
+            }
+            guard !attachments.isEmpty else { return }
+
+            let chatURL = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+            let source = self.fireAIChatEntryPointPixel(source: .tabSwitcher, opensNewTab: true, hasPrompt: false)
+            let recipient = self.tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
+                                                in: tabsModel) {
+                $0.tabModel.duckAIEntrySource = source
+                $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
+                $0.tabModel.pendingTabSwitcherDraft = attachments
+                $0.tabModel.startedWithTabSwitcherAttachments = true
+            }
+            self.newTabTransitions.open { self.selectTab(recipient.tabModel) }
+        }
+    }
+
     func tabSwitcherBeginsNewTabTransition(_ tabSwitcher: TabSwitcherViewController) -> Bool {
         newTabTransitions.prepare(from: .tabManager)
     }

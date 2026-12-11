@@ -270,6 +270,39 @@ class DefaultTabSwitcherMenuBuilderTests: XCTestCase {
         XCTAssertTrue(actions.contains(title: UserText.tabSwitcherCloseOtherTabs(withCount: 2)))
     }
 
+    @available(iOS 16, *)
+    func testLongPressMenu_whenAskDuckAIIsAvailable_insertsItAfterSelectAndCallsItsAction() throws {
+        let state = TabSwitcherLongPressMenuState(
+            pressedCount: 1, totalCount: 3,
+            pressedContainsWebPages: true, isEditing: false, title: "example.com"
+        )
+        let offActions = flatActions(builder.longPressMenuItems(state: state, actions: noopLongPressActions))
+        XCTAssertEqual(offActions.map(\.title), [
+            UserText.shareLinks(withCount: 1),
+            UserText.bookmarkSelectedTabs(withCount: 1),
+            UserText.tabSwitcherSelectTabs(withCount: 1),
+            UserText.closeTabs(withCount: 1),
+            UserText.tabSwitcherCloseOtherTabs(withCount: 2),
+        ])
+
+        var askCount = 0
+        var actions = noopLongPressActions!
+        actions.onAskDuckAI = { askCount += 1 }
+        let onActions = flatActions(builder.longPressMenuItems(state: state, actions: actions))
+        XCTAssertEqual(onActions.map(\.title), [
+            UserText.shareLinks(withCount: 1),
+            UserText.bookmarkSelectedTabs(withCount: 1),
+            UserText.tabSwitcherSelectTabs(withCount: 1),
+            UserText.actionAskAIChat,
+            UserText.closeTabs(withCount: 1),
+            UserText.tabSwitcherCloseOtherTabs(withCount: 2),
+        ])
+        XCTAssertEqual(askCount, 0)
+        let askAction = try XCTUnwrap(onActions.first(withTitle: UserText.actionAskAIChat))
+        askAction.performWithSender(nil, target: nil)
+        XCTAssertEqual(askCount, 1)
+    }
+
     func testLongPressMenu_homePageTab_hidesShareAndBookmarkButShowsSelect() {
         let state = TabSwitcherLongPressMenuState(
             pressedCount: 1, totalCount: 3,

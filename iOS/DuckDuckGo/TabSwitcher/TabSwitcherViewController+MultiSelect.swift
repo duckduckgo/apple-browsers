@@ -372,12 +372,21 @@ extension TabSwitcherViewController {
             isEditing: isEditing,
             title: title
         )
+        let onAskDuckAI: (() -> Void)?
+        if state.canSelect, !aiChatMenusFeature.eligibleTabs(in: tabs).isEmpty,
+           delegate?.tabSwitcherSupportsAIChatDrafts == true {
+            onAskDuckAI = { [weak self] in self?.openAIChatWithTabs(tabs) }
+        } else {
+            onAskDuckAI = nil
+        }
+
         return menuBuilder.longPressMenu(state: state, actions: TabSwitcherLongPressMenuActions(
             onShare: { [weak self] in self?.longPressMenuShareLinks(tabs: tabs) },
             onBookmark: { [weak self] in self?.longPressMenuBookmarkTabs(indexPaths: indexPaths) },
             onSelect: { [weak self] in self?.longPressMenuSelectTabs(indexPaths: indexPaths) },
             onClose: { [weak self] in self?.longPressMenuCloseTabs(indexPaths: indexPaths) },
-            onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) }
+            onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) },
+            onAskDuckAI: onAskDuckAI
         ))
     }
 
@@ -393,6 +402,22 @@ extension TabSwitcherViewController {
 extension TabSwitcherViewController {
     // Button configuration is now handled in TabSwitcherBarsStateHandler
     // via the chrome's actions, configured in viewDidLoad() through makeChromeActions()
+}
+
+extension TabSwitcherViewController {
+
+    var aiChatMenusFeature: AIChatTabSwitcherMenusFeature {
+        AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
+    }
+
+    func openAIChatWithTabs(_ tabs: [Tab]) {
+        guard !isProcessingUpdates, !isBeingDismissed, presentedViewController == nil,
+              aiChatMenusFeature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true,
+              tabs.allSatisfy({ tab in tabsModel.tabs.contains(where: { $0 === tab }) }) else { return }
+        let eligibleTabs = aiChatMenusFeature.eligibleTabs(in: tabs)
+        guard !eligibleTabs.isEmpty else { return }
+        delegate?.tabSwitcher(self, didRequestAIChatWith: eligibleTabs)
+    }
 }
 
 // MARK: Edit menu actions

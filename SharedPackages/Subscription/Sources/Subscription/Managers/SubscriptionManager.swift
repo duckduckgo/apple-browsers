@@ -160,9 +160,9 @@ public protocol SubscriptionManager: SubscriptionTokenProvider, SubscriptionAuth
     /// Exports the signed-in session for another process to adopt, then refreshes this process's token so the two
     /// stop sharing a refresh token.
     /// - Returns: A handoff holding a valid token, refreshed first when it has expired or is about to.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the session can't be exported or the refresh fails.
-    func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff
+    /// - Throws: `SubscriptionSessionHandoffError.exportFailed` when the session can't be exported, and
+    ///   `SubscriptionSessionHandoffError.branchFailed` when it was exported but the refresh that follows fails.
+    func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff
 
     /// Adopts a session another process exported with `makeSessionHandoff()`, then refreshes the token so the two
     /// processes stop sharing a refresh token.
@@ -1009,18 +1009,26 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
         try await adopt(tokenContainer: tokenContainer, source: .webRestore)
     }
 
-    public func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff {
-        let tokenContainer = try await getTokenContainer(policy: .localValid)
+    public func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff {
         let handoff: SubscriptionSessionHandoff
-        do {
-            handoff = try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+        do throws(SubscriptionTokenError) {
+            let tokenContainer = try await getTokenContainer(policy: .localValid)
+            do {
+                handoff = try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+            } catch {
+                throw SubscriptionTokenError.tokenTemporarilyUnavailable(underlying: error)
+            }
         } catch {
-            throw .tokenTemporarilyUnavailable(underlying: error)
+            throw .exportFailed(error)
         }
 
         // It’s important to force refresh the token here to immediately branch the token kept by this process from the one handed off.
         // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
-        try await getTokenContainer(policy: .localForceRefresh)
+        do {
+            try await getTokenContainer(policy: .localForceRefresh)
+        } catch {
+            throw .branchFailed(error)
+        }
         return handoff
     }
 

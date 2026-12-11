@@ -1017,12 +1017,15 @@ final class NetworkProtectionTunnelController: TunnelController, TunnelSessionPr
             return sessionHandoff
         } catch {
             switch error {
-            case .noTokenAvailable:
+            case .exportFailed(.noTokenAvailable):
                 Logger.networkProtection.fault("🔴 TunnelController found no session to hand off")
                 throw StartError.noAuthToken
-            case .tokenTemporarilyUnavailable:
-                Logger.networkProtection.fault("🔴 TunnelController failed to make the session handoff: \(String(describing: error))")
-                throw StartError.failedToFetchAuthToken(error)
+            case .exportFailed(let tokenError):
+                Logger.networkProtection.fault("🔴 TunnelController failed to make the session handoff: \(String(describing: tokenError))")
+                throw StartError.failedToFetchAuthToken(tokenError)
+            case .branchFailed(let tokenError):
+                Logger.networkProtection.fault("🔴 TunnelController failed to branch the token after the session handoff: \(String(describing: tokenError))")
+                throw tokenError
             }
         }
     }

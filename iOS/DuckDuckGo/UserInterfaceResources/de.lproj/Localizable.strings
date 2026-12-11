@@ -6373,6 +6373,9 @@
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Wird übersetzt …";
 
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Seite übersetzen";
+
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
 

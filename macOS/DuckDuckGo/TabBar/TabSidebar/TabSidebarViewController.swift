@@ -181,7 +181,9 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         TabSidebarListViewController.Configuration(layout: displayedLayout,
                                                    railWidth: railWidth,
                                                    expandedListPadding: expandedListPadding,
-                                                   style: TabSidebarStyle(palette: themeManager.theme.name.designColorPalette))
+                                                   style: TabSidebarStyle(palette: themeManager.theme.name.designColorPalette),
+                                                   // Pinned tabs tile in the open sidebar; the hover panel lists them, as a grid is harder to move through in a passing panel.
+                                                   pinnedTabsGrid: !isPeeking)
     }
 
     private func makeListViewController() -> TabSidebarListViewController {

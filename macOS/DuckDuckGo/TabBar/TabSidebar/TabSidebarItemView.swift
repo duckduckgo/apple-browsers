@@ -149,8 +149,10 @@ final class TabSidebarItemView: NSCollectionViewItem {
     }
 
     /// The tab bar's rules: close on hover, and on the selected tab when there's room; in the rail it replaces the favicon.
+    /// A rail row with a mute or crash button keeps its layout, so that button doesn't slide out from under the pointer.
     private func updateSubviews() {
-        let showsClose = !state.isPinned && (isHovered || (state.isSelected && !state.isCompact))
+        let hasBadge = cell.audioButton.isShown || cell.crashIndicatorButton.isShown
+        let showsClose = !state.isPinned && (isHovered || (state.isSelected && !state.isCompact)) && !(widthStage == .withoutTitle && hasBadge)
         cell.closeButton.isShown = showsClose
         cell.faviconView.isShown = widthStage != .withoutTitle || !showsClose
         cell.titleView.isShown = !widthStage.isTitleHidden

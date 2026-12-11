@@ -869,7 +869,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         case .tooLarge(let context):
             return .tooLarge(withEncodedFavicon(context))
         case .unavailable:
-            return .failed(.documentUnavailable)
+            // Flag off, an unreadable document falls through to page collection as it always did.
+            return featureFlagger.isFeatureOn(.aiChatPageContextErrors) ? .failed(.documentUnavailable) : nil
         }
     }
 

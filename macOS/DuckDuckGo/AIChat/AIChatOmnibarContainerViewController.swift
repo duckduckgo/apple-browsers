@@ -322,8 +322,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
     private var isPageTooLargeErrorShown = false
-    /// A page error shown at most once, when the card carrying it is on screen.
-    private var pendingPageErrorReport: PageErrorReport?
+    /// Page errors waiting to be seen, by the text that shows them: a temporary and a persistent one can be staged at once.
+    private var pendingPageErrorReports: [String: PageErrorReport] = [:]
 
     private struct PageErrorReport {
         let failure: AIChatTabReadFailure
@@ -1532,7 +1532,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         applyInputBlock(warning?.blocksInput == true)
         defer { applyTermsOfServiceDisclaimerState() }
         var shownErrorText: String?
-        defer { reportPageErrorIfShown(shownErrorText) }
+        defer { reportPageErrorIfShown(shownErrorText, isVisible: isUsageWarningVisible) }
         isShowingLauncherPromo = false
 
         let promptOverLimitExcess = omnibarController.promptOverLimitExcess
@@ -1619,10 +1619,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     /// Only the address bar reports: the launcher popup shares this card but has no such pixel.
-    private func reportPageErrorIfShown(_ shownText: String?) {
-        guard omnibarController.surface == .addressBar, isUsageWarningVisible,
-              let report = pendingPageErrorReport, report.text == shownText else { return }
-        pendingPageErrorReport = nil
+    private func reportPageErrorIfShown(_ shownText: String?, isVisible: Bool) {
+        guard omnibarController.surface == .addressBar, isVisible, let shownText,
+              let report = pendingPageErrorReports.removeValue(forKey: shownText) else { return }
         omnibarController.pixelHandler.fire(.pageContextErrorShown(report.failure, tabCount: report.tabCount))
     }
 
@@ -2763,7 +2762,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         omnibarController.onTabReadFinished = { [weak self] failure in
             guard let self else { return }
             // The failed tab is never among the chips, so it is counted on top of them.
-            pendingPageErrorReport = failure.map { PageErrorReport(failure: $0, tabCount: self.omnibarController.activeTabAttachments.count + 1) }
+            if let failure {
+                let report = PageErrorReport(failure: failure, tabCount: self.omnibarController.activeTabAttachments.count + 1)
+                pendingPageErrorReports[report.text] = report
+            } else {
+                pendingPageErrorReports.removeAll()
+            }
             switch failure {
             case .unreadable:
                 self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
@@ -2773,10 +2777,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 self.isPageTooLargeErrorShown = false
             }
             self.updateAttachmentsLayout()
-            // A repeat of the error already up changes no text, so the card is not re-resolved on its own.
-            if self.pendingPageErrorReport != nil {
-                self.applyUsageWarning(self.omnibarController.usageWarningViewModel?.warning)
-            }
         }
         // Block submit until in-flight resize tasks finish so the prompt carries the resized
         // image, not the placeholder.
@@ -2815,6 +2815,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         if let attachmentErrorText {
             attachmentsErrorLabel.stringValue = attachmentErrorText
         }
+        // With paste text off the label, not the card, carries the page error.
+        reportPageErrorIfShown(attachmentErrorText, isVisible: !attachmentsErrorLabel.isHidden)
 
         // Disable the upload button only when *no* attach path can accept one more attachment.
         // The button stays enabled if image room remains, file room remains, OR the tab picker

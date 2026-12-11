@@ -81,9 +81,9 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
          .aiChatAddressBarSubscriptionUpsellTriggered(currentTier: "free", requiredTier: "plus", flowType: "modal",
                                                       origin: "funnel_addressbar_macos__modelpicker")),
         (.voiceChatOpened, nil),
-        (.tabReadFailed(reason: .timeout),
+        (.tabReadFailed(reason: .timeout, isDocument: false),
          .aiChatPageContextExtractionFailed(reason: "timeout", trigger: "tab_content", latency: nil, contextType: "markdown")),
-        (.tabReadFailed(reason: .documentUnavailable),
+        (.tabReadFailed(reason: .documentUnavailable, isDocument: true),
          .aiChatPageContextExtractionFailed(reason: "document_unavailable", trigger: "tab_content", latency: nil, contextType: "pdf")),
         (.pageContextErrorShown(.unreadable(.timeout), tabCount: 1),
          .aiChatAddressBarPageContextErrorShown(error: "cant_read_page", reason: "timeout", tabCount: 1))
@@ -140,7 +140,7 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         (.subscriptionUpsellShown(origin: "x"), nil),
         (.subscriptionUpsellTriggered(currentTier: "free", requiredTier: "plus", flowType: "modal", origin: "x"), nil),
         (.voiceChatOpened, .newVoiceChat),
-        (.tabReadFailed(reason: .timeout), nil),
+        (.tabReadFailed(reason: .timeout, isDocument: false), nil),
         (.pageContextErrorShown(.tooLarge, tabCount: 1), nil)
     ]
 

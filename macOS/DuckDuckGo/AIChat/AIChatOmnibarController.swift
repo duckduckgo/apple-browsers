@@ -1292,7 +1292,7 @@ final class AIChatOmnibarController {
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
             let finalOutcome = self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
             if case .failure(.unreadable(let reason)) = finalOutcome, self.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
-                self.pixelHandler.fire(.tabReadFailed(reason: reason))
+                self.pixelHandler.fire(.tabReadFailed(reason: reason, isDocument: await self.isDocumentTab(attachment)))
             }
             return finalOutcome
         }
@@ -1321,6 +1321,15 @@ final class AIChatOmnibarController {
             return read
         }
         return .failed(.timeout)
+    }
+
+    /// A failed read doesn't say whether the page was a PDF, so ask the tab.
+    private func isDocumentTab(_ attachment: AIChatTabAttachment) async -> Bool {
+        guard tabPageReader == nil, let originTabCollection = origin?.originTabCollectionViewModel,
+              let resolved = AIChatTabPickerSource.materializeAttachableTab(withId: attachment.id,
+                                                                            forOrigin: originTabCollection,
+                                                                            in: Application.appDelegate.windowControllersManager) else { return false }
+        return DocumentPageContextProvider.isSupportedDocument(mimeType: await resolved.tab.webView.mimeType, url: attachment.url)
     }
 
     /// An injected reader has no real tabs to look up.

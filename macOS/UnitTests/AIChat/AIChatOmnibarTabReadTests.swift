@@ -123,7 +123,7 @@ struct AIChatOmnibarTabReadTests {
         await reader.finish("tab-A", with: .failed(.timeout))
         await waitUntil { reports.values.count == 2 }
 
-        #expect(pixels.events == [.tabReadFailed(reason: .timeout)])
+        #expect(pixels.events == [.tabReadFailed(reason: .timeout, isDocument: false)])
     }
 
     @available(iOS 16, macOS 13, *)

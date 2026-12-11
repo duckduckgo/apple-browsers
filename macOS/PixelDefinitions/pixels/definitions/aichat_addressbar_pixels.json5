@@ -233,7 +233,7 @@
     "m_mac_aichat_addressbar_page_context_error_shown": {
         "description": "Fired when the error for a tab the user attached in the address bar Duck.ai input is visible, because the page could not be read or the PDF is too large. Not fired from the launcher popup.",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",

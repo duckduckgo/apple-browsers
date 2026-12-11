@@ -92,7 +92,7 @@ enum DuckAIPromptPixelEvent: Equatable {
     case subscriptionUpsellTriggered(currentTier: String, requiredTier: String, flowType: String, origin: String)
     case voiceChatOpened
     /// An attach-time tab read failed; `reason` is what the read reported.
-    case tabReadFailed(reason: PageContextExtractionOutcome.FailureReason)
+    case tabReadFailed(reason: PageContextExtractionOutcome.FailureReason, isDocument: Bool)
     /// The page error for a failed attach-time read is visible. `tabCount` includes the failed tab.
     case pageContextErrorShown(AIChatTabReadFailure, tabCount: Int)
 }
@@ -173,11 +173,11 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
             .aiChatAddressBarCreateImageUnavailable
         case .createImageSubmittedWithUnsupportedModel:
             .aiChatAddressBarCreateImageSubmittedWithUnsupportedModel
-        case .tabReadFailed(let reason):
+        case .tabReadFailed(let reason, let isDocument):
             .aiChatPageContextExtractionFailed(reason: reason.rawValue,
                                                trigger: PageContextExtractionTrigger.tabContent.rawValue,
                                                latency: nil,
-                                               contextType: reason == .documentUnavailable ? PageContextType.pdf.rawValue : PageContextType.markdown.rawValue)
+                                               contextType: (isDocument ? PageContextType.pdf : PageContextType.markdown).rawValue)
         case .pageContextErrorShown(let failure, let tabCount):
             .aiChatAddressBarPageContextErrorShown(error: failure.pixelError, reason: failure.pixelReason, tabCount: tabCount)
         case .subscriptionUpsellShown(let origin):

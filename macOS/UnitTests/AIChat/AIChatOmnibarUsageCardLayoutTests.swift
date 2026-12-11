@@ -353,6 +353,29 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(pixels.events, [.pageContextErrorShown(.tooLarge, tabCount: 1)])
     }
 
+    func testWhenAPersistentAndATemporaryPageErrorAreStagedThenBothAreReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.tooLarge, tabCount: 1),
+                                       .pageContextErrorShown(.unreadable(.timeout), tabCount: 1)])
+    }
+
+    func testWhenPasteTextIsOffThenAPageErrorShownInTheLabelIsReported() throws {
+        let pixels = RecordingPromptPixelHandler()
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = false
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger, pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
+
+        XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.unreadable(.emptyContent), tabCount: 1)])
+    }
+
     func testWhenTheTermsOfServiceCoverTheCardThenNoPageErrorIsReported() {
         let pixels = RecordingPromptPixelHandler()
         let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)

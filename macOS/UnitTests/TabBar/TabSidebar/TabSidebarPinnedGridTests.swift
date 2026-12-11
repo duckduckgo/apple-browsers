@@ -122,6 +122,19 @@ struct TabSidebarPinnedGridTests {
     }
 
     @available(macOS 13, *)
+    @Test("A pinned tab's favicon moves with its tile instead of jumping to where it ends", .timeLimit(.minutes(1)))
+    func faviconMovesWithTile() throws {
+        let host = TabSidebarListHost(pinned: Self.pinned, pinnedTabsGrid: true)
+        defer { host.close() }
+        var configuration = host.list.configuration
+        configuration.layout = .compact
+        host.list.setConfiguration(configuration, animated: true)
+
+        let favicon = try #require(host.row("p1")?.cell.faviconView.layer)
+        #expect(favicon.animationKeys()?.isEmpty == false)
+    }
+
+    @available(macOS 13, *)
     @Test("Dragging a pinned tab over the grid drops before or after the tile under the pointer", .timeLimit(.minutes(1)))
     func gridReorderReadsBothAxes() {
         let host = TabSidebarListHost(pinned: Self.pinned, pinnedTabsGrid: true)

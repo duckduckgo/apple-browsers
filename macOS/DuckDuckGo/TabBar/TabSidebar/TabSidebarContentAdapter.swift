@@ -86,7 +86,7 @@ final class TabSidebarContentAdapter {
             guard let index = tabIndex(of: id) else { return }
             closeTab(index)
         case .move(let id, let toIndex):
-            // Moving selects the moved tab; a drag or VoiceOver move of another tab keeps the selection.
+            // A press already selected a dragged tab; a VoiceOver move of another tab keeps the selection.
             let selectedID = tabCollectionViewModel.selectedTabViewModel?.tab.uuid
             defer {
                 if let selectedID, selectedID != id, let index = tabIndex(of: selectedID), tabCollectionViewModel.selectionIndex != index {

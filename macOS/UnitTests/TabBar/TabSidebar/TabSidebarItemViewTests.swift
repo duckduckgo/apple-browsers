@@ -30,7 +30,8 @@ private final class RowHost {
         func rowDidRequest(_ action: TabSidebarAction) { actions.append(action) }
         func rowMenu(for id: TabIdentifier) -> NSMenu? { nil }
         func rowMoveAction(for id: TabIdentifier, by offset: Int) -> TabSidebarAction? { nil }
-        func rowDidBeginDrag(_ row: TabSidebarItemView, event: NSEvent) {}
+        var dragCount = 0
+        func rowDidBeginDrag(_ row: TabSidebarItemView, event: NSEvent) { dragCount += 1 }
         func rowHoverDidChange(_ row: TabSidebarItemView) {}
     }
 
@@ -121,6 +122,24 @@ struct TabSidebarItemPointerTests {
         #expect(host.delegate.actions.isEmpty)
         row.mouseClickView(row.cell.mouseOverView, otherMouseDownEvent: try click(.center))
         #expect(host.delegate.actions == [.close("a")])
+    }
+
+    @available(macOS 13, *)
+    @Test("Pressing selects the tab before the drag starts, as the tab bar does", .timeLimit(.minutes(1)))
+    func pressSelectsBeforeDrag() throws {
+        let host = RowHost()
+        defer { host.close() }
+        let row = host.row(TabSidebarItem(id: "a", title: "A"))
+        let point = row.view.convert(NSPoint(x: 20, y: 18), to: nil)
+        func event(_ type: NSEvent.EventType, at location: NSPoint) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: 0,
+                                            windowNumber: host.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        NSApp.postEvent(try event(.leftMouseDragged, at: NSPoint(x: point.x, y: point.y + 10)), atStart: false)
+
+        row.mouseDown(with: try event(.leftMouseDown, at: point))
+        #expect(host.delegate.actions == [.select("a")])
+        #expect(host.delegate.dragCount == 1)
     }
 
     @available(macOS 13, *)

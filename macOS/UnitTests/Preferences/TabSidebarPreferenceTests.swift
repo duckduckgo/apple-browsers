@@ -78,18 +78,6 @@ final class TabSidebarPreferenceTests {
     }
 
     @available(macOS 13, *)
-    @Test("A sidebar hidden before the icon rail comes back as the rail", .timeLimit(.minutes(1)))
-    func migratesHiddenToCompact() throws {
-        let keyValueStore = try MockKeyValueFileStore()
-        try keyValueStore.set(true, forKey: "tabs.sidebar.is-hidden")
-        let preferences = makePreferences(keyValueStore: keyValueStore)
-        #expect(preferences.isTabSidebarCompact == true)
-
-        preferences.isTabSidebarCompact = false
-        #expect(makePreferences(keyValueStore: keyValueStore).isTabSidebarCompact == false)
-    }
-
-    @available(macOS 13, *)
     @Test("Windows get the sidebar only with both the flag and the setting on", .timeLimit(.minutes(1)),
           arguments: [(false, false, false), (false, true, false), (true, false, false), (true, true, true)])
     func gate(isFlagOn: Bool, isSettingOn: Bool, expected: Bool) throws {

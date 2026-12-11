@@ -83,6 +83,12 @@ private extension String {
         return html
             .replacingOccurrences(of: "$GAMES_PLAY$", with: UserText.offlineGamesCardPlay.escapedUnicodeHtmlString(), options: .literal)
             .replacingOccurrences(of: "$GAMES_FONT$", with: offlineGamesPixelFontStyle ?? "", options: .literal)
+            .replacingOccurrences(of: "$GAMES_DAX$", with: offlineGamesDaxImage ?? "", options: .literal)
+    }
+
+    private static var offlineGamesDaxImage: String? {
+        guard let url = OfflineGamesFont.daxImageURL, let image = try? Data(contentsOf: url) else { return nil }
+        return "<img src=\"data:image/png;base64,\(image.base64EncodedString())\" alt=\"\">"
     }
 
     /// Sets the link in the games' pixel font, when the font has every character of the link's text.

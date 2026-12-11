@@ -1,11 +1,12 @@
 <style>
 .dax-games-link { margin: 16px 0 0; font: 15px -apple-system, system-ui, sans-serif; }
-.dax-games-link a { color: #3969ef; text-decoration: none; cursor: pointer; }
+.dax-games-link a { color: #3969ef; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; }
+.dax-games-link img { width: 32px; height: 32px; image-rendering: pixelated; }
 .dax-games-link a:hover { text-decoration: underline; }
 @media (prefers-color-scheme: dark) { .dax-games-link a { color: #7295f6; } }
 $GAMES_FONT$
 </style>
-<p class="dax-games-link" id="dax-card" hidden><a onclick="window.daxPlay && window.daxPlay()">$GAMES_PLAY$</a></p>
+<p class="dax-games-link" id="dax-card" hidden><a onclick="window.daxPlay && window.daxPlay()">$GAMES_DAX$$GAMES_PLAY$</a></p>
 <script>
 (function () {
   var card = document.getElementById('dax-card');

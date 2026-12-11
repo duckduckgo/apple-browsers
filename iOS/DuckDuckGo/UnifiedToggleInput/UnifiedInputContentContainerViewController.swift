@@ -400,13 +400,15 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     }
 
     private func contentResolvedPublisher(for mode: TextEntryMode) -> AnyPublisher<Bool, Never> {
+        // Only the typing lists answer the text, as the merger rules; every other state shows at once.
+        let showsTypingList = UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
+                                                                     hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText)
+        guard showsTypingList else { return Just(true).eraseToAnyPublisher() }
         switch mode {
         case .search:
-            // Only the typing list shows an answer; the loader fetches an empty query when autocomplete is off.
+            // The loader fetches an empty query when autocomplete is off.
             let query = appSettings.autocomplete ? switchBarHandler.currentText : ""
-            let showsTypingList = UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
-                                                                         hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText)
-            guard let searchLoader, showsTypingList, !query.isEmpty else { return Just(true).eraseToAnyPublisher() }
+            guard let searchLoader, !query.isEmpty else { return Just(true).eraseToAnyPublisher() }
             return searchLoader.$result.map { [weak searchLoader] _ in searchLoader?.lastCompletedFetchQuery == query }.eraseToAnyPublisher()
         case .aiChat:
             return duckAIStateRelay.map { $0?.settled ?? true }.eraseToAnyPublisher()

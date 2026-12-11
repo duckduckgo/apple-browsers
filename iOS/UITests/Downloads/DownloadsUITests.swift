@@ -24,8 +24,8 @@ final class DownloadsUITests: UITestCase {
 
     private let timeout = UITestTimeouts.navigation
 
-    override var additionalLaunchEnvironment: [String: String] {
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
     }
 
     func testWhenDownloadIsInProgressThenItShowsProgressAndCanBeCancelled() throws {

@@ -213,19 +213,19 @@ final class TabSidebarListViewController: NSViewController {
         }
         morphGeneration += 1
         let generation = morphGeneration
-        NSAnimationContext.runAnimationGroup({ context in
-            let unfurl = TabSidebarMetrics.Unfurl.to(configuration.layout)
+        let unfurl = TabSidebarMetrics.Unfurl.to(configuration.layout)
+        NSAnimationContext.runAnimationGroup { context in
             context.duration = unfurl.duration
             context.timingFunction = unfurl.timing
             context.allowsImplicitAnimation = true
             applyConfiguration(animated: true)
-        }, completionHandler: { [weak self] in
-            MainActor.assumeMainThread {
-                guard let self, self.morphGeneration == generation else { return }
-                self.morphGeneration = 0
-                self.reconfigureVisibleRows(animated: true)
-            }
-        })
+        }
+        // Timed rather than on completion, which a window that isn't drawn never reaches.
+        DispatchQueue.main.asyncAfter(deadline: .now() + unfurl.duration) { [weak self] in
+            guard let self, self.morphGeneration == generation else { return }
+            self.morphGeneration = 0
+            self.reconfigureVisibleRows(animated: true)
+        }
     }
 
     private func applyConfiguration(animated: Bool) {

@@ -941,6 +941,37 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(capsuleTip.waitForExistence(timeout: timeout))
     }
 
+    func verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: Bool) {
+        let unlockPage = DispatchSemaphore(value: 0)
+        server["/toolbar-tip-unlock"] = { _ in
+            let result = unlockPage.wait(timeout: .now() + 60)
+            return .ok(.text(result == .success ? "unlock" : ""))
+        }
+        defer { unlockPage.signal() }
+
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        let menuTip = app.staticTexts["Hide and show toolbars here"]
+        openPage(path: "/viewport-height?locked&unlock=server", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+
+        unlockPage.signal()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        XCTAssertFalse(menuTip.waitForNonExistence(timeout: 2))
+
+        if closeButton {
+            app.buttons["xmark.circle.fill"].tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        }
+        XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
+    }
+
     func verifyScrollLockedToolbarHideDuringRotation() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "Requires iPhone landscape chrome")
         app.terminate()
@@ -2000,7 +2031,8 @@ class FloatingUIXCUITestCase: XCTestCase {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <title>Viewport Height</title>
         <script>
-          if (location.search === '?locked') document.documentElement.classList.add('locked');
+          const params = new URLSearchParams(location.search);
+          if (params.has('locked')) document.documentElement.classList.add('locked');
         </script>
         <style>
           body { min-height: 5000px; margin: 0; }
@@ -2022,6 +2054,11 @@ class FloatingUIXCUITestCase: XCTestCase {
           function unlockPage() {
             document.documentElement.classList.remove('locked');
             document.getElementById('status').textContent = 'Page unlocked';
+          }
+          if (params.get('unlock') === 'server') {
+            fetch('/toolbar-tip-unlock').then(response => response.text()).then(result => {
+              if (result === 'unlock') unlockPage();
+            });
           }
           const height = id => Math.round(document.getElementById(id).getBoundingClientRect().height);
           const update = () => {
@@ -2120,6 +2157,8 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     func testToolbarTipDismissal() { verifyToolbarTipDismissal() }
     func testScrollLockToolbarTip() { verifyScrollLockToolbarTip() }
+    func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: true) }
+    func testMenuTipStaysVisibleUntilTappedOutside() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: false) }
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
     func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
     func testDelegateSessionAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: true) }

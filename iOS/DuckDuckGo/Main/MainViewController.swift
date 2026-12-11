@@ -2197,7 +2197,10 @@ class MainViewController: UIViewController {
                                                bottomBar: viewCoordinator.isOmnibarInToolbar ? viewCoordinator.toolbar : nil,
                                                in: view)
         if floatingDomainCapsuleController.button.isHidden {
-            toolbarRevealTipPresenter.dismiss()
+            toolbarRevealTipPresenter.dismissCapsuleTip()
+        }
+        if barsVisibilityPercent < 1 {
+            toolbarRevealTipPresenter.dismissMenuButtonTip()
         }
         bringFindInPageToFrontIfNeeded()
     }
@@ -3771,6 +3774,7 @@ class MainViewController: UIViewController {
 
     private func attachTab(tab: TabViewController) {
         interruptToolbarRevealAttempt()
+        toolbarRevealTipPresenter.dismissMenuButtonTip()
         // Navigating away from the NTP ends this page's lifetime; switching to another tab does not.
         newTabPageControllerStore.removePage(for: tab.tabModel)
         reportDuckAISessionVisibleTab(tab.tabModel)
@@ -6216,7 +6220,7 @@ extension MainViewController: BrowserChromeDelegate {
                            hideTrigger: BrowserChromeHideTrigger?) {
         guard percent == 0 || findInPageView?.isHidden != false else { return }
         if percent > 0 {
-            toolbarRevealTipPresenter.dismiss()
+            toolbarRevealTipPresenter.dismissCapsuleTip()
         }
         applyBarsVisibility(percent, animated: animated, animationDuration: animationDuration, hideTrigger: hideTrigger)
     }
@@ -6307,12 +6311,13 @@ extension MainViewController: BrowserChromeDelegate {
     }
 
     private func updateToolbarMenuTip() {
-        guard let tab = currentTab, tab.isBrowserUiLocked, tab.canRequestHideToolbar,
+        guard let tab = currentTab,
               currentBarsVisibility == 1, !isAddressBarFocused, tab.viewIfLoaded?.window != nil else {
             toolbarRevealTipPresenter.dismissMenuButtonTip()
             return
         }
-        guard let menuButton = isInMinimalChromeLayout ? omniBar.barView.menuButton : viewCoordinator.menuToolbarButton,
+        guard tab.isBrowserUiLocked, tab.canRequestHideToolbar,
+              let menuButton = isInMinimalChromeLayout ? omniBar.barView.menuButton : viewCoordinator.menuToolbarButton,
               menuButton.isEnabled else { return }
         toolbarRevealTipPresenter.show(.menuButton, from: self, anchoredTo: menuButton)
     }

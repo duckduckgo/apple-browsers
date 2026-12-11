@@ -114,6 +114,12 @@ final class ToolbarRevealTipPresenter {
         }
     }
 
+    func dismissCapsuleTip() {
+        if presentingKind == .scroll || presentingKind == .menu {
+            dismiss()
+        }
+    }
+
     func dismiss() {
         presentationTask?.cancel()
         presentationTask = nil

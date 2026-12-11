@@ -678,6 +678,7 @@ class MainViewController: UIViewController {
     
     private let daxEasterEggPresenter: DaxEasterEggPresenting
     private let daxEasterEggLogoStore: DaxEasterEggLogoStoring
+    let aiChatSharedContentStores: AIChatSharedContentStoresProviding
 
     private let internalUserCommands: URLBasedDebugCommands = InternalUserCommands()
     private let launchSourceManager: LaunchSourceManaging
@@ -822,6 +823,7 @@ class MainViewController: UIViewController {
         onboardingSearchExperienceSettingsResolver: OnboardingSearchExperienceSettingsResolver? = nil,
         daxEasterEggPresenter: DaxEasterEggPresenting? = nil,
         daxEasterEggLogoStore: DaxEasterEggLogoStoring = DaxEasterEggLogoStore(),
+        aiChatSharedContentStores: AIChatSharedContentStoresProviding = AIChatSharedContentStores(),
         dbpIOSPublicInterface: DBPIOSInterface.PublicInterface?,
         freemiumPIREligibilityChecker: FreemiumPIREligibilityChecking,
         freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
@@ -951,6 +953,7 @@ class MainViewController: UIViewController {
             daxDialogsStatusProvider: daxDialogsManager
         )
         self.daxEasterEggLogoStore = daxEasterEggLogoStore
+        self.aiChatSharedContentStores = aiChatSharedContentStores
         self.daxEasterEggPresenter = daxEasterEggPresenter ?? DaxEasterEggPresenter(logoStore: daxEasterEggLogoStore, featureFlagger: featureFlagger)
         self.dbpIOSPublicInterface = dbpIOSPublicInterface
         self.freemiumPIREligibilityChecker = freemiumPIREligibilityChecker

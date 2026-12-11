@@ -254,6 +254,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private let sessionMonitor: UTISessionMonitor
     private(set) var currentTabUID: TabUID?
     private var lastActivatedTabUID: TabUID?
+    private var pendingSharedInputs: [TabUID: PendingSharedInput] = [:]
+    var sharedInputModelsTimeout: TimeInterval = 10
     private var isApplyingState = false
     /// Raised only around the dismiss-time attachment strip, so that clear isn't mistaken for the
     /// user emptying the bar. Synchronous: `clearAttachments` calls back inline.
@@ -771,6 +773,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         modelStore.onModelsUpdated = { [weak self] in
             self?.handleModelsUpdated()
         }
+        modelStore.onModelsFetchFailed = { [weak self] in
+            self?.settlePendingSharedInputWithoutModels()
+        }
         subscribeToGeneratingState()
         subscribeToStopGeneratingTap()
         subscribeToCustomizeResponsesTap()
@@ -961,6 +966,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             configureTabAttachments(source: sourceProvider(uid), feature: feature, synchronizesDraft: false)
         }
         applyState(stateStore.state(for: uid))
+        settleTimedOutSharedInputIfNeeded()
         updateInitialPromptPreparationState()
         refreshNewChatState()
     }
@@ -1006,6 +1012,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             reasoningMode: state.selectedReasoningMode,
             chatOnlyModelID: state.chatOnlyModelID
         )
+        footerController?.clearModelSwitchNotice()
+        footerController?.clearSharedFilesNotAttached()
         handleModelsUpdated()
         modelSelector.updateReasoningPicker()
 
@@ -1014,7 +1022,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         } else {
             toolsController.clearSelection()
         }
-        footerController?.clearModelSwitchNotice()
+        footerController?.clearModelSwitchNotice(reason: .imageCreation)
         footerController?.syncVoiceUnavailable(nil)
         refreshToolsPresentation()
     }
@@ -3495,6 +3503,7 @@ private extension UnifiedToggleInputCoordinator {
         applyPendingImageGenerationIfPossible()
         toolsController.clearSelectionIfUnsupported(for: modelStore)
         attachmentController.removeUnsupportedAttachmentsForSelectedModel()
+        applyPendingSharedInputIfReady()
         promptLengthGate.refresh()
         // The model-switch CTA needs the fetched list, so the card is resolved again once it lands.
         footerController?.refresh()
@@ -3514,8 +3523,9 @@ private extension UnifiedToggleInputCoordinator {
         let wasSimplifiedPromptBox = viewController.usesSimplifiedPromptBox
         let presentation = toolsPresentation
         if toolsController.selectedTool != .imageGeneration {
-            footerController?.clearModelSwitchNotice()
+            footerController?.clearModelSwitchNotice(reason: .imageCreation)
         }
+        footerController?.clearSharedFilesModelSwitchNotice(ifNotUsing: selectedModel?.shortName)
         viewController.usesSimplifiedPromptBox = usesSimplifiedPromptBox
         if usesSimplifiedPromptBox {
             viewController.applyToolsPresentation(
@@ -3864,6 +3874,148 @@ extension AIChatVoiceInChatAvailability.Reason {
         case .encryptedModel: return UserText.aiChatVoiceUnavailableEncryptedModel
         case .unsupportedContent: return UserText.aiChatVoiceUnavailableUnsupportedContent
         case .unavailable: return nil
+        }
+    }
+}
+
+// MARK: - Shared content
+
+extension UnifiedToggleInputCoordinator {
+
+    struct PendingSharedInput {
+        let id = UUID()
+        let input: AIChatSharedInput
+        let tabUID: TabUID
+        let instrumentation: AIChatShareInstrumentation
+        let onSettled: () -> Void
+        let isStillShared: () -> Bool
+        var timedOutWithoutModels = false
+    }
+
+    static let sharedFileAttachmentSource = "share_sheet"
+
+    /// Puts shared content into `tabUID`'s input, unsent, once the model list has loaded; without it only the text lands.
+    func attachSharedInput(_ input: AIChatSharedInput, toTab tabUID: TabUID, instrumentation: AIChatShareInstrumentation,
+                           isStillShared: @escaping () -> Bool = { true }, onSettled: @escaping () -> Void = {}) {
+        if let replaced = pendingSharedInputs[tabUID] {
+            settleWithoutModels(replaced)
+        }
+        let pending = PendingSharedInput(input: input, tabUID: tabUID, instrumentation: instrumentation, onSettled: onSettled,
+                                         isStillShared: isStillShared)
+        pendingSharedInputs[tabUID] = pending
+        applyPendingSharedInputIfReady()
+        DispatchQueue.main.asyncAfter(deadline: .now() + sharedInputModelsTimeout) { [weak self] in
+            self?.handleSharedInputModelsTimeout(pendingID: pending.id, tabUID: tabUID)
+        }
+    }
+
+    private func handleSharedInputModelsTimeout(pendingID: UUID, tabUID: TabUID) {
+        guard let waiting = pendingSharedInputs[tabUID], waiting.id == pendingID, modelStore.models.isEmpty else { return }
+        Logger.aiChat.error("Ask Duck.ai: the model list didn't load in time for a share")
+        if tabUID == currentTabUID {
+            settleWithoutModels(waiting)
+        } else {
+            pendingSharedInputs[tabUID]?.timedOutWithoutModels = true
+        }
+    }
+
+    private func settleTimedOutSharedInputIfNeeded() {
+        guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID],
+              pending.timedOutWithoutModels else { return }
+        settleWithoutModels(pending)
+    }
+
+    private func applyPendingSharedInputIfReady() {
+        guard let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID], !modelStore.models.isEmpty else { return }
+        pendingSharedInputs[tabUID] = nil
+        defer { pending.onSettled() }
+        guard pending.isStillShared() else { return }
+        let input = pending.input
+        let selectedModelID = modelStore.persistedModelId
+        if !input.files.isEmpty,
+           let model = input.capableModel(in: modelStore.models, selectedModelID: selectedModelID),
+           model.id != selectedModelID {
+            let previousModel = modelStore.models.first { $0.id == selectedModelID }
+            switchModel(to: model)
+            if let previousModel {
+                footerController?.showModelSwitchNotice(CreateImageModelSwitchNotice(previousModel: previousModel, newModel: model,
+                                                                                     reason: .sharedFiles))
+            }
+        }
+        var imagesOverLimit = 0
+        var filesNotAttached = 0
+        for file in input.files {
+            let countBefore = attachmentCount
+            switch file.content {
+            case .image(let image):
+                addImageAttachment(image: image, fileName: file.fileName)
+            case .file(let attachment):
+                addFileAttachment(attachment, source: Self.sharedFileAttachmentSource)
+            }
+            guard attachmentCount == countBefore else {
+                if file.kind == .image {
+                    pixelReporter.reportImageAttached(source: Self.sharedFileAttachmentSource)
+                }
+                continue
+            }
+            if file.kind == .image, selectedModel?.supportsImageUpload == true {
+                imagesOverLimit += 1
+            } else {
+                filesNotAttached += 1
+            }
+        }
+        if let text = input.text {
+            setText(text)
+        }
+        if displayState == .aiTab(.collapsed) {
+            expandIfOnExpandedInputHost()
+        }
+        reportFilesLeftOut(imagesOverLimit: imagesOverLimit, filesNotAttached: filesNotAttached,
+                           unreadable: input.unreadableFileCount, instrumentation: pending.instrumentation)
+    }
+
+    private func settlePendingSharedInputWithoutModels() {
+        guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID] else { return }
+        Logger.aiChat.error("Ask Duck.ai: the model list failed to load for a share")
+        settleWithoutModels(pending)
+    }
+
+    private func settleWithoutModels(_ pending: PendingSharedInput) {
+        pendingSharedInputs[pending.tabUID] = nil
+        defer { pending.onSettled() }
+        guard pending.isStillShared() else { return }
+        let input = pending.input
+        let hasFiles = !input.files.isEmpty || input.unreadableFileCount > 0
+        if hasFiles {
+            pending.instrumentation.attachFailed(.modelsUnavailable)
+        }
+        guard pending.tabUID == currentTabUID else { return }
+        if let text = input.text {
+            setText(text)
+        }
+        if displayState == .aiTab(.collapsed) {
+            expandIfOnExpandedInputHost()
+        }
+        if hasFiles {
+            footerController?.showSharedFilesNotAttached()
+        }
+    }
+
+    private func reportFilesLeftOut(imagesOverLimit: Int, filesNotAttached: Int, unreadable: Int,
+                                    instrumentation: AIChatShareInstrumentation) {
+        if imagesOverLimit > 0 {
+            instrumentation.attachFailed(.overLimit)
+            if let message = attachmentController.imageCapacityMessage() {
+                DispatchQueue.main.async { [weak self] in
+                    self?.presentRejectionBanner(message)
+                }
+            }
+        }
+        if filesNotAttached > 0 {
+            instrumentation.attachFailed(.notAttached)
+        }
+        if unreadable > 0 {
+            footerController?.showSharedFilesNotAttached()
         }
     }
 }

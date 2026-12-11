@@ -60,6 +60,9 @@ struct AIChatOmnibarTabReadTests {
         )
         let reports = reports
         controller.onTabReadFinished = { reports.values.append($0) }
+        controller.onActiveTabPanelAttachmentsChanged = { attachments in
+            for case .tab(let tab) in attachments { reports.shownChipIds.insert(tab.id) }
+        }
     }
 
     private var chipIds: [String] { controller.activeTabAttachments.map(\.id) }
@@ -72,15 +75,18 @@ struct AIChatOmnibarTabReadTests {
     // MARK: - Attach
 
     @available(iOS 16, macOS 13, *)
-    @Test("A tab read on attach keeps its chip, and Send ships that read without reading again", .timeLimit(.minutes(1)))
+    @Test("A picked tab gets its chip once its read succeeds, and Send ships that read without reading again", .timeLimit(.minutes(1)))
     func readSuccessIsReusedBySend() async {
         controller.attachPickedTab(tabA)
-        #expect(chipIds == ["tab-A"])
+        await settle()
+        #expect(chipIds.isEmpty)
 
         await reader.finish("tab-A", with: .read(Self.context()))
         await waitUntil { reports.values.count == 1 }
         #expect(reports.values == [nil])
         #expect(chipIds == ["tab-A"])
+        await waitUntil { !reports.shownChipIds.isEmpty }
+        #expect(reports.shownChipIds == ["tab-A"])
 
         controller.updateText("summarize")
         controller.submit()
@@ -91,10 +97,10 @@ struct AIChatOmnibarTabReadTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A failed read removes the chip and reports the page as unreadable",
+    @Test("A failed read never shows a chip and reports the page as unreadable",
           .timeLimit(.minutes(1)),
           arguments: ["timeout", "script_error", "deserialize_failed", "no_webview", "tab_evicted", "document_unavailable"])
-    func readFailureRemovesChip(reasonName: String) async throws {
+    func readFailureAddsNoChip(reasonName: String) async throws {
         let reason = try #require(PageContextExtractionOutcome.FailureReason(rawValue: reasonName))
         controller.attachPickedTab(tabA)
 
@@ -102,30 +108,33 @@ struct AIChatOmnibarTabReadTests {
         await waitUntil { !reports.values.isEmpty }
 
         #expect(chipIds.isEmpty)
+        #expect(reports.shownChipIds.isEmpty)
         #expect(reports.values == [.unreadable(reason)])
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("A page with no content is reported as empty and not attached", .timeLimit(.minutes(1)))
-    func emptyContentRemovesChip() async {
+    func emptyContentAddsNoChip() async {
         controller.attachPickedTab(tabA)
 
         await reader.finish("tab-A", with: .read(Self.context("")))
         await waitUntil { !reports.values.isEmpty }
 
         #expect(chipIds.isEmpty)
+        #expect(reports.shownChipIds.isEmpty)
         #expect(reports.values == [.unreadable(.emptyContent)])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A PDF over the size limit removes the chip and reports it as too large", .timeLimit(.minutes(1)))
-    func tooLargeDocumentRemovesChip() async {
+    @Test("A PDF over the size limit never shows a chip and reports it as too large", .timeLimit(.minutes(1)))
+    func tooLargeDocumentAddsNoChip() async {
         controller.attachPickedTab(tabA)
 
         await reader.finish("tab-A", with: .tooLarge(Self.context("")))
         await waitUntil { !reports.values.isEmpty }
 
         #expect(chipIds.isEmpty)
+        #expect(reports.shownChipIds.isEmpty)
         #expect(reports.values == [.tooLarge])
     }
 
@@ -141,17 +150,32 @@ struct AIChatOmnibarTabReadTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Picking an attached tab again removes it, and its late failure reports nothing", .timeLimit(.minutes(1)))
+    @Test("Picking an attached tab again removes it without an error", .timeLimit(.minutes(1)))
     func repickRemovesWithoutError() async {
         controller.attachPickedTab(tabA)
-        #expect(controller.togglePickedTabAttachment(tabA))
-        #expect(chipIds.isEmpty)
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await waitUntil { chipIds == ["tab-A"] }
 
-        await reader.finish("tab-A", with: .failed(.timeout))
+        #expect(controller.togglePickedTabAttachment(tabA))
         await settle()
 
-        #expect(reports.values.isEmpty)
         #expect(chipIds.isEmpty)
+        #expect(reports.values == [nil])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Picking a tab again while its read runs cancels it: no chip and no report when the read finishes",
+          .timeLimit(.minutes(1)))
+    func repickWhileReadingCancelsQuietly() async {
+        controller.attachPickedTab(tabA)
+        #expect(controller.togglePickedTabAttachment(tabA))
+
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await settle()
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.shownChipIds.isEmpty)
+        #expect(reports.values.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -179,6 +203,7 @@ struct AIChatOmnibarTabReadTests {
         await settle()
         #expect(!tabOpener.openAIChatTabCalled)
         #expect(controller.currentText == "summarize")
+        #expect(chipIds.isEmpty)
 
         await reader.finish("tab-A", with: .read(Self.context()))
         await waitUntil { tabOpener.openAIChatTabCalled }
@@ -204,6 +229,7 @@ struct AIChatOmnibarTabReadTests {
         #expect(!tabOpener.openAIChatTabCalled)
         #expect(controller.currentText == "compare")
         #expect(chipIds == ["tab-B"])
+        #expect(!reports.shownChipIds.contains("tab-A"))
         #expect(reports.values.last == .unreadable(.timeout))
     }
 
@@ -218,6 +244,23 @@ struct AIChatOmnibarTabReadTests {
         await waitUntil { tabOpener.openAIChatTabCalled }
 
         #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == .multiple([Self.context().withTabId("tab-A")]))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Send holds the prompt and removes the chip when a tab attached without a pick can't be read", .timeLimit(.minutes(1)))
+    func sendRemovesUnreadableUnpickedAttachment() async {
+        controller.persistTabAttachmentsToActiveTab([tabA, tabB])
+        controller.updateText("compare")
+
+        controller.submit()
+        await reader.finish("tab-B", with: .read(Self.context()))
+        await reader.finish("tab-A", with: .failed(.noWebView))
+        await waitUntil { reports.values.contains(.unreadable(.noWebView)) }
+        await settle()
+
+        #expect(!tabOpener.openAIChatTabCalled)
+        #expect(controller.currentText == "compare")
+        #expect(chipIds == ["tab-B"])
     }
 
     // MARK: - Helpers
@@ -238,6 +281,8 @@ struct AIChatOmnibarTabReadTests {
 @MainActor
 private final class ReportedReads {
     var values: [AIChatTabReadFailure?] = []
+    /// Every tab id that ever had a chip in the panel.
+    var shownChipIds: Set<String> = []
 }
 
 /// A tab reader whose reads finish only when the test says so.

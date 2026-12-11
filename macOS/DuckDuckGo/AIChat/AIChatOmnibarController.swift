@@ -135,6 +135,12 @@ final class AIChatOmnibarController {
     private var currentFetchTask: Task<Void, Never>?
     private let tabPageReader: (@MainActor (AIChatTabAttachment) async -> AIChatPageContextRead)?
     private var isAwaitingTabReads = false
+    /// Picks whose read is still running; each joins its draft only once the read succeeds.
+    private var pendingTabReads: [PendingTabRead] = []
+    private struct PendingTabRead {
+        weak var store: DuckAIPromptDraftStoring?
+        let attachment: AIChatTabAttachment
+    }
     private var modelsFetchTask: Task<Void, Never>?
     private var hasBeenActivated = false
 
@@ -1205,6 +1211,11 @@ final class AIChatOmnibarController {
     /// Returns whether the attachments changed, so callers can skip their pixel when nothing did.
     @discardableResult
     func togglePickedTabAttachment(_ attachment: AIChatTabAttachment) -> Bool {
+        if let index = pendingTabReads.firstIndex(where: { $0.store === draftStore && $0.attachment.id == attachment.id }) {
+            // Picked again before its read finished: nothing was attached, so cancel quietly (R8).
+            pendingTabReads.remove(at: index)
+            return true
+        }
         guard !activeTabAttachments.contains(where: { $0.id == attachment.id }) else {
             toggleTabAttachment(attachment)
             return true
@@ -1220,24 +1231,28 @@ final class AIChatOmnibarController {
         return true
     }
 
-    /// Attaches a validated pick. With page context errors on, the page is read right away so a
-    /// failure can drop the chip and Send can reuse the content.
+    /// Attaches a validated pick. With page context errors on, the page is read first and the chip
+    /// appears only once that read succeeds, so Send can reuse the content.
     func attachPickedTab(_ attachment: AIChatTabAttachment) {
         guard featureFlagger.isFeatureOn(.aiChatPageContextErrors) else {
             toggleTabAttachment(attachment)
             return
         }
-        guard let draftStore, activeTabAttachments.count < tabAttachmentsDisplayCap else { return }
-        persistTabAttachmentsToActiveTab(activeTabAttachments + [startingPageRead(of: attachment, in: draftStore)])
+        guard let draftStore, activeTabAttachments.count + pendingPicks(in: draftStore).count < tabAttachmentsDisplayCap else { return }
+        pendingTabReads.append(PendingTabRead(store: draftStore, attachment: startingPageRead(of: attachment, in: draftStore)))
     }
 
-    /// A copy of `attachment` carrying a started read; a failed read removes it from `store`.
+    private func pendingPicks(in store: DuckAIPromptDraftStoring) -> [AIChatTabAttachment] {
+        pendingTabReads.filter { $0.store === store }.map(\.attachment)
+    }
+
+    /// A copy of `attachment` carrying a started read, which reports back for `store` when it finishes.
     private func startingPageRead(of attachment: AIChatTabAttachment, in store: any DuckAIPromptDraftStoring) -> AIChatTabAttachment {
         let read = AIChatTabPageRead { [weak self] in
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
             return Self.tabReadOutcome(await self.readPage(of: attachment))
         }
-        Task { [weak self] in
+        Task { [weak self, weak store] in
             let outcome = await read.value
             self?.tabReadFinished(read, outcome: outcome, in: store)
         }
@@ -1267,12 +1282,22 @@ final class AIChatOmnibarController {
         }
     }
 
-    private func tabReadFinished(_ read: AIChatTabPageRead, outcome: AIChatTabPageRead.Outcome, in store: any DuckAIPromptDraftStoring) {
-        // Detached, re-attached or navigated away since: this read no longer describes a chip.
-        guard store.aiChatTabAttachments.contains(where: { $0.pageRead === read }) else { return }
-        if case .failure = outcome {
-            store.setAIChatTabAttachments(store.aiChatTabAttachments.filter { $0.pageRead !== read })
-            attachedTabsTracker.trackAttachments(of: store)
+    private func tabReadFinished(_ read: AIChatTabPageRead, outcome: AIChatTabPageRead.Outcome, in store: (any DuckAIPromptDraftStoring)?) {
+        let pick = pendingTabReads.firstIndex { $0.attachment.pageRead === read }.map { pendingTabReads.remove(at: $0).attachment }
+        guard let store else { return }
+        let current = store.aiChatTabAttachments
+        if let pick {
+            if case .success = outcome, !current.contains(where: { $0.id == pick.id }), current.count < tabAttachmentsDisplayCap {
+                store.setAIChatTabAttachments(current + [pick])
+                attachedTabsTracker.trackAttachments(of: store)
+            }
+        } else {
+            // Cancelled, detached, re-attached or navigated away since: this read no longer describes a chip.
+            guard current.contains(where: { $0.pageRead === read }) else { return }
+            if case .failure = outcome {
+                store.setAIChatTabAttachments(current.filter { $0.pageRead !== read })
+                attachedTabsTracker.trackAttachments(of: store)
+            }
         }
         guard store === draftStore else { return }
         if case .failure(let failure) = outcome {
@@ -1282,22 +1307,20 @@ final class AIChatOmnibarController {
         }
     }
 
-    /// Holds Send until every attached tab has been read. Returns false when Send may go ahead now.
+    /// Holds Send until every attached or picked tab has been read. Returns false when Send may go ahead now.
     private func awaitTabReadsBeforeSubmit(sentWithAsk: Bool) -> Bool {
         // A second Send while waiting is dropped; the first one sends when the reads finish.
         guard !isAwaitingTabReads else { return true }
-        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors),
-              let store = draftStore,
-              !activeTabAttachments.allSatisfy({ $0.pageRead?.succeeded == true }) else {
-            return false
-        }
+        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors), let store = draftStore else { return false }
+        let picks = pendingPicks(in: store)
+        guard !picks.isEmpty || !activeTabAttachments.allSatisfy({ $0.pageRead?.succeeded == true }) else { return false }
         // Tabs attached without a pick (restored drafts, a refresh to a new page) are read now.
         let attachments = activeTabAttachments.map { $0.pageRead == nil ? startingPageRead(of: $0, in: store) : $0 }
         persistTabAttachmentsToActiveTab(attachments)
         isAwaitingTabReads = true
         Task { [weak self] in
             var allSucceeded = true
-            for attachment in attachments {
+            for attachment in attachments + picks {
                 if case .failure = await attachment.pageRead?.value { allSucceeded = false }
             }
             guard let self else { return }

@@ -122048,6 +122048,18 @@
         }
       }
     },
+    "tab.sidebar.new.tab.below" : {
+      "comment" : "Context menu item for a tab in the vertical tab sidebar. Opens a new tab listed just below it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Tab Below"
+          }
+        }
+      }
+    },
     "tab.sidebar.pinned.tabs" : {
       "comment" : "Accessibility label read by VoiceOver for the grid of pinned tabs at the top of the vertical tab sidebar",
       "extractionState" : "extracted_with_value",

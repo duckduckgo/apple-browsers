@@ -17,14 +17,18 @@
 //
 
 import AppKit
+import DesignResourcesKitIcons
 
 extension TabBarViewController {
 
-    /// The tab bar's context menu for a sidebar tab, with "to the Left/Right" as "Above/Below" and no submenu.
+    /// The tab bar's context menu for a sidebar tab, with "to the Left/Right" as "Above/Below".
     func tabSidebarMenu(for index: TabIndex) -> NSMenu? {
         guard let viewModel = tabCollectionViewModel.tabBarViewModel(at: index) else { return nil }
         let action = actionResolvingIndex(ofTabWith: viewModel.uuid)
-        var items = tabItems(for: viewModel, isPinned: index.isPinnedTab, action: action)
+        var items: [NSMenuItem] = [
+            .sidebarButton(UserText.newTabBelow, image: DesignSystemImages.Glyphs.Size12.tabNew, action: action { [weak self] in self?.insertNewTab(nextTo: $0) })
+        ]
+        items += tabItems(for: viewModel, isPinned: index.isPinnedTab, action: action)
         items.append(.separator())
         items += pageItems(for: viewModel)
         items.append(.separator())
@@ -44,6 +48,7 @@ extension TabBarViewController {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.items = items
+        menu.alignItemTextWithIconsRecursively()
         return menu
     }
 
@@ -61,15 +66,20 @@ extension TabBarViewController {
 
     private func tabItems(for viewModel: any TabBarViewModel, isPinned: Bool, action: TabAction) -> [NSMenuItem] {
         var items: [NSMenuItem] = [
-            .sidebarButton(UserText.duplicateTab, isEnabled: viewModel.tabContent.canBeDuplicated, action: action { [weak self] in self?.duplicateTab(at: $0) })
+            .sidebarButton(UserText.duplicateTab, image: DesignSystemImages.Glyphs.Size12.windowDuplicate, isEnabled: viewModel.tabContent.canBeDuplicated, action: action { [weak self] in self?.duplicateTab(at: $0) })
         ]
         if !tabCollectionViewModel.isBurner {
             items.append(.sidebarButton(isPinned ? UserText.unpinTab : UserText.pinTab,
-                                 isEnabled: isPinned || viewModel.tabContent.canBePinned,
-                                 action: action { [weak self] in self?.togglePinning(at: $0) }))
+                                        image: isPinned ? DesignSystemImages.Glyphs.Size12.pinRemove : DesignSystemImages.Glyphs.Size12.pin,
+                                        isEnabled: isPinned || viewModel.tabContent.canBePinned,
+                                        action: action { [weak self] in self?.togglePinning(at: $0) }))
         }
         if let tab = (viewModel as? TabViewModel)?.tab {
-            items.append(.sidebarButton(tab.audioState.isMuted ? UserText.unmuteTab : UserText.muteTab) { [weak tab] in tab?.muteUnmuteTab() })
+            let isMuted = tab.audioState.isMuted
+            items.append(.sidebarButton(isMuted ? UserText.unmuteTab : UserText.muteTab,
+                                        image: isMuted ? DesignSystemImages.Glyphs.Size12.audio : DesignSystemImages.Glyphs.Size12.audioMute) { [weak tab] in
+                tab?.muteUnmuteTab()
+            })
         }
         return items
     }
@@ -78,16 +88,16 @@ extension TabBarViewController {
         var items: [NSMenuItem] = []
         let url = viewModel.tabContent.userEditableUrl
         if let url, url.canFireproof, fireproofDomains.isFireproof(fireproofDomain: url.host ?? "") {
-            items.append(.sidebarButton(UserText.removeFireproofing) { [weak self] in self?.removeFireproofing(url: url) })
+            items.append(.sidebarButton(UserText.removeFireproofing, image: DesignSystemImages.Glyphs.Size12.fireproof) { [weak self] in self?.removeFireproofing(url: url) })
         } else {
-            items.append(.sidebarButton(UserText.fireproofSite, isEnabled: url?.canFireproof == true) { [weak self] in
+            items.append(.sidebarButton(UserText.fireproofSite, image: DesignSystemImages.Glyphs.Size12.fireproof, isEnabled: url?.canFireproof == true) { [weak self] in
                 if let url { self?.fireproof(url: url) }
             })
         }
         if let url, bookmarkManager.isUrlBookmarked(url: url) {
             items.append(.sidebarButton(UserText.deleteBookmark) { [weak self] in self?.deleteBookmark(with: url) })
         } else {
-            items.append(.sidebarButton(UserText.bookmarkThisPage, isEnabled: viewModel.tabContent.canBeBookmarked) { [weak self, viewModel] in
+            items.append(.sidebarButton(UserText.bookmarkThisPage, image: DesignSystemImages.Glyphs.Size12.bookmarkAdd, isEnabled: viewModel.tabContent.canBeBookmarked) { [weak self, viewModel] in
                 self?.addBookmark(for: viewModel)
             })
         }
@@ -95,21 +105,30 @@ extension TabBarViewController {
     }
 
     private func closeItems(for index: TabIndex, action: @escaping TabAction) -> [NSMenuItem] {
-        var items: [NSMenuItem] = [.sidebarButton(UserText.closeTab, action: action { [weak self] in self?.closeTabFromSidebar(at: $0) })]
+        var items: [NSMenuItem] = [
+            .sidebarButton(UserText.closeTab, image: DesignSystemImages.Glyphs.Size12.close, action: action { [weak self] in self?.closeTabFromSidebar(at: $0) })
+        ]
         guard case .unpinned(let position) = index else { return items }
         let count = tabCollectionViewModel.tabCollection.tabs.count
         let unpinned: (@escaping (Int) -> Void) -> () -> Void = { body in
             action { if case .unpinned(let position) = $0 { body(position) } }
         }
-        items.append(.sidebarButton(UserText.closeTabsAbove, isEnabled: position > 0, action: unpinned { [weak self] in
-            self?.tabCollectionViewModel.removeTabs(before: $0)
-        }))
-        items.append(.sidebarButton(UserText.closeTabsBelow, isEnabled: position + 1 < count, action: unpinned { [weak self] in
-            self?.tabCollectionViewModel.removeTabs(after: $0)
-        }))
-        items.append(.sidebarButton(UserText.closeAllOtherTabs, isEnabled: count > 1, action: unpinned { [weak self] in
-            self?.tabCollectionViewModel.removeAllTabs(except: $0)
-        }))
+        let closeOther = NSMenu()
+        closeOther.autoenablesItems = false
+        closeOther.items = [
+            .sidebarButton(UserText.closeTabsAbove, isEnabled: position > 0, action: unpinned { [weak self] in
+                self?.tabCollectionViewModel.removeTabs(before: $0)
+            }),
+            .sidebarButton(UserText.closeTabsBelow, isEnabled: position + 1 < count, action: unpinned { [weak self] in
+                self?.tabCollectionViewModel.removeTabs(after: $0)
+            }),
+            .sidebarButton(UserText.closeAllOtherTabs, isEnabled: count > 1, action: unpinned { [weak self] in
+                self?.tabCollectionViewModel.removeAllTabs(except: $0)
+            })
+        ]
+        let closeOtherItem = NSMenuItem(title: UserText.closeOtherTabs, action: nil, keyEquivalent: "")
+        closeOtherItem.submenu = closeOther
+        items.append(closeOtherItem)
         if !tabCollectionViewModel.isBurner {
             items.append(.sidebarButton(UserText.moveTabToNewWindow, isEnabled: tabCollectionViewModel.allTabsCount > 1, action: unpinned { [weak self] in
                 self?.moveToNewWindow(unpinnedIndex: $0, burner: false)
@@ -174,8 +193,11 @@ extension TabBarViewController {
 }
 
 private extension NSMenuItem {
-    static func sidebarButton(_ title: String, isEnabled: Bool = true, action: @escaping () -> Void) -> NSMenuItem {
+    static func sidebarButton(_ title: String, image: NSImage? = nil, isEnabled: Bool = true, action: @escaping () -> Void) -> NSMenuItem {
         let item = BlockMenuItem(title: title, isChecked: false, block: action)
+        if let image {
+            item.withImage(image, visibleOnMacOS27: true)
+        }
         item.isEnabled = isEnabled
         return item
     }

@@ -264,6 +264,23 @@ struct TabSidebarItemAccessibilityTests {
 struct TabSidebarItemFaviconTests {
 
     @available(macOS 13, *)
+    @Test("A suspended tab's favicon and title fade, as on the tab bar", .timeLimit(.minutes(1)))
+    func suspendedTabFades() {
+        let host = RowHost()
+        defer { host.close() }
+        var item = TabSidebarItem(id: "a", title: "A")
+        item.showsSuspended = true
+        let row = host.row(item)
+        #expect(row.cell.faviconView.alphaValue == 0.5)
+        #expect(row.cell.titleView.alphaValue == 0.5)
+
+        item.showsSuspended = false
+        row.configure(item: item, state: row.state, animated: false)
+        #expect(row.cell.faviconView.alphaValue == 1)
+        #expect(row.cell.titleView.alphaValue == 1)
+    }
+
+    @available(macOS 13, *)
     @Test("A loading tab spins the tab bar's spinner until loading ends", .timeLimit(.minutes(1)))
     func loadingSpins() throws {
         let host = RowHost()

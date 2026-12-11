@@ -33,6 +33,11 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         /// The rail opens on hover, as on Windows: the pointer rests this long before the rail opens, and is gone this long before it closes.
         static let peekOpenDelay: TimeInterval = 0.08
         static let peekCloseDelay: TimeInterval = 0.1
+        /// The hover panel eases out as it opens and settles quicker as it closes.
+        static let peekOpenDuration: TimeInterval = 0.26
+        static let peekOpenTiming = CAMediaTimingFunction(controlPoints: 0.25, 1, 0.5, 1)
+        static let peekCloseDuration: TimeInterval = 0.2
+        static let peekCloseTiming = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
         /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the options button).
         static let toolbarButtonInset: CGFloat = 10
     }
@@ -364,7 +369,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         mainView?.pageCardView.color = theme.palette.shadowPrimary
         mainView?.tabSidebarPeekCardView.color = theme.palette.shadowSecondary
         peekBackdropView.tint = theme.palette.surfaceBackdrop
-        toolbarLineView.backgroundColor = theme.palette.unifiedInputFieldFillSecondary
+        toolbarLineView.backgroundColor = theme.palette.surfaceDecorationPrimary
         styleToolbarButtons(theme: theme)
         updateList()
     }
@@ -511,9 +516,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         setOptionsButtonShown(isPeeking, animated: shouldAnimate)
         NSAnimationContext.runAnimationGroup({ context in
-            // The same morph as docking, so the panel's clip and contents move together.
-            context.duration = shouldAnimate ? TabSidebarMetrics.unfurlDuration : 0
-            context.timingFunction = TabSidebarMetrics.unfurlTiming
+            context.duration = shouldAnimate ? (isPeeking ? Constants.peekOpenDuration : Constants.peekCloseDuration) : 0
+            context.timingFunction = isPeeking ? Constants.peekOpenTiming : Constants.peekCloseTiming
             mainView.layoutTabSidebar(width: displayedWidth, contentLeading: railWidth, isHidden: false, animated: shouldAnimate)
             (shouldAnimate ? peekBackdropView.animator() : peekBackdropView).alphaValue = isPeeking ? 1 : 0
         }, completionHandler: { [weak self] in

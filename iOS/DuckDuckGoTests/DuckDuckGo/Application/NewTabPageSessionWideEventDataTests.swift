@@ -228,8 +228,8 @@ struct NewTabPageSessionWideEventDataTests {
             .swipeToOtherTab,
             .deleteData,
             .customButton,
-            .homeButton,
             .backButton,
+            .forwardButton,
             .menuItemSelected,
         ]
 
@@ -277,8 +277,8 @@ struct NewTabPageSessionWideEventDataTests {
             (.swipeToOtherTab, "swipe_to_other_tab"),
             (.deleteData, "delete_data"),
             (.customButton, "custom_button"),
-            (.homeButton, "home_button"),
             (.backButton, "back_button"),
+            (.forwardButton, "forward_button"),
             (.menuItemSelected, "menu_item_selected"),
             (.noActionTimeout, "no_action_timeout"),
             (.maxDurationExceeded, "max_duration_exceeded"),

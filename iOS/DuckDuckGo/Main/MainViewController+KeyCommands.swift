@@ -378,7 +378,7 @@ extension MainViewController {
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
         
-        currentTab?.goForward()
+        goForwardIncludingHomeButtonHistory()
     }
     
     @objc func keyboardBrowserBack() {
@@ -387,8 +387,7 @@ extension MainViewController {
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
 
-        recordDuckAISessionPendingExit(.backOrClose)
-        currentTab?.goBack()
+        goBackIncludingHomeButtonHistory()
     }
     
     @objc func keyboardPrint() {

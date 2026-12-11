@@ -3195,22 +3195,7 @@ class MainViewController: UIViewController {
         performCancel()
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
-        if returnToPageBeforeHome() { return }
-        recordDuckAISessionPendingExit(.backOrClose)
-        currentTab?.goBack()
-    }
-
-    private var canReturnToPageBeforeHome: Bool {
-        newTabPageViewController != nil && tabManager.currentTabsModel.currentTab?.pageBeforeHome != nil
-    }
-
-    private func returnToPageBeforeHome() -> Bool {
-        guard canReturnToPageBeforeHome,
-              let tab = tabManager.currentTabsModel.currentTab,
-              tabManager.restorePageBeforeHome(in: tab) != nil else { return false }
-        endNewTabPageSessionWithBackButton()
-        updateCurrentTab()
-        return true
+        goBackIncludingHomeButtonHistory()
     }
 
     @IBAction func onForwardPressed() {
@@ -3218,7 +3203,81 @@ class MainViewController: UIViewController {
         performCancel()
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
-        currentTab?.goForward()
+        goForwardIncludingHomeButtonHistory()
+    }
+
+    func goBackIncludingHomeButtonHistory() {
+        guard newTabPageViewController == nil else {
+            if restorePageFromHomeButtonHistory(goingBack: true) {
+                endNewTabPageSessionWithBackButton()
+            }
+            return
+        }
+        recordDuckAISessionPendingExit(.backOrClose)
+        if canGoBackInHomeButtonHistory {
+            showNewTabPageFromHomeButtonHistory(goingBack: true)
+        } else {
+            currentTab?.goBack()
+        }
+    }
+
+    func goForwardIncludingHomeButtonHistory() {
+        guard newTabPageViewController == nil else {
+            if restorePageFromHomeButtonHistory(goingBack: false) {
+                endNewTabPageSessionWithForwardButton()
+            }
+            return
+        }
+        if canGoForwardInHomeButtonHistory {
+            showNewTabPageFromHomeButtonHistory(goingBack: false)
+        } else {
+            currentTab?.goForward()
+        }
+    }
+
+    /// Whether back leads to an entry added by the Home button: from the New Tab Page, or from the start of a page's own history.
+    private var canGoBackInHomeButtonHistory: Bool {
+        guard let tab = tabManager.currentTabsModel.currentTab, tab.homeButtonHistory.canGoBack else { return false }
+        guard newTabPageViewController == nil else { return true }
+        guard let controller = currentTab else { return false }
+        return !controller.webView.canGoBack
+    }
+
+    /// Whether forward leads to an entry added by the Home button: from the New Tab Page, or from the end of a page's own history.
+    private var canGoForwardInHomeButtonHistory: Bool {
+        guard let tab = tabManager.currentTabsModel.currentTab, tab.homeButtonHistory.canGoForward else { return false }
+        guard newTabPageViewController == nil else { return true }
+        guard let controller = currentTab, !controller.webView.canGoForward else { return false }
+        return tab.homeButtonHistory.canGoForward(fromPageEndingAt: controller.webView.backForwardList.lastItemPosition)
+    }
+
+    private func restorePageFromHomeButtonHistory(goingBack: Bool) -> Bool {
+        guard let tab = tabManager.currentTabsModel.currentTab else { return false }
+        let entry = goingBack ? tab.homeButtonHistory.goBack(leaving: .newTabPage) : tab.homeButtonHistory.goForward(leaving: .newTabPage)
+        guard let page = entry?.page else { return false }
+        tabManager.restorePage(page, in: tab)
+        updateCurrentTab()
+        return true
+    }
+
+    private func showNewTabPageFromHomeButtonHistory(goingBack: Bool) {
+        guard let tab = tabManager.currentTabsModel.currentTab, let controller = currentTab else { return }
+        // Navigating within the page since it was entered invalidates the entries that followed it.
+        tab.homeButtonHistory.dropForwardEntries(unlessPageEndsAt: controller.webView.backForwardList.lastItemPosition)
+        guard let page = tabManager.replacePageWithNewTabPage(in: tab) else { return }
+        if goingBack {
+            _ = tab.homeButtonHistory.goBack(leaving: .page(page))
+        } else {
+            _ = tab.homeButtonHistory.goForward(leaving: .page(page))
+        }
+        showNewTabPageInCurrentTab()
+    }
+
+    private func showNewTabPageInCurrentTab() {
+        attachHomeScreen(sessionTrigger: .newTabOpened)
+        themeColorManager.updateThemeColor()
+        refreshTabBar()
+        showBars()
     }
     
     func onForeground() {
@@ -3624,6 +3683,10 @@ class MainViewController: UIViewController {
         }
 
         tab.tabModel.openedAfterIdle = false
+        let homeButtonHistory = tab.tabModel.homeButtonHistory
+        if newTabPageViewController != nil, homeButtonHistory.canGoBack || homeButtonHistory.canGoForward {
+            tab.tabModel.homeButtonHistory.navigate(leaving: .newTabPage)
+        }
         tab.userDidRequestNavigation()
         request()
         lastActiveTabStore.recordActiveTab(uid: tab.tabModel.uid)
@@ -4047,8 +4110,11 @@ class MainViewController: UIViewController {
     }
 
     func refreshBackForwardButtons() {
-        if canReturnToPageBeforeHome {
+        if canGoBackInHomeButtonHistory {
             viewCoordinator.toolbarBackButton.isEnabled = true
+        }
+        if canGoForwardInHomeButtonHistory {
+            viewCoordinator.toolbarForwardButton.isEnabled = true
         }
         viewCoordinator.omniBar.isBackButtonEnabled = viewCoordinator.toolbarBackButton.isEnabled
         viewCoordinator.omniBar.isForwardButtonEnabled = viewCoordinator.toolbarForwardButton.isEnabled
@@ -7674,15 +7740,12 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func onHomePressed() {
-        guard let tab = currentTab?.tabModel else { return }
-        endNewTabPageSessionWithHomeButton()
+        guard newTabPageViewController == nil, let tab = tabManager.currentTabsModel.currentTab else { return }
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
-        tabManager.replacePageWithNewTabPage(in: tab)
-        attachHomeScreen(sessionTrigger: .newTabOpened)
-        themeColorManager.updateThemeColor()
-        refreshTabBar()
-        showBars()
+        guard let page = tabManager.replacePageWithNewTabPage(in: tab) else { return }
+        tab.homeButtonHistory.navigate(leaving: .page(page))
+        showNewTabPageInCurrentTab()
         showKeyboardOnNewTabPageIfAllowed()
     }
 

@@ -1111,21 +1111,22 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                      clearTabHistory: clearTabHistory)
     }
 
-    /// Turns the tab into a New Tab Page and keeps its page, with its back and forward list, for `restorePageBeforeHome(in:)`.
+    /// Replaces the tab's page with the New Tab Page and returns the page, with its back and forward list, to restore later.
     @MainActor
-    func replacePageWithNewTabPage(in tab: Tab) {
-        guard let controller = controller(for: tab), let link = controller.link else { return }
-        let page = Tab.PageBeforeHome(link: link, interactionState: controller.webView.interactionState as? Data)
+    func replacePageWithNewTabPage(in tab: Tab) -> HomeButtonHistory.Page? {
+        guard let controller = controller(for: tab), let link = controller.link else { return nil }
+        let page = HomeButtonHistory.Page(link: link,
+                                          interactionState: controller.webView.interactionState as? Data,
+                                          lastItem: controller.webView.backForwardList.lastItemPosition)
         removeFromCache(controller)
         interactionStateSource?.removeStateForTab(tab)
         tab.link = nil
-        tab.pageBeforeHome = page
         save()
+        return page
     }
 
     @MainActor
-    func restorePageBeforeHome(in tab: Tab) -> TabViewController? {
-        guard let page = tab.pageBeforeHome else { return nil }
+    func restorePage(_ page: HomeButtonHistory.Page, in tab: Tab) -> TabViewController {
         // A controller built while the New Tab Page was showing holds no page.
         if let blankController = controller(for: tab) {
             removeFromCache(blankController)

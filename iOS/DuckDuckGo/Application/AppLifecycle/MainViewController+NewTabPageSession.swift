@@ -209,12 +209,12 @@ extension MainViewController {
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .customButton)
     }
 
-    func endNewTabPageSessionWithHomeButton() {
-        newTabPageSessionInstrumentation.visitEnded(terminalAction: .homeButton)
-    }
-
     func endNewTabPageSessionWithBackButton() {
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .backButton)
+    }
+
+    func endNewTabPageSessionWithForwardButton() {
+        newTabPageSessionInstrumentation.visitEnded(terminalAction: .forwardButton)
     }
 
     /// Ends the visit on a burn, whichever surface it was started from.

@@ -1290,7 +1290,11 @@ final class AIChatOmnibarController {
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
             let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
-            return self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
+            let finalOutcome = self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
+            if case .failure(.unreadable(let reason)) = finalOutcome, self.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
+                self.pixelHandler.fire(.tabReadFailed(reason: reason))
+            }
+            return finalOutcome
         }
         return attachment.withPageRead(read)
     }

@@ -322,6 +322,20 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
     private var isPageTooLargeErrorShown = false
+    /// A page error shown at most once, when the card carrying it is on screen.
+    private var pendingPageErrorReport: PageErrorReport?
+
+    private struct PageErrorReport {
+        let failure: AIChatTabReadFailure
+        let tabCount: Int
+
+        var text: String {
+            switch failure {
+            case .unreadable: UserText.aiChatAttachTabPageUnreadable
+            case .tooLarge: UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
+            }
+        }
+    }
 
     /// With paste-text on, a pick-time rejection shows in the notice area and clears itself.
     var temporaryAttachmentErrorLifetime: TimeInterval = 6
@@ -1517,6 +1531,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private func applyUsageWarning(_ warning: DuckAiUsageWarning?) {
         applyInputBlock(warning?.blocksInput == true)
         defer { applyTermsOfServiceDisclaimerState() }
+        var shownErrorText: String?
+        defer { reportPageErrorIfShown(shownErrorText) }
         isShowingLauncherPromo = false
 
         let promptOverLimitExcess = omnibarController.promptOverLimitExcess
@@ -1528,6 +1544,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             // A rejection covers the prompt error for its few seconds, but never the ToS.
             if omnibarController.isPasteTextEnabled, !omnibarController.termsOfServiceDisclaimer.isRequired, let rejection = lastAttachmentError {
                 usageWarningCardView.updateForError(rejection)
+                shownErrorText = rejection
             } else {
                 usageWarningCardView.updateForPromptOverLimit(excess: promptOverLimitExcess)
             }
@@ -1579,6 +1596,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // here because asking the attachment privacy gate to show claims its one display.
         if omnibarController.isPasteTextEnabled, let rejection = attachmentErrorText {
             usageWarningCardView.updateForError(rejection)
+            shownErrorText = rejection
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
@@ -1598,6 +1616,14 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             return
         }
         applyHighUsageNotice()
+    }
+
+    /// Only the address bar reports: the launcher popup shares this card but has no such pixel.
+    private func reportPageErrorIfShown(_ shownText: String?) {
+        guard omnibarController.surface == .addressBar, isUsageWarningVisible,
+              let report = pendingPageErrorReport, report.text == shownText else { return }
+        pendingPageErrorReport = nil
+        omnibarController.pixelHandler.fire(.pageContextErrorShown(report.failure, tabCount: report.tabCount))
     }
 
     // MARK: - Terms of Service disclaimer
@@ -2736,6 +2762,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         }
         omnibarController.onTabReadFinished = { [weak self] failure in
             guard let self else { return }
+            // The failed tab is never among the chips, so it is counted on top of them.
+            pendingPageErrorReport = failure.map { PageErrorReport(failure: $0, tabCount: self.omnibarController.activeTabAttachments.count + 1) }
             switch failure {
             case .unreadable:
                 self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
@@ -2745,6 +2773,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
                 self.isPageTooLargeErrorShown = false
             }
             self.updateAttachmentsLayout()
+            // A repeat of the error already up changes no text, so the card is not re-resolved on its own.
+            if self.pendingPageErrorReport != nil {
+                self.applyUsageWarning(self.omnibarController.usageWarningViewModel?.warning)
+            }
         }
         // Block submit until in-flight resize tasks finish so the prompt carries the resized
         // image, not the placeholder.

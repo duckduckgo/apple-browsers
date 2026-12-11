@@ -329,6 +329,9 @@ enum AIChatPixel: PixelKit.Event {
     /// that tab's page content attachment.
     case aiChatAddressBarAttachTabRemoved
 
+    /// Event Trigger: The page error for a tab the user attached in the address bar is visible. `tabCount` includes the failed tab.
+    case aiChatAddressBarPageContextErrorShown(error: String, reason: String, tabCount: Int)
+
     /// Event Trigger: User dismisses the "Add Page Content" submenu without toggling any tab
     /// during that open session (no chosen / removed events fired between open and close).
     case aiChatAddressBarAttachPickerCanceled
@@ -867,6 +870,8 @@ enum AIChatPixel: PixelKit.Event {
             return "aichat_addressbar_attach_tab_chosen"
         case .aiChatAddressBarAttachTabRemoved:
             return "aichat_addressbar_attach_tab_removed"
+        case .aiChatAddressBarPageContextErrorShown:
+            return "aichat_addressbar_page_context_error_shown"
         case .aiChatAddressBarAttachPickerCanceled:
             return "aichat_addressbar_attach_picker_canceled"
         case .aiChatAddressBarMentionPickerShown:
@@ -1283,6 +1288,8 @@ enum AIChatPixel: PixelKit.Event {
             return ["imageCount": String(imageCount)]
         case .aiChatAddressBarSubmitWithTabs(let tabCount):
             return ["tabCount": String(tabCount)]
+        case .aiChatAddressBarPageContextErrorShown(let error, let reason, let tabCount):
+            return ["error": error, "reason": reason, "tab_count": Self.tabCountBucket(tabCount)]
         case .aiChatAddressBarSubmitWithFiles(let fileCount):
             return ["fileCount": String(fileCount)]
         case .aiChatAddressBarSubmitWithPastedText(let pastedTextCount):
@@ -1443,6 +1450,7 @@ enum AIChatPixel: PixelKit.Event {
                 .aiChatAddressBarAttachTabsPickerShown,
                 .aiChatAddressBarAttachTabChosen,
                 .aiChatAddressBarAttachTabRemoved,
+                .aiChatAddressBarPageContextErrorShown,
                 .aiChatAddressBarAttachPickerCanceled,
                 .aiChatAddressBarMentionPickerShown,
                 .aiChatAddressBarMentionTabChosen,
@@ -1545,6 +1553,15 @@ enum AIChatPixel: PixelKit.Event {
                 .aiChatNtpCustomizeResponsesOpened,
                 .serpSettingsUnrecognizedValue:
             return [.pixelSource]
+        }
+    }
+
+    /// Same buckets as the Windows pixel's `tab_count`.
+    static func tabCountBucket(_ count: Int) -> String {
+        switch count {
+        case ...1: "one"
+        case 2...3: "some"
+        default: "many"
         }
     }
 

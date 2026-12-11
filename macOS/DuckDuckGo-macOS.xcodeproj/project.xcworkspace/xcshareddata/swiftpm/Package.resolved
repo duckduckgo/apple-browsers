@@ -1,5 +1,5 @@
 {
-  "originHash" : "eb69819633c3602565c164be3e08e685dd5a120f338b78eddc4007a9bee62740",
+  "originHash" : "c4f063114f79330eaaec0343def3122d205add74f1036c126210376f094708e7",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "79ceaba4c372c32430329ee0f68001e05662121a",
-        "version" : "24.2.0"
+        "branch" : "pr-releases/lantean/ntp-password-manager-cards",
+        "revision" : "f858af11e62fb0e8370a429c417f78e6a9c65c77"
       }
     },
     {

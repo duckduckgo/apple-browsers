@@ -669,12 +669,14 @@ extension MainViewController {
                 navController.dismissesModalOnSubscriptionBailout = deepLinkTarget?.isOnboardingSubscriptionFlow ?? false
                 navController.navigationBar.tintColor = UIColor(designSystemColor: .textPrimary)
                 settingsController.modalPresentationStyle = UIModalPresentationStyle.automatic
-                // Opaque nav bar and matching view background so sheet top gap (if any) is visually continuous with the bar
-                let surfaceColor = UIColor(designSystemColor: .surface)
-                navController.view.backgroundColor = surfaceColor
-                navController.navigationBar.isTranslucent = false
-                navController.navigationBar.barTintColor = surfaceColor
-                navController.navigationBar.backgroundColor = surfaceColor
+                let barColor = UIColor(designSystemColor: .background)
+                navController.view.backgroundColor = barColor
+                if #unavailable(iOS 26) {
+                    // Opaque nav bar so any sheet top gap is continuous with the bar
+                    navController.navigationBar.isTranslucent = false
+                    navController.navigationBar.barTintColor = barColor
+                    navController.navigationBar.backgroundColor = barColor
+                }
 
                 // Apply custom configuration (e.g. pre-navigate to specific screens before presentation)
                 configure?(settingsViewModel, settingsController)

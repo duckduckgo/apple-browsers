@@ -87,9 +87,13 @@ struct SettingsRootView: View {
                 .listRowBackground(Color(designSystemColor: .surfaceTertiary))
         }
         .navigationBarTitle(UserText.settingsTitle, displayMode: .inline)
-        .navigationBarItems(trailing: Button(UserText.navigationTitleDone) {
-            viewModel.onRequestDismissSettings?()
-        })
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                SettingsCloseButton {
+                    viewModel.onRequestDismissSettings?()
+                }
+            }
+        }
         .accentColor(Color(designSystemColor: .textPrimary))
         .environmentObject(viewModel)
         .conditionalInsetGroupedListStyle()
@@ -275,6 +279,18 @@ struct SettingsRootView: View {
                 SubscriptionSettingsViewV2(configuration: configuration, viewModel: model, settingsViewModel: viewModel)
                     .environmentObject(subscriptionNavigationCoordinator)
             }
+        }
+    }
+}
+
+private struct SettingsCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            Button(role: .close, action: action)
+        } else {
+            Button(UserText.navigationTitleDone, action: action)
         }
     }
 }

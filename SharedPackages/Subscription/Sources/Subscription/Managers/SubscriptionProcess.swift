@@ -23,8 +23,11 @@ enum SubscriptionProcess {
     /// The iOS or macOS browser app, including PIR when it runs inside the iOS app. Signs the user out automatically when the
     /// session is certainly over.
     case browser
-    /// A VPN process: the iOS packet tunnel, the macOS packet tunnel or the macOS VPN agent. Never signs the user out automatically.
+    /// The macOS VPN agent. Never signs the user out automatically.
     case vpn
+    /// A VPN tunnel: the iOS packet tunnel or the macOS system extension. It starts signed in, never signs the user out
+    /// automatically, and reports a token that is gone for good as `noTokenAvailable` so the tunnel stops.
+    case vpnTunnel
     /// The macOS PIR background agent. Never signs the user out automatically.
     case pir
 }

@@ -200,7 +200,8 @@ final class FireExecutorTests: XCTestCase {
         pixelsReporter: DataClearingPixelsReporter = DataClearingPixelsReporter(pixelFiring: nil),
         dataStoreWarmUp: @escaping DataStoreWarmupWorker.WarmUp = { _, _ in true },
         backgroundTask: FireBackgroundTasking = MockFireBackgroundTask(),
-        clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {}
+        clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {},
+        sharedContentClearing: AIChatSharedContentClearing = SpyAIChatSharedContentClearing()
     ) -> FireExecutor {
         let executor = FireExecutor(
             tabManager: mockTabManager,
@@ -231,7 +232,8 @@ final class FireExecutorTests: XCTestCase {
             wideEvent: wideEventMock,
             dataStoreWarmupWorker: DataStoreWarmupWorker(warmUp: dataStoreWarmUp),
             backgroundTask: backgroundTask,
-            clearAppSwitcherSnapshots: clearAppSwitcherSnapshots
+            clearAppSwitcherSnapshots: clearAppSwitcherSnapshots,
+            sharedContentClearing: sharedContentClearing
         )
         executor.delegate = mockDelegate
         return executor
@@ -307,6 +309,62 @@ final class FireExecutorTests: XCTestCase {
 
         XCTAssertTrue(didClearSnapshots)
         XCTAssertTrue(mockDelegate.didFinishBurningCalled)
+    }
+
+    // MARK: - Ask Duck.ai shared content
+
+    func testWhenAllDataIsBurnedThenSharedContentIsCleared() async {
+        let clearing = SpyAIChatSharedContentClearing()
+        let executor = makeFireExecutor(sharedContentClearing: clearing)
+
+        await executor.burn(request: makeFireRequest(options: .all), applicationState: .unknown)
+
+        XCTAssertEqual(clearing.clearedTriggers.count, 1)
+    }
+
+    func testWhenFireModeIsBurnedThenSharedContentIsCleared() async {
+        let clearing = SpyAIChatSharedContentClearing()
+        let executor = makeFireExecutor(sharedContentClearing: clearing)
+
+        await executor.burn(request: makeFireRequest(options: .all, scope: .fireMode), applicationState: .unknown)
+
+        XCTAssertEqual(clearing.clearedTriggers.count, 1)
+    }
+
+    func testWhenAutoClearBurnsThenSharedContentIsClearedForItsTrigger() async {
+        let clearing = SpyAIChatSharedContentClearing()
+        let executor = makeFireExecutor(sharedContentClearing: clearing)
+
+        await executor.burn(request: makeFireRequest(options: .all, trigger: .autoClearOnLaunch), applicationState: .unknown)
+
+        XCTAssertEqual(clearing.clearedTriggers, [.autoClearOnLaunch])
+    }
+
+    func testWhenAIChatsAreBurnedWithoutDataThenSharedContentIsCleared() async {
+        let clearing = SpyAIChatSharedContentClearing()
+        let executor = makeFireExecutor(sharedContentClearing: clearing)
+
+        await executor.burn(request: makeFireRequest(options: [.tabs, .aiChats]), applicationState: .unknown)
+
+        XCTAssertEqual(clearing.clearedTriggers.count, 1)
+    }
+
+    func testWhenOnlyTabsAreBurnedThenSharedContentIsKept() async {
+        let clearing = SpyAIChatSharedContentClearing()
+        let executor = makeFireExecutor(sharedContentClearing: clearing)
+
+        await executor.burn(request: makeFireRequest(options: .tabs), applicationState: .unknown)
+
+        XCTAssertEqual(clearing.clearedTriggers.count, 0)
+    }
+
+    func testWhenASingleTabIsBurnedThenSharedContentIsKept() async {
+        let clearing = SpyAIChatSharedContentClearing()
+        let executor = makeFireExecutor(sharedContentClearing: clearing)
+
+        await executor.burn(request: makeFireRequest(options: .all, scope: .tab(viewModel: makeTabViewModel())), applicationState: .unknown)
+
+        XCTAssertEqual(clearing.clearedTriggers.count, 0)
     }
 
     // MARK: - Data store warm-up
@@ -1831,4 +1889,14 @@ final class MockFireBackgroundTask: FireBackgroundTasking {
 
     func begin() { calls.append("begin") }
     func end() { calls.append("end") }
+}
+
+private final class SpyAIChatSharedContentClearing: AIChatSharedContentClearing {
+    private(set) var clearedTriggers: [FireRequest.Trigger] = []
+
+    func recordLeftForeground(at date: Date) {}
+
+    func clear(for trigger: FireRequest.Trigger) {
+        clearedTriggers.append(trigger)
+    }
 }

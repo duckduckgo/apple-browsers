@@ -69,5 +69,6 @@ private struct NewTabPageBlockContent<Content: View>: View {
             // UIKit can resize the host before SwiftUI finishes animating its content.
             // Keep the block's top edge fixed throughout that height change.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .environment(\.followsNewTabPageTheme, true)
     }
 }

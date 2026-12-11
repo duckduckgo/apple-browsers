@@ -416,7 +416,7 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218312902503176
     case aiChatContextualAttachMoreTabs
 
-    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1220349822138249
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221407333186679?focus=true
     case aiChatTabSwitcherMenus
 
     /// Address-bar Duck.ai menu plus the floating contextual input. iPhone only.
@@ -642,6 +642,9 @@ public enum FeatureFlag: String {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220969131024441
     case floatingUIWebViewportInset
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188208?focus=true
+    case toolbarRevealTelemetry
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220300732211487
     case duckAIAndInputLiquidGlass
@@ -1135,7 +1138,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatContextualAttachMoreTabs:
             Config(source: .remoteReleasable(AIChatSubfeature.contextualAttachMoreTabs))
         case .aiChatTabSwitcherMenus:
-            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.tabSwitcherMenus))
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.tabSwitcherMenus))
         case .aiChatContextualFloatingInput:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.contextualFloatingInput))
         case .unifiedToggleInputAttachmentPaste:
@@ -1270,6 +1273,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.floatingUIiOS27))
         case .floatingUIWebViewportInset:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.floatingUIWebViewportInset))
+        case .toolbarRevealTelemetry:
+            Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.toolbarRevealTelemetry))
         case .duckAIAndInputLiquidGlass:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.duckAIAndInputLiquidGlass))
         case .legacyFindInPage:

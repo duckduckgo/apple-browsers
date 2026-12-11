@@ -78,18 +78,6 @@ enum SyncUIViews {
         }
     }
 
-    struct CenteredMarkdownBody: View {
-        let text: String
-
-        var body: some View {
-            Text(.init(text))
-                .font(.system(size: 13))
-                .foregroundColor(Color(designSystemColor: .textPrimary))
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.center)
-        }
-    }
-
     struct CenteredSecondaryBody: View {
         let text: String
 

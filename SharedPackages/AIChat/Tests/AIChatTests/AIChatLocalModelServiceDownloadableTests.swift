@@ -26,8 +26,8 @@ import Testing
 @Suite("Local model service with a downloadable model")
 final class AIChatLocalModelServiceDownloadableTests {
 
-    private let apple = SettableEngine(model: AIChatLocalModelInfo(id: "apple", name: "Apple Intelligence"))
-    private let llama = SettableEngine(model: AIChatLocalModelInfo(id: "granite-4.0-1b", name: "Granite 4.0 1B"))
+    private let apple = SettableEngine(model: AIChatLocalModelInfo(id: "apple-foundation-models", name: "Apple Intelligence"))
+    private let llama = SettableEngine(model: AIChatLocalModelInfo(id: "gemma-4-e2b", name: "Gemma 4 E2B"))
     private let installer = FakeInstaller()
     private let storage = SummariesModelStore()
     private let flagUpdates = PassthroughSubject<Void, Never>()
@@ -57,16 +57,166 @@ final class AIChatLocalModelServiceDownloadableTests {
 
     // MARK: - Pixels
 
-    /// The pixels only know the cloud and Apple Intelligence, so the downloaded model's state and
-    /// runs would be counted as the cloud's.
+    private static let gemma = AIChatLocalModelInfo(id: "gemma-4-e2b", name: "Gemma 4 E2B")
+
+    private func fired(_ name: String) -> [AIChatLocalModelPixel] {
+        pixels.fired.filter { $0.name == name }
+    }
+
+    /// `selected` and `removed`, the pixels a user action sends.
+    private var choicePixels: [AIChatLocalModelPixel] {
+        pixels.fired.filter { $0.name == "aichat_local_model_selected" || $0.name == "aichat_local_model_removed" }
+    }
+
     @available(iOS 16, macOS 13, *)
-    @Test("The downloaded model sends no state or run pixels", .timeLimit(.minutes(1)))
-    func downloadedModelSendsNoPixels() throws {
+    @Test("The state pixel counts the downloaded model's users from the start of the download, and through a failure",
+          .timeLimit(.minutes(1)),
+          arguments: [(AIChatLocalModelInstallState.notInstalled, AIChatLocalModelPixel.Selection.cloud, AIChatLocalModelState.notSetUp),
+                      (.downloading(receivedBytes: 10, totalBytes: 100), .local(.llama), .downloading),
+                      (.failed(.network), .local(.llama), .notSetUp),
+                      (.installed(URL(fileURLWithPath: "/m.gguf")), .local(.llama), .ready)])
+    func statePixelForTheDownloadedModel(installState: AIChatLocalModelInstallState,
+                                         selected: AIChatLocalModelPixel.Selection,
+                                         state: AIChatLocalModelState) {
+        apple.availability = .deviceNotEligible
+        installer.state = installState
+
+        _ = service
+
+        #expect(pixels.fired == [.state(selected: selected, state: state, availability: .deviceNotEligible)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A run on the downloaded model sends run_started with its engine and model", .timeLimit(.minutes(1)))
+    func runStartedForTheDownloadedModel() throws {
         installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
 
         _ = try service.startRun(request(), for: page)
 
-        #expect(service.activeEngineKind == .llama)
+        #expect(fired("aichat_local_model_run_started") == [.runStarted(engine: .llama, model: Self.gemma, task: .summarize)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Install in Settings selects the downloaded model", .timeLimit(.minutes(1)))
+    func installInSettingsSelects() {
+        apple.availability = .deviceNotEligible
+
+        service.installDownloadableModel(source: .settings)
+
+        #expect(installer.userCalls == [.install])
+        #expect(choicePixels == [.selected(.local(.llama), source: .settings)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Install in the prompt selects the downloaded model from the prompt", .timeLimit(.minutes(1)))
+    func installInThePromptSelects() async throws {
+        apple.availability = .deviceNotEligible
+
+        _ = try await service.requestAccess { _ in .allowed }
+
+        #expect(choicePixels == [.selected(.local(.llama), source: .duckAIPromo)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Try Again after a failed download isn't a second selection", .timeLimit(.minutes(1)))
+    func tryAgainIsNotASecondSelection() {
+        apple.availability = .deviceNotEligible
+        installer.state = .failed(.network)
+
+        service.installDownloadableModel(source: .settings)
+
+        #expect(installer.userCalls == [.install])
+        #expect(choicePixels.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Stopping the download goes back to the cloud", .timeLimit(.minutes(1)))
+    func cancelSelectsTheCloud() {
+        apple.availability = .deviceNotEligible
+
+        service.installDownloadableModel(source: .settings)
+        service.cancelDownloadableModelInstall(source: .settings)
+
+        #expect(choicePixels == [.selected(.local(.llama), source: .settings), .selected(.cloud, source: .settings)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Uninstall in Settings sends removed, then selected cloud", .timeLimit(.minutes(1)))
+    func uninstallInSettingsSendsRemoved() {
+        apple.availability = .deviceNotEligible
+        installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
+
+        service.uninstallDownloadableModel(source: .settings)
+
+        #expect(installer.userCalls == [.uninstall])
+        #expect(choicePixels == [.removed(model: AIChatLocalModelSpec.gemma4E2B.info), .selected(.cloud, source: .settings)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Uninstall of a model that never finished downloading sends no removed", .timeLimit(.minutes(1)))
+    func uninstallWhileDownloadingSendsNoRemoved() {
+        apple.availability = .deviceNotEligible
+        installer.state = .downloading(receivedBytes: 10, totalBytes: 100)
+
+        service.uninstallDownloadableModel(source: .settings)
+
+        #expect(choicePixels == [.selected(.cloud, source: .settings)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Uninstall hands summaries back to Apple Intelligence when it was turned on before", .timeLimit(.minutes(1)))
+    func uninstallHandsSummariesBackToAppleIntelligence() {
+        storage.pageSummariesModel = .appleIntelligence
+        installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
+
+        service.uninstallDownloadableModel(source: .settings)
+
+        #expect(choicePixels == [.removed(model: AIChatLocalModelSpec.gemma4E2B.info), .selected(.local(.appleIntelligence), source: .settings)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The debug menu's uninstall and Turn Off send nothing", .timeLimit(.minutes(1)))
+    func silentUninstallSendsNothing() {
+        installer.state = .installed(URL(fileURLWithPath: "/m.gguf"))
+        storage.pageSummariesModel = .appleIntelligence
+        _ = service
+        let atLaunch = pixels.fired
+
+        service.uninstallDownloadableModel()
+        service.optOut()
+
+        #expect(installer.userCalls == [.uninstall])
+        #expect(storage.pageSummariesModel == .duckAI)
+        #expect(pixels.fired == atLaunch)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Each config Duck.ai asks for sends the engine this device can run, or none",
+          .timeLimit(.minutes(1)),
+          arguments: [(AIChatLocalModelAvailability.available, AIChatLocalModelAvailability.available, AIChatLocalModelEngineKind?.some(.appleIntelligence)),
+                      (.deviceNotEligible, .available, .some(.llama)),
+                      (.unsupportedOS, .available, .some(.llama)),
+                      (.deviceNotEligible, .deviceNotEligible, nil)])
+    func configSendsAvailability(appleAvailability: AIChatLocalModelAvailability,
+                                 llamaAvailability: AIChatLocalModelAvailability,
+                                 expectedEngine: AIChatLocalModelEngineKind?) {
+        apple.availability = appleAvailability
+        llama.availability = llamaAvailability
+
+        _ = service.config()
+
+        #expect(fired("aichat_local_model_availability") == [
+            .availability(engine: expectedEngine, systemModel: appleAvailability, physicalMemory: ProcessInfo.processInfo.physicalMemory)
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No availability while the flag is off", .timeLimit(.minutes(1)))
+    func noAvailabilityWithTheFlagOff() {
+        isFlagOn = false
+
+        _ = service.config()
+
         #expect(pixels.fired.isEmpty)
     }
 
@@ -180,6 +330,7 @@ final class AIChatLocalModelServiceDownloadableTests {
         }
 
         #expect(asked == .install(llama.model, bytes: installer.spec.bytes))
+        #expect(asked?.engineKind == .llama)
         #expect(result == .installing)
         #expect(installer.userCalls == [.install])
         #expect(page.updates.last == AIChatLocalModelStateUpdate(state: .downloading))

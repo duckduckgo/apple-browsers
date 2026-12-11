@@ -880,7 +880,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             return nil
         }
 
-        return await DocumentPageContextProvider.makeDocumentContext(webView: tab.webView,
+        switch await DocumentPageContextProvider.makeDocumentContext(webView: tab.webView,
                                                                      url: url,
                                                                      title: tab.title ?? "",
                                                                      timeout: timeout) {

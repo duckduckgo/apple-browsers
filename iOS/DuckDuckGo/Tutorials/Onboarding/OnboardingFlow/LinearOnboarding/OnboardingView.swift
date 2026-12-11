@@ -746,33 +746,10 @@ extension OnboardingView {
 
         /// Scales `base` inversely to the bubble height so Dax and the bubble never overlap.
         /// Returns `nil` when Dax would shrink below the minimum visible height.
-        /// Only `size`, `position` bottom padding, and `exitOffset` are adjusted; all other
-        /// params (animation name, entrance, timing) are taken from `base` unchanged.
         private func scaledThumbUpAnimation(forBubbleHeight bubbleHeight: CGFloat, base: DaxAnimation) -> DaxAnimation? {
             let referenceBubbleHeight: CGFloat = 280.0
-            let minDaxHeight: CGFloat = 170.0
-
             let extraBubbleHeight = max(0, bubbleHeight - referenceBubbleHeight)
-            let targetHeight = base.size.height - extraBubbleHeight
-            guard targetHeight >= minDaxHeight else { return nil }
-
-            let scale = targetHeight / base.size.height
-            let size = CGSize(width: base.size.width * scale, height: targetHeight)
-
-            guard case .left(let baseBottomPadding, let xOffset) = base.position else { return nil }
-            let bottomPadding = baseBottomPadding * scale
-
-            return DaxAnimation(
-                animationName: base.animationName,
-                size: size,
-                position: .left(bottomPadding: bottomPadding, xOffset: xOffset),
-                largeScreenPosition: .left(bottomPadding: bottomPadding, xOffset: 200.0),
-                entranceOffset: base.entranceOffset,
-                exitOffset: base.exitOffset.map { CGPoint(x: -size.width, y: $0.y) },
-                exitDuration: base.exitDuration,
-                fadeOut: base.fadeOut,
-                startDelay: base.startDelay
-            )
+            return base.scaledToFit(maxHeight: base.size.height - extraBubbleHeight)
         }
 
         /// Hide → action → show sequence prevents cross-fading between steps.

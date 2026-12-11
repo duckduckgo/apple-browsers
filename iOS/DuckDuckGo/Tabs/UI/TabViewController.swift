@@ -274,6 +274,7 @@ class TabViewController: UIViewController {
     }
     
     weak var delegate: TabDelegate?
+    private(set) var isBrowserUiLocked = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -2617,6 +2618,19 @@ class TabViewController: UIViewController {
     private func showBars(animated: Bool = true) {
         // resetBars syncs BarsAnimator's state; setBarsHidden alone leaves it stale and the chrome can stick hidden.
         chromeDelegate?.resetBars(animated: animated)
+    }
+
+    var canRequestHideToolbar: Bool {
+        devicePlatform.isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
+            && url != nil && !isAITab && !isLoading && !isError
+            && !specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+            && chromeDelegate?.canHideBars != false
+            && chromeDelegate?.isChromeScrollInteractionDisabled != true
+    }
+
+    func requestHideToolbar() {
+        guard canRequestHideToolbar, delegate?.tabDidRequestHideToolbar(self) == true else { return }
+        pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
     }
 
     private func hideBars(animated: Bool = true) {
@@ -5758,15 +5772,16 @@ extension TabViewController: WKUIDelegate {
 // MARK: - UIGestureRecognizerDelegate
 extension TabViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if isShowBarsTap(gestureRecognizer) {
-            return true
-        }
-        return false
+        guard isShowBarsTap(gestureRecognizer) else { return false }
+        // The fallback reveal area can overlap page content, so let those taps reach the page.
+        gestureRecognizer.cancelsTouchesInView = isBottom(yPosition: gestureRecognizer.location(in: view).y)
+        return true
     }
 
     private func isShowBarsTap(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        let y = gestureRecognizer.location(in: self.view).y
-        return gestureRecognizer == showBarsTapGestureRecogniser && chromeDelegate?.isToolbarHidden == true && isBottom(yPosition: y)
+        guard gestureRecognizer === showBarsTapGestureRecogniser, chromeDelegate?.isToolbarHidden == true else { return false }
+        let y = gestureRecognizer.location(in: view).y
+        return isBottom(yPosition: y) || (chromeDelegate?.isToolbarHiddenByUser == true && y > view.bounds.maxY - 44)
     }
 
     private func isBottom(yPosition y: CGFloat) -> Bool {
@@ -5774,6 +5789,10 @@ extension TabViewController: UIGestureRecognizerDelegate {
         let bottomOfWebViewInTabView = webViewFrameInTabView.maxY - webView.scrollView.contentInset.bottom
 
         return y > bottomOfWebViewInTabView
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherRecognizer: UIGestureRecognizer) -> Bool {
+        isShowBarsTap(gestureRecognizer) && !isBottom(yPosition: gestureRecognizer.location(in: view).y)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherRecognizer: UIGestureRecognizer) -> Bool {
@@ -5786,7 +5805,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
         // the second tap of a quick two-tap sequence back while they arbitrate, and it is dropped
         // rather than delivered - so typing on an on-screen keyboard loses alternate keypresses.
         // Claim nothing unless this tap could actually fire.
-        guard isShowBarsTap(gestureRecognizer) else {
+        guard isShowBarsTap(gestureRecognizer), isBottom(yPosition: gestureRecognizer.location(in: view).y) else {
             return false
         }
 
@@ -6125,7 +6144,11 @@ extension TabViewController: TrackerProtectionSubfeatureDelegate {
 extension TabViewController: BrowserUiLockSubfeatureDelegate {
 
     func browserUiLockSubfeature(_ subfeature: BrowserUiLockSubfeature, didChangeLocked isLocked: Bool) {
-        pullToRefreshViewAdapter?.setContentLocked(isLocked)
+        let locksPullToRefresh = isLocked && privacyConfigurationManager.privacyConfig.isEnabled(featureKey: .browserUiLock)
+        pullToRefreshViewAdapter?.setContentLocked(locksPullToRefresh)
+        guard isBrowserUiLocked != isLocked else { return }
+        isBrowserUiLocked = isLocked
+        delegate?.tabDidChangeBrowserUiLock(self)
     }
 }
 

@@ -643,6 +643,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220969131024441
     case floatingUIWebViewportInset
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188229?focus=true
+    case hideToolbarsMenuItem
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188208?focus=true
     case toolbarRevealTelemetry
 
@@ -1277,6 +1280,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.floatingUIiOS27))
         case .floatingUIWebViewportInset:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.floatingUIWebViewportInset))
+        case .hideToolbarsMenuItem:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.hideToolbarsMenuItem))
         case .toolbarRevealTelemetry:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.toolbarRevealTelemetry))
         case .duckAIAndInputLiquidGlass:

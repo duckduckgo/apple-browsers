@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import FoundationExtensions
 import SwiftUI
 import UIKit
 import WebKit
@@ -75,6 +76,9 @@ extension DebugScreensViewModel {
             }),
             .action(title: "Reset TipKit", { d in
                 d.tipKitUIActionHandler.resetTipKitTapped()
+            }),
+            .action(title: NotLocalizedString("debug.toolbarTip.reset", value: "Reset Toolbar Tip", comment: "Debug menu action"), { _ in
+                ToolbarRevealTipPresenter.requestReset()
             }),
             .action(title: "Reset Settings > Complete Setup", { d in
                 try? d.keyValueStore.set(nil, forKey: SettingsViewModel.Constants.didDismissSetAsDefaultBrowserKey)

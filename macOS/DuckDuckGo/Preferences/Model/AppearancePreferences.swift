@@ -54,6 +54,7 @@ protocol AppearancePreferencesPersistor {
     var isTabSidebarCompact: Bool { get set }
     var tabSidebarWidth: Double? { get set }
     var tabSidebarExpandsOnHover: Bool { get set }
+    var tabSidebarPinnedTabsGrid: Bool { get set }
 }
 
 struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersistor {
@@ -68,6 +69,7 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
         case legacyIsTabSidebarHidden = "tabs.sidebar.is-hidden"
         case tabSidebarWidth = "tabs.sidebar.width"
         case tabSidebarExpandsOnHover = "tabs.sidebar.expands-on-hover"
+        case tabSidebarPinnedTabsGrid = "tabs.sidebar.pinned-tabs-grid"
     }
 
     var showTabsInSidebar: Bool {
@@ -95,6 +97,11 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
     var tabSidebarExpandsOnHover: Bool {
         get { (try? keyValueStore.object(forKey: Key.tabSidebarExpandsOnHover.rawValue) as? Bool) ?? false }
         set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarExpandsOnHover.rawValue) }
+    }
+
+    var tabSidebarPinnedTabsGrid: Bool {
+        get { (try? keyValueStore.object(forKey: Key.tabSidebarPinnedTabsGrid.rawValue) as? Bool) ?? false }
+        set { try? keyValueStore.set(newValue, forKey: Key.tabSidebarPinnedTabsGrid.rawValue) }
     }
 
     var didChangeAnyNewTabPageCustomizationSetting: Bool {
@@ -511,6 +518,13 @@ final class AppearancePreferences: ObservableObject {
         set { persistor.tabSidebarExpandsOnHover = newValue }
     }
 
+    /// The expanded sidebar shows pinned tabs as favicon tiles; published so open windows follow.
+    @Published var tabSidebarPinnedTabsGrid: Bool {
+        didSet {
+            persistor.tabSidebarPinnedTabsGrid = tabSidebarPinnedTabsGrid
+        }
+    }
+
     var darkReaderFeatureSettings: DarkReaderFeatureSettings?
 
     var isForceDarkModeVisible: Bool {
@@ -595,6 +609,7 @@ final class AppearancePreferences: ObservableObject {
         showTabsAndBookmarksBarOnFullScreen = persistor.showTabsAndBookmarksBarOnFullScreen
         didChangeAnyNewTabPageCustomizationSetting = persistor.didChangeAnyNewTabPageCustomizationSetting
         showTabsInSidebar = persistor.showTabsInSidebar
+        tabSidebarPinnedTabsGrid = persistor.tabSidebarPinnedTabsGrid
 
         isContinueSetUpCardsViewOutdated = shouldHideNextStepsCards
         subscribeToOmnibarFeatureFlagChanges()
@@ -624,6 +639,7 @@ final class AppearancePreferences: ObservableObject {
         showTabsAndBookmarksBarOnFullScreen = persistor.showTabsAndBookmarksBarOnFullScreen
         didChangeAnyNewTabPageCustomizationSetting = persistor.didChangeAnyNewTabPageCustomizationSetting
         showTabsInSidebar = persistor.showTabsInSidebar
+        tabSidebarPinnedTabsGrid = persistor.tabSidebarPinnedTabsGrid
     }
 
     private var persistor: AppearancePreferencesPersistor

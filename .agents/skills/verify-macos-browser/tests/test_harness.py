@@ -422,6 +422,56 @@ class ActionErrorTests(unittest.TestCase):
         self.assertEqual(mac.rec.checks, [])
 
 
+class VPNLeftOnTests(unittest.TestCase):
+    """A VM run that ends with the VPN on turns it off in the popover; only the system's state says it worked."""
+    BUTTON, SWITCH, SHEET = "NavigationBarViewController.vpnButton", "TunnelControllerView.vpnToggle", "Turn off VPN"
+
+    def run_it(self, shown=(), turns_off=True, in_vm=True):
+        rec = harness.Record()
+        rec.phase = "proof"
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        if in_vm:
+            with open(os.path.join(mac.evidence, "vm"), "w") as f:
+                f.write("vm-2\n")
+        state, self.pressed, self.reads = ["vpn=connected route=utun4"], [], 0
+
+        def sh(command, *a):
+            if command == "vpn":
+                self.reads += 1
+                return 0, state[0]
+            if a[:1] == ("find",):
+                return 0, f"AXButton {a[1]}" if a[1] in shown else ""
+            if a[:1] == ("press",):
+                self.pressed.append(a[1])
+                if a[1] == self.SHEET and turns_off:
+                    state[0] = "vpn=disconnected route=en0"
+                return 0, "changed=yes"
+            return 0, "yes"
+        mac._sh = sh
+        with mock.patch.object(harness.time, "sleep"):
+            harness._finish(mac, rec, mac.evidence)
+        return rec
+
+    def test_with_the_popover_closed_it_opens_it_and_confirms(self):
+        rec = self.run_it()
+        self.assertEqual(self.pressed, [self.BUTTON, self.SWITCH, self.SHEET])
+        self.assertIn("the VPN was on at the end of the proof", rec.warnings[-1])
+        self.assertFalse(any("VPN" in p for p in rec.problems))
+
+    def test_a_sheet_already_shown_is_only_confirmed(self):
+        self.run_it(shown=(self.SWITCH, self.SHEET))
+        self.assertEqual(self.pressed, [self.SHEET])
+
+    def test_a_vpn_still_on_is_a_problem(self):
+        with mock.patch.object(harness.time, "time", side_effect=[0, 0, 31]):
+            rec = self.run_it(turns_off=False)
+        self.assertIn("the popover didn't turn it off (vpn=connected route=utun4", rec.problems[0])
+
+    def test_this_mac_is_never_touched(self):
+        self.run_it(in_vm=False)
+        self.assertEqual((self.reads, self.pressed), (0, []))
+
+
 class FinalAppStateTests(unittest.TestCase):
     def state(self, front):
         rec = harness.Record()

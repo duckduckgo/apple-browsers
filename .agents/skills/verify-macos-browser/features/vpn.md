@@ -46,8 +46,10 @@ only: on this Mac the app runs from DerivedData, and macOS activates a system ex
   excluded app or site needs a check that its traffic leaves outside the tunnel, which `expect_vpn` doesn't read.
 - `vpn-menu-bar-app`: blocked. `ax` drives only the browser process, and the menu bar app is a separate one.
 
-A proof that turns the VPN on turns it off before it ends: `cleanup` fails with `VPN LEFT ON`, and the next run's
-reset fails its "DuckDuckGo VPN off" check. No XCUITest covers the VPN.
+A proof that turns the VPN on turns it off before it ends. A run that ends with it on (a proof stopped halfway) has
+the harness turn it off in the popover, with a Warning; only the app can, since on demand reconnects it after
+`scutil --nc stop`. If that fails too, `cleanup` fails with `VPN LEFT ON`, and the next run's reset fails its
+"DuckDuckGo VPN off" check until someone turns it off in the app. No XCUITest covers the VPN.
 
 ## Gotchas
 

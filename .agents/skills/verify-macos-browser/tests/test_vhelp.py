@@ -288,6 +288,20 @@ class ProfilesTests(unittest.TestCase):
         self.assertEqual(self.profiles(), (2, f"profiles: no embedded profile in {self.app}\n"))
 
 
+class ManifestTests(unittest.TestCase):
+    def rerun(self, configuration):
+        run_dir = tmp()
+        with open(os.path.join(run_dir, "build.json"), "w") as f:
+            json.dump(dict(worktree="/w", configuration=configuration), f)
+        code, _ = run([sys.executable, VHELP, "manifest", run_dir, tmp(), "t"])
+        self.assertEqual(code, 0)
+        return json.loads(read(run_dir, "manifest.json"))["rerun"]
+
+    def test_the_rerun_builds_the_same_configuration(self):
+        self.assertIn(" build t . --configuration Debug", self.rerun("Debug"))
+        self.assertNotIn("--configuration", self.rerun("CI"))
+
+
 class DerivedDataTests(unittest.TestCase):
     """verify.sh's resolve_derived_data: which DerivedData `build` uses for a checkout, and why. Never Xcode's: a
     DerivedData keeps the package manifests as first evaluated, and only verify.sh sets SPM_FORCE_DEBUG=1."""

@@ -374,6 +374,7 @@ def cmd_manifest(run_dir, skill_dir, topic):
         rerun=f"cd {build.get('worktree')} && "
               + (f"{VERIFY_SH} vm {topic} {vm['host']} && " if vm else "")
               + f"{VERIFY_SH} build {topic} ."
+              + (" --configuration Debug" if build.get("configuration") == "Debug" else "")
               + (" --automation" if launch.get("automation_port") else ""),
     )
     with open(os.path.join(run_dir, "manifest.json"), "w") as f:

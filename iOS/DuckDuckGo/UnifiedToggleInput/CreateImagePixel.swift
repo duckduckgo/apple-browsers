@@ -23,6 +23,7 @@ enum CreateImageEntryPoint: String {
     case toolsMenu = "tools_menu"
     case chatHeaderNewImage = "chat_header_new_image"
     case newChatHint = "new_chat_hint"
+    case sidebarNewImage = "sidebar_new_image"
 }
 
 struct CreateImageModelSwitch: Equatable {

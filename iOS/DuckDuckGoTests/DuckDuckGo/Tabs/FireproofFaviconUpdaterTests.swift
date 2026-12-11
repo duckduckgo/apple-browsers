@@ -22,6 +22,7 @@ import Core
 import Foundation
 import Persistence
 import UserScript
+import FaviconCache
 import XCTest
 
 @testable import DuckDuckGo

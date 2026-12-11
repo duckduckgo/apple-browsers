@@ -100,7 +100,7 @@ struct EscapeHatchModelTests {
     }
 
     @available(iOS 16, *)
-    @Test("Redesigned resting page retains the supplied hatch and clears its idle context on removal")
+    @Test("Redesigned resting page retains the supplied hatch and clears it on removal")
     func redesignedPageUpdatesEscapeHatch() {
         let targetTab = Tab(uid: "target-tab")
         let router = SpyRouter()
@@ -110,14 +110,12 @@ struct EscapeHatchModelTests {
 
         page.setEscapeHatch(hatch)
         #expect(pageModel.escapeHatch === hatch)
-        #expect(pageModel.openedAfterIdle)
         pageModel.escapeHatch?.onCloseTab()
         #expect(router.closeCalls.count == 1)
         #expect(router.closeCalls.first === targetTab)
 
         page.setEscapeHatch(nil)
         #expect(pageModel.escapeHatch == nil)
-        #expect(!pageModel.openedAfterIdle)
     }
 
     @available(iOS 16, macOS 13, *)

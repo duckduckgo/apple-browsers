@@ -28,8 +28,7 @@ An opt-out sends real broker requests and cannot be undone. Run scan-only first,
 the broker, profile, selected record and scenario. With several matches, `expectedFile` must name the exact
 `profileUrl`. The app does the matching; the runner has no matcher of its own.
 
-A child broker (opt-out step `parentSiteOptOut`) opts out through its `parent`. The app skips its opt-out as production
-does, so the run reports the scan verdict and leaves the opt-out unverified. Test removal against the parent broker.
+For a broker with a `userAssist` or `parentSiteOptOut` opt-out step, read `brokers.md` first.
 
 ## 2. Prepare inputs and credentials
 
@@ -122,7 +121,7 @@ directly; iOS copies them on each poll and before cleanup). Filenames give seque
 Report pass, fail or inconclusive, the printed `report.md` path, failed checks, cleanup problems and unverified items.
 The attempt folder also holds machine-readable results, build and launch identity, input hashes, the exact broker bytes,
 changed HTTP responses, the final run state, native PIR logs (`pir-native-logs.json`), linked snapshots and a rerun
-command with credential references. Missing screenshots don't change the verdict.
+command with credential references.
 
 No match is inconclusive, and an error never counts as an empty scan. A broker breaking (`httpError`, such as a 410 or
 429, or `actionFailed`) is a legitimate terminal outcome: the run passes and names it. Any other error, including

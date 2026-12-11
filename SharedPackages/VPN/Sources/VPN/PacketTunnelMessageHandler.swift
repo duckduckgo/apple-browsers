@@ -38,7 +38,7 @@ protocol TunnelLifecycleManaging: AnyObject {
     @MainActor func restartAdapter() async throws
     @MainActor func resetRegistrationKey()
     @MainActor func removeToken() async throws
-    @MainActor func handleAccessRevoked(dueTo error: Error, notification: PacketTunnelProvider.AuthNotification) async -> Bool
+    @MainActor func shutdownRunningTunnel(dueTo error: Error, notification: PacketTunnelProvider.AuthNotification) async
 }
 
 protocol SnoozeManaging: AnyObject {
@@ -192,9 +192,7 @@ final class PacketTunnelMessageHandler {
             Task { [weak self] in
                 if let tunnelLifecycle = self?.tunnelLifecycle {
                     let error = PacketTunnelProvider.TunnelError.simulateSubscriptionExpiration
-                    if await tunnelLifecycle.handleAccessRevoked(dueTo: error, notification: .subscriptionExpired) {
-                        await tunnelLifecycle.cancelTunnel(with: error)
-                    }
+                    await tunnelLifecycle.shutdownRunningTunnel(dueTo: error, notification: .subscriptionExpired)
                 }
                 completionHandler?(nil)
             }

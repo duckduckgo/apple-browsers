@@ -80,7 +80,7 @@ final class UserScripts: UserScriptsProvider {
 
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let contentScopeProperties: ContentScopeProperties
-    private let isolatedConfigGenerator: ContentScopePrivacyConfigurationJSONGenerator
+    private let isolatedConfigGenerator: BrowserUiLockConfigPatch
     private var pageTranslationSourceCache: String?
 
     init(with sourceProvider: ScriptSourceProviding,
@@ -117,10 +117,13 @@ final class UserScripts: UserScriptsProvider {
         loginFormDetectionScript = sourceProvider.loginDetectionEnabled ? LoginFormDetectionUserScript() : nil
         privacyConfigurationManager = sourceProvider.privacyConfigurationManager
         contentScopeProperties = sourceProvider.contentScopeProperties
-        isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
-                                                                                    + [PrivacyFeature.aiChatBrowserTools.rawValue])
+        isolatedConfigGenerator = BrowserUiLockConfigPatch(
+            base: ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: featureFlagger,
+                                                               privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+                                                               excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                                   + [PrivacyFeature.aiChatBrowserTools.rawValue]),
+            featureFlagger: featureFlagger
+        )
         do {
             let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
                                                                                 privacyConfigurationManager: sourceProvider.privacyConfigurationManager,

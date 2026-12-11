@@ -78,6 +78,9 @@ Keep implementation details out; name user paths, stable handles, required state
     Duck.ai mode (example `t6_duckai_tab`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
+- [Subscription](./subscription.md): the offer for users without a subscription in Settings, the More options menu,
+  the address bar, Duck.ai and promos, the purchase and activation pages, and what's blocked while no proof can start
+  signed in (example `t9_subscription_purchase_page`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
 

@@ -76,6 +76,8 @@ before a proof uses a step, and update it when you change one.
     input then sheet on iPhone, sheet on iPad (example t11).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
+- [DuckDuckGo Subscription](./subscription.md): signed-out entry points to the purchase page (Settings, address bar,
+  browsing menu, Duck.ai, launch promos), the restore page and the debug overrides; signed-in states are blocked.
 
 ## Worked examples
 
@@ -84,3 +86,4 @@ t3 and t9 the address bar, page reads and focus, t4 tabs, t5 a long-press menu, 
 alert, t7 the Fire button with pixels and a wide event, t10 capture conditions. `selftest` runs t7 on each device
 because it needs no live service. t8 is the Duck.ai proof, t11 the contextual chat proof, and t12 deletes a chat and
 reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)).
+t14 opens the subscription purchase and restore pages, signed out on staging ([subscription](subscription.md)).

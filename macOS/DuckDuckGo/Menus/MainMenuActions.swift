@@ -871,7 +871,9 @@ extension AppDelegate {
          "aichat.showAIChatShortcutOnNewTabPage",
          "aichat.userDidSeeToggleOnboarding",
          "aichat.hasInteractedWithSearchDuckAIToggle",
-         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
+         UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue,
+         UserDefaultsKeys.onboardingResumeDownloadReason.rawValue,
+         UserDefaultsKeys.onboardingResumeStep.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 
     @objc func resetHomePageSettingsOnboarding(_ sender: Any?) {

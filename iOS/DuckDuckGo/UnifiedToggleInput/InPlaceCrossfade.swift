@@ -25,11 +25,9 @@ enum InPlaceCrossfade {
 
     /// Timed to the card's glide: the new look is in by the time the card settles into its slot.
     static let fadeOutDuration: TimeInterval = 0.15
-    static let revealDuration: CFTimeInterval = 0.25
-    /// The share of the reveal the new look stays hidden, so it doesn't double up with the old one.
-    static let revealHoldFraction: NSNumber = 0.2
-    /// The longest a view stays hidden waiting for its new look, so a slow answer never leaves it blank.
-    static let maximumWaitForNewLook: TimeInterval = 0.5
+    static let revealFadeDuration: CFTimeInterval = 0.2
+    /// The new look stays hidden at least this long, so it doesn't double up with the old one.
+    static let minimumRevealHold: CFTimeInterval = 0.05
     private static let revealKey = "inPlaceCrossfadeReveal"
 
     /// Hides the view behind a fading bitmap of how it looks now. The view stays hidden until `reveal`.
@@ -51,11 +49,12 @@ enum InPlaceCrossfade {
     }
 
     /// Keyframes hold the view hidden for a moment; a delayed `UIView.animate` would show the end value during its delay.
-    static func reveal(_ view: UIView) {
+    static func reveal(_ view: UIView, holdingFor hold: CFTimeInterval = minimumRevealHold) {
         let reveal = CAKeyframeAnimation(keyPath: "opacity")
+        let duration = max(hold, minimumRevealHold) + revealFadeDuration
         reveal.values = [0, 0, 1]
-        reveal.keyTimes = [0, revealHoldFraction, 1]
-        reveal.duration = revealDuration
+        reveal.keyTimes = [0, NSNumber(value: 1 - revealFadeDuration / duration), 1]
+        reveal.duration = duration
         reveal.timingFunctions = [CAMediaTimingFunction(name: .linear), CAMediaTimingFunction(name: .easeOut)]
         UIView.performWithoutAnimation { view.alpha = 1 }
         view.layer.add(reveal, forKey: revealKey)
@@ -76,23 +75,10 @@ enum InPlaceCrossfade {
 enum CardLandingReveal {
 
     static let fadeInDuration: CFTimeInterval = 0.2
-    private static let holdKey = "cardLandingHold"
     private static let fadeInKey = "cardLandingFadeIn"
 
-    static func hold(_ view: UIView) {
-        let hold = CABasicAnimation(keyPath: "opacity")
-        hold.fromValue = 0
-        hold.toValue = 0
-        hold.duration = .infinity
-        hold.isRemovedOnCompletion = false
-        view.layer.removeAnimation(forKey: fadeInKey)
-        view.layer.add(hold, forKey: holdKey)
-    }
-
-    /// The view stays hidden for `delay`, then fades in.
-    static func release(_ view: UIView, after delay: TimeInterval) {
-        guard view.layer.animation(forKey: holdKey) != nil else { return }
-        view.layer.removeAnimation(forKey: holdKey)
+    /// The view stays hidden for `delay`, then fades in; a newer reveal replaces a running one.
+    static func reveal(_ view: UIView, after delay: TimeInterval) {
         let fadeIn = CABasicAnimation(keyPath: "opacity")
         fadeIn.fromValue = 0
         fadeIn.toValue = view.layer.opacity

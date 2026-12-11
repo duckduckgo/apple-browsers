@@ -722,29 +722,26 @@ extension MainViewController {
 
     /// The page's modules stay in place and fade in as the card glides over them, as the backdrop does.
     /// The escape hatch sits in the card's path, so it waits for the card to land.
-    private func revealNewTabPageModulesUnderGlidingCard() {
+    private func revealNewTabPageModulesUnderGlidingCard(arrivingAfter cardArrival: TimeInterval) {
         guard let page = newTabPageViewController as? NewTabPageInputTransitionSource,
               page.focusedPose?.showsModules == true else { return }
         let escapeHatch = page.focusedEscapeHatchView
-        page.focusedModuleViews.filter { $0 !== escapeHatch }.forEach(InPlaceCrossfade.reveal)
-        escapeHatch.map(CardLandingReveal.hold)
+        page.focusedModuleViews.filter { $0 !== escapeHatch }.forEach { InPlaceCrossfade.reveal($0) }
+        escapeHatch.map { CardLandingReveal.reveal($0, after: cardArrival) }
     }
 
-    private func revealPageEscapeHatch(after cardArrival: TimeInterval) {
-        if let pageEscapeHatch = (newTabPageViewController as? NewTabPageInputTransitionSource)?.focusedEscapeHatchView {
-            CardLandingReveal.release(pageEscapeHatch, after: cardArrival)
-        }
-    }
-
-    /// The inline page shows its new look at once; the suggestions show theirs once they answer the new mode's query.
-    private func revealNewLook(of backdropView: UIView, _ backdrop: FocusedCardBackdrop, coordinator: UnifiedToggleInputCoordinator) {
+    /// The inline page shows its new look at once; the suggestions show theirs once they answer the new mode's query
+    /// and the card has landed, since they lie in its path.
+    private func revealNewLook(of backdropView: UIView, _ backdrop: FocusedCardBackdrop, mode: TextEntryMode,
+                               cardArrival: TimeInterval, coordinator: UnifiedToggleInputCoordinator) {
         switch backdrop {
         case .newTabPage:
             InPlaceCrossfade.reveal(backdropView)
         case .focusedContent:
-            coordinator.contentViewController.whenSuggestionsSettle(within: InPlaceCrossfade.maximumWaitForNewLook) { [weak backdropView] in
+            let cardLanding = CACurrentMediaTime() + cardArrival
+            coordinator.contentViewController.whenContentResolves(for: mode) { [weak backdropView] in
                 guard let backdropView else { return }
-                InPlaceCrossfade.reveal(backdropView)
+                InPlaceCrossfade.reveal(backdropView, holdingFor: cardLanding - CACurrentMediaTime())
             }
         }
     }
@@ -781,24 +778,20 @@ extension MainViewController {
         // The hatch rests on the card, so it moves with it instead of crossfading in place.
         coordinator.contentViewController.holdEscapeHatch()
         backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
-        // The page's modules sit against the card, so they move to their new pose with it.
-        let placeModulesWithCard: () -> Void = { [weak self] in
-            self?.refreshFocusedNewTabPagePose(animated: false)
-            self?.revealNewTabPageModulesUnderGlidingCard()
-        }
         // The content crossfades in place, so its insets for the new card position apply at once.
         let glide = coordinator.contentViewController.placeContentWithoutAnimation {
             coordinator.placeOmnibarCard(at: placement, for: mode)
             return viewCoordinator.focusedCardSlot.move(to: placement, motion: motion) { [weak self] in
                 self?.resizeCard(committing: mode, coordinator: coordinator)
-                placeModulesWithCard()
+                // The page's modules sit against the card, so they move to their new pose with it.
+                self?.refreshFocusedNewTabPagePose(animated: false)
             }
         }
-        revealPageEscapeHatch(after: glide.arrivalTime)
+        revealNewTabPageModulesUnderGlidingCard(arrivingAfter: glide.arrivalTime)
         coordinator.contentViewController.rideWithCard(glide)
         // The glide commits the mode, so the new look is the new mode's.
         if let backdropView {
-            revealNewLook(of: backdropView, backdrop, coordinator: coordinator)
+            revealNewLook(of: backdropView, backdrop, mode: mode, cardArrival: glide.arrivalTime, coordinator: coordinator)
         }
     }
 

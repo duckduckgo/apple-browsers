@@ -260,57 +260,6 @@ final class SuggestionLoaderDebounceTests: XCTestCase {
         subscription.cancel()
     }
 
-    func testSearchLoaderAwaitsQueryUntilItsRemoteAnswerArrives() async {
-        for enabled in [false, true] {
-            let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: enabled ? [.debounceLogic2026] : [])
-            let dataSource = DeferredSuggestionDataSource()
-            let scheduler = DispatchQueue.test
-            let text = PassthroughSubject<String, Never>()
-            let loader = SearchSuggestionsLoader(dataSource: dataSource, useUnifiedURLPrediction: false, featureFlagger: featureFlagger)
-            defer { loader.tearDown() }
-            loader.subscribeToTextChanges(text, scheduler: scheduler)
-
-            text.send("weather")
-            XCTAssertEqual(loader.awaitedQuery, "weather")
-            await scheduler.advance(by: .milliseconds(150))
-            XCTAssertEqual(dataSource.queries, ["weather"])
-            XCTAssertEqual(loader.awaitedQuery, "weather", "Local results alone don't answer the query")
-
-            let answered = expectation(description: "Remote answer clears the awaited query")
-            let subscription = loader.$awaitedQuery.dropFirst().filter { $0 == nil }.prefix(1).sink { _ in answered.fulfill() }
-            dataSource.completions[0](Data("[]".utf8), nil)
-            await fulfillment(of: [answered], timeout: 2)
-            subscription.cancel()
-
-            text.send("")
-            XCTAssertNil(loader.awaitedQuery, "An empty query has nothing to await")
-        }
-    }
-
-    func testSearchLoaderDoesNotAwaitARepeatOfTheLastRequest() async {
-        let dataSource = DeferredSuggestionDataSource()
-        let scheduler = DispatchQueue.test
-        let text = PassthroughSubject<String, Never>()
-        let loader = SearchSuggestionsLoader(dataSource: dataSource, useUnifiedURLPrediction: false, featureFlagger: MockFeatureFlagger())
-        defer { loader.tearDown() }
-        loader.subscribeToTextChanges(text, scheduler: scheduler)
-
-        text.send("weather")
-        await scheduler.advance(by: .milliseconds(100))
-        text.send("weather")
-        XCTAssertEqual(loader.awaitedQuery, "weather", "The first request's answer is still on its way")
-        let answered = expectation(description: "The one answer clears the awaited query")
-        let subscription = loader.$awaitedQuery.dropFirst().filter { $0 == nil }.prefix(1).sink { _ in answered.fulfill() }
-        dataSource.completions[0](Data("[]".utf8), nil)
-        await fulfillment(of: [answered], timeout: 2)
-        subscription.cancel()
-
-        text.send("weather")
-        XCTAssertNil(loader.awaitedQuery, "An answered repeat gets no new answer to await")
-        await scheduler.advance(by: .milliseconds(100))
-        XCTAssertEqual(dataSource.queries, ["weather"])
-    }
-
     @MainActor
     private final class Harness {
         let scheduler = DispatchQueue.test

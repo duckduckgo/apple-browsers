@@ -152,7 +152,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var searchDeleteTask: Task<Void, Never>?
     /// The Search surface's loader; held so a Duck.ai-side URL delete can refresh it too.
     private var searchLoader: SearchSuggestionsLoader?
-    private var suggestionsSettleObservation: AnyCancellable?
+    private var contentResolvedObservation: AnyCancellable?
     /// The Search surface's data source; held so its bookmark cache can be refreshed each session.
     private var searchDataSource: AutocompleteSuggestionsDataSource?
     /// Duck.ai sync-promo presenter; nil when there's no sync service.
@@ -392,20 +392,22 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         unifiedSuggestionsHost?.rideWithCard(glide)
     }
 
-    /// Calls `perform` once the suggestions answer the current mode's query, or after `limit` if they don't by then.
-    /// A newer call replaces a pending one.
-    func whenSuggestionsSettle(within limit: TimeInterval, perform: @escaping () -> Void) {
-        suggestionsSettleObservation = suggestionsSettledPublisher()
+    /// Calls `perform` once the content shows `mode`'s answer to the current text. A newer call replaces a pending one.
+    func whenContentResolves(for mode: TextEntryMode, perform: @escaping () -> Void) {
+        contentResolvedObservation = contentResolvedPublisher(for: mode)
             .first { $0 }
-            .timeout(.seconds(limit), scheduler: DispatchQueue.main)
-            .sink(receiveCompletion: { _ in perform() }, receiveValue: { _ in })
+            .sink { _ in perform() }
     }
 
-    private func suggestionsSettledPublisher() -> AnyPublisher<Bool, Never> {
-        switch switchBarHandler.currentToggleState {
+    private func contentResolvedPublisher(for mode: TextEntryMode) -> AnyPublisher<Bool, Never> {
+        switch mode {
         case .search:
-            guard let searchLoader else { return Just(true).eraseToAnyPublisher() }
-            return searchLoader.$awaitedQuery.map { $0 == nil }.eraseToAnyPublisher()
+            // Only the typing list shows an answer; the loader fetches an empty query when autocomplete is off.
+            let query = appSettings.autocomplete ? switchBarHandler.currentText : ""
+            let showsTypingList = UnifiedSuggestionsInputsMerger.isTyping(text: switchBarHandler.currentText,
+                                                                         hasUserInteractedWithText: switchBarHandler.hasUserInteractedWithText)
+            guard let searchLoader, showsTypingList, !query.isEmpty else { return Just(true).eraseToAnyPublisher() }
+            return searchLoader.$result.map { [weak searchLoader] _ in searchLoader?.lastCompletedFetchQuery == query }.eraseToAnyPublisher()
         case .aiChat:
             return duckAIStateRelay.map { $0?.settled ?? true }.eraseToAnyPublisher()
         }

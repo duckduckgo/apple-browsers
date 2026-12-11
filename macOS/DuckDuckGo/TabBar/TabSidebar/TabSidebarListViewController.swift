@@ -212,8 +212,9 @@ final class TabSidebarListViewController: NSViewController {
             return
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = TabSidebarMetrics.unfurlDuration
-            context.timingFunction = TabSidebarMetrics.unfurlTiming
+            let unfurl = TabSidebarMetrics.Unfurl.to(configuration.layout)
+            context.duration = unfurl.duration
+            context.timingFunction = unfurl.timing
             context.allowsImplicitAnimation = true
             applyConfiguration(animated: true)
         }

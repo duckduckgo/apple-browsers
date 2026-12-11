@@ -213,6 +213,9 @@ copied to a VM with `tar` over ssh), so Gatekeeper doesn't assess it.
 
 - A TCC prompt appears, or on this Mac nothing in the session holds the grants: ask, or offer a VM.
 - A sign-in, payment or subscription purchase is required.
+- A VM run needs a sign-in (for example a Duck.ai dev instance): open that site in a normal tab, since its sign-in
+  doesn't work inside the Duck.ai sidebar, and ask the user to sign in there in the VM. Don't move the run to this Mac
+  for it: driving the app on this Mac takes the user's screen.
 - The build fails in code you didn't touch.
 - The same claim stays unverified after 2 attempts. Then question the premise; don't retry blindly.
 

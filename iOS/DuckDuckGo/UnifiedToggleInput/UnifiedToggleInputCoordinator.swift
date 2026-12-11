@@ -1836,6 +1836,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// Fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
     var onModeChangeStarted: ((TextEntryMode) -> Void)?
 
+    /// Whether the keys switch to a picked mode first, and the input changes once the new keyboard is in.
+    var switchesKeyboardBeforeModeChange: ((TextEntryMode) -> Bool)?
+    private var pendingModeChange: KeyboardSwitchObserver?
+
     /// Places a focused omnibar card for `mode`, before anything moves it there. The content takes the mode
     /// first, so it never shows the old mode's empty state at the new placement.
     func placeOmnibarCard(at newPlacement: FocusedInputPlacement, for mode: TextEntryMode) {
@@ -3197,6 +3201,19 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             onNewTabPageRestingModePicked?()
             return
         }
+        pendingModeChange = nil
+        guard switchesKeyboardBeforeModeChange?(mode) == true, vc.switchKeyboardAhead(to: mode) else {
+            changeInputMode(to: mode, in: vc)
+            return
+        }
+        pendingModeChange = KeyboardSwitchObserver { [weak self, weak vc] in
+            guard let self, let vc else { return }
+            pendingModeChange = nil
+            changeInputMode(to: mode, in: vc)
+        }
+    }
+
+    private func changeInputMode(to mode: TextEntryMode, in vc: UnifiedToggleInputViewController) {
         onModeChangeStarted?(mode)
         contentViewController.performInputModeChange(to: mode, onResizeStarted: { [weak vc] in
             guard let vc else { return }
@@ -3900,5 +3917,37 @@ extension AIChatVoiceInChatAvailability.Reason {
         case .unsupportedContent: return UserText.aiChatVoiceUnavailableUnsupportedContent
         case .unavailable: return nil
         }
+    }
+}
+
+/// Calls `onSwitched` once, with animations on, when the keyboard shows after a reload or goes away.
+private final class KeyboardSwitchObserver {
+    private var observers: [NSObjectProtocol] = []
+
+    init(onSwitched: @escaping () -> Void) {
+        observers = [UIResponder.keyboardDidShowNotification, UIResponder.keyboardWillHideNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self, !observers.isEmpty else { return }
+                stopObserving()
+                Self.withAnimationsEnabled(onSwitched)
+            }
+        }
+    }
+
+    /// UIKit can post keyboard notifications with animations off, which would make the mode change snap.
+    private static func withAnimationsEnabled(_ work: () -> Void) {
+        let wereEnabled = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(true)
+        work()
+        UIView.setAnimationsEnabled(wereEnabled)
+    }
+
+    private func stopObserving() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+    }
+
+    deinit {
+        stopObserving()
     }
 }

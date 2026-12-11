@@ -647,6 +647,10 @@ extension MainViewController {
             guard let self, let coordinator else { return }
             self.moveTopBarCardIfNeeded(for: mode, coordinator: coordinator)
         }
+        coordinator.switchesKeyboardBeforeModeChange = { [weak self, weak coordinator] mode in
+            guard let self, let coordinator else { return false }
+            return self.switchesKeyboardBeforeCardMove(for: mode, coordinator: coordinator)
+        }
         coordinator.modeChangePublisher
             .sink { [weak self] mode in
                 self?.handleModeChange(mode)
@@ -769,9 +773,8 @@ extension MainViewController {
     private func moveTopBarCardIfNeeded(for mode: TextEntryMode,
                                         coordinator: UnifiedToggleInputCoordinator,
                                         motion: FocusedCardMotion = .glide) {
-        guard coordinator.isOmnibarSession, appSettings.currentAddressBarPosition == .top else { return }
+        guard movesTopBarCard(for: mode, coordinator: coordinator) else { return }
         let placement = focusedCardPlacement(for: mode)
-        guard placement != coordinator.placement else { return }
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
         // The hatch rests on the card, so it moves with it instead of crossfading in place.
@@ -792,6 +795,16 @@ extension MainViewController {
         if let backdropView {
             revealNewLook(of: backdropView, backdrop, mode: mode, cardArrival: glide.arrivalTime, coordinator: coordinator)
         }
+    }
+
+    private func movesTopBarCard(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> Bool {
+        coordinator.isOmnibarSession && appSettings.currentAddressBarPosition == .top
+            && focusedCardPlacement(for: mode) != coordinator.placement
+    }
+
+    /// The keys swap on tap and the card glides once the new keyboard is in, so the swap never stalls the glide.
+    private func switchesKeyboardBeforeCardMove(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> Bool {
+        movesTopBarCard(for: mode, coordinator: coordinator) && coordinator.isInputEditing && keyboardShowing
     }
 
     /// Runs on the card's motion, so the card resizes for the picked mode on the same timing as it moves.

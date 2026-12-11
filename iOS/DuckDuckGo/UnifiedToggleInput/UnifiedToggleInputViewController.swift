@@ -547,6 +547,10 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.setInputMode(mode, animated: animated)
     }
 
+    func switchKeyboardAhead(to mode: TextEntryMode) -> Bool {
+        inputBarView.switchKeyboardAhead(to: mode)
+    }
+
     func performInputModeChanges(_ changes: () -> Void) {
         inputBarView.performInputModeChanges(changes)
         notifyHeightDidChange()

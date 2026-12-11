@@ -1345,13 +1345,22 @@ final class UnifiedToggleInputView: UIView {
         }
     }
 
+    /// The keys show `mode` at once; `setInputMode` follows with the rest of the input. Returns whether the keyboard changes.
+    func switchKeyboardAhead(to mode: TextEntryMode) -> Bool {
+        textEntryView.switchKeyboardAhead(to: mode, style: textEntryStyle(for: mode))
+    }
+
+    private func textEntryStyle(for mode: TextEntryMode) -> SwitchBarTextEntryView.Style {
+        mode == .aiChat ? .multiLine : .singleLine
+    }
+
     func setInputMode(_ mode: TextEntryMode, animated: Bool) {
         if handler.currentToggleState != mode {
             handler.setToggleState(mode)
         }
         setSelectedInputMode(mode, animated: animated)
         textEntryView.refreshPlaceholderForCurrentMode()
-        textEntryView.style = mode == .aiChat ? .multiLine : .singleLine
+        textEntryView.style = textEntryStyle(for: mode)
         // Drive textView pose synchronously inside the caller's UIView.animate so the
         // placeholder constraint switch animates rather than snapping when the publisher
         // subscriber fires after the animation transaction has already committed.

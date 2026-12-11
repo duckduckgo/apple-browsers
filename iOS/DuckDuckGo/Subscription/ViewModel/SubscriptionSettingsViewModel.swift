@@ -54,6 +54,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     private let aiChatSettings: AIChatSettingsProvider
     private let locale: Locale
     let cancellationInstrumentation: SubscriptionCancellationInstrumenting
+    private let undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting
     private var shouldRefreshAfterStripePortal = false
     let withdrawal: SubscriptionWithdrawalModel
     private var withdrawalCancellable: AnyCancellable?
@@ -203,9 +204,15 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         defer { state.isKeepingSubscription = false }
 
         let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
-        switch await appStorePurchaseFlow.keepSubscription(productID: productID) {
+        undoCancellationInstrumentation.keepSubscriptionTapped(subscription: subscription, productID: productID)
+        let result = await appStorePurchaseFlow.keepSubscription(productID: productID)
+        undoCancellationInstrumentation.purchaseFlowReturned(with: result)
+        switch result {
         case .success:
-            _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+            if await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false),
+               let refreshedSubscription = state.subscriptionInfo {
+                undoCancellationInstrumentation.subscriptionRefreshedAfterPurchase(refreshedSubscription)
+            }
         case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
             break
         case .failure(.confirmationFailed):
@@ -264,6 +271,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
          aiChatSettings: AIChatSettingsProvider = AIChatSettings(),
          locale: Locale = .current,
          cancellationInstrumentation: SubscriptionCancellationInstrumenting? = nil,
+         undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting? = nil,
          withdrawalInstrumentation: SubscriptionWithdrawalInstrumenting = SubscriptionWithdrawalInstrumentation()) {
         self.subscriptionManager = subscriptionManager
         self.userScriptsDependencies = userScriptsDependencies
@@ -274,6 +282,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         self.aiChatSettings = aiChatSettings
         self.locale = locale
         self.cancellationInstrumentation = cancellationInstrumentation ?? SubscriptionCancellationInstrumentation(wideEvent: wideEvent)
+        self.undoCancellationInstrumentation = undoCancellationInstrumentation ?? SubscriptionUndoCancellationInstrumentation(wideEvent: wideEvent)
         self.withdrawal = SubscriptionWithdrawalModel(subscriptionManager: subscriptionManager,
                                                       featureFlagger: featureFlagger,
                                                       locale: locale,
@@ -542,6 +551,9 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     private func updateSubscriptionsStatusMessage(subscription: DuckDuckGoSubscription, date: Date, product: String, billingPeriod: DuckDuckGoSubscription.BillingPeriod) {
         state.cancelPendingDowngradeDetails = nil
         state.subscriptionInfo = subscription
+        if isEligibleToKeepSubscription {
+            undoCancellationInstrumentation.keepSubscriptionShown(subscription: subscription)
+        }
 
         // Check for pending plan first (downgrade scheduled) — only show downgrade copy when pending tier differs from current
         if let pendingPlan = subscription.firstPendingPlan,

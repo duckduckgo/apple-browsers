@@ -806,6 +806,85 @@
             }
         ]
     },
+    "m_ios_wide_subscription_undo_cancellation": {
+        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when the subscription is seen auto-renewing again, a grace period not counting (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), when preparing the App Store purchase or the purchase fails, or the in-app re-purchase is confirmed but the refreshed subscription still has renewal off (FAILURE), or when the tap is left unresolved, on the first app launch or foreground at least 24 hours after the tap (timeout) or when the user taps Keep Subscription again (retried) (UNKNOWN)",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "wideEventAppName",
+            "wideEventAppVersion",
+            "wideEventPlatform",
+            "wideEventType",
+            "wideEventFormFactor",
+            "wideEventSampleRate",
+            "wideEventIsFirstDailyOccurrence",
+            "wideEventFeatureStatus",
+            "wideEventErrorDomain",
+            "wideEventErrorCode",
+            "wideEventUnderlyingErrorDomain",
+            "wideEventUnderlyingErrorCode",
+            "wideEventMetaVersion",
+            {
+                "key": "meta.type",
+                "type": "string",
+                "description": "Wide event type identifier",
+                "enum": ["ios-subscription-undo-cancellation"]
+            },
+            {
+                "key": "feature.name",
+                "type": "string",
+                "description": "Feature identifier for this wide pixel",
+                "enum": ["subscription-undo-cancellation"]
+            },
+            {
+                "key": "feature.data.ext.status_reason",
+                "type": "string",
+                "description": "Reason for the outcome on UNKNOWN: timeout (24 hours passed since the tap) or retried (the user tapped Keep Subscription again); not sent otherwise",
+                "enum": ["timeout", "retried"]
+            },
+            {
+                "key": "feature.data.ext.plan",
+                "type": "string",
+                "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us"
+            },
+            {
+                "key": "feature.data.ext.free_trial",
+                "type": "boolean",
+                "description": "Whether the subscription had an active free trial offer at the tap"
+            },
+            {
+                "key": "feature.data.ext.method",
+                "type": "string",
+                "description": "in_app while the in-app re-purchase is used; store once the App Store subscription management screen opens as a fallback",
+                "enum": ["in_app", "store"]
+            },
+            {
+                "key": "feature.data.ext.days_to_expiry",
+                "type": "string",
+                "description": "Days between the tap and the subscription's expiry date, bucketed",
+                "enum": ["d0", "d1_to_d3", "d4_to_d7", "d8_plus"]
+            },
+            {
+                "key": "feature.data.ext.failing_step",
+                "type": "string",
+                "description": "The step that failed: check_eligibility (this device's Apple ID does not own the plan for the signed-in account; the App Store screen opens instead), billing_flow_init (preparing the App Store purchase: reading the signed-in account, or finding the plan in the App Store product list loaded at launch), billing_flow_purchase (the App Store purchase sheet, or a purchase reported as successful while the refreshed subscription still has renewal off, e.g. when no sheet was shown), confirm_purchase (backend confirmation). A failed check_eligibility or confirm_purchase leaves the flow open",
+                "enum": ["check_eligibility", "billing_flow_init", "billing_flow_purchase", "confirm_purchase"]
+            },
+            {
+                "key": "feature.data.ext.activation_latency_ms_bucketed",
+                "type": "string",
+                "description": "Duration from the tap on Keep Subscription to renewal being seen back on, in milliseconds, bucketed using the lower bucket boundary. Includes the time the user spends in the App Store purchase sheet or subscription management screen",
+                "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000", "3600000"]
+            },
+            {
+                "key": "feature.data.ext.error.error_description",
+                "type": "string",
+                "description": "Fixed reason for the failing step: product_not_owned, account_unavailable, product_not_found, billing_flow_failed, renewal_not_restored, confirm_request_failed or confirm_not_active. Never the error's own text"
+            }
+        ]
+    },
     "m_ios_wide_subscription_cancellation": {
         "description": "Wide pixel sent at the end of a subscription cancellation journey, when a subscription change within 24 hours of the entry tap shows the outcome, when an error with no other cancellation path stops the user, or after 24 hours from a refreshed subscription, with timeout if it is still auto-renewing on the same plan",
         "owners": ["hanyutang-sandra"],
@@ -1227,6 +1306,44 @@
                 "enum": ["d1", "d2_7", "d8_30", "d31_plus"]
             }
         ]
+    },
+    "subscription_settings_undo_cancellation_shown": {
+        "description": "Fired when Subscription Settings shows Keep Subscription to an App Store subscriber whose subscription is set to expire. Sent at most once per visit to Subscription Settings.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["impression"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "pixelSource", "freeTrial"]
+    },
+    "subscription_settings_undo_cancellation_click": {
+        "description": "Fired when the user taps Keep Subscription in Subscription Settings.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "pixelSource", "freeTrial"]
+    },
+    "subscription_settings_undo_cancellation_success": {
+        "description": "Fired when the app sees the subscription auto-renewing again after the user tapped Keep Subscription (a grace period does not count): when the subscription refreshed after an in-app re-purchase confirmed by the backend is auto-renewing (method=in_app), when the subscription refreshed after the App Store subscription management screen, opened because this device's Apple ID does not own the plan, closes is auto-renewing (method=store), or on a later app launch or foreground. Sent once per tap, together with a SUCCESS subscription-undo-cancellation wide event.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "freeTrial",
+            {
+                "key": "method",
+                "type": "string",
+                "description": "How renewal was turned back on: in_app for the in-app re-purchase, store for the App Store subscription management screen opened because this device's Apple ID does not own the plan",
+                "enum": ["in_app", "store"]
+            }
+        ]
+    },
+    "subscription_settings_undo_cancellation_failure": {
+        "description": "Fired when a step of Keep Subscription fails, with the error that stopped it. Not sent when this device's Apple ID does not own the plan, which opens the App Store subscription management screen instead. Errors preparing or during the App Store purchase also open that screen; a failed backend confirmation shows an error alert; a confirmed re-purchase while auto-renewal is still off shows nothing. The failing step is recorded on the subscription_undo_cancellation wide event.",
+        "owners": ["hanyutang-sandra"],
+        "triggers": ["exception"],
+        "suffixes": ["first_daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "pixelSource", "errorDomain", "errorCode", "underlyingErrorDomain", "underlyingErrorCode"]
     },
     "subscription_cancellation_flow_load_failure": {
         "description": "Fired when a cancellation flow page fails to load, either from a network error or an HTTP 4xx/5xx response.",

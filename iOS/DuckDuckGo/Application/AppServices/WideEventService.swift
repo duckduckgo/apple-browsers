@@ -23,13 +23,15 @@ import DDGSync
 import PrivacyConfig
 import WideEvent
 import Subscription
+import PixelKit
 import VPN
 
 actor WideEventService {
     private let wideEvent: WideEventManaging
     private let subscriptionManager: SubscriptionManager
-    private let subscriptionCancellationObserver: SubscriptionCancellationWideEventObserving
+    private let subscriptionCancellationObserver: SubscriptionWideEventObserving
     private let isSyncSetupWideEventEnabled: () -> Bool
+    private let subscriptionUndoCancellationObserver: SubscriptionWideEventObserving
 
     private var isProcessing = false
     private var isProcessingLaunchOnlyEvents = false
@@ -40,6 +42,8 @@ actor WideEventService {
         self.isSyncSetupWideEventEnabled = isSyncSetupWideEventEnabled
         self.subscriptionCancellationObserver = Self.makeSubscriptionCancellationObserver(wideEvent: wideEvent,
                                                                                          subscriptionManager: subscriptionManager)
+        self.subscriptionUndoCancellationObserver = Self.makeSubscriptionUndoCancellationObserver(wideEvent: wideEvent,
+                                                                                                 subscriptionManager: subscriptionManager)
     }
 
     nonisolated func resume() {
@@ -63,6 +67,7 @@ actor WideEventService {
             await processCompletion(PostIdleSessionWideEventData.self, trigger: trigger)
             await processCompletion(NewTabPageSessionWideEventData.self, trigger: trigger)
             await processSubscriptionCancellationCompletion(trigger: trigger)
+            await processSubscriptionUndoCancellationCompletion(trigger: trigger)
 
             isProcessing = false
         }
@@ -116,6 +121,22 @@ actor WideEventService {
         }
     }
 
+    private func processSubscriptionUndoCancellationCompletion(trigger: WideEventCompletionTrigger) async {
+        for data in wideEvent.getAllFlowData(SubscriptionUndoCancellationWideEventData.self) {
+            data.subscriptionChecker = { [subscriptionManager] in
+                try await subscriptionManager.getSubscription(forceRefresh: true)
+            }
+
+            if case .complete(let status) = await data.completionDecision(for: trigger) {
+                if case .success = status {
+                    PixelKit.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationSuccess(isTrial: data.isTrial, method: data.method),
+                                  frequency: .dailyAndCount)
+                }
+                _ = try? await wideEvent.completeFlow(data, status: status)
+            }
+        }
+    }
+
     private func checkForCurrentEntitlements() async -> Bool {
         do {
             let entitlements = try await subscriptionManager.currentSubscriptionFeatures(forceRefresh: true)
@@ -129,8 +150,18 @@ actor WideEventService {
 extension WideEventService {
 
     private static func makeSubscriptionCancellationObserver(wideEvent: WideEventManaging,
-                                                             subscriptionManager: SubscriptionManager) -> SubscriptionCancellationWideEventObserving {
+                                                             subscriptionManager: SubscriptionManager) -> SubscriptionWideEventObserving {
         let observer = SubscriptionCancellationWideEventObserver(
+            wideEvent: wideEvent,
+            subscriptionFetcher: { try await subscriptionManager.getSubscription() }
+        )
+        observer.startObservingSubscriptionChanges()
+        return observer
+    }
+
+    private static func makeSubscriptionUndoCancellationObserver(wideEvent: WideEventManaging,
+                                                                 subscriptionManager: SubscriptionManager) -> SubscriptionWideEventObserving {
+        let observer = SubscriptionUndoCancellationWideEventObserver(
             wideEvent: wideEvent,
             subscriptionFetcher: { try await subscriptionManager.getSubscription() }
         )

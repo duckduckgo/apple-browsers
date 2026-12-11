@@ -27,6 +27,8 @@ final class SubscriptionFactoryTests: XCTestCase {
     /// A keychain access group no test process is entitled to, so a stack built on the real keychain can never reach a stored item.
     private static let unreachableKeychainType = KeychainType.dataProtection(.named("com.duckduckgo.subscription.SubscriptionFactoryTests"))
     private static let environment = SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .stripe)
+    private static let isUserAuthenticatedKey = "com.duckduckgo.subscription.isUserAuthenticated"
+    private static let isUserAuthenticatedReconciledKey = "com.duckduckgo.subscription.isUserAuthenticatedReconciled"
 
     private var userDefaults: UserDefaults!
     private var debugSettings: SubscriptionDebugSettings { SubscriptionDebugSettings(userDefaults: userDefaults) }
@@ -132,6 +134,69 @@ final class SubscriptionFactoryTests: XCTestCase {
         XCTAssertFalse(retriesUnauthorizedResponses(subscriptionManager))
     }
 
+    // MARK: - Process of each role
+
+    func testEachRole_runsTheManagerInItsProcess() {
+        let expectedProcesses: [(SubscriptionConfiguration.Role, SubscriptionProcess)] = [(.mainApp, .browser),
+                                                                                         (.vpnAgent, .vpn),
+                                                                                         (.vpnAppExtension, .vpnTunnel),
+                                                                                         (.vpnSystemExtension, .vpnTunnel),
+                                                                                         (.pirAgent, .pir)]
+        for (role, expectedProcess) in expectedProcesses {
+            XCTAssertEqual(role.subscriptionProcess, expectedProcess, "\(role)")
+        }
+    }
+
+    func testBuilders_startTheTunnelsSignedIn_andTheOthersOnTheSharedFlag() {
+        for isSignedIn in [false, true] {
+            userDefaults.set(isSignedIn, forKey: Self.isUserAuthenticatedKey)
+            userDefaults.set(true, forKey: Self.isUserAuthenticatedReconciledKey)
+
+            let mainApp = SubscriptionFactory.makeMainApp(environment: Self.environment,
+                                                          keychainType: Self.unreachableKeychainType,
+                                                          userDefaults: userDefaults,
+                                                          userAgent: "test",
+                                                          pixelHandler: pixelHandler,
+                                                          wideEvent: WideEventMock(),
+                                                          features: SubscriptionFeatures())
+            let vpnAgent = SubscriptionFactory.makeVPNAgent(environment: Self.environment,
+                                                            keychainType: Self.unreachableKeychainType,
+                                                            userDefaults: userDefaults,
+                                                            userAgent: "test",
+                                                            pixelHandler: pixelHandler,
+                                                            wideEvent: WideEventMock())
+            let pirAgent = SubscriptionFactory.makePIRAgent(environment: Self.environment,
+                                                            keychainType: Self.unreachableKeychainType,
+                                                            userDefaults: userDefaults,
+                                                            userAgent: "test",
+                                                            pixelHandler: pixelHandler,
+                                                            wideEvent: WideEventMock())
+            let vpnAppExtension = SubscriptionFactory.makeVPNAppExtension(environment: Self.environment,
+                                                                          keychainType: Self.unreachableKeychainType,
+                                                                          userDefaults: userDefaults,
+                                                                          userAgent: "test",
+                                                                          pixelHandler: pixelHandler,
+                                                                          wideEvent: WideEventMock(),
+                                                                          shouldSuppressTokenRefreshFailure: { false },
+                                                                          isVPNConnected: { nil })
+            let vpnSystemExtension = SubscriptionFactory.makeVPNSystemExtension(environment: Self.environment,
+                                                                                tokenStorage: MockTokenStorage(),
+                                                                                serviceEnvironment: { .staging },
+                                                                                userDefaults: userDefaults,
+                                                                                userAgent: "test",
+                                                                                pixelHandler: pixelHandler,
+                                                                                wideEvent: WideEventMock(),
+                                                                                shouldSuppressTokenRefreshFailure: { false },
+                                                                                isVPNConnected: { nil })
+
+            XCTAssertEqual(mainApp.isUserAuthenticated, isSignedIn)
+            XCTAssertEqual(vpnAgent.isUserAuthenticated, isSignedIn)
+            XCTAssertEqual(pirAgent.isUserAuthenticated, isSignedIn)
+            XCTAssertTrue(vpnAppExtension.isUserAuthenticated)
+            XCTAssertTrue(vpnSystemExtension.isUserAuthenticated)
+        }
+    }
+
     // MARK: - Roles built on a test keychain
 
     func testBackupToken_isUsedOnlyByTheMainApp() async throws {
@@ -195,6 +260,19 @@ final class SubscriptionFactoryTests: XCTestCase {
             let reportedErrors = pixelHandler.keychainAccessErrors
             XCTAssertFalse(reportedErrors.isEmpty, "\(role)")
             XCTAssertTrue(reportedErrors.allSatisfy { $0 == expectedError }, "\(role): \(reportedErrors)")
+        }
+    }
+
+    func testStoredToken_marksTheUserSignedInOnlyInTheMainApp() throws {
+        for role in [SubscriptionConfiguration.Role.mainApp, .vpnAgent, .pirAgent] {
+            userDefaults = UserDefaults(suiteName: "SubscriptionFactoryTests.\(UUID().uuidString)")!
+            keychain.reset()
+            try tokenStorage().saveTokenContainer(OAuthTokensFactory.makeValidTokenContainer())
+
+            let subscriptionManager = makeOnTestKeychain(role)
+
+            XCTAssertEqual(subscriptionManager.isUserAuthenticated, role.isMainApp, "\(role)")
+            XCTAssertEqual(userDefaults.bool(forKey: Self.isUserAuthenticatedKey), role.isMainApp, "\(role)")
         }
     }
 

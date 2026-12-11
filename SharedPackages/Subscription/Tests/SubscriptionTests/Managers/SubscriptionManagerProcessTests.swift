@@ -26,7 +26,10 @@ final class SubscriptionManagerProcessTests: XCTestCase {
 
     private var oAuthClient: MockOAuthClient!
     private var pixelHandler: RecordingPixelHandler!
+    /// The browser's suite. The macOS VPN and PIR agents share it through the app group.
     private var userDefaults: UserDefaults!
+    /// The iOS packet tunnel's own suite, which the browser never writes.
+    private var tunnelDefaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
@@ -35,12 +38,14 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         pixelHandler = RecordingPixelHandler()
         userDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionProcessTests.\(UUID().uuidString)")!
         userDefaults.set(true, forKey: Self.isUserAuthenticatedKey)
+        tunnelDefaults = UserDefaults(suiteName: "com.duckduckgo.subscriptionProcessTests.tunnel.\(UUID().uuidString)")!
     }
 
     override func tearDown() {
         oAuthClient = nil
         pixelHandler = nil
         userDefaults = nil
+        tunnelDefaults = nil
         super.tearDown()
     }
 
@@ -71,7 +76,7 @@ final class SubscriptionManagerProcessTests: XCTestCase {
     }
 
     func testWhenVPNProcessRefreshIsRejectedAfterTheBrowserSignedOutThenNoTokenIsAvailable() async {
-        userDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
+        await signOutInTheBrowser()
         oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
         let manager = makeManager(process: .vpn)
 
@@ -165,7 +170,7 @@ final class SubscriptionManagerProcessTests: XCTestCase {
     }
 
     func testWhenVPNProcessGetsATokenThenTheSharedFlagIsUntouched() async throws {
-        userDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
+        await signOutInTheBrowser()
         let token = try XCTUnwrap(oAuthClient.internalCurrentTokenContainer)
         oAuthClient.getTokensResponse = .success(token)
         let manager = makeManager(process: .vpn)
@@ -173,16 +178,14 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         _ = try await manager.getTokenContainer(policy: .localValid)
 
         XCTAssertFalse(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
-        XCTAssertFalse(userDefaults.bool(forKey: "com.duckduckgo.subscription.isUserAuthenticatedReconciled"))
     }
 
     // MARK: - VPN tunnel
 
     func testWhenTunnelStartsThenItIsSignedInWhateverItsUserDefaultsSay() {
-        userDefaults.removeObject(forKey: Self.isUserAuthenticatedKey)
         XCTAssertTrue(makeManager(process: .vpnTunnel).isUserAuthenticated)
 
-        userDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
+        tunnelDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
         XCTAssertTrue(makeManager(process: .vpnTunnel).isUserAuthenticated)
     }
 
@@ -195,7 +198,7 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         XCTAssertEqual(oAuthClient.removeLocalAccountIncludingBackup, [false])
         XCTAssertEqual(oAuthClient.logoutCallCount, 0)
         XCTAssertTrue(manager.isUserAuthenticated)
-        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
+        XCTAssertNil(tunnelDefaults.object(forKey: Self.isUserAuthenticatedKey))
     }
 
     func testWhenTunnelRefreshIsRejectedThenNoTokenIsAvailableAndTheTokenIsKept() async {
@@ -217,7 +220,7 @@ final class SubscriptionManagerProcessTests: XCTestCase {
 
         await assertError(.noTokenAvailable, from: manager)
         XCTAssertFalse(manager.isUserAuthenticated)
-        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
+        XCTAssertNil(tunnelDefaults.object(forKey: Self.isUserAuthenticatedKey))
     }
 
     func testWhenTunnelCantReadTheKeychainThenTheTokenIsTemporarilyUnavailable() async {
@@ -250,7 +253,6 @@ final class SubscriptionManagerProcessTests: XCTestCase {
     }
 
     func testWhenTunnelGetsOrLosesATokenThenItNeverWritesTheFlagInItsUserDefaults() async throws {
-        userDefaults.removeObject(forKey: Self.isUserAuthenticatedKey)
         let token = try XCTUnwrap(oAuthClient.internalCurrentTokenContainer)
         let manager = makeManager(process: .vpnTunnel)
 
@@ -259,11 +261,10 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         oAuthClient.getTokensResponse = .failure(OAuthClientError.unknownAccount)
         _ = try? await manager.getTokenContainer(policy: .localValid)
 
-        XCTAssertNil(userDefaults.object(forKey: Self.isUserAuthenticatedKey))
+        XCTAssertNil(tunnelDefaults.object(forKey: Self.isUserAuthenticatedKey))
     }
 
     func testWhenTunnelLosesItsTokenThenTheUpdateStreamReportsItSignedOut() async {
-        userDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
         let manager = makeManager(process: .vpnTunnel)
         var startIterator = manager.subscriptionUpdates().makeAsyncIterator()
         let atStart = await startIterator.next()
@@ -286,7 +287,7 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         XCTAssertNotNil(oAuthClient.internalCurrentTokenContainer, file: file, line: line)
         XCTAssertEqual(oAuthClient.removeLocalAccountCallCount, 0, file: file, line: line)
         XCTAssertEqual(oAuthClient.logoutCallCount, 0, file: file, line: line)
-        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey), file: file, line: line)
+        XCTAssertNil(tunnelDefaults.object(forKey: Self.isUserAuthenticatedKey), file: file, line: line)
         XCTAssertNil(automaticSignOutPixel(), file: file, line: line)
         await recorder.settle()
         XCTAssertEqual(recorder.signOuts, 0, file: file, line: line)
@@ -312,9 +313,17 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         }
     }
 
-    private func makeManager(process: SubscriptionProcess) -> DefaultSubscriptionManager {
-        DefaultSubscriptionManager(oAuthClient: oAuthClient,
-                                   userDefaults: userDefaults,
+    /// Signs the user out in a browser manager on the shared suite, with its own token so the agent's token stays in place.
+    private func signOutInTheBrowser(file: StaticString = #filePath, line: UInt = #line) async {
+        let browserOAuthClient = MockOAuthClient()
+        browserOAuthClient.internalCurrentTokenContainer = oAuthClient.internalCurrentTokenContainer
+        await makeManager(process: .browser, oAuthClient: browserOAuthClient).signOut(notifyUI: true, userInitiated: true)
+        XCTAssertFalse(userDefaults.bool(forKey: Self.isUserAuthenticatedKey), file: file, line: line)
+    }
+
+    private func makeManager(process: SubscriptionProcess, oAuthClient: MockOAuthClient? = nil) -> DefaultSubscriptionManager {
+        DefaultSubscriptionManager(oAuthClient: oAuthClient ?? self.oAuthClient,
+                                   userDefaults: process == .vpnTunnel ? tunnelDefaults : userDefaults,
                                    subscriptionEndpointService: SubscriptionEndpointServiceMock(),
                                    subscriptionCachingService: SubscriptionCachingServiceMock(),
                                    subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),

@@ -133,7 +133,10 @@ final class UnifiedToggleInputViewController: UIViewController {
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        inputBarView.setFooterPresentationActive(false)
+        // Moving to another parent isn't leaving the screen; leaving the window already hides the footer.
+        if !isMovingFromParent {
+            inputBarView.setFooterPresentationActive(false)
+        }
         super.viewWillDisappear(animated)
     }
 

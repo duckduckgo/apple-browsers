@@ -129,6 +129,12 @@ jobs:
       if: steps.check-upload.outputs.should_skip != 'true'
       uses: ./.github/actions/select-xcode-version
 
+    - name: Setup Bitrise Build Cache
+      if: steps.check-upload.outputs.should_skip != 'true'
+      uses: ./.github/actions/bitrise-build-cache
+      with:
+        enabled: ${{ vars.BITRISE_BUILD_CACHE_ENABLED }}
+
     - name: Setup Ruby and dependencies
       if: steps.check-upload.outputs.should_skip != 'true'
       uses: ./.github/actions/setup-ruby

@@ -478,13 +478,8 @@ private struct AssistedOptOutRecordMarker: View {
             Image(nsImage: DesignSystemImages.Color.Size24.history)
                 .resizable()
         case .failed:
-            Circle()
-                .fill(Color(designSystemColor: .statusRed, palette: palette))
-                .overlay(
-                    Image(nsImage: DesignSystemImages.Glyphs.Size12.closeSmall)
-                        .renderingMode(.template)
-                        .foregroundColor(Color(designSystemColor: .accentContentPrimary, palette: palette))
-                )
+            Image("AssistedOptOutStopped", bundle: .module)
+                .resizable()
         }
     }
 

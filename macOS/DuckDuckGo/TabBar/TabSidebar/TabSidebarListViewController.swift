@@ -72,6 +72,9 @@ final class TabSidebarListViewController: NSViewController {
     var draggingID: TabIdentifier?
     /// The tab whose crash explanation is open, and the indicator it hangs from.
     var crashInfoAnchor: (id: TabIdentifier, view: NSView)?
+    /// Counts layout changes under way; tiles go without fills until the last one settles.
+    private var morphGeneration = 0
+    private var isMorphing: Bool { morphGeneration > 0 }
 
     init(configuration: Configuration) {
         self.configuration = configuration
@@ -208,13 +211,21 @@ final class TabSidebarListViewController: NSViewController {
             applyConfiguration(animated: false)
             return
         }
-        NSAnimationContext.runAnimationGroup { context in
+        morphGeneration += 1
+        let generation = morphGeneration
+        NSAnimationContext.runAnimationGroup({ context in
             let unfurl = TabSidebarMetrics.Unfurl.to(configuration.layout)
             context.duration = unfurl.duration
             context.timingFunction = unfurl.timing
             context.allowsImplicitAnimation = true
             applyConfiguration(animated: true)
-        }
+        }, completionHandler: { [weak self] in
+            MainActor.assumeMainThread {
+                guard let self, morphGeneration == generation else { return }
+                morphGeneration = 0
+                reconfigureVisibleRows(animated: true)
+            }
+        })
     }
 
     private func applyConfiguration(animated: Bool) {
@@ -284,7 +295,8 @@ final class TabSidebarListViewController: NSViewController {
         guard let (item, section) = itemsByID[id] else { return }
         let isTile = section == .pinned && configuration.showsPinnedGrid
         let state = TabSidebarRowState(isSelected: id == content.selectedID, isPinned: section == .pinned, isCompact: configuration.isCompact,
-                                       tileFill: isTile ? configuration.style.color(.controlsFillPrimary) : nil,
+                                       isGridTile: isTile,
+                                       tileFill: isTile && !isMorphing ? configuration.style.color(.controlsFillPrimary) : nil,
                                        railRowWidth: configuration.isCompact ? configuration.railWidth - 2 * configuration.horizontalPadding : nil)
         row.configure(item: item, state: state, animated: animated)
     }

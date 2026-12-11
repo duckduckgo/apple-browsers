@@ -24,12 +24,12 @@ struct TabSidebarRowState: Equatable {
     var isSelected = false
     var isPinned = false
     var isCompact = false
-    /// Set, the row is a tile of the pinned grid: favicon only, on this resting fill.
+    /// A tile of the pinned grid: favicon only.
+    var isGridTile = false
+    /// The tile's resting fill, set once the grid has settled so moving tiles don't stack their fills.
     var tileFill: NSColor?
     /// Set in the rail, the row's final width; its favicon is placed for it while the row narrows.
     var railRowWidth: CGFloat?
-
-    var isGridTile: Bool { tileFill != nil }
 }
 
 /// Calls from a row back to its list.
@@ -70,7 +70,7 @@ final class TabSidebarItemView: NSCollectionViewItem {
         tileFillView.layer?.cornerRadius = TabSidebarMetrics.cornerRadius
         tileFillView.layer?.cornerCurve = .circular
         tileFillView.autoresizingMask = [.width, .height]
-        tileFillView.isHidden = true
+        tileFillView.alphaValue = 0
         cell.addSubview(tileFillView, positioned: .below, relativeTo: nil)
         let menu = NSMenu()
         menu.delegate = self
@@ -102,8 +102,7 @@ final class TabSidebarItemView: NSCollectionViewItem {
         }
         cell.widthStage = widthStage
         cell.contentWidth = state.railRowWidth
-        tileFillView.color = state.tileFill
-        tileFillView.isHidden = !state.isGridTile
+        showTileFill(state.tileFill, animated: animated)
         configureFavicon(previous: isNewItem ? nil : previous, animated: animated)
         cell.titleView.displayTitleIfNeeded(title: displayTitle, url: item.url, isLoading: item.isLoading, animated: animated)
         cell.showAudioState(audioState)
@@ -156,6 +155,24 @@ final class TabSidebarItemView: NSCollectionViewItem {
     }
 
     /// Titles come in with the morph; the rail's stages hide them at once.
+    /// Fades the fill in once the grid settles, and out as it starts to move.
+    private func showTileFill(_ fill: NSColor?, animated: Bool) {
+        if let fill {
+            tileFillView.color = fill
+        }
+        let alpha: CGFloat = fill == nil ? 0 : 1
+        guard tileFillView.alphaValue != alpha else { return }
+        guard animated else {
+            tileFillView.alphaValue = alpha
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = TabSidebarMetrics.tileFillFadeDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            tileFillView.animator().alphaValue = alpha
+        }
+    }
+
     private func fadeInTitle() {
         guard let layer = cell.titleView.layer else { return }
         let fade = CABasicAnimation(keyPath: "opacity")

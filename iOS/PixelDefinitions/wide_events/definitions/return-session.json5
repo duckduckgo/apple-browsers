@@ -4,7 +4,7 @@
         "owners": ["Bunn"],
         "meta": {
             "type": "ios-return-session",
-            "version": "7.0"
+            "version": "8.0"
         },
         "feature": {
             "name": "return-session",
@@ -103,6 +103,7 @@
                             "tab_switcher_existing_chat",
                             "tabs_bar_existing_chat",
                             "return_to_chat_card",
+                            "share_sheet",
                             "ddg_homepage",
                             "unattributed"
                         ]

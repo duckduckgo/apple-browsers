@@ -236,6 +236,7 @@ struct AssistedOptOutStepsPanel: View {
 @MainActor
 private struct AssistedOptOutRecordCard: View {
     @Environment(\.designSystemPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var session: AssistedOptOutSession
     @State private var turnHasEntered = false
 
@@ -246,7 +247,7 @@ private struct AssistedOptOutRecordCard: View {
             if let stepTitle = session.currentStepTitle {
                 Text(stepLine(stepTitle))
                     .font(.system(size: 12))
-                    .foregroundColor(Color(designSystemColor: state == .failed ? .destructiveTextPrimary : .textPrimary, palette: palette))
+                    .foregroundColor(Color(designSystemColor: stepLineColor, palette: palette))
                     .padding(.top, 8)
             }
             if state != .failed {
@@ -273,6 +274,11 @@ private struct AssistedOptOutRecordCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(designSystemColor: .containerBorderTertiary, palette: palette), lineWidth: 1))
+    }
+
+    private var stepLineColor: DesignSystemColor {
+        guard state == .failed else { return .textPrimary }
+        return colorScheme == .dark ? .destructiveTextPrimary : .statusRed
     }
 
     private func stepLine(_ stepTitle: String) -> String {

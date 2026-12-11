@@ -211,10 +211,10 @@ public final class DefaultStorePurchaseManager: ObservableObject, StorePurchaseM
     private var unfinishedTransactionUpdates: Task<Void, Never>?
     private var productFetcher: ProductFetching
 
-    public convenience init(subscriptionFeatureMappingCache: DefaultSubscriptionEndpointService,
-                            subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags>? = nil,
-                            pendingTransactionHandler: PendingTransactionHandling? = nil,
-                            monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) {
+    convenience init(subscriptionFeatureMappingCache: DefaultSubscriptionEndpointService,
+                     subscriptionFeatureFlagger: FeatureFlaggerMapping<SubscriptionFeatureFlags>? = nil,
+                     pendingTransactionHandler: PendingTransactionHandling? = nil,
+                     monthlyFreeTrialDecider: (any MonthlyFreeTrialDeciding)? = nil) {
         self.init(subscriptionFeatureMappingCache: subscriptionFeatureMappingCache as any SubscriptionFeatureMappingCache,
                   subscriptionFeatureFlagger: subscriptionFeatureFlagger,
                   pendingTransactionHandler: pendingTransactionHandler,

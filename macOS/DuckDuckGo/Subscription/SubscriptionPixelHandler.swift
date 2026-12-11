@@ -75,6 +75,11 @@ public struct SubscriptionPixelHandler: SubscriptionPixelHandling {
             pixelKit?.fire(SubscriptionBackupTokenPixel.renewalFailed(error), frequency: .dailyAndCount)
         case .backupKeychainError(let action, let operation, let error):
             pixelKit?.fire(SubscriptionBackupTokenPixel.keychainError(action, operation, error), frequency: .dailyAndCount)
+        case .keychainAccessError(let accessType, let error, let keychainErrorSource):
+            pixelKit?.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
+                                                                                  accessError: error,
+                                                                                  source: keychainErrorSource),
+                           frequency: .legacyDailyAndCount)
         }
     }
 

@@ -23,7 +23,7 @@ public enum SubscriptionPixelType: Equatable {
     case invalidRefreshToken
     case subscriptionIsActive
     case osDistributionActiveSubscription
-    case getTokensError(AuthTokensCachePolicy, Error)
+    case getTokensError(SubscriptionTokenCachePolicy, Error)
     case automaticSignOut(SubscriptionAutomaticSignOutPixelData, Error)
     case invalidRefreshTokenSignedOut
     /// The invalid current token was recovered, by the method of the strategy that recovered it.
@@ -41,6 +41,8 @@ public enum SubscriptionPixelType: Equatable {
     /// Reading, writing or deleting the backup token container's keychain item failed, during the client action given, or nil when the
     /// keychain storage found the problem on its own: an item it can't decode, or an expected item that is missing.
     case backupKeychainError(TokenBackupAction?, TokenBackupStorageOperation, Error)
+    /// Accessing the current token container's keychain item failed, in the process given by the source.
+    case keychainAccessError(AccountKeychainAccessType, AccountKeychainAccessError, KeychainErrorSource)
 
     public static func == (lhs: SubscriptionPixelType, rhs: SubscriptionPixelType) -> Bool {
         switch (lhs, rhs) {
@@ -64,6 +66,8 @@ public enum SubscriptionPixelType: Equatable {
             return lhsTrigger == rhsTrigger && lhsReason == rhsReason
         case let (.backupKeychainError(lhsAction, lhsOperation, _), .backupKeychainError(rhsAction, rhsOperation, _)):
             return lhsAction == rhsAction && lhsOperation == rhsOperation
+        case let (.keychainAccessError(lhsType, lhsError, lhsSource), .keychainAccessError(rhsType, rhsError, rhsSource)):
+            return lhsType == rhsType && lhsError == rhsError && lhsSource == rhsSource
         default:
             return false
         }

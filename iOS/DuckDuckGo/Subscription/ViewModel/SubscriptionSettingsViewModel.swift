@@ -354,12 +354,14 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         Logger.subscription.log("Fetch and update account email")
         guard subscriptionManager.isUserAuthenticated else { return false }
 
-        let tokensPolicy: AuthTokensCachePolicy = forceRefresh ? .localForceRefresh : .localValid
+        if forceRefresh {
+            await subscriptionManager.refreshEntitlements()
+        }
 
         do {
-            let tokenContainer = try await subscriptionManager.getTokenContainer(policy: tokensPolicy)
+            let account = try await subscriptionManager.account()
             Task { @MainActor in
-                self.state.subscriptionEmail = tokenContainer.decodedAccessToken.email
+                self.state.subscriptionEmail = account.email
             }
             return true
         } catch {

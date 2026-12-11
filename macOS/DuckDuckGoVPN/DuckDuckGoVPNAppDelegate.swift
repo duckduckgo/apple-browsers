@@ -62,11 +62,14 @@ final class DuckDuckGoVPNApplication: NSApplication {
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
         let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
         let keychainType = KeychainType.dataProtection(.named(subscriptionAppGroup))
-        subscriptionManager = DefaultSubscriptionManager(keychainType: keychainType,
-                                                         environment: subscriptionEnvironment,
-                                                         userDefaults: subscriptionUserDefaults,
-                                                         pixelHandlingSource: .vpnApp,
-                                                         source: .vpn)
+        subscriptionManager = SubscriptionFactory.makeVPNAgent(
+            environment: subscriptionEnvironment,
+            keychainType: keychainType,
+            userDefaults: subscriptionUserDefaults,
+            userAgent: UserAgent.duckDuckGoUserAgent(),
+            pixelHandler: SubscriptionPixelHandler(source: .vpnApp, pixelKit: PixelKit.shared),
+            wideEvent: WideEvent(isDevMode: !BuildFlags.isProductionBuild,
+                                 featureFlagProvider: AllEnabledWideEventFeatureFlagProvider()))
 
         _delegate = DuckDuckGoVPNAppDelegate(subscriptionManager: subscriptionManager,
                                              subscriptionEnvironment: subscriptionEnvironment)
@@ -584,8 +587,7 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
         isUserAuthenticated = subscriptionManager.isUserAuthenticated
         entitlementsCheck = {
             do {
-                let tokenContainer = try await self.subscriptionManager.getTokenContainer(policy: .localValid)
-                let isNetworkProtectionEnabled = tokenContainer.decodedAccessToken.hasEntitlement(.networkProtection)
+                let isNetworkProtectionEnabled = try await self.subscriptionManager.entitlements().contains(.networkProtection)
                 Logger.networkProtection.log("NetworkProtectionEnabled if: \( isNetworkProtectionEnabled ? "Enabled" : "Disabled", privacy: .public)")
                 return .success(isNetworkProtectionEnabled)
             } catch {

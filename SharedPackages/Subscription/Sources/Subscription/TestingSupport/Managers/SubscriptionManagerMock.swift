@@ -151,6 +151,7 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public private(set) var getTokenContainerPolicies: [Networking.AuthTokensCachePolicy] = []
     /// When set, `getTokenContainer(policy:)` returns or throws its result instead of using `resultTokenContainer`.
     public var getTokenContainerHandler: ((Networking.AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> Networking.TokenContainer)?
+    @_spi(SubscriptionDebug)
     public func getTokenContainer(policy: Networking.AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> Networking.TokenContainer {
         getTokenContainerCallCount += 1
         getTokenContainerPolicies.append(policy)
@@ -170,6 +171,33 @@ public final class SubscriptionManagerMock: SubscriptionManager {
             resultTokenContainer = resultCreateAccountTokenContainer
             return resultCreateAccountTokenContainer
         }
+    }
+
+    /// When set, `account()` returns or throws its result instead of reading the token with the `.local` policy.
+    public var accountResult: Result<SubscriptionAccount, SubscriptionTokenError>?
+    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        if let accountResult {
+            return try accountResult.get()
+        }
+        return SubscriptionAccount(try await getTokenContainer(policy: .local))
+    }
+
+    /// When set, `entitlements()` returns or throws its result instead of reading the token with the `.localValid` policy.
+    public var entitlementsResult: Result<[SubscriptionEntitlement], SubscriptionTokenError>?
+    public func entitlements() async throws(SubscriptionTokenError) -> [SubscriptionEntitlement] {
+        if let entitlementsResult {
+            return try entitlementsResult.get()
+        }
+        return try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
+    }
+
+    public private(set) var refreshEntitlementsCallCount = 0
+    /// Runs when `refreshEntitlements()` is called, before it requests the token with the `.localForceRefresh` policy.
+    public var onRefreshEntitlements: (() -> Void)?
+    public func refreshEntitlements() async {
+        refreshEntitlementsCallCount += 1
+        onRefreshEntitlements?()
+        _ = try? await getTokenContainer(policy: .localForceRefresh)
     }
 
     public func signOut(notifyUI: Bool, userInitiated: Bool) async {
@@ -227,8 +255,27 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         return subscriptionTierOptionsResult ?? .failure(SubscriptionTierOptionsProviderError.tierOptionsNotAvailableForPlatform)
     }
 
-    public func adopt(tokenContainer: Networking.TokenContainer) async throws {
-        self.resultTokenContainer = tokenContainer
+    /// The number of times `makeSessionHandoff()` was called.
+    public private(set) var makeSessionHandoffCallCount = 0
+    public func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff {
+        makeSessionHandoffCallCount += 1
+        do throws(SubscriptionTokenError) {
+            let tokenContainer = try await getTokenContainer(policy: .localValid)
+            do {
+                return try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+            } catch {
+                throw SubscriptionTokenError.tokenTemporarilyUnavailable(underlying: error)
+            }
+        } catch {
+            throw .exportFailed(error)
+        }
+    }
+
+    /// The handoffs passed to `adoptSession(_:)`, in call order.
+    public private(set) var adoptedSessions: [SubscriptionSessionHandoff] = []
+    public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {
+        adoptedSessions.append(handoff)
+        self.resultTokenContainer = handoff.tokenContainer
     }
 
     public var resultFeatures: [SubscriptionEntitlement] = []
@@ -260,9 +307,9 @@ public final class SubscriptionManagerMock: SubscriptionManager {
 
     // MARK: - Subscription Token Provider
 
-    public private(set) var getAccessTokenCallCount = 0
-    public func getAccessToken() async throws(SubscriptionTokenError) -> String {
-        getAccessTokenCallCount += 1
+    public private(set) var accessTokenCallCount = 0
+    public func accessToken() async throws(SubscriptionTokenError) -> String {
+        accessTokenCallCount += 1
         guard let accessToken = resultTokenContainer?.accessToken else {
             throw SubscriptionTokenError.noTokenAvailable
         }

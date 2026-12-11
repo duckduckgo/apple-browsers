@@ -22,8 +22,8 @@ import Networking
 /// The sole entity responsible of obtaining, storing and refreshing an OAuth Token
 public protocol SubscriptionTokenProvider {
 
-    /// Get a valid access token
+    /// Returns a valid access token, refreshing it when it has expired or is about to.
     /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
     ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when no token can be returned right now.
-    func getAccessToken() async throws(SubscriptionTokenError) -> String
+    func accessToken() async throws(SubscriptionTokenError) -> String
 }

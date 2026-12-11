@@ -492,9 +492,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// An over-cap count, which stays until fixed. File excess wins over image excess as the more
     /// recently introduced, and tab excess falls last.
     private var persistentAttachmentError: String? {
-        if isPageTooLargeErrorShown {
-            return UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
-        }
         if hasVisibleFileExcess {
             // API-driven so the copy names the real per-conversation cap (3 free / 5 paid).
             return UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: omnibarController.maxFileAttachments)
@@ -504,6 +501,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         }
         if hasVisibleTabExcess {
             return UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)
+        }
+        // Last: the count errors above block Send, so they must stay visible.
+        if isPageTooLargeErrorShown {
+            return UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
         }
         return nil
     }

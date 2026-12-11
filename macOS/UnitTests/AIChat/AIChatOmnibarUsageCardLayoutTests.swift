@@ -192,6 +192,18 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(card.isHidden)
     }
 
+    func testWhenAPickedPageIsTooLargeThenAnOverCapCountStillShows() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let tabs = (0...AIChatOmnibarController.maxTabAttachments).map { _ in AIChatTabAttachment(id: UUID().uuidString, title: "Tab", url: URL(string: "https://example.com")!, favicon: nil) }
+        container.omnibarController.persistTabAttachmentsToActiveTab(tabs)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), [UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)])
+    }
+
     func testWhenAPickedPageCannotBeReadThenTheUnreadableErrorShows() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
         let card = try XCTUnwrap(usageWarningCard(in: container.view))

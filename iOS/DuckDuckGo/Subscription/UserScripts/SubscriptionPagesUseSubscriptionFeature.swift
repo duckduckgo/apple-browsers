@@ -1094,7 +1094,7 @@ extension Pixel {
 }
 
 extension NSNotification.Name {
-    /// A purchase started a new subscription. Unlike `.userDidPurchaseSubscription`, plan changes and restores of an
+    /// A purchase started a new subscription. Unlike the `.purchased` subscription update, plan changes and restores of an
     /// existing subscription don't post it.
     static let userDidStartNewSubscription = Notification.Name("com.duckduckgo.subscription.userDidStartNewSubscription")
 }

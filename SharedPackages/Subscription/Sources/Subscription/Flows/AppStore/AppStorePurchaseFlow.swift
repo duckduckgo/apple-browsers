@@ -235,7 +235,6 @@ final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         // Make the purchase with the existing account's externalID
         switch await storePurchaseManager.purchaseSubscription(with: subscriptionIdentifier, externalID: externalID) {
         case .success(let purchase):
-            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
             return .success(purchase.transactionJWS)
         case .failure(let error):
             Logger.subscriptionAppStorePurchaseFlow.error("Tier change purchase error: \(String(describing: error), privacy: .public)")
@@ -271,8 +270,7 @@ final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
                     return .failure(.missingEntitlements)
                 } else {
                     pendingTransactionHandler?.handleSubscriptionActivated()
-                    let userInfo = isFreeTrial.map { [UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial: $0] }
-                    NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self, userInfo: userInfo)
+                    subscriptionManager.reportPurchase(isFreeTrial: isFreeTrial)
                     return .success(.completed)
                 }
             } else {

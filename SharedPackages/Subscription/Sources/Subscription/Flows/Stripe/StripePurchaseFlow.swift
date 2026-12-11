@@ -158,7 +158,7 @@ final class DefaultStripePurchaseFlow: StripePurchaseFlow {
         var delays = Self.activationRetryDelays[...]
         while true {
             if let subscription = await activeSubscriptionWithEntitlements() {
-                NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
+                subscriptionManager.reportPurchase(isFreeTrial: nil)
                 return .success(subscription)
             }
             guard let delay = delays.popFirst() else { break }

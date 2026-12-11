@@ -39,7 +39,7 @@ final class SubscriptionAIChatStateHandler: SubscriptionAIChatStateHandling {
             switch update.event {
             case .authenticationChanged, .subscriptionChanged:
                 self?.onSubscriptionStateChanged?()
-            case .current, .entitlementsChanged:
+            case .current, .entitlementsChanged, .purchased:
                 break
             }
         }

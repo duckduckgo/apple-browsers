@@ -56,6 +56,7 @@ final class StripePurchaseFlowTests: XCTestCase {
         XCTAssertEqual(waits, [])
         XCTAssertEqual(subscriptionManager.getTokenContainerPolicies, [.localForceRefresh])
         XCTAssertEqual(subscriptionManager.clearSubscriptionCacheCallCount, 0)
+        XCTAssertEqual(subscriptionManager.reportedPurchases, [nil])
     }
 
     func testWhenEntitlementsArriveOnALaterAttempt_ItSucceeds() async throws {
@@ -97,6 +98,7 @@ final class StripePurchaseFlowTests: XCTestCase {
         XCTAssertEqual(waits, DefaultStripePurchaseFlow.activationRetryDelays)
         XCTAssertEqual(waits.reduce(0, +), 10)
         XCTAssertEqual(subscriptionManager.clearSubscriptionCacheCallCount, 0)
+        XCTAssertTrue(subscriptionManager.reportedPurchases.isEmpty)
     }
 
     func testWhenThereIsNoSubscription_ItFails() async {

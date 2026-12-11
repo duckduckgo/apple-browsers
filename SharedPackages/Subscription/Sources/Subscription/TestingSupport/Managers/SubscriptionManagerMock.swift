@@ -302,6 +302,13 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         resultTokenContainer = nil
     }
 
+    /// The `isFreeTrial` value of every `reportPurchase(isFreeTrial:)` call, in order.
+    public private(set) var reportedPurchases: [Bool?] = []
+    public func reportPurchase(isFreeTrial: Bool?) {
+        reportedPurchases.append(isFreeTrial)
+        sendUpdate(.purchased(isFreeTrial: isFreeTrial))
+    }
+
     public private(set) var clearSubscriptionCacheCallCount = 0
     public func clearSubscriptionCache() {
         clearSubscriptionCacheCallCount += 1

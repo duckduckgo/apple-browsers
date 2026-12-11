@@ -60,6 +60,10 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
     /// Confirm a purchase with a platform signature
     func confirmPurchase(signature: String, experimentAttribution: PurchaseExperimentAttribution?) async throws -> DuckDuckGoSubscription
 
+    /// Delivers a `.purchased` update to the update streams.
+    /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown.
+    func reportPurchase(isFreeTrial: Bool?)
+
     // MARK: - Sign-out and session cleanup
 
     /// Remove the stored token container and the legacy token
@@ -513,6 +517,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         let subscription = try await ingestSubscription(confirmation.subscription)
         Logger.subscription.log("Purchase confirmed!")
         return subscription
+    }
+
+    public func reportPurchase(isFreeTrial: Bool?) {
+        updateBroadcaster.update { [.purchased(isFreeTrial: isFreeTrial)] }
     }
 
     /// Checks if the user is eligible for a free trial.

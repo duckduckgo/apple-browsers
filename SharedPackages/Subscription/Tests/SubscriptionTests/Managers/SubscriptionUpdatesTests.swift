@@ -128,6 +128,21 @@ final class SubscriptionUpdatesTests: XCTestCase {
         XCTAssertEqual(delivered?.productId, subscription.productId)
     }
 
+    func testWhenAPurchaseIsReportedThenThePurchasedUpdateCarriesTheTrialAndTheCurrentState() async throws {
+        try await signIn()
+        let entitlements = manager.cachedUserEntitlements
+        let stream = manager.subscriptionUpdates()
+
+        manager.reportPurchase(isFreeTrial: true)
+        manager.reportPurchase(isFreeTrial: nil)
+
+        let updates = await collect(3, from: stream)
+        XCTAssertEqual(Array(updates.dropFirst()), [
+            SubscriptionUpdate(event: .purchased(isFreeTrial: true), isAuthenticated: true, entitlements: entitlements),
+            SubscriptionUpdate(event: .purchased(isFreeTrial: nil), isAuthenticated: true, entitlements: entitlements)
+        ])
+    }
+
     func testWhenTheStateChangesConcurrentlyThenEachUpdateCarriesTheStateItsChangeLeft() async {
         // Each change flips the flag, so updates delivered in the order the state changed alternate between true and false
         let state = LockedFlag()

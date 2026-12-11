@@ -1519,7 +1519,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                returningUserProvider: returningUserProvider,
                                                                installDateProvider: installDateProvider,
                                                                settingsProvider: settingsProvider)
-        self.attributedMetricManager.addNotificationsObserver()
+        self.attributedMetricManager.addNotificationsObserver(subscriptionStatusProvider: subscriptionManager)
 
         memoryUsageMonitor = MemoryUsageMonitor(internalUserDecider: internalUserDecider, logger: .memory)
         memoryUsageThresholdReporter = MemoryUsageThresholdReporter(

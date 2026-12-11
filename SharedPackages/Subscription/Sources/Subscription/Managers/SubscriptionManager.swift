@@ -132,7 +132,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     /// The process this manager runs in. Only `.browser` signs the user out automatically.
     private let process: SubscriptionProcess
     /// Whether a `.vpnTunnel` process has a session. Starts as true, and turns false when the tunnel's token is gone for good.
-    @Locked private var isTunnelAuthenticated = true
+    private let tunnelAuthentication: Locked<Bool>
+    private var isTunnelAuthenticated: Bool {
+        get { tunnelAuthentication.wrappedValue }
+        set { tunnelAuthentication.wrappedValue = newValue }
+    }
     public let currentEnvironment: SubscriptionEnvironment
     private let isInternalUserEnabled: () -> Bool
     private let userDefaults: UserDefaults
@@ -205,8 +209,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         self.pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: userDefaults, pixelHandler: pixelHandler)
         self.isAuthV2WideEventEnabled = isAuthV2WideEventEnabled
         self.authV2TokenRefreshInstrumentation = authV2TokenRefreshInstrumentation
-        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults] in
-            (userDefaults.isUserAuthenticated, userDefaults.userEntitlements)
+        let tunnelAuthentication = Locked(wrappedValue: true)
+        self.tunnelAuthentication = tunnelAuthentication
+        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults, tunnelAuthentication] in
+            (process == .vpnTunnel ? tunnelAuthentication.wrappedValue : userDefaults.isUserAuthenticated, userDefaults.userEntitlements)
         }
         self.tierOptionsProvider = tierOptionsProvider ?? DefaultSubscriptionTierOptionsProvider(
             subscriptionEnvironmentPlatform: subscriptionEnvironment.purchasePlatform,

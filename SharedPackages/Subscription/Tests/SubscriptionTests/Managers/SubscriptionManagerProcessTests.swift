@@ -204,6 +204,21 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         XCTAssertNil(userDefaults.object(forKey: Self.isUserAuthenticatedKey))
     }
 
+    func testWhenTunnelLosesItsTokenThenTheUpdateStreamReportsItSignedOut() async {
+        userDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
+        let manager = makeManager(process: .vpnTunnel)
+        var startIterator = manager.subscriptionUpdates().makeAsyncIterator()
+        let atStart = await startIterator.next()
+        XCTAssertEqual(atStart?.isAuthenticated, true)
+
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.unknownAccount)
+        _ = try? await manager.getTokenContainer(policy: .localValid)
+
+        var laterIterator = manager.subscriptionUpdates().makeAsyncIterator()
+        let afterLoss = await laterIterator.next()
+        XCTAssertEqual(afterLoss?.isAuthenticated, false)
+    }
+
     // MARK: - Helpers
 
     private func assertTunnelTokenIsGone(_ manager: DefaultSubscriptionManager, file: StaticString = #filePath, line: UInt = #line) async {

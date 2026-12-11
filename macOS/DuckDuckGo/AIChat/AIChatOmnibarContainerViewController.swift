@@ -320,6 +320,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         didSet { scheduleAttachmentErrorExpiry() }
     }
 
+    /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
+    private var isPageTooLargeErrorShown = false
+
     /// With paste-text on, a pick-time rejection shows in the notice area and clears itself.
     var temporaryAttachmentErrorLifetime: TimeInterval = 6
     private var attachmentErrorExpiryTask: Task<Void, Never>?
@@ -489,6 +492,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     /// An over-cap count, which stays until fixed. File excess wins over image excess as the more
     /// recently introduced, and tab excess falls last.
     private var persistentAttachmentError: String? {
+        if isPageTooLargeErrorShown {
+            return UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
+        }
         if hasVisibleFileExcess {
             // API-driven so the copy names the real per-conversation cap (3 free / 5 paid).
             return UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: omnibarController.maxFileAttachments)
@@ -1901,6 +1907,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // The pick-time rejection error is transient panel UI, so drop it on teardown rather than
         // letting it resurface when the panel is reopened.
         lastAttachmentError = nil
+        isPageTooLargeErrorShown = false
         // Teardown renders nothing, so a later update must not re-render the closed panel for it.
         renderedAttachmentNotice = attachmentNotice
         createImageModelSwitchNotice = nil
@@ -2712,6 +2719,18 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         omnibarController.onAttachmentValidationFailed = { [weak self] message in
             self?.lastAttachmentError = message
             self?.updateAttachmentsLayout()
+        }
+        omnibarController.onTabReadFinished = { [weak self] failure in
+            guard let self else { return }
+            switch failure {
+            case .unreadable:
+                self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
+            case .tooLarge:
+                self.isPageTooLargeErrorShown = true
+            case nil:
+                self.isPageTooLargeErrorShown = false
+            }
+            self.updateAttachmentsLayout()
         }
         // Block submit until in-flight resize tasks finish so the prompt carries the resized
         // image, not the placeholder.

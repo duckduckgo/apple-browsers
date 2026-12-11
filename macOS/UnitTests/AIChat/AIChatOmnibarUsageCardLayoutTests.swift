@@ -170,6 +170,38 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(card.isShowingTermsOfService)
     }
 
+    func testWhenAPickedPageIsTooLargeThenTheFileTooLargeErrorStaysUntilAPickReadsFineAndSendStaysEnabled() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let sendButton = try XCTUnwrap(submitButton(in: container.view))
+        container.omnibarController.updateText("summarize")
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
+        wait(for: [pastTemporaryLifetime], timeout: 5)
+
+        XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30 MB."])
+        XCTAssertFalse(card.isHidden)
+        XCTAssertTrue(sendButton.isEnabled)
+
+        container.omnibarController.onTabReadFinished?(nil)
+        drainMainQueue()
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAPickedPageCannotBeReadThenTheUnreadableErrorShows() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), ["This page can't be read. Try attaching it again."])
+    }
+
     func testWhenPasteTextIsOffThenARejectionKeepsShowingInTheLabelAboveTheChips() throws {
         let container = loadContainer(requiresTermsOfService: false)
         let card = try XCTUnwrap(usageWarningCard(in: container.view))

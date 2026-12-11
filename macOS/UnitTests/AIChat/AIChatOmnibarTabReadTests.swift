@@ -1,0 +1,289 @@
+//
+//  AIChatOmnibarTabReadTests.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import Combine
+import FeatureFlags_macOS
+import Foundation
+import PrivacyConfig
+@_spi(Testing) import Subscription
+import Testing
+@testable import DuckDuckGo_Privacy_Browser
+
+// Serialized: every test sends through the shared `AIChatPromptHandler`.
+@MainActor
+@Suite(.serialized)
+struct AIChatOmnibarTabReadTests {
+
+    private let featureFlagger = MockFeatureFlagger()
+    private let tabOpener = MockAIChatTabOpener()
+    private let reader = ControlledTabReader()
+    private let reports = ReportedReads()
+    private let tabCollectionViewModel = TabCollectionViewModel(isPopup: false)
+    private let controller: AIChatOmnibarController
+
+    private let tabA = AIChatTabAttachment(id: "tab-A", title: "A", url: URL(string: "https://a.example")!, favicon: nil)
+    private let tabB = AIChatTabAttachment(id: "tab-B", title: "B", url: URL(string: "https://b.example")!, favicon: nil)
+
+    init() {
+        _ = AIChatPromptHandler.shared.consumeData()
+        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatPageContextErrors]
+        let reader = reader
+        controller = AIChatOmnibarController(
+            aiChatTabOpener: tabOpener,
+            surface: .addressBar,
+            draftSource: TabPromptDraftSource(tabCollectionViewModel: tabCollectionViewModel),
+            origin: WindowPromptOrigin(tabCollectionViewModel: tabCollectionViewModel),
+            pixelHandler: AddressBarPromptPixelHandler(),
+            featureFlagger: featureFlagger,
+            searchPreferencesPersistor: StubSearchPreferencesPersistor(),
+            preferences: StubAIChatPreferences(),
+            modelsService: StubAIChatModelsService(),
+            subscriptionManager: SubscriptionManagerMock(),
+            subscriptionUpsellPresenter: StubSubscriptionUpsellPresenter(),
+            tabPageReader: { await reader.read($0) }
+        )
+        let reports = reports
+        controller.onTabReadFinished = { reports.values.append($0) }
+    }
+
+    private var chipIds: [String] { controller.activeTabAttachments.map(\.id) }
+
+    private static func context(_ content: String = "page text") -> AIChatPageContextData {
+        AIChatPageContextData(title: "Page", favicon: [], url: "https://a.example", content: content,
+                              truncated: false, fullContentLength: content.count)
+    }
+
+    // MARK: - Attach
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab read on attach keeps its chip, and Send ships that read without reading again", .timeLimit(.minutes(1)))
+    func readSuccessIsReusedBySend() async {
+        controller.attachPickedTab(tabA)
+        #expect(chipIds == ["tab-A"])
+
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await waitUntil { reports.values.count == 1 }
+        #expect(reports.values == [nil])
+        #expect(chipIds == ["tab-A"])
+
+        controller.updateText("summarize")
+        controller.submit()
+        await waitUntil { tabOpener.openAIChatTabCalled }
+
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == .multiple([Self.context().withTabId("tab-A")]))
+        #expect(reader.readTabIds == ["tab-A"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed read removes the chip and reports the page as unreadable",
+          .timeLimit(.minutes(1)),
+          arguments: ["timeout", "script_error", "deserialize_failed", "no_webview", "tab_evicted", "document_unavailable"])
+    func readFailureRemovesChip(reasonName: String) async throws {
+        let reason = try #require(PageContextExtractionOutcome.FailureReason(rawValue: reasonName))
+        controller.attachPickedTab(tabA)
+
+        await reader.finish("tab-A", with: .failed(reason))
+        await waitUntil { !reports.values.isEmpty }
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.unreadable(reason)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A page with no content is reported as empty and not attached", .timeLimit(.minutes(1)))
+    func emptyContentRemovesChip() async {
+        controller.attachPickedTab(tabA)
+
+        await reader.finish("tab-A", with: .read(Self.context("")))
+        await waitUntil { !reports.values.isEmpty }
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.unreadable(.emptyContent)])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A PDF over the size limit removes the chip and reports it as too large", .timeLimit(.minutes(1)))
+    func tooLargeDocumentRemovesChip() async {
+        controller.attachPickedTab(tabA)
+
+        await reader.finish("tab-A", with: .tooLarge(Self.context("")))
+        await waitUntil { !reports.values.isEmpty }
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values == [.tooLarge])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab put in the draft without a pick starts no read and reports nothing", .timeLimit(.minutes(1)))
+    func attachmentWithoutPickIsNotRead() async {
+        controller.persistTabAttachmentsToActiveTab([tabA])
+        await settle()
+
+        #expect(reader.readTabIds.isEmpty)
+        #expect(reports.values.isEmpty)
+        #expect(chipIds == ["tab-A"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Picking an attached tab again removes it, and its late failure reports nothing", .timeLimit(.minutes(1)))
+    func repickRemovesWithoutError() async {
+        controller.attachPickedTab(tabA)
+        #expect(controller.togglePickedTabAttachment(tabA))
+        #expect(chipIds.isEmpty)
+
+        await reader.finish("tab-A", with: .failed(.timeout))
+        await settle()
+
+        #expect(reports.values.isEmpty)
+        #expect(chipIds.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off a pick attaches without reading", .timeLimit(.minutes(1)))
+    func flagOffDoesNotRead() async {
+        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+
+        controller.attachPickedTab(tabA)
+        await settle()
+
+        #expect(chipIds == ["tab-A"])
+        #expect(reader.readTabIds.isEmpty)
+        #expect(reports.values.isEmpty)
+    }
+
+    // MARK: - Send
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Send while a read runs waits, then sends once it succeeds", .timeLimit(.minutes(1)))
+    func sendWaitsForRunningRead() async {
+        controller.attachPickedTab(tabA)
+        controller.updateText("summarize")
+
+        controller.submit()
+        await settle()
+        #expect(!tabOpener.openAIChatTabCalled)
+        #expect(controller.currentText == "summarize")
+
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await waitUntil { tabOpener.openAIChatTabCalled }
+
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == .multiple([Self.context().withTabId("tab-A")]))
+        #expect(reader.readTabIds == ["tab-A"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Send while a read runs holds the prompt when that read fails", .timeLimit(.minutes(1)))
+    func sendHoldsPromptWhenReadFails() async {
+        controller.attachPickedTab(tabA)
+        controller.attachPickedTab(tabB)
+        await reader.finish("tab-B", with: .read(Self.context()))
+        await waitUntil { reports.values.count == 1 }
+        controller.updateText("compare")
+
+        controller.submit()
+        await reader.finish("tab-A", with: .failed(.timeout))
+        await waitUntil { reports.values.count == 2 }
+        await settle()
+
+        #expect(!tabOpener.openAIChatTabCalled)
+        #expect(controller.currentText == "compare")
+        #expect(chipIds == ["tab-B"])
+        #expect(reports.values.last == .unreadable(.timeout))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Send reads a tab that was attached without a pick before sending", .timeLimit(.minutes(1)))
+    func sendReadsUnreadAttachment() async {
+        controller.persistTabAttachmentsToActiveTab([tabA])
+        controller.updateText("summarize")
+
+        controller.submit()
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await waitUntil { tabOpener.openAIChatTabCalled }
+
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == .multiple([Self.context().withTabId("tab-A")]))
+    }
+
+    // MARK: - Helpers
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition(), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
+    /// Gives pending tasks time to run before asserting that nothing happened.
+    private func settle() async {
+        try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+}
+
+@MainActor
+private final class ReportedReads {
+    var values: [AIChatTabReadFailure?] = []
+}
+
+/// A tab reader whose reads finish only when the test says so.
+@MainActor
+private final class ControlledTabReader {
+    private(set) var readTabIds: [String] = []
+    private var pending: [String: CheckedContinuation<AIChatPageContextRead, Never>] = [:]
+
+    func read(_ attachment: AIChatTabAttachment) async -> AIChatPageContextRead {
+        readTabIds.append(attachment.id)
+        return await withCheckedContinuation { pending[attachment.id] = $0 }
+    }
+
+    func finish(_ tabId: String, with read: AIChatPageContextRead) async {
+        let deadline = Date().addingTimeInterval(5)
+        while pending[tabId] == nil, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        pending.removeValue(forKey: tabId)?.resume(returning: read)
+    }
+}
+
+private final class StubSearchPreferencesPersistor: SearchPreferencesPersistor {
+    var showAutocompleteSuggestions = true
+}
+
+private final class StubAIChatPreferences: AIChatPreferencesPersisting {
+    var selectedModelId: String?
+    var selectedModelShortName: String?
+    var selectedReasoningEffort: String?
+    var selectedReasoningMode: AIChatReasoningMode?
+    var selectedTool: AIChatRAGTool?
+    var selectedModelIdPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
+    var selectedReasoningEffortPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
+}
+
+private struct StubAIChatModelsService: AIChatModelsProviding {
+    func fetchModels() async throws -> AIChatModelsResponse {
+        AIChatModelsResponse(models: [])
+    }
+}
+
+@MainActor
+private struct StubSubscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselling {
+    func routeGatedSelection(requiredTier: AIChatModelPublicAccessTier,
+                             userTier: AIChatUserTier,
+                             origin: SubscriptionFunnelOrigin) -> Bool { false }
+    func presentSubscriptionActivation() {}
+}

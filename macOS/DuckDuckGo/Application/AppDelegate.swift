@@ -626,6 +626,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Wide Event Service
 
+    @MainActor lazy var syncSetupAttemptTracker = SyncSetupAttemptTracker(
+        wideEvent: wideEvent,
+        isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
+    )
+
     private lazy var wideEventService: WideEventService = {
         return WideEventService(
             wideEvent: wideEvent,

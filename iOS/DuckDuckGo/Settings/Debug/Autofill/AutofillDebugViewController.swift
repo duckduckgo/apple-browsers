@@ -30,31 +30,98 @@ import Persistence
 
 class AutofillDebugViewController: UITableViewController {
 
-    enum Row: Int {
-        case toggleAutofillDebugScript = 201
-        case resetEmailProtectionInContextSignUp = 202
-        case resetDaysSinceInstalledTo0 = 203
-        case deleteAllCredentials = 204
-        case deleteAllCreditCards = 205
-        case addAutofillCredentials = 206
-        case addAutofillCreditCards = 207
-        case resetAutofillSettings = 208
-        case resetAutofillBrokenReports = 209
-        case resetAutofillSurveys = 210
-        case viewAllCredentials = 211
-        case resetAutofillImportPromos = 212
-        case resetAutofillExtensionPromos = 213
-        case resetDaysSinceInstalledTo7 = 214
-        case viewSaveLoginPrompts = 215
+    private enum Row: String {
+        case toggleAutofillDebugScript = "Autofill Debug Script"
+        case deleteAllCredentials = "Delete All Credentials"
+        case deleteAllCreditCards = "Delete All Credit Cards"
+        case addAutofillCredentials = "Add Test Credentials"
+        case addAutofillCreditCards = "Add Test Credit Cards"
+        case resetAutofillSettings = "Reset Autofill Settings"
+        case resetAutofillBrokenReports = "Reset Autofill Broken Reports"
+        case resetAutofillSurveys = "Reset Autofill Surveys"
+        case resetAutofillImportPromos = "Reset Autofill Import Promos"
+        case resetAutofillExtensionPromos = "Reset Autofill Extension Promos"
+        case viewAllCredentials = "View All Credentials"
+        case resetEmailProtectionInContextSignUp = "Reset Email Protection InContext Signup Prompt"
+        case resetDaysSinceInstalledTo0 = "Reset Days Since Installed to 0"
+        case resetDaysSinceInstalledTo7 = "Reset Days Since Installed to 7"
+        case viewSaveLoginPrompts = "Save Login Prompts Preview"
     }
 
-    let defaults = AppUserDefaults()
-    var keyValueStore: ThrowingKeyValueStoring?
+    private static let sections: [(header: String, rows: [Row])] = [
+        (header: "Autofill", rows: [
+            .toggleAutofillDebugScript,
+            .deleteAllCredentials,
+            .deleteAllCreditCards,
+            .addAutofillCredentials,
+            .addAutofillCreditCards,
+            .resetAutofillSettings,
+            .resetAutofillBrokenReports,
+            .resetAutofillSurveys,
+            .resetAutofillImportPromos,
+            .resetAutofillExtensionPromos,
+            .viewAllCredentials
+        ]),
+        (header: "Email Protection", rows: [
+            .resetEmailProtectionInContextSignUp,
+            .resetDaysSinceInstalledTo0,
+            .resetDaysSinceInstalledTo7
+        ]),
+        (header: "UI Preview", rows: [
+            .viewSaveLoginPrompts
+        ])
+    ]
 
-    override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        if cell.tag == Row.toggleAutofillDebugScript.rawValue {
+    private static let cellIdentifier = "AutofillDebugCell"
+    private let defaults = AppUserDefaults()
+    private let keyValueStore: ThrowingKeyValueStoring
+
+    init(keyValueStore: ThrowingKeyValueStoring) {
+        self.keyValueStore = keyValueStore
+        super.init(style: .insetGrouped)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.alwaysBounceVertical = true
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = UITableView.automaticDimension
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: Self.cellIdentifier)
+    }
+
+    override func numberOfSections(in tableView: UITableView) -> Int {
+        Self.sections.count
+    }
+
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        Self.sections[section].header
+    }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        Self.sections[section].rows.count
+    }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let row = Self.sections[indexPath.section].rows[indexPath.row]
+        let cell = tableView.dequeueReusableCell(withIdentifier: Self.cellIdentifier, for: indexPath)
+        var content = cell.defaultContentConfiguration()
+        content.text = row.rawValue
+        cell.contentConfiguration = content
+
+        switch row {
+        case .toggleAutofillDebugScript:
             cell.accessoryType = defaults.autofillDebugScriptEnabled ? .checkmark : .none
+        case .viewSaveLoginPrompts:
+            cell.accessoryType = .disclosureIndicator
+        default:
+            cell.accessoryType = .none
         }
+
+        return cell
     }
 
     @UserDefaultsWrapper(key: .autofillSaveModalRejectionCount, defaultValue: 0)
@@ -75,105 +142,97 @@ class AutofillDebugViewController: UITableViewController {
     @UserDefaultsWrapper(key: .autofillCreditCardsFirstTimeUser, defaultValue: true)
     private var autofillCreditCardsFirstTimeUser: Bool
 
-    // swiftlint:disable:next cyclomatic_complexity
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
 
-        if let cell = tableView.cellForRow(at: indexPath) {
-            if cell.tag == Row.toggleAutofillDebugScript.rawValue {
-                defaults.autofillDebugScriptEnabled.toggle()
-                cell.accessoryType = defaults.autofillDebugScriptEnabled ? .checkmark : .none
-                NotificationCenter.default.post(Notification(name: AppUserDefaults.Notifications.autofillDebugScriptToggled))
-            } else if cell.tag == Row.deleteAllCredentials.rawValue {
-                let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
-                // delete all credential related data
-                try? secureVault?.deleteAllWebsiteCredentials()
-                ActionMessageView.present(message: "All credentials deleted")
-            } else if cell.tag == Row.deleteAllCreditCards.rawValue {
-                let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
-                // delete all credit card related data
-                let creditCards = try? secureVault?.creditCards()
-                for card in creditCards ?? [] {
-                    guard let id = card.id else { continue }
-                    try? secureVault?.deleteCreditCardFor(cardId: id)
-                }
-                ActionMessageView.present(message: "All credit cards deleted")
-            } else if cell.tag == Row.addAutofillCredentials.rawValue {
-                promptForNumberOfLoginsToAdd()
-            } else if cell.tag == Row.addAutofillCreditCards.rawValue {
-                let amexCC = SecureVaultModels.CreditCard(cardNumber: "378282246310005", cardholderName: "Dax Smith", cardSecurityCode: "123", expirationMonth: 12, expirationYear: 2025)
-                let visaCC = SecureVaultModels.CreditCard(cardNumber: "4222222222222", cardholderName: "Daxie Duck", cardSecurityCode: "123", expirationMonth: 1, expirationYear: 2026)
-                let mastercardCC = SecureVaultModels.CreditCard(cardNumber: "5555555555554444", cardholderName: "Dax Duckling", cardSecurityCode: "123", expirationMonth: nil, expirationYear: nil)
-
-                for creditCard in [amexCC, visaCC, mastercardCC] {
-                    do {
-                        let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
-                        _ = try secureVault?.storeCreditCard(creditCard)
-                    } catch let error {
-                        Logger.general.error("Error inserting credit card: \(error.localizedDescription, privacy: .public)")
-                    }
-                }
-                ActionMessageView.present(message: "Credit Cards added")
-            } else if cell.tag == Row.resetAutofillSettings.rawValue {
-                let autofillPixelReporter = AutofillPixelReporter(
-                        usageStore: AutofillUsageStore(),
-                        autofillEnabled: AppUserDefaults().autofillCredentialsEnabled,
-                        eventMapping: EventMapping<AutofillPixelEvent> { _, _, _, _ in })
-                autofillPixelReporter.resetStoreDefaults()
-
-                autofillSaveModalRejectionCount = 0
-                autofillSaveModalDisablePromptShown = false
-                autofillFirstTimeUser = true
-                _ = AppDependencyProvider.shared.autofillNeverPromptWebsitesManager.deleteAllNeverPromptWebsites()
-
-                autofillCreditCardsSaveModalRejectionCount = 0
-                autofillCreditCardsSaveModalDisablePromptShown = false
-                autofillCreditCardsFirstTimeUser = true
-                ActionMessageView.present(message: "Autofill Settings reset")
-            } else if cell.tag == Row.resetEmailProtectionInContextSignUp.rawValue {
-                EmailManager().resetEmailProtectionInContextPrompt()
-                ActionMessageView.present(message: "Email Protection InContext Sign Up reset")
-            } else if cell.tag == Row.resetDaysSinceInstalledTo0.rawValue {
-                StatisticsUserDefaults().installDate = Date()
-            } else if cell.tag == Row.resetDaysSinceInstalledTo7.rawValue {
-                StatisticsUserDefaults().installDate = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
-            } else if cell.tag == Row.resetAutofillBrokenReports.rawValue {
-                let reporter = BrokenSiteReporter(pixelHandler: { _ in }, keyValueStoring: UserDefaults.standard, storageConfiguration: .autofillConfig)
-                let expiryDate = Calendar.current.date(byAdding: .day, value: 60, to: Date())!
-                _ = reporter.persistencyManager.removeExpiredItems(currentDate: expiryDate)
-                ActionMessageView.present(message: "Autofill Broken Reports reset")
-            } else if cell.tag == Row.resetAutofillSurveys.rawValue {
-                let autofillSurveyManager = AutofillSurveyManager()
-                autofillSurveyManager.resetSurveys()
-                ActionMessageView.present(message: "Autofill Surveys reset")
-            } else if cell.tag == Row.resetAutofillImportPromos.rawValue {
-                guard let keyValueStore = keyValueStore else {
-                    ActionMessageView.present(message: "Failed to reset Import Prompts")
-                    return
-                }
-                let importState = AutofillLoginImportState(keyValueStore: keyValueStore)
-                importState.hasImportedLogins = false
-                importState.isCredentialsImportPromoInBrowserPermanentlyDismissed = false
-                importState.isCredentialsImportPromoInPasswordsScreenPermanentlyDismissed = false
-                importState.credentialsImportPromptPresentationCount = 0
-                try? keyValueStore.set(nil, forKey: SettingsViewModel.Constants.didDismissImportPasswordsKey)
-                ActionMessageView.present(message: "Import Prompts reset")
-            } else if cell.tag == Row.resetAutofillExtensionPromos.rawValue {
-                guard let keyValueStore = keyValueStore else {
-                    ActionMessageView.present(message: "Failed to reset Import Prompts")
-                    return
-                }
-                let extensionPromotionManager = AutofillExtensionPromotionManager(keyValueStore: keyValueStore)
-                ExtensionPromotionPlacement.allCases.forEach { placement in
-                    extensionPromotionManager.resetPromotionDismissal(for: placement)
-                }
-                ActionMessageView.present(message: "Extension Promos reset")
-            } else if cell.tag == Row.viewSaveLoginPrompts.rawValue {
-                let saveLoginDebugView = SaveLoginDebugView()
-                let hostingController = UIHostingController(rootView: saveLoginDebugView)
-                hostingController.title = "Save Login Prompts"
-                navigationController?.pushViewController(hostingController, animated: true)
+        switch Self.sections[indexPath.section].rows[indexPath.row] {
+        case .toggleAutofillDebugScript:
+            defaults.autofillDebugScriptEnabled.toggle()
+            tableView.cellForRow(at: indexPath)?.accessoryType = defaults.autofillDebugScriptEnabled ? .checkmark : .none
+            NotificationCenter.default.post(Notification(name: AppUserDefaults.Notifications.autofillDebugScriptToggled))
+        case .deleteAllCredentials:
+            let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
+            // delete all credential related data
+            try? secureVault?.deleteAllWebsiteCredentials()
+            ActionMessageView.present(message: "All credentials deleted")
+        case .deleteAllCreditCards:
+            let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
+            // delete all credit card related data
+            let creditCards = try? secureVault?.creditCards()
+            for card in creditCards ?? [] {
+                guard let id = card.id else { continue }
+                try? secureVault?.deleteCreditCardFor(cardId: id)
             }
+            ActionMessageView.present(message: "All credit cards deleted")
+        case .addAutofillCredentials:
+            promptForNumberOfLoginsToAdd()
+        case .addAutofillCreditCards:
+            let amexCC = SecureVaultModels.CreditCard(cardNumber: "378282246310005", cardholderName: "Dax Smith", cardSecurityCode: "123", expirationMonth: 12, expirationYear: 2025)
+            let visaCC = SecureVaultModels.CreditCard(cardNumber: "4222222222222", cardholderName: "Daxie Duck", cardSecurityCode: "123", expirationMonth: 1, expirationYear: 2026)
+            let mastercardCC = SecureVaultModels.CreditCard(cardNumber: "5555555555554444", cardholderName: "Dax Duckling", cardSecurityCode: "123", expirationMonth: nil, expirationYear: nil)
+
+            for creditCard in [amexCC, visaCC, mastercardCC] {
+                do {
+                    let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
+                    _ = try secureVault?.storeCreditCard(creditCard)
+                } catch let error {
+                    Logger.general.error("Error inserting credit card: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+            ActionMessageView.present(message: "Credit Cards added")
+        case .resetAutofillSettings:
+            let autofillPixelReporter = AutofillPixelReporter(
+                usageStore: AutofillUsageStore(),
+                autofillEnabled: AppUserDefaults().autofillCredentialsEnabled,
+                eventMapping: EventMapping<AutofillPixelEvent> { _, _, _, _ in })
+            autofillPixelReporter.resetStoreDefaults()
+
+            autofillSaveModalRejectionCount = 0
+            autofillSaveModalDisablePromptShown = false
+            autofillFirstTimeUser = true
+            _ = AppDependencyProvider.shared.autofillNeverPromptWebsitesManager.deleteAllNeverPromptWebsites()
+
+            autofillCreditCardsSaveModalRejectionCount = 0
+            autofillCreditCardsSaveModalDisablePromptShown = false
+            autofillCreditCardsFirstTimeUser = true
+            ActionMessageView.present(message: "Autofill Settings reset")
+        case .resetEmailProtectionInContextSignUp:
+            EmailManager().resetEmailProtectionInContextPrompt()
+            ActionMessageView.present(message: "Email Protection InContext Sign Up reset")
+        case .resetDaysSinceInstalledTo0:
+            StatisticsUserDefaults().installDate = Date()
+        case .resetDaysSinceInstalledTo7:
+            StatisticsUserDefaults().installDate = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        case .resetAutofillBrokenReports:
+            let reporter = BrokenSiteReporter(pixelHandler: { _ in }, keyValueStoring: UserDefaults.standard, storageConfiguration: .autofillConfig)
+            let expiryDate = Calendar.current.date(byAdding: .day, value: 60, to: Date())!
+            _ = reporter.persistencyManager.removeExpiredItems(currentDate: expiryDate)
+            ActionMessageView.present(message: "Autofill Broken Reports reset")
+        case .resetAutofillSurveys:
+            let autofillSurveyManager = AutofillSurveyManager()
+            autofillSurveyManager.resetSurveys()
+            ActionMessageView.present(message: "Autofill Surveys reset")
+        case .resetAutofillImportPromos:
+            let importState = AutofillLoginImportState(keyValueStore: keyValueStore)
+            importState.hasImportedLogins = false
+            importState.isCredentialsImportPromoInBrowserPermanentlyDismissed = false
+            importState.isCredentialsImportPromoInPasswordsScreenPermanentlyDismissed = false
+            importState.credentialsImportPromptPresentationCount = 0
+            try? keyValueStore.set(nil, forKey: SettingsViewModel.Constants.didDismissImportPasswordsKey)
+            ActionMessageView.present(message: "Import Prompts reset")
+        case .resetAutofillExtensionPromos:
+            let extensionPromotionManager = AutofillExtensionPromotionManager(keyValueStore: keyValueStore)
+            ExtensionPromotionPlacement.allCases.forEach { placement in
+                extensionPromotionManager.resetPromotionDismissal(for: placement)
+            }
+            ActionMessageView.present(message: "Extension Promos reset")
+        case .viewSaveLoginPrompts:
+            let saveLoginDebugView = SaveLoginDebugView()
+            let hostingController = UIHostingController(rootView: saveLoginDebugView)
+            hostingController.title = "Save Login Prompts"
+            navigationController?.pushViewController(hostingController, animated: true)
+        case .viewAllCredentials:
+            show(AutofillCredentialsDebugViewController(), sender: self)
         }
     }
 

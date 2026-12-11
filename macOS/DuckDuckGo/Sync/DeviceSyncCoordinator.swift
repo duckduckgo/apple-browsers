@@ -37,7 +37,14 @@ protocol SyncDeviceFlowLaunching {
     /// Starts the device sync flow to connect with another device
     /// - Parameter completion: Optional closure called when the flow completes
     @MainActor
-    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?)
+    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, entryPoint: SyncSetupEntryPoint?, completion: (() -> Void)?)
+}
+
+extension SyncDeviceFlowLaunching {
+    @MainActor
+    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?) {
+        startDeviceSyncFlow(source: source, entryPoint: nil, completion: completion)
+    }
 }
 
 /// Delegate protocol for device sync coordination events.
@@ -59,9 +66,15 @@ final class DeviceSyncCoordinator {
     var cancellable: AnyCancellable?
 
     @MainActor
-    init(managementDialogModel: ManagementDialogModel = .init(), syncService: DDGSyncing, syncPausedStateManager: any SyncPausedStateManaging) {
+    init(managementDialogModel: ManagementDialogModel = .init(),
+         syncService: DDGSyncing,
+         syncPausedStateManager: any SyncPausedStateManaging,
+         syncSetupAttemptTracker: SyncSetupAttemptTracker? = nil) {
         self.managementDialogModel = managementDialogModel
-        self.dialogController = SyncDialogController(syncService: syncService, managementDialogModel: managementDialogModel, syncPausedStateManager: syncPausedStateManager)
+        self.dialogController = SyncDialogController(syncService: syncService,
+                                                     managementDialogModel: managementDialogModel,
+                                                     syncPausedStateManager: syncPausedStateManager,
+                                                     syncSetupAttemptTracker: syncSetupAttemptTracker ?? Application.appDelegate.syncSetupAttemptTracker)
         dialogController.coordinationDelegate = self
     }
 
@@ -110,10 +123,10 @@ extension DeviceSyncCoordinator: DeviceSyncCoordinationDelegate {
 }
 
 extension DeviceSyncCoordinator: SyncDeviceFlowLaunching {
-    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?) {
+    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, entryPoint: SyncSetupEntryPoint?, completion: (() -> Void)?) {
         presentDialog(completion: completion)
         Task {
-            await dialogController.syncWithAnotherDevicePressed(source: source)
+            await dialogController.syncWithAnotherDevicePressed(source: source, entryPoint: entryPoint)
         }
     }
 

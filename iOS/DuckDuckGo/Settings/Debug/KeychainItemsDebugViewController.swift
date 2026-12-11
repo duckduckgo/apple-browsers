@@ -150,8 +150,18 @@ private extension KeychainItem {
 
 class KeychainItemsDebugViewController: UITableViewController {
 
+    init() {
+        super.init(style: .insetGrouped)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "keychainItemCell")
         setupNavigationBar()
     }
 
@@ -180,7 +190,8 @@ class KeychainItemsDebugViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         
         let item = SecClass.allCases[indexPath.section].items?[indexPath.row]
-        let cell = tableView.dequeueReusableCell(withIdentifier: "keychainItemCell")!
+        let cell = tableView.dequeueReusableCell(withIdentifier: "keychainItemCell", for: indexPath)
+        cell.textLabel?.numberOfLines = 0
         cell.textLabel?.text = item?.displayString
 
         return cell

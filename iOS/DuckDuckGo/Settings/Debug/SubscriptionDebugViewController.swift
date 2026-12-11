@@ -67,7 +67,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     private let reporter: SubscriptionDataReporting
     private var debugSettings: any SubscriptionDebugSettingsPersisting
 
-    var keyValueStore: ThrowingKeyValueStoring?
+    let keyValueStore: ThrowingKeyValueStoring
 
     private var subscriptionManager: SubscriptionManager {
         AppDependencyProvider.shared.subscriptionManager
@@ -79,16 +79,18 @@ final class SubscriptionDebugViewController: UITableViewController {
         AppDependencyProvider.shared.subscriptionManager.currentEnvironment
     }
 
-    init?(coder: NSCoder,
-          subscriptionDataReporter: SubscriptionDataReporting,
-          debugSettings: any SubscriptionDebugSettingsPersisting) {
+    init(subscriptionDataReporter: SubscriptionDataReporting,
+         debugSettings: any SubscriptionDebugSettingsPersisting,
+         keyValueStore: ThrowingKeyValueStoring) {
+        self.keyValueStore = keyValueStore
         self.reporter = subscriptionDataReporter
         self.debugSettings = debugSettings
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
     }
     
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError("Use init(coder:subscriptionDataReporter:debugSettings:) instead")
+        fatalError("init(coder:) has not been implemented")
     }
 
     private let titles = [
@@ -232,7 +234,8 @@ final class SubscriptionDebugViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .value1, reuseIdentifier: "Cell")
 
         cell.textLabel?.textColor = UIColor.label
         cell.detailTextLabel?.text = nil
@@ -526,10 +529,6 @@ final class SubscriptionDebugViewController: UITableViewController {
     }
 
     private func showBackgroundTokenRefreshDebug() {
-        guard let keyValueStore else {
-            showAlert(title: "Unavailable", message: "No key-value store was provided to this screen.")
-            return
-        }
         let featureFlagger = featureFlagger
         let viewModel = SubscriptionTokenRefreshDebugViewModel(
             settings: SubscriptionTokenRefreshDebugSettings(keyValueStore: keyValueStore),

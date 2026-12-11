@@ -35,11 +35,23 @@ struct FileItem {
 
 class FileSizeDebugViewController: UITableViewController {
     
-    var currentURL: URL?
-    var rootURL: URL?
+    private let currentURL: URL?
+    private let rootURL: URL?
     private var model: [FileItem] = []
     private static let byteCountFormatter = ByteCountFormatter()
-    
+
+    init(currentURL: URL? = nil, rootURL: URL? = nil, title: String = "File Size Inspector") {
+        self.currentURL = currentURL
+        self.rootURL = rootURL
+        super.init(style: .insetGrouped)
+        navigationItem.title = title
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         
@@ -112,8 +124,13 @@ class FileSizeDebugViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let item = model[indexPath.row]
         
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "Cell")
+        cell.detailTextLabel?.font = .systemFont(ofSize: 12)
+        cell.detailTextLabel?.textColor = .label
         
+        cell.textLabel?.numberOfLines = 0
+        cell.textLabel?.lineBreakMode = .byCharWrapping
         cell.textLabel?.text = item.name
         cell.detailTextLabel?.text = FileSizeDebugViewController.byteCountFormatter.string(for: item.size)
         
@@ -134,13 +151,8 @@ class FileSizeDebugViewController: UITableViewController {
         let item = model[indexPath.row]
         
         if item.url.isDirectory {
-            let storyboard = UIStoryboard(name: "Debug", bundle: Bundle.main)
-            if let viewController = storyboard.instantiateViewController(identifier: "FileSizeDebug") as? FileSizeDebugViewController {
-                viewController.currentURL = item.url
-                viewController.rootURL = rootURL ?? item.url
-                viewController.navigationItem.title = item.name
-                navigationController?.pushViewController(viewController, animated: true)
-            }
+            let viewController = FileSizeDebugViewController(currentURL: item.url, rootURL: rootURL ?? item.url, title: item.name)
+            navigationController?.pushViewController(viewController, animated: true)
         } else {
             if item.name.hasSuffix("db") || item.name.hasSuffix("sqlite") || item.name.hasSuffix("sqlite3") {
                 do {
@@ -203,15 +215,10 @@ class FileSizeDebugViewController: UITableViewController {
     }
 
     private func previewFileContents(_ text: String, itemName: String) {
-        let storyboard = UIStoryboard(name: "Debug", bundle: Bundle.main)
-        if let viewController = storyboard.instantiateViewController(identifier: "FileTextPreviewDebug") as? FileTextPreviewDebugViewController {
-            viewController.textContent = text
-            viewController.navigationItem.title = itemName
-            navigationController?.pushViewController(viewController, animated: true)
-        }
-
+        let viewController = FileTextPreviewDebugViewController(text: text, title: itemName)
+        navigationController?.pushViewController(viewController, animated: true)
     }
-    
+
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         guard let currentURL = currentURL, let rootURL = rootURL else {
             return nil

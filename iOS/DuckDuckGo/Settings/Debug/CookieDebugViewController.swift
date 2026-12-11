@@ -40,11 +40,12 @@ class CookieDebugViewController: UITableViewController {
     var loaded = false
     let fireproofing: Fireproofing
 
-    init?(coder: NSCoder, fireproofing: Fireproofing) {
+    init(fireproofing: Fireproofing) {
         self.fireproofing = fireproofing
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
     }
     
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -97,11 +98,15 @@ class CookieDebugViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell: UITableViewCell
         if cookies.isEmpty {
-            cell = tableView.dequeueReusableCell(withIdentifier: "Info")!
+            cell = tableView.dequeueReusableCell(withIdentifier: "Info")
+                ?? UITableViewCell(style: .default, reuseIdentifier: "Info")
             cell.textLabel?.text = loaded ? "No cookies" : "Loading"
         } else {
             let cookie = cookies[indexPath.section].cookies[indexPath.row]
-            cell = tableView.dequeueReusableCell(withIdentifier: "Cookie")!
+            cell = tableView.dequeueReusableCell(withIdentifier: "Cookie")
+                ?? UITableViewCell(style: .subtitle, reuseIdentifier: "Cookie")
+            cell.detailTextLabel?.font = .systemFont(ofSize: 11)
+            cell.detailTextLabel?.textColor = .label
             cell.textLabel?.text = cookie.path + " " + cookie.name + "=" + cookie.value
             cell.detailTextLabel?.text = cookie.expiresDate == nil ? nil : String(describing: cookie.expiresDate!)
         }

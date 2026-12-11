@@ -27,14 +27,17 @@ import InstallStatistics
 
 final class AttributedMetricsDebugViewController: UITableViewController {
 
-    var attributedMetricDataStorage: any AttributedMetricDataStoring
-    private let installDateProvider: any AttributedMetricInstallDateProviding
-
-    required init?(coder: NSCoder) {
-        self.attributedMetricDataStorage = AttributedMetricDataStorage(userDefaults: UserDefaults.standard, errorHandler: nil)
-        self.installDateProvider = AttributedMetricATBInstallDateProvider()
-        super.init(coder: coder)
+    init() {
+        super.init(style: .insetGrouped)
     }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    var attributedMetricDataStorage: any AttributedMetricDataStoring = AttributedMetricDataStorage(userDefaults: UserDefaults.standard, errorHandler: nil)
+    private let installDateProvider = AttributedMetricATBInstallDateProvider()
 
     private let titles = [
         Sections.section1: "Actions",
@@ -81,12 +84,15 @@ final class AttributedMetricsDebugViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "Cell")
 
         cell.textLabel?.textColor = UIColor.label
         cell.textLabel?.numberOfLines = 1
         cell.detailTextLabel?.text = nil
         cell.detailTextLabel?.numberOfLines = 0
+        cell.detailTextLabel?.font = .preferredFont(forTextStyle: .caption1)
+        cell.detailTextLabel?.lineBreakMode = .byWordWrapping
         cell.accessoryView = nil
         cell.accessoryType = .none
 

@@ -141,6 +141,19 @@ struct TabSidebarItemPointerTests {
     }
 
     @available(macOS 13, *)
+    @Test("Collapsing, rail favicons sit where the final rail row puts them while the row still narrows", .timeLimit(.minutes(1)))
+    func railFaviconHoldsStillWhileNarrowing() {
+        let host = RowHost()
+        defer { host.close() }
+        for isPinned in [false, true] {
+            let final = host.railRow(TabSidebarItem(id: "f", title: "F"), isPinned: isPinned)
+            let narrowing = host.row(TabSidebarItem(id: "n", title: "N"),
+                                     state: TabSidebarRowState(isPinned: isPinned, isCompact: true, railRowWidth: 52), width: 200)
+            #expect(narrowing.cell.faviconView.frame.minX == final.cell.faviconView.frame.minX)
+        }
+    }
+
+    @available(macOS 13, *)
     @Test("In the rail, hovering a tab with a mute or crash button keeps that button in place", .timeLimit(.minutes(1)))
     func railBadgeStaysUnderPointer() {
         let host = RowHost()

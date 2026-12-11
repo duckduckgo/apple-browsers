@@ -226,21 +226,19 @@ final class TabSidebarItemView: NSCollectionViewItem {
 
     // MARK: - Mouse
 
-    /// Selects on release, as a button does; dragging past the threshold starts a reorder instead.
+    /// Selects on press, as the tab bar does, so a dragged tab is already the selected one; dragging past the threshold starts a reorder.
     override func mouseDown(with event: NSEvent) {
         if event.isContextClick, let menu = view.menu {
             NSMenu.popUpContextMenu(menu, with: event, for: view)
             return
         }
+        send(TabSidebarAction.select)
         guard let window = view.window else { return }
         let start = event.locationInWindow
         window.trackEvents(matching: [.leftMouseDragged, .leftMouseUp], timeout: .infinity, mode: .eventTracking) { next, stop in
             guard let next else { return }
             if next.type == .leftMouseUp {
                 stop.pointee = true
-                if view.bounds.contains(view.convert(next.locationInWindow, from: nil)) {
-                    send(TabSidebarAction.select)
-                }
             } else if hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y) > 3 {
                 stop.pointee = true
                 delegate?.rowDidBeginDrag(self, event: event)

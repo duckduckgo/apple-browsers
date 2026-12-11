@@ -317,7 +317,7 @@ struct AssistedOptOutPageCover: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(designSystemColor: .surfacePrimary, palette: palette))
+        .background(Color(designSystemColor: session.phase == .ready ? .surfaceTertiary : .surfacePrimary, palette: palette))
     }
 
     private var loadingPlaceholder: some View {

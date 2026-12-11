@@ -59,6 +59,7 @@ struct AssistedOptOutIntroView: View {
             HStack(spacing: 6) {
                 Image(nsImage: DesignSystemImages.Color.Size96.duckDuckGo)
                     .resizable()
+                    .frame(width: 66, height: 66)
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
                 Image(nsImage: DesignSystemImages.Glyphs.Size16.chevronRight)

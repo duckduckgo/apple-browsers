@@ -164,7 +164,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                      wideEvent: WideEventManaging? = nil,
                      isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
                      authV2TokenRefreshInstrumentation: DefaultAuthV2TokenRefreshInstrumentation? = nil,
-                     isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true }) {
+                     isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
+                     pendingTransactionHandler: (any PendingTransactionHandling)? = nil) {
         self.init(storePurchaseManager: storePurchaseManager,
                   oAuthClient: oAuthClient,
                   userDefaults: userDefaults,
@@ -177,7 +178,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                   wideEvent: wideEvent,
                   isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
                   authV2TokenRefreshInstrumentation: authV2TokenRefreshInstrumentation as AuthV2TokenRefreshInstrumenting?,
-                  isStripeProductsByPlanCountryEnabled: isStripeProductsByPlanCountryEnabled)
+                  isStripeProductsByPlanCountryEnabled: isStripeProductsByPlanCountryEnabled,
+                  pendingTransactionHandler: pendingTransactionHandler)
     }
 
     init(storePurchaseManager: StorePurchaseManager? = nil,
@@ -194,7 +196,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
          isAuthV2WideEventEnabled: @escaping () -> Bool = { false },
          authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting? = nil,
          isStripeProductsByPlanCountryEnabled: @escaping () -> Bool = { true },
-         tierOptionsProvider: SubscriptionTierOptionsProviding? = nil) {
+         tierOptionsProvider: SubscriptionTierOptionsProviding? = nil,
+         pendingTransactionHandler: (any PendingTransactionHandling)? = nil) {
         self._storePurchaseManager = storePurchaseManager
         self.oAuthClient = oAuthClient
         self.userDefaults = userDefaults
@@ -206,7 +209,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         self.pixelHandler = pixelHandler
         self.isInternalUserEnabled = isInternalUserEnabled
         self.wideEvent = wideEvent
-        self.pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: userDefaults, pixelHandler: pixelHandler)
+        self.pendingTransactionHandler = pendingTransactionHandler ?? DefaultPendingTransactionHandler(userDefaults: userDefaults, pixelHandler: pixelHandler)
         self.isAuthV2WideEventEnabled = isAuthV2WideEventEnabled
         self.authV2TokenRefreshInstrumentation = authV2TokenRefreshInstrumentation
         let tunnelAuthentication = Locked(wrappedValue: true)
@@ -1103,6 +1106,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
     public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {
         try await adopt(tokenContainer: handoff.tokenContainer, source: .vpn)
+    }
+
+    public func removeSession() async throws {
+        try removeLocalAccount()
     }
 
     func adopt(tokenContainer: TokenContainer, source: AuthV2TokenAdoptionWideEventData.AdoptionSource?) async throws {

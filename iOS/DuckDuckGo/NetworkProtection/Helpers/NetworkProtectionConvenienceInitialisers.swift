@@ -78,7 +78,7 @@ extension NetworkProtectionLocationListCompositeRepository {
         let settings = AppDependencyProvider.shared.vpnSettings
         self.init(
             environment: settings.selectedEnvironment,
-            tokenHandler: AppDependencyProvider.shared.tokenHandlerProvider,
+            tokenHandler: AppDependencyProvider.shared.subscriptionManager,
             errorEvents: .networkProtectionAppDebugEvents
         )
     }

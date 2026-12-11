@@ -76,13 +76,13 @@ public protocol NetworkProtectionDeviceManagement {
 
 public actor NetworkProtectionDeviceManager: NetworkProtectionDeviceManagement {
     private let networkClient: NetworkProtectionClient
-    private let tokenHandler: any SubscriptionTokenHandling
+    private let tokenHandler: any SubscriptionAccessTokenProviding
     private let keyStore: NetworkProtectionKeyStore
 
     private let errorEvents: EventMapping<NetworkProtectionError>?
 
     public init(environment: VPNSettings.SelectedEnvironment,
-                tokenHandler: any SubscriptionTokenHandling,
+                tokenHandler: any SubscriptionAccessTokenProviding,
                 keyStore: NetworkProtectionKeyStore,
                 errorEvents: EventMapping<NetworkProtectionError>?) {
         self.init(networkClient: NetworkProtectionBackendClient(environment: environment),
@@ -92,7 +92,7 @@ public actor NetworkProtectionDeviceManager: NetworkProtectionDeviceManagement {
     }
 
     init(networkClient: NetworkProtectionClient,
-         tokenHandler: any SubscriptionTokenHandling,
+         tokenHandler: any SubscriptionAccessTokenProviding,
          keyStore: NetworkProtectionKeyStore,
          errorEvents: EventMapping<NetworkProtectionError>?) {
         self.networkClient = networkClient

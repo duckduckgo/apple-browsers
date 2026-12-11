@@ -169,7 +169,7 @@ public struct PreferencesSubscriptionSettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Image(.subscriptionExpiredIcon)
-                TextMenuItemCaption(model.subscriptionDetails ?? UserText.preferencesSubscriptionInactiveHeader(isPaidAIChatEnabled: true))
+                TextMenuItemCaption(model.subscriptionDetails ?? UserText.preferencesSubscriptionInactiveHeader)
             }
             HStack {
                 Button(model.expiredSubscriptionPurchaseButtonTitle) { model.purchaseAction() }

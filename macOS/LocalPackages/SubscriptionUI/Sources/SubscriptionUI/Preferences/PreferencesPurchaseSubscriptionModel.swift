@@ -55,7 +55,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
         if shouldDisplayWinBackOffer {
             return UserText.winBackCampaignLoggedOutPreferencesTitle
         } else {
-            return UserText.preferencesSubscriptionInactiveHeader(isPaidAIChatEnabled: isPaidAIChatEnabled)
+            return UserText.preferencesSubscriptionInactiveHeader
         }
     }
 
@@ -63,7 +63,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
         if shouldDisplayWinBackOffer {
             return UserText.winBackCampaignLoggedInPreferencesMessage
         } else {
-            return UserText.preferencesSubscriptionInactiveCaption(region: subscriptionStorefrontRegion, isPaidAIChatEnabled: isPaidAIChatEnabled)
+            return UserText.preferencesSubscriptionInactiveCaption(region: subscriptionStorefrontRegion)
         }
     }
 
@@ -138,10 +138,6 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
     @MainActor
     func openPrivacyPolicy() {
         userEventHandler(.openURL(.privacyPolicy))
-    }
-
-    var isPaidAIChatEnabled: Bool {
-        true
     }
 
     /// Updates the user's eligibility for a free trial based on subscription manager checks.

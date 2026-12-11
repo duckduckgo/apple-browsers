@@ -2607,6 +2607,10 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
         Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .accessibility)
     }
 
+    func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu) {
+        Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
+    }
+
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu) {
         let url = subscriptionManager.url(for: .purchase)
         showTab(.subscription(url.appendingParameter(name: AttributionParameter.origin, value: SubscriptionFunnelOrigin.appMenu.rawValue)))

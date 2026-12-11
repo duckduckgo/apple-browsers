@@ -38,7 +38,7 @@ struct SyncPromoViewModel {
             UserText.syncPromoBookmarksTitle
         case .passwords:
             UserText.syncPromoPasswordsTitle
-        case .autofill:
+        case .autofill, .autofillSettings:
             UserText.syncPromoAutofillTitle
         case .creditCards:
             UserText.syncPromoCreditCardsTitle

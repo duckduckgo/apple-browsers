@@ -18,9 +18,11 @@
 //
 
 import AppRouting
+import AIChatShare
 import InstallStatistics
 import Social
 import UIKit
+import UniformTypeIdentifiers
 
 class ShareViewController: SLComposeServiceViewController {
 
@@ -33,7 +35,31 @@ class ShareViewController: SLComposeServiceViewController {
         static let openURLSelector = "openURL:"
     }
 
+    /// Absent from Release builds' Info.plist.
+    private static let sharesFilesToAIChatKey = "AIChatShareFiles"
+
+    private var hasStarted = false
+
     override func configurationItems() -> [Any]! {
+        guard !hasStarted else { return [] }
+        hasStarted = true
+        guard Bundle.main.object(forInfoDictionaryKey: Self.sharesFilesToAIChatKey) as? Bool == true else {
+            openLinkOrSearch()
+            return []
+        }
+        let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        Self.sharedItems(in: providers) { [weak self] items in
+            guard let self else { return }
+            if items.goesToAIChat {
+                self.shareToAIChat(providers)
+            } else {
+                self.openLinkOrSearch()
+            }
+        }
+        return []
+    }
+
+    private func openLinkOrSearch() {
         if let urlProvider = getItemProvider(identifier: Identifier.url) {
             loadUrl(fromUrlProvider: urlProvider)
         } else if let textProvider = getItemProvider(identifier: Identifier.text) {
@@ -42,7 +68,77 @@ class ShareViewController: SLComposeServiceViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             self.cancel()
         }
-        return []
+    }
+
+    struct SharedItems {
+        var fileTypes: [UTType] = []
+        var hasWebLink = false
+        var hasOtherFile = false
+
+        var goesToAIChat: Bool { !fileTypes.isEmpty && !hasWebLink && !hasOtherFile }
+    }
+
+    private static func sharedItems(in providers: [NSItemProvider], completion: @escaping (SharedItems) -> Void) {
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var items = SharedItems()
+        func update(_ change: (inout SharedItems) -> Void) {
+            lock.lock()
+            change(&items)
+            lock.unlock()
+        }
+        for provider in providers {
+            let classified = AIChatShareItem.classify(typeIdentifiers: provider.registeredTypeIdentifiers)
+            if case .file(let identifier) = classified, let type = UTType(identifier) {
+                update { $0.fileTypes.append(type) }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                group.enter()
+                provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, _ in
+                    defer { group.leave() }
+                    if let url = item as? URL, let identifier = AIChatShareItem.fileTypeIdentifier(of: url), let type = UTType(identifier) {
+                        update { $0.fileTypes.append(type) }
+                    } else {
+                        update { $0.hasOtherFile = true }
+                    }
+                }
+            } else {
+                switch classified {
+                case .url, .textAndURL: update { $0.hasWebLink = true }
+                case .text, .file: break
+                case nil: update { $0.hasOtherFile = true }
+                }
+            }
+        }
+        group.notify(queue: .main) {
+            lock.lock()
+            defer { lock.unlock() }
+            completion(items)
+        }
+    }
+
+    /// Uses the statistics group, the only app group this extension has.
+    private func shareToAIChat(_ providers: [NSItemProvider]) {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "STATISTICS_APP_GROUP") as? String,
+              let store = AIChatSharedContentStore.appGroup(group) else {
+            cancel()
+            return
+        }
+        let appBundleIdentifier = (Bundle.main.bundleIdentifier ?? "").components(separatedBy: ".").dropLast().joined(separator: ".")
+        AIChatSharedContentCollector(store: store).collect(from: providers) { [weak self] contentID in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard let contentID else {
+                    self.cancel()
+                    return
+                }
+                self.openDeepLink(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier)) { opened in
+                    if !opened {
+                        store.remove(contentID: contentID)
+                    }
+                    self.cancel()
+                }
+            }
+        }
     }
 
     private func getItemProvider(identifier: String) -> NSItemProvider? {
@@ -61,7 +157,7 @@ class ShareViewController: SLComposeServiceViewController {
 
     private func loadUrl(fromUrlProvider urlProvider: NSItemProvider) {
         urlProvider.loadItem(forTypeIdentifier: Identifier.url, options: nil) { [weak self] (item, _) in
-            if let url = item as? URL {
+            if let url = item as? URL, !url.isFileURL {
                 self?.open(url: url)
             }
         }
@@ -79,22 +175,27 @@ class ShareViewController: SLComposeServiceViewController {
     }
 
     private func open(url: URL) {
+        openDeepLink(URL(string: AppDeepLinkSchemes.quickLink.appending(url.absoluteString))!)
+    }
+
+    private func openDeepLink(_ deepLink: URL, completion: ((Bool) -> Void)? = nil) {
         let selector = sel_registerName(Constants.openURLSelector)
-        let deepLink = URL(string: AppDeepLinkSchemes.quickLink.appending(url.absoluteString))!
         var responder = self as UIResponder?
-        while responder != nil {
+        while let current = responder {
             if #available(iOS 18.0, *) {
-                if let application = responder as? UIApplication {
-                    application.open(deepLink, options: [:], completionHandler: nil)
-                    break
+                if let application = current as? UIApplication {
+                    application.open(deepLink, options: [:]) { opened in
+                        DispatchQueue.main.async { completion?(opened) }
+                    }
+                    return
                 }
-            } else {
-                if responder!.responds(to: selector) {
-                    _ = responder?.perform(selector, with: deepLink, with: {})
-                    break
-                }
+            } else if current.responds(to: selector) {
+                _ = current.perform(selector, with: deepLink, with: {})
+                completion?(true)
+                return
             }
-            responder = responder!.next
+            responder = current.next
         }
+        completion?(false)
     }
 }

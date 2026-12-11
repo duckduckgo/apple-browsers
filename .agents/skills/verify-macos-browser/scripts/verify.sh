@@ -230,12 +230,15 @@ launchctl bootout "gui/$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug" 
 launchctl bootout "gui/$(id -u)/com.duckduckgo.macos.vpn.debug" 2>/dev/null
 for _ in 1 2 3 4 5; do pkill -f "$HOME/verify/" || break; sleep 1; done
 pkill -9 -f "$HOME/verify/"
+pkill -f "ddg-extension-update-testing-.*/serve_updates.py"   # the update test server outlives a killed app
 cd ~/Library
 vpn_groups() { printf "%s\n" "Group Containers/"HKE973VLUW.*network-protection* "Group Containers/"HKE973VLUW.com.ddg.ipc*; }
 data() { local t c; t=$(getconf DARWIN_USER_TEMP_DIR) c=$(getconf DARWIN_USER_CACHE_DIR)
     printf "%s\n" "Application Support/$1" "Caches/$1" "Containers/$1" "WebKit/$1" "HTTPStorages/$1" \
         "Saved Application State/$1.savedState" "Group Containers/"HKE973VLUW.* Caches/wide-event-validation-log.jsonl \
-        "$t$1" "$t"*"+$1" "$c$1" "$c"*"+$1" | grep -vxF -f <(vpn_groups; echo /); }
+        "$t$1" "$t"*"+$1" "$c$1" "$c"*"+$1" \
+        "$HOME/Desktop/ddg-extension-update-testing" /tmp/ddg-extension-update-testing-* |   # the update test profile
+        grep -vxF -f <(vpn_groups; echo /); }
 data "$1" | while IFS= read -r p; do rm -rf "$p" 2>/dev/null; done   # macOS keeps the WebKit T/*+<bundle> folders: emptied
 defaults delete "$1" >/dev/null 2>&1; defaults delete com.duckduckgo.wide-pixel.storage >/dev/null 2>&1
 rm -f "Preferences/$1.plist" Preferences/com.duckduckgo.wide-pixel.storage.plist

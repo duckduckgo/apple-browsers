@@ -95,6 +95,7 @@ public enum PrivacyFeature: String {
     case eventHub
     case aiChatBrowserTools
     case pageTranslation
+    case browserUiLock
     /// The content-scope-scripts feature that reports text selections. Native reads its settings and writes its
     /// state into the injected config; the `aiChat` sub-feature of the same name gates it.
     case selectionTools
@@ -219,6 +220,10 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// Enable Look Up (three-finger click) while keeping link preview disabled
     case webViewLookUpAction
+
+    /// Keeps a tab's web view transparent until its first page is on screen, so dark mode doesn't flash white
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221412521003581
+    case transparentWebViewUntilFirstPaint
 
     /// Enables showing browsing history domains in the first-time quit survey
     case websitesHistoryFirstTimeQuitSurvey
@@ -429,6 +434,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables attaching content from multiple open tabs in the iOS contextual AI chat sheet.
     case contextualAttachMoreTabs
 
+    /// Enables Ask Duck.ai actions for web tabs in the iOS tab switcher.
+    case tabSwitcherMenus
+
     /// Enables the address-bar Duck.ai menu and the floating contextual input that replaces the
     /// pre-submit contextual sheet on iPhone.
     case contextualFloatingInput
@@ -518,6 +526,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Attaches page context to the sidebar by default; a manual remove lasts across navigation.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219574855267767?focus=true
     case pageContextAutoAttach
+
+    /// Surfaces page read failures to the user instead of attaching nothing silently.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
+    case pageContextErrors
 
     /// Enables attaching content from multiple open tabs to the Duck.ai sidebar chat.
     case sidebarAttachMoreTabs
@@ -707,6 +719,8 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// iOS only. The voice button in a Duck.ai chat with messages continues that chat by voice.
     /// https://app.asana.com/0/0/1217878433324673/f
     case voiceInExistingChat
+
+    case shareSheet
 
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button (macOS).
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449

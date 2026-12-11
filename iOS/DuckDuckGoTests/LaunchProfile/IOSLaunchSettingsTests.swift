@@ -294,6 +294,17 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func canResetToolbarRevealTipFromLaunchProfile() throws {
+        #expect(!ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+
+        let outcome = try apply(#"{"debug.resetToolbarRevealTip": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func debugMenuOptionsAreReadBackByTheApp() throws {
         let outcome = try apply(#"""
         {"internalUser": true,

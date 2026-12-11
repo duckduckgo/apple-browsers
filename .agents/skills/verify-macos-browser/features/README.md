@@ -85,6 +85,12 @@ Keep implementation details out; name user paths, stable handles, required state
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
 - [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
   builds in a VM set up once for it (example `t12_vpn_toggle`).
+- Web extensions
+  - [Bundled](./web-extensions-bundled.md): extensions the app ships and installs itself: YouTube ad blocking and
+    the Embedded extension (Cookie Pop-Up Protection) (example `t9_ad_blocking`).
+  - [Chrome Web Store](./web-extensions-chrome-web-store.md): extensions the user adds from the store page or
+    Settings → Password Manager Extensions, the Internal override, toolbar buttons, removal and updates (examples
+    `t10_cws_install`, `t11_cws_update`).
 
 ## Not verifiable yet
 

@@ -75,15 +75,17 @@ struct UnifiedToggleInputTabAttachment: Identifiable, Equatable {
     let url: URL
     let favicon: UIImage?
     let source: TabAttachmentOrigin
+    let isFromTabSwitcher: Bool
 
     init(id: UUID = UUID(), tabId: TabUID, title: String, url: URL, favicon: UIImage? = nil,
-         source: TabAttachmentOrigin) {
+         source: TabAttachmentOrigin, isFromTabSwitcher: Bool = false) {
         self.id = id
         self.tabId = tabId
         self.title = title
         self.url = url
         self.favicon = favicon
         self.source = source
+        self.isFromTabSwitcher = isFromTabSwitcher
     }
 }
 

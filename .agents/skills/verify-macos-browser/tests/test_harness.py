@@ -703,3 +703,40 @@ class MacGrantTests(unittest.TestCase):
                 self.run_on_mac("accessibility=true screen-recording=true", **proof)
                 build = next(c for c in self.ran if c[0] == "build")
                 self.assertEqual(build[build.index("--configuration") + 1], want)
+
+
+class DefaultsTests(unittest.TestCase):
+    """A proof's DEFAULTS are app user defaults written before launch, each with the type its value has."""
+    def problems(self, defaults):
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+            f.write(f'"""x"""\nDEFAULTS = {defaults}\n\n\ndef run(mac):\n    pass\n')
+        return harness.load(f.name)[1]
+
+    def test_bools_whole_numbers_and_strings_are_accepted(self):
+        self.assertEqual(self.problems('{"a": True, "b": 3, "c": "x"}'), [])
+        self.assertEqual(self.problems("{}"), [])
+
+    def test_each_bad_declaration_is_refused_by_check(self):
+        for bad in ('{"a": 1.5}', '{"a": None}', '{"a": [1]}', '{"": True}', '["a"]', '{1: True}'):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.problems(bad),
+                                 ["DEFAULTS must map user defaults keys to True/False, a whole number or a string"])
+
+    def test_each_default_is_written_before_the_build_and_noted(self):
+        evidence, ran = tempfile.mkdtemp(), []
+
+        def sh(mac, command, *args):
+            ran.append((command, *args))
+            if (command, *args) == ("ax", "grants"):
+                return 0, "accessibility=true screen-recording=true"
+            return (0, "appearance=unset (app setting)") if command == "appearance" else (0, "")
+        mod = types.SimpleNamespace(__doc__="Claim.", run=lambda mac: None, DEFAULTS={"on": True, "n": 2, "s": "x"})
+        with mock.patch.object(harness.Mac, "_sh", sh):
+            rec, _ = harness.run_one(mod, os.path.join(evidence, "p.py"), evidence, "t", "mac", False, harness.ROOT,
+                                     "rerun", evidence)
+        written = [c for c in ran if c[0] == "set-default"]
+        self.assertEqual(written, [("set-default", "on", "bool", "true"), ("set-default", "n", "int", 2),
+                                   ("set-default", "s", "string", "x")])
+        commands = [c[0] for c in ran]
+        self.assertLess(max(i for i, c in enumerate(commands) if c == "set-default"), commands.index("build"))
+        self.assertIn("DEFAULTS: on = True, written before launch", rec.notes)

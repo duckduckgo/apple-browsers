@@ -36,7 +36,7 @@ jobs:
         - name: Fail if no Asana task URL in PR body
           if: ${{ steps.get-task-id.outputs.task-id == '' }}
           run: |
-            echo "::error::No Asana task URL found in the PR body. Add a 'Task/Issue URL: https://app.asana.com/...' line to enable PR review subtask comments."
+            echo "::error::No Asana task URL found in the PR body. Add an 'Asana: https://app.asana.com/...' line to enable PR review subtask comments."
             exit 1
 
         - name: Find PR review subtask for the reviewer

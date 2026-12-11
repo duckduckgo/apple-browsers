@@ -290,8 +290,12 @@ final class PageContextTabExtension {
                 if self.isContextCollectionEnabled {
                     self.pendingSignalsOnlyCollection = false
                     let wasForced = self.shouldForceContextCollection
+                    let resolution = self.fireExtractionOutcome(for: result)
+                    if self.reportsPageErrors,
+                       Self.isUnsolicitedFailure(pageContext, wasForced: wasForced, trigger: resolution?.trigger) {
+                        return
+                    }
                     self.shouldForceContextCollection = false
-                    self.fireExtractionOutcome(for: result)
                     if Self.shouldDeliverCollectionResult(pageContext, wasForced: wasForced, cached: self.cachedPageContext) {
                         if wasForced, let error = self.readFailureToReport(of: pageContext) {
                             self.deliverReadFailure(error)
@@ -391,6 +395,14 @@ final class PageContextTabExtension {
     static func shouldDeliverCollectionResult(_ result: AIChatPageContextData?, wasForced: Bool, cached: AIChatPageContextData?) -> Bool {
         if result?.hasAttachedPage == true { return true }
         return wasForced && cached?.hasAttachedPage != true
+    }
+
+    /// A failed read from an automatic collect that lands while the user's requested read is pending.
+    /// It must neither report an error nor consume the force flag, or the requested read would lose
+    /// its forced delivery and the error would show even if that read then succeeds.
+    static func isUnsolicitedFailure(_ result: AIChatPageContextData?, wasForced: Bool, trigger: PageContextExtractionTrigger?) -> Bool {
+        guard wasForced, let trigger, trigger != .userRequest else { return false }
+        return AIChatPageContextError.failedRead(of: result) != nil
     }
 
     /// Whether turning auto-attach on can re-push what's cached instead of collecting afresh. Only
@@ -557,12 +569,14 @@ final class PageContextTabExtension {
         fireExtractionPixel(.prevented(reason), trigger: trigger, latency: nil)
     }
 
-    private func fireExtractionOutcome(for result: PageContextCollectionResult) {
+    @discardableResult
+    private func fireExtractionOutcome(for result: PageContextCollectionResult) -> PageContextExtractionResolver.Resolution? {
         // No pending request → duplicate or a collect we didn't initiate; skip the pixel.
         guard let resolution = extractionResolver.resolve(result) else {
-            return
+            return nil
         }
         fire(resolution)
+        return resolution
     }
 
     private func fire(_ resolution: PageContextExtractionResolver.Resolution) {

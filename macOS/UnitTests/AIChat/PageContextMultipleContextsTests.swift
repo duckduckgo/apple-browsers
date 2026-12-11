@@ -780,6 +780,25 @@ struct PageContextCollectionResultDeliveryTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("An automatic failed collect while the requested read is pending is ignored, then the requested read still delivers", .timeLimit(.minutes(1)))
+    func unsolicitedFailureDoesNotConsumeTheRequestedRead() {
+        #expect(PageContextTabExtension.isUnsolicitedFailure(nil, wasForced: true, trigger: .navigation))
+        #expect(PageContextTabExtension.isUnsolicitedFailure(context(content: ""), wasForced: true, trigger: .tabContent))
+        // The force flag survives, so the requested read's success delivers.
+        #expect(!PageContextTabExtension.isUnsolicitedFailure(context(content: "body"), wasForced: true, trigger: .userRequest))
+        #expect(PageContextTabExtension.shouldDeliverCollectionResult(context(content: "body"), wasForced: true, cached: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed read for the requested collect, an unforced one, or a successful automatic one is not unsolicited", .timeLimit(.minutes(1)))
+    func requestedOrSuccessfulReadIsNotUnsolicited() {
+        #expect(!PageContextTabExtension.isUnsolicitedFailure(nil, wasForced: true, trigger: .userRequest))
+        #expect(!PageContextTabExtension.isUnsolicitedFailure(nil, wasForced: false, trigger: .navigation))
+        #expect(!PageContextTabExtension.isUnsolicitedFailure(context(content: "body"), wasForced: true, trigger: .navigation))
+        #expect(!PageContextTabExtension.isUnsolicitedFailure(nil, wasForced: true, trigger: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("An automatic document collect is skipped while the webview still displays the previous document", .timeLimit(.minutes(1)))
     func documentCollectSkippedOnDocumentMismatch() {
         let old = URL(string: "https://old.com/a.pdf")!

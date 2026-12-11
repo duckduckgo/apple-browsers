@@ -40,6 +40,21 @@ struct PageContextResponse: Codable, Equatable {
     var pageContextError: PageContextError?
 
     static let unavailable = PageContextResponse(pageContext: nil, pageContextError: .unavailable)
+
+    private enum CodingKeys: String, CodingKey {
+        case pageContext, pageContextError
+    }
+
+    /// Duck.ai's error shape carries an explicit `"pageContext": null`; without an error the key is omitted as before.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let pageContextError {
+            try container.encode(pageContext, forKey: .pageContext)
+            try container.encode(pageContextError, forKey: .pageContextError)
+        } else {
+            try container.encodeIfPresent(pageContext, forKey: .pageContext)
+        }
+    }
 }
 
 extension AIChatPageContextError {

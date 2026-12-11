@@ -2146,7 +2146,8 @@ struct AIChatUserScriptHandlerTests {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
 
-        #expect(String(data: try encoder.encode(PageContextResponse.unavailable), encoding: .utf8) == #"{"pageContextError":"unavailable"}"#)
+        #expect(String(data: try encoder.encode(PageContextResponse.unavailable), encoding: .utf8) == #"{"pageContext":null,"pageContextError":"unavailable"}"#)
+        #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil)), encoding: .utf8) == "{}")
         let normal = PageContextResponse(pageContext: AIChatPageContextData(title: "T", favicon: [], url: "https://example.com", content: "c",
                                                                             truncated: false, fullContentLength: 1))
         let json = try #require(try JSONSerialization.jsonObject(with: encoder.encode(normal)) as? [String: Any])
@@ -2246,7 +2247,8 @@ struct AIChatUserScriptHandlerTests {
         #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil, pageContextError: .tooLarge)), encoding: .utf8)
                 == #"{"pageContextError":"tooLarge"}"#)
         #expect(String(data: try encoder.encode(AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)), encoding: .utf8)
-                == #"{"pageContextError":"unavailable"}"#)
+                == #"{"pageContext":null,"pageContextError":"unavailable"}"#)
+        #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil)), encoding: .utf8) == "{}")
     }
 
     @MainActor

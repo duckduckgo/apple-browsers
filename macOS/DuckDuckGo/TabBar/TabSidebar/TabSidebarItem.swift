@@ -216,6 +216,8 @@ enum TabSidebarMetrics {
 
     /// Titles leave ahead of the morph, so none is left half-clipped by the closing rail.
     static let titleFadeOutDuration: TimeInterval = Unfurl.collapse.duration * 0.6
+    /// Pinned tiles' fills fade this quickly as the grid settles or starts to move.
+    static let tileFillFadeDuration: TimeInterval = 0.15
 
     /// Sized so the favicon sits at the rail's centre.
     static func listHorizontalPadding(compactWidth: CGFloat) -> CGFloat {

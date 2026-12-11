@@ -740,5 +740,21 @@ Blokkoltam őket!
 			<string>%1$d szó</string>
 		</dict>
 	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%2$d új</string>
+			<key>other</key>
+			<string>%2$d új</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -640,6 +640,13 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
     @_spi(SubscriptionDebug)
     @discardableResult public func getTokenContainer(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> TokenContainer {
+        try await getTokenContainerReportingRecovery(policy: policy).tokenContainer
+    }
+
+    /// Gets the token container as `getTokenContainer(policy:)` does.
+    /// - Parameter policy: How to get the token.
+    /// - Returns: The token container, and whether it was recovered after the token request failed rather than returned by it.
+    private func getTokenContainerReportingRecovery(policy: AuthTokensCachePolicy) async throws(SubscriptionTokenError) -> (tokenContainer: TokenContainer, recovered: Bool) {
         Logger.subscriptionTokensManagement.log("Get tokens \(policy.description, privacy: .public)")
         // Snapshot of the stored token before the request, used to detect a replacement and for the sign-out pixel
         let tokenBeforeAttempt = localTokenSnapshot()
@@ -651,11 +658,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
             self.updateCachedUserEntitlements(newEntitlements)
             self.updateCachedIsUserAuthenticated(true)
-            return resultTokenContainer
+            return (resultTokenContainer, false)
         } catch OAuthClientError.missingTokenContainer {
             // No token stored: restore it from the backup if possible
             if let restored = await restoreMissingToken() {
-                return restored
+                return (restored, true)
             }
             // Expected when no tokens are available
             self.updateCachedUserEntitlements([])
@@ -691,7 +698,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     signedOut: false)
                     updateCachedUserEntitlements(stored.decodedAccessToken.subscriptionEntitlements)
                     updateCachedIsUserAuthenticated(true)
-                    return stored
+                    return (stored, true)
                 }
                 let failedRequest = await captureFailedTokenRequestState(policy: policy, tokenBeforeAttempt: tokenBeforeAttempt)
                 pixelHandler.handle(pixel: .invalidRefreshToken)
@@ -710,7 +717,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     backupOutcome: BackupRecoveryOutcome(recoveryReport?.result(of: .backup)),
                                                                                     error: nil,
                                                                                     signedOut: false)
-                    return recoveredTokenContainer
+                    return (recoveredTokenContainer, true)
                 } catch TokenBackupError.sessionChanged {
                     // The user signed out, signed in or switched account during the recovery: keep that session, don't sign out
                     Logger.subscriptionTokensManagement.log("The session changed during token recovery, keeping the current session")
@@ -724,7 +731,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                         signedOut: false)
                         updateCachedUserEntitlements(current.decodedAccessToken.subscriptionEntitlements)
                         updateCachedIsUserAuthenticated(true)
-                        return current
+                        return (current, true)
                     }
                     // The App Store restore didn't run, so this is `notAttempted`, as before the backup token existed
                     authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(outcome: .notAttempted,
@@ -886,26 +893,37 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     }
 
     public func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff {
-        let handoff: SubscriptionSessionHandoff
+        var tokenContainer: TokenContainer
         do throws(SubscriptionTokenError) {
-            let tokenContainer = try await getTokenContainer(policy: .localValid)
-            do {
-                handoff = try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
-            } catch {
-                throw SubscriptionTokenError.tokenTemporarilyUnavailable(underlying: error)
-            }
+            tokenContainer = try await getTokenContainer(policy: .localValid)
         } catch {
             throw .exportFailed(error)
         }
 
-        // It’s important to force refresh the token here to immediately branch the token kept by this process from the one handed off.
-        // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
-        do {
-            try await getTokenContainer(policy: .localForceRefresh)
-        } catch {
-            throw .branchFailed(error)
+        // A branch that ends in recovery means the handed-off refresh token is no longer valid: hand off the recovered session instead, at most once
+        for _ in 1...2 {
+            let handoff: SubscriptionSessionHandoff
+            do {
+                handoff = try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+            } catch {
+                throw .exportFailed(.tokenTemporarilyUnavailable(underlying: error))
+            }
+
+            // It’s important to force refresh the token here to immediately branch the token kept by this process from the one handed off.
+            // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
+            let branch: (tokenContainer: TokenContainer, recovered: Bool)
+            do throws(SubscriptionTokenError) {
+                branch = try await getTokenContainerReportingRecovery(policy: .localForceRefresh)
+            } catch {
+                throw .branchFailed(error)
+            }
+            guard branch.recovered else {
+                return handoff
+            }
+            Logger.subscriptionTokensManagement.log("Branching the handed-off token was rejected, handing off the recovered session")
+            tokenContainer = branch.tokenContainer
         }
-        return handoff
+        throw .branchFailed(.tokenTemporarilyUnavailable(underlying: OAuthClientError.invalidTokenRequest(nil)))
     }
 
     public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {

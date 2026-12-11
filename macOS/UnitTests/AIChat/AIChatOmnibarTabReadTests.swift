@@ -221,6 +221,35 @@ struct AIChatOmnibarTabReadTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A read that finishes after the input was torn down adds no chip to the cleared draft", .timeLimit(.minutes(1)))
+    func readFinishedAfterCleanupAddsNoChip() async {
+        controller.attachPickedTab(tabA)
+        controller.cleanup()
+        controller.persistTabAttachmentsToActiveTab([])
+
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await settle()
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A picked tab still being read makes the draft sendable until the pick is cancelled", .timeLimit(.minutes(1)))
+    func pendingPickMakesDraftSendable() async {
+        var sendable: [Bool] = []
+        controller.onPendingTabPicksChanged = { [weak controller] in sendable.append(controller?.hasSendableAttachments == true) }
+        #expect(!controller.hasSendableAttachments)
+
+        controller.attachPickedTab(tabA)
+        #expect(controller.hasSendableAttachments)
+
+        controller.togglePickedTabAttachment(tabA)
+        #expect(!controller.hasSendableAttachments)
+        #expect(sendable == [true, false])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Picks that finish out of order keep the order they were picked in", .timeLimit(.minutes(1)))
     func picksKeepPickOrder() async {
         controller.attachPickedTab(tabA)
@@ -350,6 +379,25 @@ struct AIChatOmnibarTabReadTests {
         #expect(chipIds == ["tab-B"])
         #expect(!reports.shownChipIds.contains("tab-A"))
         #expect(reports.values.last == .unreadable(.timeout))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A pick removed while Send waits no longer holds it: its failure is ignored and the rest is sent", .timeLimit(.minutes(1)))
+    func removedPickDoesNotHoldWaitingSend() async {
+        controller.attachPickedTab(tabA)
+        controller.attachPickedTab(tabB)
+        await reader.finish("tab-B", with: .read(Self.context()))
+        await waitUntil { chipIds == ["tab-B"] }
+        controller.updateText("summarize")
+
+        controller.submit()
+        await settle()
+        controller.removeTabAttachmentFromActiveTab(id: "tab-A")
+        await reader.finish("tab-A", with: .failed(.timeout))
+        await waitUntil { tabOpener.openAIChatTabCalled }
+
+        #expect(AIChatPromptHandler.shared.consumeData()?.pageContext == .multiple([Self.context().withTabId("tab-B")]))
+        #expect(reports.values == [nil])
     }
 
     @available(iOS 16, macOS 13, *)

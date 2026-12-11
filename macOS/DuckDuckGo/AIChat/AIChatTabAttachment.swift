@@ -65,13 +65,16 @@ final class AIChatTabPageRead {
     private(set) var outcome: Outcome?
     /// Where the user picked this tab among other picks; `nil` for a read Send started.
     let pickOrder: Int?
+    /// The user removed this tab, so Send ignores how its read ends.
+    var isCancelled = false
     private var task: Task<Outcome, Never>!
 
-    init(pickOrder: Int? = nil, _ read: @escaping @MainActor () async -> Outcome) {
+    init(pickOrder: Int? = nil, _ read: @escaping @MainActor (AIChatTabPageRead) async -> Outcome) {
         self.pickOrder = pickOrder
         task = Task { [weak self] in
-            let outcome = await read()
-            self?.outcome = outcome
+            guard let self else { return .failure(.unreadable(.tabEvicted)) }
+            let outcome = await read(self)
+            self.outcome = outcome
             return outcome
         }
     }

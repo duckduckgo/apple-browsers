@@ -142,7 +142,9 @@ final class AIChatOmnibarController {
     /// Counts picks, so finished picks keep the order they were picked in.
     private var pickCount = 0
     /// Picks whose read is still running; each joins its draft only once the read succeeds.
-    private var pendingTabReads: [PendingTabRead] = []
+    private var pendingTabReads: [PendingTabRead] = [] {
+        didSet { onPendingTabPicksChanged?() }
+    }
     private struct PendingTabRead {
         weak var store: DuckAIPromptDraftStoring?
         let attachment: AIChatTabAttachment
@@ -263,6 +265,9 @@ final class AIChatOmnibarController {
 
     /// A picked tab's page read finished in the active draft: the failure, or `nil` on success.
     var onTabReadFinished: ((AIChatTabReadFailure?) -> Void)?
+
+    /// A pick started, finished or was cancelled, which can change whether Send has anything to send.
+    var onPendingTabPicksChanged: (() -> Void)?
 
     /// Waits for all attachment resizing to complete before proceeding.
     var waitForAttachmentsReady: (() async -> Void)?
@@ -1192,7 +1197,7 @@ final class AIChatOmnibarController {
     func toggleTabAttachment(_ attachment: AIChatTabAttachment) {
         var current = activeTabAttachments
         if let index = current.firstIndex(where: { $0.id == attachment.id }) {
-            current.remove(at: index)
+            current.remove(at: index).pageRead?.isCancelled = true
         } else {
             // Allow one over the cap (for the over-limit cue); block beyond.
             guard current.count < tabAttachmentsDisplayCap else { return }
@@ -1218,9 +1223,9 @@ final class AIChatOmnibarController {
     /// Returns whether the attachments changed, so callers can skip their pixel when nothing did.
     @discardableResult
     func togglePickedTabAttachment(_ attachment: AIChatTabAttachment) -> Bool {
-        if let index = pendingTabReads.firstIndex(where: { $0.store === draftStore && $0.attachment.id == attachment.id }) {
+        if pendingTabReads.contains(where: { $0.store === draftStore && $0.attachment.id == attachment.id }) {
             // Picked again before its read finished: nothing was attached, so cancel quietly (R8).
-            pendingTabReads.remove(at: index)
+            cancelPendingPicks { $0.store === draftStore && $0.attachment.id == attachment.id }
             return true
         }
         guard !activeTabAttachments.contains(where: { $0.id == attachment.id }) else {
@@ -1266,17 +1271,24 @@ final class AIChatOmnibarController {
         pendingTabReads.filter { $0.store === store }.map(\.attachment)
     }
 
+    /// Their reads then finish silently and no longer hold a waiting Send.
+    private func cancelPendingPicks(where shouldCancel: (PendingTabRead) -> Bool) {
+        pendingTabReads.removeAll { pick in
+            guard shouldCancel(pick) else { return false }
+            pick.attachment.pageRead?.isCancelled = true
+            return true
+        }
+    }
+
     /// A copy of `attachment` carrying a started read, which reports back for `store` when it finishes.
     private func startingPageRead(of attachment: AIChatTabAttachment,
                                   in store: any DuckAIPromptDraftStoring,
                                   pickOrder: Int? = nil) -> AIChatTabAttachment {
-        let read = AIChatTabPageRead(pickOrder: pickOrder) { [weak self] in
+        let read = AIChatTabPageRead(pickOrder: pickOrder) { [weak self, weak store] read in
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
-            return Self.tabReadOutcome(await self.readPage(of: attachment))
-        }
-        Task { [weak self, weak store] in
-            let outcome = await read.value
-            self?.tabReadFinished(read, outcome: outcome, in: store)
+            let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
+            // Committed before the read reports, so a waiting Send sees the outcome the chip got.
+            return self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
         }
         return attachment.withPageRead(read)
     }
@@ -1300,14 +1312,18 @@ final class AIChatOmnibarController {
             }
         }
         for await read in firstToFinish {
-            if case .failed = read { return read }
-            // The tab may have closed while it was read.
-            let isStillOpen = AIChatTabPickerSource.materializeAttachableTab(withId: attachment.id,
-                                                                             forOrigin: originTabCollection,
-                                                                             in: windowControllersManager) != nil
-            return isStillOpen ? read : .failed(.tabEvicted)
+            return read
         }
         return .failed(.timeout)
+    }
+
+    /// An injected reader has no real tabs to look up.
+    private func isTabOpen(id: String) -> Bool {
+        guard tabPageReader == nil else { return true }
+        guard let originTabCollection = origin?.originTabCollectionViewModel else { return false }
+        return AIChatTabPickerSource.materializeAttachableTab(withId: id,
+                                                              forOrigin: originTabCollection,
+                                                              in: Application.appDelegate.windowControllersManager) != nil
     }
 
     static func tabReadOutcome(_ read: AIChatPageContextRead) -> AIChatTabPageRead.Outcome {
@@ -1323,11 +1339,17 @@ final class AIChatOmnibarController {
         }
     }
 
-    private func tabReadFinished(_ read: AIChatTabPageRead, outcome: AIChatTabPageRead.Outcome, in store: (any DuckAIPromptDraftStoring)?) {
+    private func tabReadFinished(_ read: AIChatTabPageRead,
+                                 of tabId: String,
+                                 outcome: AIChatTabPageRead.Outcome,
+                                 in store: (any DuckAIPromptDraftStoring)?) -> AIChatTabPageRead.Outcome {
         let pick = pendingTabReads.firstIndex { $0.attachment.pageRead === read }.map { pendingTabReads.remove(at: $0).attachment }
-        guard let store else { return }
+        guard let store else { return outcome }
         // Flipped off mid-read: the pick attaches as it would with the flag off, and nothing is reported.
         let isFlagOn = featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+        // The tab may have closed while it was read.
+        let outcome: AIChatTabPageRead.Outcome = isFlagOn && (try? outcome.get()) != nil && !isTabOpen(id: tabId)
+            ? .failure(.unreadable(.tabEvicted)) : outcome
         var current = store.aiChatTabAttachments
         if let pick {
             let attaches = !isFlagOn || (try? outcome.get()) != nil
@@ -1339,13 +1361,14 @@ final class AIChatOmnibarController {
             }
         } else {
             // Cancelled, detached, re-attached or navigated away since: this read no longer describes a chip.
-            guard isFlagOn, current.contains(where: { $0.pageRead === read }) else { return }
+            guard isFlagOn, current.contains(where: { $0.pageRead === read }) else { return outcome }
             if case .failure = outcome {
                 store.setAIChatTabAttachments(current.filter { $0.pageRead !== read })
                 attachedTabsTracker.trackAttachments(of: store)
             }
         }
         if isFlagOn { reportTabRead(outcome, in: store) }
+        return outcome
     }
 
     private func reportTabRead(_ outcome: AIChatTabPageRead.Outcome, in store: any DuckAIPromptDraftStoring) {
@@ -1372,7 +1395,8 @@ final class AIChatOmnibarController {
         tabReadsWait = Task { [weak self] in
             var allSucceeded = true
             for attachment in attachments + picks {
-                if case .failure = await attachment.pageRead?.value { allSucceeded = false }
+                guard let read = attachment.pageRead, !read.isCancelled else { continue }
+                if case .failure = await read.value, !read.isCancelled { allSucceeded = false }
             }
             guard let self, !Task.isCancelled else { return }
             self.tabReadsWait = nil
@@ -1387,10 +1411,10 @@ final class AIChatOmnibarController {
     /// Removes a tab attachment from the active tab's prompt, identified by `id`. No-op if not
     /// currently attached.
     func removeTabAttachmentFromActiveTab(id: String) {
-        pendingTabReads.removeAll { $0.store === draftStore && $0.attachment.id == id }
+        cancelPendingPicks { $0.store === draftStore && $0.attachment.id == id }
         var current = activeTabAttachments
-        guard current.contains(where: { $0.id == id }) else { return }
-        current.removeAll { $0.id == id }
+        guard let index = current.firstIndex(where: { $0.id == id }) else { return }
+        current.remove(at: index).pageRead?.isCancelled = true
         persistTabAttachmentsToActiveTab(current)
     }
 
@@ -1617,6 +1641,8 @@ final class AIChatOmnibarController {
         isCleaningUp = true
         defer { isCleaningUp = false }
         markInputHidden()
+        // The draft may be cleared next, and a pick finishing after that would bring its chip back.
+        if let draftStore { cancelPendingPicks { $0.store === draftStore } }
         currentText = ""
         activeToolMode = nil
         hasImageAttachments = false
@@ -1781,6 +1807,7 @@ final class AIChatOmnibarController {
             || (selectedModelSupportsFileUpload && !activeFileAttachments.isEmpty)
             || !activeTabAttachments.isEmpty
             || !activePastedTexts.isEmpty
+            || (featureFlagger.isFeatureOn(.aiChatPageContextErrors) && draftStore.map { !pendingPicks(in: $0).isEmpty } == true)
     }
 
     /// Typed and pasted text measured against the prompt limit; `nil` while the paste-text flag is off,
@@ -1833,8 +1860,7 @@ final class AIChatOmnibarController {
     /// `sentWithAsk` is a send-button click rather than Return. Only that click accepts the Terms of Service,
     /// and only with the disclaimer on screen; the prompt carries it to the web app either way.
     func submit(sentWithAsk: Bool = false) {
-        let hasPendingPicks = featureFlagger.isFeatureOn(.aiChatPageContextErrors) && draftStore.map { !pendingPicks(in: $0).isEmpty } == true
-        guard !currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hasSendableAttachments || hasPendingPicks else {
+        guard !currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hasSendableAttachments else {
             return
         }
 

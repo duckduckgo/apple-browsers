@@ -204,6 +204,32 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(visibleTexts(in: card), [UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)])
     }
 
+    func testWhenTheTermsOfServiceAreRequiredThenTheFileTooLargeErrorDoesNotReplaceThem() throws {
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenPageContextErrorsTurnOffThenTheFileTooLargeErrorClears() throws {
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = false
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(card.isHidden)
+    }
+
     func testWhenAPickedPageCannotBeReadThenTheUnreadableErrorShows() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
         let card = try XCTUnwrap(usageWarningCard(in: container.view))

@@ -802,19 +802,29 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         let isPlanChange = (planChangeWideEventData != nil)
         setTransactionStatus(isPlanChange ? .planChangePolling : .polling)
 
-        subscriptionManager.clearSubscriptionCache()
-        _ = try? await subscriptionManager.getSubscription(forceRefresh: true)
-        let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
-        pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
+        switch await subscriptionManager.makeStripePurchaseFlow().completeSubscriptionPurchase() {
+        case .success:
+            let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
+            pixelFiring?.fire(successPixel, frequency: .dailyAndCount)
 
-        if let data = planChangeWideEventData {
-            data.confirmationDuration?.complete()
-            wideEvent.updateFlow(data)
-            wideEvent.completeFlow(data, status: .success, onComplete: { _, _ in })
-            planChangeWideEventData = nil
+            if let data = planChangeWideEventData {
+                data.confirmationDuration?.complete()
+                wideEvent.updateFlow(data)
+                wideEvent.completeFlow(data, status: .success, onComplete: { _, _ in })
+                planChangeWideEventData = nil
+            }
+            setTransactionStatus(.idle)
+        case .failure(let error):
+            Logger.subscription.error("Stripe payment completed but the subscription isn't active: \(error, privacy: .public)")
+            if let data = planChangeWideEventData {
+                wideEvent.completeFlow(data,
+                                       status: .unknown(reason: SubscriptionPlanChangeWideEventData.StatusReason.missingEntitlements.rawValue),
+                                       onComplete: { _, _ in })
+                planChangeWideEventData = nil
+            }
+            setTransactionStatus(.idle)
+            setTransactionError(.missingEntitlements)
         }
-
-        setTransactionStatus(.idle)
         return [String: String]()
     }
 
@@ -1084,7 +1094,7 @@ extension Pixel {
 }
 
 extension NSNotification.Name {
-    /// A purchase started a new subscription. Unlike `.userDidPurchaseSubscription`, plan changes and restores of an
+    /// A purchase started a new subscription. Unlike the `.purchased` subscription update, plan changes and restores of an
     /// existing subscription don't post it.
     static let userDidStartNewSubscription = Notification.Name("com.duckduckgo.subscription.userDidStartNewSubscription")
 }

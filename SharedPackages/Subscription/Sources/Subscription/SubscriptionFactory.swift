@@ -96,7 +96,6 @@ public typealias MainAppSubscription = SubscriptionStatusProviding
     & SubscriptionPurchasing
     & SubscriptionAccessTokenProviding
     & SubscriptionTokenRefreshing
-    & SubscriptionTokenHandling
 
 /// Builds the subscription stack of a process.
 public enum SubscriptionFactory {
@@ -149,7 +148,7 @@ public enum SubscriptionFactory {
                                            pixelHandler: SubscriptionPixelHandling,
                                            wideEvent: WideEventManaging,
                                            shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                           isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionTokenHandling & SubscriptionSessionAdopting {
+                                           isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnAppExtension,
                                        keychainType: keychainType,
@@ -193,7 +192,7 @@ public enum SubscriptionFactory {
     ///   - userAgent: The user agent of the subscription and auth requests.
     ///   - pixelHandler: Receives the subscription pixels.
     ///   - wideEvent: Records the token refresh wide events.
-    /// - Returns: The subscription state, the access token, and the free trial eligibility and environment from purchasing.
+    /// - Returns: The subscription state and the access token.
     public static func makePIRAgent(environment: SubscriptionEnvironment,
                                     keychainType: KeychainType,
                                     userDefaults: UserDefaults,
@@ -229,7 +228,7 @@ public enum SubscriptionFactory {
                                               pixelHandler: SubscriptionPixelHandling,
                                               wideEvent: WideEventManaging,
                                               shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                              isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionTokenHandling & SubscriptionSessionAdopting {
+                                              isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnSystemExtension,
                                        tokenStorage: tokenStorage,
@@ -243,9 +242,12 @@ public enum SubscriptionFactory {
     }
 
     /// Builds the subscription stack described by `configuration`.
-    /// - Parameter configuration: The process and the dependencies it provides.
+    /// - Parameters:
+    ///   - configuration: The process and the dependencies it provides.
+    ///   - keychainOperations: The keychain the token containers are read from and written to. Not used by `.vpnSystemExtension`.
     /// - Returns: The subscription manager, with token recovery set up when the role uses it.
-    private static func make(_ configuration: SubscriptionConfiguration) -> DefaultSubscriptionManager {
+    static func make(_ configuration: SubscriptionConfiguration,
+                     keychainOperations: KeychainOperationsProviding = DefaultKeychainOperations()) -> DefaultSubscriptionManager {
         let environment = configuration.environment
         let pixelHandler = configuration.pixelHandler
         let userDefaults = configuration.userDefaults
@@ -273,7 +275,8 @@ public enum SubscriptionFactory {
             guard let keychainType = configuration.keychainType else {
                 preconditionFailure("The \(role) role needs a keychain type")
             }
-            let manager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
+            let manager = KeychainManager(keychainOperations: keychainOperations,
+                                          attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
                                           pixelHandler: pixelHandler)
             keychainManager = manager
             let source = role.keychainErrorSource
@@ -356,7 +359,8 @@ public enum SubscriptionFactory {
                                                              wideEvent: configuration.wideEvent,
                                                              isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
                                                              authV2TokenRefreshInstrumentation: refreshInstrumentation,
-                                                             isStripeProductsByPlanCountryEnabled: features.isStripeProductsByPlanCountryEnabled)
+                                                             isStripeProductsByPlanCountryEnabled: features.isStripeProductsByPlanCountryEnabled,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
             subscriptionManager.tokenRecoveryCoordinator = makeRecoveryCoordinator(subscriptionManager: subscriptionManager,
                                                                                    authClient: authClient,
                                                                                    pendingTransactionHandler: pendingTransactionHandler,
@@ -370,7 +374,8 @@ public enum SubscriptionFactory {
                                                              process: role.subscriptionProcess,
                                                              pixelHandler: pixelHandler,
                                                              isInternalUserEnabled: features.isInternalUser,
-                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation)
+                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
         case .vpnAppExtension, .vpnSystemExtension:
             subscriptionManager = DefaultSubscriptionManager(storePurchaseManager: storePurchaseManager,
                                                              oAuthClient: authClient,
@@ -382,7 +387,8 @@ public enum SubscriptionFactory {
                                                              initForPurchase: false,
                                                              wideEvent: configuration.wideEvent,
                                                              isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
-                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation)
+                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
         }
         return subscriptionManager
     }

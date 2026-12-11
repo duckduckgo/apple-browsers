@@ -25,10 +25,4 @@ public extension NSNotification.Name {
     static let openIdentityTheftRestoration = Notification.Name("com.duckduckgo.subscription.open.identity-theft-restoration")
 
     static let availableAppStoreProductsDidChange = Notification.Name("com.duckduckgo.subscription.AvailableAppStoreProductsDidChange")
-    static let userDidPurchaseSubscription = Notification.Name("com.duckduckgo.subscription.UserDidPurchase")
-}
-
-public enum UserDidPurchaseSubscriptionUserInfoKey {
-    /// `Bool`, whether the purchase started a free trial. Absent when unknown.
-    public static let isFreeTrial = "isFreeTrial"
 }

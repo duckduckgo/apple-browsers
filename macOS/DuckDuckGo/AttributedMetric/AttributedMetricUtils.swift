@@ -104,7 +104,9 @@ struct AttributedMetricATBInstallDateProvider: AttributedMetricInstallDateProvid
 
 extension AttributedMetricManager {
 
-    func addNotificationsObserver() {
+    /// Observes the app events that count towards the attributed metrics.
+    /// - Parameter subscriptionStatusProvider: Delivers the subscription purchases.
+    func addNotificationsObserver(subscriptionStatusProvider: any SubscriptionStatusProviding) {
 
         // Register for standard notifications or specific ones coming from frameworks like Subscription and relaunch them to AttributedMetric
 
@@ -145,10 +147,10 @@ extension AttributedMetricManager {
 
         // User purchased subscription
 
-        NotificationCenter.default.publisher(for: .userDidPurchaseSubscription)
+        subscriptionStatusProvider.subscriptionUpdatesPublisher()
             .receive(on: workQueue)
-            .sink { [weak self] notification in
-                let isFreeTrial = notification.userInfo?[UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial] as? Bool
+            .sink { [weak self] update in
+                guard case .purchased(let isFreeTrial) = update.event else { return }
                 self?.process(trigger: .userDidSubscribe(isFreeTrial: isFreeTrial))
             }
             .store(in: &cancellables)

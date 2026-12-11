@@ -32,6 +32,9 @@ public enum SubscriptionEvent: Equatable, Sendable {
     /// The cached subscription changed.
     /// - Parameter subscription: The new subscription, or nil when the cached one was removed.
     case subscriptionChanged(DuckDuckGoSubscription?)
+    /// The user completed a purchase or a plan change, and the subscription is active with entitlements.
+    /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown, as for a plan change.
+    case purchased(isFreeTrial: Bool?)
 }
 
 /// A change in the subscription state, with the state after it.

@@ -69,7 +69,6 @@ protocol DependencyProvider {
     var wideEvent: WideEventManaging { get }
     var freeTrialConversionService: FreeTrialConversionInstrumentationService { get }
     var subscriptionManager: any MainAppSubscription { get }
-    var tokenHandlerProvider: any SubscriptionTokenHandling { get }
     var subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling { get }
     var dbpSettings: DataBrokerProtectionSettings { get }
     var syncAutoRestoreDecisionManager: SyncAutoRestoreDecisionManaging { get }
@@ -109,7 +108,6 @@ final class AppDependencyProvider: DependencyProvider {
 
     // Subscription
     var subscriptionManager: any MainAppSubscription
-    var tokenHandlerProvider: any SubscriptionTokenHandling
     let subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling
     let subscriptionOnboardingSession: SubscriptionOnboardingSessionStateManaging = SubscriptionOnboardingSessionState()
 
@@ -239,7 +237,6 @@ final class AppDependencyProvider: DependencyProvider {
         let pixelHandler = SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
         let subscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
-        var tokenHandler: any SubscriptionTokenHandling
         var authenticationStateProvider: (any SubscriptionAuthenticationStateProvider)!
 
         vpnSettings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
@@ -260,10 +257,8 @@ final class AppDependencyProvider: DependencyProvider {
             wideEvent: wideEvent,
             features: subscriptionFeatures,
             monthlyFreeTrialDecider: IOSMonthlyFreeTrialDecider(featureFlagger: featureFlagger))
-        self.tokenHandlerProvider = subscriptionManager
 
         self.subscriptionManager = subscriptionManager
-        tokenHandler = subscriptionManager
         authenticationStateProvider = subscriptionManager
         self.subscriptionExpirationReminderScheduler = DefaultSubscriptionExpirationReminderScheduler(
             subscriptionManager: subscriptionManager,
@@ -279,7 +274,7 @@ final class AppDependencyProvider: DependencyProvider {
         self.freeTrialConversionService.startObservingSubscriptionChanges()
 
         vpnFeatureVisibility = DefaultNetworkProtectionVisibility(authenticationStateProvider: authenticationStateProvider)
-        networkProtectionTunnelController = NetworkProtectionTunnelController(tokenHandler: tokenHandler,
+        networkProtectionTunnelController = NetworkProtectionTunnelController(tokenHandler: subscriptionManager,
                                                                               localTokenState: { subscriptionManager.localTokenState() },
                                                                               featureFlagger: featureFlagger,
                                                                               settings: vpnSettings,

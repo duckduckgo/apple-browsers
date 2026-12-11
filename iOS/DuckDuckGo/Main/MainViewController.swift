@@ -5257,7 +5257,7 @@ class MainViewController: UIViewController {
                 self?.onNetworkProtectionAccountSignOut()
             case .entitlementsChanged(let userInitiated):
                 self?.onEntitlementsChange(entitlements: update.entitlements, userInitiated: userInitiated)
-            case .current, .subscriptionChanged:
+            case .current, .subscriptionChanged, .purchased:
                 break
             }
         }
@@ -10366,6 +10366,7 @@ extension MainViewController: OnboardingDelegate {
             isPresentedFromOnboarding: true
         )
         let navigationController = OnboardingSubscriptionFlowNavigationController(rootViewController: paywall)
+        navigationController.dismissOnPurchase(reportedBy: subscriptionManager)
         navigationController.onDismiss = onDismiss
         controller.present(navigationController, animated: true)
     }

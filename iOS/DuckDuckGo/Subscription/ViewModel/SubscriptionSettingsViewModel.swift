@@ -41,7 +41,7 @@ enum CancelDowngradeOverlayStatus {
 
 final class SubscriptionSettingsViewModel: ObservableObject {
 
-    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionPurchasing
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     private let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
     private var subscriptionUpdatesObserver: AnyCancellable?
     private let featureFlagger: FeatureFlagger
@@ -221,7 +221,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     private let keyValueStorage: KeyValueStoring
 
-    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionPurchasing = AppDependencyProvider.shared.subscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing = AppDependencyProvider.shared.subscriptionManager,
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          internalUserDecider: InternalUserDecider = AppDependencyProvider.shared.internalUserDecider,
          wideEvent: WideEventManaging = AppDependencyProvider.shared.wideEvent,

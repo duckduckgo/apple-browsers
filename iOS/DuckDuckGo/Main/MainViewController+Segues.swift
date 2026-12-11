@@ -852,7 +852,13 @@ final class OnboardingSubscriptionFlowNavigationController: UINavigationControll
     override func viewDidLoad() {
         super.viewDidLoad()
         applySubscriptionFlowStyle()
-        purchaseCancellable = NotificationCenter.default.publisher(for: .userDidPurchaseSubscription)
+    }
+
+    /// Closes the paywall once a purchase completes.
+    /// - Parameter subscriptionStatusProvider: Delivers the purchases.
+    func dismissOnPurchase(reportedBy subscriptionStatusProvider: any SubscriptionStatusProviding) {
+        purchaseCancellable = subscriptionStatusProvider.subscriptionUpdatesPublisher()
+            .filter { if case .purchased = $0.event { true } else { false } }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.dismiss(animated: true)

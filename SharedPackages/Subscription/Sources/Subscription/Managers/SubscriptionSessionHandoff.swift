@@ -44,3 +44,14 @@ public struct SubscriptionSessionHandoff: Equatable {
         self.tokenContainer = tokenContainer
     }
 }
+
+/// Why `SubscriptionManager.makeSessionHandoff()` failed.
+public enum SubscriptionSessionHandoffError: Error, Equatable {
+    /// The session couldn't be exported. Nothing was handed off.
+    /// - Parameter error: `noTokenAvailable` when the user is signed out, `tokenTemporarilyUnavailable` when the token
+    ///   can't be read, refreshed or encoded right now.
+    case exportFailed(SubscriptionTokenError)
+    /// The session was exported, but refreshing this process's token afterwards failed.
+    /// - Parameter error: The failure of that refresh.
+    case branchFailed(SubscriptionTokenError)
+}

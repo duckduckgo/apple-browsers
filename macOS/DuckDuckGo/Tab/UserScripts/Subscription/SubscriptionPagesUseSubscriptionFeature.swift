@@ -462,6 +462,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
                     subscriptionEventReporter.report(subscriptionActivationError: .failedToGetSubscriptionOptions)
                 case .accountCreationFailed(let creationError):
                     subscriptionEventReporter.report(subscriptionActivationError: .accountCreationFailed(creationError))
+                case .missingEntitlements:
+                    subscriptionEventReporter.report(subscriptionActivationError: .missingEntitlements)
                 }
 
                 await pushPurchaseUpdate(originalMessage: message, purchaseUpdate: PurchaseUpdate(type: "canceled"))
@@ -630,7 +632,12 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
 
         let completingTitle = planChangeWideEventData != nil ? UserText.completePlanChangeTitle : UserText.completingPurchaseTitle
         await uiHandler.presentProgressViewController(withTitle: completingTitle)
-        await stripePurchaseFlow.completeSubscriptionPurchase()
+        if case .failure(let error) = await stripePurchaseFlow.completeSubscriptionPurchase() {
+            Logger.subscription.error("[Purchase] Stripe payment completed but the subscription isn't active: \(error, privacy: .public)")
+            completeWideEventsForMissingEntitlements()
+            await uiHandler.dismissProgressViewAndShow(alertType: .somethingWentWrong, text: nil)
+            return [String: String]() // cannot be nil, the web app expect something back before redirecting the user to the final page
+        }
         await uiHandler.dismissProgressViewController()
 
         // Fire appropriate pixel based on whether this is a new purchase or tier change
@@ -664,6 +671,21 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         }
 
         return [String: String]() // cannot be nil, the web app expect something back before redirecting the user to the final page
+    }
+
+    /// Completes the plan change wide event, or else the purchase wide event, as unknown because the entitlements are missing.
+    private func completeWideEventsForMissingEntitlements() {
+        if let data = planChangeWideEventData {
+            wideEvent.completeFlow(data,
+                                   status: .unknown(reason: SubscriptionPlanChangeWideEventData.StatusReason.missingEntitlements.rawValue),
+                                   onComplete: { _, _ in })
+            planChangeWideEventData = nil
+        } else if let data = purchaseWideEventData {
+            wideEvent.completeFlow(data,
+                                   status: .unknown(reason: SubscriptionPurchaseWideEventData.StatusReason.missingEntitlements.rawValue),
+                                   onComplete: { _, _ in })
+            purchaseWideEventData = nil
+        }
     }
 
     // MARK: Pixel related actions

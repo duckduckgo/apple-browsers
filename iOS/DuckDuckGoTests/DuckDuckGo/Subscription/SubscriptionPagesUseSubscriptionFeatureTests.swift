@@ -164,6 +164,54 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertEqual(pixelKitMock.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionStripePlanChangeSuccess, frequency: .dailyAndCount)])
     }
 
+    func testCompleteStripePayment_WhenTheSubscriptionIsActivated_SetsNoErrorAndDoesNotClearTheCache() async throws {
+        let stripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+        mockSubscriptionManager.stripePurchaseFlow = stripePurchaseFlow
+
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertEqual(stripePurchaseFlow.completeSubscriptionPurchaseCallCount, 1)
+        XCTAssertNil(sut.transactionError)
+        XCTAssertEqual(sut.transactionStatus, .idle)
+        XCTAssertEqual(mockSubscriptionManager.clearSubscriptionCacheCallCount, 0)
+    }
+
+    func testCompleteStripePayment_WhenActivationFails_SetsMissingEntitlementsErrorAndFiresNoSuccessPixel() async throws {
+        let stripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+        stripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        mockSubscriptionManager.stripePurchaseFlow = stripePurchaseFlow
+
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertEqual(sut.transactionError, .missingEntitlements)
+        XCTAssertEqual(sut.transactionStatus, .idle)
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [])
+    }
+
+    @MainActor
+    func testCompleteStripePayment_WhenPlanChangeActivationFails_CompletesThePlanChangeWideEventWithMissingEntitlements() async throws {
+        // Given a Stripe plan change in progress
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.expiredStripeSubscription)
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        let stripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+        stripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
+        mockSubscriptionManager.stripePurchaseFlow = stripePurchaseFlow
+        _ = await sut.subscriptionChangeSelected(params: ["id": "yearly-pro", "change": "upgrade"],
+                                                 original: WKScriptMessage.mock(name: "subscriptionChangeSelected", body: ""))
+        XCTAssertNotNil(mockWideEvent.started.first as? SubscriptionPlanChangeWideEventData)
+
+        // When
+        _ = try await sut.completeStripePayment(params: ["change": "upgrade"], original: WKScriptMessage.mock())
+
+        // Then
+        XCTAssertEqual(sut.transactionError, .missingEntitlements)
+        XCTAssertEqual(mockWideEvent.completions.count, 1)
+        let completion = try XCTUnwrap(mockWideEvent.completions.first)
+        XCTAssertTrue(completion.0 is SubscriptionPlanChangeWideEventData)
+        XCTAssertEqual(completion.1, .unknown(reason: SubscriptionPlanChangeWideEventData.StatusReason.missingEntitlements.rawValue))
+        XCTAssertEqual(pixelKitMock.actualFireCalls, [])
+    }
+
     func testGetFeatureConfig_WhenStripeSupported_ReturnsCorrectConfig() async throws {
         // Given
         mockSubscriptionFeatureAvailability.isSupportsAlternateStripePaymentFlowEnabled = true

@@ -302,6 +302,13 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         resultTokenContainer = nil
     }
 
+    /// The `isFreeTrial` value of every `reportPurchase(isFreeTrial:)` call, in order.
+    public private(set) var reportedPurchases: [Bool?] = []
+    public func reportPurchase(isFreeTrial: Bool?) {
+        reportedPurchases.append(isFreeTrial)
+        sendUpdate(.purchased(isFreeTrial: isFreeTrial))
+    }
+
     public private(set) var clearSubscriptionCacheCallCount = 0
     public func clearSubscriptionCache() {
         clearSubscriptionCacheCallCount += 1
@@ -354,13 +361,17 @@ public final class SubscriptionManagerMock: SubscriptionManager,
 
     /// The number of times `makeSessionHandoff()` was called.
     public private(set) var makeSessionHandoffCallCount = 0
-    public func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff {
+    public func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff {
         makeSessionHandoffCallCount += 1
-        let tokenContainer = try await getTokenContainer(policy: .localValid)
-        do {
-            return try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+        do throws(SubscriptionTokenError) {
+            let tokenContainer = try await getTokenContainer(policy: .localValid)
+            do {
+                return try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+            } catch {
+                throw SubscriptionTokenError.tokenTemporarilyUnavailable(underlying: error)
+            }
         } catch {
-            throw .tokenTemporarilyUnavailable(underlying: error)
+            throw .exportFailed(error)
         }
     }
 
@@ -369,6 +380,10 @@ public final class SubscriptionManagerMock: SubscriptionManager,
     public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {
         adoptedSessions.append(handoff)
         self.resultTokenContainer = handoff.tokenContainer
+    }
+
+    public func removeSession() async throws {
+        try removeLocalAccount()
     }
 
     public var resultFeatures: [SubscriptionEntitlement] = []
@@ -435,19 +450,4 @@ public final class SubscriptionManagerMock: SubscriptionManager,
     }
 
     public var currentStorefrontRegion: SubscriptionRegion = .usa
-}
-
-extension SubscriptionManagerMock: SubscriptionTokenHandling {
-
-    public func getToken() async throws -> String {
-        try await getTokenContainer(policy: .localValid).accessToken
-    }
-
-    public func removeToken() async throws {
-        try removeLocalAccount()
-    }
-
-    public func refreshToken() async throws {
-        _ = try await getTokenContainer(policy: .localForceRefresh)
-    }
 }

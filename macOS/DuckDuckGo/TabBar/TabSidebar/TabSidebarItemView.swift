@@ -154,8 +154,7 @@ final class TabSidebarItemView: NSCollectionViewItem {
         }
     }
 
-    /// Titles come in with the morph; the rail's stages hide them at once.
-    /// Fades the fill in once the grid settles, and out as it starts to move.
+    /// Fades a pinned tab's fill in or out; a fill kept across the morph moves with its tile.
     private func showTileFill(_ fill: NSColor?, animated: Bool) {
         if let fill {
             tileFillView.color = fill

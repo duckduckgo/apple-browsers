@@ -673,8 +673,10 @@ final class BrowserTabViewController: NSViewController {
         let container = WebViewContainerView(tab: tab, webView: webView, frame: view.bounds)
         self.webViewContainer = container
         // The tab keeps a web view transparent until its first page is on screen; show a dark-aware background behind it.
+        // Only for the tab's own web view: the shared New Tab Page web view is always transparent and its model
+        // paints the container in the page's theme colour.
         webViewContainerAppearanceCancellable = nil
-        if webView.value(forKey: "drawsBackground") as? Bool == false {
+        if webView === tab.webView, webView.value(forKey: "drawsBackground") as? Bool == false {
             container.wantsLayer = true
             // A CGColor doesn't follow appearance changes, so resolve it again on each change.
             let background = NSColor(singleUseColor: .duckAIWebViewBackground)

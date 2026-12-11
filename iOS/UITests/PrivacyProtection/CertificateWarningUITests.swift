@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Foundation
 import XCTest
 import UITestingSupport
 
@@ -25,38 +26,41 @@ final class CertificateWarningUITests: UITestCase {
     private let warningTitle = "Warning: This site may be insecure"
     private let safePageText = "[Ad 5] SERP Ad (heuristic)"
 
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        app.dismissLaunchKeyboard()
+        XCTAssertTrue(app.searchEntry.waitForExistence(timeout: UITestTimeouts.elementExistence))
+    }
+
     func testExpiredCertificateCanBeLeftAndAcceptedThroughHistory() {
         app.openURL("https://www.search-company.site/#ad-id-5", expecting: safePageText)
+        assertPageTextIsVisible(safePageText)
         openWarning("https://expired.badssl.com")
-        XCTAssertTrue(app.descendants(matching: .any)["Globe-24"].waitForExistence(timeout: UITestTimeouts.elementExistence))
+        assertGlobeIsVisible()
 
         app.webViews.buttons["Leave This Site"].tapWhenHittable(in: app)
         XCTAssertTrue(app.webViews.staticTexts[warningTitle].waitForNonExistence(timeout: UITestTimeouts.navigation))
-        app.assertPageContains(safePageText)
+        assertPageTextIsVisible(safePageText)
 
         app.buttons["Browser.Toolbar.Button.Forward"].tapWhenHittable(in: app)
         assertWarning()
         app.buttons["Browser.Toolbar.Button.Back"].tapWhenHittable(in: app)
-        app.assertPageContains(safePageText)
+        assertPageTextIsVisible(safePageText)
         XCTAssertFalse(app.webViews.staticTexts[warningTitle].exists)
 
         app.buttons["Browser.Toolbar.Button.Forward"].tapWhenHittable(in: app)
         assertWarning()
+        assertGlobeIsVisible()
         app.webViews.buttons["Advanced"].tapWhenHittable(in: app)
         scrollUntilVisible(textContaining: "is expired")
+        scrollUntilVisible(textContaining: "Accept Risk and Visit Site")
         app.webViews.staticTexts["Accept Risk and Visit Site"].tapWhenHittable(in: app)
 
-        XCTAssertTrue(app.buttons["privacy-icon-shield.button"].waitForExistence(timeout: UITestTimeouts.navigation))
-        XCTAssertTrue(app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS[c] %@", "expired.badssl.com")
-        ).firstMatch.waitForExistence(timeout: UITestTimeouts.navigation))
+        assertExpiredSiteIsLoaded()
         app.buttons["Browser.Toolbar.Button.Back"].tapWhenHittable(in: app)
-        app.assertPageContains(safePageText)
+        assertPageTextIsVisible(safePageText)
         app.buttons["Browser.Toolbar.Button.Forward"].tapWhenHittable(in: app)
-        XCTAssertTrue(app.buttons["privacy-icon-shield.button"].waitForExistence(timeout: UITestTimeouts.navigation))
-        XCTAssertTrue(app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS[c] %@", "expired.badssl.com")
-        ).firstMatch.waitForExistence(timeout: UITestTimeouts.navigation))
+        assertExpiredSiteIsLoaded()
     }
 
     func testWrongHostCertificateShowsItsSpecificWarning() {
@@ -86,7 +90,38 @@ final class CertificateWarningUITests: UITestCase {
     }
 
     private func assertWarning() {
-        XCTAssertTrue(app.webViews.staticTexts[warningTitle].waitForExistence(timeout: UITestTimeouts.navigation))
+        assertPageTextIsVisible(warningTitle)
+    }
+
+    private func assertExpiredSiteIsLoaded() {
+        XCTAssertTrue(app.webViews.staticTexts[warningTitle].waitForNonExistence(timeout: UITestTimeouts.navigation))
+        let shield = app.buttons["privacy-icon-shield.button"]
+        XCTAssertTrue(shield.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation))
+        let content = app.webViews.staticTexts.matching(NSPredicate(
+            format: "label MATCHES %@",
+            #"^expired\.\s*(badssl\.com)?$"#
+        )).firstMatch
+        XCTAssertTrue(content.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
+                      "The loaded expired-site content is not visible.")
+        let host = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR value == %@ OR value == %@",
+            "expired.badssl.com",
+            "https://expired.badssl.com",
+            "https://expired.badssl.com/"
+        )).firstMatch
+        XCTAssertTrue(host.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
+                      "The accepted site's exact host is not visible.")
+    }
+
+    private func assertPageTextIsVisible(_ text: String) {
+        let content = app.webViews.staticTexts[text]
+        XCTAssertTrue(content.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
+                      "Page text '\(text)' is not visible.")
+    }
+
+    private func assertGlobeIsVisible() {
+        let globe = app.descendants(matching: .any)["Globe-24"]
+        XCTAssertTrue(globe.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence))
     }
 
     private func assertCertificateWarning(url: String, detail: String) {
@@ -94,17 +129,13 @@ final class CertificateWarningUITests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["Globe-24"].waitForExistence(timeout: UITestTimeouts.elementExistence))
         app.webViews.buttons["Advanced"].tapWhenHittable(in: app)
         scrollUntilVisible(textContaining: detail)
-        XCTAssertTrue(app.webViews.staticTexts.containing(
+        XCTAssertTrue(app.webViews.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] %@", detail)
         ).firstMatch.exists)
     }
 
     private func scrollUntilVisible(textContaining text: String) {
-        let detail = app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
-        let deadline = Date().addingTimeInterval(UITestTimeouts.navigation)
-        while !detail.isHittable && Date() < deadline {
-            app.webViews.firstMatch.swipeUp()
-        }
-        XCTAssertTrue(detail.isHittable, "Certificate detail '(text)' did not become visible.")
+        let detail = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
+        app.webViews.firstMatch.swipeUpToReveal(detail, timeout: UITestTimeouts.navigation)
     }
 }

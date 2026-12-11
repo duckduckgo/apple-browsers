@@ -26,6 +26,8 @@ struct TabSidebarRowState: Equatable {
     var isCompact = false
     /// Set, the row is a tile of the pinned grid: favicon only, on this resting fill.
     var tileFill: NSColor?
+    /// Set in the rail, the row's final width; its favicon is placed for it while the row narrows.
+    var railRowWidth: CGFloat?
 
     var isGridTile: Bool { tileFill != nil }
 }
@@ -99,6 +101,7 @@ final class TabSidebarItemView: NSCollectionViewItem {
             cell.clear()
         }
         cell.widthStage = widthStage
+        cell.contentWidth = state.railRowWidth
         tileFillView.color = state.tileFill
         tileFillView.isHidden = !state.isGridTile
         configureFavicon(previous: isNewItem ? nil : previous, animated: animated)

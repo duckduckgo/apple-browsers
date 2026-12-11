@@ -87,15 +87,18 @@ public class Favicons: FaviconManaging {
     let sourcesProvider: FaviconSourcesProvider
     let downloader: NotFoundCachingDownloader
     let fireproofing: Fireproofing
+    let networkLoads: FaviconNetworkLoadCoordinator
 
     let userAgentManager: UserAgentManaging = DefaultUserAgentManager.shared
 
     init(sourcesProvider: FaviconSourcesProvider = DefaultFaviconSourcesProvider(),
          downloader: NotFoundCachingDownloader = NotFoundCachingDownloader(),
-         fireproofing: Fireproofing = UserDefaultsFireproofing()) {
+         fireproofing: Fireproofing = UserDefaultsFireproofing(),
+         networkLoads: FaviconNetworkLoadCoordinator = FaviconNetworkLoadCoordinator()) {
         self.sourcesProvider = sourcesProvider
         self.downloader = downloader
         self.fireproofing = fireproofing
+        self.networkLoads = networkLoads
 
         // Prevents the caches being cleaned up
         NotificationCenter.default.removeObserver(Constants.fireproofCache)
@@ -159,6 +162,10 @@ public class Favicons: FaviconManaging {
             Constants.caches[cacheType]?.clearMemoryCache()
         }
 
+        if cacheType == .tabs {
+            networkLoads.removeAllFailures()
+        }
+
         return .success(())
     }
 
@@ -190,6 +197,7 @@ public class Favicons: FaviconManaging {
     
     public func removeTabFavicons(forDomains domains: [String]) -> Result<Void, Error> {
         domains.forEach { removeTabFavicon(forDomain: $0) }
+        networkLoads.removeFailures(forDomains: domains)
         return .success(())
     }
 
@@ -283,6 +291,11 @@ public class Favicons: FaviconManaging {
             return
         }
 
+        guard networkLoads.begin(domain: domain, completion: completion) else { return }
+        let finishLoad: (UIImage?) -> Void = { [networkLoads] image in
+            networkLoads.finish(domain: domain, image: image)
+        }
+
         let bestSources = [
             imageUrl,
             sourcesProvider.mainSource(forDomain: domain)
@@ -293,11 +306,11 @@ public class Favicons: FaviconManaging {
         // Try LinkPresentation first, before falling back to standard favicon fetching logic.
         retrieveLinkPresentationImage(from: domain) {
             guard let image = $0, image.size.width >= Constants.targetImageSizePoints else {
-                self.retrieveBestImage(bestSources: bestSources, additionalSources: additionalSources, completion: completion)
+                self.retrieveBestImage(bestSources: bestSources, additionalSources: additionalSources, completion: finishLoad)
                 return
             }
 
-            completion(image)
+            finishLoad(image)
         }
     }
 

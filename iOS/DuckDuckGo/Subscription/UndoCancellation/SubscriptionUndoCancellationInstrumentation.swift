@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import DDGError
 import Foundation
 import PixelKit
 import Subscription
@@ -29,10 +30,24 @@ protocol SubscriptionUndoCancellationInstrumenting: AnyObject {
     func subscriptionRefreshedAfterPurchase(_ subscription: DuckDuckGoSubscription)
 }
 
-enum SubscriptionUndoCancellationError: Error {
+enum SubscriptionUndoCancellationError: DDGError {
     /// In the sandbox, and possibly in some cases in production (unconfirmed), the App Store re-purchase can return
     /// success without showing a purchase sheet, and the backend confirms it, while the subscription still has auto-renewal off.
     case renewalNotRestored
+
+    static let errorDomain = "com.duckduckgo.subscription.undoCancellation"
+
+    var errorCode: Int {
+        switch self {
+        case .renewalNotRestored: return 1
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .renewalNotRestored: return "Renewal not restored after re-purchase"
+        }
+    }
 }
 
 final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting {

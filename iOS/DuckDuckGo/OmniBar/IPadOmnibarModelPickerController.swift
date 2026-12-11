@@ -158,6 +158,11 @@ final class IPadOmnibarModelPickerController {
         }
     }
 
+    /// The usage card's subscription offer, attributed to the address bar's usage limit.
+    func presentUsageLimitPurchaseFlow() {
+        upsellPresenter.presentPurchaseFlow(origin: .addressBarUsageLimit)
+    }
+
     /// Re-applies a model selection that was blocked behind an upsell once a subscription
     /// refresh has granted the user access. Invoked after `/models` re-fetches.
     func handleModelsUpdated() {

@@ -136,28 +136,29 @@ struct DuckAIWelcomeStackView: View {
                 DuckAIWelcomeView(band: welcomeBand)
             } else {
                 sections(layout.sectionsBottomUp)
-                    .modifier(RidesWithFocusedCard(ride: cardRide))
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
     }
 
     /// Scrolls once the sections outgrow the space between the top bar and the card; otherwise they rest on the card.
+    /// Starting below the band's top clips scrolled sections there instead of passing them under the top bar's buttons.
     private func sections(_ sectionsBottomUp: [DuckAIWelcomeSection]) -> some View {
-        GeometryReader { geometry in
+        GeometryReader { space in
+            let topBarClearance = max(welcomeBand.top - space.frame(in: .global).minY, 0) + Metrics.gapBelowTopBar
             ScrollView {
                 VStack(spacing: Metrics.sectionSpacing) {
                     ForEach(sectionsBottomUp.reversed(), id: \.self, content: section)
                 }
                 .padding(.bottom, inputBottomClearance + Metrics.gapAboveInput)
-                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .bottom)
+                .frame(maxWidth: .infinity, minHeight: space.size.height - topBarClearance, alignment: .bottom)
             }
             .defaultScrollAnchorBottomIfAvailable()
             .scrollDismissesKeyboardIfAvailable()
             .clipped()
+            .modifier(RidesWithFocusedCard(ride: cardRide))
+            .padding(.top, topBarClearance)
         }
-        // Starting below the top bar clips scrolled sections there instead of passing them under its buttons.
-        .padding(.top, Metrics.topBarClearance)
     }
 
     @ViewBuilder
@@ -194,10 +195,9 @@ struct DuckAIWelcomeStackView: View {
     }
 
     private enum Metrics {
-        /// Keeps every section clear of the focused top bar.
-        static let topBarClearance: CGFloat = 70
         static let horizontalMargin: CGFloat = 16
         static let sectionSpacing: CGFloat = 16
+        static let gapBelowTopBar: CGFloat = 10
         static let gapAboveInput: CGFloat = 8
     }
 }

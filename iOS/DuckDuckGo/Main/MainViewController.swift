@@ -5921,6 +5921,10 @@ class MainViewController: UIViewController {
     private func prepareTabForDuckAILoad(_ tab: Tab?, recipient: TabViewController?, request: AIChatOpeningRequest) {
         guard let tab else { return }
         tab.duckAIEntrySource = request.source
+        // The Recent Chats widget's field opens a new chat ready to type, as the Search widget's field starts a search.
+        if request.source == .widgetRecentChats, !request.hasEntryPrompt {
+            tab.newChatInputRequest = DuckAINewChatInputRequest()
+        }
         markAddressBarPromptHandoverIfNeeded(to: recipient, source: request.source,
                                              isAutoSubmitted: request.promptInfo.hasAutoSubmittedQuery)
         if case .sharedHandler(let query, _, _) = request.prompt {

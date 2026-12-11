@@ -416,6 +416,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218312902503176
     case aiChatContextualAttachMoreTabs
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221407333186679?focus=true
+    case aiChatTabSwitcherMenus
+
     /// Address-bar Duck.ai menu plus the floating contextual input. iPhone only.
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1215757651854873
     case aiChatContextualFloatingInput
@@ -1134,6 +1137,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.switchToTab))
         case .aiChatContextualAttachMoreTabs:
             Config(source: .remoteReleasable(AIChatSubfeature.contextualAttachMoreTabs))
+        case .aiChatTabSwitcherMenus:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.tabSwitcherMenus))
         case .aiChatContextualFloatingInput:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.contextualFloatingInput))
         case .unifiedToggleInputAttachmentPaste:

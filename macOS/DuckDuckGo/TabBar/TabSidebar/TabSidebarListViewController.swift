@@ -73,8 +73,6 @@ final class TabSidebarListViewController: NSViewController {
     /// The tab whose crash explanation is open, and the indicator it hangs from.
     var crashInfoAnchor: (id: TabIdentifier, view: NSView)?
     /// Counts layout changes under way; tiles go without fills until the last one settles.
-    private var morphGeneration = 0
-    private var isMorphing: Bool { morphGeneration > 0 }
 
     init(configuration: Configuration) {
         self.configuration = configuration
@@ -211,22 +209,12 @@ final class TabSidebarListViewController: NSViewController {
             applyConfiguration(animated: false)
             return
         }
-        morphGeneration += 1
-        let generation = morphGeneration
         let unfurl = TabSidebarMetrics.Unfurl.to(configuration.layout)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = unfurl.duration
             context.timingFunction = unfurl.timing
             context.allowsImplicitAnimation = true
             applyConfiguration(animated: true)
-        }
-        // A run loop timer rather than the group's completion, which a window that isn't drawn never reaches.
-        Timer.scheduledTimer(withTimeInterval: unfurl.duration, repeats: false) { [weak self] _ in
-            MainActor.assumeMainThread {
-                guard let self, self.morphGeneration == generation else { return }
-                self.morphGeneration = 0
-                self.reconfigureVisibleRows(animated: true)
-            }
         }
     }
 
@@ -296,11 +284,11 @@ final class TabSidebarListViewController: NSViewController {
     private func configure(_ row: TabSidebarItemView, id: TabIdentifier, animated: Bool) {
         guard let (item, section) = itemsByID[id] else { return }
         let isTile = section == .pinned && configuration.showsPinnedGrid
-        // Pinned tabs rest on a fill as grid tiles and in the rail; the hover panel's list keeps them plain.
+        // Pinned tabs rest on a fill as grid tiles and in the rail, and keep it as they move between the two; the hover panel's list keeps them plain.
         let hasFill = section == .pinned && (isTile || configuration.isCompact)
         let state = TabSidebarRowState(isSelected: id == content.selectedID, isPinned: section == .pinned, isCompact: configuration.isCompact,
                                        isGridTile: isTile,
-                                       tileFill: hasFill && !isMorphing ? configuration.style.color(.containerFillSecondary) : nil,
+                                       tileFill: hasFill ? configuration.style.color(.containerFillSecondary) : nil,
                                        railRowWidth: configuration.isCompact ? configuration.railWidth - 2 * configuration.horizontalPadding : nil)
         row.configure(item: item, state: state, animated: animated)
     }

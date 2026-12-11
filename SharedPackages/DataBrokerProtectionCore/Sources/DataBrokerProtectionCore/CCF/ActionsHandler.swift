@@ -18,52 +18,60 @@
 
 import Foundation
 
+/// Web runners call this from overlapping tasks (script message callbacks, timers, cancellation),
+/// so the action list and position are locked.
 public class ActionsHandler {
+    private let lock = NSLock()
     private var lastExecutedActionIndex: Int?
+    private var lockedActions: [Action]
 
     var captchaTransactionId: CaptchaTransactionId?
 
     public let stepType: StepType
 
-    private(set) var actions: [Action]
+    var actions: [Action] {
+        lock.withLock { lockedActions }
+    }
 
     public init(stepType: StepType, actions: [Action]) {
         self.stepType = stepType
-        self.actions = actions
+        self.lockedActions = actions
     }
 
     public func currentAction() -> Action? {
-        guard let lastExecutedActionIndex = self.lastExecutedActionIndex else { return nil }
+        lock.withLock {
+            guard let lastExecutedActionIndex, lastExecutedActionIndex < lockedActions.count else { return nil }
 
-        if lastExecutedActionIndex < actions.count {
-            return actions[lastExecutedActionIndex]
-        } else {
-            return nil
+            return lockedActions[lastExecutedActionIndex]
         }
     }
 
     public func nextAction() -> Action? {
-        guard let lastExecutedActionIndex = self.lastExecutedActionIndex else {
-            // If last executed action index is nil. Means we didn't execute any action, so we return the first action.
-            self.lastExecutedActionIndex = 0
-            return actions.first
-        }
+        lock.withLock {
+            guard let lastExecutedActionIndex else {
+                // If last executed action index is nil. Means we didn't execute any action, so we return the first action.
+                self.lastExecutedActionIndex = 0
+                return lockedActions.first
+            }
 
-        let nextActionIndex = lastExecutedActionIndex + 1
+            let nextActionIndex = lastExecutedActionIndex + 1
 
-        if nextActionIndex < actions.count {
-            self.lastExecutedActionIndex = nextActionIndex
-            return actions[nextActionIndex]
-        } else {
-            return nil // No more actions to execute
+            if nextActionIndex < lockedActions.count {
+                self.lastExecutedActionIndex = nextActionIndex
+                return lockedActions[nextActionIndex]
+            } else {
+                return nil // No more actions to execute
+            }
         }
     }
 
     public func insert(actions: [Action]) {
-        if let lastExecutedActionIndex, (lastExecutedActionIndex + 1) < self.actions.count {
-            self.actions.insert(contentsOf: actions, at: lastExecutedActionIndex + 1)
-        } else {
-            self.actions.append(contentsOf: actions)
+        lock.withLock {
+            if let lastExecutedActionIndex, (lastExecutedActionIndex + 1) < lockedActions.count {
+                lockedActions.insert(contentsOf: actions, at: lastExecutedActionIndex + 1)
+            } else {
+                lockedActions.append(contentsOf: actions)
+            }
         }
     }
 

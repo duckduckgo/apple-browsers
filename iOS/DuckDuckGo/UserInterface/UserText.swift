@@ -356,6 +356,7 @@ public struct UserText {
     public static let menuLastTab = NSLocalizedString("menuLastTab", value: "Last Tab", comment: "iPad menu bar command")
     public static let menuBack = NSLocalizedString("menuBack", value: "Back", comment: "iPad menu bar command")
     public static let menuForward = NSLocalizedString("menuForward", value: "Forward", comment: "iPad menu bar command")
+    public static let menuHome = NSLocalizedString("menuHome", value: "Home", comment: "iPad keyboard shortcut that opens the New Tab Page in the current tab")
     public static let menuClearTabsAndData = NSLocalizedString("menuClearTabsAndData", value: "Clear Tabs and Data", comment: "iPad menu bar command")
     public static let menuDuckAI = NotLocalizedString("menuDuckAI", value: "Duck.ai", comment: "iPad menu bar title. Feature name. Not translated")
     public static let menuOpenDuckAI = NSLocalizedString("menuOpenDuckAI", value: "Open Duck.ai", comment: "iPad Duck.ai menu bar command")

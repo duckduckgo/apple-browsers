@@ -5414,7 +5414,7 @@ Take back control of your personal information with the browser designed for dat
 "settings.translations.ask.to.translate.footer" = "You can also translate pages from the browser menu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo privately translates pages on your device in a few languages.";
+"settings.translations.description.accuracy" = "DuckDuckGo privately translates pages on your device in a few languages. Translations may not always be accurate.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Language Packs";

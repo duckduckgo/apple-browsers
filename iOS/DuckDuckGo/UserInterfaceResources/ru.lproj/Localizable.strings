@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Также ты можешь переводить страницы через меню браузера.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo конфиденциально переводит страницы на вашем устройстве на несколько языков.";
+"settings.translations.description.accuracy" = "DuckDuckGo конфиденциально переводит страницы на вашем устройстве на несколько языков. Переводы не всегда бывают точными.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Языковые пакеты";

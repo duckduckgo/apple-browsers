@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Можете също да превеждате страници от менюто на браузъра.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo превежда страниците поверително на устройството на няколко езика.";
+"settings.translations.description.accuracy" = "DuckDuckGo превежда страниците поверително на устройството на няколко езика. Преводите може да не са винаги точни.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Езикови пакети";

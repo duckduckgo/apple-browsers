@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Stranice možeš prevesti i iz izbornika preglednika.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo privatno prevodi stranice na tvom uređaju na nekoliko jezika.";
+"settings.translations.description.accuracy" = "DuckDuckGo privatno prevodi stranice na tvom uređaju na nekoliko jezika. Prijevodi možda nisu uvijek točni.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Jezični paketi";

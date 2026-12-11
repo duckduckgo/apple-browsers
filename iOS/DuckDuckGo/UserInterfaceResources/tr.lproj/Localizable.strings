@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Sayfaları tarayıcı menüsünden de çevirebilirsin.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo, sayfaları cihazında birkaç dilde gizliliğini koruyarak çevirir.";
+"settings.translations.description.accuracy" = "DuckDuckGo, sayfaları cihazında birkaç dilde gizliliğini koruyarak çevirir. Çeviriler her zaman doğru olmayabilir.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Dil Paketleri";

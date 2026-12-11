@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Μπορείς επίσης να μεταφράσεις σελίδες από το μενού του προγράμματος περιήγησης.";
 
 /* Translations settings header description */
-"settings.translations.description" = "Το DuckDuckGo μεταφράζει ιδιωτικά σελίδες στη συσκευή σου σε λίγες γλώσσες.";
+"settings.translations.description.accuracy" = "Το DuckDuckGo μεταφράζει ιδιωτικά σελίδες στη συσκευή σου σε λίγες γλώσσες. Οι μεταφράσεις ενδεχομένως να μην είναι πάντα ακριβείς.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Πακέτα γλωσσών";

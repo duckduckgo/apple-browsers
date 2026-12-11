@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Du kan også oversætte sider fra browserens menu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo oversætter privat sider på din enhed til et par sprog.";
+"settings.translations.description.accuracy" = "DuckDuckGo oversætter privat sider på din enhed til et par sprog. Oversættelserne er muligvis ikke altid nøjagtige.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Sprogpakker";

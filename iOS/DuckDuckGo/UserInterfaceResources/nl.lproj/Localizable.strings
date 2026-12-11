@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Je kunt pagina's ook vertalen via het browsermenu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo vertaalt pagina's op je apparaat in een paar talen, met behoud van je privacy.";
+"settings.translations.description.accuracy" = "DuckDuckGo vertaalt pagina's op je apparaat in een paar talen, met behoud van je privacy. Vertalingen zijn mogelijk niet altijd nauwkeurig.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Taalpakketten";

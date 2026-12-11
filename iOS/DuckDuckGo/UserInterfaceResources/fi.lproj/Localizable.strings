@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Voit myös kääntää sivuja selaimen valikosta.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo kääntää sivuja yksityisesti laitteellasi muutamalla kielellä.";
+"settings.translations.description.accuracy" = "DuckDuckGo kääntää sivuja yksityisesti laitteellasi muutamalla kielellä. Käännökset eivät välttämättä aina ole tarkkoja.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Kielipaketit";

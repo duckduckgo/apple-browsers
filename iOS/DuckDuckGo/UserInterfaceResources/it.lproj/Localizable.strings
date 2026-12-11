@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Puoi anche tradurre le pagine dal menu del browser.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo traduce le pagine in modo privato sul tuo dispositivo in alcune lingue.";
+"settings.translations.description.accuracy" = "DuckDuckGo traduce le pagine in modo privato sul tuo dispositivo in alcune lingue. Le traduzioni potrebbero non essere sempre precise.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Pacchetti linguistici";

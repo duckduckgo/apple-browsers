@@ -1800,7 +1800,7 @@ public struct UserText {
     public static let settingsAutomaticDataClearing = NSLocalizedString("settings.automatic.data.clearing.title", value: "Automatic Data Clearing", comment: "Settings row title for automatic data clearing")
     // MARK: Translations settings
     public static let settingsTranslations = NSLocalizedString("settings.translations", value: "Translations", comment: "Settings row and page title for web page translation")
-    public static let settingsTranslationsDescription = NSLocalizedString("settings.translations.description", value: "DuckDuckGo privately translates pages on your device in a few languages.", comment: "Translations settings header description")
+    public static let settingsTranslationsDescription = NSLocalizedString("settings.translations.description.accuracy", value: "DuckDuckGo privately translates pages on your device in a few languages. Translations may not always be accurate.", comment: "Translations settings header description")
     public static let settingsTranslationsAskToTranslate = NSLocalizedString("settings.translations.ask.to.translate", value: "Ask to Translate Pages", comment: "Translations settings toggle that shows the offer to translate a page")
     public static let settingsTranslationsAskToTranslateFooter = NSLocalizedString("settings.translations.ask.to.translate.footer", value: "You can also translate pages from the browser menu.", comment: "Footer below the Ask to Translate Pages toggle")
     public static let settingsTranslationsLanguagePacks = NSLocalizedString("settings.translations.language.packs", value: "Language Packs", comment: "Translations settings section header listing downloaded language packs")

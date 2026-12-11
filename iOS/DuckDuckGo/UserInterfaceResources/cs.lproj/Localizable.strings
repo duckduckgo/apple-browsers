@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Stránky si můžeš nechat překládat taky z nabídky prohlížeče.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo na tvém zařízení soukromě překládá stránky v několika jazycích.";
+"settings.translations.description.accuracy" = "DuckDuckGo na tvém zařízení soukromě překládá stránky v několika jazycích. Překlady nemusí být vždy přesné.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Jazykové balíčky";

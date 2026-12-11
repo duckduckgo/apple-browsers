@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Poți traduce pagini și din meniul browserului.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo traduce în mod privat paginile de pe dispozitivul tău în câteva limbi.";
+"settings.translations.description.accuracy" = "DuckDuckGo traduce în mod privat paginile de pe dispozitivul tău în câteva limbi. Traducerile pot să nu fie întotdeauna exacte.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Pachete lingvistice";

@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Puslapius taip pat gali išversti naršyklės meniu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "„DuckDuckGo“ privačiai verčia puslapius tavo įrenginyje keliomis kalbomis.";
+"settings.translations.description.accuracy" = "„DuckDuckGo“ privačiai verčia puslapius tavo įrenginyje keliomis kalbomis. Vertimai gali būti ne visada tikslūs.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Kalbų rinkiniai";

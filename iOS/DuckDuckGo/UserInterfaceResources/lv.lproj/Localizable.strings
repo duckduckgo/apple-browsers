@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Lapas vari tulkot arī pārlūkprogrammas izvēlnē.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās.";
+"settings.translations.description.accuracy" = "DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās. Tulkojumi ne vienmēr var būt precīzi.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Valodu pakotnes";

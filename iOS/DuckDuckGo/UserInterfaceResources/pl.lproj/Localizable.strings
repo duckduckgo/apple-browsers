@@ -5636,7 +5636,7 @@
 "settings.translations.ask.to.translate.footer" = "Możesz też tłumaczyć strony z menu przeglądarki.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo tłumaczy strony na Twoim urządzeniu z zachowaniem prywatności w kilku językach.";
+"settings.translations.description.accuracy" = "DuckDuckGo tłumaczy strony na Twoim urządzeniu z zachowaniem prywatności w kilku językach. Tłumaczenie może nie zawsze być dokładne.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Pakiety językowe";

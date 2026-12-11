@@ -2036,6 +2036,10 @@ class TabViewController: UIViewController {
     }
 
     public func reload() {
+        if readerModeController.state.isActive {
+            readerModeController.setActive(false)
+            return
+        }
         cancelWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
         safariRedirectHandler.reset()
@@ -2057,10 +2061,6 @@ class TabViewController: UIViewController {
     }
 
     func goBack() {
-        if readerModeController.state.isActive {
-            readerModeController.setActive(false)
-            return
-        }
         freezeMonitor.didAttemptNavigation()
         cancelWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
@@ -2758,7 +2758,7 @@ extension TabViewController: WKNavigationDelegate {
                 webExtensionManagerProvider()?.cpmMessagingHealthMonitor.handle(.navigationCommitted(tabIdentifier: tabModel.uid, url: url))
             }
             let finalURL = duckPlayerNavigationHandler.getDuckURLFor(url)
-            if navigation == nil || navigation !== readerModeController.exitNavigation {
+            if !readerModeController.consumeExitNavigation(navigation) {
                 viewModel.captureWebviewDidCommit(finalURL)
             }
             instrumentation.willLoad(url: url)
@@ -6286,7 +6286,7 @@ extension TabViewController {
 
 extension TabViewController: Navigatable {
     public var canGoBack: Bool {
-        let webViewCanGoBack = readerModeController.state.isActive || webView.canGoBack
+        let webViewCanGoBack = webView.canGoBack
         let navigatedToError = webView.url != nil && isError
         return webViewCanGoBack || navigatedToError || openingTab != nil
     }

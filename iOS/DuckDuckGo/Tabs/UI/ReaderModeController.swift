@@ -67,13 +67,21 @@ final class ReaderModeController {
     }
 
     private(set) var readerNavigation = ReaderTabNavigation()
-    private(set) var exitNavigation: WKNavigation?
+    private weak var exitNavigation: WKNavigation?
+    private var isHistoryTraversal = false
+
+    func consumeExitNavigation(_ navigation: WKNavigation?) -> Bool {
+        guard let navigation, navigation === exitNavigation else { return false }
+        exitNavigation = nil
+        return true
+    }
 
     private func suspendScripts(_ suspended: Bool) {
         (webView?.configuration.userContentController as? UserContentController)?.setReaderScriptsSuspended(suspended)
     }
 
     func prepareNavigation(_ action: WKNavigationAction) {
+        isHistoryTraversal = action.navigationType == .backForward
         let isReaderLoad = action.navigationType == .other && action.request.url != nil && action.request.url == readerNavigation.requestURL
         suspendScripts(isReaderLoad)
     }
@@ -82,6 +90,12 @@ final class ReaderModeController {
         guard let webView else { return false }
         if let navigation, navigation === readerNavigation.navigation {
             readerNavigation.didCommit(in: webView)
+            return true
+        }
+        if readerNavigation.takeReaderEntry(in: webView), isHistoryTraversal {
+            // WebKit can revive the simulated body from its page cache. Own the reload so
+            // this commit and the live replacement are both excluded from visit capture.
+            exitNavigation = webView.reload()
             return true
         }
         pageChanged()
@@ -325,6 +339,12 @@ final class ReaderTabNavigation {
     private(set) var navigation: WKNavigation?
     private(set) var requestURL: URL?
     private var documentID: String?
+    private var readerEntries = Set<WKBackForwardListItem>()
+
+    func takeReaderEntry(in webView: WKWebView) -> Bool {
+        guard let item = webView.backForwardList.currentItem else { return false }
+        return readerEntries.remove(item) != nil
+    }
 
     func load(_ article: ReaderArticle, in webView: WKWebView) -> Bool {
         guard navigation == nil, let url = webView.url else { return false }
@@ -337,9 +357,11 @@ final class ReaderTabNavigation {
         return true
     }
 
-    /// WebKit can put even a simulated response in its page cache. Hide it before caching,
-    /// then request the live article if Back or Forward revives that particular document.
+    /// Keep the native history item identity so same-URL live entries remain distinguishable.
     func didCommit(in webView: WKWebView) {
+        let list = webView.backForwardList
+        readerEntries.formIntersection(list.backList + list.forwardList)
+        if let item = list.currentItem { readerEntries.insert(item) }
         guard let documentID else { return }
         webView.callAsyncJavaScript("""
             if (document.readyState === 'loading') {
@@ -348,7 +370,6 @@ final class ReaderTabNavigation {
             const root = document.documentElement;
             if (root?.dataset.readerDocument !== id) return;
             window.addEventListener('pagehide', () => { root.hidden = true; }, { once: true });
-            window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
             document.addEventListener('click', event => {
                 const link = event.target.closest?.('a[href]');
                 if (!link || !link.hash || link.origin !== location.origin ||

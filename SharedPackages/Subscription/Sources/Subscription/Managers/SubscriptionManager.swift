@@ -289,7 +289,7 @@ public final class DefaultSubscriptionManager: SubscriptionManager {
 
     var oAuthClient: any OAuthClient
     private let _storePurchaseManager: StorePurchaseManager?
-    private let subscriptionEndpointService: SubscriptionEndpointService
+    let subscriptionEndpointService: SubscriptionEndpointService
     private let subscriptionCachingService: SubscriptionCachingService
     private let pixelHandler: SubscriptionPixelHandling
     /// Recovers the current token after a rejected refresh or when none is stored. When nil, no recovery is attempted.

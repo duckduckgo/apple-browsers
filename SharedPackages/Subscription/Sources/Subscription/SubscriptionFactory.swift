@@ -234,9 +234,12 @@ public enum SubscriptionFactory {
     }
 
     /// Builds the subscription stack described by `configuration`.
-    /// - Parameter configuration: The process and the dependencies it provides.
+    /// - Parameters:
+    ///   - configuration: The process and the dependencies it provides.
+    ///   - keychainOperations: The keychain the token containers are read from and written to. Not used by `.vpnSystemExtension`.
     /// - Returns: The subscription manager, with token recovery set up when the role uses it.
-    private static func make(_ configuration: SubscriptionConfiguration) -> DefaultSubscriptionManager {
+    static func make(_ configuration: SubscriptionConfiguration,
+                     keychainOperations: KeychainOperationsProviding = DefaultKeychainOperations()) -> DefaultSubscriptionManager {
         let environment = configuration.environment
         let pixelHandler = configuration.pixelHandler
         let userDefaults = configuration.userDefaults
@@ -264,7 +267,8 @@ public enum SubscriptionFactory {
             guard let keychainType = configuration.keychainType else {
                 preconditionFailure("The \(role) role needs a keychain type")
             }
-            let manager = KeychainManager(attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
+            let manager = KeychainManager(keychainOperations: keychainOperations,
+                                          attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: keychainType),
                                           pixelHandler: pixelHandler)
             keychainManager = manager
             let source = role.keychainErrorSource

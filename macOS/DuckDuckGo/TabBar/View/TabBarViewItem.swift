@@ -315,10 +315,30 @@ final class TabBarItemCellView: NSView {
     override func layout() {
         super.layout()
 
-        // The sidebar's grid-rail morph lays out inside an animation, so the content moves with the cell instead of jumping ahead of it.
-        guard !isVertical else { return layout(widthStage: widthStage) }
+        let moving = (isVertical ? [faviconView.layer, backgroundView.layer] : []).compactMap { $0 }.map { layer in
+            let shown = layer.presentation() ?? layer
+            return (layer, shown.position, shown.bounds.size)
+        }
         withoutAnimation {
             layout(widthStage: widthStage)
+        }
+        for (layer, position, size) in moving {
+            follow(layer, from: position, size: size)
+        }
+    }
+
+    /// In the sidebar's grid-rail morph, moves a subview with the cell's resize instead of letting it jump to where it ends.
+    private func follow(_ layer: CALayer, from position: CGPoint, size: CGSize) {
+        guard position != layer.position || size != layer.bounds.size,
+              let resize = self.layer?.animation(forKey: "bounds") as? CABasicAnimation else { return }
+        for (keyPath, value) in [("position", NSValue(point: position)), ("bounds.size", NSValue(size: size))] {
+            let move = CABasicAnimation(keyPath: keyPath)
+            move.fromValue = value
+            move.beginTime = resize.beginTime
+            move.duration = resize.duration
+            move.timingFunction = resize.timingFunction
+            move.fillMode = .backwards
+            layer.add(move, forKey: keyPath)
         }
     }
 
@@ -326,12 +346,8 @@ final class TabBarItemCellView: NSView {
         mouseOverView.frame = bounds
 
         if backgroundView.frame != bounds {
-            if isVertical {
+            withoutAnimation {
                 backgroundView.frame = bounds
-            } else {
-                withoutAnimation {
-                    backgroundView.frame = bounds
-                }
             }
         }
 

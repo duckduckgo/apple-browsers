@@ -18,13 +18,14 @@
 
 import AIChat
 import Foundation
-import PrivacyConfig
 
 /// What running a selection action asks Duck.ai to do.
 enum SelectionSkillRequest: Equatable {
     /// Attach the selection to the sidebar without a prompt.
     case ask
-    case summarize
+    /// `prompt` reaches Duck.ai only while `aiChatSidebarSkills` is on. Without it, Duck.ai's own summarize tool runs.
+    case summarize(prompt: String)
+    /// The translator resolves the prompt, as it does for the context menu item and the shortcut.
     case translate(targetLanguage: String, sourceLanguage: String?)
     /// Submit `prompt`, placeholders filled in, with the selection attached.
     case skill(name: String, prompt: String)
@@ -33,37 +34,54 @@ enum SelectionSkillRequest: Equatable {
 /// The selection skills as actions, shared by the selection toolbar and the context menu's Duck.ai submenu so both
 /// offer the same actions and send the same requests.
 ///
-/// The bundled selection skills decide which actions exist, their order, the selections they fit and their labels. A
-/// user skill of the same name only replaces the prompt, as on Windows. It comes from the skill store, which runs only
-/// while `aiChatSidebarSkills` is on, so without the flag every prompt is the bundled one.
+/// The skills are the bundled ones merged with the user's, by the skill store's rules, as on Windows: a user skill
+/// with a bundled skill's name replaces the whole skill, and a new user selection skill adds an action. The user skills
+/// come from the store, which reads them only while `aiChatSidebarSkills` is on, so without the flag these are the
+/// bundled skills.
 final class SelectionSkillActions {
+
+    /// Used when the Summarize skill's prompt is blank, as on Windows.
+    static let defaultSummarizePrompt = "Summarize the selected text."
+    /// Used when the Translate skill's prompt is blank, as on Windows.
+    static let defaultTranslatePrompt = "Translate the selected text into {language}."
 
     /// Not read at init, so the skill files aren't read at launch for users who never select text with the tools on.
     var skills: [AIChatSkill] {
-        skillsProvider().filter { $0.scope == .selection }.map(withUserPrompt)
+        allSkills.filter { $0.scope == .selection }
     }
-    private let skillsProvider: () -> [AIChatSkill]
-    private let userSkill: (String) -> AIChatSkill?
-    private let featureFlagger: FeatureFlagger?
+    private var allSkills: [AIChatSkill] {
+        AIChatSkillStore.merge(user: userSkills(), bundled: bundledSkills())
+    }
+    private let bundledSkills: () -> [AIChatSkill]
+    private let userSkills: () -> [AIChatSkill]
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     private let userLanguage: () -> String
 
-    init(skills: @escaping @autoclosure () -> [AIChatSkill] = AIChatBundledSkills.selectionSkills,
-         userSkill: @escaping (_ named: String) -> AIChatSkill? = { _ in nil },
-         featureFlagger: FeatureFlagger? = nil,
+    init(skills: @escaping @autoclosure () -> [AIChatSkill] = AIChatBundledSkills.all,
+         userSkills: @escaping () -> [AIChatSkill] = { [] },
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          userLanguage: @escaping () -> String = AIChatTranslator.userLanguage) {
-        self.skillsProvider = skills
-        self.userSkill = userSkill
-        self.featureFlagger = featureFlagger
+        self.bundledSkills = skills
+        self.userSkills = userSkills
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.userLanguage = userLanguage
+    }
+
+    /// The prompt the Summarize context menu item and shortcut send, whatever the skill's scope, as on Windows.
+    func summarizePrompt() -> String {
+        promptOr(skill(named: AIChatBundledSkills.summarizeSelection)?.prompt, Self.defaultSummarizePrompt)
+    }
+
+    /// The prompt every Translate entry point sends, whatever the skill's scope, as on Windows.
+    func translatePrompt(into targetLanguage: String) -> String {
+        let prompt = promptOr(skill(named: AIChatBundledSkills.translateSelection)?.prompt, Self.defaultTranslatePrompt)
+        return AIChatSkillTemplate.applyingLanguage(targetLanguage, to: prompt)
     }
 
     /// The choices a skill's prompt takes. Translate always takes a target language, even from a prompt that doesn't
     /// name it, since its request carries the language to Duck.ai's own translate tool.
     func parameter(of skill: AIChatSkill) -> SelectionSkillParameter? {
-        if AIChatSkillTemplate.hasLanguage(skill.prompt) || skill.name == AIChatBundledSkills.translateSelection {
+        if AIChatSkillTemplate.hasLanguage(skill.prompt) || Self.isNamed(skill.name, AIChatBundledSkills.translateSelection) {
             return .languages(userLanguage: userLanguage())
         }
         if AIChatSkillTemplate.hasTone(skill.prompt) {
@@ -74,7 +92,7 @@ final class SelectionSkillActions {
 
     /// Ask, Summarize and Translate keep the setting each had as a separate context menu item.
     func isAvailable(_ actionID: String) -> Bool {
-        switch actionID {
+        switch actionID.lowercased() {
         case SelectionAction.askID:
             return aiChatMenuConfiguration.shouldDisplaySelectionContextMenuItem
         case AIChatBundledSkills.summarizeSelection:
@@ -102,60 +120,39 @@ final class SelectionSkillActions {
         if actionID == SelectionAction.askID {
             return .ask
         }
-        guard let skill = skills.first(where: { $0.name == actionID }) else { return nil }
+        guard let skill = skill(named: actionID), skill.scope == .selection else { return nil }
 
         let skillParameter = self.parameter(of: skill)
         if let skillParameter, !skillParameter.options.contains(where: { $0.value == parameter }) {
             return nil
         }
 
-        // Without the flag, Summarize and Translate keep Duck.ai's structured tools, so remote config can take the
-        // prompt payload back.
-        if featureFlagger?.isFeatureOn(.aiChatSidebarSkills) != true {
-            switch skill.name {
-            case AIChatBundledSkills.summarizeSelection:
-                return .summarize
-            case AIChatBundledSkills.translateSelection:
-                guard let parameter else { return nil }
-                return .translate(targetLanguage: parameter, sourceLanguage: sourceLanguage)
-            default:
-                break
-            }
+        // Summarize and Translate keep their own requests, which the context menu items and the shortcut also send, so
+        // every entry point shares the fallback to Duck.ai's structured tools and the summarize and translate pixels.
+        switch skill.name.lowercased() {
+        case AIChatBundledSkills.summarizeSelection:
+            let prompt = filled(promptOr(skill.prompt, Self.defaultSummarizePrompt), parameter: skillParameter, value: parameter)
+            return .summarize(prompt: withReplyLanguage(prompt, for: skill, parameter: skillParameter))
+        case AIChatBundledSkills.translateSelection:
+            guard let parameter else { return nil }
+            return .translate(targetLanguage: parameter, sourceLanguage: sourceLanguage)
+        default:
+            let prompt = filled(skill.prompt, parameter: skillParameter, value: parameter)
+            return .skill(name: skill.name, prompt: withReplyLanguage(prompt, for: skill, parameter: skillParameter))
         }
-        let prompt = filled(skill.prompt, parameter: skillParameter, value: parameter)
-        return .skill(name: skill.name, prompt: withReplyLanguage(prompt, for: skill, parameter: skillParameter))
     }
 
-    /// Same checks as Windows. The `{tone}` rule that keeps a skill off Duck.ai doesn't apply: an override of Change
-    /// Tone needs `{tone}`, which this side fills.
-    private func withUserPrompt(_ skill: AIChatSkill) -> AIChatSkill {
-        guard let user = userSkill(skill.name),
-              user.origin == .user,
-              user.scope == .selection,
-              !user.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              user.prompt.utf8.count <= AIChatPublishedSkills.maxPromptBytes else {
-            return skill
-        }
-        return AIChatSkill(name: skill.name,
-                           label: skill.label,
-                           description: skill.description,
-                           icon: skill.icon,
-                           order: skill.order,
-                           scope: skill.scope,
-                           jsonLdType: skill.jsonLdType,
-                           ogType: skill.ogType,
-                           domain: skill.domain,
-                           fallbackOnly: skill.fallbackOnly,
-                           disableModelInvocation: skill.disableModelInvocation,
-                           hasPresentation: skill.hasPresentation,
-                           selectionTypes: skill.selectionTypes,
-                           editable: skill.editable,
-                           condition: skill.condition,
-                           minLength: skill.minLength,
-                           maxLength: skill.maxLength,
-                           prompt: user.prompt,
-                           localizedLabel: skill.localizedLabel,
-                           origin: skill.origin)
+    private func skill(named name: String) -> AIChatSkill? {
+        allSkills.first { Self.isNamed($0.name, name) }
+    }
+
+    private static func isNamed(_ name: String, _ other: String) -> Bool {
+        name.caseInsensitiveCompare(other) == .orderedSame
+    }
+
+    private func promptOr(_ prompt: String?, _ fallback: String) -> String {
+        guard let prompt, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return fallback }
+        return prompt
     }
 
     private func filled(_ prompt: String, parameter: SelectionSkillParameter?, value: String?) -> String {

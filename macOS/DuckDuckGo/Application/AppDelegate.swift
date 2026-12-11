@@ -928,8 +928,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         aiChatSkillStore.run(isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.aiChatSidebarSkills) },
                              changes: featureFlagger.updatesPublisher)
-        selectionSkillActions = SelectionSkillActions(userSkill: aiChatSkillStore.userSkill(named:),
-                                                      featureFlagger: featureFlagger,
+        selectionSkillActions = SelectionSkillActions(userSkills: { [aiChatSkillStore] in aiChatSkillStore.currentUserSkills },
                                                       aiChatMenuConfiguration: aiChatMenuConfiguration)
         selectionToolsConfigs = SelectionToolsConfigs(
             featureFlagger: featureFlagger,

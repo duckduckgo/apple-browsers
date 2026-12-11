@@ -31,6 +31,8 @@ public final class LaunchOptionsHandler {
 
     // Used by debug controller
     public static let isOnboardingCompleted = "isOnboardingCompleted"
+    /// Set for one launch by `debug.disableAnimations` in a launch profile. Read only in UI test mode.
+    public static let disableAnimations = "disableAnimations"
 
     private static let appVariantName = "currentAppVariant"
     private static let automationPort = "automationPort"
@@ -242,7 +244,8 @@ extension LaunchOptionsHandler {
         featureFlagOverrideStore: KeyValueStoring,
         configRolloutStore: UserDefaults
     ) {
-        if isUITesting && environment["UITEST_DISABLE_ANIMATIONS"] == "1" {
+        if isUITesting,
+           userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.disableAnimations] as? String == "true" {
             UIView.setAnimationsEnabled(false)
         }
 

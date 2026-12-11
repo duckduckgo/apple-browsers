@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "BrowserPrivacy", targets: ["BrowserPrivacy"])
     ],
     dependencies: [
+        .package(path: "../AIChatShare"),
         .package(path: "../AppEnvironment"),
         .package(path: "../AppTelemetry"),
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
@@ -36,6 +37,7 @@ let package = Package(
         .target(
             name: "BrowserPrivacy",
             dependencies: [
+                .product(name: "AIChatShare", package: "AIChatShare"),
                 .product(name: "AppEnvironment", package: "AppEnvironment"),
                 .product(name: "AppExtensionTelemetry", package: "AppTelemetry"),
                 .product(name: "AppTelemetry", package: "AppTelemetry"),

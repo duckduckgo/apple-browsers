@@ -656,6 +656,7 @@ class SyncSettingsViewController: UIHostingController<SimplifiedSyncSettingsView
         }
         do {
             try await authenticateUser()
+            syncSetupDeviceAuthPassed(withinGracePeriod: !isPromptNeeded)
             if isPromptNeeded {
                 fireSyncSetupPixel(event: .authenticationResult(.succeeded, source: .deepLink))
             }

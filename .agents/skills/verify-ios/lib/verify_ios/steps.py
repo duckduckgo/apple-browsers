@@ -16,6 +16,7 @@ import urllib.parse
 
 from . import env
 from .env import Failed
+from .vt import note_gap, vtrace
 
 IDS = {
     "iphone": dict(dismiss="id=UnifiedToggleInput.Button.Dismiss", fire="id=Browser.Toolbar.Button.Fire",
@@ -602,3 +603,61 @@ def recover_with_code(ios, code):
             return False
     raise Failed("recovery showed neither the success screen nor \"Sync failed.\" within 60 s",
                  runner=dict(code="TIMEOUT"))
+
+
+# ---------------------------------------------------------------- tracing (no effect outside a traced device run)
+NOT_STEPS = {"ids"}   # helpers that take `ios` but aren't a user action
+
+
+def _feature_maps():
+    """{step name: feature map name} from ../../features/. A step belongs to the feature whose step bullets
+    ("- **Send.** `steps.send_duckai_prompt(ios, prompt)` …") name it, preferring a map that writes it as a call;
+    otherwise to shared-steps when shared-steps.md documents it. A step no map names has no entry."""
+    folder = os.path.join(env.SKILL, "features")
+    called, named, shared = {}, {}, set()
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not name.endswith(".md") or name == "README.md":
+            continue
+        with open(os.path.join(folder, name)) as f:
+            text = f.read()
+        if name == "shared-steps.md":
+            shared.update(re.findall(r"steps\.(\w+)", text))
+            for bullet in re.findall(r"^- `.*", text, re.M):   # "- `tab_count`, `expect_tab_count`: …"
+                shared.update(re.findall(r"`(\w+)`", bullet.split(":", 1)[0]))
+            continue
+        for bullet in re.findall(r"^- \*\*.*(?:\n  .*)*", text, re.M):
+            for step in re.findall(r"steps\.(\w+)\(", bullet):
+                called.setdefault(step, name[:-3])
+            for step in re.findall(r"steps\.(\w+)", bullet):
+                named.setdefault(step, name[:-3])
+    return {**{step: "shared-steps" for step in shared}, **named, **called}
+
+
+def _traced_step(fn, maps):
+    import functools
+
+    @functools.wraps(fn)
+    def step(*args, **kw):
+        if vtrace.current() is None:
+            return fn(*args, **kw)
+        if not vtrace.inside("step"):   # a step called by another step is part of that one
+            vtrace.count("step_call", step=fn.__name__)
+        with vtrace.span("step", fn.__name__, map=maps.get(fn.__name__)):
+            try:
+                return fn(*args, **kw)
+            except Exception as e:
+                note_gap(e)
+                raise
+    return step
+
+
+def _trace_steps():
+    import inspect
+    maps = _feature_maps()
+    for name, fn in list(globals().items()):
+        if (inspect.isfunction(fn) and fn.__module__ == __name__ and not name.startswith("_") and name not in NOT_STEPS
+                and list(inspect.signature(fn).parameters)[:1] == ["ios"]):
+            globals()[name] = _traced_step(fn, maps)
+
+
+_trace_steps()

@@ -242,6 +242,7 @@ private final class MockPromptPresenter: WebExtensionUpdatePermissionsPromptPres
     private(set) var onRemove: (() -> Void)?
 
     func present(extensionName: String,
+                 extensionIcon: NSImage?,
                  permissions: [String],
                  identifier: String,
                  relativeTo view: NSView,

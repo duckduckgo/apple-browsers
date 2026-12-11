@@ -2564,61 +2564,13 @@
       }
     },
     "pir.assisted.back" : {
-      "comment" : "Closes the completed removal window and returns to the dashboard.",
+      "comment" : "Closes the finished removal window and returns to the dashboard.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zurück zum Dashboard"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Back to dashboard"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volver al panel"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retour au tableau de bord"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Torna alla dashboard"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terug naar het dashboard"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wróć do panelu"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voltar ao painel"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Назад к панели управления"
+            "value" : "Back to Dashboard"
           }
         }
       }
@@ -2683,482 +2635,122 @@
         }
       }
     },
-    "pir.assisted.closing-stops" : {
-      "comment" : "Explains that closing an unfinished removal window cancels it.",
+    "pir.assisted.close" : {
+      "comment" : "Closes the removal window after an assisted removal stopped on an error.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durch Schließen wird dieser Entfernungsvorgang abgebrochen"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Closing stops this removal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al cerrar, se cancela esta eliminación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La fermeture annule cette suppression"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chiudendo, la procedura di rimozione viene annullata"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sluiten stopt deze verwijdering"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zamknięcie spowoduje przerwanie tego usuwania"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fechar cancela esta remoção"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "При закрытии это удаление будет отменено"
+            "value" : "Close"
           }
         }
       }
     },
-    "pir.assisted.filling" : {
-      "comment" : "Panel detail while DuckDuckGo fills the form.",
+    "pir.assisted.confirming.subtitle" : {
+      "comment" : "Panel subtitle after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Angaben werden ausgefüllt."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filling in your details."
+            "value" : "We're waiting for %@ to confirm it got your request."
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.experimental-note" : {
+      "comment" : "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rellenando tus datos."
+            "value" : "Got feedback on this process? Good or bad, we'd love to hear from you."
           }
-        },
-        "fr" : {
+        }
+      }
+    },
+    "pir.assisted.failed.card-title" : {
+      "comment" : "Heading of the card shown when an assisted removal stops on an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remplissage de vos informations."
+            "value" : "Please try again"
           }
-        },
-        "it" : {
+        }
+      }
+    },
+    "pir.assisted.failed.instruction" : {
+      "comment" : "Explains what Try Again does after an assisted removal stopped on an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compilazione dei tuoi dati."
+            "value" : "Trying again will restart this removal request from the beginning. Your other removal requests won't be affected."
           }
-        },
-        "nl" : {
+        }
+      }
+    },
+    "pir.assisted.failed.subtitle" : {
+      "comment" : "Panel subtitle after an assisted removal stopped on an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je gegevens invullen."
+            "value" : "We couldn't finish this request."
           }
-        },
-        "pl" : {
+        }
+      }
+    },
+    "pir.assisted.failed.timed-out.subtitle" : {
+      "comment" : "Panel subtitle after an assisted removal ran past its time limit and stopped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wypełnianie danych."
+            "value" : "This step took too long, so we stopped."
           }
-        },
-        "pt" : {
+        }
+      }
+    },
+    "pir.assisted.failed.unconfirmed.subtitle" : {
+      "comment" : "Panel subtitle after an assisted removal stopped because the data broker's page never confirmed the request. %@ is the data broker name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A preencher os teus dados."
+            "value" : "%@ didn't confirm it received your request, so we stopped."
           }
-        },
-        "ru" : {
+        }
+      }
+    },
+    "pir.assisted.failed.title" : {
+      "comment" : "Panel title after an assisted removal stopped on an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Заполняем ваши данные."
+            "value" : "Something went wrong"
           }
         }
       }
     },
     "pir.assisted.intro.detail" : {
-      "comment" : "Explains assisted removal before the user starts.",
+      "comment" : "Explains assisted removal before the user starts. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wir öffnen hier das entsprechende Opt-out-Formular und füllen es für dich aus."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We'll open their opt-out form here and fill it in for you."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abriremos aquí su formulario de exclusión voluntaria y lo rellenaremos por ti."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nous ouvrirons leur formulaire de désinscription ici et le remplirons pour toi."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apriremo qui il modulo di opt-out e lo compileremo per te."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We openen hier hun afmeldformulier en vullen het voor je in."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otworzymy tutaj formularz rezygnacji i wypełnimy go za Ciebie."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vamos abrir aqui o formulário de exclusão e preenchê-lo por ti."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Мы откроем здесь их форму отказа и заполним ее за тебя."
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.help-title" : {
-      "comment" : "Heading above examples of steps that may need user input.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wobei wir deine Hilfe benötigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Where we need your help"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dónde necesitamos tu ayuda"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Là où nous avons besoin de ton aide"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dove abbiamo bisogno del tuo aiuto"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waar we je hulp nodig hebben"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gdzie potrzebujemy Twojej pomocy"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Onde precisamos da tua ajuda"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Где понадобится твоя помощь"
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.human-detail" : {
-      "comment" : "Explains possible human verification. %@ is the data broker name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Möglicherweise fordert %@ dich auf, zu bestätigen, dass du ein Mensch bist. Wir pausieren und zeigen dir, wo."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ may ask you to prove you're human. We'll pause and show you where."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ puede pedirte que demuestres que eres una persona. Haremos una pausa y te mostraremos dónde."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ peut vous demander de prouver que vous êtes bien une personne. Nous mettrons le processus en pause et vous montrerons où."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ potrebbe chiederti di dimostrare che sei una persona. Ci fermeremo e ti mostreremo dove."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan je vragen om te bewijzen dat je een mens bent. We pauzeren en laten je zien waar."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ może poprosić Cię o udowodnienie, że jesteś człowiekiem. Zatrzymamy się i pokażemy Ci, gdzie."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ pode pedir-te que proves que és uma pessoa. Vamos fazer uma pausa e mostrar-te onde."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ может попросить подтвердить, что вы не робот. Мы приостановим процесс и покажем вам, где это сделать."
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.human-title" : {
-      "comment" : "Example of a removal step that may need the user.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bestätigen, dass du ein Mensch bist"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prove you're human"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demuestra que eres una persona"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prouve que tu es bien une personne"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dimostra di essere una persona"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bewijs dat je een mens bent"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Udowodnij, że jesteś człowiekiem"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prova que és uma pessoa"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подтвердить, что ты человек"
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.review-detail" : {
-      "comment" : "Explains that form review depends on the broker workflow.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn das Formular von dir geprüft oder bestätigt werden muss, halten wir an, damit du diesen Schritt abschließen kannst."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "If the form needs your review or confirmation, we'll pause so you can complete that step."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si el formulario requiere que lo revises o confirmes, haremos una pausa para que puedas completar ese paso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si le formulaire nécessite une vérification ou une confirmation de votre part, nous mettrons le processus en pause pour que vous puissiez effectuer cette étape."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se il modulo richiede una verifica o una conferma da parte tua, ci fermeremo per permetterti di completare questo passaggio."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als het formulier door jou moet worden gecontroleerd of bevestigd, pauzeren we zodat je die stap kunt afronden."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeśli formularz wymaga sprawdzenia lub potwierdzenia, wstrzymamy się, aby umożliwić Ci wykonanie tego kroku."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se precisares de rever ou confirmar o formulário, vamos fazer uma pausa para poderes concluir esse passo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если потребуется проверить форму или подтвердить её, мы приостановим процесс, чтобы дать вам возможность сделать это."
-          }
-        }
-      }
-    },
-    "pir.assisted.intro.review-title" : {
-      "comment" : "Example of a removal step that may need the user.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prüfen und absenden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Review and submit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revisar y enviar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifier et envoyer"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controlla e invia"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controleren en verzenden"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sprawdź i prześlij"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rever e enviar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверить и отправить"
+            "value" : "We'll fill in %@'s opt-out form. If we need your help, we'll pause and show you where."
           }
         }
       }
@@ -3167,58 +2759,10 @@
       "comment" : "Starts an assisted removal attempt.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anfrage starten"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start request"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniciar solicitud"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lancer la demande"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avvia richiesta"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aanvraag starten"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rozpocznij zgłoszenie"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniciar pedido"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Начать запрос"
+            "value" : "Start Request"
           }
         }
       }
@@ -3227,118 +2771,22 @@
       "comment" : "Explains that the user can cancel an assisted removal.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst jederzeit abbrechen"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can stop anytime"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puedes cancelar en cualquier momento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu peux annuler à tout moment"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puoi annullare in qualsiasi momento"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je kunt op elk moment stoppen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Możesz zrezygnować w dowolnym momencie"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Podes cancelar a qualquer momento"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вы можете в любой момент остановить процесс"
+            "value" : "Takes about 1 min. You can stop at any time."
           }
         }
       }
     },
     "pir.assisted.intro.title" : {
-      "comment" : "Intro heading. %@ is the data broker name.",
+      "comment" : "Heading before an assisted removal starts. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bereit, dich von %@ zu entfernen"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ready to remove you from %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Listo para eliminarte de %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prêt à vous retirer de %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tutto pronto per rimuoverti da %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klaar om je te verwijderen bij %@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wszystko gotowe do usunięcia Twoich danych z %@"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A postos para remover os teus dados de %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Все готово к вашему удалению из %@"
+            "value" : "Remove your info from %@"
           }
         }
       }
@@ -3404,241 +2852,109 @@
       }
     },
     "pir.assisted.next.detail" : {
-      "comment" : "Explains follow-up after submitting a removal request.",
+      "comment" : "Explains what follows a sent removal request. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wir verfolgen die Anfrage weiter und prüfen bei unserem nächsten Scan, ob deine Informationen entfernt wurden."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We'll follow up on the request and check your info is gone on our next scan."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haremos un seguimiento de la solicitud y comprobaremos en el próximo análisis que tu información haya desaparecido."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nous assurerons le suivi de la demande et vérifierons lors de notre prochain scan que tes informations ont bien été supprimées."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguiremo la richiesta e controlleremo che le tue informazioni siano state rimosse durante la prossima scansione."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We volgen het verzoek op en controleren bij onze volgende scan of je gegevens verwijderd zijn."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wrócimy do tej prośby i podczas następnego skanowania sprawdzimy, czy Twoje dane zostały usunięte."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vamos acompanhar o pedido e verificar, na próxima análise, se os teus dados foram removidos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Мы проследим за запросом и при следующем сканировании проверим, что твоих данных больше нет."
+            "value" : "Removal can take a few weeks. We'll keep checking %@ and update your dashboard."
           }
         }
       }
     },
     "pir.assisted.next.title" : {
-      "comment" : "Heading after submitting a removal request.",
+      "comment" : "Heading after sending a removal request.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was passiert als Nächstes"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What happens next"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qué pasará a continuación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les prochaines étapes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosa succede ora"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wat gebeurt er hierna"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Co dalej"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que acontece a seguir"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Что будет дальше"
+            "value" : "Here's what happens next"
           }
         }
       }
     },
-    "pir.assisted.opening" : {
-      "comment" : "Status while opening a broker form. %@ is the data broker name.",
+    "pir.assisted.private-email.note" : {
+      "comment" : "Shown under the record once the removal form gets the private email address generated for it. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wird geöffnet …"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opening %@…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abriendo %@…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouverture de %@…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apertura di %@…"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bezig met openen van %@…"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otwieranie %@…"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A abrir %@…"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открываем %@…"
+            "value" : "We're using a private email so your real email is hidden from %@."
           }
         }
       }
     },
     "pir.assisted.ready.subtitle" : {
-      "comment" : "Intro panel detail. %@ is the data broker name.",
+      "comment" : "Panel subtitle while DuckDuckGo works on the removal.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du bereit bist, füllen wir das Opt-out-Formular von %@ aus. Wir halten an, sobald wir deine Hilfe benötigen."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When you're ready, we'll fill in %@'s opt-out form. We'll pause whenever we need your help."
+            "value" : "Please don't click the form while we fill it in. We'll pause if we need your help."
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.record.age" : {
+      "comment" : "Age of the record being removed, shown when the data broker lists no location.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando estés listo, rellenaremos el formulario de exclusión voluntaria de %@. Haremos una pausa siempre que necesitemos tu ayuda."
+            "value" : "Age %@"
           }
-        },
-        "fr" : {
+        }
+      }
+    },
+    "pir.assisted.record.location-age" : {
+      "comment" : "Location and age of the record being removed, such as Phoenix, AZ · Age 52.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lorsque vous serez prêt(e), nous remplirons le formulaire de désinscription de %@. Nous mettrons le processus en pause dès que nous aurons besoin de votre aide."
+            "value" : "%1$@ · Age %2$@"
           }
-        },
-        "it" : {
+        }
+      }
+    },
+    "pir.assisted.record.sent" : {
+      "comment" : "Shown under the record once its removal request is sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quando avrai finito, compileremo il modulo di rinuncia di %@. Ci fermeremo ogni volta che avremo bisogno del tuo aiuto."
+            "value" : "Request sent"
           }
-        },
-        "nl" : {
+        }
+      }
+    },
+    "pir.assisted.record.stopped-at" : {
+      "comment" : "Shown under the record when the removal stopped on an error. %@ is the step label supplied by the data broker configuration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Als je er klaar voor bent, vullen we het afmeldformulier van %@ in. We pauzeren wanneer we je hulp nodig hebben."
+            "value" : "Stopped at: %@"
           }
-        },
-        "pl" : {
+        }
+      }
+    },
+    "pir.assisted.record.your-turn" : {
+      "comment" : "Shown under the record while the user has a step to do. %@ is the step label supplied by the data broker configuration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gdy będziesz gotowa/gotowy, wypełnimy formularz rezygnacji z usług %@. Zatrzymamy się, gdy będziemy potrzebować Twojej pomocy."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando estiveres a postos, vamos preencher o formulário de exclusão de %@. Faremos uma pausa sempre que precisarmos da tua ajuda."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Когда вы будете готовы, мы заполним форму отказа от обработки данных у %@. Мы будем приостанавливать процесс, когда нам понадобится ваша помощь."
+            "value" : "Your turn: %@"
           }
         }
       }
@@ -3647,58 +2963,22 @@
       "comment" : "Window and panel title. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du wirst von %@ entfernt"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removing you from %@"
+            "value" : "Removing your info from %@"
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.send-feedback" : {
+      "comment" : "Inline link after the feedback prompt. Opens the feedback form in the browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminándote de %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suppression de vos données de %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rimozione da %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je wordt verwijderd uit %@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usuwanie Twoich danych z %@"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A remover os teus dados de %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удаление ваших данных из %@"
+            "value" : "Send Feedback"
           }
         }
       }
@@ -3707,58 +2987,22 @@
       "comment" : "Status while DuckDuckGo fills in a removal form.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo übernimmt die Kontrolle"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DuckDuckGo is in control"
+            "value" : "DuckDuckGo is filling in the form"
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.status.failed" : {
+      "comment" : "Status after an assisted removal stopped on an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DuckDuckGo está al mando"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo est aux commandes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo ha il controllo"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo heeft de controle"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo przejmuje kontrolę"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo tem controlo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Процесс контролируется DuckDuckGo"
+            "value" : "Stopped"
           }
         }
       }
@@ -3823,128 +3067,32 @@
         }
       }
     },
-    "pir.assisted.status.not-started" : {
-      "comment" : "Status before an assisted removal begins.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht gestartet"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not started"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin iniciar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas commencé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non avviato"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niet gestart"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nierozpoczęte"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não iniciado"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не начато"
-          }
-        }
-      }
-    },
     "pir.assisted.status.user" : {
       "comment" : "Status while the user completes a removal step.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo wartet auf dich"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DuckDuckGo is waiting for you"
+            "value" : "DuckDuckGo needs your help"
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.status.waiting-for-broker" : {
+      "comment" : "Status after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DuckDuckGo te está esperando"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo t’attend"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo ti sta aspettando"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo wacht op je"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo czeka na Ciebie"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O DuckDuckGo está à tua espera"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo ждёт тебя"
+            "value" : "Waiting for %@"
           }
         }
       }
     },
     "pir.assisted.step.completed" : {
-      "comment" : "Accessibility status for a completed removal step.",
+      "comment" : "Accessibility status for a removal whose request is sent.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -4003,8 +3151,20 @@
         }
       }
     },
+    "pir.assisted.step.failed" : {
+      "comment" : "Accessibility status for a removal that stopped on an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        }
+      }
+    },
     "pir.assisted.step.running" : {
-      "comment" : "Accessibility status for the current automated removal step.",
+      "comment" : "Accessibility status while DuckDuckGo works on the removal.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -4063,548 +3223,116 @@
         }
       }
     },
-    "pir.assisted.step.upcoming" : {
-      "comment" : "Accessibility status for a future removal step.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bevorstehend"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upcoming"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Próximo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À venir"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In arrivo"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Binnenkort"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nadchodzące"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A seguir"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ожидает выполнения"
-          }
-        }
-      }
-    },
     "pir.assisted.stop" : {
       "comment" : "Stops the current removal attempt.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stopp"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop"
+            "value" : "Stop Request"
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.stop-and-close" : {
+      "comment" : "Confirms stopping the removal, which also closes its window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detener"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrêter"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interrompi"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stoppen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zatrzymaj"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Остановить"
+            "value" : "Stop Request"
           }
         }
       }
     },
     "pir.assisted.stop-confirmation.detail" : {
-      "comment" : "Explains what closing an unfinished removal window does.",
+      "comment" : "Explains what stopping an unfinished removal does. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du dieses Fenster schließt, wird die Anfrage abgebrochen. Du kannst den Vorgang über das Dashboard erneut starten."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Closing this window stops the request. You can start it again from the dashboard."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al cerrar esta ventana, se detendrá la solicitud. Puedes volver a iniciarla desde el panel."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La fermeture de cette fenêtre arrête la demande. Tu peux la relancer depuis le tableau de bord."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chiudendo questa finestra, la richiesta verrà interrotta. Puoi riavviarla dalla dashboard."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als je dit venster sluit, wordt het verzoek gestopt. Je kunt het opnieuw starten via het dashboard."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zamknięcie tego okna zatrzyma proces zgłoszenia. Możesz rozpocząć go ponownie z poziomu panelu."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fechar esta janela interrompe o pedido. Podes reiniciá-lo a partir do painel."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если закрыть это окно, запрос будет остановлен. Ты можешь снова запустить его с панели управления."
+            "value" : "We'll stop filling in %@'s form and close this window."
           }
         }
       }
     },
     "pir.assisted.stop-confirmation.title" : {
-      "comment" : "Title of the confirmation shown when closing an unfinished removal window. %@ is the data broker name.",
+      "comment" : "Title of the confirmation shown before stopping an unfinished removal.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufhören, dich aus %@ zu entfernen?"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop removing you from %@?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Detener la eliminación de tus datos de %@?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrêter la suppression de tes informations de %@ ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuoi interrompere la rimozione da %@?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stoppen met je verwijderen van %@?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przerwać usuwanie Twoich danych z %@?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parar a remoção dos teus dados de %@?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Прекратить удаление ваших данных из %@?"
+            "value" : "Stop This Request?"
           }
         }
       }
     },
     "pir.assisted.submitted-to" : {
-      "comment" : "Completed panel title. %@ is the data broker name.",
+      "comment" : "Panel title after the removal request is sent. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anfrage an %@ gesendet"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request submitted to %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solicitud enviada a %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demande envoyée à %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Richiesta inviata a %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verzoek ingediend bij %@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zgłoszenie wysłane do %@"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pedido enviado para %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Запрос отправлен в %@"
+            "value" : "Request sent to %@"
           }
         }
       }
     },
     "pir.assisted.submitted.subtitle" : {
-      "comment" : "Panel detail after submitting a removal request.",
+      "comment" : "Panel subtitle after the removal request is sent.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gut gemacht. Damit ist der schwierigste Teil erledigt."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nice work. That's the hard part done."
+            "value" : "That's the hard part done."
           }
-        },
-        "es" : {
+        }
+      }
+    },
+    "pir.assisted.try-again" : {
+      "comment" : "Restarts an assisted removal that stopped on an error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buen trabajo. Lo más difícil ya está hecho."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bien joué. Le plus difficile est fait."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ottimo lavoro. La parte più difficile è fatta."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Goed gedaan. Het moeilijkste zit erop."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Świetna robota. Najtrudniejsza część jest już za Tobą."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bom trabalho. A parte mais difícil já está feita."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отлично. Самое сложное уже позади."
+            "value" : "Try Again"
           }
         }
       }
     },
     "pir.assisted.user.instruction" : {
-      "comment" : "User-turn instructions. %@ is the current step label supplied by the data broker configuration.",
+      "comment" : "Instructions while the user has a step to do on the broker page.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schließe diesen Schritt auf der Seite ab: %@. Wir machen weiter, sobald der Schritt erledigt ist."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Complete this step on the page: %@. We will carry on when it is done."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completa este paso en la página: %@. Continuaremos cuando esté hecho."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complétez cette étape sur la page : %@. Nous continuerons une fois que ce sera fait."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completa questo passaggio nella pagina: %@. Riprenderemo quando sarà completato."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voltooi deze stap op de pagina: %@. We gaan verder zodra het klaar is."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wykonaj ten krok na stronie: %@. Będziemy kontynuować, gdy ten etap będzie gotowy."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conclui este passo na página: %@. Vamos continuar quando estiver concluído."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выполните этот шаг на странице: %@. Мы продолжим, когда все будет готово."
-          }
-        }
-      }
-    },
-    "pir.assisted.user.instruction-fallback" : {
-      "comment" : "User-turn instructions when the broker does not supply a current step label.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fülle den hervorgehobenen Teil der Seite aus. Wir machen weiter, sobald der Schritt erledigt ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complete the highlighted part of the page. We will carry on when it is done."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completa la parte resaltada de la página. Continuaremos cuando esté hecho."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complète la partie mise en évidence de la page. Nous continuerons quand ce sera fait."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completa la parte evidenziata della pagina. Riprenderemo quando sarà completato."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vul het gemarkeerde gedeelte van de pagina in. We gaan verder zodra het klaar is."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uzupełnij wyróżnioną część strony. Będziemy kontynuować, gdy ten etap będzie gotowy."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conclui a parte destacada da página. Vamos continuar quando estiver concluído."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Заполни выделенную часть страницы. Мы продолжим, когда все будет готово."
+            "value" : "Complete the verification and we'll continue with your removal request."
           }
         }
       }
     },
     "pir.assisted.user.subtitle" : {
-      "comment" : "Panel detail when user input is needed. %@ is the data broker name.",
+      "comment" : "Panel subtitle when user input is needed.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wir haben pausiert. Für diesen Schritt benötigt %@ eine Person."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We've paused. %@ needs a person for this step."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hemos hecho una pausa. %@ necesita que una persona complete este paso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nous avons mis le processus en pause. %@ a besoin d’une intervention humaine pour cette étape."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ci siamo fermati. Per questo passaggio, %@ richiede l'intervento di una persona."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We hebben gepauzeerd. %@ heeft voor deze stap iemand nodig."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wstrzymaliśmy działanie. %@ wymaga udziału człowieka na tym etapie."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fizemos uma pausa. %@ precisa de uma pessoa nesta etapa."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Мы приостановили процесс. Для этого шага %@ нужен человек."
+            "value" : "We can't continue without your help. See details below."
           }
         }
       }
     },
     "pir.assisted.user.title" : {
-      "comment" : "Heading above instructions for the current user step.",
+      "comment" : "Accessibility status while the user has a step to do.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

@@ -132,6 +132,10 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         syncSetupAttemptTracker.recordDeviceAuthShown()
     }
 
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool) {
+        syncSetupAttemptTracker.recordDeviceAuthPassed(withinGracePeriod: withinGracePeriod)
+    }
+
     func authenticateUser() async throws {
         syncSetupDeviceAuthSystemError = nil
         let error: UserAuthenticator.AuthError? = await withCheckedContinuation { continuation in

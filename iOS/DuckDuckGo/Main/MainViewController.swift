@@ -345,6 +345,8 @@ class MainViewController: UIViewController {
     /// The iPad Duck.ai chats sidebar, shared by every Duck.ai tab.
     let iPadChatListSidebarState = IPadChatListSidebarState()
     let duckAiFireModeStorageHandler: DuckAiNativeStorageHandling?
+    let downloadManager: DownloadManager
+    let downloadMetadataStore: DownloadMetadataStore?
 
     private let tutorialSettings: TutorialSettings
     private let contextualOnboardingLogic: ContextualOnboardingLogic
@@ -423,8 +425,24 @@ class MainViewController: UIViewController {
     private var settingsCancellables = Set<AnyCancellable>()
     private var webViewViewportRefreshCancellable: AnyCancellable?
     private lazy var floatingDomainCapsuleController = FloatingDomainCapsuleController { [weak self] in
-        self?.chromeManager.reset(animated: true)
+        guard let self else { return }
+        if let tab = self.currentTab {
+            self.beginToolbarRevealAttempt(from: tab)
+        }
+        self.chromeManager.reset(animated: true)
     }
+    private lazy var toolbarRevealInstrumentation: ToolbarRevealInstrumentation = {
+#if DEBUG
+        let isSampled: Bool? = ProcessInfo.isRunningUITests ? true : nil
+#else
+        let isSampled: Bool? = nil
+#endif
+        return ToolbarRevealInstrumentation(
+            isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.toolbarRevealTelemetry) },
+            pixelFiring: pixelFiring,
+            isSampled: isSampled
+        )
+    }()
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
@@ -436,6 +454,7 @@ class MainViewController: UIViewController {
     private(set) var isTabSwitcherTransitionOwningToolbar = false
 
     func beginTabSwitcherToolbarOwnership() {
+        interruptToolbarRevealAttempt()
         isTabSwitcherTransitionOwningToolbar = true
     }
 
@@ -773,6 +792,8 @@ class MainViewController: UIViewController {
         appSettings: AppSettings,
         previewsSource: TabPreviewsSource,
         tabManager: TabManager,
+        downloadManager: DownloadManager,
+        downloadMetadataStore: DownloadMetadataStore? = nil,
         syncPausedStateManager: any SyncPausedStateManaging,
         subscriptionDataReporter: SubscriptionDataReporting,
         contextualOnboardingLogic: ContextualOnboardingLogic,
@@ -871,6 +892,8 @@ class MainViewController: UIViewController {
         self.experimentalAIChatManager = experimentalAIChatManager
         self.previewsSource = previewsSource
         self.tabManager = tabManager
+        self.downloadManager = downloadManager
+        self.downloadMetadataStore = downloadMetadataStore
         self.featureDiscovery = featureDiscovery
         self.themeManager = themeManager
         self.syncPausedStateManager = syncPausedStateManager
@@ -1130,6 +1153,9 @@ class MainViewController: UIViewController {
         }
         chromeManager.onScrollStateChanged = { [weak self] in
             self?.currentTab?.applyDeferredFloatingUIInsetsIfNeeded()
+        }
+        chromeManager.makeToolbarRevealScrollAttempt = { [weak self] in
+            self?.makeToolbarRevealScrollAttempt()
         }
         initTabButton()
         initBookmarksButton()
@@ -1875,7 +1901,13 @@ class MainViewController: UIViewController {
     /// Bottom bar hidden behind web keyboard.
     var isBottomAddressBarHiddenForWebKeyboard: Bool {
         if viewCoordinator.isWebInputEditing && appSettings.currentAddressBarPosition.isBottom { return true }
-        return isStandardBottomOmnibar && (keyboardShowing || isKeyboardOverlappingContent) && !isKeyboardOwnedByOmnibar
+        return isStandardBottomOmnibar && hasVisibleKeyboard && !isKeyboardOwnedByOmnibar
+    }
+
+    private var hasVisibleKeyboard: Bool {
+        BrowserKeyboardLayout.isVisible(keyboardShowing: keyboardShowing,
+                                        latestFrame: latestKeyboardFrame,
+                                        isOverlappingContent: isKeyboardOverlappingContent)
     }
 
     /// Minimal chrome bar: stick to bottom behind keyboard. Lift above keyboard only when omnibar has
@@ -1940,7 +1972,7 @@ class MainViewController: UIViewController {
     }
 
     private var shouldShowMenuAlert: Bool {
-        AppDependencyProvider.shared.downloadManager.hasDownloadsNeedingAttention || currentTab?.isPageTranslated == true
+        downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true
     }
 
     private func refreshMenuAlertState(animated: Bool) {
@@ -2055,6 +2087,7 @@ class MainViewController: UIViewController {
     }
 
     @objc private func onAppDidEnterBackground() {
+        interruptToolbarRevealAttempt()
         retractStagedNewTabPageFocusAndCancelPendingAppOpenKeyboard()
         if newTabPagePresentation.hasPresentedPage, let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
             ntpAfterIdleInstrumentation.appBackgroundedFromNTP(afterIdle: tab.openedAfterIdle)
@@ -2081,6 +2114,7 @@ class MainViewController: UIViewController {
     }
 
     @objc func onAddressBarPositionChanged() {
+        interruptToolbarRevealAttempt()
         revealFloatingChromeImmediately()
         if !isAnyAITabUTIState {
             viewCoordinator.moveAddressBarToPosition(appSettings.currentAddressBarPosition)
@@ -2309,7 +2343,6 @@ class MainViewController: UIViewController {
     }
 
     private func updateWebInputChromeVisibility() {
-        let hasVisibleKeyboard = keyboardShowing || isKeyboardOverlappingContent
         let isEditing: Bool
         if isFloatingUIEnabled, !isAnyAITabUTIState,
            hasVisibleKeyboard || !floatingWebInputKeyboardFrame.isEmpty, !isKeyboardOwnedByOmnibar,
@@ -2354,6 +2387,9 @@ class MainViewController: UIViewController {
         let safeAreaFrame = view.safeAreaLayoutGuide.layoutFrame.insetBy(dx: 0, dy: -additionalSafeAreaInsets.bottom)
         let intersection = safeAreaFrame.intersection(keyboardFrameInView)
         let keyboardVisible = intersection.height > 0
+        if keyboardVisible && !isKeyboardOverlappingContent {
+            interruptToolbarRevealAttempt()
+        }
         isKeyboardOverlappingContent = keyboardVisible
         keyboardHeight = keyboardFrameInView.height
         updateOnScreenKeyboardVisibility(view.bounds.intersection(keyboardFrameInView).height)
@@ -2870,6 +2906,7 @@ class MainViewController: UIViewController {
                                       sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen) {
         reportDuckAISessionCurrentTab()
         guard !autoClearInProgress else { return }
+        interruptToolbarRevealAttempt()
 
         if tabManager.currentTabsModel.tabs.isEmpty && tabManager.currentTabsModel.allowsEmpty {
             showTabSwitcher()
@@ -3714,6 +3751,7 @@ class MainViewController: UIViewController {
     }
 
     private func attachTab(tab: TabViewController) {
+        interruptToolbarRevealAttempt()
         // Navigating away from the NTP ends this page's lifetime; switching to another tab does not.
         newTabPageControllerStore.removePage(for: tab.tabModel)
         reportDuckAISessionVisibleTab(tab.tabModel)
@@ -6084,6 +6122,68 @@ extension MainViewController: BrowserChromeDelegate {
     func resetBars(animated: Bool) {
         chromeManager.reset(animated: animated)
     }
+
+    func recordToolbarRevealBottomTap(from tab: TabViewController) {
+        beginToolbarRevealAttempt(from: tab)
+    }
+
+    func interruptToolbarRevealAttempt(from tab: TabViewController) {
+        guard currentTab === tab else { return }
+        interruptToolbarRevealAttempt()
+    }
+
+    private func interruptToolbarRevealAttempt() {
+        chromeManager?.cancelToolbarRevealScrollAttempt()
+        toolbarRevealInstrumentation.interrupt()
+    }
+
+    private func makeToolbarRevealScrollAttempt() -> (() -> Void)? {
+        guard toolbarRevealInstrumentation.canBeginAttempt,
+              let tab = currentTab,
+              let state = toolbarRevealState(for: tab), !state.isVisible else { return nil }
+        return { [weak self, weak tab] in
+            guard let self, let tab else { return }
+            self.beginToolbarRevealAttempt(from: tab, initialState: state)
+        }
+    }
+
+    private func beginToolbarRevealAttempt(from tab: TabViewController,
+                                           initialState: ToolbarRevealInstrumentation.State? = nil) {
+        guard toolbarRevealInstrumentation.canBeginAttempt,
+              let currentState = toolbarRevealState(for: tab) else { return }
+        toolbarRevealInstrumentation.begin(state: initialState ?? currentState) { [weak self, weak tab] in
+            guard let self, let tab else { return nil }
+            return self.toolbarRevealState(for: tab)
+        }
+    }
+
+    private func toolbarRevealState(for tab: TabViewController) -> ToolbarRevealInstrumentation.State? {
+        guard #available(iOS 26, *), isFloatingUIEnabled, currentTab === tab, !tab.isAITab,
+              !isInMinimalChromeLayout, !isTabSwitcherTransitionOwningToolbar, tabSwitcherController == nil,
+              presentedViewController == nil, unifiedToggleInputCoordinator?.isActive != true,
+              !keyboardShowing, !isKeyboardOverlappingContent, !isKeyboardHiding,
+              findInPageView?.isHidden != false, !isFindInPageChromeLockActive,
+              let window = viewIfLoaded?.window, window.windowScene?.activationState == .foregroundActive,
+              let webView = tab.webView, !tab.isLoading, !webView.isHidden, webView.window === window,
+              webView.fullscreenState == .notInFullscreen, webView.findInteraction?.isFindNavigatorVisible != true,
+              let toolbar = viewCoordinator.toolbar, let navigationBar = viewCoordinator.navigationBarContainer else { return nil }
+
+        func renderedAlpha(of view: UIView) -> CGFloat {
+            guard !view.isHidden, view.window === window, window.bounds.intersects(view.convert(view.bounds, to: window)) else { return 0 }
+            return view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
+        }
+
+        let toolbarAlpha = renderedAlpha(of: toolbar)
+        let omnibarContainer: UIView = viewCoordinator.isOmnibarInToolbar ? toolbar : navigationBar
+        let omnibarAlpha = min(renderedAlpha(of: omnibarContainer), renderedAlpha(of: omniBar.barView))
+        let isVisible = currentBarsVisibility == 1 && toolbarAlpha >= 0.99 && omnibarAlpha >= 0.99
+
+        let scrollView = webView.scrollView
+        return .init(isVisible: isVisible,
+                     animating: chromeMorphAnimator.isAnimating,
+                     scrolling: scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating,
+                     delegateAttached: chromeManager.isAttached(to: scrollView))
+    }
     
     func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
         guard percent == 0 || findInPageView?.isHidden != false else { return }
@@ -6231,6 +6331,9 @@ extension MainViewController: BrowserChromeDelegate {
 
     private func postChromeVisibilityNotification(for percent: CGFloat) {
         guard percent == 0 || percent == 1 else { return }
+        if toolbarRevealInstrumentation.hasPendingAttempt, let tab = currentTab, let state = toolbarRevealState(for: tab) {
+            toolbarRevealInstrumentation.didUpdate(state: state)
+        }
         NotificationCenter.default.post(
             name: .browserChromeVisibilityChanged,
             object: nil,
@@ -7060,6 +7163,7 @@ extension MainViewController: OmniBarDelegate {
         }
         browsingMenu.onDismiss = { wasActionSelected in
             self.refreshOpenBrowsingMenu = nil
+            self.browsingMenuDidClose(on: tab)
             self.showMenuHighlighterIfNeeded()
             self.viewCoordinator.menuToolbarButton.isEnabled = true
             if !wasActionSelected {
@@ -7110,6 +7214,7 @@ extension MainViewController: OmniBarDelegate {
                                   } : nil,
                                   onDismiss: { wasActionSelected in
                                       self.refreshOpenBrowsingMenu = nil
+                                      self.browsingMenuDidClose(on: tab)
                                       self.showMenuHighlighterIfNeeded()
                                       self.viewCoordinator.menuToolbarButton.isEnabled = true
                                       if !wasActionSelected {
@@ -8357,6 +8462,13 @@ extension MainViewController: NewTabPageControllerDelegate {
 
 extension MainViewController: TabDelegate {
 
+    /// Seeing the menu once is enough for its translation dots.
+    private func browsingMenuDidClose(on tab: TabViewController) {
+        tab.browsingMenuDidClose()
+        guard tab === currentTab, shouldShowMenuAlert != isMenuAlertVisible else { return }
+        refreshMenuAlertState(animated: true)
+    }
+
     func tabDidChangePageTranslationState(_ tab: TabViewController) {
         guard tab === currentTab else { return }
         refreshOpenBrowsingMenu?()
@@ -9031,7 +9143,8 @@ extension MainViewController: TabDelegate {
         // cannot leak into a fire session.
         let storageHandler = isFireMode ? duckAiFireModeStorageHandler : duckAiNativeStorageHandler
         let reader = ChatHistoryReader(observer: storageHandler as? DuckAiNativeChatsObserving)
-        let downloader = ChatHistoryDownloader(storageHandler: storageHandler)
+        let downloader = ChatHistoryDownloader(storageHandler: storageHandler,
+                                               writer: ChatExportWriter(downloadMetadataStore: downloadMetadataStore))
         // The UTI model catalog, for export header attribution. `uniquingKeysWith` rather than
         // `uniqueKeysWithValues:` — the model list is server-supplied so ids may repeat, and the latter crashes on that.
         let modelDisplays: () -> [String: ModelDisplay] = { [weak self] in

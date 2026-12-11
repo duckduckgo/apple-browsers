@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Üretime Geç";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Yakın zamanda etkinliğin yok";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "En son senkronize edilen veya kaldırılan cihazlar:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Az önce";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Cihaz etkinliği geçici olarak kullanılamıyor";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Henüz incelenmedi";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Yalnızca bu cihaz senkronize edilmiş";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Kaldırıldı";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Senkronize edildi";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Cihaz Etkinliği";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "İndirme Bağlantısını Paylaş";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Cihazlarınıza DuckDuckGo tarayıcısını yükleyin ve yer işaretlerinizi ve otomatik doldurma verilerinizi güvenli bir şekilde senkronize etmeye başlayın:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@, Sync & Backup'a eklendi.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "%d cihaz daha";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@, Sync & Backup'a eklendi.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Yeni senkronize edilmiş cihazlar";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Etkinliği İncele";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Yeni senkronize edilmiş cihaz";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Sync & Backup'a yeni bir cihaz eklendiğinde bildirim al.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Bildirimleri Etkinleştir";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Yeni Bağlantılarda Bildirim";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Yeni Cihaz Bildirimleri'ni açmak için sistem Ayarları'ndan DuckDuckGo bildirimlerini etkinleştir.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Ayarlar'a Git…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "DuckDuckGo için bildirim izni gerekir";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Yeni Bağlantılarda Bildirim";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "%@ adresine gidip Metin Kodunu Kopyalayın.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Senkronizasyon kodunu girin";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Başka bir %@ aç";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Senkronize Etmek için QR Kodunu Tarayın";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "QR Kodunu almak için %@ adresine git.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "%@ uygulamasını aç,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Başka bir cihazdan tarayın";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "%@ adresine gidip bu kodu tarayın:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR kodu";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Ayarlar'a gidin";

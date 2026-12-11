@@ -126,18 +126,15 @@ private func pageLoader(scopeProvider: @escaping BrowserToolScopeProvider, reade
 }
 
 extension SearchDownloadsBrowserTool {
-    convenience init(readFiles: @escaping @Sendable () throws -> [URL] = { try DownloadsDirectoryHandler().downloadsDirectoryFiles },
+    convenience init(readDownloads: @escaping @Sendable () async throws -> [SearchableDownload],
                      scopeProvider: @escaping BrowserToolScopeProvider) {
         self.init { search, context in
             guard !Task.isCancelled, let scope = scopeProvider(context), scope.accepts(context) else { return nil }
             let read = Task.detached(priority: .userInitiated) { () -> [Search.Match]? in
                 guard !Task.isCancelled,
-                      let files = try? readFiles() else { return nil }
-                let entries: [Entry] = files.compactMap { file in
-                    guard !Task.isCancelled, let creationDate = file.creation else { return nil }
-                    return Entry(fileName: file.lastPathComponent, sourceURL: nil, downloadedAt: creationDate)
-                }
-                guard !Task.isCancelled else { return nil }
+                      let downloads = try? await readDownloads(),
+                      !Task.isCancelled else { return nil }
+                let entries = downloads.map { Entry(fileName: $0.fileName, sourceURL: $0.sourceURL, downloadedAt: $0.modified) }
                 return search.matches(in: entries)
             }
             let matches = await withTaskCancellationHandler {

@@ -46,7 +46,8 @@ on:
     - cron: '10,30,50 4,5,6 * * *'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Each nightly run checks for flaky tests, even when main hasn't changed.
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -191,6 +192,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: BSK (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Upload JUnit XML as artifact
@@ -355,6 +357,7 @@ jobs:
         run: python3 ../../scripts/check-swift-concurrency-warnings.py ios-build-log.txt --package .
 
       - name: Run shared package tests (iOS)
+        id: run-shared-tests-ios
         if: (success() || failure()) && steps.select-simulator.outcome == 'success'
         working-directory: .
         env:
@@ -376,7 +379,10 @@ jobs:
         if: always() && github.ref_name == 'main'
         uses: ./.github/actions/send-pixel
         with:
-          pixel-name: m_ci_apple_status_bsk_main_unit_tests_ios_${{ steps.run-unit-tests-ios.outcome }}
+          # A passing BSK suite is only a success if the shared packages also passed.
+          pixel-name: >-
+            m_ci_apple_status_bsk_main_unit_tests_ios_${{
+              steps.run-unit-tests-ios.outcome == 'success' && steps.run-shared-tests-ios.outcome || steps.run-unit-tests-ios.outcome }}
 
       - name: Process test results
         if: always()
@@ -386,6 +392,7 @@ jobs:
           junit-path: bsk-ios-unittests.xml
           log-path: ios-build-log.txt
           title: BSK (iOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests-ios.outcome }}
 
       - name: Upload JUnit XML as artifact
@@ -580,6 +587,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: AttributedMetric (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (AutomationServer)
@@ -590,6 +598,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: AutomationServer (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (Common)
@@ -600,6 +609,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: Common (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (DDGError)
@@ -610,6 +620,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: DDGError (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (DebugServer)
@@ -620,6 +631,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: DebugServer (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (HangMetrics)
@@ -630,6 +642,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: HangMetrics (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (SegmentSkipPrefixList)
@@ -640,6 +653,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: SegmentSkipPrefixList (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (ICSParser)
@@ -650,6 +664,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: ICSParser (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (LlamaRuntime)
@@ -660,6 +675,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: LlamaRuntime (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (LocalModels)
@@ -670,6 +686,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: LocalModels (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (DesignResourcesKit)
@@ -680,6 +697,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: DesignResourcesKit (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (SystemFrameworksExtensions)
@@ -690,6 +708,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: SystemFrameworksExtensions (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (Networking)
@@ -700,6 +719,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: Networking (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (Persistence)
@@ -710,6 +730,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: Persistence (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (PixelKit)
@@ -720,6 +741,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: PixelKit (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (SecureStorage)
@@ -730,6 +752,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: SecureStorage (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (SERPInstallOrigin)
@@ -740,6 +763,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: SERPInstallOrigin (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (SnapshotTestingSupport)
@@ -750,6 +774,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: SnapshotTestingSupport (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (Subscription)
@@ -760,6 +785,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: Subscription (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (SyncDataProviders)
@@ -780,6 +806,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: URLPredictor (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (UserScript)
@@ -790,6 +817,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: UserScript (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Process test results (WideEvent)
@@ -800,6 +828,7 @@ jobs:
           junit-path: package-tests.xml
           log-path: build-log.txt
           title: WideEvent (macOS)
+          report-retries: 'true'
           test-outcome: ${{ steps.run-unit-tests.outcome }}
 
       - name: Upload JUnit XML as artifact

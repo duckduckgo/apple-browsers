@@ -38,6 +38,8 @@ public struct AppStateReset {
         if let bundleID = Bundle.main.bundleIdentifier {
             userDefaults.removePersistentDomain(forName: bundleID)
         }
+        let appSettingsGroupName = Global.appSettingsGroupName
+        UserDefaults(suiteName: appSettingsGroupName)?.removePersistentDomain(forName: appSettingsGroupName)
         let statisticsGroupName = Bundle.main.appGroup(bundle: .statistics)
         UserDefaults(suiteName: statisticsGroupName)?.removePersistentDomain(forName: statisticsGroupName)
         UserDefaults(suiteName: FeatureFlag.localOverrideStoreName)?.removePersistentDomain(forName: FeatureFlag.localOverrideStoreName)

@@ -59,6 +59,30 @@ final class WebPageTranslationSettingsTests: XCTestCase {
         XCTAssertEqual(try makeSUT(settings: #"{"batchCharacterLimit": -1}"#).batchCharacterLimit, 2000)
     }
 
+    func testReadsBannerDelayFromTheFeatureSettings() throws {
+        XCTAssertEqual(try makeSUT(settings: #"{"bannerDelayMilliseconds": 800}"#).bannerDelayMilliseconds, 800)
+        XCTAssertEqual(try makeSUT(settings: #"{"bannerDelayMilliseconds": 0}"#).bannerDelayMilliseconds, 0)
+    }
+
+    func testBannerDelayDefaultsWhenMissingOrInvalid() throws {
+        XCTAssertEqual(try makeSUT(settings: nil).bannerDelayMilliseconds, 500)
+        XCTAssertEqual(try makeSUT(settings: "{}").bannerDelayMilliseconds, 500)
+        XCTAssertEqual(try makeSUT(settings: #"{"bannerDelayMilliseconds": "800"}"#).bannerDelayMilliseconds, 500)
+        XCTAssertEqual(try makeSUT(settings: #"{"bannerDelayMilliseconds": -1}"#).bannerDelayMilliseconds, 500)
+    }
+
+    func testReadsBannerDismissDelayFromTheFeatureSettings() throws {
+        XCTAssertEqual(try makeSUT(settings: #"{"bannerDismissDelayMilliseconds": 7000}"#).bannerDismissDelayMilliseconds, 7000)
+    }
+
+    func testBannerDismissDelayDefaultsWhenMissingOrInvalid() throws {
+        XCTAssertEqual(try makeSUT(settings: nil).bannerDismissDelayMilliseconds, 5000)
+        XCTAssertEqual(try makeSUT(settings: "{}").bannerDismissDelayMilliseconds, 5000)
+        XCTAssertEqual(try makeSUT(settings: #"{"bannerDismissDelayMilliseconds": "7000"}"#).bannerDismissDelayMilliseconds, 5000)
+        // 0 would close the banner before anyone could read it.
+        XCTAssertEqual(try makeSUT(settings: #"{"bannerDismissDelayMilliseconds": 0}"#).bannerDismissDelayMilliseconds, 5000)
+    }
+
     func testOneMalformedSettingKeepsTheOther() throws {
         let sut = try makeSUT(settings: #"{"sampleLength": 2000, "batchCharacterLimit": "1000"}"#)
         XCTAssertEqual(sut.sampleLength, 2000)

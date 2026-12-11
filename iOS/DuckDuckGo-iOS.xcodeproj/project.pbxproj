@@ -466,6 +466,7 @@
 		4B7D0D542E86A4E60081E568 /* AttributedMetric */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = AttributedMetric; path = ../SharedPackages/AttributedMetric; sourceTree = SOURCE_ROOT; };
 		4B94B79C2D4831700014AAB8 /* SyncUI-iOS */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = "SyncUI-iOS"; sourceTree = "<group>"; };
 		4BABF9153022746600B46B44 /* AppRouting */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = AppRouting; sourceTree = "<group>"; };
+		51BC91DE32C13F48B8E07ED1 /* AIChatShare */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = AIChatShare; sourceTree = "<group>"; };
 		4BACF9153022746600B46B44 /* InstallStatistics */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = InstallStatistics; sourceTree = "<group>"; };
 		4BC5E8602E174B6A00391C19 /* DesignResourcesKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = DesignResourcesKit; path = ../SharedPackages/Infrastructure/DesignResourcesKit; sourceTree = SOURCE_ROOT; };
 		4BC991252F0F4EF1001F6575 /* Configuration-Experimental.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Configuration-Experimental.xcconfig"; path = "Configuration/Configuration-Experimental.xcconfig"; sourceTree = "<group>"; };
@@ -1177,6 +1178,7 @@
 				5B388E512FAE6811001B5397 /* ICSParser */,
 				311F87622DB1556B0011DFB3 /* AIChat */,
 				4BABF9153022746600B46B44 /* AppRouting */,
+				51BC91DE32C13F48B8E07ED1 /* AIChatShare */,
 				4B7D0D542E86A4E60081E568 /* AttributedMetric */,
 				4BE4D0BB2D8D2DFC00D63840 /* BrowserServicesKit */,
 				0C4DC1D7409531B37B3B9905 /* SyncDataProviders */,
@@ -2038,6 +2040,7 @@
 				A7B000022F6A000100000001 /* XCLocalSwiftPackageReference "../SharedPackages/SnapshotTestingSupport" */,
 				A91A00013031000100000001 /* XCLocalSwiftPackageReference "../SharedPackages/UITestingSupport" */,
 				4BABF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/AppRouting" */,
+				E6CB17741871C18B0E424E6F /* XCLocalSwiftPackageReference "LocalPackages/AIChatShare" */,
 				4BACF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/InstallStatistics" */,
 				AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */,
 				00BE6117434BE2FEC5F71246 /* XCLocalSwiftPackageReference "LocalPackages/WebPageTranslation" */,
@@ -4995,6 +4998,10 @@
 		4BABF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/AppRouting" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = LocalPackages/AppRouting;
+		};
+		E6CB17741871C18B0E424E6F /* XCLocalSwiftPackageReference "LocalPackages/AIChatShare" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/AIChatShare;
 		};
 		4BACF9163022746600B46B44 /* XCLocalSwiftPackageReference "LocalPackages/InstallStatistics" */ = {
 			isa = XCLocalSwiftPackageReference;

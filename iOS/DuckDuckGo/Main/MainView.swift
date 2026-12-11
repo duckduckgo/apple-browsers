@@ -459,12 +459,14 @@ extension MainViewFactory {
     }
 
     private func createToolbar() {
+        let isFloating = floatingUIManager.isFloatingUIEnabled
         coordinator.toolbar = BrowserToolbarView()
-        coordinator.toolbar.setFloatingStyleEnabled(floatingUIManager.isFloatingUIEnabled)
+        coordinator.toolbar.setFloatingStyleEnabled(isFloating)
         coordinator.toolbar.backgroundColor = .clear
         superview.addSubview(coordinator.toolbar)
         coordinator.toolbarHandler = ToolbarHandler(toolbar: coordinator.toolbar)
         coordinator.updateToolbarWithState(.newTab)
+        coordinator.toolbar.accessibilityIdentifier = isFloating ? "Browser.Toolbar.Floating" : "Browser.Toolbar.Regular"
     }
 
     final class LogoBackgroundView: UIView { }

@@ -10,6 +10,8 @@
 #                                       build, record source fingerprint + hashes, launch (en-US, internal user),
 #                                       wait until ready, start the PixelKit stream; in a VM, copy the app there
 #                                       and skip onboarding unless --keep-onboarding; --no-launch stops after the build
+#   relaunch <topic> [--force]          quit the app (DuckDuckGo > Quit; --force: SIGKILL, as a crash) and open the same build with
+#                                       the same launch settings and its data kept; the pixel stream follows it
 #   doctor  <topic>                     fail if the source, the binaries or the process don't match the build
 #   ax      <topic> <ax-args...>        drive the app through the accessibility tree (see ax.swift)
 #   shot    <topic> <name>              screenshot of the app's window only, if the app is frontmost
@@ -50,7 +52,7 @@ AX_BIN="$SCRIPTS_DIR/../.bin/ax"
 VM_LOCKS="$VERIFY_HOME/.vm-locks"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15)
 
-usage() { sed -n '4,35p' "$0" | sed 's/^# \{0,1\}//'; exit 64; }
+usage() { sed -n '4,37p' "$0" | sed 's/^# \{0,1\}//'; exit 64; }
 
 command=${1:-}
 topic=${2:-}
@@ -155,7 +157,10 @@ kill_pidfile() {
     elif kill -0 "$pid" 2>/dev/null; then echo "not signalled: pid $pid is no longer the process $1 recorded"; fi
     rm -f "$RUN_DIR/$1"
 }
-stop_stream() { kill_pidfile pixel_stream.pid; kill_pidfile wide_stream.pid; kill_pidfile tunnel.pid; }
+# Killing ssh leaves the VM's log stream running: on a pid that's gone it never writes, so never gets SIGPIPE.
+PIXEL_STREAM_KILL='pkill -f "^/usr/bin/log stream .*PixelKit" || true'
+stop_pixel_stream() { kill_pidfile pixel_stream.pid; [[ -z "$VM" ]] || on_target "$PIXEL_STREAM_KILL"; }
+stop_stream() { stop_pixel_stream; kill_pidfile wide_stream.pid; kill_pidfile tunnel.pid; }
 
 # Stop the screen recorder with SIGINT, the signal screencapture finalizes the movie on; 1 if it had to be killed.
 stop_recorder() {
@@ -172,10 +177,64 @@ stop_recorder() {
                ours "$@" && kill -9 "$1"; exit 1' "$pid" "$start" "$word"
 }
 
+# Opens $target_app with the run's launch settings ($language, $locale, $port: null without automation), writes
+# launch.json, follows the new process with the pixel stream and waits until it's ready; sets $pid. build and relaunch
+# both launch through here. The stream appends, so a mark taken before a relaunch keeps its offset.
+launch_app() {
+    local launch_args=(-NSConstraintBasedLayoutVisualizeMutuallyExclusiveConstraints YES -SUEnableAutomaticChecks NO
+                       -com.apple.CoreData.ConcurrencyDebug 1
+                       -AppleLanguages "($language)" -AppleLocale "$locale" -isInternalUser true)
+    local open_env=() launched first predicate ready front
+    if [[ "$port" != null ]]; then
+        launch_args+=(-automationPort "$port")
+        open_env=(--env "AUTOMATION_TOKEN=$(cat "$RUN_DIR/automation_token")")
+    fi
+    # Prints the launch time on the target's clock (logs and doctor compare against it).
+    launched=$(on_target 'app=$1; shift; app=${app/#\~/$HOME}; date +%s; open -a "$app" "$@" >&2 || true' \
+        "$target_app" ${open_env[@]+"${open_env[@]}"} --args "${launch_args[@]}")
+    pid=""
+    for _ in $(seq 60); do pid=$(app_pid); [[ -n "$pid" ]] && break; sleep 1; done
+    [[ -n "$pid" ]] || { echo "NOT LAUNCHED: no $APP_NAME process after 60 s${VM:+ in $VM (AMFI? is the app signed with Developer ID? see SKILL.md, Signing)}"; exit 2; }
+    first=$launched   # logs read from the run's first launch, so they keep the processes a relaunch replaced
+    [[ -f "$RUN_DIR/launch.json" ]] && first=$(json_get "$RUN_DIR/launch.json" 'd.get("first_launched", d["launched"])')
+    printf '{"pid": %s, "launched": %s, "first_launched": %s, "language": "%s", "locale": "%s", "internal_user": true, "automation_port": %s, "vm": %s}\n' \
+        "$pid" "$launched" "$first" "$language" "$locale" "$port" "$([[ -n "$VM" ]] && echo "\"$VM\"" || echo null)" > "$RUN_DIR/launch.json"
+
+    stop_pixel_stream
+    predicate="subsystem == \"PixelKit\" AND processID == $pid"
+    if [[ -n "$VM" ]]; then
+        nohup ssh "${SSH_OPTS[@]}" "$VM" "/usr/bin/log stream --level debug --style ndjson --predicate $(printf '%q' "$predicate")" \
+            >> "$RUN_DIR/pixels.ndjson" 2>"$RUN_DIR/pixel_stream.err" &
+        record_pid pixel_stream.pid $! ssh
+    else
+        nohup /usr/bin/log stream --level debug --style ndjson \
+            --predicate "$predicate" >> "$RUN_DIR/pixels.ndjson" 2>"$RUN_DIR/pixel_stream.err" &
+        record_pid pixel_stream.pid $! log
+    fi
+
+    if [[ "$port" != null ]]; then
+        helper ready "$RUN_DIR" 60
+    else
+        ready=0
+        for _ in $(seq 60); do
+            # Both reads: right after launch System Events can list a window the AX tree doesn't have yet (seen on a Mac).
+            if (( $(window_count "$pid") > 0 )) && ax winrect > /dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+        done
+        if (( ! ready )); then   # a prompt (keychain, notifications) in front of the app blocks its first window
+            front=$(on_target 'lsappinfo info -only name "$(lsappinfo front)" | sed -n "1s/^\"\([^\"]*\)\".*/\1/p"')
+            echo "NOT READY: no window after 60 s${front:+; $front is in front: answer its prompt (keychain, notifications), then rerun}${VM:+ (see VM-SETUP.md)}"
+            exit 2
+        fi
+        echo "READY window"
+    fi
+    kill -0 "$(pid_of pixel_stream.pid)" 2>/dev/null || { echo "PIXEL STREAM FAILED: $(head -3 "$RUN_DIR/pixel_stream.err")"; exit 2; }
+}
+
 write_app_log() {
     [[ -f "$RUN_DIR/launch.json" ]] || return 0
     local launched size
-    launched=$(json_get "$RUN_DIR/launch.json" 'd["launched"]')
+    launched=$(json_get "$RUN_DIR/launch.json" 'd.get("first_launched", d["launched"])')
     # By process name, not processImagePath: the log keeps the first path it saw for a binary's UUID, and the
     # Debug stub executable keeps its UUID across builds, so a copy at a new path logs under the old one.
     on_target '/usr/bin/log show --start "$(date -r "$1" "+%Y-%m-%d %H:%M:%S")" --style compact --predicate "process == \"$2\""' \
@@ -207,6 +266,7 @@ VM_RESET='shopt -s nullglob
 for _ in 1 2 3 4 5 6 7 8 9 10; do pkill -f "DuckDuckGo - verify-.*\.app/Contents/MacOS" || break; sleep 1; done
 pkill -9 -f "DuckDuckGo - verify-.*\.app/Contents/MacOS"
 pkill -INT -x screencapture; sleep 1; pkill -9 -x screencapture
+'"$PIXEL_STREAM_KILL"'
 # ddg-check-pir: a seed registers the PIR agent with launchd, which restarts a killed agent, and its teardown is skipped
 # when ssh drops or the run is killed. The VM is reserved, so anything still running from ~/verify is from a dead run.
 launchctl bootout "gui/$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug" 2>/dev/null
@@ -362,31 +422,12 @@ build)
         sync_ax
     fi
 
-    launch_args=(-NSConstraintBasedLayoutVisualizeMutuallyExclusiveConstraints YES -SUEnableAutomaticChecks NO
-                 -com.apple.CoreData.ConcurrencyDebug 1
-                 -AppleLanguages "($language)" -AppleLocale "$locale" -isInternalUser true)
-    open_env=()
     port=null
     if (( automation )); then
         port=$(( 20000 + $(printf '%s' "$topic" | cksum | cut -d' ' -f1) % 1000 ))
         (umask 077; openssl rand -hex 16 > "$RUN_DIR/automation_token")
-        launch_args+=(-automationPort "$port")
-        open_env=(--env "AUTOMATION_TOKEN=$(cat "$RUN_DIR/automation_token")")
     fi
-    # Prints the launch time on the target's clock (logs and doctor compare against it).
-    launched=$(on_target 'app=$1; shift; app=${app/#\~/$HOME}; date +%s; open -a "$app" "$@" >&2 || true' \
-        "$target_app" ${open_env[@]+"${open_env[@]}"} --args "${launch_args[@]}")
-    pid=""
-    for _ in $(seq 60); do pid=$(app_pid); [[ -n "$pid" ]] && break; sleep 1; done
-    [[ -n "$pid" ]] || { echo "NOT LAUNCHED: no $APP_NAME process after 60 s${VM:+ in $VM (AMFI? is the app signed with Developer ID? see SKILL.md, Signing)}"; exit 2; }
-    printf '{"pid": %s, "launched": %s, "language": "%s", "locale": "%s", "internal_user": true, "automation_port": %s, "vm": %s}\n' \
-        "$pid" "$launched" "$language" "$locale" "$port" "$([[ -n "$VM" ]] && echo "\"$VM\"" || echo null)" > "$RUN_DIR/launch.json"
-
-    predicate="subsystem == \"PixelKit\" AND processID == $pid"
-    if [[ -n "$VM" ]]; then
-        nohup ssh "${SSH_OPTS[@]}" "$VM" "/usr/bin/log stream --level debug --style ndjson --predicate $(printf '%q' "$predicate")" \
-            > "$RUN_DIR/pixels.ndjson" 2>"$RUN_DIR/pixel_stream.err" &
-        record_pid pixel_stream.pid $! ssh
+    if [[ -n "$VM" ]]; then   # neither follows a process, so a relaunch keeps them
         nohup ssh "${SSH_OPTS[@]}" "$VM" "tail -n +1 -F ~/Library/Caches/wide-event-validation-log.jsonl" \
             > "$RUN_DIR/vm-wide.jsonl" 2>/dev/null &
         record_pid wide_stream.pid $! ssh
@@ -394,29 +435,8 @@ build)
             nohup ssh "${SSH_OPTS[@]}" -N -o ExitOnForwardFailure=yes -L "$port:localhost:$port" "$VM" >/dev/null 2>&1 &
             record_pid tunnel.pid $! ssh
         fi
-    else
-        nohup /usr/bin/log stream --level debug --style ndjson \
-            --predicate "$predicate" > "$RUN_DIR/pixels.ndjson" 2>"$RUN_DIR/pixel_stream.err" &
-        record_pid pixel_stream.pid $! log
     fi
-
-    if (( automation )); then
-        helper ready "$RUN_DIR" 60
-    else
-        ready=0
-        for _ in $(seq 60); do
-            # Both reads: right after launch System Events can list a window the AX tree doesn't have yet (seen on a Mac).
-            if (( $(window_count "$pid") > 0 )) && ax winrect > /dev/null 2>&1; then ready=1; break; fi
-            sleep 1
-        done
-        if (( ! ready )); then   # a prompt (keychain, notifications) in front of the app blocks its first window
-            front=$(on_target 'lsappinfo info -only name "$(lsappinfo front)" | sed -n "1s/^\"\([^\"]*\)\".*/\1/p"')
-            echo "NOT READY: no window after 60 s${front:+; $front is in front: answer its prompt (keychain, notifications), then rerun}${VM:+ (see VM-SETUP.md)}"
-            exit 2
-        fi
-        echo "READY window"
-    fi
-    kill -0 "$(pid_of pixel_stream.pid)" 2>/dev/null || { echo "PIXEL STREAM FAILED: $(head -3 "$RUN_DIR/pixel_stream.err")"; exit 2; }
+    launch_app
     if [[ -n "$VM" ]] && (( skip_onboarding )); then
         # A press right after launch can land too early, and a background app gets no key events: bring the app
         # to the front, press, and confirm a regular tab replaced the onboarding one before going on.
@@ -432,6 +452,26 @@ build)
         echo "onboarding skipped"
     fi
     echo "pid=$pid language=$language locale=$locale automation=$automation${VM:+ vm=$VM}"
+    ;;
+relaunch)
+    force=0
+    case "${1:-}" in --force) force=1 ;; "") ;; *) echo "relaunch: [--force]"; exit 64 ;; esac
+    [[ -f "$RUN_DIR/launch.json" ]] || { echo "NO LAUNCH: run verify.sh build first"; exit 2; }
+    old=$(app_pid); [[ -n "$old" ]] || { echo "NOT RUNNING: $APP_NAME${VM:+ in $VM}"; exit 2; }
+    how="DuckDuckGo > Quit"; (( force )) && how="SIGKILL"
+    # The menu item, not Cmd+Q: a pressed Cmd+Q only quits when held (Warn Before Quitting).
+    if (( force )); then on_target 'kill -9 "$1"' "$old"; out=""
+    else out=$(ax press terminate: 2>&1) || { echo "NOT QUIT: DuckDuckGo > Quit not pressed: $out"; exit 2; }; fi
+    for _ in $(seq 30); do [[ -z "$(app_pid)" ]] && break; sleep 1; done
+    [[ -z "$(app_pid)" ]] || { echo "NOT QUIT: $APP_NAME still running 30 s after $how${out:+ ($out)}"; exit 2; }
+    # The same build and launch settings; the app's data is never touched.
+    target_app=$(json_get "$RUN_DIR/build.json" 'd["app"]')
+    [[ -n "$VM" ]] && target_app="~/verify/$topic/$APP_NAME.app"
+    language=$(json_get "$RUN_DIR/launch.json" 'd["language"]')
+    locale=$(json_get "$RUN_DIR/launch.json" 'd["locale"]')
+    port=$(json_get "$RUN_DIR/launch.json" 'json.dumps(d["automation_port"])')
+    launch_app
+    echo "relaunched pid=$pid old=$old quit=$how"
     ;;
 doctor)
     [[ -f "$RUN_DIR/build.json" ]] || { echo "NO BUILD: run verify.sh build first"; exit 2; }
@@ -629,7 +669,7 @@ logs)
     if [[ -z "$VM" && "$(json_get "$RUN_DIR/launch.json" 'd.get("vm")')" != None ]]; then
         echo "VM RELEASED: this run's logs were written by cleanup; run logs before cleanup"; exit 2
     fi
-    launched=$(json_get "$RUN_DIR/launch.json" 'd["launched"]')
+    launched=$(json_get "$RUN_DIR/launch.json" 'd.get("first_launched", d["launched"])')
     on_target '/usr/bin/log show --start "$(date -r "$1" "+%Y-%m-%d %H:%M:%S")" --predicate "process == \"$2\" AND eventMessage CONTAINS \"[VERIFY]\"" --style compact' \
         "$launched" "$APP_NAME" > "$RUN_DIR/log.txt" 2>&1
     write_app_log

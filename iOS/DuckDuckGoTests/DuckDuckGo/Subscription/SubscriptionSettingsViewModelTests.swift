@@ -487,6 +487,58 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(sut.state.subscriptionDetails.contains("Monthly"))
     }
 
+    func testExpiringHeaderDetails_WhenPendingDowngradeExists_IsNil() async {
+        let pendingPlan = DuckDuckGoSubscription.PendingPlan(
+            productId: "ddg-privacy-pro-monthly-plus",
+            billingPeriod: .monthly,
+            effectiveAt: Date(timeIntervalSince1970: 1711557633),
+            status: "pending",
+            tier: .plus
+        )
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(
+            status: .notAutoRenewable,
+            tier: .pro,
+            pendingPlans: [pendingPlan]
+        ))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT()
+
+        let expectation = expectation(description: "Subscription details updated")
+        sut.$state
+            .map { $0.subscriptionDetails }
+            .filter { !$0.isEmpty }
+            .first()
+            .sink { _ in expectation.fulfill() }
+            .store(in: &cancellables)
+
+        sut.onFirstAppear()
+        await fulfillment(of: [expectation], timeout: 2.0)
+
+        XCTAssertNotNil(sut.state.cancelPendingDowngradeDetails)
+        XCTAssertNil(sut.state.expiringHeaderDetails)
+    }
+
+    func testExpiringHeaderDetails_WhenNotAutoRenewable_PutsDateOnItsOwnLine() async throws {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT()
+
+        let expectation = expectation(description: "Subscription details updated")
+        sut.$state
+            .map { $0.subscriptionDetails }
+            .filter { !$0.isEmpty }
+            .first()
+            .sink { _ in expectation.fulfill() }
+            .store(in: &cancellables)
+
+        sut.onFirstAppear()
+        await fulfillment(of: [expectation], timeout: 2.0)
+
+        let details = try XCTUnwrap(sut.state.expiringHeaderDetails)
+        XCTAssertTrue(details.hasPrefix("Your subscription will expire on\n"))
+        XCTAssertFalse(details.contains(" \n"))
+    }
+
     func testSubscriptionDetails_WhenNoPendingPlan_ShowsRenewalCopy() async {
         // Given - Subscription without pending plan
         mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(

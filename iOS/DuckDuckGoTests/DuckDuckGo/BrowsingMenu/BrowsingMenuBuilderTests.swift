@@ -23,6 +23,7 @@ import BrowserServicesKitTestsUtils
 import Core
 import CoreLocation
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import PrivacyDashboard
 @testable import SitePermissions
 @_spi(Testing) import Subscription
@@ -81,7 +82,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     @MainActor
-    func testVPNPaywallOriginMatchesMenuInBothAIChatLayoutsAndPresentations() throws {
+    func testVPNPaywallAndPixelOriginsMatchMenuInBothAIChatLayoutsAndPresentations() throws {
         let dependencies = try XCTUnwrap(AppDependencyProvider.shared as? AppDependencyProvider)
         let originalSubscriptionManager = dependencies.subscriptionManager
         let subscriptionManager = SubscriptionManagerMock()
@@ -99,10 +100,11 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         for idiom in [UIUserInterfaceIdiom.phone, .pad] {
             MockUIDevice.mockUserInterfaceIdiom = idiom
             let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.vpnMenuItem])
-            let sut = TabViewController.fake(featureFlagger: featureFlagger)
-            XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
 
             for eligibleForFreeTrial in [false, true] {
+                let pixels = PixelKitMock()
+                let sut = TabViewController.fake(featureFlagger: featureFlagger, pixelFiring: pixels)
+                XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
                 subscriptionManager.isEligibleForFreeTrialResult = eligibleForFreeTrial
                 var actions: [(origin: String, action: () -> Void)] = []
                 let legacyMenus = [
@@ -129,6 +131,16 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     actions.append((origin, entry.action))
                 }
 
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuImpression.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuImpression,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
+                    }
+                )
+                XCTAssertFalse(pixels.actualFireCalls.contains { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name })
+
                 for (origin, action) in actions {
                     let notificationExpectation = expectation(forNotification: .settingsDeepLinkNotification, object: nil) { notification in
                         guard let deepLink = notification.object as? SettingsViewModel.SettingsDeepLinkSection,
@@ -140,6 +152,15 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     action()
                     wait(for: [notificationExpectation], timeout: 1.0)
                 }
+
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
+                    }
+                )
             }
         }
     }

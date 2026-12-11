@@ -1151,6 +1151,28 @@ extension MainViewController: NSDraggingDestination {
 
 // MARK: - Mouse & Keyboard Events
 
+/// The key a Command shortcut matches on any keyboard layout.
+///
+/// The Command layer gives "t" for Cmd+T on Russian, Greek or Hebrew, where `charactersIgnoringModifiers`
+/// returns the base-layer letter. On French or Czech the number row types `&é"'(` or `+ěšč` and
+/// the digit needs Shift, so a Cmd+Shift digit replaces it.
+enum ShortcutKey {
+
+    static func key(for event: NSEvent) -> String {
+        let commandLayer = event.characters(byApplyingModifiers: .command)
+        let commandShiftLayer = event.characters(byApplyingModifiers: [.command, .shift])
+        return key(commandLayer: commandLayer, commandShiftLayer: commandShiftLayer)
+    }
+
+    static func key(commandLayer: String?, commandShiftLayer: String?) -> String {
+        if let commandShiftLayer, commandShiftLayer.count == 1, "0123456789".contains(commandShiftLayer) {
+            return commandShiftLayer
+        }
+        return commandLayer?.lowercased() ?? ""
+    }
+
+}
+
 // This needs to be handled here or else there will be a "beep" even if handled in a different view controller. This now
 //  matches Safari behaviour.
 extension MainViewController {
@@ -1171,8 +1193,6 @@ extension MainViewController {
               NSApplication.shared.keyWindow === locWindow else { return false }
 
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
-        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        let isWebViewFocused = view.window?.firstResponder is WebView
 
         if handleReturnKey(event: event, flags: flags) {
             return true
@@ -1182,11 +1202,17 @@ extension MainViewController {
             return true
         }
 
-        if handleTabSwitching(event: event, flags: flags, key: key, isWebViewFocused: isWebViewFocused) {
+        if handleControlTab(event: event, flags: flags) {
             return true
         }
 
-        if handleControlTab(event: event, flags: flags) {
+        // Only Command shortcuts below need the event's characters.
+        guard flags.contains(.command) else { return false }
+
+        let key = ShortcutKey.key(for: event)
+        let isWebViewFocused = view.window?.firstResponder is WebView
+
+        if handleTabSwitching(flags: flags, key: key, isWebViewFocused: isWebViewFocused) {
             return true
         }
 
@@ -1243,16 +1269,20 @@ extension MainViewController {
         return isHandled
     }
 
-    private func handleTabSwitching(event: NSEvent, flags: NSEvent.ModifierFlags, key: String, isWebViewFocused: Bool) -> Bool {
-        guard [.command, [.command, .numericPad]].contains(flags), "123456789".contains(key) else {
+    /// Runs the hidden "Show Tab N" menu action directly: on French or Czech the event types `&` or `+`,
+    /// which the menu's "1"…"9" key equivalents would not match.
+    private func handleTabSwitching(flags: NSEvent.ModifierFlags, key: String, isWebViewFocused: Bool) -> Bool {
+        guard isWebViewFocused,
+              [.command, [.command, .numericPad]].contains(flags),
+              key.count == 1, "123456789".contains(key) else {
             return false
         }
 
-        if isWebViewFocused {
-            NSApp.menu?.performKeyEquivalent(with: event)
-            return true
+        let menuItem = NSMenuItem(title: "", action: #selector(showTab), keyEquivalent: key)
+        if validateMenuItem(menuItem) {
+            showTab(menuItem)
         }
-        return false
+        return true
     }
 
     private func handleControlTab(event: NSEvent, flags: NSEvent.ModifierFlags) -> Bool {

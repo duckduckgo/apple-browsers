@@ -445,6 +445,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     private let featureFlagger: FeatureFlagger
+    private let tabSwitcherMenusFeature: AIChatTabSwitcherMenusFeature
     private let simplifiedPromptBoxFeature: SimplifiedPromptBoxFeatureProviding
     private var openingChatModelId: String?
     /// The model onboarding opened this chat with, kept until its first prompt for the pixel.
@@ -527,6 +528,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         self.isToggleEnabled = isToggleEnabled
         self.hidesToggleOnDuckAITab = hidesToggleOnDuckAITab
         self.featureFlagger = featureFlagger
+        self.tabSwitcherMenusFeature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let newChatHintsFeature = newChatHintsFeature ?? NewChatHintsFeature(featureFlagger: featureFlagger)
         self.newChatHintsFeature = newChatHintsFeature
         let newChatHintsUsage = newChatHintsUsage ?? NewChatHintsUsage(isFeatureEnabled: { newChatHintsFeature.isEnabled })
@@ -2668,7 +2670,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func stageTabSwitcherDraft(_ attachments: [UnifiedToggleInputTabAttachment], for tabID: TabUID) {
-        guard featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus) else { return }
+        guard tabSwitcherMenusFeature.isAvailable else { return }
         let draftAttachments = attachments.map(UnifiedToggleInputAttachment.tab)
         if currentTabUID == tabID {
             attachmentController.replaceAllAttachments(with: draftAttachments + viewController.currentAttachments)
@@ -2682,10 +2684,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     private func tabSwitcherAttachmentContext(for attachments: [UnifiedToggleInputTabAttachment]) -> MultiTabAttachmentContext? {
-        guard attachments.contains(where: \.isFromTabSwitcher), featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus),
+        guard attachments.contains(where: \.isFromTabSwitcher), tabSwitcherMenusFeature.isAvailable,
               let currentTabUID, let source = browserTabAttachmentSourceProvider?(currentTabUID) else { return nil }
-        return MultiTabAttachmentContext(source: source, includesCurrentTab: false) { [featureFlagger] in
-            featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
+        return MultiTabAttachmentContext(source: source, includesCurrentTab: false) { [tabSwitcherMenusFeature] in
+            tabSwitcherMenusFeature.isAvailable
         }
     }
 

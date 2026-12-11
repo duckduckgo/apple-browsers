@@ -30,8 +30,8 @@ final class TabSidebarListHost {
     var actions: [TabSidebarAction] = []
 
     init(pinned: [TabSidebarItem] = TabSidebarListHost.pinned, tabs: [TabSidebarItem] = TabSidebarListHost.tabs,
-         width: CGFloat = 256, height: CGFloat = 560, pinnedTabsGrid: Bool = false) {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: false)
+         width: CGFloat = 256, height: CGFloat = 560, pinnedTabsGrid: Bool = false, styleMask: NSWindow.StyleMask = .borderless) {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: styleMask, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let style = TabSidebarStyle(palette: ThemeName.default.designColorPalette)
         list = TabSidebarListViewController(configuration: .init(layout: .expanded, railWidth: 76, expandedListPadding: 8, style: style, pinnedTabsGrid: pinnedTabsGrid))
@@ -175,6 +175,15 @@ struct TabSidebarListRowTests {
     @Test("Rows sit where they did when pinned and tab rows shared one list", .timeLimit(.minutes(1)))
     func rowsKeepTheirPlaces() {
         let host = TabSidebarListHost()
+        defer { host.close() }
+
+        #expect(["p1", "p2", "p3", "t1", "t2"].map { host.top($0) } == [8, 46, 84, 137, 175])
+    }
+
+    @available(macOS 13, *)
+    @Test("Under a window's titlebar, as after leaving full screen, rows keep their places", .timeLimit(.minutes(1)))
+    func rowsIgnoreTitlebarInsets() {
+        let host = TabSidebarListHost(styleMask: [.titled, .fullSizeContentView])
         defer { host.close() }
 
         #expect(["p1", "p2", "p3", "t1", "t2"].map { host.top($0) } == [8, 46, 84, 137, 175])

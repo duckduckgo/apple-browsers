@@ -657,6 +657,8 @@ private final class TabSidebarSectionList {
         documentView.addSubview(collectionView)
         scrollView.documentView = documentView
         scrollView.drawsBackground = false
+        // The sidebar runs under the titlebar; left automatic, leaving full screen insets the list by the titlebar's height.
+        scrollView.automaticallyAdjustsContentInsets = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.horizontalScrollElasticity = .none

@@ -43,6 +43,8 @@ final class ContextMenuManager: NSObject {
     private let internalUserDecider: InternalUserDecider
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     private let aiChatLinkContextAttacher: AIChatLinkContextAttaching?
+    private let aiChatSummarizer: AIChatSummarizing?
+    private let aiChatTranslator: AIChatTranslating?
     private let tld: TLD
 
     private let selectionSkillActions: SelectionSkillActions
@@ -90,6 +92,8 @@ final class ContextMenuManager: NSObject {
          internalUserDecider: InternalUserDecider,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          aiChatLinkContextAttacher: AIChatLinkContextAttaching? = nil,
+         aiChatSummarizer: AIChatSummarizing? = nil,
+         aiChatTranslator: AIChatTranslating? = nil,
          tld: TLD,
          selectionToolsAvailabilityPublisher: AnyPublisher<SelectionToolsAvailability, Never> = Just(.unavailable).eraseToAnyPublisher(),
          selectionToolsEventPublisher: AnyPublisher<SelectionToolsEvent, Never> = Empty().eraseToAnyPublisher(),
@@ -102,6 +106,8 @@ final class ContextMenuManager: NSObject {
         self.internalUserDecider = internalUserDecider
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.aiChatLinkContextAttacher = aiChatLinkContextAttacher
+        self.aiChatSummarizer = aiChatSummarizer
+        self.aiChatTranslator = aiChatTranslator
         self.tld = tld
         self.selectionSkillActions = selectionSkillActions ?? NSApp.delegateTyped.selectionSkillActions
         self.selectionSkillPerformer = selectionSkillPerformer
@@ -742,7 +748,7 @@ private extension ContextMenuManager {
         }
 
         let request = AIChatTextSummarizationRequest(text: selectedText, websiteURL: webView?.url, websiteTitle: webView?.title, source: .contextMenu)
-        mainViewController?.aiChatSummarizer.summarize(request)
+        (aiChatSummarizer ?? mainViewController?.aiChatSummarizer)?.summarize(request)
     }
 
     func attachToDuckAI(_ sender: NSMenuItem) {
@@ -771,7 +777,7 @@ private extension ContextMenuManager {
 
         Task { @MainActor in
             let request = await AIChatTextTranslationRequest.make(text: selectedText, in: webView, tld: tld, source: .contextMenu)
-            mainViewController?.aiChatTranslator.translate(request)
+            (aiChatTranslator ?? mainViewController?.aiChatTranslator)?.translate(request)
         }
     }
 
@@ -781,7 +787,7 @@ private extension ContextMenuManager {
             return
         }
         // Without a page report the menu knows no source language, so Translate asks the web view, as the old item did.
-        guard action.sourceLanguage == nil, action.actionID == AIChatBundledSkills.translateSelection else {
+        guard action.sourceLanguage == nil, action.actionID.caseInsensitiveCompare(AIChatBundledSkills.translateSelection) == .orderedSame else {
             performSelectionAction(action, sourceLanguage: action.sourceLanguage)
             return
         }

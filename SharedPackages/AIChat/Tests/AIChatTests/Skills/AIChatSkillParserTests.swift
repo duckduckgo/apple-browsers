@@ -61,7 +61,7 @@ struct AIChatSkillParserTests {
             """, body: "Fix the selected text.")))
 
         #expect(skill == AIChatSkill(name: "fix-it", label: "Fix It", description: "Fixes it.", icon: "grammar", order: 90011,
-                                     scope: .selection, selectionTypes: [.word, .text, .long], editable: true,
+                                     scope: .selection, disableModelInvocation: true, selectionTypes: [.word, .text, .long], editable: true,
                                      condition: .differentLanguage, minLength: 150, maxLength: 1499, prompt: "Fix the selected text."))
     }
 
@@ -76,8 +76,13 @@ struct AIChatSkillParserTests {
         AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A"),
         AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A\n  order: first"),
         AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A\n  order: 1\n  scope: sidebar"),
-        AIChatSkillParserTests.skillFile("name: a\nlabel: A\norder: 1"),
         AIChatSkillParserTests.skillFile("name: a\nduckai: label\n"),
+        AIChatSkillParserTests.skillFile("name: a\nduckai:\n"),
+        AIChatSkillParserTests.skillFile("name: a\nduckai:\n  # nothing yet"),
+        AIChatSkillParserTests.skillFile("name: a\nduckai:\n  icon: x"),
+        AIChatSkillParserTests.skillFile("name: a\ndisable-model-invocation: maybe\nduckai:\n  label: A\n  order: 1"),
+        AIChatSkillParserTests.skillFile("name: a\ndisable-model-invocation:\nduckai:\n  label: A\n  order: 1"),
+        AIChatSkillParserTests.skillFile("name: a\ndisable-model-invocation:\n  value: true\nduckai:\n  label: A\n  order: 1"),
         AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A\n  order: 1\n  label: B"),
         AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A\n  order: 1\n    scope: selection"),
         AIChatSkillParserTests.skillFile("name: a\nduckai:\n  label: A\n  order: 1\n  selectionType: [word, text]"),
@@ -238,5 +243,72 @@ struct AIChatSkillParserTests {
         let skill = try #require(AIChatSkillParser.parse(Self.skillFile(Self.minimal + "\n  condition: somethingNew")))
 
         #expect(skill.condition == .unrecognized("somethingNew"))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func readsThePageFields() throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile("""
+            name: cast-crew
+            description: Lists the cast.
+            duckai:
+              label: Cast & Crew
+              order: 5030
+              jsonLdType: Movie, TVSeries
+              ogType: video.movie,, video.tv_show
+              domain: imdb.com
+              fallbackOnly: yes
+            """, body: "Who is in it?")))
+
+        #expect(skill == AIChatSkill(name: "cast-crew", label: "Cast & Crew", description: "Lists the cast.", order: 5030, scope: .page,
+                                     jsonLdType: ["Movie", "TVSeries"], ogType: ["video.movie", "video.tv_show"], domain: ["imdb.com"],
+                                     fallbackOnly: true, prompt: "Who is in it?"))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        ("", false),
+        ("fallbackOnly: true", true),
+        ("fallbackOnly: On", true),
+        ("fallbackOnly: false", false),
+        ("fallbackOnly: maybe", false),
+    ])
+    func readsFallbackOnlyAsAFlag(_ field: String, _ expected: Bool) throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile(Self.minimal + "\n  \(field)")))
+
+        #expect(skill.fallbackOnly == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        ("", false),
+        ("disable-model-invocation: true\n", true),
+        ("disable-model-invocation: Yes\n", true),
+        ("disable-model-invocation: false\n", false),
+        ("Disable-Model-Invocation: off\n", false),
+    ])
+    func readsDisableModelInvocation(_ field: String, _ expected: Bool) throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile(field + Self.minimal)))
+
+        #expect(skill.disableModelInvocation == expected)
+    }
+
+    // A file with no `duckai` block is still a skill: the model can load it, but nothing shows it.
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func readsASkillWithoutTheDuckaiBlock_AsModelOnly() throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile("name: a\ndescription: Does it.\nlabel: Ignored\norder: 3")))
+
+        #expect(skill == AIChatSkill(name: "a", label: "", description: "Does it.", order: 0, scope: .page,
+                                     hasPresentation: false, prompt: "Do it."))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func marksEveryParsedSkillAsBundled() throws {
+        let skill = try #require(AIChatSkillParser.parse(Self.skillFile(Self.minimal)))
+
+        #expect(skill.origin == .bundled)
+        #expect(skill.hasPresentation)
     }
 }

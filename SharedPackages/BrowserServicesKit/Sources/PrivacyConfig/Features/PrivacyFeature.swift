@@ -220,6 +220,10 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Enable Look Up (three-finger click) while keeping link preview disabled
     case webViewLookUpAction
 
+    /// Keeps a tab's web view transparent until its first page is on screen, so dark mode doesn't flash white
+    /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1219840675872327
+    case transparentWebViewUntilFirstPaint
+
     /// Enables showing browsing history domains in the first-time quit survey
     case websitesHistoryFirstTimeQuitSurvey
 

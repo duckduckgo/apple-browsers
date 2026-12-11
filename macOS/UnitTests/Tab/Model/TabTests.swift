@@ -984,6 +984,24 @@ final class TabTests: XCTestCase {
         XCTAssertEqual(tab.content, .aiChat(otherURL, source: .bookmark(isFavorite: false)))
     }
 
+    // MARK: - Transparent web view until first paint
+
+    @MainActor func testWhenTransparentWebViewFlagIsOnThenNewTabWebViewDoesNotDrawItsBackground() {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.transparentWebViewUntilFirstPaint.rawValue: true])
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration(), featureFlagger: featureFlagger)
+
+        XCTAssertEqual(tab.webView.value(forKey: "drawsBackground") as? Bool, false)
+    }
+
+    @MainActor func testWhenTransparentWebViewFlagIsOffThenNewTabWebViewDrawsItsBackground() {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.transparentWebViewUntilFirstPaint.rawValue: false])
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration(), featureFlagger: featureFlagger)
+
+        XCTAssertEqual(tab.webView.value(forKey: "drawsBackground") as? Bool, true)
+    }
+
 }
 
 private extension Tab {

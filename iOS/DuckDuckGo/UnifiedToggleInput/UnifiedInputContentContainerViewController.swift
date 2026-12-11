@@ -129,6 +129,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
 
     var usesRedesignedNewTabPageLayout: Bool { redesignedFocusedSurface == .newTabPage }
 
+    private var bottomCardFloor: CGFloat?
+
     var onRedesignedSearchModulesVisibilityChange: ((Bool) -> Void)? {
         didSet { unifiedSuggestionsHost?.onSearchModulesVisibilityChange = onRedesignedSearchModulesVisibilityChange }
     }
@@ -811,6 +813,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         host.setEscapeHatch(escapeHatchModel)
         host.setRedesignedFocusedSurface(redesignedFocusedSurface)
         host.onSearchModulesVisibilityChange = onRedesignedSearchModulesVisibilityChange
+        host.setBottomCardFloor(bottomCardFloor)
         host.onContentChanged = { [weak self] in
             guard let self else { return }
             // Each update rebuilds the host and forces a layout. Off screen, defer it to the next activation's refresh.
@@ -1055,6 +1058,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             return
         }
         applyRequestedContentInset()
+    }
+
+    func setBottomCardFloor(_ floor: CGFloat?) {
+        guard bottomCardFloor != floor else { return }
+        bottomCardFloor = floor
+        unifiedSuggestionsHost?.setBottomCardFloor(floor)
     }
 
     func setContentInsetForDismiss(height: CGFloat) {

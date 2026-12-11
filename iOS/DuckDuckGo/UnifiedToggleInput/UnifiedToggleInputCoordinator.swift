@@ -378,8 +378,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     var onNewTabPageRestingModePicked: (() -> Void)?
 
-    /// How far the focused content reaches below a card held at the bottom, e.g. behind the toolbar holding it up.
-    var contentExtentBelowBottomCard: (() -> CGFloat)?
+    /// The lowest a bottom card's bottom rests in window space, above the keyboard or whatever holds it up instead.
+    var bottomCardFloor: (() -> CGFloat)?
 
     private var isOmnibarNewAIChatPrompt: Bool {
         isOmnibarSession && inputMode == .aiChat && !hasSubmittedPrompt
@@ -2335,7 +2335,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if cardPosition == .top {
             contentViewController.setContentInset(top: utiHeight, bottom: 0)
         } else {
-            contentViewController.setContentInset(top: 0, bottom: utiHeight + (contentExtentBelowBottomCard?() ?? 0))
+            contentViewController.setBottomCardFloor(bottomCardFloor?())
+            contentViewController.setContentInset(top: 0, bottom: utiHeight)
         }
     }
 

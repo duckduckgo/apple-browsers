@@ -131,9 +131,8 @@ extension MainViewController {
             // Reparents before the session state the placement resolver reads exists, since focus follows at once.
             self?.placeUnifiedToggleInputInChrome()
         }
-        coordinator.contentExtentBelowBottomCard = { [weak self] in
-            guard let self else { return 0 }
-            return self.viewCoordinator.contentExtentBelowBottomCard(keyboardFrame: self.latestKeyboardFrame)
+        coordinator.bottomCardFloor = { [weak self] in
+            self?.viewCoordinator.bottomCardFloorInWindow ?? .greatestFiniteMagnitude
         }
         coordinator.onNewTabPageRestingModePicked = { [weak self] in
             self?.scheduleRestingNewTabPageActivation()

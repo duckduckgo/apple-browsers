@@ -66,6 +66,14 @@ final class UnifiedSuggestionsHost {
 
     var onSearchModulesVisibilityChange: ((Bool) -> Void)?
 
+    /// The lowest the card's bottom rests in window space; the host's own bottom follows only the keyboard.
+    private var bottomCardFloor: CGFloat?
+
+    func setBottomCardFloor(_ floor: CGFloat?) {
+        bottomCardFloor = floor
+        updateWelcomeBandWithHostResize()
+    }
+
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         guard escapeHatch !== model else { return }
         escapeHatch = model
@@ -429,19 +437,20 @@ final class UnifiedSuggestionsHost {
     /// Content fading out with a leaving card keeps its place instead of recentring in the space the card frees.
     private func updateWelcomeBand(animation: Animation?) {
         guard !viewModel.isFadingOut, let hostView = hostingController?.view, let window = hostView.window else { return }
-        if viewModel.inputBottomClearance != contentInsets.bottom {
-            viewModel.inputBottomClearance = contentInsets.bottom
+        let hostBottom = hostView.convert(hostView.bounds, to: nil).maxY
+        let cardTop = min(hostBottom, bottomCardFloor ?? hostBottom) - contentInsets.bottom
+        if viewModel.inputBottomClearance != hostBottom - cardTop {
+            viewModel.inputBottomClearance = hostBottom - cardTop
         }
-        let band = DuckAIWelcomeBand(top: window.safeAreaInsets.top + FocusedInputTopBarView.height,
-                                     bottom: hostView.convert(hostView.bounds, to: nil).maxY - contentInsets.bottom)
+        let band = DuckAIWelcomeBand(top: window.safeAreaInsets.top + FocusedInputTopBarView.height, bottom: cardTop)
         guard viewModel.welcomeBand != band else { return }
         withAnimation(animation) { viewModel.welcomeBand = band }
     }
 
-    /// The host follows the keyboard, so the welcome moves on the keyboard's own animation.
+    /// The host follows the keyboard, so the welcome moves on the keyboard's own curve, as the card resting on it does.
     private func updateWelcomeBandWithHostResize() {
-        let duration = UIView.inheritedAnimationDuration
-        updateWelcomeBand(animation: duration > 0 && !UIAccessibility.isReduceMotionEnabled ? .easeInOut(duration: duration) : nil)
+        let isAnimating = UIView.inheritedAnimationDuration > 0 && !UIAccessibility.isReduceMotionEnabled
+        updateWelcomeBand(animation: isAnimating ? .keyboard : nil)
     }
 
     private func applyCombinedInsets() {
@@ -803,4 +812,9 @@ private final class FocusedLogoRevealScheduler {
         viewModel.isLogoRevealDeferred = false
         revealCancellable = nil
     }
+}
+
+private extension Animation {
+    /// The spring UIKit runs the keyboard on (curve 7), so SwiftUI content keeps pace with views pinned to the keyboard.
+    static let keyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
 }

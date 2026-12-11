@@ -686,17 +686,15 @@ class MainViewCoordinator {
     }
 
 
-    /// How far the keyboard floor holds a bottom card above where the keyboard rests, read from the keyboard's
-    /// target frame because the layout guide still reports its old place while the keyboard animates.
-    func contentExtentBelowBottomCard(keyboardFrame: CGRect) -> CGFloat {
-        max(0, keyboardGuideTop(restingAt: keyboardFrame) - keyboardFloorY)
+    /// A card held for a transition rests where the hold puts it; otherwise it can't sink below the keyboard floor.
+    var bottomCardFloorInWindow: CGFloat {
+        let floor = isBottomCardHeld ? layoutMaxY(of: navigationBarContainer) : keyboardFloorY
+        return superview.convert(CGPoint(x: 0, y: floor), to: nil).y
     }
 
-    /// Where `keyboardLayoutGuide` ends up for this keyboard frame: the safe-area floor while the keyboard is away.
-    private func keyboardGuideTop(restingAt keyboardFrame: CGRect) -> CGFloat {
-        let safeAreaBottom = superview.safeAreaLayoutGuide.layoutFrame.maxY
-        guard !keyboardFrame.isEmpty else { return safeAreaBottom }
-        return min(superview.convert(keyboardFrame, from: nil).minY, safeAreaBottom)
+    private var isBottomCardHeld: Bool {
+        if case .transition = navigationBarContainerBottomAnchor { return true }
+        return false
     }
 
     /// Where `restoreNavBarToKeyboardForOmnibarActive` stops a card following the keyboard down.
@@ -710,6 +708,10 @@ class MainViewCoordinator {
     /// The view's top edge as laid out, ignoring any transform.
     private func layoutMinY(of view: UIView) -> CGFloat {
         view.center.y - view.bounds.height / 2
+    }
+
+    private func layoutMaxY(of view: UIView) -> CGFloat {
+        view.center.y + view.bounds.height / 2
     }
 
     func hideUnifiedToggleInput() {

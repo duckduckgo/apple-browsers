@@ -113,7 +113,7 @@ final class AdClickAttributionSessionUITests: UITestCase {
         openSingleTabPaymentForm()
         assertUnattributedTrackerDetails()
         closeTrackerDetails()
-        app.assertPageContains("Pay")
+        assertCheckoutButton("Pay")
         completeOrder(confirmationPrefix: "Order complete")
         assertAttributedTrackerDetails()
     }
@@ -132,7 +132,7 @@ final class AdClickAttributionSessionUITests: UITestCase {
         app.assertPageContains("Buy now")
         webContent["Buy now"].firstMatch.tapWhenHittable(in: app)
         dismissHighFiveIfShown()
-        app.assertPageContains("Pay")
+        assertCheckoutButton("Pay")
         completeOrder()
         assertUnattributedTrackerDetails()
     }
@@ -148,12 +148,12 @@ final class AdClickAttributionSessionUITests: UITestCase {
         app.assertPageContains("Buy now")
         tapVisibleElementAtCenter(webContent.links["Buy now"].firstMatch)
         dismissHighFiveIfShown()
-        app.assertPageContains("Pay")
+        assertCheckoutButton("Pay")
         assertAttributedTrackerDetails()
         closeTrackerDetails()
 
         relaunchAppPreservingState()
-        app.assertPageContains("Pay")
+        assertCheckoutButton("Pay")
         completeOrder()
         assertUnattributedTrackerDetails()
     }
@@ -176,8 +176,8 @@ final class AdClickAttributionSessionUITests: UITestCase {
         browseForward.tapWhenHittable(in: app)
         browseForward.tapWhenHittable(in: app)
 
-        app.assertPageContains("Pay")
-        webContent["Pay"].firstMatch.tapWhenHittable(in: app)
+        assertCheckoutButton("Pay")
+        webContent.buttons["Pay"].firstMatch.tapWhenHittable(in: app)
         assertAttributedTrackerDetails()
     }
 
@@ -193,8 +193,8 @@ final class AdClickAttributionSessionUITests: UITestCase {
         closeTrackerDetails()
 
         app.buttons["Browser.OmniBar.Button.Refresh"].tapWhenHittable(in: app)
-        app.assertPageContains("Pay")
-        webContent["Pay"].firstMatch.tapWhenHittable(in: app)
+        assertCheckoutButton("Pay")
+        webContent.buttons["Pay"].firstMatch.tapWhenHittable(in: app)
         assertAttributedTrackerDetails()
     }
 
@@ -244,7 +244,7 @@ final class AdClickAttributionSessionUITests: UITestCase {
         if tapPayAtVisibleCenter {
             tapVisibleElementAtCenter(webContent.buttons["Pay"].firstMatch, file: file, line: line)
         } else {
-            webContent["Pay"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+            webContent.buttons["Pay"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
         }
         if tapHighFiveAfterPay {
             dismissHighFiveIfShown()
@@ -264,9 +264,21 @@ final class AdClickAttributionSessionUITests: UITestCase {
         webContent["Green T-shirt"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
         app.assertPageContains("Buy now", file: file, line: line)
         tapVisibleElementAtCenter(webContent.links["Buy now"].firstMatch, file: file, line: line)
-        app.assertPageContains("Pay with payment-company!", file: file, line: line)
-        webContent["Pay with payment-company!"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        assertCheckoutButton("Pay with payment-company!", file: file, line: line)
+        webContent.buttons["Pay with payment-company!"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
         app.assertPageContains("Pay First Party", file: file, line: line)
+    }
+
+    private func assertCheckoutButton(
+        _ title: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let button = webContent.buttons[title].firstMatch
+        assertVisible(
+            button,
+            in: app.webViews.firstMatch,
+            message: "Expected visible checkout button: \(title)",
+            file: file,
+            line: line)
     }
 
     private func tapVisibleElementAtCenter(

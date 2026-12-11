@@ -33,6 +33,7 @@ import DuckPlayer
 import UIComponents
 import FeatureFlags_iOS
 import PixelKit
+import Subscription
 import AIChat
 import WebPageTranslation
 
@@ -1012,10 +1013,12 @@ extension TabViewController {
                 detailBadge = UserText.actionVPNFreeTrialBadge
                 accessibilityLabel = "\(UserText.actionVPN), \(UserText.actionVPNFreeTrialBadge)"
             }
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .noPromo:
             showNotificationDot = false
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .subscribed:
             if case .connected = AppDependencyProvider.shared.connectionObserver.recentValue {
                 image = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOn : DesignSystemImages.Glyphs.Size24.vpn
@@ -1035,12 +1038,13 @@ extension TabViewController {
                                          showNotificationDot: showNotificationDot,
                                          customDotColor: customDotColor,
                                          detailText: showStatusStringInDetail ? detailText : nil,
-                                         detailBadge: detailBadge) { [weak self] in
+                                         detailBadge: detailBadge) { [weak self, pixelFiring] in
             self?.onOpenVPNAction(with: vpnPromoHelper)
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
-                PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick)
+                pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                  options: .parameters([AttributionParameter.origin: origin.rawValue]))
             case .subscribed:
                 break
             }

@@ -37,10 +37,6 @@ final class FocusedFavoritesPresentation {
         return cachedViewController
     }
 
-    func updateOpenedAfterIdle(_ openedAfterIdle: Bool) {
-        cachedViewController?.setOpenedAfterIdle(openedAfterIdle)
-    }
-
     func hasAppearedRemoteMessage(withID messageID: String) -> Bool {
         cachedViewController?.hasAppearedRemoteMessage(withID: messageID) == true
     }

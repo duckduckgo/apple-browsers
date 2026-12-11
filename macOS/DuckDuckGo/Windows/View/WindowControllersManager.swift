@@ -67,6 +67,7 @@ protocol WindowControllersManagerProtocol: AnyObject {
 
     func open(_ url: URL, source: Tab.TabContent.URLSource, target window: NSWindow?, with: NSEvent?)
     func showTab(with content: Tab.TabContent)
+    func showTab(with content: Tab.TabContent, in windowController: MainWindowController)
     func openTab(_ tab: Tab, afterParentTab parentTab: Tab, selected: Bool)
 }
 
@@ -449,9 +450,11 @@ extension WindowControllersManager {
             return
         }
 
-        let viewController = windowController.mainViewController
-        let tabCollectionViewModel = viewController.tabCollectionViewModel
-        tabCollectionViewModel.insertOrAppendNewTab(content)
+        showTab(with: content, in: windowController)
+    }
+
+    func showTab(with content: Tab.TabContent, in windowController: MainWindowController) {
+        windowController.mainViewController.tabCollectionViewModel.insertOrAppendNewTab(content)
         windowController.window?.orderFront(nil)
     }
 
@@ -519,8 +522,10 @@ extension WindowControllersManager {
     }
 
     /// Shows the Subscription feedback modal
-    func showShareFeedbackModal(source: UnifiedFeedbackSource = .default) {
-        let feedbackFormViewController = UnifiedFeedbackFormViewController(source: source)
+    func showShareFeedbackModal(source: UnifiedFeedbackSource = .default,
+                                reportType: UnifiedFeedbackReportType = .prompt,
+                                subcategory: String? = nil) {
+        let feedbackFormViewController = UnifiedFeedbackFormViewController(source: source, reportType: reportType, subcategory: subcategory)
         let feedbackFormWindowController = feedbackFormViewController.wrappedInWindowController()
 
         guard let feedbackFormWindow = feedbackFormWindowController.window else {

@@ -23,14 +23,6 @@ struct RecoverSyncedDataView: View {
     @EnvironmentObject var model: ManagementDialogModel
 
     var body: some View {
-        if model.isImprovedPairingFlowEnabled {
-            improvedBody
-        } else {
-            legacyBody
-        }
-    }
-
-    private var improvedBody: some View {
         SyncSetupDialog(spacing: 20.0) {
             VStack(alignment: .center, spacing: 20) {
                 Image(.clipboardSyncRecoverFeature128)
@@ -55,44 +47,11 @@ struct RecoverSyncedDataView: View {
             .disabled(model.isAuthenticating)
         }
     }
-
-    private var legacyBody: some View {
-        SyncDialog(spacing: 20.0) {
-            VStack(alignment: .center, spacing: 20) {
-                Image(.syncPair96)
-                SyncUIViews.DialogTitle(text: UserText.reciverSyncedDataDialogTitle)
-                SyncUIViews.DialogMessage(text: UserText.reciverSyncedDataDialogSubitle)
-            }
-            .frame(width: 320)
-        } buttons: {
-            Button(UserText.cancel) {
-                model.cancelPressed()
-            }
-            .buttonStyle(DismissActionButtonStyle(stateColors: .themedDismissButton))
-            Button(UserText.reciverSyncedDataDialogButton) {
-                Task {
-                    await model.delegate?.enterRecoveryCodePressed()
-                }
-            }
-            .buttonStyle(DefaultActionButtonStyle(enabled: !model.isAuthenticating, stateColors: .themedActionButton))
-            .disabled(model.isAuthenticating)
-        }
-    }
-
 }
 
 #if DEBUG
 #Preview("Recover Synced Data") {
     RecoverSyncedDataView()
         .environmentObject(ManagementDialogModel())
-}
-
-#Preview("Recover Synced Data - Improved Pairing Flow") {
-    RecoverSyncedDataView()
-        .environmentObject({
-            let model = ManagementDialogModel()
-            model.isImprovedPairingFlowEnabled = true
-            return model
-        }())
 }
 #endif

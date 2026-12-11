@@ -44,6 +44,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
     private var internalManager: NETunnelProviderManager?
     private let debugFeatures = NetworkProtectionDebugFeatures()
     private let tokenHandler: any SubscriptionTokenHandling
+    private let localTokenState: () -> LocalSubscriptionTokenState
     private let errorStore = NetworkProtectionTunnelErrorStore()
     private let snoozeTimingStore = NetworkProtectionSnoozeTimingStore(userDefaults: .networkProtectionGroupDefaults)
     private let notificationCenter: NotificationCenter = .default
@@ -178,6 +179,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
     // MARK: - Initializers
 
     init(tokenHandler: any SubscriptionTokenHandling,
+         localTokenState: @escaping () -> LocalSubscriptionTokenState,
          featureFlagger: FeatureFlagger,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          settings: VPNSettings,
@@ -189,6 +191,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         self.pixelFiring = pixelFiring
         self.settings = settings
         self.tokenHandler = tokenHandler
+        self.localTokenState = localTokenState
         self.wideEvent = wideEvent
         self.freeTrialConversionService = freeTrialConversionService
 
@@ -204,17 +207,19 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
         await start(with: nil)
     }
 
-    func start(entryContext: VPNConnectionWideEventData.EntryContext) async {
-        await start(with: entryContext)
+    func start(source: VPNConnectionWideEventData.ScreenSource) async {
+        await start(with: source)
     }
 
-    /// Starts the VPN without the extension's notification-permission request for this start.
-    func start(suppressNotificationAuthorizationRequest: Bool) async {
-        await start(with: nil, suppressNotificationAuthorizationRequest: suppressNotificationAuthorizationRequest)
+    /// Starts the VPN, optionally without the extension's notification-permission request for this start.
+    func start(source: VPNConnectionWideEventData.ScreenSource,
+               suppressNotificationAuthorizationRequest: Bool) async {
+        await start(with: source, suppressNotificationAuthorizationRequest: suppressNotificationAuthorizationRequest)
     }
 
-    private func start(with entryContext: VPNConnectionWideEventData.EntryContext?,
+    private func start(with source: VPNConnectionWideEventData.ScreenSource?,
                        suppressNotificationAuthorizationRequest: Bool = false) async {
+        let entryContext = source.map { VPNConnectionWideEventData.EntryContext(source: $0, tokenState: .init(localTokenState())) }
         setupAndStartConnectionWideEvent(entryContext: entryContext)
         controllerErrorSubject.send(nil)
         pixelFiring?.fire(Pixel.Event.networkProtectionControllerStartAttempt, options: .withRetry)
@@ -708,5 +713,19 @@ private extension NetworkProtectionTunnelController {
 private extension Error {
     func contextualizedDescription() -> String? {
         return (self as? NetworkProtectionTunnelController.StartError)?.caseDescription
+    }
+}
+
+private extension VPNConnectionWideEventData.TokenState {
+
+    init(_ localTokenState: LocalSubscriptionTokenState) {
+        switch localTokenState {
+        case .present:
+            self = .present
+        case .missing:
+            self = .missing
+        case .readError:
+            self = .readError
+        }
     }
 }

@@ -101,6 +101,9 @@ final class AIChatDebugMenu: NSMenu {
             NSMenuItem(title: "Reset Launcher Promo", action: #selector(resetLauncherPromo))
                 .targetting(self)
 
+            NSMenuItem(title: "Reset Prompt Suggestions Chat Limit", action: #selector(resetPromptSuggestionsChatLimit))
+                .targetting(self)
+
             NSMenuItem(title: "Reset Local Summaries Opt-In", action: #selector(resetLocalSummaries))
                 .targetting(self)
 
@@ -178,6 +181,11 @@ final class AIChatDebugMenu: NSMenu {
 
     @objc private func resetLauncherPromo() {
         DuckAiLauncherPromo.resetOutcome(in: NSApp.delegateTyped.keyValueStore)
+    }
+
+    @MainActor
+    @objc private func resetPromptSuggestionsChatLimit() {
+        NSApp.delegateTyped.aiChatPromptSuggestionsProvider.resetLatch()
     }
 
     /// Back to a Mac that never set up local summaries, so the pop-up shows again whichever engine is active.

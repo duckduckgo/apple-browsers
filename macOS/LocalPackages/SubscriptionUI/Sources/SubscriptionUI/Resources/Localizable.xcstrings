@@ -2925,7 +2925,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre abonnement à 1$@ prendra fin immédiatement et vous recevrez un remboursement de %2$@ sur votre moyen de paiement initial sous 14 jours."
+            "value" : "Votre abonnement à %1$@ prendra fin immédiatement et vous recevrez un remboursement de %2$@ sur votre moyen de paiement initial sous 14 jours."
           }
         },
         "it" : {

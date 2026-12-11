@@ -3,13 +3,38 @@
 Everything is keyed to the git worktree the caller runs from, so two worktrees never share simulators, ports,
 build products, recorded pids or evidence. Build products live inside the worktree; the rest lives under HOME.
 """
-import contextlib, fcntl, hashlib, json, os, secrets, socket, subprocess, time
+import contextlib, fcntl, hashlib, hmac, json, os, secrets, socket, subprocess, sys, time
+from dataclasses import dataclass
+from typing import Optional
 
 SKILL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 BUNDLE = "com.duckduckgo.mobile.ios"
-RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-0"
-DEVICE_TYPES = {"iphone": "iPhone 17 Pro", "ipad": "iPad Pro 11-inch (M5)"}
-PORT_OFFSET = {"iphone": (0, 1), "ipad": (2, 3)}   # (AutomationServer, runner) offsets from the worktree's base port
+@dataclass(frozen=True)
+class Target:
+    family: str
+    device_type: str
+    type_name: str
+    ios_major: Optional[int]
+    port_offset: int
+    capture_display: Optional[str] = None
+
+    @property
+    def type_id(self):
+        return f"com.apple.CoreSimulator.SimDeviceType.{self.device_type}"
+
+
+# The second port range keeps the original iPhone, iPad and fixture ports stable across worktrees.
+TARGETS = {
+    "iphone": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", None, 0),
+    "ipad": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", None, 2),
+    "iphone-ios18": Target("iphone", "iPhone-16-Pro", "iPhone 16 Pro", 18, 8000),
+    "ipad-ios18": Target("ipad", "iPad-Pro-11-inch-M4-8GB", "iPad Pro 11-inch (M4)", 18, 8002),
+    "iphone-duo": Target("iphone", "iPhone-Duo", "iPhone Duo", None, 8004, capture_display="primary"),
+    "iphone-ios26": Target("iphone", "iPhone-17-Pro", "iPhone 17 Pro", 26, 6),
+    "ipad-ios26": Target("ipad", "iPad-Pro-11-inch-M5-12GB", "iPad Pro 11-inch (M5)", 26, 8006),
+}
+DEFAULT_TARGETS = ("iphone", "ipad")
+MATRIX_TARGETS = ("iphone-ios18", "iphone-ios26", "iphone-duo", "ipad-ios18", "ipad-ios26")
 FIXTURE_OFFSET = 4
 EXIT_BUSY = 75
 # Remote feature flags pinned on every launch (through LaunchOptionsHandler's `-ff.<flag> true|false` arguments), so
@@ -39,6 +64,10 @@ class SetupFailed(Failed):
     as an error (exit 2, INCONCLUSIVE), never as a product failure."""
 
 
+class RuntimeUnavailable(Failed):
+    """No installed runtime supports the requested simulator target."""
+
+
 class Unsupported(Exception):
     """Not something iOS or this driver can do (exit 3)."""
 
@@ -48,7 +77,26 @@ class Busy(Exception):
 
 
 def run(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+    """A command's result. Inside a traced device run it is a `process` span with its argv, exit code and stderr tail."""
+    vtrace = sys.modules.get("vtrace")   # loaded by vt.py; looked up here because vt.py imports this module
+    if vtrace is None or vtrace.current() is None:
+        return subprocess.run(cmd, capture_output=True, text=True, **kw)
+    with vtrace.span("process", process_name(cmd), cmd=[str(a) for a in cmd],
+                     **({"timeout": kw["timeout"]} if "timeout" in kw else {})) as out:
+        p = subprocess.run(cmd, capture_output=True, text=True, **kw)
+        out.update(exit=p.returncode, **({"stderr_tail": (p.stderr or "")[-200:]} if p.returncode else {}))
+        out["_ok"] = p.returncode == 0
+        return p
+
+
+def process_name(cmd):
+    """`simctl boot`, `git rev-parse`, `ios_identity.sh`: the tool and its subcommand, for trace span names."""
+    parts = [os.path.basename(str(a)) for a in cmd[:3]]
+    if parts[:1] == ["xcrun"]:
+        parts = parts[1:]
+    if parts and parts[0] == "simctl" and len(parts) > 1 or parts and parts[0] == "git":
+        return " ".join(parts[:2])
+    return parts[0] if parts else "?"
 
 
 def git_root():
@@ -77,8 +125,8 @@ BASE_PORT = 20000 + int(hashlib.sha1(ROOT.encode()).hexdigest(), 16) % 1000 * 8
 
 
 def ports(device):
-    web, runner = PORT_OFFSET[device]
-    return BASE_PORT + web, BASE_PORT + runner
+    web = BASE_PORT + TARGETS[device].port_offset
+    return web, web + 1
 
 
 def fixture_port():
@@ -109,7 +157,7 @@ def load_state(home=None):
 
 
 def update_state(change, home=None):
-    """Read-modify-write under a lock: iPhone and iPad commands may update state at the same moment."""
+    """Read-modify-write under a lock: commands for different targets may update state at the same time."""
     home = home or HOME
     with _state_lock(home):
         st = load_state(home)
@@ -201,6 +249,10 @@ def token():
     if st.get("token"):
         return st["token"]
     return update_state(lambda s: s.setdefault("token", secrets.token_hex(16)))
+
+
+def device_token(worktree_token, udid):
+    return hmac.digest(worktree_token.encode(), udid.encode(), "sha256").hex()
 
 
 # ---------------------------------------------------------------- device lock

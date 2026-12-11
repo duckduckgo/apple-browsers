@@ -32,6 +32,7 @@ protocol UserAuthenticating {
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason, result: @escaping (DeviceAuthenticationResult) -> Void)
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason) async -> DeviceAuthenticationResult
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool
+    func canAuthenticate() -> Bool
 }
 
 final class DeviceAuthenticator: UserAuthenticating {
@@ -98,6 +99,8 @@ final class DeviceAuthenticator: UserAuthenticating {
     private var idleStateProvider: DeviceIdleStateProvider
     private let authenticationService: DeviceAuthenticationService
     private let autofillPreferences: AutofillPreferences
+    /// Seconds on a monotonic clock.
+    private let now: () -> TimeInterval
 
     // MARK: - Private State
 
@@ -132,10 +135,12 @@ final class DeviceAuthenticator: UserAuthenticating {
 
     init(idleStateProvider: DeviceIdleStateProvider = QuartzIdleStateProvider(),
          authenticationService: DeviceAuthenticationService = LocalAuthenticationService(),
-         autofillPreferences: AutofillPreferences = AutofillPreferences()) {
+         autofillPreferences: AutofillPreferences = AutofillPreferences(),
+         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.idleStateProvider = idleStateProvider
         self.authenticationService = authenticationService
         self.autofillPreferences = autofillPreferences
+        self.now = now
         self.deviceIsLocked = autofillPreferences.isAutoLockEnabled
 
         NotificationCenter.default.addObserver(self,
@@ -169,6 +174,10 @@ final class DeviceAuthenticator: UserAuthenticating {
         let needsAuthenticationForViewAllCredentials = reason == .viewAllCredentials
         return needsAuthenticationForCreditCardsAutofill || needsAuthenticationForSyncSettings || needsAuthenticationForDeleteAllPasswords || needsAuthenticationForViewAllCredentials ||
             requiresAuthentication
+    }
+
+    func canAuthenticate() -> Bool {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }
 
     func authenticateUser(reason: AuthenticationReason, result: @escaping (DeviceAuthenticationResult) -> Void) {
@@ -214,12 +223,18 @@ final class DeviceAuthenticator: UserAuthenticating {
         self.timer?.invalidate()
         self.timer = nil
 
+        // The timer begins when the user unlocks or turns auto-lock on, and that is user activity. The system
+        // does not always count it as an input event (for example, Touch ID), and it can report a stale idle
+        // time. Thus, idle time from before this moment must not lock the device again.
+        let startTime = now()
+
         let timer = Timer(timeInterval: Constants.intervalBetweenIdleChecks, repeats: true) { [weak self] _ in
             guard let self = self else {
                 return
             }
 
-            self.checkIdleTimeIntervalAndLockIfNecessary(interval: self.idleStateProvider.secondsSinceLastEvent())
+            let idleInterval = min(self.idleStateProvider.secondsSinceLastEvent(), self.now() - startTime)
+            self.checkIdleTimeIntervalAndLockIfNecessary(interval: idleInterval)
         }
 
         self.timer = timer

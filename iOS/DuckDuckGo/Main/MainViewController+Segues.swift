@@ -239,7 +239,8 @@ extension MainViewController {
         Logger.lifecycle.debug(#function)
         hideAllHighlightsIfNeeded()
 
-        present(DownloadsListHostingController(), animated: true)
+        let controller = DownloadsListHostingController(downloadManager: downloadManager, metadataStore: downloadMetadataStore)
+        present(controller, animated: true)
     }
 
     func segueToTabSwitcher() async {
@@ -624,7 +625,9 @@ extension MainViewController {
                                                   whatsNewCoordinator: whatsNewCoordinator,
                                                   darkReaderFeatureSettings: darkReaderFeatureSettings,
                                                   adBlockingAvailability: adBlockingAvailability,
-                                                  sitePermissionsEnabled: tabManager.isSitePermissionsEnabled)
+                                                  sitePermissionsEnabled: tabManager.isSitePermissionsEnabled,
+                                                  wideEvent: wideEvent,
+                                                  expirationReminderScheduler: subscriptionExpirationReminderScheduler)
 
         settingsViewModel.browserToolsService = tabManager.browserToolsService
         settingsViewModel.configureSitePermissions(

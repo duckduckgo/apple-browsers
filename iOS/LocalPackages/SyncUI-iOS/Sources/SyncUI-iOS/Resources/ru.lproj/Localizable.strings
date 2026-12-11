@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Переключиться на производство";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Недавней активности пока нет";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Последние синхронизированные или удаленные устройства:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Только что";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Данные об активности устройств временно недоступны";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Еще не проверено";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Синхронизировано только это устройство";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Удалено";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ — %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Синхронизировано";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Активность устройств";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Поделиться ссылкой для загрузки";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Чтобы воспользоваться функцией надежной синхронизации закладок и данных автозаполнения, установите на свои устройства браузер DuckDuckGo:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "Устройство %@ подключено к Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "еще %d";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "К Sync & Backup подключены устройства: %@.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Новые синхронизированные устройства";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Просмотреть активность";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Новое синхронизированное устройство";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Получайте уведомления при добавлении нового устройства в Sync & Backup.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Включить уведомления";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Уведомлять о новых подключениях";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Включите уведомления для DuckDuckGo в системных настройках, чтобы включить уведомления о новых устройствах.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Откройте «Настройки»…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Требуется разрешение на отправку уведомлений для DuckDuckGo";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Уведомлять о новых подключениях";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "перейдите на страницу %@ и скопируйте текстовый код.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Введите код синхронизации";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Открой другой %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Отсканируйте QR-код для синхронизации";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "перейдите на страницу %@, чтобы получить QR-код.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Открой %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Отсканируйте с другого устройства";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "перейдите на страницу %@ и отсканируйте этот код:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR-код";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Открыть «Настройки»";

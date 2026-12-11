@@ -279,6 +279,7 @@ final class AppDependencyProvider: DependencyProvider {
 
         vpnFeatureVisibility = DefaultNetworkProtectionVisibility(authenticationStateProvider: authenticationStateProvider)
         networkProtectionTunnelController = NetworkProtectionTunnelController(tokenHandler: tokenHandler,
+                                                                              localTokenState: { subscriptionManager.localTokenState() },
                                                                               featureFlagger: featureFlagger,
                                                                               settings: vpnSettings,
                                                                               wideEvent: wideEvent,

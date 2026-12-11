@@ -436,9 +436,8 @@ final class PageContextTabExtension {
     /// attached, and leaves passive collects alone: they send a bare nil.
     private func deliverReadFailure(_ error: AIChatPageContextError) {
         guard featureFlagger.isFeatureOn(.aiChatPageContext),
-              !isLinkedPageInSlot, !isLinkedPageUnavailable,
+              !isLinkedPageInSlot,
               cachedPageContext?.hasAttachedPage != true else { return }
-        cachedPageContext = nil
         aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContextError(error)
     }
 

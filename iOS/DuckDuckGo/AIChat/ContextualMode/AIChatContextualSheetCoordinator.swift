@@ -128,6 +128,7 @@ final class AIChatContextualSheetCoordinator {
     private var sessionEffectCancellable: AnyCancellable?
     weak var browserToolsOwner: Tab?
     var browserToolsService: AIChatBrowserToolsService?
+    var downloadMetadataStore: DownloadMetadataStore?
     var browserToolsPermissionPresenter: (any AIChatNativePermissionPresenting)?
     var browserToolScopeFactory: (@MainActor () -> BrowserToolScope?)?
     private(set) weak var browserToolsWebViewController: AIChatContextualWebViewController?
@@ -1372,7 +1373,9 @@ private extension AIChatContextualSheetCoordinator {
     func makeWebViewController() -> AIChatContextualWebViewController {
         let downloadsDirectoryHandler = DownloadsDirectoryHandler()
         downloadsDirectoryHandler.createDownloadsDirectoryIfNeeded()
-        let downloadHandler = makeDownloadHandler(downloadsPath: downloadsDirectoryHandler.downloadsDirectory)
+        let downloadHandler = makeDownloadHandler(downloadsPath: downloadsDirectoryHandler.downloadsDirectory, onBeginWrite: { [weak downloadMetadataStore] fileName in
+            downloadMetadataStore?.beginUnindexedWrite(fileName: fileName)
+        })
 
         let contextualUTIFeature = ContextualUnifiedToggleInputFeature(
             isAvailable: isWebUTIEnabled,

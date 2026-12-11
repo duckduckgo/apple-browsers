@@ -1273,7 +1273,7 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         let content = TranslateMenuRow.content(for: offer, state: state, locale: .current)
         return BrowsingMenuEntry.regular(name: content.name,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
-                                         showNotificationDot: content.showsDot,
+                                         showNotificationDot: showsTranslationMenuDot,
                                          isEnabled: content.isEnabled) { [weak self] in
             // The open menu can show an older page or state than the tab's; act on the tab's.
             guard let self, let offer = pageTranslationOffer?.offer else { return }

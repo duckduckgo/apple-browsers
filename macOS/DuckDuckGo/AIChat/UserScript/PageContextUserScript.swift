@@ -34,14 +34,36 @@ struct PageContextCollectionPayload: Codable {
 
 /// With `pageContextError` set, `pageContext` is nil and Duck.ai shows its "No page content available" error.
 struct PageContextResponse: Codable, Equatable {
-    enum PageContextError: String, Codable {
-        case unavailable
-    }
+    typealias PageContextError = AIChatPageContextError
 
     let pageContext: AIChatPageContextData?
     var pageContextError: PageContextError?
 
     static let unavailable = PageContextResponse(pageContext: nil, pageContextError: .unavailable)
+
+    private enum CodingKeys: String, CodingKey {
+        case pageContext, pageContextError
+    }
+
+    /// Duck.ai's error shape carries an explicit `"pageContext": null`; without an error the key is omitted as before.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let pageContextError {
+            try container.encode(pageContext, forKey: .pageContext)
+            try container.encode(pageContextError, forKey: .pageContextError)
+        } else {
+            try container.encodeIfPresent(pageContext, forKey: .pageContext)
+        }
+    }
+}
+
+extension AIChatPageContextError {
+    /// The error for a read the user asked for that returned `context`; nil when it delivered the page
+    /// or the page is deliberately not attachable (local file, blocklisted).
+    static func failedRead(of context: AIChatPageContextData?) -> AIChatPageContextError? {
+        guard let context else { return .unavailable }
+        return context.hasAttachedPage || context.attachable == false ? nil : .unavailable
+    }
 }
 
 struct SelectionContextResponse: Codable {

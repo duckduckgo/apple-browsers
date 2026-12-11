@@ -128,6 +128,11 @@ final class AIChatViewController: NSViewController {
         aiTab.aiChat?.submitAIChatPageContext(.unavailable)
     }
 
+    /// A page the user asked for couldn't be read. Duck.ai shows why until the next `setPageContext`.
+    public func setPageContextError(_ error: AIChatPageContextError) {
+        aiTab.aiChat?.submitAIChatPageContext(PageContextResponse(pageContext: nil, pageContextError: error))
+    }
+
     public func submitSelectionContext(_ selection: AIChatSelectionContextData) {
         aiTab.aiChat?.submitAIChatSelectionContext(selection)
     }
@@ -142,6 +147,11 @@ final class AIChatViewController: NSViewController {
 
     func noteRestoredFromPreviousSession() {
         aiTab.aiChat?.noteRecreated(as: .sessionRestore)
+    }
+
+    /// Lets the chat's page-read timeout tell a linked page still loading from a read that failed.
+    func setLinkedPageLoadingProvider(_ provider: @escaping () -> Bool) {
+        aiTab.aiChat?.aiChatUserScript?.handler.isLinkedPageLoadingProvider = provider
     }
 
     public var pageContextRequestedPublisher: AnyPublisher<Void, Never>? {

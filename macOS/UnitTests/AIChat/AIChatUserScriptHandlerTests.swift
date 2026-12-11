@@ -2146,7 +2146,8 @@ struct AIChatUserScriptHandlerTests {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
 
-        #expect(String(data: try encoder.encode(PageContextResponse.unavailable), encoding: .utf8) == #"{"pageContextError":"unavailable"}"#)
+        #expect(String(data: try encoder.encode(PageContextResponse.unavailable), encoding: .utf8) == #"{"pageContext":null,"pageContextError":"unavailable"}"#)
+        #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil)), encoding: .utf8) == "{}")
         let normal = PageContextResponse(pageContext: AIChatPageContextData(title: "T", favicon: [], url: "https://example.com", content: "c",
                                                                             truncated: false, fullContentLength: 1))
         let json = try #require(try JSONSerialization.jsonObject(with: encoder.encode(normal)) as? [String: Any])
@@ -2166,6 +2167,106 @@ struct AIChatUserScriptHandlerTests {
         handler.submitAIChatPageContext(PageContextResponse(pageContext: nil))
         #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
                 == PageContextResponse(pageContext: nil))
+    }
+
+    // MARK: - Page context errors
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed read the user asked for replies with the error and no page", .timeLimit(.minutes(1)),
+          arguments: [AIChatPageContextError.unavailable, .tooLarge])
+    @MainActor
+    func testUserActionReplyCarriesError(error: AIChatPageContextError) async {
+        let handler = makeErrorsHandler(flagOn: true)
+        let cancellable = handler.pageContextRequestedPublisher.sink {
+            handler.submitAIChatPageContext(PageContextResponse(pageContext: nil, pageContextError: error))
+        }
+        defer { cancellable.cancel() }
+
+        let reply = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+        #expect(reply == PageContextResponse(pageContext: nil, pageContextError: error))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A timed-out read replies with a bare null while a linked page still loads, and the error otherwise", .timeLimit(.minutes(1)),
+          arguments: [true, false])
+    @MainActor
+    func testTimeoutIsBareNullWhileLinkedPageLoads(isLoading: Bool) async {
+        let handler = makeErrorsHandler(flagOn: true)
+        handler.isLinkedPageLoadingProvider = { isLoading }
+        let reply = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+        #expect(reply == (isLoading ? PageContextResponse(pageContext: nil) : .unavailable))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off a pushed error isn't a user read's reply", .timeLimit(.minutes(1)))
+    @MainActor
+    func testUserActionReplyIgnoresErrorWithFlagOff() async {
+        let handler = makeErrorsHandler(flagOn: false)
+        let page = AIChatPageContextData(title: "T", favicon: [], url: "https://example.com", content: "c", truncated: false, fullContentLength: 1)
+        let cancellable = handler.pageContextRequestedPublisher.sink {
+            handler.submitAIChatPageContext(.unavailable)
+            handler.submitAIChatPageContext(PageContextResponse(pageContext: page))
+        }
+        defer { cancellable.cancel() }
+
+        let reply = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+        #expect(reply == PageContextResponse(pageContext: page))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Passive context with nothing to send stays a bare null", .timeLimit(.minutes(1)))
+    @MainActor
+    func testPassiveReplyStaysBareNull() async {
+        let handler = makeErrorsHandler(flagOn: true)
+        handler.submitAIChatPageContext(PageContextResponse(pageContext: nil))
+
+        let reply = await handler.getAIChatPageContext(params: ["reason": "init"], message: WKScriptMessage.mock()) as? PageContextResponse
+        #expect(reply == PageContextResponse(pageContext: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab content read that can't run replies unavailable only with the flag on", .timeLimit(.minutes(1)),
+          arguments: [true, false])
+    @MainActor
+    func testTabContentReplyCarriesError(flagOn: Bool) async throws {
+        let handler = makeErrorsHandler(flagOn: flagOn)
+
+        let reply = try #require(await handler.getAIChatTabContent(params: ["tabId": "missing"], message: WKScriptMessage.mock()) as? AIChatTabContentResponse)
+        #expect(reply.pageContext == nil)
+        #expect(reply.pageContextError == (flagOn ? .unavailable : nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Only a read that delivered nothing, and isn't blocked on purpose, is a failure", .timeLimit(.minutes(1)))
+    func testFailedReadClassification() {
+        func page(content: String, attachable: Bool?) -> AIChatPageContextData {
+            AIChatPageContextData(title: "T", favicon: [], url: "https://example.com", content: content,
+                                  truncated: false, fullContentLength: content.count, attachable: attachable)
+        }
+        #expect(AIChatPageContextError.failedRead(of: nil) == .unavailable)
+        #expect(AIChatPageContextError.failedRead(of: page(content: "", attachable: nil)) == .unavailable)
+        #expect(AIChatPageContextError.failedRead(of: page(content: "text", attachable: nil)) == nil)
+        #expect(AIChatPageContextError.failedRead(of: page(content: "", attachable: false)) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The errors encode as the strings Duck.ai reads", .timeLimit(.minutes(1)))
+    func testPageContextErrorJSON() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+
+        #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil, pageContextError: .tooLarge)), encoding: .utf8)
+                == #"{"pageContext":null,"pageContextError":"tooLarge"}"#)
+        #expect(String(data: try encoder.encode(AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)), encoding: .utf8)
+                == #"{"pageContext":null,"pageContextError":"unavailable"}"#)
+        #expect(String(data: try encoder.encode(AIChatTabContentResponse(pageContext: nil)), encoding: .utf8) == "{}")
+        #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil)), encoding: .utf8) == "{}")
+    }
+
+    @MainActor
+    private func makeErrorsHandler(flagOn: Bool) -> AIChatUserScriptHandler {
+        makeHandler(featureFlagger: MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatPageContextErrors.rawValue: flagOn]),
+                    syncServiceProvider: { nil })
     }
 
     // MARK: - Page context added / removed

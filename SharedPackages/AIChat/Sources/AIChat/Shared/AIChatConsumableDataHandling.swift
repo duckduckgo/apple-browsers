@@ -579,8 +579,32 @@ public struct AIChatTabContentParams: Codable {
 /// Response to the `getAIChatTabContent` request.
 public struct AIChatTabContentResponse: Codable {
     public let pageContext: AIChatPageContextData?
+    public let pageContextError: AIChatPageContextError?
 
-    public init(pageContext: AIChatPageContextData?) {
+    public init(pageContext: AIChatPageContextData?, pageContextError: AIChatPageContextError? = nil) {
         self.pageContext = pageContext
+        self.pageContextError = pageContextError
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case pageContext, pageContextError
+    }
+
+    /// Duck.ai's error shape carries an explicit `"pageContext": null`; without an error the key is omitted as before.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let pageContextError {
+            try container.encode(pageContext, forKey: .pageContext)
+            try container.encode(pageContextError, forKey: .pageContextError)
+        } else {
+            try container.encodeIfPresent(pageContext, forKey: .pageContext)
+        }
+    }
+}
+
+/// Why a page the user asked for couldn't be read. Sent with a nil `pageContext`.
+public enum AIChatPageContextError: String, Codable, Equatable {
+    case unavailable
+    /// A document over `DocumentPageContextProvider.maxDocumentBytes`.
+    case tooLarge
 }

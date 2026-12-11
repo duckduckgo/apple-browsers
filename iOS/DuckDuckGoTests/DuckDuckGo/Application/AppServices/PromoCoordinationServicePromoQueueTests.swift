@@ -62,6 +62,19 @@ final class PromoCoordinationServicePromoQueueTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A quick return skips modal admission without using a lease or cooldown", .timeLimit(.minutes(1)))
+    func quickReturnSkipsModalAdmission() {
+        let service = makeService(isQuickReturn: true)
+
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
+
+        #expect(manager.reconcilePresentedModalCallCount == 1)
+        #expect(!manager.didCallPresentModalPromptIfNeeded)
+        #expect(!arbiter.snapshot.hasModalLease)
+        #expect(cooldownPolicy.modalAdmissionCallCount == 0)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("The next foreground after an intent launch admits the modal", .timeLimit(.minutes(1)))
     func nextForegroundAfterIntentLaunchAdmitsModal() {
         let launchSourceManager = LaunchSourceManager()
@@ -195,14 +208,15 @@ final class PromoCoordinationServicePromoQueueTests {
         #expect(cooldownPolicy.recordConfirmedRemoteMessageAppearanceCallCount == 1)
     }
 
-    private func makeService(launchSourceManager: LaunchSourceManaging? = nil) -> PromoCoordinationService {
+    private func makeService(launchSourceManager: LaunchSourceManaging? = nil, isQuickReturn: Bool = false) -> PromoCoordinationService {
         PromoCoordinationService(
             launchSourceManager: launchSourceManager ?? self.launchSourceManager,
             modalPromptCoordinationManager: manager,
             promoQueueLeaseArbiter: arbiter,
             promoQueueCooldownPolicy: cooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
-            promptExposureReporter: MockPromptExposureReporter()
+            promptExposureReporter: MockPromptExposureReporter(),
+            isQuickReturn: { isQuickReturn }
         )
     }
 

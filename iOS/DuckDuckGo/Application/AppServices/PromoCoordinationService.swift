@@ -87,14 +87,18 @@ final class PromoCoordinationService {
     private let appRatingPromptCoordinator: AppRatingPromptCoordinating
     private let promptExposureReporter: PromptExposureReporting
 
+    private let isQuickReturn: () -> Bool
+
     init(
         launchSourceManager: LaunchSourceManaging,
         modalPromptCoordinationManager: ModalPromptCoordinationManaging,
         promoQueueLeaseArbiter: PromoQueueLeaseArbitrating,
         promoQueueCooldownPolicy: PromoQueueCooldownPolicying,
         appRatingPromptCoordinator: AppRatingPromptCoordinating,
-        promptExposureReporter: PromptExposureReporting
+        promptExposureReporter: PromptExposureReporting,
+        isQuickReturn: @escaping () -> Bool = { false }
     ) {
+        self.isQuickReturn = isQuickReturn
         self.launchSourceManager = launchSourceManager
         self.modalPromptCoordinationManager = modalPromptCoordinationManager
         self.promoQueueLeaseArbiter = promoQueueLeaseArbiter
@@ -120,6 +124,11 @@ final class PromoCoordinationService {
 
         guard !launchSourceManager.isOpenedWithIntent else {
             Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Opened with intent.")
+            return
+        }
+
+        guard !isQuickReturn() else {
+            Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - Back soon after leaving.")
             return
         }
 

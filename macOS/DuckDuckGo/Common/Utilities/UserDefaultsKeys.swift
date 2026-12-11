@@ -120,6 +120,8 @@ enum UserDefaultsKeys: String, StorageKeyDescribing {
     case contextualOnboardingDuckAIPrompt = "contextual-onboarding_duck-ai-prompt"
     case contextualOnboardingBlockedTrackers = "contextual-onboarding_blocked-trackers"
     case onboardingSearchExperienceVariant = "onboarding_search-experience-variant"
+    case onboardingResumeDownloadReason = "onboarding_resume_download-reason"
+    case onboardingResumeStep = "onboarding_resume_step"
 }
 
 // MARK: - StorageKey Extensions

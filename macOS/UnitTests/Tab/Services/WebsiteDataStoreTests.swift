@@ -17,7 +17,9 @@
 //
 
 import Common
+import FeatureFlags_macOS
 import FoundationExtensions
+import PrivacyConfig
 import SharedTestUtilities
 import WebKit
 import XCTest
@@ -204,6 +206,50 @@ final class WebCacheManagerTests: XCTestCase {
         wait(for: [expect], timeout: 5.0)
 
         XCTAssertEqual(dataStore.removeDataCalledCount, 2)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOnThenClearErasesGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        var eraseCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              eraseOfflineGamesData: { eraseCount += 1 })
+
+        await webCacheManager.clear()
+
+        XCTAssertEqual(eraseCount, 1)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagIsOffThenClearDoesNotTouchGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: false])
+        var eraseCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              eraseOfflineGamesData: { eraseCount += 1 })
+
+        await webCacheManager.clear()
+
+        XCTAssertEqual(eraseCount, 0)
+    }
+
+    @MainActor
+    func testWhenOfflineGamesFlagTurnsOffBetweenClearsThenOnlyTheFirstClearErasesGamesData() async {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.offlineGames.rawValue: true])
+        var eraseCount = 0
+        let webCacheManager = WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []),
+                                              websiteDataStore: MockDataStore(),
+                                              isOfflineGamesEnabled: { featureFlagger.isFeatureOn(.offlineGames) },
+                                              eraseOfflineGamesData: { eraseCount += 1 })
+
+        await webCacheManager.clear()
+        featureFlagger.featuresStub[FeatureFlag.offlineGames.rawValue] = false
+        await webCacheManager.clear()
+
+        XCTAssertEqual(eraseCount, 1)
     }
 
     // MARK: Mocks

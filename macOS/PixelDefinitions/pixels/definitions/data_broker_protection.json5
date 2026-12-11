@@ -342,6 +342,7 @@
                 "type": "string",
                 "enum": ["on", "off", "unsupported", "unknown"]
             },
+            "dbpUserAssisted",
             "channel"
         ]
     },

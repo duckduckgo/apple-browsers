@@ -84,6 +84,13 @@ struct FireRequest {
         // Note: this case is not currently invoked in production code paths.
         case normalMode
         case all
+
+        var clearsSharedContent: Bool {
+            switch self {
+            case .all, .normalMode, .fireMode: return true
+            case .tab: return false
+            }
+        }
     }
     
     enum Source: String {
@@ -159,6 +166,7 @@ class FireExecutor: FireExecuting {
     private let idManager: DataStoreIDManaging
     private let fireModeStorageController: FireModeNativeStorageController?
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
+    private let sharedContentClearing: AIChatSharedContentClearing
 
     weak var delegate: FireExecutorDelegate?
     private(set) var burnInProgress = false
@@ -172,6 +180,7 @@ class FireExecutor: FireExecuting {
     @MainActor
     init(tabManager: TabManaging,
          downloadManager: DownloadManaging = AppDependencyProvider.shared.downloadManager,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          websiteDataManager: WebsiteDataManaging,
          daxDialogsManager: DaxDialogsManaging,
          syncService: DDGSyncing,
@@ -199,8 +208,10 @@ class FireExecutor: FireExecuting {
          backgroundTask: FireBackgroundTasking = FireBackgroundTask(),
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
-         }) {
+         },
+         sharedContentClearing: AIChatSharedContentClearing = AIChatSharedContentClearer()) {
         self.backgroundTask = backgroundTask
+        self.sharedContentClearing = sharedContentClearing
         self.tabManager = tabManager
         self.downloadManager = downloadManager
         self.favicons = favicons
@@ -253,6 +264,7 @@ class FireExecutor: FireExecuting {
                                   dataClearingWideEventService: dataClearingWideEventService),
             HistoryFireWorker(historyManager: historyManager,
                               dataClearingWideEventService: dataClearingWideEventService),
+            DownloadMetadataFireWorker(store: downloadMetadataStore),
             PrivacyStatsFireWorker(privacyStats: privacyStats,
                                    dataClearingWideEventService: dataClearingWideEventService),
             ContextualChatFireWorker(appSettings: appSettings,
@@ -367,6 +379,10 @@ class FireExecutor: FireExecuting {
 
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
 
+        if shouldBurnData || request.options.contains(.aiChats), request.scope.clearsSharedContent {
+            sharedContentClearing.clear(for: request.trigger)
+        }
+
         // Notify delegate that we finished
         await didFinishBurning(fireRequest: request)
 
@@ -438,6 +454,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChat(chatID: chatID, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: [chatID], isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 
@@ -450,6 +467,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChats(chatIDs: chatIDs, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: Set(chatIDs), isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 

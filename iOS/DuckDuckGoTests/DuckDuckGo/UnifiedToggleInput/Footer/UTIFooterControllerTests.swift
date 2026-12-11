@@ -485,6 +485,51 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertEqual(privacyEvents, [.shown])
     }
 
+    func testShareThatLeavesZeroProviderVisibilityShowsItsWarningBesideTheUploadNotice() {
+        privacyKind = .image
+        sut.refresh()
+        let notice = CreateImageModelSwitchNotice(previousModel: model(shortName: "Llama", provider: .oss),
+                                                  newModel: model(shortName: "5.6 Luna", provider: .openAI),
+                                                  reason: .sharedFiles)
+        XCTAssertTrue(notice.leavesExtraPrivacyProtections)
+
+        sut.showModelSwitchNotice(notice)
+
+        XCTAssertEqual(sut.currentMessages.map(\.id), [.attachmentPrivacy, .modelSwitch])
+    }
+
+    func testZeroProviderVisibilityWarningShowsEvenBesideTwoOtherRequiredCards() {
+        let message = UTIFooterMessageMapper().attachmentPrivacyMessage()
+        let items = [
+            UTIFooterItem(id: .modelSwitch, message: message, type: .required(blocksSend: false)),
+            UTIFooterItem(id: .attachmentPrivacy, message: message),
+            UTIFooterItem(id: .termsConsent, message: message),
+            UTIFooterItem(id: .highUsage, message: message)
+        ]
+
+        XCTAssertEqual(UTIFooterItem.visible(from: items, isEditing: false).map(\.id), [.termsConsent, .attachmentPrivacy, .modelSwitch])
+    }
+
+    func testShareMovingBetweenZeroProviderVisibilityModelsNeedsNoWarning() {
+        let notice = CreateImageModelSwitchNotice(previousModel: model(shortName: "Llama", provider: .oss),
+                                                  newModel: model(shortName: "Qwen", provider: .oss),
+                                                  reason: .sharedFiles)
+
+        XCTAssertFalse(notice.leavesExtraPrivacyProtections)
+        XCTAssertNil(UTIFooterMessageMapper().message(for: notice).subtitle)
+    }
+
+    func testShareThatKeepsZeroProviderVisibilityStillWaitsBehindTheUploadNotice() {
+        privacyKind = .image
+        sut.refresh()
+        let notice = modelSwitchNotice(reason: .sharedFiles)
+        XCTAssertFalse(notice.leavesExtraPrivacyProtections)
+
+        sut.showModelSwitchNotice(notice)
+
+        XCTAssertEqual(sut.currentMessages.map(\.id), [.attachmentPrivacy])
+    }
+
     func testPrivacyHidesModelSwitchWithoutDismissingItOrRepeatingImpression() {
         privacyKind = .image
         sut.refresh()
@@ -1407,6 +1452,28 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertEqual(createImagePixelFiring.noticeDismissedCount, 1)
     }
 
+    func test_whenSharedFilesMovedTheModel_thenTheNoticeHasNoReasonAndClosingItReportsNothing() {
+        sut.showModelSwitchNotice(modelSwitchNotice(reason: .sharedFiles))
+
+        sut.footerVisibilityChanged(isVisible: true)
+        XCTAssertEqual(sut.currentMessages.first?.message.title, "Now using 5.6 Luna")
+        XCTAssertNil(sut.currentMessages.first?.message.subtitle)
+        sut.dismissCurrent()
+
+        XCTAssertTrue(createImagePixelFiring.isEmpty)
+    }
+
+    func test_whenSharedFilesMovedOffAZeroProviderVisibilityModel_thenTheNoticeSaysSo() {
+        sut.showModelSwitchNotice(CreateImageModelSwitchNotice(previousModel: model(shortName: "Gemma", provider: .oss),
+                                                               newModel: model(shortName: "5.6 Luna", provider: .openAI),
+                                                               reason: .sharedFiles))
+
+        sut.footerVisibilityChanged(isVisible: true)
+
+        XCTAssertEqual(sut.currentMessages.first?.message.subtitle,
+                       "Gemma can't read these files. Zero Provider Visibility won't apply until you switch back.")
+    }
+
     func test_createImagePixels_whenTheNoticeIsClearedAutomatically_reportsNothing() {
         sut.showModelSwitchNotice(modelSwitchNotice())
 
@@ -1828,7 +1895,7 @@ final class UTIFooterControllerTests: XCTestCase {
     }
 
     func testVisibleMatchesThePreviousRuleForEveryCombinationOfTheEarlierMessages() {
-        let earlierIDs = UTIFooterItem.ID.allCases.filter { ![.promptTooLong, .voiceUnavailable].contains($0) }
+        let earlierIDs = UTIFooterItem.ID.allCases.filter { ![.promptTooLong, .voiceUnavailable, .sharedFilesNotAttached].contains($0) }
         XCTAssertEqual(earlierIDs.count, 8)
         let message = UTIFooterMessageMapper().attachmentPrivacyMessage()
         for mask in 0..<(1 << earlierIDs.count) {
@@ -2005,10 +2072,12 @@ final class UTIFooterControllerTests: XCTestCase {
     }
 
     private func modelSwitchNotice(previousShortName: String = "Mistral",
-                                   newShortName: String = "5.6 Luna") -> CreateImageModelSwitchNotice {
+                                   newShortName: String = "5.6 Luna",
+                                   reason: CreateImageModelSwitchNotice.Reason = .imageCreation) -> CreateImageModelSwitchNotice {
         CreateImageModelSwitchNotice(
             previousModel: model(shortName: previousShortName, provider: .mistral),
-            newModel: model(shortName: newShortName, provider: .openAI)
+            newModel: model(shortName: newShortName, provider: .openAI),
+            reason: reason
         )
     }
 
@@ -2244,5 +2313,42 @@ final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
         sut.showVoiceUnavailable("Unavailable in chats with files")
 
         XCTAssertEqual(shownIDs, [.voiceUnavailable])
+    }
+
+    func testSharedFilesNotAttachedShowsAsATemporaryErrorAndHidesOnItsOwn() {
+        sut.showSharedFilesNotAttached()
+
+        XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
+        XCTAssertEqual(sut.currentMessages.first?.message.title, "Couldn’t attach files")
+        XCTAssertEqual(scheduledHides.map(\.delay), [4])
+
+        scheduledHides.last?.work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testSharedFilesMessageStartsItsTimeOnlyOnceItShows() {
+        sut.showVoiceUnavailable("Unavailable in chats with files")
+        sut.showSharedFilesNotAttached()
+
+        XCTAssertEqual(shownIDs, [.voiceUnavailable])
+        XCTAssertEqual(scheduledHides.count, 1, "Only voice's reason is on screen and counting down")
+
+        scheduledHides[0].work.perform()
+
+        XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
+        XCTAssertEqual(scheduledHides.map(\.delay), [4, 4])
+
+        scheduledHides[1].work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testClearingVoiceLeavesTheSharedFilesMessage() {
+        sut.showSharedFilesNotAttached()
+
+        sut.syncVoiceUnavailable(nil)
+
+        XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
     }
 }

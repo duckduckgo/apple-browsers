@@ -492,17 +492,7 @@ final class UnifiedToggleInputView: UIView {
         reportFooterVisibility()
     }
 
-    private var isFooterVisibilityHeld = false
-
-    func holdingFooterVisibility(during body: () -> Void) {
-        isFooterVisibilityHeld = true
-        body()
-        isFooterVisibilityHeld = false
-        reportFooterVisibility()
-    }
-
     private func reportFooterVisibility() {
-        guard !isFooterVisibilityHeld else { return }
         let ids = isFooterPresentationActive && window != nil && bottomCardSlot == .footer ? renderedFooterMessages.map(\.id) : []
         guard ids != reportedFooterIDs else { return }
         reportedFooterIDs = ids

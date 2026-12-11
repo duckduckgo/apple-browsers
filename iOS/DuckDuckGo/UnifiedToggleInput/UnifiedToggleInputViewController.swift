@@ -127,25 +127,14 @@ final class UnifiedToggleInputViewController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private var isMovingBetweenParents = false
-
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         inputBarView.setFooterPresentationActive(true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        if !isMovingBetweenParents {
-            inputBarView.setFooterPresentationActive(false)
-        }
+        inputBarView.setFooterPresentationActive(false)
         super.viewWillDisappear(animated)
-    }
-
-    /// Re-parenting the input keeps it on screen, so the footer must not read it as hidden in between.
-    func moveBetweenParents(_ move: () -> Void) {
-        isMovingBetweenParents = true
-        defer { isMovingBetweenParents = false }
-        inputBarView.holdingFooterVisibility(during: move)
     }
 
     override func viewDidLayoutSubviews() {

@@ -678,7 +678,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     func submitAIChatPageContext(_ response: PageContextResponse) {
         messageHandling.setData(response.pageContext, forMessageType: .pageContext)
-        pageContextError = response.pageContextError
+        // A failed collect answers the attach that asked for it; kept, it would resurface on a later pull.
+        pageContextError = response.isCollectionFailure ? nil : response.pageContextError
         hasAttachedPageContext = response.pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
         pageContextSubject.send(response)
     }

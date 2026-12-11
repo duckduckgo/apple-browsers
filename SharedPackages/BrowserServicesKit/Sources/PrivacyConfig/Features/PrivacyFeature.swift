@@ -345,6 +345,15 @@ public enum DBPSubfeature: String, Equatable, PrivacySubfeature {
     case emailOptOut
 }
 
+public enum GPCSubfeature: String, Equatable, PrivacySubfeature {
+    public var parent: PrivacyFeature {
+        .gpc
+    }
+
+    /// Sends GPC through WebKit's native API instead of the `Sec-GPC` request header.
+    case gpcApiMigration
+}
+
 public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     public var parent: PrivacyFeature {
         .aiChat

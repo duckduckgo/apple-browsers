@@ -256,7 +256,7 @@ final class WebExtensionNavigationCancellationTests: XCTestCase {
             let webView = try XCTUnwrap(tab.webView as? MockWebView)
             let cancelled = expectation(description: "\(name): pending decision cancelled")
             cancelled.assertForOverFulfill = true
-            tab.webView(webView, decidePolicyFor: makeNavigationAction()) { policy in
+            tab.webView(webView, decidePolicyFor: makeNavigationAction(), preferences: WKWebpagePreferences()) { policy, _ in
                 XCTAssertEqual(policy, .cancel, name)
                 cancelled.fulfill()
             }
@@ -290,14 +290,14 @@ final class WebExtensionNavigationCancellationTests: XCTestCase {
         let webView = try XCTUnwrap(tab.webView as? MockWebView)
         let firstCancelled = expectation(description: "Superseded decision cancelled")
         firstCancelled.assertForOverFulfill = true
-        tab.webView(webView, decidePolicyFor: makeNavigationAction()) { policy in
+        tab.webView(webView, decidePolicyFor: makeNavigationAction(), preferences: WKWebpagePreferences()) { policy, _ in
             XCTAssertEqual(policy, .cancel)
             firstCancelled.fulfill()
         }
         await fulfillment(of: [firstStarted], timeout: 1)
         let secondCancelled = expectation(description: "Replacement decision cancelled by Stop")
         secondCancelled.assertForOverFulfill = true
-        tab.webView(webView, decidePolicyFor: makeNavigationAction()) { policy in
+        tab.webView(webView, decidePolicyFor: makeNavigationAction(), preferences: WKWebpagePreferences()) { policy, _ in
             XCTAssertEqual(policy, .cancel)
             secondCancelled.fulfill()
         }

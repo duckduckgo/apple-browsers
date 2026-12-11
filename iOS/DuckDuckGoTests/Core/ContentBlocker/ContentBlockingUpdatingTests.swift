@@ -193,12 +193,12 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             return MockNavigationAction(request: request, navigationType: .other,
                                         targetFrame: .mock(isMainFrame: true, securityOriginHost: "example.com", request: request))
         }
-        tab.webView(webView, decidePolicyFor: action(path: "old")) { policy in
+        tab.webView(webView, decidePolicyFor: action(path: "old"), preferences: WKWebpagePreferences()) { policy, _ in
             oldDecisions.append(policy)
             cancelled.fulfill()
         }
         await Task.yield()
-        tab.webView(webView, decidePolicyFor: action(path: "new")) { policy in
+        tab.webView(webView, decidePolicyFor: action(path: "new"), preferences: WKWebpagePreferences()) { policy, _ in
             newDecisions.append(policy)
             continued.fulfill()
         }
@@ -232,7 +232,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         let cancelled = expectation(description: "Explicit load cancels the old decision before WebKit asks about its replacement")
         cancelled.assertForOverFulfill = true
         var decisions = [WKNavigationActionPolicy]()
-        tab.webView(webView, decidePolicyFor: action) { policy in
+        tab.webView(webView, decidePolicyFor: action, preferences: WKWebpagePreferences()) { policy, _ in
             decisions.append(policy)
             cancelled.fulfill()
         }
@@ -267,7 +267,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         let continued = expectation(description: "The held load proceeds once assets arrive")
         continued.assertForOverFulfill = true
         var decisions = [WKNavigationActionPolicy]()
-        tab.webView(webView, decidePolicyFor: action) { policy in
+        tab.webView(webView, decidePolicyFor: action, preferences: WKWebpagePreferences()) { policy, _ in
             decisions.append(policy)
             continued.fulfill()
         }
@@ -474,7 +474,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             let urlRequest = URLRequest(url: URL(string: "https://example.com/pending")!)
             let action = MockNavigationAction(request: urlRequest, navigationType: .other,
                                               targetFrame: .mock(isMainFrame: true, securityOriginHost: "example.com", request: urlRequest))
-            tab.webView(webView, decidePolicyFor: action) { policy in
+            tab.webView(webView, decidePolicyFor: action, preferences: WKWebpagePreferences()) { policy, _ in
                 decisions.append(policy)
                 navigationCancelled.fulfill()
             }
@@ -524,7 +524,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             let cancelled = expectation(description: "Stop cancels the pending WebKit decision")
             cancelled.assertForOverFulfill = true
             var decisions = [WKNavigationActionPolicy]()
-            tab.webView(tab.webView, decidePolicyFor: action) { policy in
+            tab.webView(tab.webView, decidePolicyFor: action, preferences: WKWebpagePreferences()) { policy, _ in
                 decisions.append(policy)
                 cancelled.fulfill()
             }

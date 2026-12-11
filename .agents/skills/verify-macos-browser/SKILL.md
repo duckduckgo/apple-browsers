@@ -47,8 +47,8 @@ $V prove <proof> --target vm-1 [--evidence-dir <dir>]   # vm, vm-1, vm-2 or mac
 `t1_launch_doctor`, `t2_tabs` (Cmd+T, Cmd+W, tab count), `t3_fixture_page` (local page, no live service),
 `t4_pixel` (`mark`, `expect_pixel`, `expect_no_pixel`), `t5_dark_window` (`CONDITIONS`), `t6_duckai_tab` and
 `t7_duckai_sidebar`, `t8_reopen_closed_tab` (History menu, Shift+Cmd+T), `t9_onboarding` (Reset Onboarding, the
-Welcome flow), `t10_contextual_onboarding` (the dialogs after it) (see `features/`). The docstring is the claim
-(report.md's Verified line); the `new-proof` template explains the rest.
+Welcome flow), `t10_contextual_onboarding` (the dialogs after it) (see `features/`), `t11_relaunch` (`relaunch()`,
+data kept). The docstring is the claim (report.md's Verified line); the `new-proof` template explains the rest.
 
 **Conditions.** So screenshots compare between runs and with `--base`, declare
 `CONDITIONS = dict(appearance="dark", window=(40, 60, 1280, 800), language="de", locale="de_DE")`: each is set, read

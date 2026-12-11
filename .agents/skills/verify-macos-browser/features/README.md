@@ -40,7 +40,7 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
   Mac, nothing is wiped or skipped: the proof starts from whatever state the Debug app has.
 - **Relaunch.** `relaunch()` quits through DuckDuckGo → Quit, not Cmd+Q: with Warn Before Quitting a pressed Cmd+Q
   only quits when held. `relaunch(force=True)` kills the app instead. Either way it opens the same build with the
-  same launch settings, keeps the app's data and doesn't skip onboarding.
+  same launch settings, keeps the app's data and doesn't skip onboarding (`t11_relaunch`).
 - **Fresh state.** Duck.ai's own first-use state (accepted terms, chat history) lives in its web storage, which the
   VM wipe clears; on this Mac it doesn't, so a proof must not assume a first or a later visit.
 - **Duck.ai terms.** When Duck.ai asks to accept its terms ("Continue"), in a tab or the sidebar, press Continue

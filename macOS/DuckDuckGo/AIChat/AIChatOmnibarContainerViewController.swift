@@ -2747,6 +2747,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             case .unreadable:
                 self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
             case .tooLarge:
+                // The newest failure shows, and the older temporary error would outrank this one.
+                self.lastAttachmentError = nil
                 self.isPageTooLargeErrorShown = true
             case nil:
                 self.isPageTooLargeErrorShown = false

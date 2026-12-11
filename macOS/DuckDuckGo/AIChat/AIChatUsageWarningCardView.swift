@@ -268,7 +268,7 @@ final class AIChatUsageWarningCardView: NSView {
     }
 
     private var shownDisclosure: Disclosure?
-    private var isAttachmentPrivacyStacked = false
+    private var isRowStacked = false
     private var stackedError: String?
 
     /// The row under the Terms of Service disclaimer. Both attachment notices are required reading and
@@ -294,7 +294,7 @@ final class AIChatUsageWarningCardView: NSView {
 
     /// The exposed band a host reserves: one row per message.
     var bandHeight: CGFloat {
-        Constants.contentHeight * (isAttachmentPrivacyStacked ? 2 : 1)
+        Constants.contentHeight * (isRowStacked ? 2 : 1)
     }
 
     /// The `>`, so a menu opens against the control the user actually clicked.
@@ -497,7 +497,7 @@ final class AIChatUsageWarningCardView: NSView {
 
     private func applyStackedLine(_ line: StackedLine?) {
         let isStacked = line != nil
-        isAttachmentPrivacyStacked = isStacked
+        isRowStacked = isStacked
         stackedIconImageView.isHidden = !isStacked
         stackedDisclosureTextView.isHidden = !isStacked
         contentGuideBottomConstraint?.constant = isStacked ? -Constants.contentHeight : 0
@@ -507,21 +507,23 @@ final class AIChatUsageWarningCardView: NSView {
         }
 
         let text: NSAttributedString
+        let glyph: NSImage
+        let tint: DesignSystemColor
         switch line {
         case .attachmentPrivacy:
             stackedError = nil
-            stackedIconImageView.image = DesignSystemImages.Glyphs.Size16.info
-            NSAppearance.withAppearance(appearance) {
-                stackedIconImageView.contentTintColor = NSColor(designSystemColor: .iconsPrimary)
-            }
+            glyph = DesignSystemImages.Glyphs.Size16.info
+            tint = .iconsPrimary
             text = Self.attributedAttachmentPrivacyDisclosure()
         case .error(let message):
             stackedError = message
-            stackedIconImageView.image = DesignSystemImages.Glyphs.Size16.alertRecolorable
-            NSAppearance.withAppearance(appearance) {
-                stackedIconImageView.contentTintColor = NSColor(designSystemColor: .destructivePrimary)
-            }
+            glyph = DesignSystemImages.Glyphs.Size16.alertRecolorable
+            tint = .destructivePrimary
             text = NSAttributedString(string: message, attributes: Self.textAttributes(weight: .regular, color: .destructivePrimary))
+        }
+        stackedIconImageView.image = glyph
+        NSAppearance.withAppearance(appearance) {
+            stackedIconImageView.contentTintColor = NSColor(designSystemColor: tint)
         }
         stackedDisclosureTextView.textStorage?.setAttributedString(text)
         stackedDisclosureTextView.setAccessibilityLabel(text.string)

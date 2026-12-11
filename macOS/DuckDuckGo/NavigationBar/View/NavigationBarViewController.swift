@@ -71,8 +71,12 @@ final class NavigationBarViewController: NSViewController {
     private(set) var addressBarStack: NSStackView!
 
     private(set) var menuButtons: NSStackView!
-    /// Holds the tab bar's Duck.ai controls and Fire button while tabs show in the sidebar; hidden otherwise.
-    let tabBarButtonsStackView: NSStackView = {
+    /// Holds the tab bar's Fire button and its neighbours while tabs show in the sidebar; hidden otherwise.
+    let tabBarButtonsStackView = NavigationBarViewController.makeTabBarButtonsSlot()
+    /// Holds the tab bar's Duck.ai controls, first of the toolbar buttons, while tabs show in the sidebar; hidden otherwise.
+    let duckAIButtonsStackView = NavigationBarViewController.makeTabBarButtonsSlot()
+
+    private static func makeTabBarButtonsSlot() -> NSStackView {
         let stack = NSStackView()
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.orientation = .horizontal
@@ -80,7 +84,7 @@ final class NavigationBarViewController: NSViewController {
         stack.detachesHiddenViews = true
         stack.isHidden = true
         return stack
-    }()
+    }
     private(set) var addressBarLeftToNavButtonsConstraint: NSLayoutConstraint!
     private(set) var addressBarProportionalWidthConstraint: NSLayoutConstraint!
     private(set) var navigationBarRightToMenuButtonsConstraint: NSLayoutConstraint!
@@ -110,6 +114,8 @@ final class NavigationBarViewController: NSViewController {
     /// Divides the tab sidebar's toggle from Back while the toggle sits in the bar's leading corner.
     private let tabSidebarToggleSeparator = ColorView(frame: .zero, cornerRadius: 0.5)
     private var tabSidebarToggleSeparatorLeadingConstraint: NSLayoutConstraint!
+    /// Where the tab sidebar's toggle ends, while it sits in the bar's leading corner.
+    private var tabSidebarToggleTrailing: CGFloat?
     private(set) var goBackButtonHeightConstraint: NSLayoutConstraint!
     private(set) var goForwardButtonWidthConstraint: NSLayoutConstraint!
     private(set) var goForwardButtonHeightConstraint: NSLayoutConstraint!
@@ -630,7 +636,7 @@ final class NavigationBarViewController: NSViewController {
         optionsButton = MoreOptionsMenuButton(frame: .zero)
         configureToolbarButton(optionsButton, image: NSImage(resource: .settings), action: #selector(optionsButtonAction(_:)))
 
-        menuButtons = NSStackView(views: [tabBarButtonsStackView, shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
+        menuButtons = NSStackView(views: [duckAIButtonsStackView, tabBarButtonsStackView, shareButton, downloadsButton, passwordManagementButton, bookmarkListButton,
                                           networkProtectionButton, overflowButton, optionsButton])
         menuButtons.translatesAutoresizingMaskIntoConstraints = false
         menuButtons.orientation = .horizontal
@@ -766,6 +772,7 @@ final class NavigationBarViewController: NSViewController {
         setupBackgroundViewsAndColors()
         setupAsBurnerWindowIfNeeded(theme: theme)
         menuButtons.spacing = theme.navigationToolbarButtonsSpacing
+        menuButtons.setCustomSpacing(8, after: duckAIButtonsStackView)
         tabBarButtonsStackView.spacing = theme.navigationToolbarButtonsSpacing
 
         setupNavigationButtons()
@@ -1016,6 +1023,11 @@ final class NavigationBarViewController: NSViewController {
     }
 
     private func updateHomeButton() {
+        defer {
+            if let tabSidebarToggleTrailing {
+                setTabSidebarToggleSlot(trailing: tabSidebarToggleTrailing, animated: false)
+            }
+        }
         guard !isInPopUpWindow,
               pinningManager.isPinned(.homeButton) else {
 
@@ -2310,15 +2322,20 @@ extension NavigationBarViewController: ThemeUpdateListening {
     }
 
     /// Makes room in the leading corner for the tab sidebar's toggle, which ends at `trailing`, with a line before Back.
+    /// A Home button on the left joins the toggle instead, and its own line comes before Back.
     /// `nil` gives the corner back. Animates within the caller's animation group.
     func setTabSidebarToggleSlot(trailing: CGFloat?, animated: Bool) {
+        tabSidebarToggleTrailing = trailing
         let gap = LayoutConstants.tabSidebarToggleSeparatorGap
         if let trailing {
             tabSidebarToggleSeparatorLeadingConstraint.constant = trailing + gap
         }
-        let leading = trailing.map { $0 + gap * 2 + LayoutConstants.tabSidebarToggleSeparatorSize.width } ?? LayoutConstants.navigationButtonsLeading
+        let joinsHome = !homeButtonSeparator.isHidden
+        let leading = trailing.map {
+            joinsHome ? $0 + navigationButtons.spacing : $0 + gap * 2 + LayoutConstants.tabSidebarToggleSeparatorSize.width
+        } ?? LayoutConstants.navigationButtonsLeading
         (animated ? navigationButtonsLeadingConstraint.animator() : navigationButtonsLeadingConstraint).constant = leading
-        (animated ? tabSidebarToggleSeparator.animator() : tabSidebarToggleSeparator).alphaValue = trailing == nil ? 0 : 1
+        (animated ? tabSidebarToggleSeparator.animator() : tabSidebarToggleSeparator).alphaValue = trailing == nil || joinsHome ? 0 : 1
         guard leading != navigationButtonsLeading else { return }
         navigationButtonsLeading = leading
         updateNavigationBarForCurrentWidth()
@@ -2526,12 +2543,14 @@ extension NavigationBarViewController: NSMenuDelegate {
             button.heightAnchor.constraint(equalToConstant: 28),
         ])
 
-        menuButtons.insertArrangedSubview(button, at: 0)
+        // After the Duck.ai slot, which leads in tab sidebar mode.
+        let index = (menuButtons.arrangedSubviews.firstIndex(of: duckAIButtonsStackView) ?? -1) + 1
+        menuButtons.insertArrangedSubview(button, at: index)
 
         let spacer = NSView()
         spacer.translatesAutoresizingMaskIntoConstraints = false
         spacer.widthAnchor.constraint(equalToConstant: 6).isActive = true
-        menuButtons.insertArrangedSubview(spacer, at: 1)
+        menuButtons.insertArrangedSubview(spacer, at: index + 1)
 
         feedbackButton = button
         feedbackButtonSpacer = spacer

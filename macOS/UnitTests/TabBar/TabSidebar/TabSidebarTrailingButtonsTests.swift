@@ -83,7 +83,7 @@ struct TabSidebarTrailingButtonsTests {
     }
 
     @available(macOS 13, *)
-    @Test("Duck.ai controls that appear while the sidebar is on join the Fire button in the navigation bar, and move back with it", .timeLimit(.minutes(1)))
+    @Test("Duck.ai controls that appear while the sidebar is on lead the navigation bar's buttons, and move back beside the Fire button", .timeLimit(.minutes(1)))
     func duckAIControlsFollowFireButton() async throws {
         let sut = makeMainViewController()
         let tabBar = sut.tabBarViewController
@@ -96,9 +96,14 @@ struct TabSidebarTrailingButtonsTests {
         }
         let duckAI = try #require(tabBar.duckAISplitButtonContainer)
 
-        #expect(sut.navigationBarViewController.tabBarButtonsStackView.arrangedSubviews == [duckAI, tabBar.fireButton])
+        let navigationBar = sut.navigationBarViewController
+        #expect(navigationBar.duckAIButtonsStackView.arrangedSubviews == [duckAI])
+        #expect(!navigationBar.duckAIButtonsStackView.isHidden)
+        #expect(navigationBar.menuButtons.arrangedSubviews.first === navigationBar.duckAIButtonsStackView)
+        #expect(navigationBar.tabBarButtonsStackView.arrangedSubviews == [tabBar.fireButton])
 
         sut.setTabSidebarEnabled(false)
         #expect(Array(tabBar.rightSideStackView.arrangedSubviews.suffix(2)) == [duckAI, tabBar.fireButton])
+        #expect(navigationBar.duckAIButtonsStackView.isHidden)
     }
 }

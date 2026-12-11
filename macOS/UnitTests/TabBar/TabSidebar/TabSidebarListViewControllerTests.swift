@@ -21,7 +21,7 @@ import Testing
 
 @testable import DuckDuckGo_Privacy_Browser
 
-/// A list in a window at the snapshot harness's size and metrics: pinned rows at y 8, 52, 96; tab rows from y 149, every 38pt.
+/// A list in a window at the snapshot harness's size and metrics: pinned rows at y 8, 46, 84 and tab rows from y 137, all every 38pt.
 @MainActor
 final class TabSidebarListHost {
 
@@ -94,14 +94,14 @@ struct TabSidebarListDropTests {
         defer { host.close() }
 
         host.list.draggingID = "t1"
-        // Upper half of t2 (149 + 38 = 187...223).
-        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: host.list)) == .reorder("t1", section: .tabs, gap: 1))
+        // Upper half of t2 (175...211).
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 180), source: host.list)) == .reorder("t1", section: .tabs, gap: 1))
 
         host.list.draggingID = "p1"
-        // Upper half of p2 (52...88).
-        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 58), source: host.list)) == .reorder("p1", section: .pinned, gap: 1))
+        // Upper half of p2 (46...82).
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 50), source: host.list)) == .reorder("p1", section: .pinned, gap: 1))
         // A pinned tab doesn't drop among unpinned ones.
-        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: host.list)) == nil)
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 180), source: host.list)) == nil)
     }
 
     @available(macOS 13, *)
@@ -111,7 +111,7 @@ struct TabSidebarListDropTests {
         let other = TabSidebarListHost()
         defer { host.close(); other.close() }
 
-        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 192), source: other.list)) == .tab(gap: 1))
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 180), source: other.list)) == .tab(gap: 1))
     }
 }
 
@@ -130,6 +130,16 @@ struct TabSidebarListRowTests {
         let first = try #require(sections.first as? NSObject)
         let label = first.perform(#selector(NSView.accessibilityLabel))?.takeUnretainedValue() as? String
         #expect(label == UserText.tabSidebarPinnedTabs)
+    }
+
+    @available(macOS 13, *)
+    @Test("Pinned rows and tab rows sit the same distance apart", .timeLimit(.minutes(1)))
+    func pinnedAndTabRowsShareSpacing() throws {
+        let host = TabSidebarListHost()
+        defer { host.close() }
+        func top(_ id: TabIdentifier) throws -> CGFloat { try #require(host.row(id)).view.frame.minY }
+
+        #expect(try top("p2") - top("p1") == top("t2") - top("t1"))
     }
 
     @available(macOS 13, *)

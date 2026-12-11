@@ -163,6 +163,7 @@ final class TabBarItemCellView: NSView {
             if oldValue == .pinned, widthStage != .pinned {
                 resetPinnedBadges()
             }
+            updateClipping()
         }
     }
 
@@ -170,9 +171,14 @@ final class TabBarItemCellView: NSView {
     var isVertical = false {
         didSet {
             backgroundView.displaysRamps = !isVertical
-            clipsToBounds = isVertical || !theme.tabStyleProvider.shouldShowSShapedTab
+            updateClipping()
             rightSeparatorView.isHidden = isVertical
         }
+    }
+
+    /// A sidebar row clips its title; a pinned tab has none, and left unclipped its favicon stays visible while it moves between the grid and the rail.
+    private func updateClipping() {
+        clipsToBounds = (isVertical && widthStage != .pinned) || !theme.tabStyleProvider.shouldShowSShapedTab
     }
 
     /// Selects the tab for VoiceOver where the cell, not its item, is the accessibility element.

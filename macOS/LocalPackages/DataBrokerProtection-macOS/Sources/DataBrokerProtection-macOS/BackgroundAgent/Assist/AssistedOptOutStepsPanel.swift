@@ -464,13 +464,8 @@ private struct AssistedOptOutRecordMarker: View {
     var body: some View {
         switch state {
         case .done:
-            Circle()
-                .fill(Color(designSystemColor: .statusGreen, palette: palette))
-                .overlay(
-                    Image(nsImage: DesignSystemImages.Glyphs.Size12.check)
-                        .renderingMode(.template)
-                        .foregroundColor(Color(designSystemColor: .accentContentPrimary, palette: palette))
-                )
+            Image(nsImage: doneIcon)
+                .resizable()
         case .running:
             ring(.containerBorderSecondary)
                 .overlay(AssistedOptOutRunningIndicator())
@@ -481,6 +476,16 @@ private struct AssistedOptOutRecordMarker: View {
             Image("AssistedOptOutStopped", bundle: .module)
                 .resizable()
         }
+    }
+
+    private var doneIcon: NSImage {
+        let check = DesignSystemImages.Recolorable.Size24.check
+        let colors = NSImage.SymbolConfiguration(paletteColors: [
+            NSColor(Color(designSystemColor: .accentContentPrimary, palette: palette)),
+            .clear,
+            NSColor(Color(designSystemColor: .statusGreen, palette: palette)),
+        ])
+        return check.withSymbolConfiguration(colors) ?? check
     }
 
     private func ring(_ color: DesignSystemColor) -> some View {

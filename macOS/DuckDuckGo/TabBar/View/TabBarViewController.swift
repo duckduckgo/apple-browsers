@@ -212,6 +212,8 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     /// Hosts the Duck.ai controls and the Fire button instead of the tab bar, e.g. the navigation bar in tab sidebar mode.
     private weak var externalTrailingButtonsStackView: NSStackView?
     var trailingButtonsStackView: NSStackView { externalTrailingButtonsStackView ?? rightSideStackView }
+    /// Hosts the Duck.ai controls ahead of the other toolbar buttons in tab sidebar mode.
+    private weak var externalDuckAIStackView: NSStackView?
     private var duckAIChromeControlContainer: ColorView?
     var duckAISplitButtonContainer: NSView? { duckAIChromeControlContainer }
     private var duckAIChromeTitleButton: DuckAITitleButton?
@@ -930,12 +932,14 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         duckAIChromeDividerInsetConstraint = dividerInset
         duckAIChromeDividerFullConstraint = dividerFull
 
-        if let fireButtonIndex = trailingButtonsStackView.arrangedSubviews.firstIndex(of: fireButton) {
-            trailingButtonsStackView.insertArrangedSubview(container, at: fireButtonIndex)
+        if let externalDuckAIStackView {
+            externalDuckAIStackView.addArrangedSubview(container)
+            externalDuckAIStackView.isHidden = false
         } else {
-            trailingButtonsStackView.addArrangedSubview(container)
+            let index = trailingButtonsStackView.arrangedSubviews.firstIndex(of: fireButton) ?? trailingButtonsStackView.arrangedSubviews.count
+            trailingButtonsStackView.insertArrangedSubview(container, at: index)
+            trailingButtonsStackView.setCustomSpacing(trailingButtonsStackView.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
         }
-        trailingButtonsStackView.setCustomSpacing(trailingButtonsStackView.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
 
         duckAIChromeControlContainer = container
         duckAIChromeTitleButton = titleButton
@@ -966,26 +970,34 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     // MARK: - Trailing buttons
 
-    /// Moves the Duck.ai controls and the Fire button, in order, to the end of `stack`, or back to the tab bar when `nil`.
-    func moveTrailingButtons(to stack: NSStackView?) {
-        let source = trailingButtonsStackView
+    /// Moves the Fire button and its neighbours to the end of `stack` and the Duck.ai controls to `duckAIStack`, or all back to the tab bar when `stack` is `nil`.
+    func moveTrailingButtons(to stack: NSStackView?, duckAITo duckAIStack: NSStackView?) {
         let target = stack ?? rightSideStackView!
-        guard target !== source else { return }
+        guard target !== trailingButtonsStackView else { return }
         let wasHighlighted = ViewHighlighter.isViewHighlighted(fireButton)
         if wasHighlighted { stopFireButtonPulseAnimation() }
         defer { if wasHighlighted { startFireButtonPulseAnimation() } }
         let feedbackButton = feedbackBarButtonHostingController?.view
-        let movable: [NSView] = [feedbackButton, duckAIChromeControlContainer, browserToolPermissionButton?.superview, fireButton].compactMap { $0 }
-        let views = source.arrangedSubviews.filter(movable.contains)
-        externalTrailingButtonsStackView = stack
+        let container = duckAIChromeControlContainer
+        let movable: [NSView] = [feedbackButton, container, browserToolPermissionButton?.superview, fireButton].compactMap { $0 }
+        let sources = [trailingButtonsStackView, externalDuckAIStackView].compactMap { $0 }
+        let views = movable.filter { view in sources.contains { $0.arrangedSubviews.contains(view) } }
         for view in views {
-            source.removeArrangedSubview(view)
-            target.addArrangedSubview(view)
+            (view.superview as? NSStackView)?.removeArrangedSubview(view)
         }
-        if let container = duckAIChromeControlContainer {
-            target.setCustomSpacing(target.spacing + Constants.duckAIControlSpacingBeforeFireButton, after: container)
+        externalTrailingButtonsStackView = stack
+        externalDuckAIStackView = stack == nil ? nil : duckAIStack
+        for view in views {
+            let destination = view === container ? (externalDuckAIStackView ?? target) : target
+            destination.addArrangedSubview(view)
+        }
+        if let container {
+            let spacing = target.spacing + Constants.duckAIControlSpacingBeforeFireButton
+            if target.arrangedSubviews.contains(container) {
+                target.setCustomSpacing(spacing, after: container)
+            }
             if let feedbackButton, views.contains(feedbackButton) {
-                target.setCustomSpacing(target.customSpacing(after: container), after: feedbackButton)
+                target.setCustomSpacing(spacing, after: feedbackButton)
             }
         }
         reconcileTabBarRemoteMessageImpression()
@@ -1417,8 +1429,9 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
     private func removeDuckAIChromeSegmentedControl() {
         guard let duckAIChromeControlContainer else { return }
-        trailingButtonsStackView.removeArrangedSubview(duckAIChromeControlContainer)
+        (duckAIChromeControlContainer.superview as? NSStackView)?.removeArrangedSubview(duckAIChromeControlContainer)
         duckAIChromeControlContainer.removeFromSuperview()
+        externalDuckAIStackView?.isHidden = true
         disableDuckAIChromeContextMenuOnTabBar()
         self.duckAIChromeControlContainer = nil
         self.duckAIChromeTitleButton = nil

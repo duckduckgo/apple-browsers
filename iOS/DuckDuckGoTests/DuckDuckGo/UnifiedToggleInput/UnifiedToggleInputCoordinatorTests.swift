@@ -92,6 +92,64 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         super.tearDown()
     }
 
+    func testTabSwitcherDraftRestoresItsPagesWithoutTheAttachmentPickerFlag() throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
+        let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                        preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                        featureFlagger: flags)
+        coordinator.viewController.loadViewIfNeeded()
+        let url = try XCTUnwrap(URL(string: "https://example.com"))
+        let page = Tab(uid: "page", link: Link(title: nil, url: url), fireTab: false)
+        coordinator.browserTabAttachmentSourceProvider = { tabID in
+            MultiTabAttachmentSource(currentTabID: tabID, mode: .normal, tabsProvider: { [page] })
+        }
+        let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
+                                                         source: .tabPicker, isFromTabSwitcher: true)
+        coordinator.stageTabSwitcherDraft([attachment], for: "disabled")
+        coordinator.activateForTab("disabled")
+        XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty)
+
+        flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+        coordinator.activateForTab("draft")
+        XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
+        XCTAssertNotNil(coordinator.takeTabAttachmentRequest())
+    }
+
+    func testTabSwitcherDraftDropsUnavailablePagesWhenRestored() throws {
+        for closesSource in [true, false] {
+            let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+            let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                            featureFlagger: flags)
+            coordinator.viewController.loadViewIfNeeded()
+            let url = try XCTUnwrap(URL(string: "https://example.com"))
+            let page = Tab(uid: "page", link: Link(title: nil, url: url), fireTab: false)
+            var sourceTabs = [page]
+            coordinator.browserTabAttachmentSourceProvider = { tabID in
+                MultiTabAttachmentSource(currentTabID: tabID, mode: .normal, tabsProvider: { sourceTabs })
+            }
+            let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
+                                                             source: .tabPicker, isFromTabSwitcher: true)
+            coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+            coordinator.activateForTab("draft")
+            coordinator.setText("retained draft")
+            XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
+            coordinator.activateForTab("other")
+
+            if closesSource {
+                sourceTabs.removeAll()
+            } else {
+                flags.enabledFeatureFlags = []
+            }
+
+            coordinator.activateForTab("draft")
+            XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty, closesSource ? "Source closed" : "Feature disabled")
+            XCTAssertEqual(coordinator.currentText, "retained draft")
+            XCTAssertNil(coordinator.takeTabAttachmentRequest())
+        }
+    }
+
     func testAttachmentLayoutUsesAttachMoreTabsFlagOnEveryHost() throws {
         func findStrip(in view: UIView) -> UnifiedToggleInputAttachmentsStripView? {
             if let strip = view as? UnifiedToggleInputAttachmentsStripView { return strip }
@@ -2352,6 +2410,34 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         waitForExpectations(timeout: 1)
     }
 
+    func test_updateInputMode_emitsUserModeChange() {
+        var userModes: [TextEntryMode] = []
+        sut.userModeChangePublisher
+            .sink { userModes.append($0) }
+            .store(in: &cancellables)
+
+        sut.updateInputMode(.search, animated: false)
+
+        XCTAssertEqual(userModes, [.search])
+    }
+
+    func test_syncInputModeFromExternalSource_emitsModeChangeButNotUserModeChange() {
+        sut.syncInputModeFromExternalSource(.aiChat)
+        var modes: [TextEntryMode] = []
+        var userModes: [TextEntryMode] = []
+        sut.modeChangePublisher
+            .sink { modes.append($0) }
+            .store(in: &cancellables)
+        sut.userModeChangePublisher
+            .sink { userModes.append($0) }
+            .store(in: &cancellables)
+
+        sut.syncInputModeFromExternalSource(.search)
+
+        XCTAssertEqual(modes, [.search])
+        XCTAssertTrue(userModes.isEmpty)
+    }
+
     func test_updateInputMode_toggleDisabled_forcesSearchInOmnibarSession() {
         sut.activateFromOmnibar()
         sut.updateToggleEnabled(false)
@@ -3169,6 +3255,45 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut.activateFromOmnibar(inputMode: .aiChat)
 
         sut.selectTool(.imageGeneration)
+
+        XCTAssertNil(sut.selectedTool)
+    }
+
+    func testWhenImageGenerationIsSelectedBeforeModelsLoadThenItIsSelectedOnceTheyArrive() {
+        mockPreferences.selectedModelId = "gpt-5"
+        sut.activateFromOmnibar(inputMode: .aiChat)
+
+        sut.selectTool(.imageGeneration)
+        XCTAssertNil(sut.selectedTool)
+
+        sut.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertEqual(sut.selectedTool, .imageGeneration)
+        XCTAssertEqual(sut.viewController.selectedTool, .imageGeneration)
+    }
+
+    func testWhenANewChatStartsBeforeModelsLoadThenAnEarlierImageGenerationRequestIsDropped() {
+        mockPreferences.selectedModelId = "gpt-5"
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        sut.selectTool(.imageGeneration)
+
+        sut.startNewChat()
+        sut.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
+        sut.modelStore.onModelsUpdated?()
+
+        XCTAssertNil(sut.selectedTool)
+    }
+
+    func testWhenAnotherChatOpensBeforeModelsLoadThenAnEarlierImageGenerationRequestIsDropped() {
+        mockPreferences.selectedModelId = "gpt-5"
+        sut.activateForTab("tab-A")
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        sut.selectTool(.imageGeneration)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true)
+        sut.modelStore.models = [makeModel(id: "gpt-5", access: true, supportedTools: [.imageGeneration])]
+        sut.modelStore.onModelsUpdated?()
 
         XCTAssertNil(sut.selectedTool)
     }

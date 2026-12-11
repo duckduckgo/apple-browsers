@@ -30,6 +30,7 @@ internal class ChromiumDataImporter: DataImporter {
     private let faviconRasterizer: FaviconRasterizer
     private let historyReader: ChromiumHistoryReaderProtocol
     private let historyImporter: HistoryImporterProtocol
+    private let detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore?
     private let pixelFiring: PixelFiring?
     private let profile: DataImport.BrowserProfile
     private var source: DataImport.Source {
@@ -44,6 +45,7 @@ internal class ChromiumDataImporter: DataImporter {
         faviconRasterizer: FaviconRasterizer,
         historyReader: ChromiumHistoryReaderProtocol,
         historyImporter: HistoryImporterProtocol,
+        detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore? = nil,
         pixelFiring: PixelFiring? = PixelKit.shared
     ) {
         self.profile = profile
@@ -53,17 +55,19 @@ internal class ChromiumDataImporter: DataImporter {
         self.faviconRasterizer = faviconRasterizer
         self.historyReader = historyReader
         self.historyImporter = historyImporter
+        self.detectedPasswordManagerExtensions = detectedPasswordManagerExtensions
         self.pixelFiring = pixelFiring
     }
 
-    convenience init(profile: DataImport.BrowserProfile, loginImporter: LoginImporter?, bookmarkImporter: BookmarkImporter) {
+    convenience init(profile: DataImport.BrowserProfile, loginImporter: LoginImporter?, bookmarkImporter: BookmarkImporter, detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore?) {
         self.init(profile: profile,
                   loginImporter: loginImporter,
                   bookmarkImporter: bookmarkImporter,
                   faviconManager: NSApp.delegateTyped.faviconManager,
                   faviconRasterizer: NSApp.delegateTyped.faviconRasterizer,
                   historyReader: ChromiumHistoryReader(chromiumDataDirectoryURL: profile.profileURL),
-                  historyImporter: HistoryImporter(historyCoordinator: NSApp.delegateTyped.historyCoordinator))
+                  historyImporter: HistoryImporter(historyCoordinator: NSApp.delegateTyped.historyCoordinator),
+                  detectedPasswordManagerExtensions: detectedPasswordManagerExtensions)
     }
 
     var importableTypes: [DataImport.DataType] {
@@ -155,7 +159,14 @@ internal class ChromiumDataImporter: DataImporter {
                                                  fraction: historyFraction + dataTypeFraction))
         }
 
+        recordPasswordManagerExtensions()
+
         return summary
+    }
+
+    private func recordPasswordManagerExtensions() {
+        let extensionsReader = ChromiumExtensionsReader(chromiumDataDirectoryURL: profile.profileURL)
+        detectedPasswordManagerExtensions?.record(extensionsReader.readInstalledPasswordManagers(), in: source)
     }
 
     private func importHistory() async throws -> DataImportResult<DataImport.DataTypeSummary> {

@@ -239,7 +239,8 @@ extension MainViewController {
         Logger.lifecycle.debug(#function)
         hideAllHighlightsIfNeeded()
 
-        present(DownloadsListHostingController(), animated: true)
+        let controller = DownloadsListHostingController(downloadManager: downloadManager, metadataStore: downloadMetadataStore)
+        present(controller, animated: true)
     }
 
     func segueToTabSwitcher() async {

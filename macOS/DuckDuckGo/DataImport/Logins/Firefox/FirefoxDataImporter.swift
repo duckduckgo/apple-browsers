@@ -32,6 +32,7 @@ internal class FirefoxDataImporter: DataImporter {
     private let historyReader: FirefoxHistoryVisitsReaderProtocol
     private let historyImporter: HistoryImporterProtocol
     private let pixelFiring: PixelFiring?
+    private let detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore?
     private let profile: DataImport.BrowserProfile
     private var source: DataImport.Source {
         profile.browser.importSource
@@ -48,7 +49,8 @@ internal class FirefoxDataImporter: DataImporter {
         faviconRasterizer: FaviconRasterizer,
         historyReader: FirefoxHistoryVisitsReaderProtocol,
         historyImporter: HistoryImporterProtocol,
-        pixelFiring: PixelFiring? = PixelKit.shared
+        pixelFiring: PixelFiring? = PixelKit.shared,
+        detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore? = nil
     ) {
         self.profile = profile
         self.primaryPassword = primaryPassword
@@ -59,9 +61,14 @@ internal class FirefoxDataImporter: DataImporter {
         self.historyReader = historyReader
         self.historyImporter = historyImporter
         self.pixelFiring = pixelFiring
+        self.detectedPasswordManagerExtensions = detectedPasswordManagerExtensions
     }
 
-    convenience init(profile: DataImport.BrowserProfile, primaryPassword: String?, loginImporter: LoginImporter, bookmarkImporter: BookmarkImporter) {
+    convenience init(profile: DataImport.BrowserProfile,
+                     primaryPassword: String?,
+                     loginImporter: LoginImporter,
+                     bookmarkImporter: BookmarkImporter,
+                     detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore?) {
         self.init(profile: profile,
                   primaryPassword: primaryPassword,
                   loginImporter: loginImporter,
@@ -69,7 +76,8 @@ internal class FirefoxDataImporter: DataImporter {
                   faviconManager: NSApp.delegateTyped.faviconManager,
                   faviconRasterizer: NSApp.delegateTyped.faviconRasterizer,
                   historyReader: FirefoxHistoryVisitsReader(firefoxDataDirectoryURL: profile.profileURL),
-                  historyImporter: HistoryImporter(historyCoordinator: NSApp.delegateTyped.historyCoordinator))
+                  historyImporter: HistoryImporter(historyCoordinator: NSApp.delegateTyped.historyCoordinator),
+                  detectedPasswordManagerExtensions: detectedPasswordManagerExtensions)
     }
 
     var importableTypes: [DataImport.DataType] {
@@ -142,9 +150,17 @@ internal class FirefoxDataImporter: DataImporter {
             try updateProgress(.importingHistory(numberOfVisits: try? historySummary.get().successful,
                                                  fraction: historyFraction + dataTypeFraction))
         }
+
+        recordPasswordManagerExtensions()
+
         try updateProgress(.done)
 
         return summary
+    }
+
+    private func recordPasswordManagerExtensions() {
+        let extensionsReader = FirefoxExtensionsReader(firefoxProfileURL: profile.profileURL)
+        detectedPasswordManagerExtensions?.record(extensionsReader.readInstalledPasswordManagers(), in: source)
     }
 
     private func importBookmarks(

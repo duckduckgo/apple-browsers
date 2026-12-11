@@ -43,9 +43,7 @@ final class KeyboardSettingsUITests: UITestCase {
         assertSwitch("New Tab", isOn: false)
         assertSwitch("App Launch", isOn: true)
 
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-clearAllDefaults" }
-        app.launch()
+        relaunchAppPreservingState()
         openKeyboardSettings()
         assertSwitch("New Tab", isOn: false)
         assertSwitch("App Launch", isOn: true)

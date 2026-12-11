@@ -155,7 +155,7 @@ system prompt: you do both, once.
 
 Check from your Mac: `bin/verify-macos-browser selftest --target vm-1 --vpn` runs the usual steps, plus two VPN
 checks before the build (the extension `[activated enabled]`, the VPN configuration there and off) and
-`examples/t9_vpn_toggle.py` after the other proofs. Each VPN failure names the part of this section to redo. The
+`examples/t12_vpn_toggle.py` after the other proofs. Each VPN failure names the part of this section to redo. The
 sign-in lives in the keychain and the approvals in the system, which the reset keeps. Repeat for `vm-2`.
 
 ## Gotchas

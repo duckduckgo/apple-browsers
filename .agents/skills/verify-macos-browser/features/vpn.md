@@ -41,7 +41,7 @@ only: on this Mac the app runs from DerivedData, and macOS activates a system ex
   it with `mac.expect_vpn(True)`: the system reports the VPN Connected and the default route goes through a `utun`
   interface, a read independent of the popover. Turn it off the same way, press "Turn off VPN", and
   `mac.expect_vpn(False)`. The popover shows "DuckDuckGo VPN is ON" and the IP address while on. Worked proof:
-  `examples/t9_vpn_toggle.py`.
+  `examples/t12_vpn_toggle.py`.
 - `vpn-location`, `vpn-exclusions`, `vpn-settings`: no worked proof yet. The popover rows are reachable as above; an
   excluded app or site needs a check that its traffic leaves outside the tunnel, which `expect_vpn` doesn't read.
 - `vpn-menu-bar-app`: blocked. `ax` drives only the browser process, and the menu bar app is a separate one.

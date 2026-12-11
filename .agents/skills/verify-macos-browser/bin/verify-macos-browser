@@ -10,7 +10,7 @@ usage: verify-macos-browser new-proof <name> [--evidence-dir <dir>]  a proof tem
        verify-macos-browser selftest [--target mac|vm-1|vm-2|all] [--vpn] [--evidence-dir <dir>]
                             does it work here? this Mac, then each target (all: vm-1 and vm-2; mac drives your
                             screen); stops a target at the first failed step and names why and the fix
---vpn: selftest of VMs only; also checks the VM's VPN setup (VM-SETUP.md section 7) and proves t9_vpn_toggle
+--vpn: selftest of VMs only; also checks the VM's VPN setup (VM-SETUP.md section 7) and proves t12_vpn_toggle
 --base: prove <ref> first (the bug), then this checkout (the fix), and judge each check against both; the base
        worktree is kept in ~/.ddg-verify-macos/base/<sha12> for the next run on that revision, until unused for 3 days
 --checkout: build and prove another checkout of this repo (e.g. a base revision) with this skill

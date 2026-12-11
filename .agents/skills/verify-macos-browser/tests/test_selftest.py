@@ -206,7 +206,7 @@ class VPNSetupTests(unittest.TestCase):
         for step in ("VPN system extension activated", "VPN configuration installed and off"):
             self.assertIn("VM-SETUP.md section 7", selftest.fix_for(step, "no x"), step)
         self.assertIn("Turn off VPN", selftest.fix_for("VPN configuration installed and off", "the VPN is on (Connected)"))
-        proof = "prove t9_vpn_toggle.py"
+        proof = "prove t12_vpn_toggle.py"
         self.assertIn("staging subscription", selftest.fix_for(
             proof, "INCONCLUSIVE: press NavigationBarViewController.vpnButton: exit 2: NOT FOUND (report: /r)"))
         self.assertIn("register the VM with the team (VM-SETUP.md section 7)",
@@ -222,8 +222,9 @@ class VPNSetupTests(unittest.TestCase):
         self.assertEqual(names[grants + 1:grants + 4], ["VPN system extension activated",
                                                          "VPN configuration installed and off",
                                                          "app launches and shows a window"])
-        self.assertEqual([n for n, _ in rest], ["prove must_fail.py", "prove t3_fixture_page.py", "prove t9_vpn_toggle.py",
-                                                "nothing left running", "VM lock released at the end"])
+        self.assertEqual([n for n, _ in rest], ["prove must_fail.py", "prove t3_fixture_page.py",
+                                                "prove t12_vpn_toggle.py", "nothing left running",
+                                                "VM lock released at the end"])
         for name in names + [n for n, _ in rest]:
             self.assertTrue(selftest.fix_for(name, "why"), name)
 

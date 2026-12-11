@@ -84,7 +84,7 @@ Keep implementation details out; name user paths, stable handles, required state
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
 - [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
-  builds in a VM set up once for it (example `t9_vpn_toggle`).
+  builds in a VM set up once for it (example `t12_vpn_toggle`).
 
 ## Not verifiable yet
 

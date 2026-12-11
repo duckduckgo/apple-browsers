@@ -28,7 +28,7 @@ STEPS_DOC = "VM-SETUP.md"
 SIGNING_DOC = "SKILL.md, Signing"
 TARGETS = ("mac", "vm-1", "vm-2", "all")
 PROOFS = (os.path.join(harness.SKILL, "tests", "must_fail.py"), os.path.join(harness.SKILL, "examples", "t3_fixture_page.py"))
-VPN_PROOF = os.path.join(harness.SKILL, "examples", "t9_vpn_toggle.py")
+VPN_PROOF = os.path.join(harness.SKILL, "examples", "t12_vpn_toggle.py")
 VPN_EXTENSION = "com.duckduckgo.macos.vpn.network-extension.debug"
 VPN_CONFIGURATION = "com.duckduckgo.macos.vpn.debug"
 LEFT_RUNNING = "DuckDuckGo - verify[^/]*[.]app/Contents/"   # the app and its agents, on this Mac or in a VM
@@ -84,7 +84,7 @@ FIX = {
         "is on": "turn it off in the VM: the toolbar's VPN button, its switch, then Turn off VPN",
         "": f"{VPN_SETUP} (turn the VPN on once and allow the VPN configuration)",
     },
-    "prove t9_vpn_toggle.py": {
+    "prove t12_vpn_toggle.py": {
         "vpnButton": f"no VPN button: sign in to a staging subscription that includes the VPN ({VPN_SETUP})",
         "PROFILE WITHOUT THIS VM": f"register the VM with the team ({VPN_SETUP}), then move the stale profiles aside",
         "DuckDuckGo VPN connected": "the VPN didn't connect: open the report.md named and features/vpn.md, Gotchas",

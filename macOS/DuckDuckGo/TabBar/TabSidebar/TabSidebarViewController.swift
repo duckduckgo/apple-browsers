@@ -33,11 +33,6 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         /// The rail opens on hover, as on Windows: the pointer rests this long before the rail opens, and is gone this long before it closes.
         static let peekOpenDelay: TimeInterval = 0.08
         static let peekCloseDelay: TimeInterval = 0.1
-        /// The hover panel eases out as it opens and settles quicker as it closes.
-        static let peekOpenDuration: TimeInterval = 0.26
-        static let peekOpenTiming = CAMediaTimingFunction(controlPoints: 0.25, 1, 0.5, 1)
-        static let peekCloseDuration: TimeInterval = 0.2
-        static let peekCloseTiming = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
         /// The toolbar row's buttons sit this far in from the rail's edge (the toggle) and the sidebar's (the options button).
         static let toolbarButtonInset: CGFloat = 10
     }
@@ -369,8 +364,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
         fade.toValue = Float(alpha)
         // The titles' timing: in with the morph's curve, out a little ahead of it.
-        fade.duration = isShown ? TabSidebarMetrics.unfurlDuration : TabSidebarMetrics.titleFadeOutDuration
-        fade.timingFunction = isShown ? TabSidebarMetrics.unfurlTiming : CAMediaTimingFunction(name: .easeOut)
+        fade.duration = isShown ? TabSidebarMetrics.Unfurl.expand.duration : TabSidebarMetrics.titleFadeOutDuration
+        fade.timingFunction = isShown ? TabSidebarMetrics.Unfurl.expand.timing : CAMediaTimingFunction(name: .easeOut)
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             MainActor.assumeMainThread {
@@ -492,8 +487,9 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             return
         }
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = TabSidebarMetrics.unfurlDuration
-            context.timingFunction = TabSidebarMetrics.unfurlTiming
+            let unfurl = presentation == .expanded ? TabSidebarMetrics.Unfurl.expand : .collapse
+            context.duration = unfurl.duration
+            context.timingFunction = unfurl.timing
             mainView.layoutTabSidebar(width: width, isHidden: isHidden, animated: true)
             navigationBar?.setTabSidebarToggleSlot(trailing: navigationBarToggleSlot, animated: true)
         }, completionHandler: { [weak self] in
@@ -536,8 +532,10 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         setOptionsButtonShown(isPeeking, animated: shouldAnimate)
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = shouldAnimate ? (isPeeking ? Constants.peekOpenDuration : Constants.peekCloseDuration) : 0
-            context.timingFunction = isPeeking ? Constants.peekOpenTiming : Constants.peekCloseTiming
+            // The hover panel opens and closes on the toolbar button's timing.
+            let unfurl = isPeeking ? TabSidebarMetrics.Unfurl.expand : .collapse
+            context.duration = shouldAnimate ? unfurl.duration : 0
+            context.timingFunction = unfurl.timing
             mainView.layoutTabSidebar(width: displayedWidth, contentLeading: railWidth, isHidden: false, animated: shouldAnimate)
             (shouldAnimate ? peekBackdropView.animator() : peekBackdropView).alphaValue = isPeeking ? 1 : 0
         }, completionHandler: { [weak self] in

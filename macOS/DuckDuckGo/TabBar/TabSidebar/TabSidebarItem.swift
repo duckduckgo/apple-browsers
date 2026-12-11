@@ -198,11 +198,23 @@ enum TabSidebarMetrics {
     static let fillFadeDuration: TimeInterval = 0.083
     static let rowMoveDuration: TimeInterval = 0.3
 
-    /// The expand/collapse: width, rows and titles morph together on one short, steep ease-out.
-    static let unfurlDuration: TimeInterval = 0.14
-    static let unfurlTiming = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
+    /// The expand/collapse: width, rows and titles morph together, in one timing per direction.
+    struct Unfurl {
+        let duration: TimeInterval
+        let timing: CAMediaTimingFunction
+
+        /// Opens with a soft ease-out, so the width is seen to travel rather than jump.
+        static let expand = Unfurl(duration: 0.26, timing: CAMediaTimingFunction(controlPoints: 0.25, 1, 0.5, 1))
+        /// Closes a little quicker, easing in and out as the open sidebar moves.
+        static let collapse = Unfurl(duration: 0.2, timing: CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1))
+
+        static func to(_ layout: TabSidebarLayout) -> Unfurl {
+            layout == .expanded ? .expand : .collapse
+        }
+    }
+
     /// Titles leave ahead of the morph, so none is left half-clipped by the closing rail.
-    static let titleFadeOutDuration: TimeInterval = unfurlDuration * 0.6
+    static let titleFadeOutDuration: TimeInterval = Unfurl.collapse.duration * 0.6
 
     /// Sized so the favicon sits at the rail's centre.
     static func listHorizontalPadding(compactWidth: CGFloat) -> CGFloat {

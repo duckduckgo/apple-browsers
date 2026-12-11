@@ -23,6 +23,7 @@ default.
 - `onboarding-top-sites`: a step that adds popular sites to favorites, for one cohort of an experiment.
 - `onboarding-exit-search`: a search from the junction leaves for the duckduckgo.com results page and starts
   contextual onboarding's search path.
+  The dialogs that follow have their own map: `contextual-onboarding.md`.
 - `onboarding-exit-duckai`: Ask AI at the junction leaves for Duck.ai with the prompt and starts contextual
   onboarding's Duck.ai path.
 - `onboarding-exit-start-browsing`: without the junction, "Start Browsing" leaves for duckduckgo.com.

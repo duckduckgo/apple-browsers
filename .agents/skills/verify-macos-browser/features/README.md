@@ -82,6 +82,8 @@ Keep implementation details out; name user paths, stable handles, required state
 - Onboarding
   - [Welcome flow](./onboarding.md): the first-run Welcome tab, from "Hi there." to the search or Duck.ai junction,
     its settings and where each exit lands (example `t9_onboarding`).
+  - [Contextual dialogs](./contextual-onboarding.md): the dialogs above the browser after the Welcome flow, step by
+    step to High five or Try Duck.ai and the subscription upsell (example `t10_contextual_onboarding`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
 

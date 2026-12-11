@@ -61,7 +61,7 @@
         }
       }
     },
-    "tab.context.menu.show-tabs-vertically" : {
+    "tab.context.menu.show.tabs.vertically" : {
       "comment" : "Tab context menu item that, when checked, shows tabs in a vertical list at the side of the window instead of the horizontal tab bar",
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -73,7 +73,7 @@
         }
       }
     },
-    "tab.sidebar.expand-while-hovering" : {
+    "tab.sidebar.expand.while.hovering" : {
       "comment" : "Menu item that, when checked, opens the collapsed vertical tab sidebar over the page while the pointer rests on it",
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -97,7 +97,7 @@
         }
       }
     },
-    "tab.sidebar.show-tabs-horizontally" : {
+    "tab.sidebar.show.tabs.horizontally" : {
       "comment" : "Menu item in the vertical tab sidebar's options that switches back to the horizontal tab bar",
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -102254,7 +102254,7 @@
         }
       }
     },
-    "preferences.appearance.show-tabs-vertically" : {
+    "preferences.appearance.show.tabs.vertically" : {
       "comment" : "Appearance setting that replaces the horizontal tab bar with a vertical list of tabs at the side of the window",
       "extractionState" : "extracted_with_value",
       "localizations" : {

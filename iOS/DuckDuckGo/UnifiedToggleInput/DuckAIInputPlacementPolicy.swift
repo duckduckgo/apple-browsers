@@ -63,6 +63,11 @@ struct DuckAIInputPlacementPolicy {
         return mode == .aiChat && !isPhoneLandscape && isDuckAIAtBottomEnabled ? .aboveKeyboardUnderTopBar : .top
     }
 
+    /// The experiment's entry from the New Tab Page grows the card's back control in as the card travels.
+    func revealsBackControlWithTravel(addressBarPosition: AddressBarPosition) -> Bool {
+        !addressBarPosition.isBottom && isDuckAIAtBottomEnabled
+    }
+
     /// Enrolls the device in the experiment, so it is read only where the card would move.
     private var isDuckAIAtBottomEnabled: Bool {
         guard featureFlagger.isFeatureOn(.unifiedToggleInputDuckAIAtBottomForTopBar) else { return false }

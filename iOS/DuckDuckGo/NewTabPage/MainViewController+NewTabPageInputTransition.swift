@@ -71,12 +71,21 @@ extension MainViewController {
         }
         inputContainer.alpha = 1
 
+        let revealsBackControl = !showsFocusedSurfaceDirectly && DuckAIInputPlacementPolicy(featureFlagger: featureFlagger)
+            .revealsBackControlWithTravel(addressBarPosition: appSettings.currentAddressBarPosition)
+        if revealsBackControl {
+            coordinator.viewController.stageInlineDismissAsResting()
+        }
+
         let contentOffset = UIAccessibility.isReduceMotionEnabled ? 0 : InlineNTPTransitionMetrics.contentTravel
         contentContainer.transform = CGAffineTransform(translationX: 0, y: contentOffset)
         let duration = UIAccessibility.isReduceMotionEnabled ? 0 : Constants.omnibarTransitionDuration(
             isBottom: coordinator.cardPosition.isBottom, isFloatingUIEnabled: isFloatingUIEnabled)
         let animations = { [weak self] in
             inputContainer.transform = .identity
+            if revealsBackControl {
+                coordinator.viewController.revealInlineDismiss()
+            }
             self?.viewCoordinator.focusedStateBackground.alpha = 1
             contentContainer.alpha = 1
             contentContainer.transform = .identity

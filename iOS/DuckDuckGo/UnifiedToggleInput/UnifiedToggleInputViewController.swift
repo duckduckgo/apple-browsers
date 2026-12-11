@@ -512,6 +512,16 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.applyOmnibarEditingDismissPose(matchingPill: matchingPill)
     }
 
+    /// Starts the back control from the resting card's pose, so `revealInlineDismiss()` can grow it in.
+    func stageInlineDismissAsResting() {
+        inputBarView.stageInlineDismissAsResting()
+    }
+
+    /// Call inside an animation block: the back control fades in as the toggle makes room for it.
+    func revealInlineDismiss() {
+        inputBarView.revealInlineDismiss()
+    }
+
     func transitionGlassToEmbeddedOmnibar(backgroundColor: UIColor) {
         inputBarView.transitionGlassToEmbeddedOmnibar(backgroundColor: backgroundColor)
     }

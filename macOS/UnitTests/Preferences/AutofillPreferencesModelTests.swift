@@ -50,6 +50,10 @@ final class UserAuthenticatorMock: UserAuthenticating {
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool {
         true
     }
+
+    func canAuthenticate() -> Bool {
+        true
+    }
 }
 
 final class AutofillPreferencesModelTests: XCTestCase {

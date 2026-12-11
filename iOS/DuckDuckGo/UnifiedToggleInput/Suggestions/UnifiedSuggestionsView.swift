@@ -50,6 +50,7 @@ struct UnifiedSuggestionsView: View {
         // UIKit already bounds this host with its keyboard layout guide. Keep container
         // safe areas and the input-bar inset, without a second SwiftUI keyboard adjustment.
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .environment(\.followsNewTabPageTheme, usesSuggestionCardSurface)
     }
 
     /// On a fire tab every non-typing state is the full fire screen — favorites/recents/logo never show
@@ -73,6 +74,9 @@ struct UnifiedSuggestionsView: View {
 
     /// The page draws its own escape hatch while it shows the search modules.
     private var showsFocusedLayerEscapeHatch: Bool { !showsRedesignedSearchModules || embedsRedesignedModules }
+
+    /// The NTP card surface and theme only fit over the New Tab Page, not a web page.
+    private var usesSuggestionCardSurface: Bool { usesRedesignedNewTabPageLayout && !embedsRedesignedModules }
 
     private var embeddedModules: RedesignedFocusedSearchModulesView.EmbeddedModules? {
         guard embedsRedesignedModules else { return nil }
@@ -163,7 +167,7 @@ struct UnifiedSuggestionsView: View {
                                isVisible: isShowingList,
                                isFadingOut: viewModel.isFadingOut,
                                animatesAppearance: !usesScrollableEscapeHatch || usesRedesignedNewTabPageLayout,
-                               usesCardSurface: usesRedesignedNewTabPageLayout)
+                               usesCardSurface: usesSuggestionCardSurface)
             .if(usesScrollableEscapeHatch) {
                 $0.safeAreaInset(edge: .top, spacing: 0) {
                     Color.clear.frame(height: viewModel.contentTopInset)

@@ -39,6 +39,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
     private enum Constants {
         static let buttonSize: CGFloat = 28
         static let iconSize = CGSize(width: 16, height: 16)
+        static let updatePermissionsIconSize = CGSize(width: 64, height: 64)
         static let updateDisabledIconOpacity: CGFloat = 0.4
         static let updateDisabledBadgeText = "!"
         static let checkForUpdatesMenuTitle = "Check for Updates…"
@@ -426,6 +427,7 @@ final class WebExtensionNavigationBarUpdater: NSObject, ThemeUpdateListening {
 
         presenter.present(
             extensionName: Self.displayName(of: webExtension),
+            extensionIcon: webExtension.displayIcon(for: Constants.updatePermissionsIconSize),
             permissions: WebExtensionPermissionFormatter.messages(for: request),
             identifier: identifier,
             relativeTo: button,

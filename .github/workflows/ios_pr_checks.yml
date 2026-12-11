@@ -55,7 +55,8 @@ on:
         required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Each nightly run checks for flaky tests, even when main hasn't changed.
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -262,6 +263,7 @@ jobs:
         junit-path: unittests.xml
         log-path: xcodebuild.log
         title: iOS PR Checks
+        report-retries: 'true'
         test-outcome: ${{ steps.run-unit-tests.outcome }}
 
     - name: Upload JUnit XML as artifact

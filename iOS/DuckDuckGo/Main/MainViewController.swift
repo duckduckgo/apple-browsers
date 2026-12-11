@@ -9618,6 +9618,7 @@ extension MainViewController: TabSwitcherDelegate {
             let recipient = self.tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
                                                 in: tabsModel) {
                 $0.tabModel.duckAIEntrySource = source
+                $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
                 $0.tabModel.pendingTabSwitcherDraft = attachments
                 $0.tabModel.startedWithTabSwitcherAttachments = true
             }

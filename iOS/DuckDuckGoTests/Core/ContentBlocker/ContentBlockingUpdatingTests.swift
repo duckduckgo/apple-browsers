@@ -36,6 +36,34 @@ import AIChatTestingUtilities
 @testable import SitePermissions
 @testable import DuckDuckGo
 
+private final class SourceThreadRecordingUserScript: NSObject, UserScript, @unchecked Sendable {
+    static let marker = "var sourceThreadRecording = true;"
+
+    private let lock = NSLock()
+    private var sourceReadOffMainThread = false
+
+    var wasSourceReadOffMainThread: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return sourceReadOffMainThread
+    }
+
+    var source: String {
+        if !Thread.isMainThread {
+            lock.lock()
+            sourceReadOffMainThread = true
+            lock.unlock()
+        }
+        return Self.marker
+    }
+    let injectionTime: WKUserScriptInjectionTime = .atDocumentStart
+    let forMainFrameOnly = true
+    let messageNames: [String] = []
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    }
+}
+
 class FireproofingMock: Fireproofing {
     var loginDetectionEnabled: Bool = false
 
@@ -635,6 +663,23 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         XCTAssertNil(nonTabScripts.geolocationUserScript)
         XCTAssertFalse(nonTabScripts.userScripts.contains { $0 is GeolocationUserScript })
         XCTAssertFalse(nonTabScripts.userScripts.contains { $0 is GeolocationPolicyUserScript })
+    }
+
+    /// Script sources such as autofill's are built lazily on first read and aren't thread-safe,
+    /// so loading the scripts must read every `source` on the main thread.
+    @MainActor
+    func testWhenUserScriptsAreLoadedThenEverySourceIsReadOnMainThread() async {
+        let scripts = UserScripts(with: makeScriptSourceProvider(),
+                                  featureFlagger: MockFeatureFlagger(),
+                                  segmentSkipPreferences: segmentSkipPreferences)
+        let recordingScript = SourceThreadRecordingUserScript()
+        scripts.userScripts.append(recordingScript)
+
+        let wkScripts = await scripts.loadWKUserScripts()
+
+        XCTAssertFalse(recordingScript.wasSourceReadOffMainThread)
+        XCTAssertEqual(wkScripts.count, scripts.userScripts.count)
+        XCTAssertTrue(wkScripts.contains { $0.source.contains(SourceThreadRecordingUserScript.marker) })
     }
 
     /// The site permissions navigation wait has no deadline, so every bundle must carry the geolocation script

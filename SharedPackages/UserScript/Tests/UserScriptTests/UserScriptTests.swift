@@ -63,6 +63,43 @@ class UserScriptTests: XCTestCase {
         XCTAssertEqual(script.isForMainFrameOnly, false)
     }
 
+    /// Records where `source` is read, like conformers whose `source` is a lazily built, non-thread-safe property.
+    final class SourceThreadRecordingUserScript: NSObject, UserScript, @unchecked Sendable {
+        private nonisolated let lock = NSLock()
+        private nonisolated(unsafe) var sourceReadOffMainThread = false
+
+        nonisolated var wasSourceReadOffMainThread: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return sourceReadOffMainThread
+        }
+
+        nonisolated var source: String {
+            if !Thread.isMainThread {
+                lock.lock()
+                sourceReadOffMainThread = true
+                lock.unlock()
+            }
+            return "var val = 'recorded';\n"
+        }
+        nonisolated let injectionTime: WKUserScriptInjectionTime = .atDocumentStart
+        nonisolated let forMainFrameOnly = true
+        nonisolated let messageNames: [String] = []
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        }
+    }
+
+    @MainActor
+    func testWhenWKUserScriptIsMadeFromBackgroundTaskThenSourceIsReadOnMainThread() async {
+        let userScript = SourceThreadRecordingUserScript()
+
+        let box = await Task.detached { await userScript.makeWKUserScript() }.value
+
+        XCTAssertFalse(userScript.wasSourceReadOffMainThread)
+        XCTAssertTrue(box.wkUserScript.source.contains("var val = 'recorded';"))
+    }
+
     @MainActor
     func testWhenLoadJSFails_ExpectedErrorIsThrown() {
         let fileName = "testUserScript"

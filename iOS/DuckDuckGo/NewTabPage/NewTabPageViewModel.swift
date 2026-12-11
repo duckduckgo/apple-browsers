@@ -44,7 +44,6 @@ final class NewTabPageViewModel: ObservableObject {
     @Published var focusedLogoFrame: CGRect?
     var onFocusedEscapeHatchGeometryChange: ((EmbeddedEscapeHatchGeometry?) -> Void)?
     let scrollToTopRequests = PassthroughSubject<TimeInterval, Never>()
-    var openedAfterIdle: Bool = false
     @Published var sectionTitle: String?
     @Published var isLogoHidden: Bool = false
     /// Hides the favorites grid (without removing it) so the UTI defocus handoff can keep the embedded

@@ -98,6 +98,7 @@ struct SubscriptionOnboardingViewFactory {
             return AnyView(SubscriptionOnboardingVPNActivationView(
                 viewModel: SubscriptionOnboardingVPNActivationViewModel(
                     prefetcher: prefetcher,
+                    source: .subscriptionOnboarding,
                     onComplete: { flow.sectionDidComplete(.vpnActivation) },
                     onNext: { flow.sectionDidRequestAdvance() }),
                 title: title,

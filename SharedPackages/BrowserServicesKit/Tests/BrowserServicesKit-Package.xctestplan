@@ -197,6 +197,13 @@
     {
       "target" : {
         "containerPath" : "container:",
+        "identifier" : "OfflineGamesTests",
+        "name" : "OfflineGamesTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:",
         "identifier" : "AutoconsentStatsTests",
         "name" : "AutoconsentStatsTests"
       }

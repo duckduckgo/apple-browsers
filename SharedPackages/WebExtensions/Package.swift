@@ -17,6 +17,12 @@
 //
 
 import PackageDescription
+import Foundation
+
+// Xcode maps the macOS app's CI configuration to release for Swift packages. Builds that set this flag
+// (CI workflows, verify-macos-browser) keep the DEBUG-only manual extension update testing tools, which the
+// app's CI configuration compiles in with WEB_EXTENSION_UPDATE_TESTING.
+let forceDebug = ProcessInfo.processInfo.environment["SPM_FORCE_DEBUG"] == "1"
 
 let package = Package(
     name: "WebExtensions",
@@ -61,7 +67,8 @@ let package = Package(
             resources: [
                 .copy("BundledWebExtensions"),
                 .copy("Autoconsent/site-buckets.json"),
-            ]
+            ],
+            swiftSettings: forceDebug ? [.define("DEBUG")] : []
         ),
         .target(
             name: "WebExtensionsTestSupport",

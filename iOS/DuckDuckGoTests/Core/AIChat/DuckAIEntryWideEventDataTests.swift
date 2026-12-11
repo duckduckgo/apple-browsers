@@ -43,7 +43,7 @@ struct DuckAIEntryWideEventDataTests {
         #expect(DuckAIEntryWideEventData.metadata.pixelName == "duckai_entry")
         #expect(DuckAIEntryWideEventData.metadata.featureName == "duckai_entry")
         #expect(DuckAIEntryWideEventData.metadata.type == "ios-duckai-entry")
-        #expect(DuckAIEntryWideEventData.metadata.version == "1.4.0")
+        #expect(DuckAIEntryWideEventData.metadata.version == "1.5.0")
         #expect(DuckAIEntryWideEventData.appTerminatedReason == "app_terminated")
     }
 

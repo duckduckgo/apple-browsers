@@ -48,6 +48,8 @@ protocol UnifiedInputContentContainerViewControllerDelegate: AnyObject {
     func unifiedInputEditingStateDidRequestTabSwitcher()
     func unifiedInputEditingStateDidChangeMode(_ mode: TextEntryMode)
     func unifiedInputEditingStateDidRequestSyncSetup()
+    func unifiedInputEditingStateDidInteractWithMessage(_ interaction: NewTabPageMessageInteraction)
+    func unifiedInputEditingStateDidChangeFavoritesExpansion()
 }
 
 final class UnifiedInputContentContainerViewController: UIViewController {
@@ -173,8 +175,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private var isSyncPromoCardVisible = false
     private var syncPromoLayoutSize: CGSize?
 
-    private var notificationCancellable: AnyCancellable?
-
     private weak var contentAnimator: UIViewPropertyAnimator?
 
     // MARK: - Initialization
@@ -237,7 +237,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         setupView()
         installComponents()
         setupSubscriptions()
-        observeRemoteMessagesChanges()
         observeAddressBarPositionChanges()
 
         refreshSyncPromoIfActive()
@@ -279,8 +278,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         rebuildDuckAISuggestionsCoordinator()
 
         guard isContentActive,
-              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              homePageMessagesConfiguration.mode == .coordinated else {
+              let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration else {
             return
         }
 
@@ -309,7 +307,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         markNeedsVisibleRefresh()
         if active {
             if let homePageMessagesConfiguration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-               homePageMessagesConfiguration.mode == .coordinated,
                !switchBarHandler.isFireTab {
                 homePageMessagesConfiguration.prepareForNTP(openedAfterIdle: escapeHatchModel != nil)
             }
@@ -412,15 +409,10 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         refreshVisibleContent(animateContentUpdates: false)
     }
 
-    private var sessionOpenedAfterIdle: Bool {
-        suggestionTrayDependencies?.tabsModelProvider().currentTab?.openedAfterIdle ?? false
-    }
-
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         let hatchPresenceChanged = (escapeHatchModel != nil) != (model != nil)
         escapeHatchModel = model
         unifiedSuggestionsHost?.setEscapeHatch(model)
-        unifiedSuggestionsHost?.updateOpenedAfterIdle(sessionOpenedAfterIdle)
         updateFocusedContent()
         updateSingleHostTopOffset()
         // The sync-promo sits below the hatch, so its layout changes when the hatch is added/removed.
@@ -705,7 +697,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             !dependencies.newTabPageDependencies.homePageMessagesConfiguration.homeMessages.isEmpty
         }
 
-        var searchStateChanged = dependencies.favoritesViewModel.localUpdates
+        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
+        let searchStateChanged = dependencies.favoritesViewModel.localUpdates
             .merge(with: dependencies.favoritesViewModel.externalUpdates)
             // Favorites changes fire on the Core Data context queue; marshal here so the merged
             // inputs (and the view model's `@Published content` mutation) stay on main.
@@ -714,13 +707,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             // so the re-resolve it drives stays synchronous, landing before the host becomes visible.
             .merge(with: activationResolveTrigger)
             .merge(with: customizationStore.favoritesVisibilityPublisher.dropFirst().map { _ in () }.receive(on: DispatchQueue.main))
+            .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
             .eraseToAnyPublisher()
-        let homePageMessagesConfiguration = dependencies.newTabPageDependencies.homePageMessagesConfiguration
-        if homePageMessagesConfiguration.mode == .coordinated {
-            searchStateChanged = searchStateChanged
-                .merge(with: homePageMessagesConfiguration.contentDidChangePublisher)
-                .eraseToAnyPublisher()
-        }
         let inputsPublisher = makeMergedInputsPublisher(hasFavorites: hasFavorites,
                                                         hasMessages: hasMessages,
                                                         searchStateChanged: searchStateChanged)
@@ -886,7 +874,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         let ntpDeps = dependencies.newTabPageDependencies
         let controller = NewTabPageViewController(
             isFocussedState: true,
-            openedAfterIdle: sessionOpenedAfterIdle,
             tab: Tab(fireTab: dependencies.tabsModelProvider().shouldCreateFireTabs),
             interactionModel: ntpDeps.favoritesModel,
             homePageMessagesConfiguration: ntpDeps.homePageMessagesConfiguration,
@@ -911,6 +898,10 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         // Route favorite taps / edits / tab actions to the host's delegate so they open like the
         // standalone NTP (the embedded controller has no owner to set this otherwise).
         controller.delegate = self
+        controller.favoritesModel.onUserChangedExpansion = { [weak self, weak controller] in
+            guard let self, let controller else { return }
+            self.newTabPageDidChangeFavoritesExpansion(controller)
+        }
         // The host owns the mode-switching logo; legacy hatch and recents are fed into this NTP.
         controller.setLogoHidden(true)
         return controller
@@ -955,18 +946,6 @@ final class UnifiedInputContentContainerViewController: UIViewController {
     private func onAddressBarPositionChanged() {
         isUsingTopBarPosition = !forceBottomBarLayout && (appSettings.currentAddressBarPosition == .top || isLandscapeOrientation)
         updateLayoutForCurrentOrientation()
-    }
-
-    private func observeRemoteMessagesChanges() {
-        guard let configuration = suggestionTrayDependencies?.newTabPageDependencies.homePageMessagesConfiguration,
-              configuration.mode == .legacy else { return }
-
-        notificationCancellable = NotificationCenter.default.publisher(for: RemoteMessagingStore.Notifications.remoteMessagesDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.refreshVisibleContent(animateContentUpdates: false)
-            }
     }
 
     private func markNeedsVisibleRefresh() {
@@ -1220,6 +1199,14 @@ extension UnifiedInputContentContainerViewController: NewTabPageControllerDelega
 
     func newTabPageDidRequestTabSwitcher(_ controller: any NewTabPage) {
         delegate?.unifiedInputEditingStateDidRequestTabSwitcher()
+    }
+
+    func newTabPage(_ controller: any NewTabPage, didInteractWithMessage interaction: NewTabPageMessageInteraction) {
+        delegate?.unifiedInputEditingStateDidInteractWithMessage(interaction)
+    }
+
+    func newTabPageDidChangeFavoritesExpansion(_ controller: any NewTabPage) {
+        delegate?.unifiedInputEditingStateDidChangeFavoritesExpansion()
     }
 
     func newTabPageDidRequestFaviconsFetcherOnboarding(_ controller: any NewTabPage) {}

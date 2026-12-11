@@ -338,6 +338,8 @@ class MainViewController: UIViewController {
     /// The iPad Duck.ai chats sidebar, shared by every Duck.ai tab.
     let iPadChatListSidebarState = IPadChatListSidebarState()
     let duckAiFireModeStorageHandler: DuckAiNativeStorageHandling?
+    let downloadManager: DownloadManager
+    let downloadMetadataStore: DownloadMetadataStore?
 
     private let tutorialSettings: TutorialSettings
     private let contextualOnboardingLogic: ContextualOnboardingLogic
@@ -416,11 +418,28 @@ class MainViewController: UIViewController {
     private var settingsCancellables = Set<AnyCancellable>()
     private var webViewViewportRefreshCancellable: AnyCancellable?
     private lazy var floatingDomainCapsuleController = FloatingDomainCapsuleController { [weak self] in
-        self?.chromeManager.reset(animated: true)
+        guard let self else { return }
+        if let tab = self.currentTab {
+            self.beginToolbarRevealAttempt(from: tab)
+        }
+        self.chromeManager.reset(animated: true)
     }
+    private lazy var toolbarRevealInstrumentation: ToolbarRevealInstrumentation = {
+#if DEBUG
+        let isSampled: Bool? = ProcessInfo.isRunningUITests ? true : nil
+#else
+        let isSampled: Bool? = nil
+#endif
+        return ToolbarRevealInstrumentation(
+            isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.toolbarRevealTelemetry) },
+            pixelFiring: pixelFiring,
+            isSampled: isSampled
+        )
+    }()
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
+    private let toolbarRevealTipPresenter = ToolbarRevealTipPresenter()
     private let chromeMorphTraceRecorder = ProcessInfo.isRunningUITests ? ChromeMorphTraceRecorder() : nil
     /// The last true chrome-visibility fraction requested (1 = fully shown, 0 = hidden). Tracked
     /// separately from container alpha because the floating capsule morph drives chrome alpha with a
@@ -429,6 +448,7 @@ class MainViewController: UIViewController {
     private(set) var isTabSwitcherTransitionOwningToolbar = false
 
     func beginTabSwitcherToolbarOwnership() {
+        interruptToolbarRevealAttempt()
         isTabSwitcherTransitionOwningToolbar = true
     }
 
@@ -659,6 +679,7 @@ class MainViewController: UIViewController {
     
     private let daxEasterEggPresenter: DaxEasterEggPresenting
     private let daxEasterEggLogoStore: DaxEasterEggLogoStoring
+    let aiChatSharedContentStores: AIChatSharedContentStoresProviding
 
     private let internalUserCommands: URLBasedDebugCommands = InternalUserCommands()
     private let launchSourceManager: LaunchSourceManaging
@@ -766,6 +787,8 @@ class MainViewController: UIViewController {
         appSettings: AppSettings,
         previewsSource: TabPreviewsSource,
         tabManager: TabManager,
+        downloadManager: DownloadManager,
+        downloadMetadataStore: DownloadMetadataStore? = nil,
         syncPausedStateManager: any SyncPausedStateManaging,
         subscriptionDataReporter: SubscriptionDataReporting,
         contextualOnboardingLogic: ContextualOnboardingLogic,
@@ -801,6 +824,7 @@ class MainViewController: UIViewController {
         onboardingSearchExperienceSettingsResolver: OnboardingSearchExperienceSettingsResolver? = nil,
         daxEasterEggPresenter: DaxEasterEggPresenting? = nil,
         daxEasterEggLogoStore: DaxEasterEggLogoStoring = DaxEasterEggLogoStore(),
+        aiChatSharedContentStores: AIChatSharedContentStoresProviding = AIChatSharedContentStores(),
         dbpIOSPublicInterface: DBPIOSInterface.PublicInterface?,
         freemiumPIREligibilityChecker: FreemiumPIREligibilityChecking,
         freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
@@ -864,6 +888,8 @@ class MainViewController: UIViewController {
         self.experimentalAIChatManager = experimentalAIChatManager
         self.previewsSource = previewsSource
         self.tabManager = tabManager
+        self.downloadManager = downloadManager
+        self.downloadMetadataStore = downloadMetadataStore
         self.featureDiscovery = featureDiscovery
         self.themeManager = themeManager
         self.syncPausedStateManager = syncPausedStateManager
@@ -928,6 +954,7 @@ class MainViewController: UIViewController {
             daxDialogsStatusProvider: daxDialogsManager
         )
         self.daxEasterEggLogoStore = daxEasterEggLogoStore
+        self.aiChatSharedContentStores = aiChatSharedContentStores
         self.daxEasterEggPresenter = daxEasterEggPresenter ?? DaxEasterEggPresenter(logoStore: daxEasterEggLogoStore, featureFlagger: featureFlagger)
         self.dbpIOSPublicInterface = dbpIOSPublicInterface
         self.freemiumPIREligibilityChecker = freemiumPIREligibilityChecker
@@ -1118,11 +1145,25 @@ class MainViewController: UIViewController {
         
         chromeManager = BrowserChromeManager()
         chromeManager.delegate = self
+        featureFlagger.updatesPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                if self.featureFlagger.isFeatureOn(.hideToolbarsMenuItem) {
+                    self.updateToolbarMenuTip()
+                } else {
+                    self.toolbarRevealTipPresenter.dismiss()
+                }
+            }
+            .store(in: &settingsCancellables)
         chromeManager.onUserScrolled = { [weak self] in
             self?.postIdleSessionInstrumentation.pageEngaged()
         }
         chromeManager.onScrollStateChanged = { [weak self] in
             self?.currentTab?.applyDeferredFloatingUIInsetsIfNeeded()
+        }
+        chromeManager.makeToolbarRevealScrollAttempt = { [weak self] in
+            self?.makeToolbarRevealScrollAttempt()
         }
         initTabButton()
         initBookmarksButton()
@@ -1138,6 +1179,7 @@ class MainViewController: UIViewController {
         subscribeToUnifiedFeedbackNotifications()
         subscribeToAIChatSettingsEvents()
         subscribeToAIChatResponseEvents()
+        subscribeToDeletedAIChats()
         subscribeToDuckAIChatCount()
         subscribeToRefreshButtonSettingsEvents()
         subscribeToCustomizationSettingsEvents()
@@ -1258,6 +1300,7 @@ class MainViewController: UIViewController {
         }
 
         presentSyncRecoveryPromptIfNeeded()
+        updateToolbarMenuTip()
 
         // Should be safe to call anyway but only really need for this specific scenario
         if #available(iOS 26, *), isPad {
@@ -1562,8 +1605,6 @@ class MainViewController: UIViewController {
     }
 
     private func observeHomePageMessageChanges() {
-        guard homePageConfiguration.mode == .coordinated else { return }
-
         homePageMessagesCancellable = homePageConfiguration.contentDidChangePublisher
             .sink { [weak self] _ in
                 self?.reevaluateSuggestionTrayAfterHomeMessagesChanged()
@@ -1781,7 +1822,7 @@ class MainViewController: UIViewController {
         if !didSendGestureDismissPixel, newTabPageViewController?.isDragging == true, keyboardShowing {
             cancelPendingAppOpenKeyboard()
             PixelKit.fire(Pixel.Event.addressBarGestureDismiss)
-            recordNewTabPageSessionAction { $0.dismissKeyboard() }
+            recordNewTabPageSessionAction(.dismissKeyboard)
             didSendGestureDismissPixel = true
         }
         collapseExpandedUTIOnKeyboardDismiss()
@@ -1869,7 +1910,13 @@ class MainViewController: UIViewController {
     /// Bottom bar hidden behind web keyboard.
     var isBottomAddressBarHiddenForWebKeyboard: Bool {
         if viewCoordinator.isWebInputEditing && appSettings.currentAddressBarPosition.isBottom { return true }
-        return isStandardBottomOmnibar && (keyboardShowing || isKeyboardOverlappingContent) && !isKeyboardOwnedByOmnibar
+        return isStandardBottomOmnibar && hasVisibleKeyboard && !isKeyboardOwnedByOmnibar
+    }
+
+    private var hasVisibleKeyboard: Bool {
+        BrowserKeyboardLayout.isVisible(keyboardShowing: keyboardShowing,
+                                        latestFrame: latestKeyboardFrame,
+                                        isOverlappingContent: isKeyboardOverlappingContent)
     }
 
     /// Minimal chrome bar: stick to bottom behind keyboard. Lift above keyboard only when omnibar has
@@ -1934,7 +1981,7 @@ class MainViewController: UIViewController {
     }
 
     private var shouldShowMenuAlert: Bool {
-        AppDependencyProvider.shared.downloadManager.hasDownloadsNeedingAttention || currentTab?.isPageTranslated == true
+        downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true
     }
 
     private func refreshMenuAlertState(animated: Bool) {
@@ -2049,6 +2096,7 @@ class MainViewController: UIViewController {
     }
 
     @objc private func onAppDidEnterBackground() {
+        interruptToolbarRevealAttempt()
         retractStagedNewTabPageFocusAndCancelPendingAppOpenKeyboard()
         if newTabPagePresentation.hasPresentedPage, let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
             ntpAfterIdleInstrumentation.appBackgroundedFromNTP(afterIdle: tab.openedAfterIdle)
@@ -2075,6 +2123,7 @@ class MainViewController: UIViewController {
     }
 
     @objc func onAddressBarPositionChanged() {
+        interruptToolbarRevealAttempt()
         revealFloatingChromeImmediately()
         if !isAnyAITabUTIState {
             viewCoordinator.moveAddressBarToPosition(appSettings.currentAddressBarPosition)
@@ -2143,24 +2192,39 @@ class MainViewController: UIViewController {
                                                    && findInPageView?.isHidden != false,
                                                isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
                                                isAITab: currentTab?.isAITab == true,
-                                               isMinimalChromeLayout: isInMinimalChromeLayout,
+                                               isMinimalChromeLayout: isInMinimalChromeLayout && !isManuallyHiddenWithFloatingCapsule,
                                                domain: currentFloatingDomainText(),
                                                barsVisibilityPercent: barsVisibilityPercent,
                                                expandedFrame: floatingBarExpandedFrame(),
-                                               reduceMotion: UIAccessibility.isReduceMotionEnabled,
+                                               reduceMotion: UIAccessibility.isReduceMotionEnabled || isInMinimalChromeLayout,
                                                bottomBar: viewCoordinator.isOmnibarInToolbar ? viewCoordinator.toolbar : nil,
                                                in: view)
+        if floatingDomainCapsuleController.button.isHidden {
+            toolbarRevealTipPresenter.dismissCapsuleTip()
+        }
+        if barsVisibilityPercent < 1 {
+            toolbarRevealTipPresenter.dismissMenuButtonTip()
+        }
         bringFindInPageToFrontIfNeeded()
+    }
+
+    private var isManuallyHiddenWithFloatingCapsule: Bool {
+        isFloatingUIEnabled && chromeManager?.isHiddenByUser == true
     }
 
     /// True when the floating domain capsule morph is driving the chrome transition (floating UI on,
     /// not minimal chrome / unified toggle input / AI tab).
     private var isFloatingCapsuleActive: Bool {
+        !isInMinimalChromeLayout && isFloatingCapsuleAvailable
+    }
+
+    private var isFloatingCapsuleAvailable: Bool {
         FloatingUILayoutPolicy.shouldShowFloatingDomainCapsule(
-            isFloatingUIEnabled: isFloatingUIEnabled && !isBottomAddressBarHiddenForWebKeyboard,
+            isFloatingUIEnabled: isFloatingUIEnabled && !isBottomAddressBarHiddenForWebKeyboard
+                && findInPageView?.isHidden != false,
             isUnifiedToggleInputActive: unifiedToggleInputCoordinator?.isActive == true,
             isAITab: currentTab?.isAITab == true,
-            isMinimalChromeLayout: isInMinimalChromeLayout
+            isMinimalChromeLayout: isInMinimalChromeLayout && !isManuallyHiddenWithFloatingCapsule
         )
     }
 
@@ -2303,7 +2367,6 @@ class MainViewController: UIViewController {
     }
 
     private func updateWebInputChromeVisibility() {
-        let hasVisibleKeyboard = keyboardShowing || isKeyboardOverlappingContent
         let isEditing: Bool
         if isFloatingUIEnabled, !isAnyAITabUTIState,
            hasVisibleKeyboard || !floatingWebInputKeyboardFrame.isEmpty, !isKeyboardOwnedByOmnibar,
@@ -2348,6 +2411,9 @@ class MainViewController: UIViewController {
         let safeAreaFrame = view.safeAreaLayoutGuide.layoutFrame.insetBy(dx: 0, dy: -additionalSafeAreaInsets.bottom)
         let intersection = safeAreaFrame.intersection(keyboardFrameInView)
         let keyboardVisible = intersection.height > 0
+        if keyboardVisible && !isKeyboardOverlappingContent {
+            interruptToolbarRevealAttempt()
+        }
         isKeyboardOverlappingContent = keyboardVisible
         keyboardHeight = keyboardFrameInView.height
         updateOnScreenKeyboardVisibility(view.bounds.intersection(keyboardFrameInView).height)
@@ -2779,9 +2845,7 @@ class MainViewController: UIViewController {
         }
         noteNewTabPageReturn(timeAwayMs: timeAwayMs)
         currentTab.openedAfterIdle = true
-        if homePageConfiguration.mode == .coordinated {
-            homePageConfiguration.prepareForNTP(openedAfterIdle: true)
-        }
+        homePageConfiguration.prepareForNTP(openedAfterIdle: true)
         page.setEscapeHatch(hatch)
         currentNTPEscapeHatch = hatch
         configureUnifiedInputEscapeHatch(hatch)
@@ -2866,6 +2930,7 @@ class MainViewController: UIViewController {
                                       sessionTrigger: NewTabPageSessionWideEventData.Trigger = .appOpen) {
         reportDuckAISessionCurrentTab()
         guard !autoClearInProgress else { return }
+        interruptToolbarRevealAttempt()
 
         if tabManager.currentTabsModel.tabs.isEmpty && tabManager.currentTabsModel.allowsEmpty {
             showTabSwitcher()
@@ -2913,7 +2978,7 @@ class MainViewController: UIViewController {
         tabModel.wasInputFocusedBeforeTabSwitch = false
 
         let hatch = buildEscapeHatch(openedAfterIdle: openedAfterIdle)
-        if homePageConfiguration.mode == .coordinated, !tabModel.fireTab {
+        if !tabModel.fireTab {
             homePageConfiguration.prepareForNTP(openedAfterIdle: hatch != nil)
         }
         
@@ -2936,7 +3001,6 @@ class MainViewController: UIViewController {
 
         let controller = newTabPageControllerStore.page(for: tabModel,
                                                         isNewTab: isNewTab,
-                                                        openedAfterIdle: hatch != nil,
                                                         daxDialogFactory: newTabDaxDialogFactory)
 
         controller.delegate = self
@@ -2973,6 +3037,7 @@ class MainViewController: UIViewController {
         // but also before any other UI updates so that data from the old tab doesn't find its way into the new one
         refreshControls()
         updateScrollInteractionIfNeeded()
+        toolbarRevealTipPresenter.dismissMenuButtonTip()
         presentContextualOnboardingDialogIfNeeded()
 
         if willBeginEditing,
@@ -3107,7 +3172,7 @@ class MainViewController: UIViewController {
     }
 
     func performFirePressed(prefersSheet: Bool) {
-        recordNewTabPageSessionAction { $0.tapFireButton() }
+        recordNewTabPageSessionAction(.tapFireButton)
         let wasContextualFireOnboardingDialogVisible = daxDialogsManager.isShowingFireDialog
 
         func showFireConfirmation() {
@@ -3182,7 +3247,7 @@ class MainViewController: UIViewController {
     }
 
     @objc func onPasswordsPressed() {
-        recordNewTabPageSessionAction { $0.tapPasswordsToolbarItem() }
+        recordNewTabPageSessionAction(.tapPasswordsToolbarItem)
         recordNewTabPageSessionDeparture()
         launchAutofillLogins(source: .newTabPageToolbar)
     }
@@ -3711,6 +3776,8 @@ class MainViewController: UIViewController {
     }
 
     private func attachTab(tab: TabViewController) {
+        interruptToolbarRevealAttempt()
+        toolbarRevealTipPresenter.dismissMenuButtonTip()
         // Navigating away from the NTP ends this page's lifetime; switching to another tab does not.
         newTabPageControllerStore.removePage(for: tab.tabModel)
         reportDuckAISessionVisibleTab(tab.tabModel)
@@ -3758,6 +3825,7 @@ class MainViewController: UIViewController {
 
         refreshControls()
         updateScrollInteractionIfNeeded()
+        updateToolbarMenuTip()
     }
 
     /// iOS 26 scroll-edge chrome interactions, tracked together so they can be torn down and
@@ -4185,6 +4253,10 @@ class MainViewController: UIViewController {
             setBarsHidden(true, animated: false, customAnimationDuration: nil)
             return
         }
+        if isManuallyHiddenWithFloatingCapsule {
+            applyBarsVisibility(0, animated: false, animationDuration: nil, hideTrigger: nil)
+            return
+        }
 
         // Rotation changes the bar geometry, so the scroll-hide state can't carry across it.
         // Reset to revealed (editing and AI chrome manage their own layout).
@@ -4256,6 +4328,7 @@ class MainViewController: UIViewController {
             if self.viewCoordinator.constraints.navigationBarContainerTop.constant >= 0,
                !self.isInMinimalChromeLayout,
                !self.isCurrentTabUsingUnifiedInputAIChrome,
+               !self.isManuallyHiddenWithFloatingCapsule,
                !self.shouldKeepChromeHiddenForFindInPage {
                 self.showBars()
             }
@@ -4613,7 +4686,10 @@ class MainViewController: UIViewController {
         // Show the reminder only if users have not seen the Add to Dock promo.
         // iPhone users would have seen Add to Dock promo during the onboarding.
         // iPad users don't see the Add to Dock promo during the onboarding.
-        guard !onboardingManager.userHasSeenAddToDockPromoDuringOnboarding else { return }
+        // Hold the reminder until Dax onboarding ends. isStillOnboarding() is false between dialogs,
+        // e.g. after the first search dialog while the next site dialog is still pending.
+        guard !onboardingManager.userHasSeenAddToDockPromoDuringOnboarding,
+              daxDialogsManager.hasSeenOnboarding else { return }
         let feature = HomeRowReminder()
         if feature.showNow() {
             let didShow = showNotification(title: UserText.homeRowReminderTitle, message: UserText.homeRowReminderMessage) { tapped in
@@ -5165,6 +5241,21 @@ class MainViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.showFireDialogAfterAIChatResponseIfReady()
+            }
+            .store(in: &aiChatCancellables)
+    }
+
+    /// Closes background tabs still showing chats the user deleted. Posted on the main actor, so it runs synchronously.
+    private func subscribeToDeletedAIChats() {
+        NotificationCenter.default.publisher(for: .aiChatsDeletedByUser)
+            .sink { [weak self] notification in
+                guard let self,
+                      let chatIDs = notification.userInfo?[AIChatsDeletedByUser.chatIDsKey] as? Set<String>,
+                      let isFireMode = notification.userInfo?[AIChatsDeletedByUser.isFireModeKey] as? Bool else { return }
+                let mode: BrowsingMode = isFireMode ? .fire : .normal
+                let tabs = self.tabManager.backgroundTabs(showingChatIDs: chatIDs, in: mode)
+                guard !tabs.isEmpty else { return }
+                self.closeTabs(tabs, in: self.tabManager.tabsModel(for: mode)) { _ in true }
             }
             .store(in: &aiChatCancellables)
     }
@@ -5931,7 +6022,7 @@ class MainViewController: UIViewController {
             completion(false)
             return
         }
-        recordNewTabPageSessionAction { $0.hitSubmit() }
+        recordNewTabPageSessionAction(.hitSubmit)
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .loadDuckaiResponse)
         let opensNewTab = shouldOpenAIChatInNewTab(forcesNewTab: false, fromDeepLink: false)
         prepareAIChatWithTabAttachments(prompt, payload: nil, flowType: .default, source: .addressBarPrompt,
@@ -6063,14 +6154,84 @@ extension MainViewController: BrowserChromeDelegate {
     func resetBars(animated: Bool) {
         chromeManager.reset(animated: animated)
     }
-    
-    func setBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
-        guard percent == 0 || findInPageView?.isHidden != false else { return }
 
-        applyBarsVisibility(percent, animated: animated, animationDuration: animationDuration)
+    func recordToolbarRevealBottomTap(from tab: TabViewController) {
+        beginToolbarRevealAttempt(from: tab)
     }
 
-    private func applyBarsVisibility(_ percent: CGFloat, animated: Bool, animationDuration: CGFloat?) {
+    func interruptToolbarRevealAttempt(from tab: TabViewController) {
+        guard currentTab === tab else { return }
+        interruptToolbarRevealAttempt()
+    }
+
+    private func interruptToolbarRevealAttempt() {
+        chromeManager?.cancelToolbarRevealScrollAttempt()
+        toolbarRevealInstrumentation.interrupt()
+    }
+
+    private func makeToolbarRevealScrollAttempt() -> (() -> Void)? {
+        guard toolbarRevealInstrumentation.canBeginAttempt,
+              let tab = currentTab,
+              let state = toolbarRevealState(for: tab), !state.isVisible else { return nil }
+        return { [weak self, weak tab] in
+            guard let self, let tab else { return }
+            self.beginToolbarRevealAttempt(from: tab, initialState: state)
+        }
+    }
+
+    private func beginToolbarRevealAttempt(from tab: TabViewController,
+                                           initialState: ToolbarRevealInstrumentation.State? = nil) {
+        guard toolbarRevealInstrumentation.canBeginAttempt,
+              let currentState = toolbarRevealState(for: tab) else { return }
+        toolbarRevealInstrumentation.begin(state: initialState ?? currentState) { [weak self, weak tab] in
+            guard let self, let tab else { return nil }
+            return self.toolbarRevealState(for: tab)
+        }
+    }
+
+    private func toolbarRevealState(for tab: TabViewController) -> ToolbarRevealInstrumentation.State? {
+        guard #available(iOS 26, *), isFloatingUIEnabled, currentTab === tab, !tab.isAITab,
+              !isInMinimalChromeLayout, !isTabSwitcherTransitionOwningToolbar, tabSwitcherController == nil,
+              presentedViewController == nil, unifiedToggleInputCoordinator?.isActive != true,
+              !keyboardShowing, !isKeyboardOverlappingContent, !isKeyboardHiding,
+              findInPageView?.isHidden != false, !isFindInPageChromeLockActive,
+              let window = viewIfLoaded?.window, window.windowScene?.activationState == .foregroundActive,
+              let webView = tab.webView, !tab.isLoading, !webView.isHidden, webView.window === window,
+              webView.fullscreenState == .notInFullscreen, webView.findInteraction?.isFindNavigatorVisible != true,
+              let toolbar = viewCoordinator.toolbar, let navigationBar = viewCoordinator.navigationBarContainer else { return nil }
+
+        func renderedAlpha(of view: UIView) -> CGFloat {
+            guard !view.isHidden, view.window === window, window.bounds.intersects(view.convert(view.bounds, to: window)) else { return 0 }
+            return view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
+        }
+
+        let toolbarAlpha = renderedAlpha(of: toolbar)
+        let omnibarContainer: UIView = viewCoordinator.isOmnibarInToolbar ? toolbar : navigationBar
+        let omnibarAlpha = min(renderedAlpha(of: omnibarContainer), renderedAlpha(of: omniBar.barView))
+        let isVisible = currentBarsVisibility == 1 && toolbarAlpha >= 0.99 && omnibarAlpha >= 0.99
+
+        let scrollView = webView.scrollView
+        return .init(isVisible: isVisible,
+                     animating: chromeMorphAnimator.isAnimating,
+                     scrolling: scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating,
+                     delegateAttached: chromeManager.isAttached(to: scrollView))
+    }
+    
+    func setBarsVisibility(_ percent: CGFloat,
+                           animated: Bool,
+                           animationDuration: CGFloat?,
+                           hideTrigger: BrowserChromeHideTrigger?) {
+        guard percent == 0 || findInPageView?.isHidden != false else { return }
+        if percent > 0 {
+            toolbarRevealTipPresenter.dismissCapsuleTip()
+        }
+        applyBarsVisibility(percent, animated: animated, animationDuration: animationDuration, hideTrigger: hideTrigger)
+    }
+
+    private func applyBarsVisibility(_ percent: CGFloat,
+                                     animated: Bool,
+                                     animationDuration: CGFloat?,
+                                     hideTrigger: BrowserChromeHideTrigger?) {
         guard isViewLoaded,
               let viewCoordinator,
               viewCoordinator.toolbar != nil,
@@ -6115,6 +6276,7 @@ extension MainViewController: BrowserChromeDelegate {
                     // onProgress already applied the endpoint, including WebKit's final insets.
                     view.layoutIfNeeded()
                     self.postChromeVisibilityNotification(for: settled)
+                    self.showToolbarRevealTip(for: hideTrigger)
                 })
         } else if animated {
             chromeMorphAnimator.jump(to: percent)
@@ -6123,6 +6285,8 @@ extension MainViewController: BrowserChromeDelegate {
                 guard let self, let view = self.viewIfLoaded, view.window != nil else { return }
                 self.applyBarsVisibilityState(percent, postChromeVisibilityNotification: postNotification)
                 view.layoutIfNeeded()
+            } completion: { [weak self] finished in
+                self?.showToolbarRevealTip(for: hideTrigger, transitionFinished: finished)
             }
         } else {
             chromeMorphAnimator.jump(to: percent)
@@ -6138,7 +6302,27 @@ extension MainViewController: BrowserChromeDelegate {
                 // See https://app.asana.com/1/137249556945/project/414709148257752/task/1208671955053442 for details.
                 self.view.layoutIfNeeded()
             }
+            showToolbarRevealTip(for: hideTrigger)
         }
+    }
+
+    private func showToolbarRevealTip(for trigger: BrowserChromeHideTrigger?, transitionFinished: Bool = true) {
+        guard devicePlatform.isIphone, transitionFinished, let trigger, lastChromeVisibilityPercent == 0,
+              !floatingDomainCapsuleController.button.isHidden,
+              featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
+        toolbarRevealTipPresenter.show(trigger == .scroll ? .scroll : .menu, from: self, anchoredTo: floatingDomainCapsuleController.button)
+    }
+
+    private func updateToolbarMenuTip() {
+        guard let tab = currentTab,
+              currentBarsVisibility == 1, !isAddressBarFocused, tab.viewIfLoaded?.window != nil else {
+            toolbarRevealTipPresenter.dismissMenuButtonTip()
+            return
+        }
+        guard tab.isBrowserUiLocked, tab.canRequestHideToolbar,
+              let menuButton = isInMinimalChromeLayout ? omniBar.barView.menuButton : viewCoordinator.menuToolbarButton,
+              menuButton.isEnabled else { return }
+        toolbarRevealTipPresenter.show(.menuButton, from: self, anchoredTo: menuButton)
     }
 
     /// Applies the chrome layout/alpha/capsule state for a given visibility `percent`. Extracted so
@@ -6210,11 +6394,17 @@ extension MainViewController: BrowserChromeDelegate {
 
     private func postChromeVisibilityNotification(for percent: CGFloat) {
         guard percent == 0 || percent == 1 else { return }
+        if toolbarRevealInstrumentation.hasPendingAttempt, let tab = currentTab, let state = toolbarRevealState(for: tab) {
+            toolbarRevealInstrumentation.didUpdate(state: state)
+        }
         NotificationCenter.default.post(
             name: .browserChromeVisibilityChanged,
             object: nil,
             userInfo: ["isHidden": percent == 0]
         )
+        if percent == 1 {
+            updateToolbarMenuTip()
+        }
     }
 
     func setNavigationBarHidden(_ hidden: Bool) {
@@ -6303,6 +6493,10 @@ extension MainViewController: BrowserChromeDelegate {
         return viewCoordinator.toolbar.isHidden || viewCoordinator.toolbar.alpha < 1
     }
 
+    var isToolbarHiddenByUser: Bool {
+        chromeManager.isHiddenByUser
+    }
+
     var toolbarHeight: CGFloat {
         viewCoordinator.constraints.toolbarHeight.constant
     }
@@ -6377,7 +6571,7 @@ extension MainViewController: BrowserChromeDelegate {
     /// non-empty domain; otherwise a hidden footer should pin straight to the safe area.
     private var floatingBottomCapsuleObscuredHeight: CGFloat {
         guard appSettings.currentAddressBarPosition.isBottom,
-              isFloatingCapsuleActive,
+              isFloatingCapsuleAvailable,
               let domain = currentFloatingDomainText(),
               !domain.isEmpty else {
             return 0
@@ -6390,7 +6584,7 @@ extension MainViewController: BrowserChromeDelegate {
 
     private func floatingTopCapsuleObscuredHeight(for barsVisibilityPercent: CGFloat) -> CGFloat {
         guard appSettings.currentAddressBarPosition == .top,
-              isFloatingCapsuleActive,
+              isFloatingCapsuleAvailable,
               let domain = currentFloatingDomainText(),
               !domain.isEmpty else {
             return 0
@@ -6399,7 +6593,7 @@ extension MainViewController: BrowserChromeDelegate {
             barsVisibilityPercent: barsVisibilityPercent,
             safeAreaInsets: view.safeAreaInsets,
             expandedFrame: floatingBarExpandedFrame(),
-            reduceMotion: UIAccessibility.isReduceMotionEnabled)
+            reduceMotion: UIAccessibility.isReduceMotionEnabled || isInMinimalChromeLayout)
             + FloatingDomainCapsuleController.fixedElementClearance
     }
 
@@ -6421,7 +6615,7 @@ extension MainViewController: BrowserChromeDelegate {
                 return view.safeAreaInsets.bottom
             }
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
-            return max(barsMaxHeight * clampedPercent, view.safeAreaInsets.bottom)
+            return max(barsMaxHeight * clampedPercent, floatingBottomCapsuleObscuredHeight, view.safeAreaInsets.bottom)
         }
         // The bar and the pill are one shrinking shape, so the obscured region shrinks with it.
         let capsuleObscuredHeight = floatingBottomCapsuleObscuredHeight
@@ -6507,7 +6701,8 @@ extension MainViewController: BrowserChromeDelegate {
         guard appSettings.currentAddressBarPosition == .top else { return safeAreaTop }
         if isInMinimalChromeLayout {
             let clampedPercent = max(0, min(1, barsVisibilityPercent))
-            return safeAreaTop + omniBar.barView.expectedHeight * clampedPercent
+            return max(safeAreaTop + omniBar.barView.expectedHeight * clampedPercent,
+                       floatingTopCapsuleObscuredHeight(for: barsVisibilityPercent))
         }
         let expandedChromeHeight = safeAreaTop + omniBar.barView.expectedHeight
         return FloatingUILayoutPolicy.webViewTopObscuredHeight(
@@ -6619,7 +6814,7 @@ extension MainViewController: BrowserChromeDelegate {
         }
 
         postIdleSessionInstrumentation.sessionEnded(reason: .favoriteSelected)
-        recordNewTabPageSessionAction { $0.tapFavorite() }
+        recordNewTabPageSessionAction(.tapFavorite)
         newTabPageViewController?.chromeDelegate = nil
         dismissOmniBar()
         favicons.loadFavicon(forDomain: url.host, intoCache: .fireproof, fromCache: .tabs)
@@ -6764,7 +6959,7 @@ extension MainViewController: OmniBarDelegate {
         commitToggleMode(.aiChat)
 
         // Recorded before `openAIChat`, which ends the visit on its own terminal.
-        recordNewTabPageSessionAction { $0.hitSubmit() }
+        recordNewTabPageSessionAction(.hitSubmit)
 
         openAIChat(source: .ipadTogglePrompt, query, autoSend: true, tools: tools ?? controlValues.selectedTools,
                    modelId: controlValues.selectedModelId,
@@ -6918,7 +7113,7 @@ extension MainViewController: OmniBarDelegate {
             ntpAfterIdleInstrumentation.barUsedFromNTP(afterIdle: tab.openedAfterIdle)
         }
         postIdleSessionInstrumentation.sessionEnded(reason: postIdleSubmissionReason(for: query))
-        recordNewTabPageSessionAction { $0.hitSubmit() }
+        recordNewTabPageSessionAction(.hitSubmit)
         if postIdleSubmissionReason(for: query) == .searchSubmitted {
             recordDuckAISessionPendingExit(.searchStarted)
         }
@@ -6946,6 +7141,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     @objc func onMenuPressed() {
+        toolbarRevealTipPresenter.dismissMenuButtonTip()
         viewCoordinator.menuToolbarButton.isEnabled = false
         omniBar.cancel()
 
@@ -6963,7 +7159,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     private func launchBrowsingMenu() {
-        recordNewTabPageSessionAction { $0.openMenu() }
+        recordNewTabPageSessionAction(.openMenu)
         guard let tab = currentTab ?? tabManager.current(createIfNeeded: true) else {
             return
         }
@@ -7039,6 +7235,7 @@ extension MainViewController: OmniBarDelegate {
         }
         browsingMenu.onDismiss = { wasActionSelected in
             self.refreshOpenBrowsingMenu = nil
+            self.browsingMenuDidClose(on: tab)
             self.showMenuHighlighterIfNeeded()
             self.viewCoordinator.menuToolbarButton.isEnabled = true
             if !wasActionSelected {
@@ -7089,6 +7286,7 @@ extension MainViewController: OmniBarDelegate {
                                   } : nil,
                                   onDismiss: { wasActionSelected in
                                       self.refreshOpenBrowsingMenu = nil
+                                      self.browsingMenuDidClose(on: tab)
                                       self.showMenuHighlighterIfNeeded()
                                       self.viewCoordinator.menuToolbarButton.isEnabled = true
                                       if !wasActionSelected {
@@ -7183,7 +7381,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     @objc func onToolbarBookmarksPressed() {
-        recordNewTabPageSessionAction { $0.tapBookmarksToolbarItem() }
+        recordNewTabPageSessionAction(.tapBookmarksToolbarItem)
         recordNewTabPageSessionDeparture()
         PixelKit.fire(Pixel.Event.bookmarksOpenFromToolbar)
         onBookmarksPressed()
@@ -7474,7 +7672,7 @@ extension MainViewController: OmniBarDelegate {
             ntpAfterIdleInstrumentation.backButtonUsedFromNTP(afterIdle: tab.openedAfterIdle)
         }
         postIdleSessionInstrumentation.backPressed()
-        recordNewTabPageSessionAction { $0.utiBackArrow() }
+        recordNewTabPageSessionAction(.utiBackArrow)
         performCancel()
     }
 
@@ -7563,7 +7761,7 @@ extension MainViewController: OmniBarDelegate {
 
         if tapped {
             fireAddressBarClickPixel()
-            recordNewTabPageSessionAction { $0.tapInputBar() }
+            recordNewTabPageSessionAction(.tapInputBar)
         }
 
         guard newTabPageViewController == nil else { return }
@@ -7586,7 +7784,6 @@ extension MainViewController: OmniBarDelegate {
     }
 
     private func prepareHomePageMessagesForOmniBar() {
-        guard homePageConfiguration.mode == .coordinated else { return }
         guard !isCurrentTabFireTab() else { return }
 
         homePageConfiguration.prepareForNTP(openedAfterIdle: escapeHatchForEditingState() != nil)
@@ -7644,7 +7841,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func onAIChatPressed(prefilledText: String?, source: AIChatEntryPointSource = .addressBarIcon) {
-        recordNewTabPageSessionAction { $0.tapDuckaiButton() }
+        recordNewTabPageSessionAction(.tapDuckaiButton)
         ViewHighlighter.hideAll()
         hideSuggestionTray()
 
@@ -7861,7 +8058,7 @@ extension MainViewController: OmniBarDelegate {
         revealFloatingChromeImmediately()
         ViewHighlighter.hideAll()
         fireAddressBarClickPixel()
-        recordNewTabPageSessionAction { $0.tapInputBar() }
+        recordNewTabPageSessionAction(.tapInputBar)
     }
 
     /// A tap on the address bar, or ⌘L, by the kind of page it was opened over.
@@ -8142,7 +8339,7 @@ extension MainViewController: EscapeHatchActionRouter {
 
         // Hooked here rather than in `onSwitchToTab`, which the "switch to open tab" suggestion
         // row also reaches after already reporting its own terminal.
-        recordNewTabPageSessionAction { $0.tapReturnToLast() }
+        recordNewTabPageSessionAction(.tapReturnToLast)
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .lastTabLoaded)
         if tab.isAITab {
             fireAIChatEntryPointPixel(source: .returnToChatCard, opensNewTab: false, hasPrompt: false)
@@ -8231,7 +8428,7 @@ extension MainViewController: EscapeHatchActionRouter {
     }
 
     func escapeHatchDidRequestTabSwitcher() {
-        recordNewTabPageSessionAction { $0.tapTabViewerEscapeHatch() }
+        recordNewTabPageSessionAction(.tapTabViewerEscapeHatch)
         requestTabSwitcher()
         ntpAfterIdleInstrumentation.escapeHatchTabSwitcherTapped()
     }
@@ -8250,7 +8447,17 @@ extension MainViewController: NewTabPageControllerDelegate {
     }
 
     func newTabPageDidRequestSettings(_ controller: any NewTabPage) {
+        // Settings replaces the New Tab Page, the same as reaching it from the menu.
+        endNewTabPageSessionWithMenuItem()
         segueToSettings()
+    }
+
+    func newTabPageDidOpenCustomization(_ controller: any NewTabPage) {
+        recordNewTabPageSessionMenuEntry(.tapCustomize)
+    }
+
+    func newTabPageDidCloseCustomization(_ controller: any NewTabPage) {
+        recordNewTabPageSessionReturn()
     }
 
     func newTabPageDidSelectFavorite(_ controller: any NewTabPage, favorite: BookmarkEntity) {
@@ -8258,26 +8465,34 @@ extension MainViewController: NewTabPageControllerDelegate {
     }
 
     func newTabPageDidScroll(_ controller: any NewTabPage) {
-        recordNewTabPageSessionAction { $0.scrollView() }
+        recordNewTabPageSessionAction(.scrollView)
     }
 
     func newTabPage(_ controller: any NewTabPage, didInteractWithMessage interaction: NewTabPageMessageInteraction) {
-        recordNewTabPageSessionAction { instrumentation in
-            switch interaction {
-            case .callToAction: instrumentation.clickMessageCta()
-            case .dismiss: instrumentation.clickMessageDismiss()
-            }
-        }
+        recordNewTabPageSessionMessageInteraction(interaction)
+    }
+
+    func newTabPageDidChangeFavoritesExpansion(_ controller: any NewTabPage) {
+        recordNewTabPageSessionAction(.toggleFavoritesExpansion)
     }
 
     func newTabPageDidRequestAddFavorite(_ controller: any NewTabPage) {
+        // UIKit drops a presentation while another is on screen or in flight, such as on a double
+        // tap, and nothing would then report the sheet closing.
+        guard presentedViewController == nil else { return }
+
+        recordNewTabPageSessionMenuEntry(.tapAddFavorite)
         let model = AddFavoriteViewModel(bookmarks: menuBookmarksViewModel)
         model.reportOpening()
         model.onSave = { [weak self] in
             WidgetCenter.shared.reloadAllTimelines()
             self?.syncService.scheduler.notifyDataChanged()
         }
-        present(AddFavoriteViewController(model: model), animated: true)
+        let addFavoriteViewController = AddFavoriteViewController(model: model)
+        addFavoriteViewController.onDismissed = { [weak self] in
+            self?.recordNewTabPageSessionReturn()
+        }
+        present(addFavoriteViewController, animated: true)
     }
 
     func newTabPageDidEditFavorite(_ controller: any NewTabPage, favorite: BookmarkEntity) {
@@ -8318,6 +8533,13 @@ extension MainViewController: NewTabPageControllerDelegate {
 }
 
 extension MainViewController: TabDelegate {
+
+    /// Seeing the menu once is enough for its translation dots.
+    private func browsingMenuDidClose(on tab: TabViewController) {
+        tab.browsingMenuDidClose()
+        guard tab === currentTab, shouldShowMenuAlert != isMenuAlertVisible else { return }
+        refreshMenuAlertState(animated: true)
+    }
 
     func tabDidChangePageTranslationState(_ tab: TabViewController) {
         guard tab === currentTab else { return }
@@ -8588,13 +8810,23 @@ extension MainViewController: TabDelegate {
         }
 
         guard currentTab == tab else { return }
+        if chromeManager?.isHiddenByUser == true, !canHideBars {
+            chromeManager.reset(animated: false)
+        }
         reportDuckAISessionVisibleTab(tab.tabModel)
         refreshControls()
+        updateToolbarMenuTip()
         themeColorManager.updateThemeColor()
         tabManager.save()
         refreshTabBar()
         // note: model in swipeTabsCoordinator doesn't need to be updated here
         // https://app.asana.com/0/414235014887631/1206847376910045/f
+    }
+
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController) {
+        if tab === currentTab {
+            updateToolbarMenuTip()
+        }
     }
 
     func tabDidFinishNavigation(_ tab: TabViewController) {
@@ -8872,6 +9104,11 @@ extension MainViewController: TabDelegate {
         segueToReportBrokenSite(entryPoint: entryPoint)
     }
 
+    func tabDidRequestHideToolbar(_ tab: TabViewController) -> Bool {
+        guard tab === currentTab, viewIfLoaded?.window != nil else { return false }
+        return chromeManager.hideBarsByUser(in: tab.webView.scrollView)
+    }
+
     func tab(_ tab: TabViewController, didRequestToggleReportWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
         segueToReportBrokenSite(entryPoint: .toggleReport(completionHandler: completionHandler))
     }
@@ -8958,7 +9195,7 @@ extension MainViewController: TabDelegate {
     }
 
     func tabDidRequestAIChatHistory(tab: TabViewController, source: AIChatHistorySource) {
-        recordNewTabPageSessionMenuEntry { $0.menuChats() }
+        recordNewTabPageSessionMenuEntry(.menuChats)
         openAIChatHistory(source: source)
     }
 
@@ -8993,7 +9230,8 @@ extension MainViewController: TabDelegate {
         // cannot leak into a fire session.
         let storageHandler = isFireMode ? duckAiFireModeStorageHandler : duckAiNativeStorageHandler
         let reader = ChatHistoryReader(observer: storageHandler as? DuckAiNativeChatsObserving)
-        let downloader = ChatHistoryDownloader(storageHandler: storageHandler)
+        let downloader = ChatHistoryDownloader(storageHandler: storageHandler,
+                                               writer: ChatExportWriter(downloadMetadataStore: downloadMetadataStore))
         // The UTI model catalog, for export header attribution. `uniquingKeysWith` rather than
         // `uniqueKeysWithValues:` — the model list is server-supplied so ids may repeat, and the latter crashes on that.
         let modelDisplays: () -> [String: ModelDisplay] = { [weak self] in
@@ -9018,7 +9256,7 @@ extension MainViewController: TabDelegate {
     }
 
     func tabDidRequestBookmarks(tab: TabViewController) {
-        recordNewTabPageSessionMenuEntry { $0.menuBookmarks() }
+        recordNewTabPageSessionMenuEntry(.menuBookmarks)
         PixelKit.fire(Pixel.Event.bookmarksButtonPressed,
                       options: .parameters([PixelParameters.originatedFromMenu: "1"]))
         onBookmarksPressed()
@@ -9029,7 +9267,7 @@ extension MainViewController: TabDelegate {
     }
     
     func tabDidRequestDownloads(tab: TabViewController) {
-        recordNewTabPageSessionMenuEntry { $0.menuDownloads() }
+        recordNewTabPageSessionMenuEntry(.menuDownloads)
         segueToDownloads()
     }
     
@@ -9038,7 +9276,7 @@ extension MainViewController: TabDelegate {
              source: AutofillSettingsSource, extensionPromotionManager: AutofillExtensionPromotionManaging? = nil) {
         // In-page autofill reaches this too, so the source is what identifies the menu entry.
         if source == .overflow {
-            recordNewTabPageSessionMenuEntry { $0.menuPasswords() }
+            recordNewTabPageSessionMenuEntry(.menuPasswords)
         }
         launchAutofillLogins(with: currentTab?.url, currentTabUid: tab.tabModel.uid, source: source, selectedAccount: account, extensionPromotionManager: extensionPromotionManager)
     }
@@ -9068,7 +9306,7 @@ extension MainViewController: TabDelegate {
     }
 
     func tabDidRequestSettingsToVPN(_ tab: TabViewController) {
-        recordNewTabPageSessionMenuEntry { $0.menuVpn() }
+        recordNewTabPageSessionMenuEntry(.menuVpn)
         noteNewTabPageSessionVPNStateBeforeLeaving()
         segueToVPN(source: .browserMenu)
     }
@@ -9411,7 +9649,8 @@ extension MainViewController: TabSwitcherDelegate {
         }
     }
 
-    func closeTabsForBrowserTool(_ tabs: [Tab], in model: TabsModelManaging, canClose: (Tab) -> Bool) -> Set<String> {
+    @discardableResult
+    func closeTabs(_ tabs: [Tab], in model: TabsModelManaging, canClose: (Tab) -> Bool) -> Set<String> {
         let selectedTab = model.currentTab
         var closedIDs = Set<String>()
         for tab in tabs where canClose(tab) {
@@ -9428,8 +9667,7 @@ extension MainViewController: TabSwitcherDelegate {
                 closedIDs.insert(tab.uid)
             }
         }
-        guard !closedIDs.isEmpty, isViewLoaded, tabManager.currentBrowsingMode == .normal,
-              tabManager.currentTabsModel === model else { return closedIDs }
+        guard !closedIDs.isEmpty, isViewLoaded, tabManager.currentTabsModel === model else { return closedIDs }
         hideSuggestionTray()
         hideNotificationBarIfBrokenSitePromptShown()
         if model.currentTab !== selectedTab {
@@ -9560,6 +9798,41 @@ extension MainViewController: TabSwitcherDelegate {
         newTabTransitions.open(openChatTab)
     }
 
+    var tabSwitcherSupportsAIChatDrafts: Bool {
+        unifiedToggleInputFeature.isFullTabChatInputAvailable && aiChatSettings.isAIChatEnabled
+    }
+
+    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
+        let mode = tabSwitcher.selectedBrowsingMode
+        tabSwitcher.dismiss(animated: true) { [weak self] in
+            guard let self, self.tabManager.currentBrowsingMode == mode,
+                  !self.clearInProgress, self.tabSwitcherSupportsAIChatDrafts,
+                  let currentTab = self.currentTab else { return }
+            self.setUpUnifiedToggleInputIfNeeded()
+            guard self.unifiedToggleInputCoordinator != nil else { return }
+
+            let tabsModel = self.tabManager.tabsModel(for: mode)
+            let attachments = feature.eligibleTabs(in: tabs).compactMap { tab -> UnifiedToggleInputTabAttachment? in
+                guard let link = tab.link, tabsModel.tabs.contains(where: { $0 === tab }) else { return nil }
+                return UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle, url: link.url,
+                                                       source: .tabPicker, isFromTabSwitcher: true)
+            }
+            guard !attachments.isEmpty else { return }
+
+            let chatURL = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+            let source = self.fireAIChatEntryPointPixel(source: .tabSwitcher, opensNewTab: true, hasPrompt: false)
+            let recipient = self.tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
+                                                in: tabsModel) {
+                $0.tabModel.duckAIEntrySource = source
+                $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
+                $0.tabModel.pendingTabSwitcherDraft = attachments
+                $0.tabModel.startedWithTabSwitcherAttachments = true
+            }
+            self.newTabTransitions.open { self.selectTab(recipient.tabModel) }
+        }
+    }
+
     func tabSwitcherBeginsNewTabTransition(_ tabSwitcher: TabSwitcherViewController) -> Bool {
         newTabTransitions.prepare(from: .tabManager)
     }
@@ -9612,7 +9885,7 @@ extension MainViewController: TabSwitcherDelegate {
 
 extension MainViewController: BookmarksDelegate {
     func bookmarksDidSelect(url: URL) {
-        recordNewTabPageSessionAction { $0.selectBookmark() }
+        recordNewTabPageSessionAction(.selectBookmark)
 
         dismissOmniBar()
         if url.isBookmarklet() {
@@ -9648,7 +9921,7 @@ extension MainViewController: TabSwitcherButtonDelegate {
     }
 
     func showTabSwitcher(_ button: TabSwitcherButton) {
-        recordNewTabPageSessionAction { $0.tapTabViewerToolbar() }
+        recordNewTabPageSessionAction(.tapTabViewerToolbar)
         requestTabSwitcher()
     }
 
@@ -9718,7 +9991,7 @@ extension MainViewController: UIGestureRecognizerDelegate {
 extension MainViewController: GestureToolbarButtonDelegate {
     
     func singleTapDetected(in sender: GestureToolbarButton) {
-        recordNewTabPageSessionAction { $0.tapBookmarksToolbarItem() }
+        recordNewTabPageSessionAction(.tapBookmarksToolbarItem)
         recordNewTabPageSessionDeparture()
         PixelKit.fire(Pixel.Event.bookmarksButtonPressed,
                       options: .parameters([PixelParameters.originatedFromMenu: "0"]))
@@ -10443,7 +10716,7 @@ extension MainViewController {
 // MARK: - AutofillLoginSettingsListViewControllerDelegate
 extension MainViewController: AutofillLoginListViewControllerDelegate {
     func autofillLoginListViewControllerDidSelectAccount(_ controller: AutofillLoginListViewController) {
-        recordNewTabPageSessionAction { $0.selectPassword() }
+        recordNewTabPageSessionAction(.selectPassword)
     }
 
     func autofillLoginListViewControllerDidFinish(_ controller: AutofillLoginListViewController) {

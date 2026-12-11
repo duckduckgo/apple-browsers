@@ -28,8 +28,10 @@ struct TabSidebarPinnedGridTests {
 
     private static let pinned = (1...5).map { TabSidebarItem(id: "p\($0)", title: "p\($0)") }
 
+    /// Row `id`'s frame in the list.
     private func frame(_ host: TabSidebarListHost, _ id: TabIdentifier) throws -> CGRect {
-        try #require(host.row(id)).view.frame
+        let row = try #require(host.row(id))
+        return host.list.view.convert(row.view.bounds, from: row.view)
     }
 
     @available(macOS 13, *)

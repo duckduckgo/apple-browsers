@@ -174,7 +174,6 @@ struct TabSidebarListRowTests {
         let clipView = try #require(host.row("t1")?.view.enclosingScrollView?.contentView)
 
         clipView.scroll(to: NSPoint(x: 0, y: 300))
-        host.settle()
         #expect(host.top("p1") == 8)
         let t10 = try #require(host.top("t10"))
         #expect(t10 == 137 + 9 * 38 - 300)

@@ -39,8 +39,6 @@ public struct UnifiedInputTabState: Equatable {
     }
 }
 
-/// One-shot: a Duck.ai tab opened for a new chat starts with its input focused, optionally with a tool picked
-/// or with content shared from the share sheet waiting in it.
 struct DuckAINewChatInputRequest: Equatable {
     var tool: AIChatRAGTool?
     var createImageEntryPoint: CreateImageEntryPoint?

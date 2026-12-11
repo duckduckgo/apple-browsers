@@ -24,7 +24,6 @@ import PixelKit
 
 protocol AIChatDeepLinkPresenting: UIViewController {
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource)
-    /// Opens Duck.ai for content shared from Ask Duck.ai in the share sheet.
     func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource)
     func openAIChat(
         source: AIChatEntryPointSource,

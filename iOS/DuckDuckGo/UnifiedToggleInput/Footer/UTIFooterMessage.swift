@@ -22,7 +22,6 @@ import Foundation
 
 struct CreateImageModelSwitchNotice: Equatable {
 
-    /// What moved the model: selecting Create Image, or files shared to Ask Duck.ai that the selected model can't read.
     enum Reason: Equatable {
         case imageCreation
         case sharedFiles
@@ -42,7 +41,6 @@ struct CreateImageModelSwitchNotice: Equatable {
         self.reason = reason
     }
 
-    /// Files shared from a Zero Provider Visibility model moved the chat to one without it: a warning the user must see.
     var leavesExtraPrivacyProtections: Bool {
         reason == .sharedFiles && previousModelHasExtraPrivacyProtections && !newModelHasExtraPrivacyProtections
     }
@@ -97,7 +95,6 @@ struct UTIFooterItem: Equatable, Identifiable {
 
     let id: ID
     let message: UTIFooterMessage
-    /// The ID's type, unless this message needs a stronger one, such as a model switch that leaves Zero Provider Visibility.
     let type: MessageType
 
     init(id: ID, message: UTIFooterMessage, type: MessageType? = nil) {
@@ -118,7 +115,6 @@ struct UTIFooterItem: Equatable, Identifiable {
         guard !isEditing else { return [] }
         let required = ordered.filter { if case .required = type($0) { true } else { false } }
         guard !required.isEmpty else { return Array(ordered.prefix(1)) }
-        // A required model switch is a privacy warning, so it shows even when two other required cards already do.
         return Array(required.prefix(2)) + required.dropFirst(2).filter { $0.id == .modelSwitch }
     }
 }

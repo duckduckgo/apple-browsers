@@ -24,15 +24,13 @@ import Foundation
 import ImageIO
 import UIKit
 
-/// A share read back from the store into memory, ready for the Duck.ai input.
+/// A share loaded from the store for the Duck.ai input.
 struct AIChatSharedInput: Sendable {
 
     struct File: Sendable {
 
         enum Content: Sendable {
-            /// Already scaled down to what an attachment sends.
             case image(UIImage)
-            /// Built off the main thread, as opening a PDF to count its pages can take a while.
             case file(AIChatFileAttachment)
         }
 
@@ -42,16 +40,13 @@ struct AIChatSharedInput: Sendable {
         let content: Content
     }
 
-    /// The longest side an image attachment keeps (`AIChatImageAttachment` scales to it).
     static let maximumImagePixelSize = 512
 
     let files: [File]
     let text: String?
-    /// Files the manifest lists that couldn't be read.
     let unreadableFileCount: Int
 
-    /// Reads every listed file. Blocks on disk, so call it off the main thread. Images are decoded straight to their
-    /// attachment size, so a full-size photo is never held in memory.
+    /// Blocks on disk; call it off the main thread.
     static func load(_ content: AIChatSharedContent, from store: AIChatSharedContentStore) -> AIChatSharedInput {
         var files: [File] = []
         var unreadableFileCount = 0
@@ -63,7 +58,6 @@ struct AIChatSharedInput: Sendable {
             }
             files.append(file)
         }
-        // Files the extension couldn't copy count as unreadable too, so the app says they weren't attached.
         return AIChatSharedInput(files: files, text: content.text, unreadableFileCount: unreadableFileCount + content.failedFileCount)
     }
 
@@ -75,9 +69,6 @@ struct AIChatSharedInput: Sendable {
             guard let image = downsampledImage(at: url) else { return nil }
             content = .image(image)
         case .pdf:
-            // Mapped, not read: a PDF over the size limit is rejected from its byte count without its pages ever
-            // entering memory, and one under it is read only as it's used. The store unlinks the copy but never
-            // rewrites it, so the mapping stays valid.
             guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty else { return nil }
             content = .file(UnifiedToggleInputAttachmentPresenter.makeFileAttachment(data: data, fileName: listed.fileName,
                                                                                     mimeType: mimeType))
@@ -85,7 +76,6 @@ struct AIChatSharedInput: Sendable {
         return File(kind: kind, fileName: listed.fileName, mimeType: mimeType, content: content)
     }
 
-    /// Decodes only as many pixels as the attachment keeps, applying the photo's orientation.
     static func downsampledImage(at url: URL, maximumPixelSize: Int = maximumImagePixelSize) -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
             return nil
@@ -100,10 +90,7 @@ struct AIChatSharedInput: Sendable {
         return UIImage(cgImage: image)
     }
 
-    /// The selected model when it takes every shared file, otherwise the first model the user can pick that does,
-    /// keeping Zero Provider Visibility when the selected model has it and another such model takes the files. Nil
-    /// when no model takes them all. Uses the attachment policy's test: images need image upload, other files need
-    /// their MIME type listed.
+    /// The selected model if it takes every file, else the first that does, keeping Zero Provider Visibility if possible.
     func capableModel(in models: [AIChatModel], selectedModelID: String?) -> AIChatModel? {
         let capable = models.filter { model in
             model.entityHasAccess && files.allSatisfy { file in
@@ -124,9 +111,7 @@ struct AIChatSharedInput: Sendable {
     }
 }
 
-/// Which shares a Fire burn removes. A share made after the app last left the foreground was made while the user was
-/// away: it's the one the app is being opened with, so auto-clear, which runs as the app opens, keeps it. The Fire
-/// button removes every share.
+/// The Fire button removes every share; auto-clear keeps shares made since the app last left the foreground.
 enum AIChatSharedContentClearing {
 
     static let leftForegroundKey = "aichat.share-sheet.app-left-foreground-at"
@@ -139,7 +124,6 @@ enum AIChatSharedContentClearing {
         guard let store else { return }
         switch trigger {
         case .autoClearOnLaunch, .autoClearOnForeground:
-            // With no record of leaving, any share may be the one being opened; the 24-hour expiry still removes it.
             guard let leftForeground = defaults.object(forKey: leftForegroundKey) as? Date else { return }
             store.removeAll(createdBefore: leftForeground)
         case .manualFire, .fireModeAutoClear:

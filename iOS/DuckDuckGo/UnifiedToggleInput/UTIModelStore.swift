@@ -80,7 +80,6 @@ final class UTIModelStore {
     private var liveModelId: String? { chatOnlyModelId ?? userModelId }
 
     var onModelsUpdated: (() -> Void)?
-    /// Called when a `/models` fetch fails, after `onModelsUpdated`.
     var onModelsFetchFailed: (() -> Void)?
 
     init(

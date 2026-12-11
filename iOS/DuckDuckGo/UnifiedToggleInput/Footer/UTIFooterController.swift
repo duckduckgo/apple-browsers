@@ -189,7 +189,6 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
-    /// Clears the card, or only one shown for `reason` when given.
     func clearModelSwitchNotice(reason: CreateImageModelSwitchNotice.Reason? = nil) {
         guard let notice = modelSwitchNotice, reason == nil || notice.reason == reason else { return }
         modelSwitchNotice = nil
@@ -237,14 +236,12 @@ final class UTIFooterController {
         scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
     }
 
-    /// A share's card names the model it moved to, so it goes once the chat is on another one (New Chat, a manual pick).
     func clearSharedFilesModelSwitchNotice(ifNotUsing modelShortName: String?) {
         guard let notice = modelSwitchNotice, notice.reason == .sharedFiles, notice.newModelShortName != modelShortName else { return }
         modelSwitchNotice = nil
         applyCurrentState()
     }
 
-    /// The share's error belongs to the tab it landed on.
     func clearSharedFilesNotAttached() {
         sharedFilesNotAttachedHide?.cancel()
         sharedFilesNotAttachedHide = nil
@@ -253,9 +250,6 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
-    /// Files shared to Ask Duck.ai that weren't attached, said for as long as voice's reason shows. Like any temporary
-    /// error it waits behind a required message, such as the file upload privacy notice, and its time starts only
-    /// once it shows, so it is never gone before it was seen.
     func showSharedFilesNotAttached() {
         let message = UserText.aiChatShareFilesNotAttached
         sharedFilesNotAttachedHide?.cancel()
@@ -503,7 +497,6 @@ final class UTIFooterController {
         }
         items += temporaryErrors()
         if let modelSwitchNotice {
-            // Leaving Zero Provider Visibility shows beside a required card, such as the file upload notice, not behind it.
             let type: UTIFooterItem.MessageType? = modelSwitchNotice.leavesExtraPrivacyProtections ? .required(blocksSend: false) : nil
             items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice), type: type))
         }

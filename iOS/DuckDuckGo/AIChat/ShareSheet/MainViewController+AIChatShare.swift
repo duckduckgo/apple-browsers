@@ -24,8 +24,7 @@ import os.log
 import PixelKit
 import UIKit
 
-/// Content shared from Ask Duck.ai in the share sheet: the link lands here, and the new Duck.ai tab's input takes
-/// the files and text through its one-shot `DuckAINewChatInputRequest`.
+/// Opens content shared to Ask Duck.ai in a new Duck.ai tab.
 extension MainViewController {
 
     func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {
@@ -39,10 +38,7 @@ extension MainViewController {
             return
         }
         instrumentation.shareReceived(content)
-        // Opens Duck.ai even when it's turned off in Settings: that only hides its entry points, and picking Ask
-        // Duck.ai is as deliberate as the widget, which opens it too.
         guard unifiedToggleInputFeature.isFullTabChatInputAvailable else {
-            // iPad without the full-tab chat input: nothing takes the files, so only the link or text goes through.
             store.remove(contentID: content.id)
             if !content.files.isEmpty || content.failedFileCount > 0 {
                 instrumentation.attachFailed(.notAttached)
@@ -50,7 +46,6 @@ extension MainViewController {
             openAIChat(source: source, content.text, autoSend: false, forcesNewTab: true, fromDeepLink: true)
             return
         }
-        // With the share sheet turned off remotely, a shared link or text still reaches Duck.ai, without the files.
         let landing = isEnabled ? content : AIChatSharedContent(id: content.id, createdAt: content.createdAt, files: [], text: content.text)
         openNewAIChatTab(with: landing, store: store, source: source)
     }
@@ -66,19 +61,13 @@ extension MainViewController {
         loadUrlInNewTab(url, inheritedAttribution: nil, entrance: .fromOutsideTheApp) { [weak self] tab in
             tab.duckAIEntrySource = reportedSource
             tab.newChatInputRequest = DuckAINewChatInputRequest(sharedContent: content)
-            // The new tab's input was bound while the tab was added, before this request existed.
             guard let self, let tabController = self.currentTab, tabController.tabModel === tab,
                   let coordinator = self.unifiedToggleInputCoordinator else { return }
             self.applyNewChatInputRequest(of: tabController, to: coordinator)
-            // The tab was refreshed before the request existed, so it may have collapsed the input (from a Duck.ai
-            // chat, or a deep link). Every share opens with the input expanded and focused.
             self.applyAITabRefreshBehavior(.showCollapsed(expandAfterRefresh: true), coordinator: coordinator)
         }
     }
 
-    /// Reads the files off the main thread, then hands them to the input, which attaches them once the model list is
-    /// ready. The share stays on disk until then, so it isn't gone before it has landed (the 24h expiry and the Fire
-    /// button clear one the app never finishes). Called when the tab's new chat input is bound, cold launch included.
     func attachSharedContent(_ content: AIChatSharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID) {
         let instrumentation = AIChatSharePixelReporter(pixelFiring: featureFlagger.isFeatureOn(.aiChatShareSheet) ? PixelKit.shared : nil)
         guard let store = AIChatSharedContentStore.containing(contentID: content.id) else {
@@ -89,7 +78,6 @@ extension MainViewController {
             let input = await Task.detached(priority: .userInitiated) {
                 AIChatSharedInput.load(content, from: store)
             }.value
-            // A Fire burn while the files were read removed the share: it doesn't land.
             guard store.contains(contentID: content.id) else { return }
             if input.unreadableFileCount > 0 {
                 instrumentation.attachFailed(.fileUnreadable)
@@ -99,7 +87,6 @@ extension MainViewController {
                 _ = removeShare()
                 return
             }
-            // Checked again as the share lands, since it can wait for the model list or its tab.
             coordinator.attachSharedInput(input, toTab: tabUID, instrumentation: instrumentation,
                                           isStillShared: { store.contains(contentID: content.id) }) { _ = removeShare() }
         }

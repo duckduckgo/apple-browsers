@@ -85,8 +85,6 @@ struct FireRequest {
         case normalMode
         case all
 
-        /// Whether the burn clears data that belongs to no tab, such as files shared to Ask Duck.ai and still waiting
-        /// to be attached. Any burn of a whole mode does, fire mode included.
         var clearsSharedContent: Bool {
             switch self {
             case .all, .normalMode, .fireMode: return true
@@ -383,8 +381,6 @@ class FireExecutor: FireExecuting {
 
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
 
-        // Files shared to Ask Duck.ai and not attached yet belong to no tab yet, and may land in either mode. They are
-        // both stored data and Duck.ai content, so clearing either clears them.
         if shouldBurnData || request.options.contains(.aiChats), request.scope.clearsSharedContent {
             clearSharedContent(request.trigger)
         }

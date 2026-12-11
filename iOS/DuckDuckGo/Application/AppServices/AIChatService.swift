@@ -38,7 +38,6 @@ final class AIChatService: NSObject {
         removeExpiredSharedContent()
     }
 
-    /// Clears content from Ask Duck.ai in the share sheet that was never attached, such as when the app didn't open.
     private func removeExpiredSharedContent() {
         DispatchQueue.global(qos: .utility).async {
             AIChatSharedContentStore.allGroups().forEach { $0.removeExpired() }

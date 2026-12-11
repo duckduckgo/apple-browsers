@@ -25,7 +25,6 @@ import UIKit
 import XCTest
 @testable import DuckDuckGo
 
-/// Content shared from Ask Duck.ai in the share sheet lands in the Duck.ai input, unsent.
 @MainActor
 final class UnifiedToggleInputCoordinatorSharedInputTests: XCTestCase {
 

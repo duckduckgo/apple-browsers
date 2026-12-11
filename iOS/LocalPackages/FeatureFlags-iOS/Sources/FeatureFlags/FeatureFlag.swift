@@ -675,8 +675,7 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220965132955273
     case aiChatVoiceInExistingChat
 
-    /// "Ask Duck.ai" in the share sheet opens a new Duck.ai chat with the shared images, PDFs, links or text
-    /// waiting in the input. Proof of concept: the extension ships in Alpha builds only.
+    /// "Ask Duck.ai" in the share sheet opens shared content in a new Duck.ai chat.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221192058256201
     case aiChatShareSheet
 

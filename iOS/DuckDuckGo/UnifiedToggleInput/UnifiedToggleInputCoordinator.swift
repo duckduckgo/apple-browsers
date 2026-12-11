@@ -254,9 +254,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private let sessionMonitor: UTISessionMonitor
     private(set) var currentTabUID: TabUID?
     private var lastActivatedTabUID: TabUID?
-    /// Content shared from the share sheet, by tab, waiting for the model list. See `attachSharedInput`.
     private var pendingSharedInputs: [TabUID: PendingSharedInput] = [:]
-    /// How long a share waits for the model list before its text lands without its files.
     var sharedInputModelsTimeout: TimeInterval = 10
     private var isApplyingState = false
     /// Raised only around the dismiss-time attachment strip, so that clear isn't mistaken for the
@@ -1014,7 +1012,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             reasoningMode: state.selectedReasoningMode,
             chatOnlyModelID: state.chatOnlyModelID
         )
-        // Cleared before the models update, which can land this tab's share and show its card or error.
         footerController?.clearModelSwitchNotice()
         footerController?.clearSharedFilesNotAttached()
         handleModelsUpdated()
@@ -3890,21 +3887,14 @@ extension UnifiedToggleInputCoordinator {
         let input: AIChatSharedInput
         let tabUID: TabUID
         let instrumentation: AIChatShareInstrumentation
-        /// Called once the share has landed or been given up on, so its files can be deleted.
         let onSettled: () -> Void
-        /// False once a Fire burn has removed the share's copy on disk: it then never lands.
         let isStillShared: () -> Bool
-        /// The model list hadn't loaded in time while this share's tab was in the background. It settles without
-        /// files when the tab comes back, unless the list has loaded by then.
         var timedOutWithoutModels = false
     }
 
     static let sharedFileAttachmentSource = "share_sheet"
 
-    /// Puts content shared from the share sheet into `tabUID`'s input, unsent. Waits for the model list, because a
-    /// model update drops attachments the selected model can't take. Moves the chat to a model that takes every file
-    /// when the selected one doesn't, and says so in the footer. If the list fails to load, or hasn't after
-    /// `sharedInputModelsTimeout`, the text lands alone and the input says the files couldn't be attached.
+    /// Puts shared content into `tabUID`'s input, unsent, once the model list has loaded; without it only the text lands.
     func attachSharedInput(_ input: AIChatSharedInput, toTab tabUID: TabUID, instrumentation: AIChatShareInstrumentation,
                            isStillShared: @escaping () -> Bool = { true }, onSettled: @escaping () -> Void = {}) {
         if let replaced = pendingSharedInputs[tabUID] {
@@ -3919,8 +3909,6 @@ extension UnifiedToggleInputCoordinator {
         }
     }
 
-    /// Gives up on the model list only. A share whose tab is in the background waits for it to come back, where
-    /// activating the tab applies it (`applyState` → `handleModelsUpdated`).
     private func handleSharedInputModelsTimeout(pendingID: UUID, tabUID: TabUID) {
         guard let waiting = pendingSharedInputs[tabUID], waiting.id == pendingID, modelStore.models.isEmpty else { return }
         Logger.aiChat.error("Ask Duck.ai: the model list didn't load in time for a share")
@@ -3931,7 +3919,6 @@ extension UnifiedToggleInputCoordinator {
         }
     }
 
-    /// A share that timed out in the background lands its text once its tab is in front again.
     private func settleTimedOutSharedInputIfNeeded() {
         guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID],
               pending.timedOutWithoutModels else { return }
@@ -3966,7 +3953,6 @@ extension UnifiedToggleInputCoordinator {
                 addFileAttachment(attachment, source: Self.sharedFileAttachmentSource)
             }
             guard attachmentCount == countBefore else {
-                // PDFs report theirs as they're added; images added here don't.
                 if file.kind == .image {
                     pixelReporter.reportImageAttached(source: Self.sharedFileAttachmentSource)
                 }
@@ -3981,7 +3967,6 @@ extension UnifiedToggleInputCoordinator {
         if let text = input.text {
             setText(text)
         }
-        // Shows what was shared, even when the input was collapsed while the model list loaded.
         if displayState == .aiTab(.collapsed) {
             expandIfOnExpandedInputHost()
         }
@@ -3989,15 +3974,12 @@ extension UnifiedToggleInputCoordinator {
                            unreadable: input.unreadableFileCount, instrumentation: pending.instrumentation)
     }
 
-    /// The current tab's share, once a fetch of the model list has failed with none loaded.
     private func settlePendingSharedInputWithoutModels() {
         guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID] else { return }
         Logger.aiChat.error("Ask Duck.ai: the model list failed to load for a share")
         settleWithoutModels(pending)
     }
 
-    /// Without the model list nothing can check the files, so only the text lands, on its tab if that is still on
-    /// screen. Nothing is lost silently: the input says so and `models_unavailable` is reported.
     private func settleWithoutModels(_ pending: PendingSharedInput) {
         pendingSharedInputs[pending.tabUID] = nil
         defer { pending.onSettled() }
@@ -4019,14 +4001,11 @@ extension UnifiedToggleInputCoordinator {
         }
     }
 
-    /// Images over the limit show the input's own limit message, as a paste over the limit does. A file that
-    /// couldn't be read is said in the footer. A rejected PDF already shows its error chip.
     private func reportFilesLeftOut(imagesOverLimit: Int, filesNotAttached: Int, unreadable: Int,
                                     instrumentation: AIChatShareInstrumentation) {
         if imagesOverLimit > 0 {
             instrumentation.attachFailed(.overLimit)
             if let message = attachmentController.imageCapacityMessage() {
-                // After the input has echoed the shared text back, which clears the banner as typing does.
                 DispatchQueue.main.async { [weak self] in
                     self?.presentRejectionBanner(message)
                 }

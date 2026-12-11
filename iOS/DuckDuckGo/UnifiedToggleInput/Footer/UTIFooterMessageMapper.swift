@@ -45,8 +45,6 @@ struct UTIFooterMessageMapper {
 
     static let privacyTermsURL = URL(string: "https://duckduckgo.com/duckai/privacy-terms")!
 
-    /// Create Image says why the model moved. A share's files need no reason, as they're in the input, unless the move
-    /// gave up Zero Provider Visibility.
     func message(for notice: CreateImageModelSwitchNotice) -> UTIFooterMessage {
         let subtitleFormat: String?
         switch notice.reason {
@@ -108,7 +106,6 @@ struct UTIFooterMessageMapper {
 
     static let duckAISettingsURL = AIChatURLParameters.settingsOpenURL(from: URL(string: "https://duck.ai")!)
 
-    /// A short-lived error, such as why voice can't continue this chat.
     func temporaryErrorMessage(_ title: String) -> UTIFooterMessage {
         UTIFooterMessage(icon: .alert, title: title, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
     }

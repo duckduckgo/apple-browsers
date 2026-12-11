@@ -47,6 +47,16 @@ final class MainView: NSView {
     let fireContainerView = NSView()
     let aiChatOmnibarContainerView: NSView = .init()
     let aiChatOmnibarTextContainerView: PassthroughView = .init()
+    /// The full height of the window's leading edge, holding the tab sidebar while it's on.
+    let tabSidebarContainerView = NSView().hidden()
+    /// Where the navigation bar, bookmarks bar, banners and web content sit: the window minus the tab sidebar.
+    private let contentColumnGuide = NSLayoutGuide()
+    /// The window material behind the tab sidebar, reaching under the page's rounded corners.
+    let tabSidebarBackdropView = TabSidebarBackdropView().hidden()
+    /// The page's border and shadow over the sidebar.
+    let pageCardView = TabSidebarPageCardView(shadowRadius: 4).hidden()
+    /// The border and shadow of the collapsed sidebar while it opens over the page on hover.
+    let tabSidebarPeekCardView = TabSidebarPageCardView(shadowRadius: 12).hidden()
 
     let divider = ColorView(frame: .zero, backgroundColor: .separatorColor)
 
@@ -63,6 +73,10 @@ final class MainView: NSView {
     private var aiChatOmnibarContainerCenterXConstraint: NSLayoutConstraint!
     private var aiChatOmnibarContainerHeightConstraint: NSLayoutConstraint!
     private var aiChatOmnibarTextContainerBottomConstraint: NSLayoutConstraint!
+    private var contentColumnLeadingConstraint: NSLayoutConstraint!
+    private var tabSidebarLeadingConstraint: NSLayoutConstraint!
+    private var tabSidebarWidthConstraint: NSLayoutConstraint!
+    private var isTabBarRequested = true
 
     @Published var isMouseAboveWebView: Bool = false
 
@@ -70,6 +84,8 @@ final class MainView: NSView {
         super.init(frame: frameRect)
 
         for subview in [
+            tabSidebarBackdropView,
+            pageCardView,
             tabBarContainerView,
             divider,
             bookmarksBarContainerView,
@@ -78,6 +94,8 @@ final class MainView: NSView {
             navigationBarContainerView,
             aiChatOmnibarContainerView,
             aiChatOmnibarTextContainerView,
+            tabSidebarPeekCardView,
+            tabSidebarContainerView,
             findInPageContainerView,
             fireContainerView
         ] {
@@ -109,28 +127,58 @@ final class MainView: NSView {
         bannerTopConstraint = bannerContainerView.topAnchor.constraint(equalTo: bookmarksBarContainerView.bottomAnchor)
         bannerHeightConstraint = bannerContainerView.heightAnchor.constraint(equalToConstant: 0)
 
+        addLayoutGuide(contentColumnGuide)
+        contentColumnLeadingConstraint = contentColumnGuide.leadingAnchor.constraint(equalTo: leadingAnchor)
+        tabSidebarLeadingConstraint = tabSidebarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor)
+        tabSidebarWidthConstraint = tabSidebarContainerView.widthAnchor.constraint(equalToConstant: 0)
+
         NSLayoutConstraint.activate([
+            contentColumnLeadingConstraint,
+            contentColumnGuide.trailingAnchor.constraint(equalTo: trailingAnchor),
+            contentColumnGuide.topAnchor.constraint(equalTo: topAnchor),
+            contentColumnGuide.bottomAnchor.constraint(equalTo: bottomAnchor),
+
+            tabSidebarContainerView.topAnchor.constraint(equalTo: topAnchor),
+            tabSidebarContainerView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            tabSidebarLeadingConstraint,
+            tabSidebarWidthConstraint,
+
+            tabSidebarBackdropView.topAnchor.constraint(equalTo: topAnchor),
+            tabSidebarBackdropView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            tabSidebarBackdropView.leadingAnchor.constraint(equalTo: tabSidebarContainerView.leadingAnchor),
+            tabSidebarBackdropView.trailingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor, constant: TabSidebarPageCardView.cornerRadius),
+
+            tabSidebarPeekCardView.topAnchor.constraint(equalTo: tabSidebarContainerView.topAnchor),
+            tabSidebarPeekCardView.bottomAnchor.constraint(equalTo: tabSidebarContainerView.bottomAnchor),
+            tabSidebarPeekCardView.leadingAnchor.constraint(equalTo: tabSidebarContainerView.leadingAnchor),
+            tabSidebarPeekCardView.trailingAnchor.constraint(equalTo: tabSidebarContainerView.trailingAnchor),
+
+            pageCardView.topAnchor.constraint(equalTo: topAnchor),
+            pageCardView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            pageCardView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
+            pageCardView.trailingAnchor.constraint(equalTo: trailingAnchor),
+
             tabBarContainerView.topAnchor.constraint(equalTo: topAnchor),
             tabBarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor),
             tabBarContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
             tabBarHeightConstraint,
 
             divider.topAnchor.constraint(equalTo: navigationBarContainerView.bottomAnchor),
-            divider.leadingAnchor.constraint(equalTo: leadingAnchor),
+            divider.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             divider.trailingAnchor.constraint(equalTo: trailingAnchor),
             divider.heightAnchor.constraint(equalToConstant: 1),
 
             bookmarksBarContainerView.topAnchor.constraint(equalTo: navigationBarContainerView.bottomAnchor),
-            bookmarksBarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            bookmarksBarContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             bookmarksBarContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
             bookmarksBarHeightConstraint,
 
             navigationBarTopConstraint,
-            navigationBarContainerView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            navigationBarContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             navigationBarContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
 
             bannerHeightConstraint,
-            bannerContainerView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            bannerContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             bannerContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
 
             bannerTopConstraint,
@@ -139,7 +187,7 @@ final class MainView: NSView {
             webContainerTopConstraint,
             webContainerTopConstraintToNavigation,
             webContainerView.bottomAnchor.constraint(equalTo: bottomAnchor),
-            webContainerView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            webContainerView.leadingAnchor.constraint(equalTo: contentColumnGuide.leadingAnchor),
             webContainerView.trailingAnchor.constraint(equalTo: trailingAnchor),
             webContainerView.widthAnchor.constraint(greaterThanOrEqualToConstant: Constants.webContainerMinWidth),
             webContainerView.heightAnchor.constraint(greaterThanOrEqualToConstant: Constants.webContainerMinHeight),
@@ -282,14 +330,62 @@ final class MainView: NSView {
     }
 
     func setTabBarShown(_ newValue: Bool, animated: Bool) {
+        isTabBarRequested = newValue
+        updateTabBarRow(animated: animated)
+    }
+
+    private func updateTabBarRow(animated: Bool) {
+        let isShown = isTabBarRequested && !isTabSidebarLayout
         var tabBarHeightConstraint = tabBarHeightConstraint
         var navigationBarTopConstraint = navigationBarTopConstraint
         if animated {
             tabBarHeightConstraint = tabBarHeightConstraint?.animator()
             navigationBarTopConstraint = navigationBarTopConstraint?.animator()
         }
-        tabBarHeightConstraint?.constant = newValue ? Constants.tabBarHeight : 0
-        navigationBarTopConstraint?.constant = newValue ? navigationBarTopPadding : 0
+        tabBarHeightConstraint?.constant = isShown ? Constants.tabBarHeight : 0
+        navigationBarTopConstraint?.constant = isShown ? navigationBarTopPadding : 0
+    }
+
+    // MARK: - Tab Sidebar
+
+    /// With the tab sidebar on, the tab bar row goes away and the navigation bar becomes the content column's top row.
+    var isTabSidebarLayout = false {
+        didSet {
+            guard isTabSidebarLayout != oldValue else { return }
+            tabSidebarContainerView.isHidden = !isTabSidebarLayout
+            tabSidebarBackdropView.isHidden = !isTabSidebarLayout
+            pageCardView.isHidden = !isTabSidebarLayout
+            needsLayout = true
+            updateTabBarRow(animated: false)
+            if !isTabSidebarLayout {
+                contentColumnLeadingConstraint.constant = 0
+            }
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        let radius = isTabSidebarLayout ? TabSidebarPageCardView.cornerRadius : 0
+        navigationBarContainerView.roundLeadingCorner(.top, radius: radius)
+        webContainerView.roundLeadingCorner(.bottom, radius: radius)
+    }
+
+    /// Sizes the sidebar and the content column beside it, or slides both away. Call inside an animation group to animate.
+    /// `contentLeading` keeps the content column at the rail's edge while the sidebar opens over it.
+    func layoutTabSidebar(width: CGFloat, contentLeading: CGFloat? = nil, isHidden: Bool, animated: Bool) {
+        let constants = [(tabSidebarWidthConstraint!, width),
+                         (contentColumnLeadingConstraint!, isHidden ? 0 : contentLeading ?? width),
+                         (tabSidebarLeadingConstraint!, isHidden ? -width : 0)]
+        for (constraint, constant) in constants {
+            (animated ? constraint.animator() : constraint).constant = constant
+        }
+    }
+
+    /// Over the page, the sidebar gets rounded trailing corners and a border and shadow, like a panel.
+    func setTabSidebarPeeking(_ isPeeking: Bool) {
+        tabSidebarPeekCardView.isHidden = !isPeeking
+        tabSidebarContainerView.layer?.cornerRadius = isPeeking ? TabSidebarPageCardView.cornerRadius : 0
+        tabSidebarContainerView.layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
     }
 
     var isAIChatOmnibarContainerShown: Bool {
@@ -424,4 +520,150 @@ final class MainView: NSView {
 
     private var mouseAboveWebViewTrackingArea: NSTrackingArea?
 
+}
+
+// MARK: - Tab sidebar chrome
+
+/// The window's sidebar material, tinted with the theme's backdrop colour as on Windows.
+final class TabSidebarBackdropView: NSView {
+
+    private let materialView = NSVisualEffectView()
+    private let tintView = ColorView(frame: .zero)
+    private let tintOpacity: (light: CGFloat, dark: CGFloat)
+    private var accessibilityObserver: NSObjectProtocol?
+
+    /// The theme's backdrop colour, laid over the material.
+    var tint: NSColor = .clear {
+        didSet { updateTint() }
+    }
+
+    /// `.behindWindow` beside the page; `.withinWindow` over it, so the page blurs through as on Windows' hover panel.
+    init(blendingMode: NSVisualEffectView.BlendingMode = .behindWindow) {
+        // Light enough that the blur reads through, as the system sidebar does, while the theme still colours it.
+        tintOpacity = blendingMode == .behindWindow ? (0.5, 0.6) : (0.7, 0.75)
+        super.init(frame: .zero)
+        materialView.material = .sidebar
+        materialView.blendingMode = blendingMode
+        materialView.state = .followsWindowActiveState
+        tintView.resolvesStyleWithEffectiveAppearance = true
+        for subview in [materialView, tintView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(subview)
+            NSLayoutConstraint.activate([
+                subview.leadingAnchor.constraint(equalTo: leadingAnchor),
+                subview.trailingAnchor.constraint(equalTo: trailingAnchor),
+                subview.topAnchor.constraint(equalTo: topAnchor),
+                subview.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+        }
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeMainThread { self?.updateTint() }
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("TabSidebarBackdropView: Bad initializer")
+    }
+
+    deinit {
+        accessibilityObserver.map(NSWorkspace.shared.notificationCenter.removeObserver)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateTint()
+    }
+
+    /// Reduce Transparency turns the material solid grey, so the tint goes opaque and the theme colour holds.
+    private func updateTint() {
+        let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let opacity = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : (isDark ? tintOpacity.dark : tintOpacity.light)
+        tintView.backgroundColor = tint.withAlphaComponent(opacity)
+    }
+}
+
+/// A one-point border and soft shadow just outside a rounded panel: the page beside the sidebar, or the sidebar over the page.
+final class TabSidebarPageCardView: NSView {
+
+    /// The window's own corner radius, so the page's leading corners mirror its trailing ones.
+    static var cornerRadius: CGFloat {
+        if #available(macOS 26, *) { 17.5 } else { 10 }
+    }
+    private let borderLayer = CAShapeLayer()
+
+    /// Draws both the border and the shadow.
+    var color: NSColor = .clear {
+        didSet { needsDisplay = true }
+    }
+
+    init(shadowRadius: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.masksToBounds = false
+        layer?.shadowOffset = .zero
+        layer?.shadowRadius = shadowRadius
+        layer?.shadowOpacity = 1
+        borderLayer.fillColor = nil
+        borderLayer.lineWidth = 1
+        layer?.addSublayer(borderLayer)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("TabSidebarPageCardView: Bad initializer")
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        super.updateLayer()
+        var resolved = color.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance { resolved = color.cgColor }
+        layer?.shadowColor = resolved
+        borderLayer.strokeColor = resolved
+    }
+
+    override func layout() {
+        super.layout()
+        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: Self.cornerRadius, cornerHeight: Self.cornerRadius, transform: nil)
+        let outline = bounds.insetBy(dx: -0.5, dy: -0.5)
+        borderLayer.path = CGPath(roundedRect: outline, cornerWidth: Self.cornerRadius + 0.5, cornerHeight: Self.cornerRadius + 0.5, transform: nil)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+private extension NSView {
+
+    enum Edge { case top, bottom }
+
+    /// Rounds one leading corner with a mask that reaches far past the other edges, so shadows and popovers
+    /// drawn outside the view's bounds aren't clipped.
+    func roundLeadingCorner(_ edge: Edge, radius: CGFloat) {
+        wantsLayer = true
+        guard let layer else { return }
+        guard radius > 0 else {
+            layer.mask = nil
+            return
+        }
+        let reach: CGFloat = 10_000
+        let isTop = (edge == .top) != isFlipped
+        let cornerY = isTop ? bounds.maxY : bounds.minY
+        let inward: CGFloat = isTop ? -1 : 1
+        let path = CGMutablePath()
+        path.addRect(CGRect(x: bounds.minX, y: -reach, width: reach, height: 2 * reach))
+        // The square outside the arc, cut out with the even-odd rule.
+        path.move(to: CGPoint(x: bounds.minX, y: cornerY))
+        path.addLine(to: CGPoint(x: bounds.minX + radius, y: cornerY))
+        path.addArc(tangent1End: CGPoint(x: bounds.minX, y: cornerY),
+                    tangent2End: CGPoint(x: bounds.minX, y: cornerY + inward * radius),
+                    radius: radius)
+        path.closeSubpath()
+        let mask = (layer.mask as? CAShapeLayer) ?? CAShapeLayer()
+        mask.fillRule = .evenOdd
+        mask.path = path
+        mask.frame = layer.bounds
+        layer.mask = mask
+    }
 }

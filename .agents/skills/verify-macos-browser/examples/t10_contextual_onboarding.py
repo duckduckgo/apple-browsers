@@ -38,6 +38,7 @@ def welcome_flow_to_search(mac, token):
     mac.type(f"ducks {token}")
     mac.key("return")
     mac.expect_url_contains(token, timeout=15)
+    return token
 
 
 def press_when_shown(mac, button):
@@ -48,16 +49,21 @@ def press_when_shown(mac, button):
 
 
 def run(mac):
-    welcome_flow_to_search(mac, mac.token("t10"))
+    # expect_pixel checks params on the first matching pixel after mark(), so each mark() follows the shown pixel a
+    # clicked check must not see.
+    token = welcome_flow_to_search(mac, mac.token("t10"))
 
     # contextual-search-done, then contextual-try-site in place
     mac.eventually("That’s DuckDuckGo Search!", lambda: mac.find("That’s DuckDuckGo Search!"), timeout=15)
+    mac.check("the dialog has its X", mac.find(DIALOG))
+    mac.expect_pixel("m_mac_onboarding_search-results", {"event": "shown"})
     mac.shot("search-done")
     mac.mark()
     press_when_shown(mac, "Got it")
     mac.eventually("Next, try visiting a site!", lambda: mac.find("Next, try visiting a site!"))
-    mac.expect_pixel("m_mac_onboarding_search-results")   # clicked, engage
-    mac.expect_pixel("m_mac_onboarding_visit-site")       # shown
+    mac.expect_url_contains(token)   # same results page
+    mac.expect_pixel("m_mac_onboarding_search-results", {"event": "clicked", "value": "engage"})
+    mac.expect_pixel("m_mac_onboarding_visit-site", {"event": "shown"})
     mac.shot("try-site")
 
     # contextual-trackers: a local page has no trackers
@@ -67,29 +73,31 @@ def run(mac):
     mac.key("return")
     mac.expect_url_contains(site, timeout=15)
     mac.eventually("the no-tracker message", lambda: mac.find("As you tap and scroll"), timeout=15)
-    mac.expect_pixel("m_mac_onboarding_trackers-blocked")   # shown
+    mac.expect_pixel("m_mac_onboarding_trackers-blocked", {"event": "shown"})
     mac.shot("trackers")
     press_when_shown(mac, "Got it")
 
     # contextual-fire-button, skipped
     mac.eventually("the Fire Button dialog", lambda: mac.find("Instantly clear your browsing activity"))
-    mac.expect_pixel("m_mac_onboarding_fire-button")   # shown
+    mac.expect_pixel("m_mac_onboarding_fire-button", {"event": "shown"})
     mac.shot("fire-button")
+    mac.mark()
     press_when_shown(mac, "Skip")
 
     # contextual-ending-high-five, then contextual-upsell
     mac.eventually("You’ve got this!", lambda: mac.find("You’ve got this!"))
-    mac.expect_pixel("m_mac_onboarding_end")   # shown
+    mac.expect_pixel("m_mac_onboarding_end", {"event": "shown"})
     mac.expect_pixel("m_mac_onboarding_finished_u")
+    mac.expect_no_pixel("m_mac_onboarding_fire-button")   # Skip isn't a click
     mac.shot("high-five")
     press_when_shown(mac, "High five!")
     mac.eventually("the upsell", lambda: mac.find("Oh, before I forget..."))
-    mac.expect_pixel("m_mac_onboarding_subscription-promo")   # shown
+    mac.expect_pixel("m_mac_onboarding_subscription-promo", {"event": "shown"})
     mac.shot("upsell")
     mac.mark()
     press_when_shown(mac, "No thanks")
     mac.eventually("the upsell is gone", lambda: not mac.find("Oh, before I forget..."))
-    mac.expect_pixel("m_mac_onboarding_subscription-promo")   # clicked, dismiss
+    mac.expect_pixel("m_mac_onboarding_subscription-promo", {"event": "clicked", "value": "dismiss"})
     mac.expect_tab_count(1)   # No thanks opens nothing
 
     # completed: the next page shows no dialog

@@ -85,6 +85,62 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         XCTAssertEqual(oAuthClient.logoutCallCount, 0)
     }
 
+    // MARK: - VPN agent session handoff
+
+    func testWhenVPNProcessBranchIsRejectedAfterTheBrowserReplacedTheTokenThenTheReplacementIsHandedOff() async throws {
+        let stored = OAuthTokensFactory.makeTokenContainer(accessToken: "storedA", refreshToken: "storedR")
+        let replacement = OAuthTokensFactory.makeTokenContainer(accessToken: "replacementA", refreshToken: "replacementR")
+        let branched = OAuthTokensFactory.makeTokenContainer(accessToken: "branchedA", refreshToken: "branchedR")
+        oAuthClient.internalCurrentTokenContainer = stored
+        oAuthClient.getTokensResponse = .success(stored)
+        var calls = 0
+        oAuthClient.onGetTokens = { [oAuthClient] in
+            calls += 1
+            switch calls {
+            case 2:
+                oAuthClient?.internalCurrentTokenContainer = replacement
+                oAuthClient?.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
+            case 3:
+                oAuthClient?.getTokensResponse = .success(branched)
+            default:
+                break
+            }
+        }
+        let manager = makeManager(process: .vpn)
+
+        let handoff = try await manager.makeSessionHandoff()
+
+        XCTAssertEqual(try TokenContainer(with: handoff.data as NSData), replacement)
+        XCTAssertEqual(calls, 3)
+        XCTAssertEqual(oAuthClient.logoutCallCount, 0)
+        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
+        XCTAssertNil(automaticSignOutPixel())
+    }
+
+    func testWhenVPNProcessBranchIsRejectedThenNoSessionIsHandedOffAndTheTokenIsKept() async throws {
+        let stored = try XCTUnwrap(oAuthClient.internalCurrentTokenContainer)
+        oAuthClient.getTokensResponse = .success(stored)
+        oAuthClient.onGetTokens = { [oAuthClient] in
+            if oAuthClient?.getTokensPolicies.last == .localForceRefresh {
+                oAuthClient?.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
+            }
+        }
+        let manager = makeManager(process: .vpn)
+
+        do {
+            _ = try await manager.makeSessionHandoff()
+            XCTFail("Error expected")
+        } catch {
+            guard case .branchFailed(.tokenTemporarilyUnavailable) = error else {
+                return XCTFail("Expected branchFailed(tokenTemporarilyUnavailable), got \(error)")
+            }
+        }
+        XCTAssertEqual(oAuthClient.internalCurrentTokenContainer, stored)
+        XCTAssertEqual(oAuthClient.logoutCallCount, 0)
+        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
+        XCTAssertNil(automaticSignOutPixel())
+    }
+
     // MARK: - Signing out
 
     func testWhenBrowserProcessAccountIsUnknownThenUserIsSignedOut() async {

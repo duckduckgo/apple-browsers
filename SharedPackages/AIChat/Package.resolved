@@ -1,5 +1,5 @@
 {
-  "originHash" : "b520c9381e1b0cc6e0daf6f157034ebbe4dae714be91e558797e09fe76d6e0df",
+  "originHash" : "ad7dbed498a587d142a9aca76b7032d65b17d1cac8a3158dd6ca0bfd66ea19a7",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "4d5848619462c863d6bb7553cb090fc74b172be2",
-        "version" : "19.2.1"
+        "revision" : "064b1f4075d3655e526e2a68de664f41feb72a3a",
+        "version" : "19.3.0"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "dba9831bb93b9d01425fa1d65ad28f0596cad4c6",
-        "version" : "9.12.0"
+        "revision" : "a6cf527b218b39fad618387f8bb087fa067c9b0e",
+        "version" : "9.12.1"
       }
     },
     {

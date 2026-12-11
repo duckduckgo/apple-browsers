@@ -51,11 +51,16 @@ final class UTIFooterCardView: UIView {
         didSet { contentTopConstraint?.constant = Self.overlap + (isBelowAnotherCard ? 0 : Constants.contentTopGap) }
     }
 
-    /// Draws Liquid Glass, like the input card above it, instead of the flat fill. Has no effect before iOS 26.
-    var usesGlassSurface = false {
+    enum Surface {
+        case standard
+        case glass
+        case contrasting
+    }
+
+    var surface: Surface = .standard {
         didSet {
-            guard oldValue != usesGlassSurface else { return }
-            glassSurfaceView.isHidden = !usesGlassSurface
+            guard oldValue != surface else { return }
+            glassSurfaceView.isHidden = surface != .glass
             applyColors()
         }
     }
@@ -386,7 +391,17 @@ private extension UTIFooterCardView {
     }
 
     func applyColors() {
-        backgroundColor = usesGlassSurface ? .clear : UIColor(designSystemColor: .surfaceSecondary)
+        switch surface {
+        case .glass:
+            backgroundColor = .clear
+        case .contrasting:
+            backgroundColor = UIColor { traits in
+                let fill: DesignSystemColor = traits.userInterfaceStyle == .dark ? .surfaceSecondary : .containerFillTertiary
+                return UIColor(designSystemColor: fill).resolvedColor(with: traits)
+            }
+        case .standard:
+            backgroundColor = UIColor(designSystemColor: .surfaceSecondary)
+        }
         titleLabel.textColor = UIColor(designSystemColor: titleStyle == .error ? .destructivePrimary : .textPrimary)
         subtitleLabel.textColor = UIColor(designSystemColor: .textSecondary)
         alertIcon.tintColor = UIColor(designSystemColor: .icons)

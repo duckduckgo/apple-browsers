@@ -2621,7 +2621,7 @@ class TabViewController: UIViewController {
     }
 
     var canRequestHideToolbar: Bool {
-        featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
+        devicePlatform.isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
             && url != nil && !isAITab && !isLoading && !isError
             && !specialErrorPageNavigationHandler.isSpecialErrorPageVisible
             && chromeDelegate?.canHideBars != false

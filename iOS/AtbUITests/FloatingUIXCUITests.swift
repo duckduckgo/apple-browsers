@@ -974,6 +974,27 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
     }
 
+    func verifyHideToolbarsIsUnavailableOnIPad() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertFalse(app.staticTexts["Hide the toolbars"].waitForExistence(timeout: 2))
+
+        element(withIdentifier: AccessibilityID.omnibarMenu).tap()
+        let menuList = element(withIdentifier: "Browser.Menu.List")
+        XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
+        for _ in 0..<4 {
+            XCTAssertFalse(element(withIdentifier: "BrowsingMenu.HideToolbar").exists)
+            menuList.swipeUp()
+        }
+        XCTAssertFalse(element(withIdentifier: "BrowsingMenu.HideToolbar").exists)
+        XCTAssertFalse(app.buttons["Hide Toolbars"].exists)
+    }
+
     func verifyScrollLockedToolbarHideDuringRotation() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "Requires iPhone landscape chrome")
         app.terminate()
@@ -2160,6 +2181,10 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     func testToolbarTipDismissal() { verifyToolbarTipDismissal() }
     func testScrollLockToolbarTip() { verifyScrollLockToolbarTip() }
+    func testHideToolbarsIsUnavailableOnIPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires iPad")
+        verifyHideToolbarsIsUnavailableOnIPad()
+    }
     func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: true) }
     func testMenuTipStaysVisibleUntilTappedOutside() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: false) }
     func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }

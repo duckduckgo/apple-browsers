@@ -6304,7 +6304,7 @@ extension MainViewController: BrowserChromeDelegate {
     }
 
     private func showToolbarRevealTip(for trigger: BrowserChromeHideTrigger?, transitionFinished: Bool = true) {
-        guard transitionFinished, let trigger, lastChromeVisibilityPercent == 0,
+        guard devicePlatform.isIphone, transitionFinished, let trigger, lastChromeVisibilityPercent == 0,
               !floatingDomainCapsuleController.button.isHidden,
               featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return }
         toolbarRevealTipPresenter.show(trigger == .scroll ? .scroll : .menu, from: self, anchoredTo: floatingDomainCapsuleController.button)

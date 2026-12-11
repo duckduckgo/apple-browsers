@@ -566,7 +566,14 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     @MainActor
-    func testHideToolbarFollowsFlagChangesInBothMenus() throws {
+    func testHideToolbarFollowsFlagChangesAndIsIPhoneOnlyInBothMenus() throws {
+        let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
+        UIDevice.swizzleCurrent()
+        defer {
+            MockUIDevice.mockUserInterfaceIdiom = originalIdiom
+            UIDevice.unswizzleCurrent()
+        }
+        MockUIDevice.mockUserInterfaceIdiom = .phone
         let url = URL(string: "https://example.com")!
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
         let pixelKit = PixelKitMock()
@@ -618,6 +625,14 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
         XCTAssertEqual(hideCalls, [ExpectedFireCall(pixel: BrowsingMenuPixel.hideToolbar, frequency: .standard)])
 
+        MockUIDevice.mockUserInterfaceIdiom = .pad
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+
+        MockUIDevice.mockUserInterfaceIdiom = .phone
         featureFlagger.enabledFeatureFlags = []
         featureFlagger.triggerUpdate()
 

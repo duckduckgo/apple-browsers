@@ -18,6 +18,7 @@
 //
 
 import BrowserServicesKit
+import Common
 import FeatureFlags_iOS
 import Foundation
 import PrivacyConfig
@@ -68,6 +69,15 @@ final class BrowserUiLockSubfeature: NSObject, Subfeature {
 struct BrowserUiLockConfigPatch: CustomisedPrivacyConfigurationJSONGenerating {
     let base: CustomisedPrivacyConfigurationJSONGenerating
     let featureFlagger: FeatureFlagger
+    private let devicePlatform: DevicePlatformProviding.Type
+
+    init(base: CustomisedPrivacyConfigurationJSONGenerating,
+         featureFlagger: FeatureFlagger,
+         devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) {
+        self.base = base
+        self.featureFlagger = featureFlagger
+        self.devicePlatform = devicePlatform
+    }
 
     private static let cache: NSCache<NSData, NSData> = {
         let cache = NSCache<NSData, NSData>()
@@ -77,7 +87,7 @@ struct BrowserUiLockConfigPatch: CustomisedPrivacyConfigurationJSONGenerating {
 
     var privacyConfiguration: Data? {
         guard let config = base.privacyConfiguration else { return nil }
-        guard featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return config }
+        guard devicePlatform.isIphone, featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return config }
         if let cached = Self.cache.object(forKey: config as NSData) {
             return cached as Data
         }

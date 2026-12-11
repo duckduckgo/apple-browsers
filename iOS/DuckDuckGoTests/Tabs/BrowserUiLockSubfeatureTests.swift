@@ -31,12 +31,22 @@ struct BrowserUiLockSubfeatureTests {
         let privacyConfiguration: Data?
     }
 
+    private enum PhonePlatform: DevicePlatformProviding {
+        static let isIphone = true
+    }
+
+    private enum PadPlatform: DevicePlatformProviding {
+        static let isIphone = false
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("toolbar menu enables detection and preserves lock settings", .timeLimit(.minutes(1)))
     func toolbarMenuEnablesDetectionAndPreservesLockSettings() throws {
         let config = Data(#"{"features":{"browserUiLock":{"state":"disabled","exceptions":[{"domain":"example.com"}],"settings":{"test":true}}}}"#.utf8)
         let flagger = MockFeatureFlagger()
-        let patch = BrowserUiLockConfigPatch(base: ConfigSource(privacyConfiguration: config), featureFlagger: flagger)
+        let source = ConfigSource(privacyConfiguration: config)
+        let patch = BrowserUiLockConfigPatch(base: source, featureFlagger: flagger, devicePlatform: PhonePlatform.self)
+        let padPatch = BrowserUiLockConfigPatch(base: source, featureFlagger: flagger, devicePlatform: PadPlatform.self)
 
         #expect(patch.privacyConfiguration == config)
 
@@ -48,6 +58,7 @@ struct BrowserUiLockSubfeatureTests {
         #expect(lock["state"] as? String == "enabled")
         #expect(lock["exceptions"] as? [[String: String]] == [["domain": "example.com"]])
         #expect(lock["settings"] as? [String: Bool] == ["test": true])
+        #expect(padPatch.privacyConfiguration == config)
 
         flagger.enabledFeatureFlags = []
         #expect(patch.privacyConfiguration == config)

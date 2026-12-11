@@ -601,13 +601,13 @@ final class SubscriptionTokenErrorTests: XCTestCase {
 
         XCTAssertNil(try primaryStorage.getTokenContainer())
         XCTAssertEqual(try backupStorage.getTokenContainer(), storedBackup)
-        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
         do {
             _ = try await subscriptionManager.accessToken()
             XCTFail("Expected an error")
         } catch {
             XCTAssertEqual(error, .noTokenAvailable)
         }
+        XCTAssertFalse(subscriptionManager.isUserAuthenticated)
     }
 
     // MARK: - Helpers

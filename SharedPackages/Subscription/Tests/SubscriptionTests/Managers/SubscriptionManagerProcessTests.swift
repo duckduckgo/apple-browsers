@@ -130,6 +130,18 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         XCTAssertTrue(makeManager(process: .vpnTunnel).isUserAuthenticated)
     }
 
+    func testWhenTunnelRemovesItsSessionThenOnlyItsTokenIsRemovedAndItStaysSignedInUntilTheNextRead() async throws {
+        let manager = makeManager(process: .vpnTunnel)
+
+        try await manager.removeSession()
+
+        XCTAssertNil(oAuthClient.internalCurrentTokenContainer)
+        XCTAssertEqual(oAuthClient.removeLocalAccountIncludingBackup, [false])
+        XCTAssertEqual(oAuthClient.logoutCallCount, 0)
+        XCTAssertTrue(manager.isUserAuthenticated)
+        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
+    }
+
     func testWhenTunnelRefreshIsRejectedThenNoTokenIsAvailableAndTheTokenIsKept() async {
         oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
 

@@ -17,7 +17,7 @@ import contextlib, functools, importlib.util, inspect, json, os, re, shlex, shut
 from . import env
 from .device import Device, fixture, fixture_release, flat_profile, internal_user_keys
 from .env import APP, EVIDENCE, ROOT, SKILL, Busy, DeviceLock, Failed, Missed, SetupFailed, Unsupported, run
-from . import gallery, page, usage
+from . import gallery, page, steps, usage
 from .telemetry import Pixels, WideEvents
 from .video import Video
 from .vt import note_gap, vtrace
@@ -672,6 +672,9 @@ def profile_problem(profile):
     if any(k == "featureFlags" or k.startswith("featureFlags.") for k in profile):
         return "pin flags with FLAGS, not featureFlags"
     flat, needs = flat_profile(profile), internal_user_keys(profile)
+    onboarding = sorted(steps.ONBOARDING_KEYS & set(flat))
+    if onboarding:
+        return f"start onboarding with steps.fresh_start(ios, onboarding=...), not {', '.join(onboarding)}"
     if needs and flat.get("internalUser") is not True:
         return f'{", ".join(needs)} needs "internalUser": true in the same profile; the app rejects it otherwise'
     if "internalUser" in flat and not needs:

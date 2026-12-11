@@ -15,7 +15,6 @@ import time
 import urllib.parse
 
 from . import env
-from .device import flat_profile
 from .env import Failed
 from .vt import note_gap, vtrace
 
@@ -52,6 +51,8 @@ ONBOARDING = {
     "returningUserRestore": {"debug.onboarding.userType": "returningUser",
                              "debug.onboarding.forceRestorePromptEligible": True},
 }
+# Only fresh_start sets these: check rejects them in a proof's PROFILE.
+ONBOARDING_KEYS = frozenset(k for start in ONBOARDING.values() for k in start)
 # What each onboarding start shows first, once the intro's typing animation has finished.
 ONBOARDING_INTRO = {"newUser": 'label="Let’s get started!"', "returningUser": 'label="I’ve been here before"',
                     "returningUserRestore": 'label="Restore My Stuff"'}
@@ -66,14 +67,8 @@ def fresh_start(ios, onboarding=None):
     kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md."""
     if onboarding is not None and onboarding not in ONBOARDING:
         raise ValueError(f"fresh_start: onboarding must be one of {sorted(ONBOARDING)} or None, not {onboarding!r}")
-    keys = {k for start in ONBOARDING.values() for k in start}
-    for key in keys:   # an earlier fresh_start's choice
+    for key in ONBOARDING_KEYS:   # an earlier fresh_start's choice; check rejects them in PROFILE
         ios.profile.pop(key, None)
-    if onboarding:
-        clash = sorted(keys & set(flat_profile(ios.profile)))
-        if clash:
-            raise ValueError(f"fresh_start(onboarding={onboarding!r}) sets {', '.join(clash)} itself: take "
-                             "the onboarding keys out of PROFILE, or start with fresh_start(ios) instead")
     ios.profile.update(ONBOARDING.get(onboarding, {}))
     ios.reset(onboarding=bool(onboarding))
     ios.default_capture_conditions()

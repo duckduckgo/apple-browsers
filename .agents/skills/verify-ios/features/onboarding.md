@@ -37,7 +37,7 @@ Preconditions:
   reinstalls without skipping onboarding, sets the launch profile keys in `steps.ONBOARDING` (`debug.onboarding.userType`,
   and `debug.onboarding.forceRestorePromptEligible`, true only for the restore prompt), and returns once the first button
   of that screen is visible (`steps.ONBOARDING_INTRO`). Plain `fresh_start(ios)` skips onboarding, so a proof
-  expecting the intro fails there.
+  expecting the intro fails there. Only `fresh_start` sets those two keys: `check` rejects them in `PROFILE`.
 - `forceRestorePromptEligible` stands in for a preserved sync account and device authentication. It only works with
   `userType` `returningUser`: the prompt shows only to returning users.
 - Buttons have no ids; use their labels, with the typographic apostrophe: `label="I’ve been here before"`,

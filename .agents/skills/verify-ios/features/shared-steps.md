@@ -9,9 +9,7 @@
   `fresh_start(ios, onboarding=...)` (`"newUser"`, `"returningUser"`, `"returningUserRestore"`) leaves onboarding
   showing instead: the install doesn't mark it completed, the launch doesn't wait for the address bar (onboarding
   covers it), and the step adds that start's keys from `steps.ONBOARDING` to `PROFILE`, replacing an earlier start's.
-  Every start sets `debug.onboarding.forceRestorePromptEligible`, `false` except for `"returningUserRestore"`. A
-  `PROFILE` that sets those keys itself, nested (`{"debug": {"onboarding": ...}}`), makes the step raise before
-  launching: the app would reject the setting given twice.
+  Every start sets `debug.onboarding.forceRestorePromptEligible`, `false` except for `"returningUserRestore"`.
   It returns once the screen's first button is visible (`steps.ONBOARDING_INTRO`): the intro types its text before
   the buttons appear. Later `ios.launch()` calls neither skip nor force onboarding. See [Onboarding](./onboarding.md).
 - `dismiss_address_bar`: taps the dismiss control if it exists, and does nothing otherwise. The control differs by
@@ -88,6 +86,9 @@ keys and their types. The app rejects an unknown key or a wrong type at launch, 
 
 - Flags go in `FLAGS`, never `featureFlags`. Proofs launch in UI-test mode, which honours flag overrides without
   making the user internal.
+- Onboarding starts go through `fresh_start(ios, onboarding=...)`, never `debug.onboarding.userType` or
+  `debug.onboarding.forceRestorePromptEligible` in `PROFILE`, nested or dotted. `check` rejects them, since the app
+  would reject a key given twice. `debug.onboarding.flowType` is fine: no start sets it.
 - `"internalUser": true` goes only alongside a key that needs it: `privacyConfigURL` or `debug.configURLs.<name>`.
   `check` rejects it on its own or with only other keys, and rejects those two keys without it. Internal-only
   behaviour is then on for the whole run, so the report and manifest record it as a launch condition.

@@ -575,6 +575,12 @@ class PreflightTests(unittest.TestCase):
             "profile as a list": ('"""x"""\nPROFILE = ["tabs"]\ndef run(ios): pass\n', "PROFILE"),
             "flags in the profile": ('"""x"""\nPROFILE = {"featureFlags": {"a": True}}\ndef run(ios): pass\n', "FLAGS"),
             "flattened flag in the profile": ('"""x"""\nPROFILE = {"featureFlags.a": True}\ndef run(ios): pass\n', "FLAGS"),
+            "onboarding user type in the profile": (
+                '"""x"""\nPROFILE = {"debug": {"onboarding": {"userType": "returningUser"}}}\ndef run(ios): pass\n',
+                "fresh_start(ios, onboarding=...)"),
+            "flattened restore prompt key in the profile": (
+                '"""x"""\nPROFILE = {"debug.onboarding.forceRestorePromptEligible": True}\ndef run(ios): pass\n',
+                "debug.onboarding.forceRestorePromptEligible"),
             "internal user on its own": ('"""x"""\nPROFILE = {"internalUser": True}\ndef run(ios): pass\n', "privacyConfigURL"),
             "internal user for keys that don't need it": (
                 '"""x"""\nPROFILE = {"internalUser": True, "tabs": ["https://example.com"]}\ndef run(ios): pass\n',
@@ -599,6 +605,11 @@ class PreflightTests(unittest.TestCase):
             with self.subTest(profile):
                 _, problems = harness.load(self.write(f'"""x"""\nPROFILE = {profile}\ndef run(ios): pass\n'))
                 self.assertEqual(problems, [])
+
+    def test_onboarding_flow_type_is_accepted_in_the_profile(self):
+        _, problems = harness.load(self.write(
+            '"""x"""\nPROFILE = {"debug": {"onboarding": {"flowType": "duckAI"}}}\ndef run(ios): pass\n'))
+        self.assertEqual(problems, [])
 
     def test_profile_is_accepted(self):
         _, problems = harness.load(self.write('"""x"""\nPROFILE = {"settings": {"theme": "dark"}}\ndef run(ios): pass\n'))
@@ -1004,14 +1015,6 @@ class HarnessTests(unittest.TestCase):
             (True, {**theme, "debug.onboarding.userType": "returningUser",
                     "debug.onboarding.forceRestorePromptEligible": False}),
             (False, theme)])
-
-    def test_fresh_start_onto_onboarding_refuses_a_profile_that_sets_its_keys(self):
-        mod = type("Proof", (), {"run": staticmethod(lambda ios: steps.fresh_start(ios, onboarding="newUser"))})
-        r = harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={}, device_obj=self.fake,
-                                profile={"debug": {"onboarding": {"userType": "returningUser"}}})
-        self.assertEqual(r["status"], "error", r)
-        self.assertIn("debug.onboarding.userType", r["reason"])
-        self.assertFalse(hasattr(self.fake, "reset_onboarding"), "it launched anyway")
 
     def test_fresh_start_rejects_an_unknown_onboarding_start(self):
         r = self.run_proof(lambda ios: steps.fresh_start(ios, onboarding="returning"))

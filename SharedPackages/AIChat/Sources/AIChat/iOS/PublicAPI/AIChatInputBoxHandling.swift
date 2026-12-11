@@ -73,6 +73,13 @@ public enum AIChatStatusValue: String, Codable {
     case ready
     case blocked
     case unknown
+
+    /// The page can report statuses this version doesn't know yet. Those decode as `.unknown` instead of failing;
+    /// a missing or non-string status still throws.
+    public init(from decoder: Decoder) throws {
+        let rawValue = try decoder.singleValueContainer().decode(String.self)
+        self = AIChatStatusValue(rawValue: rawValue) ?? .unknown
+    }
 }
 
 public enum AIChatInputBoxVisibility: String, Codable {

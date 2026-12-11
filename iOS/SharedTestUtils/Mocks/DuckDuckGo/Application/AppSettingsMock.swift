@@ -99,7 +99,6 @@ class AppSettingsMock: AppSettings {
     }
 
     var crashCollectionOptInStatus: CrashCollectionOptInStatus = .undetermined
-    var crashCollectionShouldRevertOptedInStatusTrigger: Int = 0
 
     var newTabPageSectionsEnabled: Bool = false
 

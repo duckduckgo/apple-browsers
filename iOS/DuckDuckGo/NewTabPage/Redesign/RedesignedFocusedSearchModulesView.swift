@@ -36,7 +36,7 @@ struct RedesignedFocusedSearchModulesView: View {
     var isAddressBarAtBottom = false
     /// The input card sits at the bottom, so the hatch sits right above it instead of leading the content.
     var placesEscapeHatchAboveInput = false
-    /// Hidden while the input card glides across the hatch's place.
+    /// Hidden while the card moves, until the hatch rides in with it.
     var isEscapeHatchHeld = false
     var inputBottomClearance: CGFloat = 0
     var welcomeBand = DuckAIWelcomeBand()
@@ -140,6 +140,7 @@ struct RedesignedFocusedSearchModulesView: View {
             .allowsHitTesting(showsEscapeHatch)
             .accessibilityHidden(!showsEscapeHatch)
             .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+            .modifier(RidesWithFocusedCard(ride: cardRide))
     }
 
     /// Lines the first module up with where the page draws it in Search mode.

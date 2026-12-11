@@ -318,7 +318,7 @@ final class UTIRenderStateTests: XCTestCase {
         sut.activateFromOmnibar(inputMode: .aiChat, placement: .top)
         XCTAssertTrue(sut.viewController.handler.submitsAIChatOnKeyboardReturn)
 
-        sut.placeOmnibarCard(at: .aboveKeyboardUnderTopBar)
+        sut.placeOmnibarCard(at: .aboveKeyboardUnderTopBar, for: .aiChat)
         _ = sut.commitModeForCardMove(.aiChat)
 
         XCTAssertFalse(sut.viewController.handler.submitsAIChatOnKeyboardReturn)

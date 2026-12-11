@@ -32,11 +32,6 @@ enum InPlaceCrossfade {
     static let maximumWaitForNewLook: TimeInterval = 0.5
     private static let revealKey = "inPlaceCrossfadeReveal"
 
-    static func run(on view: UIView) {
-        fadeOutCurrentLook(of: view)
-        reveal(view)
-    }
-
     /// Hides the view behind a fading bitmap of how it looks now. The view stays hidden until `reveal`.
     static func fadeOutCurrentLook(of view: UIView) {
         guard let container = view.superview else { return }
@@ -67,9 +62,10 @@ enum InPlaceCrossfade {
     }
 
     /// `snapshotView` returns a live replica that keeps mirroring SwiftUI content as it changes; a bitmap stays put.
+    /// Drawn after pending updates, so content just taken out of the look stays out of it.
     private static func frozenSnapshot(of view: UIView) -> UIView {
         let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
-            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
         }
         return UIImageView(image: image)
     }

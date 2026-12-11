@@ -730,8 +730,7 @@ extension MainViewController {
         escapeHatch.map(CardLandingReveal.hold)
     }
 
-    private func revealEscapeHatches(after cardArrival: TimeInterval, coordinator: UnifiedToggleInputCoordinator) {
-        coordinator.contentViewController.releaseEscapeHatch(after: cardArrival)
+    private func revealPageEscapeHatch(after cardArrival: TimeInterval) {
         if let pageEscapeHatch = (newTabPageViewController as? NewTabPageInputTransitionSource)?.focusedEscapeHatchView {
             CardLandingReveal.release(pageEscapeHatch, after: cardArrival)
         }
@@ -779,11 +778,9 @@ extension MainViewController {
         guard placement != coordinator.placement else { return }
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
+        // The hatch rests on the card, so it moves with it instead of crossfading in place.
+        coordinator.contentViewController.holdEscapeHatch()
         backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
-        // A card rising to the top bar glides across the hatch's place; one sinking to the keyboard carries it.
-        if placement == .top {
-            coordinator.contentViewController.holdEscapeHatch()
-        }
         // The page's modules sit against the card, so they move to their new pose with it.
         let placeModulesWithCard: () -> Void = { [weak self] in
             self?.refreshFocusedNewTabPagePose(animated: false)
@@ -791,16 +788,14 @@ extension MainViewController {
         }
         // The content crossfades in place, so its insets for the new card position apply at once.
         let glide = coordinator.contentViewController.placeContentWithoutAnimation {
-            coordinator.placeOmnibarCard(at: placement)
+            coordinator.placeOmnibarCard(at: placement, for: mode)
             return viewCoordinator.focusedCardSlot.move(to: placement, motion: motion) { [weak self] in
                 self?.resizeCard(committing: mode, coordinator: coordinator)
                 placeModulesWithCard()
             }
         }
-        revealEscapeHatches(after: glide.arrivalTime, coordinator: coordinator)
-        if placement == .aboveKeyboardUnderTopBar {
-            coordinator.contentViewController.rideWithCard(glide)
-        }
+        revealPageEscapeHatch(after: glide.arrivalTime)
+        coordinator.contentViewController.rideWithCard(glide)
         // The glide commits the mode, so the new look is the new mode's.
         if let backdropView {
             revealNewLook(of: backdropView, backdrop, coordinator: coordinator)

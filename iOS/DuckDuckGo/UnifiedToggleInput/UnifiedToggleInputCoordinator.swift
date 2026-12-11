@@ -1836,9 +1836,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// Fires when the user picks a mode, before the logo fade that delays `modeChangePublisher`.
     var onModeChangeStarted: ((TextEntryMode) -> Void)?
 
-    /// Places a focused omnibar card between the top bar and the keyboard, before anything moves it there.
-    func placeOmnibarCard(at newPlacement: FocusedInputPlacement) {
+    /// Places a focused omnibar card for `mode`, before anything moves it there. The content takes the mode
+    /// first, so it never shows the old mode's empty state at the new placement.
+    func placeOmnibarCard(at newPlacement: FocusedInputPlacement, for mode: TextEntryMode) {
         guard isOmnibarSession, placement != newPlacement else { return }
+        syncContentInputMode(mode, animated: false)
         notifyingFloatingReturnKeyAvailability { placement = newPlacement }
     }
 

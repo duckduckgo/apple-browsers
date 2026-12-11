@@ -209,7 +209,7 @@ struct FocusedCardRide: Equatable {
 }
 
 /// Starts the content at the card's old place and brings it in with the card, fading in on the way.
-private struct RidesWithFocusedCard: ViewModifier, Animatable {
+struct RidesWithFocusedCard: ViewModifier, Animatable {
     /// Animates towards `ride.count`; the distance left to it is the share of the travel still to go.
     var progress: Double
     let ride: FocusedCardRide

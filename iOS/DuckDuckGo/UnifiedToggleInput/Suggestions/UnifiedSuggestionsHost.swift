@@ -349,13 +349,9 @@ final class UnifiedSuggestionsHost {
         viewModel.setFireTab(value)
     }
 
-    /// Hides the escape hatch while the input card glides across its place.
+    /// Hides the escape hatch while the input card moves.
     func holdEscapeHatch() {
         viewModel.holdEscapeHatch()
-    }
-
-    func releaseEscapeHatch(after delay: TimeInterval) {
-        viewModel.releaseEscapeHatch(after: delay)
     }
 
     func rideWithCard(_ glide: FocusedCardGlide) {

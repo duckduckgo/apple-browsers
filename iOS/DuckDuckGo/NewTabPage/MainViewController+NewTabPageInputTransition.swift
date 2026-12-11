@@ -351,7 +351,7 @@ extension UIView {
                                    animations: @escaping () -> Void) {
         animate(withDuration: duration,
                 delay: delay,
-                options: options.union([.overrideInheritedDuration, .overrideInheritedCurve]),
+                options: options.union([.overrideInheritedDuration, .overrideInheritedCurve, .overrideInheritedOptions]),
                 animations: animations)
     }
 

@@ -382,16 +382,12 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         unifiedSuggestionsHost.slideContentWithCoreAnimation(changes)
     }
 
-    /// Hides the escape hatch while the input card glides across its place.
+    /// Takes the escape hatch out of the content's look; `rideWithCard` brings it back with the card.
     func holdEscapeHatch() {
         unifiedSuggestionsHost?.holdEscapeHatch()
     }
 
-    func releaseEscapeHatch(after delay: TimeInterval) {
-        unifiedSuggestionsHost?.releaseEscapeHatch(after: delay)
-    }
-
-    /// The sections stacked on a bottom card glide in with it.
+    /// Content resting on the card, the escape hatch included, glides in with it.
     func rideWithCard(_ glide: FocusedCardGlide) {
         unifiedSuggestionsHost?.rideWithCard(glide)
     }

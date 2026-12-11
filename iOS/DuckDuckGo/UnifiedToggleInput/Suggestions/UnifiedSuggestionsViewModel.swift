@@ -351,20 +351,21 @@ final class UnifiedSuggestionsViewModel: ObservableObject {
     }
 
     func holdEscapeHatch() {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { isEscapeHatchHeld = true }
+        withoutAnimation { isEscapeHatchHeld = true }
     }
 
-    func releaseEscapeHatch(after delay: TimeInterval) {
-        guard isEscapeHatchHeld else { return }
-        withAnimation(.easeOut(duration: CardLandingReveal.fadeInDuration).delay(delay)) { isEscapeHatchHeld = false }
-    }
-
+    /// The held hatch comes back riding in with the card, so the ride's fade-in is its reveal.
     func rideWithCard(_ glide: FocusedCardGlide) {
+        withoutAnimation { isEscapeHatchHeld = false }
         withAnimation(FocusedCardMover.glideAnimation) {
             cardRide = FocusedCardRide(count: cardRide.count + 1, travel: glide.travel)
         }
+    }
+
+    private func withoutAnimation(_ changes: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, changes)
     }
 
     func setEmbeddedEscapeHatchGeometry(_ geometry: EmbeddedEscapeHatchGeometry?) {

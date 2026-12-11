@@ -83,8 +83,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
 
     @MainActor
     func testVPNPaywallAndPixelOriginsMatchMenuInBothAIChatLayoutsAndPresentations() throws {
-        let impressionPixelNames = [Pixel.Event.subscriptionEntryAppMenuImpression.name, Pixel.Event.aiChatSubscriptionFunnelImpression.name]
-        let clickPixelNames = [Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name, Pixel.Event.aiChatSubscriptionFunnelClick.name]
         let dependencies = try XCTUnwrap(AppDependencyProvider.shared as? AppDependencyProvider)
         let originalSubscriptionManager = dependencies.subscriptionManager
         let subscriptionManager = SubscriptionManagerMock()
@@ -134,17 +132,14 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 }
 
                 XCTAssertEqual(
-                    pixels.actualFireCalls.filter { impressionPixelNames.contains($0.pixel.name) },
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuImpression.name },
                     actions.map {
-                        let event: Pixel.Event = $0.origin == "funnel_appmenu_ios__chat"
-                            ? .aiChatSubscriptionFunnelImpression
-                            : .subscriptionEntryAppMenuImpression
-                        return ExpectedFireCall(pixel: event,
-                                                frequency: .standard,
-                                                additionalParameters: ["origin": $0.origin])
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuImpression,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
                     }
                 )
-                XCTAssertFalse(pixels.actualFireCalls.contains { clickPixelNames.contains($0.pixel.name) })
+                XCTAssertFalse(pixels.actualFireCalls.contains { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name })
 
                 for (origin, action) in actions {
                     let notificationExpectation = expectation(forNotification: .settingsDeepLinkNotification, object: nil) { notification in
@@ -159,14 +154,11 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 }
 
                 XCTAssertEqual(
-                    pixels.actualFireCalls.filter { clickPixelNames.contains($0.pixel.name) },
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name },
                     actions.map {
-                        let event: Pixel.Event = $0.origin == "funnel_appmenu_ios__chat"
-                            ? .aiChatSubscriptionFunnelClick
-                            : .subscriptionEntryAppMenuSubscriptionClick
-                        return ExpectedFireCall(pixel: event,
-                                                frequency: .standard,
-                                                additionalParameters: ["origin": $0.origin])
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
                     }
                 )
             }

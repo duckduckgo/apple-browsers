@@ -998,12 +998,6 @@ extension TabViewController {
                                origin: SubscriptionFunnelOrigin) -> BrowsingMenuEntry {
         let vpnPromoHelper = VPNSubscriptionPromotionHelper(origin: origin)
         let promoStatus = vpnPromoHelper.subscriptionPromoStatus
-        let impressionPixel: Pixel.Event = origin == .aiChatMenu
-            ? .aiChatSubscriptionFunnelImpression
-            : .subscriptionEntryAppMenuImpression
-        let clickPixel: Pixel.Event = origin == .aiChatMenu
-            ? .aiChatSubscriptionFunnelClick
-            : .subscriptionEntryAppMenuSubscriptionClick
         var image: UIImage = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOff : DesignSystemImages.Glyphs.Size24.vpnUnlocked
         var showNotificationDot: Bool = true
         var customDotColor: UIColor?
@@ -1019,11 +1013,11 @@ extension TabViewController {
                 detailBadge = UserText.actionVPNFreeTrialBadge
                 accessibilityLabel = "\(UserText.actionVPN), \(UserText.actionVPNFreeTrialBadge)"
             }
-            pixelFiring?.fire(impressionPixel,
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
                               options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .noPromo:
             showNotificationDot = false
-            pixelFiring?.fire(impressionPixel,
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
                               options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .subscribed:
             if case .connected = AppDependencyProvider.shared.connectionObserver.recentValue {
@@ -1049,7 +1043,7 @@ extension TabViewController {
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
-                pixelFiring?.fire(clickPixel,
+                pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
                                   options: .parameters([AttributionParameter.origin: origin.rawValue]))
             case .subscribed:
                 break

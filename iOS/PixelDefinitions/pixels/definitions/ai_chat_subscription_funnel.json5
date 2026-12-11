@@ -1,7 +1,7 @@
 // https://app.asana.com/1/137249556945/project/414235014887631/task/1211744626927520?focus=true
 {
     "m_aichat_subscription-funnel_impression": {
-        "description": "Fires when a subscription entry point in Duck.ai is shown, reported by the web frontend or the native app menu.",
+        "description": "Fires when the Duck.ai web frontend reports that a subscription entry point became visible.",
         "owners": ["pikorddg"],
         "triggers": ["other"],
         "suffixes": ["platform", "form_factor"],
@@ -12,7 +12,6 @@
                 "description": "Duck.ai subscription entry point that was shown.",
                 "type": "string",
                 "enum": [
-                    "funnel_appmenu_ios__chat",
                     "funnel_duckai_ios__aisidebar",
                     "funnel_duckai_ios__activatesubscription",
                     "funnel_duckai_ios__freelimit",
@@ -28,7 +27,7 @@
         ]
     },
     "m_aichat_subscription-funnel_click": {
-        "description": "Fires when the user taps a subscription entry point in Duck.ai, reported by the web frontend or the native app menu.",
+        "description": "Fires when the Duck.ai web frontend reports that the user tapped a subscription entry point.",
         "owners": ["pikorddg"],
         "triggers": ["other"],
         "suffixes": ["platform", "form_factor"],
@@ -39,7 +38,6 @@
                 "description": "Duck.ai subscription entry point that was tapped.",
                 "type": "string",
                 "enum": [
-                    "funnel_appmenu_ios__chat",
                     "funnel_duckai_ios__aisidebar",
                     "funnel_duckai_ios__activatesubscription",
                     "funnel_duckai_ios__freelimit",

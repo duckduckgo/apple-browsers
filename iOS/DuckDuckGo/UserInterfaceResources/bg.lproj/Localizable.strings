@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Можете също да превеждате страници от менюто на браузъра.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo превежда страниците поверително на устройството на няколко езика.";
+"settings.translations.description.accuracy" = "DuckDuckGo превежда страниците поверително на устройството на няколко езика. Преводите може да не са винаги точни.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Езикови пакети";
@@ -6357,6 +6357,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Превежда се…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Превод на страницата";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

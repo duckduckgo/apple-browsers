@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find the GitHub login to assign an agent PR to.
 
-The agent worker opens PRs with a "Task/Issue URL:" line pointing at the
+The agent worker opens PRs with an "Asana:" line pointing at the
 Asana task it worked on. This script reads that task's assignee and maps it
 to a GitHub login through the GitHub → Asana user map, then writes
 ``login=<login>`` to ``GITHUB_OUTPUT`` (empty when there's no one to assign).
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Optional
 
 ASANA_BASE = "https://app.asana.com/api/1.0"
-TASK_LINE_PATTERN = re.compile(r"^Task/Issue URL:\s*(\S*app\.asana\.com\S*)", re.MULTILINE)
+TASK_LINE_PATTERN = re.compile(r"^(?:Asana|Task/Issue URL):\s*(\S*app\.asana\.com\S*)", re.MULTILINE)
 GID_PATTERN = re.compile(r"\d{10,}")
 LOGIN_PATTERN = re.compile(r"[A-Za-z0-9_.-]+")
 
@@ -39,7 +39,7 @@ class AsanaError(RuntimeError):
 
 
 def task_gid_from_body(body: str) -> Optional[str]:
-    """Return the Asana task gid from the PR's "Task/Issue URL:" line."""
+    """Return the Asana task gid from the PR's first "Asana:" or "Task/Issue URL:" line with a link."""
     match = TASK_LINE_PATTERN.search(body or "")
     if not match:
         return None

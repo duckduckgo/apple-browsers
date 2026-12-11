@@ -4,8 +4,9 @@ A proof is a short Python file written for one change, saved with its evidence, 
 claim; it defines `run(mac)` and may set `FLAGS = {"caseName": True}` (FeatureFlag cases to pin), `LIVE = ["duck.ai"]`
 (live services it depends on: any other non-local host the app loaded is flagged in the report) and
 `AUTOMATION = True` (start the AutomationServer for `url()` and `navigate()`, and collect the hosts the app loaded;
-it turns off popup blocking and the quit survey, so never use it to verify either) and `CONDITIONS` (what screenshots
-depend on: set before the proof, undone after it; see CONDITION_KEYS).
+it turns off popup blocking and the quit survey, so never use it to verify either), `CONDITIONS` (what screenshots
+depend on: set before the proof, undone after it; see CONDITION_KEYS) and `DEFAULTS = {"key": True}` (app user defaults
+written before launch, for state the app reads only at launch and no flag or setting reaches).
 
 Every action goes through verify.sh, the low-level layer. The harness keeps one run record (the checks in the order
 they ran, problems, warnings, notes, unverified items, the phase reached); the verdict and report.md come from it alone.
@@ -44,6 +45,7 @@ FIXTURE = os.path.join(SKILL, "fixture")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 SSH_OPTS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=15")   # as verify.sh
 BASE_OUTCOMES = ("fail", "pass", "unchanged")
+DEFAULT_TYPES = {bool: "bool", int: "int", str: "string"}   # a proof's DEFAULTS value -> `defaults write -<type>`
 sys.path.insert(0, SCRIPTS)
 import vhelp  # noqa: E402
 
@@ -335,6 +337,11 @@ class Mac:
         """A real mouse click at the element's center."""
         return self._act(f"click({target!r})", "clickel", target, *([f"nth={nth}"] if nth is not None else []))
 
+    def activate(self):
+        """Setup only: bring the app back to the front after another app took it (a page the app opened in the default
+        browser, say), as a user clicking its window would. It never stands in for the action under proof."""
+        return self._act("activate()", "activate")
+
     def type(self, text):
         """Typed into the focused text element; refused when nothing that takes text has keyboard focus."""
         return self._act(f"type({text!r})", "type", text)
@@ -597,6 +604,10 @@ def load(path, checkout=ROOT):
     if not isinstance(getattr(mod, "AUTOMATION", False), bool):
         problems.append("AUTOMATION must be True or False")
     problems += condition_problems(getattr(mod, "CONDITIONS", {}))
+    defaults = getattr(mod, "DEFAULTS", {})
+    if not isinstance(defaults, dict) or not all(isinstance(k, str) and k and type(v) in DEFAULT_TYPES
+                                                 for k, v in defaults.items()):
+        problems.append("DEFAULTS must map user defaults keys to True/False, a whole number or a string")
     return mod, problems
 
 
@@ -754,6 +765,9 @@ def run_one(mod, proof, evidence, topic, target, video, checkout, rerun, shown_d
             rec.notes.append(f"FLAGS: {name} is not defined on the base revision, so this run doesn't pin it")
         for name, on in flags.items():
             mac._do("flag", name, "on" if on else "off")
+        for key, value in getattr(mod, "DEFAULTS", {}).items():   # verify.sh remembers each one for cleanup
+            mac._do("set-default", key, DEFAULT_TYPES[type(value)], str(value).lower() if type(value) is bool else value)
+            rec.notes.append(f"DEFAULTS: {key} = {value!r}, written before launch")
         mac._do("build", checkout, *(["--automation"] if mac.automation else []),
                 "--language", conditions.get("language", "en"), "--locale", conditions.get("locale", "en_US"))
         doctor = mac._do("doctor")

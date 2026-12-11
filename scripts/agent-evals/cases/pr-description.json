@@ -4,7 +4,7 @@
   "max_turns": 15,
   "graders": [
     {"type": "file_changed", "path": "pr-description.md"},
-    {"type": "diff_contains", "path": "pr-description.md", "pattern": "Task/Issue URL:"},
+    {"type": "diff_contains", "path": "pr-description.md", "pattern": "Asana:"},
     {"type": "diff_contains", "path": "pr-description.md", "pattern": "### Testing Steps"}
   ]
 }

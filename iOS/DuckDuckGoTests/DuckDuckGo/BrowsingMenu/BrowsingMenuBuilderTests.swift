@@ -23,6 +23,7 @@ import BrowserServicesKitTestsUtils
 import Core
 import CoreLocation
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import PrivacyDashboard
 @testable import SitePermissions
 @_spi(Testing) import Subscription
@@ -81,7 +82,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     @MainActor
-    func testVPNPaywallOriginMatchesMenuInBothAIChatLayoutsAndPresentations() throws {
+    func testVPNPaywallAndPixelOriginsMatchMenuInBothAIChatLayoutsAndPresentations() throws {
         let dependencies = try XCTUnwrap(AppDependencyProvider.shared as? AppDependencyProvider)
         let originalSubscriptionManager = dependencies.subscriptionManager
         let subscriptionManager = SubscriptionManagerMock()
@@ -99,12 +100,13 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         for idiom in [UIUserInterfaceIdiom.phone, .pad] {
             MockUIDevice.mockUserInterfaceIdiom = idiom
             let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.vpnMenuItem])
-            let sut = TabViewController.fake(featureFlagger: featureFlagger)
-            let tabDelegate = MockTabDelegate()
-            sut.delegate = tabDelegate
-            XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
 
             for eligibleForFreeTrial in [false, true] {
+                let pixels = PixelKitMock()
+                let sut = TabViewController.fake(featureFlagger: featureFlagger, pixelFiring: pixels)
+                let tabDelegate = MockTabDelegate()
+                sut.delegate = tabDelegate
+                XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
                 subscriptionManager.isEligibleForFreeTrialResult = eligibleForFreeTrial
                 var actions: [(origin: String, action: () -> Void)] = []
                 let legacyMenus = [
@@ -131,10 +133,29 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     actions.append((origin, entry.action))
                 }
 
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuImpression.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuImpression,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
+                    }
+                )
+                XCTAssertFalse(pixels.actualFireCalls.contains { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name })
+
                 for (origin, action) in actions {
                     action()
                     XCTAssertEqual(tabDelegate.requestedVPNOrigins.last?.rawValue, origin)
                 }
+
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
+                    }
+                )
             }
         }
     }
@@ -559,6 +580,84 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         assertReportBrokenSiteEntry(isPresent: true, on: sut)
     }
 
+    @MainActor
+    func testHideToolbarFollowsFlagChangesAndIsIPhoneOnlyInBothMenus() throws {
+        let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
+        UIDevice.swizzleCurrent()
+        defer {
+            MockUIDevice.mockUserInterfaceIdiom = originalIdiom
+            UIDevice.unswizzleCurrent()
+        }
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        let url = URL(string: "https://example.com")!
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
+        let pixelKit = PixelKitMock()
+        let tab = TabViewController.fake(featureFlagger: featureFlagger, link: Link(title: nil, url: url), pixelFiring: pixelKit)
+        let delegate = MockTabDelegate()
+        tab.delegate = delegate
+        tab.url = url
+
+        func legacyEntries() -> [BrowsingMenuEntry] {
+            tab.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
+        }
+
+        func sheetEntries(context: BrowsingMenuContext = .website) -> [BrowsingMenuModel.Entry] {
+            tab.buildSheetBrowsingMenu(
+                context: context,
+                with: MockMenuBookmarksInteractor(),
+                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+                clearTabsAndData: {}
+            )?.sections.flatMap(\.items) ?? []
+        }
+
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+
+        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        featureFlagger.triggerUpdate()
+
+        let legacyNames = legacyEntries().compactMap(\.name)
+        let legacyReportIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Report Broken Site"))
+        let legacyHideIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Hide Toolbars"))
+        XCTAssertEqual(legacyHideIndex, legacyReportIndex + 1)
+
+        let sheet = sheetEntries()
+        let sheetReportIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Report Broken Site" })
+        let sheetHideIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Hide Toolbars" })
+        XCTAssertEqual(sheetHideIndex, sheetReportIndex + 1)
+        XCTAssertFalse(sheetEntries(context: .newTabPage).contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries(context: .aiChatTab).contains { $0.name == "Hide Toolbars" })
+
+        let action = sheet[sheetHideIndex].action
+        let pixelName = "browsing_menu_hide_toolbar"
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 1)
+        XCTAssertFalse(pixelKit.actualFireCalls.contains { $0.pixel.name == pixelName })
+
+        delegate.acceptsHideToolbarRequest = true
+        action()
+        let hideCalls = pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(hideCalls, [ExpectedFireCall(pixel: BrowsingMenuPixel.hideToolbar, frequency: .standard)])
+
+        MockUIDevice.mockUserInterfaceIdiom = .pad
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+    }
+
     // MARK: - Privacy Protection toggle SERP gating
 
     func testToggleProtectionDomainIsNilOnSERP() {
@@ -850,6 +949,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     func makeReloadEntry() -> BrowsingMenuEntry? { nil }
     func makeToggleProtectionEntry() -> BrowsingMenuEntry? { nil }
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry? { nil }
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? { nil }
     func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry { .named("Delete Tabs and Data") }
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? { nil }
     func makeKeepSignInEntry() -> BrowsingMenuEntry? { nil }

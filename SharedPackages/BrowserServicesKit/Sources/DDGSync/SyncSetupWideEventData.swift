@@ -27,7 +27,7 @@ public final class SyncSetupWideEventData: WideEventData {
         featureName: "sync-setup",
         mobileMetaType: "ios-sync-setup",
         desktopMetaType: "macos-sync-setup",
-        version: "1.0.1"
+        version: "1.0.2"
     )
 
     public static let currentLaunchID = UUID().uuidString

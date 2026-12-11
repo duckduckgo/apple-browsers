@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Du kan også få oversatt sider fra nettlesermenyen.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo oversetter sider på noen få språk, privat på enheten din.";
+"settings.translations.description.accuracy" = "DuckDuckGo oversetter sider på noen få språk, privat på enheten din. Oversettelser er ikke alltid nøyaktige.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Språkpakker";
@@ -6357,6 +6357,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Oversetter…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Oversett siden";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

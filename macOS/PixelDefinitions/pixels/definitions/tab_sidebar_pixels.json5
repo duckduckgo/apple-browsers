@@ -1,0 +1,123 @@
+// Vertical tab sidebar usage (see TabSidebarPixel.swift)
+{
+    "tab-sidebar_enabled_macos": {
+        "description": "The user turned on Show Tabs Vertically. Not sent when the app changes the setting itself.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "source",
+                "description": "Where the user turned it on: the Appearance settings, a tab's context menu, the toolbar's context menu, a sidebar context menu (empty space or the traffic-light row), or the sidebar's options (⋯) menu.",
+                "type": "string",
+                "enum": ["settings", "tab-menu", "toolbar-menu", "sidebar-menu", "options-menu"]
+            }
+        ]
+    },
+    "tab-sidebar_disabled_macos": {
+        "description": "The user turned off Show Tabs Vertically, going back to the tab bar. Not sent when the app changes the setting itself.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "source",
+                "description": "Where the user turned it off: the Appearance settings, a tab's context menu, the toolbar's context menu, a sidebar context menu (empty space or the traffic-light row), or the sidebar's options (⋯) menu.",
+                "type": "string",
+                "enum": ["settings", "tab-menu", "toolbar-menu", "sidebar-menu", "options-menu"]
+            }
+        ]
+    },
+    "tab-sidebar_collapsed_macos": {
+        "description": "The user collapsed the open tab sidebar to the rail of favicons. Not sent for full screen hiding the sidebar.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "source",
+                "description": "How: the sidebar's toggle button, the View menu item or its keyboard shortcut, or dragging the sidebar's edge narrower than the collapse width (one per drag).",
+                "type": "string",
+                "enum": ["toggle-button", "main-menu", "edge-drag"]
+            }
+        ]
+    },
+    "tab-sidebar_expanded_macos": {
+        "description": "The user docked the tab sidebar open from the rail. Not sent for leaving full screen.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "source",
+                "description": "How: the sidebar's toggle button, the View menu item or its keyboard shortcut, or dragging the rail's edge wider than the collapse width (one per drag).",
+                "type": "string",
+                "enum": ["toggle-button", "main-menu", "edge-drag"]
+            }
+        ]
+    },
+    "tab-sidebar_expand-while-hovering_enabled_macos": {
+        "description": "The user turned on Expand While Hovering in the tab sidebar's options (⋯) menu.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "tab-sidebar_expand-while-hovering_disabled_macos": {
+        "description": "The user turned off Expand While Hovering in the tab sidebar's options (⋯) menu.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "tab-sidebar_hover-panel_opened_macos": {
+        "description": "The tab sidebar's rail opened over the page because the pointer rested on it, with Expand While Hovering on.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "tab-sidebar_tab_reordered_macos": {
+        "description": "The user moved a tab to a new position in the tab sidebar, by dragging it or with the VoiceOver move actions.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "section",
+                "description": "Which list the tab moved within: the pinned tabs or the other tabs.",
+                "type": "string",
+                "enum": ["pinned", "tabs"]
+            }
+        ]
+    },
+    "tab-sidebar_resized_macos": {
+        "description": "The user finished dragging the open tab sidebar's edge to a new width, without collapsing it to the rail.",
+        "owners": ["kemiljk"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": ["appVersion", "channel"]
+    },
+    "tab-sidebar_in-use_macos": {
+        "description": "The app launched or became active with Show Tabs Vertically on. Sent at most once a day.",
+        "owners": ["kemiljk"],
+        "triggers": ["startup"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "layout",
+                "description": "How new windows show the sidebar: as the rail of favicons, or open with tab titles.",
+                "type": "string",
+                "enum": ["rail", "expanded"]
+            }
+        ]
+    }
+}

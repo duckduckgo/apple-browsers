@@ -229,7 +229,8 @@ extension Preferences {
 
                 if model.isTabSidebarAvailable {
                     PreferencePaneSection(UserText.tabs) {
-                        ToggleMenuItem(UserText.showTabsInSidebar, isOn: $model.showTabsInSidebar)
+                        ToggleMenuItem(UserText.showTabsInSidebar, isOn: Binding(get: { model.showTabsInSidebar },
+                                                                                  set: { model.setShowTabsInSidebar($0, source: .settings) }))
                             .accessibilityIdentifier("Preferences.AppearanceView.showTabsInSidebarToggle")
                     }
                 }

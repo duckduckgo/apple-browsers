@@ -51,6 +51,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     private let adapter: TabSidebarContentAdapter
     private let appearancePreferences: AppearancePreferences
+    private let instrumentation: TabSidebarInstrumentation
     private weak var mainView: MainView?
     private weak var navigationBar: NavigationBarViewController?
 
@@ -79,12 +80,16 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     private lazy var listWidthConstraint = listView.widthAnchor.constraint(equalToConstant: width)
     /// Bumped by each presentation change, so a superseded collapse doesn't narrow the list when it ends.
     private var animationGeneration = 0
+    /// The layout and expanded width when the current edge drag began.
+    private var dragStart: (layout: TabSidebarLayout, width: CGFloat)?
 
     init(adapter: TabSidebarContentAdapter,
          appearancePreferences: AppearancePreferences,
-         themeManager: ThemeManaging) {
+         themeManager: ThemeManaging,
+         instrumentation: TabSidebarInstrumentation = DefaultTabSidebarInstrumentation()) {
         self.adapter = adapter
         self.appearancePreferences = appearancePreferences
+        self.instrumentation = instrumentation
         self.themeManager = themeManager
         self.state = TabSidebarPresentationState(layout: appearancePreferences.isTabSidebarCompact ? .compact : .expanded)
         self.expandedWidth = Self.clampedWidth(appearancePreferences.tabSidebarWidth ?? Constants.defaultWidth)
@@ -160,15 +165,19 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// The titlebar's and the list's empty-space menu.
     private func makeSidebarMenu() -> NSMenu {
         let menu = NSMenu()
-        let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsHorizontally), keyEquivalent: "")
+        let item = NSMenuItem(title: UserText.showTabsVertically, action: #selector(showTabsHorizontallyFromSidebarMenu), keyEquivalent: "")
         item.target = self
         item.state = .on
         menu.addItem(item)
         return menu
     }
 
-    @objc private func showTabsHorizontally() {
-        appearancePreferences.showTabsInSidebar = false
+    @objc private func showTabsHorizontallyFromSidebarMenu() {
+        appearancePreferences.setShowTabsInSidebar(false, source: .sidebarMenu, instrumentation: instrumentation)
+    }
+
+    @objc private func showTabsHorizontallyFromOptions() {
+        appearancePreferences.setShowTabsInSidebar(false, source: .optionsMenu, instrumentation: instrumentation)
     }
 
     override func viewDidLoad() {
@@ -284,7 +293,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     @objc private func optionsButtonClicked(_ sender: NSButton) {
         let menu = NSMenu()
-        let horizontal = NSMenuItem(title: UserText.showTabsHorizontally, action: #selector(showTabsHorizontally), keyEquivalent: "")
+        let horizontal = NSMenuItem(title: UserText.showTabsHorizontally, action: #selector(showTabsHorizontallyFromOptions), keyEquivalent: "")
         horizontal.target = self
         menu.addItem(horizontal)
         let hover = NSMenuItem(title: UserText.tabSidebarExpandWhileHovering, action: #selector(toggleExpandWhileHovering), keyEquivalent: "")
@@ -300,6 +309,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     /// Either way, the sidebar goes back to the rail.
     @objc private func toggleExpandWhileHovering() {
         appearancePreferences.tabSidebarExpandsOnHover.toggle()
+        instrumentation.expandWhileHoveringChanged(isOn: appearancePreferences.tabSidebarExpandsOnHover)
         if presentation == .expanded {
             handle(.toggle, animated: true)
         } else {
@@ -322,7 +332,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     }
 
     @objc private func toggleButtonClicked(_ sender: Any?) {
-        handle(.toggle, animated: true)
+        handle(.toggle, source: .toggleButton, animated: true)
     }
 
     /// The toggle's trailing edge in the navigation bar, beside the rail; `nil` while the sidebar is open or hidden.
@@ -437,7 +447,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
     // MARK: - Presentation
 
     /// Applies `event`; the toolbar button, View menu, shortcut and edge snaps unfurl the sidebar.
-    func handle(_ event: TabSidebarPresentationState.Event, animated: Bool = false) {
+    /// - Parameter source: The user's control, when they changed the layout; `nil` for anything the app does.
+    func handle(_ event: TabSidebarPresentationState.Event, source: TabSidebarPixel.LayoutSource? = nil, animated: Bool = false) {
         // Docking from the hover panel keeps the open list where it is; the page then makes room.
         endPeek()
         let (oldPresentation, oldLayout) = (presentation, state.layout)
@@ -445,6 +456,9 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         // New windows open in the last layout chosen; full screen alone doesn't choose one.
         if state.layout != oldLayout {
             appearancePreferences.isTabSidebarCompact = state.layout == .compact
+            if let source {
+                instrumentation.layoutChanged(to: state.layout, source: source)
+            }
         }
         guard presentation != oldPresentation else { return }
         apply(animated: animated)
@@ -526,6 +540,9 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             return
         }
         self.isPeeking = isPeeking
+        if isPeeking {
+            instrumentation.hoverPanelOpened()
+        }
         animationGeneration += 1
         let generation = animationGeneration
         resizeHandle.isHidden = isPeeking
@@ -566,6 +583,8 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     /// Follows a drag of the sidebar's edge: narrower than `collapseWidth` snaps to the rail, wider expands it again.
     private func resize(to proposedWidth: CGFloat, isFinished: Bool) {
+        let start = dragStart ?? (state.layout, expandedWidth)
+        dragStart = isFinished ? nil : start
         let wasCompact = state.layout == .compact
         let oldPresentation = presentation
         state.handle(.dragged(width: proposedWidth))
@@ -580,8 +599,20 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
             listWidthConstraint.constant = width
             mainView?.layoutTabSidebar(width: width, isHidden: false, animated: false)
         }
-        if isFinished, state.layout == .expanded {
-            appearancePreferences.tabSidebarWidth = expandedWidth
+        if isFinished {
+            if state.layout == .expanded {
+                appearancePreferences.tabSidebarWidth = expandedWidth
+            }
+            reportDrag(from: start)
+        }
+    }
+
+    /// One report per drag, from where it began to where it ended, however often it crossed the collapse width.
+    private func reportDrag(from start: (layout: TabSidebarLayout, width: CGFloat)) {
+        if state.layout != start.layout {
+            instrumentation.layoutChanged(to: state.layout, source: .edgeDrag)
+        } else if state.layout == .expanded, expandedWidth != start.width {
+            instrumentation.sidebarResized()
         }
     }
 }

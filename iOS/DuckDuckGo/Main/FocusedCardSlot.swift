@@ -98,13 +98,13 @@ final class FocusedCardSlot {
         layout = .top
     }
 
-    /// Runs inside the dismiss animation, which takes the card back to the top bar or fades the address bar in there.
-    func leaveKeyboardForDismiss(entry: FocusedCardEntry) {
+    /// Runs inside the dismiss animation. A card landing on the address bar travels back up into it, as the
+    /// New Tab Page's does; otherwise it sinks away while the address bar fades in at the top.
+    func leaveKeyboardForDismiss(entry: FocusedCardEntry, landsOnAddressBar: Bool) {
         guard layout == .aboveKeyboard else { return }
-        switch entry {
-        case .travelsWithPage:
+        if entry == .travelsWithPage || landsOnAddressBar {
             layouts.applyCardTopLayout()
-        case .staysAtKeyboard:
+        } else {
             mover.sinkAway(by: space.bounds.maxY - card.frame.maxY, applyLayout: layouts.applyRestingAddressBarLayout)
             layouts.revealRestingAddressBar()
         }
@@ -124,6 +124,11 @@ final class FocusedCardSlot {
     func reset() {
         mover.stop()
         settle(at: .top)
+    }
+
+    /// For an exit whose next screen draws the same bar: it goes at once instead of folding away.
+    func hideTopBarInPlace() {
+        topBar?.hideInPlace()
     }
 
     // MARK: - Private

@@ -927,7 +927,7 @@ class MainViewCoordinator {
 
     /// Call inside an animation context — alpha swap is deferred to completion to avoid a crossfade gap.
     func animateUnifiedToggleInputOmnibarDismissLayout(reattachingOmnibar: Bool = true) {
-        focusedCardSlot.leaveKeyboardForDismiss(entry: focusedCardEntry)
+        focusedCardSlot.leaveKeyboardForDismiss(entry: focusedCardEntry, landsOnAddressBar: reattachingOmnibar)
         if addressBarPosition.isBottom {
             if isInMinimalChromeLayout {
                 applyMinimalChromeBottomLayout(pinnedToScreenBottom: true)

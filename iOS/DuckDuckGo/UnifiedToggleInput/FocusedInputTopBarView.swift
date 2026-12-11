@@ -102,6 +102,17 @@ final class FocusedInputTopBarView: UIView {
         }
     }
 
+    /// Hides at once with Chats back under Back, ready for the next time the bar appears.
+    func hideInPlace() {
+        guard isShown else { return }
+        isShown = false
+        isUserInteractionEnabled = false
+        layer.removeAllAnimations()
+        chatsPill.layer.removeAllAnimations()
+        alpha = 0
+        chatsPill.transform = chatsUnderBack
+    }
+
     /// Where Chats sits stacked under Back: one button and its spacing towards the leading edge.
     private var chatsUnderBack: CGAffineTransform {
         let distance = Metrics.buttonSize + Metrics.buttonSpacing

@@ -315,6 +315,10 @@ private extension MainViewController {
     }
 
     func handleHideOmnibarEditingIntent(animated: Bool, reattachingOmnibar: Bool) {
+        if unifiedToggleInputCoordinator?.hasSubmittedPrompt == true {
+            // The chat's own header takes the top bar's place, so nothing in it moves.
+            viewCoordinator.focusedCardSlot.hideTopBarInPlace()
+        }
         if viewCoordinator.newTabPageInputPresentation.transition == .inlineInput,
            let coordinator = unifiedToggleInputCoordinator {
             dismissInlineNewTabPageInput(coordinator: coordinator, animated: animated)

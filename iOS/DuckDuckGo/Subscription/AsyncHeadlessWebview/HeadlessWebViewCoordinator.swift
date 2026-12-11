@@ -41,6 +41,7 @@ final class HeadlessWebViewCoordinator: NSObject {
     enum Constants {
         static let contentTypeJS = "document.contentType"
         static let externalSchemes =  ["tel", "sms", "facetime"]
+        static let subframeSchemes = ["https", "about"]
     }
     
     private var webViewURLObservation: NSKeyValueObservation?
@@ -181,6 +182,17 @@ extension HeadlessWebViewCoordinator: WKNavigationDelegate {
             return
         }
         
+        // With an allowlist, subframes skip it but may only load https and about: pages
+        let hasAllowlist = !(settings.allowedDomains?.isEmpty ?? true)
+        guard !hasAllowlist || (navigationAction.targetFrame?.isMainFrame ?? true) else {
+            let isSubframeAllowed = Constants.subframeSchemes.contains(scheme)
+            if !isSubframeAllowed {
+                Logger.subscription.debug("HeadlessWebViewCoordinator - webView(_:decidePolicyFor:decisionHandler:) Subframe .cancel: \(url.shortDescription)")
+            }
+            decisionHandler(isSubframeAllowed ? .allow : .cancel)
+            return
+        }
+
         // Handle custom schemes (e.g., tel:, facetime:, etc.)
         if Constants.externalSchemes.contains(scheme), UIApplication.shared.canOpenURL(url) {
             UIApplication.shared.open(url)

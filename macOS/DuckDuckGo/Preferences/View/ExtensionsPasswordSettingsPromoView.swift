@@ -125,6 +125,7 @@ struct ExtensionsPasswordSettingsPromoView: View {
         case .install(let listing, _):
             HStack(spacing: Metrics.buttonSpacing) {
                 Button(UserText.notNow, action: onDismiss)
+                    .buttonStyle(DismissActionButtonStyle(stateColors: .themedDismissButton))
                 primaryButton(UserText.extensionsPromoInstallButton) {
                     onAddExtension(listing)
                 }
@@ -136,9 +137,7 @@ struct ExtensionsPasswordSettingsPromoView: View {
 
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(.borderedProminent)
-            // On the button alone: a tint on the row would also color "Not Now".
-            .rebrandedControlTint()
+            .buttonStyle(DefaultActionButtonStyle(enabled: true, stateColors: .themedActionButton))
     }
 
     private enum Metrics {

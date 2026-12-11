@@ -2639,7 +2639,7 @@ class TabViewController: UIViewController {
     /// other user scripts run in subframes either way. Not offered again for a page that already crashed with user scripts
     /// in the main frame only.
     private var shouldOfferReloadWithoutProtections: Bool {
-        featureFlagger.isFeatureOn(.tabTerminationReducedReload) && userScriptScope.committed != .mainFrameOnly
+        featureFlagger.isFeatureOn(.tabTerminationReducedReload) && userScriptScope.canOfferMainFrameOnly
     }
 
     private func setNativeErrorPageVisible(_ isVisible: Bool) {
@@ -2831,7 +2831,7 @@ class TabViewController: UIViewController {
                                 enabledFeatures: enabledFeatures,
                                 allowlisted: isAllowlisted,
                                 denylisted: false,
-                                userScriptsMainFrameOnly: userScriptScope.committed == .mainFrameOnly)
+                                userScriptsMainFrameOnly: userScriptScope.isMainFrameOnly)
     }
  
     private func onPrivacyInfoChanged() {
@@ -5720,8 +5720,7 @@ extension TabViewController: WKUIDelegate {
     /// Call right before reloading after a web content process termination, to report how that reload ends.
     /// A reduced reload keeps only essential user scripts in subframes for the reloaded page.
     func beginTerminationReload(_ attempt: TerminationReloadMonitor.Attempt) {
-        // The user chose main-frame-only scripts for this page on the error page; a later termination reload keeps that.
-        guard userScriptScope.committed != .mainFrameOnly else {
+        guard !userScriptScope.isMainFrameOnly else {
             terminationReloadMonitor.begin(.init(recovery: attempt.recovery, mode: .mainFrameOnly, termination: attempt.termination))
             limitNextReload(to: .mainFrameOnly)
             return
@@ -6100,10 +6099,8 @@ extension TabViewController: UserContentControllerDelegate {
     /// A page with limited user scripts keeps the limit unless our protections for its site changed.
     private func reloadAfterProtectionsChange() {
         let isProtected = privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host)
-        if userScriptScope.committed != .allFrames, isProtected == userScriptScope.committedPageWasProtected {
-            userScriptScope.arm(userScriptScope.committed, item: webView.backForwardList.currentItem, url: webView.url ?? url,
-                                pageWasProtected: isProtected)
-        }
+        userScriptScope.armReloadKeepingLimit(item: webView.backForwardList.currentItem, url: webView.url ?? url,
+                                              pageIsProtected: isProtected)
         reload()
     }
 

@@ -36,17 +36,43 @@ final class TabUserScriptScope {
 
     typealias Scope = UserContentController.UserScriptFrameScope
 
+    /// A limit on user scripts in subframes. No limit (`nil`) means all user scripts in all frames.
+    /// A class, so a back/forward list item can keep its document's limit in an `NSMapTable`.
+    final class Limit {
+        /// Never `.allFrames`.
+        let scope: Scope
+        /// Whether our protections were on for the page's site when its user scripts were limited.
+        let pageWasProtected: Bool?
+
+        /// `nil` for `.allFrames`, which is no limit.
+        init?(_ scope: Scope, pageWasProtected: Bool?) {
+            guard scope != .allFrames else { return nil }
+            self.scope = scope
+            self.pageWasProtected = pageWasProtected
+        }
+    }
+
+    /// Limit of the displayed document.
+    private var committedLimit: Limit? {
+        didSet { reportLimitsSubframes() }
+    }
+    /// Limit the user content controller has: documents and frames created from now on get it.
+    private var appliedLimit: Limit? {
+        didSet { reportLimitsSubframes() }
+    }
+
     /// Scope of the displayed document.
-    private(set) var committed: Scope = .allFrames {
-        didSet { reportLimitsSubframes() }
-    }
-    /// Scope the user content controller has: documents and frames created from now on get it.
-    private(set) var applied: Scope = .allFrames {
-        didSet { reportLimitsSubframes() }
-    }
+    var committed: Scope { committedLimit?.scope ?? .allFrames }
+    /// Scope the user content controller has.
+    var applied: Scope { appliedLimit?.scope ?? .allFrames }
     /// Whether our protections were on for the displayed document's site when its user scripts were limited.
-    private(set) var committedPageWasProtected: Bool?
-    private var appliedPageWasProtected: Bool?
+    var committedPageWasProtected: Bool? { committedLimit?.pageWasProtected }
+
+    /// The user chose user scripts in the main frame only for the displayed document on the error page.
+    /// A later termination reload of it keeps that.
+    var isMainFrameOnly: Bool { committed == .mainFrameOnly }
+    /// The error page can offer user scripts in the main frame only: the displayed document doesn't run that way yet.
+    var canOfferMainFrameOnly: Bool { !isMainFrameOnly }
 
     /// True while the displayed document, or the one being loaded, runs without some user scripts in subframes.
     var limitsSubframes: Bool { committed != .allFrames || applied != .allFrames }
@@ -57,25 +83,14 @@ final class TabUserScriptScope {
     private var reportedLimitsSubframes = false
 
     private struct Arm {
-        let scope: Scope
+        let limit: Limit?
         weak var item: NSObject?
         let hasItem: Bool
         let url: URL?
         let showsToast: Bool
-        let pageWasProtected: Bool?
         var isClientRedirect = false
         /// The app declined the scheduled navigation and loads the same request itself.
         var isReissued = false
-    }
-
-    /// The limit of the document a back/forward list item shows.
-    private final class DocumentLimit {
-        let scope: Scope
-        let pageWasProtected: Bool?
-        init(scope: Scope, pageWasProtected: Bool?) {
-            self.scope = scope
-            self.pageWasProtected = pageWasProtected
-        }
     }
 
     private final class NavigationRecord {
@@ -93,7 +108,7 @@ final class TabUserScriptScope {
     private let navigations = NSMapTable<AnyObject, NavigationRecord>.weakToStrongObjects()
     /// Limits of the documents of back/forward list items, for a restore from the back/forward cache. No entry: all
     /// user scripts.
-    private let itemLimits = NSMapTable<NSObject, DocumentLimit>.weakToStrongObjects()
+    private let itemLimits = NSMapTable<NSObject, Limit>.weakToStrongObjects()
     private var allowedNavigation: (isBackForward: Bool, armed: Arm?)?
     private var lastAllowedURL: URL?
     private var receivedMainFrameResponse = false
@@ -115,7 +130,15 @@ final class TabUserScriptScope {
     /// The next navigation to `item` at `url`, a reload or a load of the same page, gets `scope`.
     /// `pageWasProtected` is whether our protections are on for the page's site.
     func arm(_ scope: Scope, item: NSObject?, url: URL?, showsToast: Bool = false, pageWasProtected: Bool? = nil) {
-        arm = Arm(scope: scope, item: item, hasItem: item != nil, url: url, showsToast: showsToast, pageWasProtected: pageWasProtected)
+        arm = Arm(limit: Limit(scope, pageWasProtected: pageWasProtected), item: item, hasItem: item != nil, url: url,
+                  showsToast: showsToast)
+    }
+
+    /// The next reload of `item` at `url` keeps the displayed document's limit, unless our protections for its site
+    /// changed since the limit was set: `pageIsProtected` is whether they are on now.
+    func armReloadKeepingLimit(item: NSObject?, url: URL?, pageIsProtected: Bool) {
+        guard let limit = committedLimit, limit.pageWasProtected == pageIsProtected else { return }
+        arm = Arm(limit: limit, item: item, hasItem: item != nil, url: url, showsToast: false)
     }
 
     /// Call when the displayed document schedules a main-frame navigation to `url`: a `location` change,
@@ -123,10 +146,9 @@ final class TabUserScriptScope {
     /// document's limit, as a same-site server redirect does. Loads the app starts (address bar, Refresh, error page
     /// Reload), links, forms and back/forward don't come here, so they get all user scripts.
     func clientRedirectScheduled(to url: URL, from documentURL: URL?) {
-        guard committed != .allFrames, arm == nil || arm?.isClientRedirect == true,
+        guard let limit = committedLimit, arm == nil || arm?.isClientRedirect == true,
               let documentURL, isSameSite(url, documentURL) else { return }
-        arm = Arm(scope: committed, item: nil, hasItem: false, url: url, showsToast: false,
-                  pageWasProtected: committedPageWasProtected, isClientRedirect: true)
+        arm = Arm(limit: limit, item: nil, hasItem: false, url: url, showsToast: false, isClientRedirect: true)
     }
 
     /// Call when the app declines a main-frame navigation to load the same request itself, with headers added.
@@ -167,7 +189,7 @@ final class TabUserScriptScope {
         allowedNavigation = (isBackForward: type == .backForward, armed: armed)
         lastAllowedURL = url
         receivedMainFrameResponse = false
-        setApplied(armed?.scope ?? .allFrames, pageWasProtected: armed?.pageWasProtected)
+        setApplied(armed?.limit)
     }
 
     func navigationStarted(_ navigation: AnyObject) {
@@ -181,7 +203,7 @@ final class TabUserScriptScope {
         if let armed = navigations.object(forKey: navigation)?.armed, let allowed = allowedNavigation, allowed.armed == nil,
            let armedURL = armed.url, let url = lastAllowedURL, isSameSite(url, armedURL) {
             allowedNavigation = (isBackForward: allowed.isBackForward, armed: armed)
-            setApplied(armed.scope, pageWasProtected: armed.pageWasProtected)
+            setApplied(armed.limit)
         }
         navigationStarted(navigation)
     }
@@ -200,13 +222,10 @@ final class TabUserScriptScope {
         let restoredFromCache = allowed?.isBackForward == true && allowed?.armed == nil && !receivedMainFrameResponse
         if restoredFromCache {
             // A page from the back/forward cache keeps the user scripts it was loaded with.
-            let limit = item.flatMap { itemLimits.object(forKey: $0) }
-            committed = limit?.scope ?? .allFrames
-            committedPageWasProtected = limit?.pageWasProtected
-            setApplied(committed, pageWasProtected: committedPageWasProtected)
+            committedLimit = item.flatMap { itemLimits.object(forKey: $0) }
+            setApplied(committedLimit)
         } else {
-            committed = applied
-            committedPageWasProtected = appliedPageWasProtected
+            committedLimit = appliedLimit
         }
         storeCommittedLimit(in: item)
         showsToastOnFinish = allowed?.armed?.showsToast == true && committed != .allFrames
@@ -241,10 +260,8 @@ final class TabUserScriptScope {
         allowedNavigation = nil
         receivedMainFrameResponse = false
         showsToastOnFinish = false
-        committed = .allFrames
-        applied = .allFrames
-        committedPageWasProtected = nil
-        appliedPageWasProtected = nil
+        committedLimit = nil
+        appliedLimit = nil
         itemLimits.removeAllObjects()
     }
 
@@ -258,7 +275,7 @@ final class TabUserScriptScope {
 
     private func putBackCommittedScope() {
         allowedNavigation = nil
-        setApplied(committed, pageWasProtected: committedPageWasProtected)
+        setApplied(committedLimit)
     }
 
     /// Calls `onLimitsSubframesChange` when a change of `committed` or `applied` flips `limitsSubframes`, and only then.
@@ -271,11 +288,10 @@ final class TabUserScriptScope {
         onLimitsSubframesChange()
     }
 
-    private func setApplied(_ scope: Scope, pageWasProtected: Bool?) {
-        appliedPageWasProtected = scope == .allFrames ? nil : pageWasProtected
-        guard scope != applied else { return }
-        applied = scope
-        apply(scope)
+    private func setApplied(_ limit: Limit?) {
+        let scopeChanged = limit?.scope != appliedLimit?.scope
+        appliedLimit = limit
+        if scopeChanged { apply(applied) }
     }
 
     private static func matches(_ arm: Arm, type: WKNavigationType, targetItem: NSObject?, url: URL?) -> Bool {
@@ -290,10 +306,10 @@ final class TabUserScriptScope {
 
     private func storeCommittedLimit(in item: NSObject?) {
         guard let item else { return }
-        if committed == .allFrames {
-            itemLimits.removeObject(forKey: item)
+        if let committedLimit {
+            itemLimits.setObject(committedLimit, forKey: item)
         } else {
-            itemLimits.setObject(DocumentLimit(scope: committed, pageWasProtected: committedPageWasProtected), forKey: item)
+            itemLimits.removeObject(forKey: item)
         }
     }
 

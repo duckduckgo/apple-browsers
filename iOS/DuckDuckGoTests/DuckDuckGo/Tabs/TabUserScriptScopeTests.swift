@@ -459,6 +459,41 @@ final class TabUserScriptScopeTests: XCTestCase {
         XCTAssertEqual(scope.committed, .essentialInSubframes)
     }
 
+    // MARK: - Reloads after a protections change
+
+    func testWhenProtectionsForTheLimitedPageDidntChangeThenItsReloadKeepsTheLimit() {
+        let item = loadLimitedPage(.mainFrameOnly, pageWasProtected: true)
+
+        scope.armReloadKeepingLimit(item: item, url: page, pageIsProtected: true)
+        load(.reload, to: page, target: item, committing: item)
+
+        XCTAssertEqual(scope.committed, .mainFrameOnly)
+        XCTAssertEqual(scope.committedPageWasProtected, true)
+        XCTAssertTrue(scope.isMainFrameOnly)
+        XCTAssertFalse(scope.canOfferMainFrameOnly)
+    }
+
+    func testWhenProtectionsForTheLimitedPageChangedThenItsReloadGetsAllUserScripts() {
+        let item = loadLimitedPage(.essentialInSubframes, pageWasProtected: true)
+
+        scope.armReloadKeepingLimit(item: item, url: page, pageIsProtected: false)
+        load(.reload, to: page, target: item, committing: item)
+
+        XCTAssertEqual(scope.committed, .allFrames)
+        XCTAssertTrue(scope.canOfferMainFrameOnly)
+    }
+
+    func testWhenThePageHasAllUserScriptsThenItsReloadAfterAProtectionsChangeKeepsThem() {
+        let item = NSObject()
+        load(.other, to: page, target: item, committing: item)
+
+        scope.armReloadKeepingLimit(item: item, url: page, pageIsProtected: true)
+        load(.reload, to: page, target: item, committing: item)
+
+        XCTAssertEqual(installed, [])
+        XCTAssertFalse(scope.isMainFrameOnly)
+    }
+
     // MARK: - Toast and web view
 
     func testTheReducedProtectionsToastIsShownOnceAfterTheArmedReloadCommits() {

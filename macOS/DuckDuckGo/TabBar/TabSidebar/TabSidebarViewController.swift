@@ -464,7 +464,7 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     // MARK: - Presentation
 
-    /// Applies `event`; the toolbar button and edge snaps unfurl the sidebar, keyboard and menu switch it at once.
+    /// Applies `event`; the toolbar button, View menu, shortcut and edge snaps unfurl the sidebar.
     /// - Parameter source: The user's control, when they changed the layout; `nil` for anything the app does.
     func handle(_ event: TabSidebarPresentationState.Event, source: TabSidebarPixel.LayoutSource? = nil, animated: Bool = false) {
         // Docking from the hover panel keeps the open list where it is; the page then makes room.

@@ -521,9 +521,19 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         // Turning Expand While Hovering off mid-peek still lets the panel close.
         guard presentation == .compact, appearancePreferences.tabSidebarExpandsOnHover || isPeeking else { return }
         guard isInside != isPeeking else { return }
-        let work = DispatchWorkItem { [weak self] in self?.setPeeking(isInside) }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !isInside || self.isPointerOverRail else { return }
+            self.setPeeking(isInside)
+        }
         pendingHover = work
         DispatchQueue.main.asyncAfter(deadline: .now() + (isInside ? Constants.peekOpenDelay : Constants.peekCloseDelay), execute: work)
+    }
+
+    /// Tracking areas rebuilt under a still pointer as the sidebar collapses report it entering, so check where it really is.
+    private var isPointerOverRail: Bool {
+        guard let window = view.window else { return false }
+        let point = view.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        return view.bounds.contains(point) && point.x < railWidth
     }
 
     /// Opens the rail over the page at the expanded width, or closes it again; the page doesn't move.

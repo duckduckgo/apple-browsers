@@ -166,7 +166,7 @@ class FireExecutor: FireExecuting {
     private let idManager: DataStoreIDManaging
     private let fireModeStorageController: FireModeNativeStorageController?
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
-    private let clearSharedContent: (FireRequest.Trigger) -> Void
+    private let sharedContentClearing: AIChatSharedContentClearing
 
     weak var delegate: FireExecutorDelegate?
     private(set) var burnInProgress = false
@@ -209,11 +209,9 @@ class FireExecutor: FireExecuting {
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
          },
-         clearSharedContent: @escaping (FireRequest.Trigger) -> Void = { trigger in
-             AIChatSharedContentStore.allGroups().forEach { AIChatSharedContentClearing.clear(for: trigger, store: $0) }
-         }) {
+         sharedContentClearing: AIChatSharedContentClearing = AIChatSharedContentClearer()) {
         self.backgroundTask = backgroundTask
-        self.clearSharedContent = clearSharedContent
+        self.sharedContentClearing = sharedContentClearing
         self.tabManager = tabManager
         self.downloadManager = downloadManager
         self.favicons = favicons
@@ -382,7 +380,7 @@ class FireExecutor: FireExecuting {
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
 
         if shouldBurnData || request.options.contains(.aiChats), request.scope.clearsSharedContent {
-            clearSharedContent(request.trigger)
+            sharedContentClearing.clear(for: request.trigger)
         }
 
         // Notify delegate that we finished

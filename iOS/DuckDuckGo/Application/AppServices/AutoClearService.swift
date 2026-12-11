@@ -35,6 +35,7 @@ final class AutoClearService: AutoClearServiceProtocol {
     private let overlayWindowManager: OverlayWindowManaging
     private let aiChatSyncCleaner: AIChatSyncCleaning
     private let application: UIApplication
+    private let sharedContentClearing: AIChatSharedContentClearing
 
     private(set) var autoClearTask: Task<Void, Never>?
 
@@ -49,11 +50,13 @@ final class AutoClearService: AutoClearServiceProtocol {
     init(autoClear: AutoClearing,
          overlayWindowManager: OverlayWindowManaging,
          aiChatSyncCleaner: AIChatSyncCleaning,
-         application: UIApplication = UIApplication.shared) {
+         application: UIApplication = UIApplication.shared,
+         sharedContentClearing: AIChatSharedContentClearing = AIChatSharedContentClearer()) {
         self.autoClear = autoClear
         self.overlayWindowManager = overlayWindowManager
         self.aiChatSyncCleaner = aiChatSyncCleaner
         self.application = application
+        self.sharedContentClearing = sharedContentClearing
 
         autoClearTask = Task {
             await autoClear.clearDataIfEnabled(launching: true, applicationState: .init(with: application.applicationState))
@@ -83,7 +86,7 @@ final class AutoClearService: AutoClearServiceProtocol {
             }
         }
         autoClear.startClearingTimer(now.timeIntervalSince1970)
-        AIChatSharedContentClearing.recordLeftForeground(at: now)
+        sharedContentClearing.recordLeftForeground(at: now)
     }
 
     // MARK: -

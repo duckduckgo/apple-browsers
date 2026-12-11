@@ -28,7 +28,7 @@ import UIKit
 extension MainViewController {
 
     func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {
-        let store = AIChatSharedContentStore.containing(contentID: sharedContentID)
+        let store = aiChatSharedContentStores.store(containing: sharedContentID)
         let isEnabled = featureFlagger.isFeatureOn(.aiChatShareSheet)
         let instrumentation = AIChatSharePixelReporter(pixelFiring: isEnabled ? PixelKit.shared : nil)
         guard let store, let content = try? store.load(contentID: sharedContentID), !content.isExpired() else {
@@ -70,7 +70,7 @@ extension MainViewController {
 
     func attachSharedContent(_ content: AIChatSharedContent, to coordinator: UnifiedToggleInputCoordinator, tabUID: TabUID) {
         let instrumentation = AIChatSharePixelReporter(pixelFiring: featureFlagger.isFeatureOn(.aiChatShareSheet) ? PixelKit.shared : nil)
-        guard let store = AIChatSharedContentStore.containing(contentID: content.id) else {
+        guard let store = aiChatSharedContentStores.store(containing: content.id) else {
             instrumentation.attachFailed(.contentUnavailable)
             return
         }

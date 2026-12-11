@@ -111,23 +111,35 @@ struct AIChatSharedInput: Sendable {
     }
 }
 
+protocol AIChatSharedContentClearing {
+    func recordLeftForeground(at date: Date)
+    func clear(for trigger: FireRequest.Trigger)
+}
+
 /// The Fire button removes every share; auto-clear keeps shares made since the app last left the foreground.
-enum AIChatSharedContentClearing {
+struct AIChatSharedContentClearer: AIChatSharedContentClearing {
 
     static let leftForegroundKey = "aichat.share-sheet.app-left-foreground-at"
 
-    static func recordLeftForeground(at date: Date, defaults: UserDefaults = .standard) {
-        defaults.set(date, forKey: leftForegroundKey)
+    private let stores: AIChatSharedContentStoresProviding
+    private let defaults: UserDefaults
+
+    init(stores: AIChatSharedContentStoresProviding = AIChatSharedContentStores(), defaults: UserDefaults = .standard) {
+        self.stores = stores
+        self.defaults = defaults
     }
 
-    static func clear(for trigger: FireRequest.Trigger, store: AIChatSharedContentStore?, defaults: UserDefaults = .standard) {
-        guard let store else { return }
+    func recordLeftForeground(at date: Date) {
+        defaults.set(date, forKey: Self.leftForegroundKey)
+    }
+
+    func clear(for trigger: FireRequest.Trigger) {
         switch trigger {
         case .autoClearOnLaunch, .autoClearOnForeground:
-            guard let leftForeground = defaults.object(forKey: leftForegroundKey) as? Date else { return }
-            store.removeAll(createdBefore: leftForeground)
+            guard let leftForeground = defaults.object(forKey: Self.leftForegroundKey) as? Date else { return }
+            stores.stores.forEach { $0.removeAll(createdBefore: leftForeground) }
         case .manualFire, .fireModeAutoClear:
-            store.removeAll()
+            stores.stores.forEach { $0.removeAll() }
         }
     }
 }

@@ -40,6 +40,10 @@ final class AIChatSharedInputTests {
         try? FileManager.default.removeItem(at: containerURL)
     }
 
+    private func makeClearer(defaults: UserDefaults) -> AIChatSharedContentClearer {
+        AIChatSharedContentClearer(stores: FixedSharedContentStores(stores: [store]), defaults: defaults)
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("Auto-clear keeps the shares made since the app left the foreground", .timeLimit(.minutes(1)),
           arguments: [FireRequest.Trigger.autoClearOnLaunch, .autoClearOnForeground])
@@ -50,9 +54,10 @@ final class AIChatSharedInputTests {
         let incoming = AIChatSharedContent(id: UUID(), createdAt: leftForeground.addingTimeInterval(60), files: [], text: "new")
         try store.write(leftBehind)
         try store.write(incoming)
-        AIChatSharedContentClearing.recordLeftForeground(at: leftForeground, defaults: defaults)
+        let clearer = makeClearer(defaults: defaults)
+        clearer.recordLeftForeground(at: leftForeground)
 
-        AIChatSharedContentClearing.clear(for: trigger, store: store, defaults: defaults)
+        clearer.clear(for: trigger)
 
         #expect(throws: (any Error).self) { try self.store.load(contentID: leftBehind.id) }
         #expect(try store.load(contentID: incoming.id) == incoming)
@@ -65,7 +70,7 @@ final class AIChatSharedInputTests {
         let share = AIChatSharedContent(id: UUID(), createdAt: Date(), files: [], text: "new")
         try store.write(share)
 
-        AIChatSharedContentClearing.clear(for: .autoClearOnLaunch, store: store, defaults: defaults)
+        makeClearer(defaults: defaults).clear(for: .autoClearOnLaunch)
 
         #expect(try store.load(contentID: share.id) == share)
     }
@@ -76,9 +81,10 @@ final class AIChatSharedInputTests {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let share = AIChatSharedContent(id: UUID(), createdAt: Date().addingTimeInterval(60), files: [], text: "new")
         try store.write(share)
-        AIChatSharedContentClearing.recordLeftForeground(at: Date(), defaults: defaults)
+        let clearer = makeClearer(defaults: defaults)
+        clearer.recordLeftForeground(at: Date())
 
-        AIChatSharedContentClearing.clear(for: .manualFire, store: store, defaults: defaults)
+        clearer.clear(for: .manualFire)
 
         #expect(throws: (any Error).self) { try self.store.load(contentID: share.id) }
     }
@@ -206,4 +212,8 @@ final class AIChatSharedInputTests {
             }
         }, text: nil, unreadableFileCount: 0)
     }
+}
+
+private struct FixedSharedContentStores: AIChatSharedContentStoresProviding {
+    let stores: [AIChatSharedContentStore]
 }

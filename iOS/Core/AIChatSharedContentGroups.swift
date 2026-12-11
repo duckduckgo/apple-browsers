@@ -39,12 +39,24 @@ extension AIChatSharedContentStore {
         appGroup(Bundle.main.appGroup(bundle: .statistics))
     }
 
-    public static func allGroups() -> [AIChatSharedContentStore] {
-        [appConfigurationGroup(), statisticsGroup()].compactMap { $0 }
-    }
+}
 
-    /// The store holding the share, if any still does.
-    public static func containing(contentID: UUID) -> AIChatSharedContentStore? {
-        allGroups().first { $0.contains(contentID: contentID) }
+public protocol AIChatSharedContentStoresProviding {
+    var stores: [AIChatSharedContentStore] { get }
+}
+
+extension AIChatSharedContentStoresProviding {
+
+    public func store(containing contentID: UUID) -> AIChatSharedContentStore? {
+        stores.first { $0.contains(contentID: contentID) }
+    }
+}
+
+public struct AIChatSharedContentStores: AIChatSharedContentStoresProviding {
+
+    public init() {}
+
+    public var stores: [AIChatSharedContentStore] {
+        [.appConfigurationGroup(), .statisticsGroup()].compactMap { $0 }
     }
 }

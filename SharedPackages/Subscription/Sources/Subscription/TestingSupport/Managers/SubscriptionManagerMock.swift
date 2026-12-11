@@ -325,13 +325,17 @@ public final class SubscriptionManagerMock: SubscriptionManager,
 
     /// The number of times `makeSessionHandoff()` was called.
     public private(set) var makeSessionHandoffCallCount = 0
-    public func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff {
+    public func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff {
         makeSessionHandoffCallCount += 1
-        let tokenContainer = try await getTokenContainer(policy: .localValid)
-        do {
-            return try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+        do throws(SubscriptionTokenError) {
+            let tokenContainer = try await getTokenContainer(policy: .localValid)
+            do {
+                return try SubscriptionSessionHandoff(tokenContainer: tokenContainer)
+            } catch {
+                throw SubscriptionTokenError.tokenTemporarilyUnavailable(underlying: error)
+            }
         } catch {
-            throw .tokenTemporarilyUnavailable(underlying: error)
+            throw .exportFailed(error)
         }
     }
 

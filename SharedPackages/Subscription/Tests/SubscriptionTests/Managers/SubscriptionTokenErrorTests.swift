@@ -421,7 +421,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
             _ = try await subscriptionManager.makeSessionHandoff()
             XCTFail("Expected an error")
         } catch {
-            XCTAssertEqual(error, .noTokenAvailable)
+            XCTAssertEqual(error, .exportFailed(.noTokenAvailable))
         }
         XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 0)
     }
@@ -454,7 +454,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
         XCTAssertEqual(try primaryStorage.getTokenContainer(), branched)
     }
 
-    func testSessionHandoff_whenTheBranchFailsOnTheNetwork_throwsTokenTemporarilyUnavailable_andKeepsTheSession() async throws {
+    func testSessionHandoff_whenTheBranchFailsOnTheNetwork_throwsBranchFailed_andKeepsTheSession() async throws {
         let stored = OAuthTokensFactory.makeValidTokenContainer()
         try primaryStorage.saveTokenContainer(stored)
 
@@ -462,10 +462,28 @@ final class SubscriptionTokenErrorTests: XCTestCase {
             _ = try await subscriptionManager.makeSessionHandoff()
             XCTFail("Expected an error")
         } catch {
-            guard case .tokenTemporarilyUnavailable = error else {
-                return XCTFail("Expected tokenTemporarilyUnavailable, got \(error)")
+            guard case .branchFailed(.tokenTemporarilyUnavailable) = error else {
+                return XCTFail("Expected branchFailed(tokenTemporarilyUnavailable), got \(error)")
             }
         }
+        XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 1)
+        XCTAssertTrue(subscriptionManager.isUserAuthenticated)
+        XCTAssertEqual(try primaryStorage.getTokenContainer(), stored)
+    }
+
+    func testSessionHandoff_whenAnExpiredTokenFailsToRefreshOnTheNetwork_throwsExportFailed_andKeepsTheSession() async throws {
+        let stored = OAuthTokensFactory.makeExpiredTokenContainer()
+        try primaryStorage.saveTokenContainer(stored)
+
+        do {
+            _ = try await subscriptionManager.makeSessionHandoff()
+            XCTFail("Expected an error")
+        } catch {
+            guard case .exportFailed(.tokenTemporarilyUnavailable) = error else {
+                return XCTFail("Expected exportFailed(tokenTemporarilyUnavailable), got \(error)")
+            }
+        }
+        XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 1)
         XCTAssertTrue(subscriptionManager.isUserAuthenticated)
         XCTAssertEqual(try primaryStorage.getTokenContainer(), stored)
     }
@@ -489,7 +507,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
             _ = try await subscriptionManager.makeSessionHandoff()
             XCTFail("Expected an error")
         } catch {
-            XCTAssertEqual(error, .noTokenAvailable)
+            XCTAssertEqual(error, .exportFailed(.noTokenAvailable))
         }
         XCTAssertEqual(try backupStorage.getTokenContainer(), storedBackup)
     }
@@ -505,7 +523,7 @@ final class SubscriptionTokenErrorTests: XCTestCase {
             _ = try await subscriptionManager.makeSessionHandoff()
             XCTFail("Expected an error")
         } catch {
-            XCTAssertEqual(error, .noTokenAvailable)
+            XCTAssertEqual(error, .exportFailed(.noTokenAvailable))
         }
         XCTAssertEqual(oAuthService.refreshAccessTokenCallCount, 0)
     }

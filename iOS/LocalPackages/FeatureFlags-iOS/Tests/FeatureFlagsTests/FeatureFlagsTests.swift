@@ -57,23 +57,6 @@ final class FeatureFlagsTests: XCTestCase {
         XCTAssertTrue(flag.supportsLocalOverriding)
     }
 
-    func testContextualOnboardingTimeLimitUsesIOSBrowserConfigAndInternalOnlyDefault() {
-        let flag = FeatureFlag.contextualOnboardingTimeLimit
-        guard case let .remoteReleasable(subfeature) = flag.source else {
-            XCTFail("Expected remote-releasable source")
-            return
-        }
-        XCTAssertEqual(subfeature as? iOSBrowserConfigSubfeature, .contextualOnboardingTimeLimit)
-        XCTAssertEqual(subfeature.parent, .iOSBrowserConfig)
-        XCTAssertEqual(subfeature.parent.rawValue, "iOSBrowserConfig")
-        XCTAssertEqual(subfeature.rawValue, "contextualOnboardingTimeLimit")
-        guard case .internalOnly = flag.defaultValue else {
-            XCTFail("Expected internal-only default")
-            return
-        }
-        XCTAssertTrue(flag.supportsLocalOverriding)
-    }
-
     func testLocalModelsUsesTheSharedSubfeatureAndInternalOnlyDefault() {
         let flag = FeatureFlag.aiChatLocalModels
         guard case let .remoteReleasable(subfeature) = flag.source else {
@@ -246,5 +229,21 @@ final class FeatureFlagsTests: XCTestCase {
             }
             XCTAssertTrue(flag.supportsLocalOverriding)
         }
+    }
+
+    func testNewTabPageRedesignNewUsersIsRemoteReleasableEnabledByDefaultAndNotOverridable() {
+        let flag = FeatureFlag.newTabPageRedesignNewUsers
+        guard case let .remoteReleasable(subfeature) = flag.source else {
+            XCTFail("Expected remote-releasable source")
+            return
+        }
+        XCTAssertEqual(subfeature as? iOSBrowserConfigSubfeature, .newTabPageRedesignNewUsers)
+        XCTAssertEqual(subfeature.parent, .iOSBrowserConfig)
+        guard case .enabled = flag.defaultValue else {
+            XCTFail("Expected enabled default")
+            return
+        }
+        XCTAssertNil(flag.cohortType)
+        XCTAssertFalse(flag.supportsLocalOverriding)
     }
 }

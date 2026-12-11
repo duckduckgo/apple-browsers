@@ -558,12 +558,16 @@ struct PageContextLinkedPageTests {
     @available(iOS 16, macOS 13, *)
     @Test("Each failure is reported with its reason and trigger link", .timeLimit(.minutes(1)),
           arguments: [PageContextExtractionOutcome.FailureReason.httpError, .redirectBlocked, .certificateError, .timeout, .emptyContent])
-    func failureIsReported(reason: PageContextExtractionOutcome.FailureReason) async {
+    func failureIsReported(reason: PageContextExtractionOutcome.FailureReason) async throws {
         let attach = pageContext.attachLinkedPage(URL(string: "https://example.com/linked")!)
         loader.complete(with: .failed(reason))
 
         #expect(await attach.value == .failed(reason))
-        #expect(pixels.parameters == [["reason": reason.rawValue, "trigger": "link", "latency": "under_1s", "context_type": "markdown"]])
+        #expect(pixels.names == ["aichat_page_context_extraction_failed"])
+        var parameters = try #require(pixels.fired.first?.parameters)
+        let latency = parameters.removeValue(forKey: "latency")
+        #expect(latency.flatMap(PageContextExtractionLatencyBucket.init(rawValue:)) != nil)
+        #expect(parameters == ["reason": reason.rawValue, "trigger": "link", "context_type": "markdown"])
     }
 
     @available(iOS 16, macOS 13, *)

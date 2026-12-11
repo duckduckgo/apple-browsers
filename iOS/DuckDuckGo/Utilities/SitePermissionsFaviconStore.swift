@@ -19,6 +19,7 @@
 
 import Combine
 import Core
+import FaviconCache
 import Kingfisher
 import SitePermissions
 import UIKit

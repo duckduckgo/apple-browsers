@@ -33,6 +33,7 @@ struct RedesignedNewTabPageMessagesView: View {
                 }
             }
             .padding(.horizontal, Metrics.horizontalPadding)
+            .padding(.top, RedesignedNewTabPageModulesView.Metrics.moduleGap)
             .fixedSize(horizontal: false, vertical: true)
         }
     }

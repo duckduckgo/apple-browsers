@@ -19,6 +19,7 @@
 
 import UIKit
 import Core
+import FaviconCache
 import WidgetKit
 import Bookmarks
 import CoreData
@@ -96,13 +97,13 @@ class ImageCacheDebugViewController: UITableViewController {
     }
 
     private func loadAllFireproofFavicons() {
-        guard let cacheUrl = FaviconsCacheType.fireproof.cacheLocation() else { return }
+        guard let cacheUrl = FaviconsCacheType.fireproof.cacheLocation(bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return }
         let fireproofCacheUrl = cacheUrl.appendingPathComponent(Constants.fireproofCachePath)
         fireproofFavicons = loadFaviconImages(from: fireproofCacheUrl)
     }
 
     private func loadAllTabFavicons() {
-        guard let cacheUrl = FaviconsCacheType.tabs.cacheLocation() else { return }
+        guard let cacheUrl = FaviconsCacheType.tabs.cacheLocation(bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return }
         let tabCacheUrl = cacheUrl.appendingPathComponent(Constants.tabsCachePath)
         tabFavicons = loadFaviconImages(from: tabCacheUrl)
     }

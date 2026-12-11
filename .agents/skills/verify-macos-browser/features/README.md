@@ -36,7 +36,8 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
 - **Skip onboarding.** A wiped container opens the Welcome tab. In a VM, `build` brings the app to the front, presses
   `MainMenu.skipOnboarding` (Debug → Skip Onboarding) and retries up to five times until a regular tab replaced the
   Welcome tab and the app is frontmost; otherwise it stops with `ONBOARDING NOT SKIPPED`. `--keep-onboarding` keeps
-  it. On this Mac, nothing is wiped or skipped: the proof starts from whatever state the Debug app has.
+  it. To prove onboarding itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this
+  Mac, nothing is wiped or skipped: the proof starts from whatever state the Debug app has.
 - **Fresh state.** Duck.ai's own first-use state (accepted terms, chat history) lives in its web storage, which the
   VM wipe clears; on this Mac it doesn't, so a proof must not assume a first or a later visit.
 - **Duck.ai terms.** When Duck.ai asks to accept its terms ("Continue"), in a tab or the sidebar, press Continue
@@ -44,8 +45,8 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
   container (a VM run) gets them with the first prompt; on this Mac they may not show (Fresh state).
 - **Find across windows.** `find`, `press` and `click` search the whole app: every window, the menu bar, and open
   menus and popovers. With a second window (a Duck.ai floating window, Cmd+N) the same id matches once per window
-  and an action is refused as ambiguous; `tab_count()` counts tabs in every window. Pass `nth=` only after reading
-  `find`'s output. A text query also matches by substring, so a short word ("Duck.ai") matches many elements.
+  and an action is refused as ambiguous; `tab_count()` counts only the front window's tabs. Pass `nth=` only after
+  reading `find`'s output. A text query also matches by substring, so a short word ("Duck.ai") matches many elements.
 - **Toggle memory.** The address bar's Search / Duck.ai mode belongs to the tab: once switched to Duck.ai, it stays
   across focus changes and tab switches until the tab submits, navigates or is switched back. Typed text in that
   tab goes to Duck.ai as a prompt; only one word that reads as a URL (no spaces) still navigates. Set up pages with
@@ -78,6 +79,11 @@ Keep implementation details out; name user paths, stable handles, required state
     Duck.ai mode (example `t6_duckai_tab`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
+- Onboarding
+  - [Welcome flow](./onboarding.md): the first-run Welcome tab, from "Hi there." to the search or Duck.ai junction,
+    its settings and where each exit lands (example `t9_onboarding`).
+  - [Contextual dialogs](./contextual-onboarding.md): the dialogs above the browser after the Welcome flow, step by
+    step to High five or Try Duck.ai and the subscription upsell (example `t10_contextual_onboarding`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
 

@@ -1291,7 +1291,9 @@ final class AIChatOmnibarController {
             let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
             let finalOutcome = self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
-            if case .failure(.unreadable(let reason)) = finalOutcome, self.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
+            // A file:// page is never attachable, so its empty read is no extraction failure.
+            if case .failure(.unreadable(let reason)) = finalOutcome, !attachment.url.isFileURL,
+               self.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
                 // Off the read: asking the tab can wait on its web view, and Send waits on this read.
                 Task { @MainActor [weak self] in
                     guard let self else { return }

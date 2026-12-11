@@ -128,6 +128,19 @@ struct AIChatOmnibarTabReadTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A local file tab's empty read is not an extraction failure", .timeLimit(.minutes(1)))
+    func localFileReadFiresNoExtractionFailure() async {
+        let fileTab = AIChatTabAttachment(id: "tab-file", title: "F", url: URL(string: "file:///tmp/a.html")!, favicon: nil)
+        controller.attachPickedTab(fileTab)
+
+        await reader.finish("tab-file", with: .failed(.emptyContent))
+        await waitUntil { !reports.values.isEmpty }
+        await settle()
+
+        #expect(pixels.events.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A PDF that is too large is not an extraction failure", .timeLimit(.minutes(1)))
     func tooLargeReadFiresNoExtractionFailure() async {
         controller.attachPickedTab(tabA)

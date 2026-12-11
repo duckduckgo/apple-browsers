@@ -44,7 +44,7 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
 
     // MARK: - Subscription retrieval and caching
 
-    /// Ingests a subscription by enriching it with tier features, caching it, and posting a change notification.
+    /// Ingests a subscription by enriching it with tier features, caching it, and delivering a `.subscriptionChanged` update.
     func ingestSubscription(_ subscription: DuckDuckGoSubscription) async throws -> DuckDuckGoSubscription
 
     /// Tries to activate a subscription using a platform signature

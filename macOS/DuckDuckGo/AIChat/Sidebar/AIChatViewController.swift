@@ -149,6 +149,11 @@ final class AIChatViewController: NSViewController {
         aiTab.aiChat?.noteRecreated(as: .sessionRestore)
     }
 
+    /// Lets the chat's page-read timeout tell a linked page still loading from a read that failed.
+    func setLinkedPageLoadingProvider(_ provider: @escaping () -> Bool) {
+        aiTab.aiChat?.aiChatUserScript?.handler.isLinkedPageLoadingProvider = provider
+    }
+
     public var pageContextRequestedPublisher: AnyPublisher<Void, Never>? {
         aiTab.aiChat?.pageContextRequestedPublisher
     }

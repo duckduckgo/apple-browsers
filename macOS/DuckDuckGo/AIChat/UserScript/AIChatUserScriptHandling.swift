@@ -150,6 +150,8 @@ protocol AIChatUserScriptHandling: AnyObject {
 
     var isFireWindowProvider: (() -> Bool)? { get set }
     var isSidebarProvider: (() -> Bool)? { get set }
+    /// True while a linked page still loads into the slot: a timed-out page read is then not a failure.
+    var isLinkedPageLoadingProvider: (() -> Bool)? { get set }
     var attachmentPrivacyDisclosureProvider: (() -> AttachmentPrivacyDisclosure)? { get set }
     var directNavigationFallback: AIChatConversationSource? { get set }
 
@@ -267,6 +269,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     var isFireWindowProvider: (() -> Bool)?
     var isSidebarProvider: (() -> Bool)?
+    var isLinkedPageLoadingProvider: (() -> Bool)?
     var attachmentPrivacyDisclosureProvider: (() -> AttachmentPrivacyDisclosure)?
 
     /// Surface that opened this chat, consumed once per document and retained for its pixels.
@@ -570,20 +573,23 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             pageContextRequestedSubject.send()
         }
 
-        let timedOut = reportsErrors ? PageContextResponse.unavailable : PageContextResponse(pageContext: nil)
-        return await withTaskGroup(of: PageContextResponse.self) { group in
+        let result = await withTaskGroup(of: PageContextResponse?.self) { group in
             group.addTask {
                 for await result in collectedContext { return result }
-                return timedOut
+                return nil
             }
             group.addTask {
                 try? await Task.sleep(interval: timeout)
-                return timedOut
+                return nil
             }
-            let result = await group.next() ?? timedOut
+            let result = await group.next() ?? nil
             group.cancelAll()
             return result
         }
+        if let result { return result }
+        // A linked page still loading hasn't failed; its own push reports its success or error.
+        // Read at timeout, because the provider is set once the request reaches the tab.
+        return reportsErrors && isLinkedPageLoadingProvider?() != true ? .unavailable : PageContextResponse(pageContext: nil)
     }
 
     func getAIChatSelectionContext(params: Any, message: any UserScriptMessage) -> Encodable? {

@@ -2187,6 +2187,17 @@ struct AIChatUserScriptHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A timed-out read replies with a bare null while a linked page still loads, and the error otherwise", .timeLimit(.minutes(1)),
+          arguments: [true, false])
+    @MainActor
+    func testTimeoutIsBareNullWhileLinkedPageLoads(isLoading: Bool) async {
+        let handler = makeErrorsHandler(flagOn: true)
+        handler.isLinkedPageLoadingProvider = { isLoading }
+        let reply = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+        #expect(reply == (isLoading ? PageContextResponse(pageContext: nil) : .unavailable))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("With the flag off a pushed error isn't a user read's reply", .timeLimit(.minutes(1)))
     @MainActor
     func testUserActionReplyIgnoresErrorWithFlagOff() async {

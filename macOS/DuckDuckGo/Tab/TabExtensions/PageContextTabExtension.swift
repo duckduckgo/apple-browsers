@@ -340,6 +340,10 @@ final class PageContextTabExtension {
                 if self.isLinkedPageInSlot {
                     if let cachedPageContext = self.cachedPageContext {
                         self.aiChatSessionStore.sessions[self.tabID]?.chatViewController?.setPageContext(cachedPageContext)
+                    } else {
+                        self.aiChatSessionStore.sessions[self.tabID]?.chatViewController?.setLinkedPageLoadingProvider { [weak self] in
+                            self?.isLinkedPageInSlot == true && self?.cachedPageContext == nil
+                        }
                     }
                     return
                 }

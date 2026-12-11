@@ -3351,7 +3351,7 @@ extension TabViewController: WKNavigationDelegate {
             isTranslating = true
             self?.translatePage(offer, entry: .banner)
         }
-        pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
+        pageTranslationInstrumentation?.fire(.bannerShown)
     }
 
     /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
@@ -3408,11 +3408,10 @@ extension TabViewController: WKNavigationDelegate {
             translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
                 guard let self, pageLoads == pageLoad else { return }
-                pageTranslationInstrumentation?.fire(.downloadSheetConfirmed(pair: offer.pairID))
                 self.startTranslation(offer, downloading: true, entry: entry)
             }
             present(sheet, animated: true)
-            pageTranslationInstrumentation?.fire(.downloadSheetShown(pair: offer.pairID))
+            pageTranslationInstrumentation?.fire(.downloadSheetShown)
         }
     }
 

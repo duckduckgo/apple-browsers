@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Lapas vari tulkot arī pārlūkprogrammas izvēlnē.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās.";
+"settings.translations.description.accuracy" = "DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās. Tulkojumi ne vienmēr var būt precīzi.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Valodu pakotnes";
@@ -6357,6 +6357,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Notiek tulkošana…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Tulkot lapu";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

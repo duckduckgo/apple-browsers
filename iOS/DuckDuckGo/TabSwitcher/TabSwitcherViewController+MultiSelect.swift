@@ -374,6 +374,14 @@ extension TabSwitcherViewController {
             isEditing: isEditing,
             title: title
         )
+        let onAskDuckAI: (() -> Void)?
+        if state.canSelect, !aiChatMenusFeature.eligibleTabs(in: tabs).isEmpty,
+           delegate?.tabSwitcherSupportsAIChatDrafts == true {
+            onAskDuckAI = { [weak self] in self?.openAIChatWithTabs(tabs) }
+        } else {
+            onAskDuckAI = nil
+        }
+
         return menuBuilder.longPressMenu(state: state, actions: TabSwitcherLongPressMenuActions(
             onShare: { [weak self] in self?.longPressMenuShareLinks(tabs: tabs) },
             onBookmark: { [weak self] in self?.longPressMenuBookmarkTabs(indexPaths: indexPaths) },
@@ -383,7 +391,8 @@ extension TabSwitcherViewController {
             },
             onSelect: { [weak self] in self?.longPressMenuSelectTabs(indexPaths: indexPaths) },
             onClose: { [weak self] in self?.longPressMenuCloseTabs(indexPaths: indexPaths) },
-            onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) }
+            onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) },
+            onAskDuckAI: onAskDuckAI
         ))
     }
 

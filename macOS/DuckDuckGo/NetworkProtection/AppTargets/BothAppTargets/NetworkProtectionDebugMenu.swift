@@ -77,7 +77,7 @@ final class NetworkProtectionDebugMenu: NSMenu {
         let settings = Application.appDelegate.vpnSettings
         let keyStore = NetworkProtectionKeychainKeyStore(keychainType: .default,
                                                          errorEvents: .networkProtectionAppDebugEvents)
-        let tokenHandler: any SubscriptionTokenHandling = Application.appDelegate.subscriptionManager
+        let tokenHandler: any SubscriptionAccessTokenProviding = Application.appDelegate.subscriptionManager
         networkProtectionDeviceManager = NetworkProtectionDeviceManager(environment: settings.selectedEnvironment,
                                                                         tokenHandler: tokenHandler,
                                                                         keyStore: keyStore,

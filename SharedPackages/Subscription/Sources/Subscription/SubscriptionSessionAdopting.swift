@@ -25,4 +25,9 @@ public protocol SubscriptionSessionAdopting {
     /// processes stop sharing a refresh token.
     /// - Parameter handoff: The session to adopt.
     func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws
+
+    /// Removes this process's stored session, so later token reads throw `SubscriptionTokenError.noTokenAvailable`
+    /// until a session is adopted again. Other processes and the server-side session are not affected.
+    /// - Throws: The error from removing the stored token container.
+    func removeSession() async throws
 }

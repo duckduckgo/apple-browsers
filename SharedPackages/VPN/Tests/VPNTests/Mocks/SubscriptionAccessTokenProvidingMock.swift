@@ -1,5 +1,5 @@
 //
-//  SubscriptionTokenHandling.swift
+//  SubscriptionAccessTokenProvidingMock.swift
 //
 //  Copyright © 2025 DuckDuckGo. All rights reserved.
 //
@@ -17,13 +17,17 @@
 //
 
 import Foundation
+import Subscription
 
-/// Generic protocol for handling V2 auth tokens
-public protocol SubscriptionTokenHandling {
+public class SubscriptionAccessTokenProvidingMock: SubscriptionAccessTokenProviding {
 
-    @discardableResult func getToken() async throws -> String
-
-    func removeToken() async throws
-
-    func refreshToken() async throws
+    public var token: String?
+    /// Thrown by `accessToken()` when `token` is nil.
+    public var missingTokenError: SubscriptionTokenError = .noTokenAvailable
+    public func accessToken() async throws(SubscriptionTokenError) -> String {
+        guard let token else {
+            throw missingTokenError
+        }
+        return token
+    }
 }

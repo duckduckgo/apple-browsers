@@ -96,7 +96,6 @@ public typealias MainAppSubscription = SubscriptionStatusProviding
     & SubscriptionPurchasing
     & SubscriptionAccessTokenProviding
     & SubscriptionTokenRefreshing
-    & SubscriptionTokenHandling
 
 /// Builds the subscription stack of a process.
 public enum SubscriptionFactory {
@@ -149,7 +148,7 @@ public enum SubscriptionFactory {
                                            pixelHandler: SubscriptionPixelHandling,
                                            wideEvent: WideEventManaging,
                                            shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                           isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionTokenHandling & SubscriptionSessionAdopting {
+                                           isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnAppExtension,
                                        keychainType: keychainType,
@@ -229,7 +228,7 @@ public enum SubscriptionFactory {
                                               pixelHandler: SubscriptionPixelHandling,
                                               wideEvent: WideEventManaging,
                                               shouldSuppressTokenRefreshFailure: @escaping () -> Bool,
-                                              isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionTokenHandling & SubscriptionSessionAdopting {
+                                              isVPNConnected: @escaping () -> Bool?) -> any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionSessionAdopting {
         make(SubscriptionConfiguration(environment: environment,
                                        role: .vpnSystemExtension,
                                        tokenStorage: tokenStorage,

@@ -37,7 +37,7 @@ extension HostnamePinger: @retroactive PingQualityProviding {}
 extension NetworkProtectionLocationListCompositeRepository {
     convenience init() {
         let settings = Application.appDelegate.vpnSettings
-        let tokenHandler: any SubscriptionTokenHandling = Application.appDelegate.subscriptionManager
+        let tokenHandler: any SubscriptionAccessTokenProviding = Application.appDelegate.subscriptionManager
         self.init(
             environment: settings.selectedEnvironment,
             tokenHandler: tokenHandler,

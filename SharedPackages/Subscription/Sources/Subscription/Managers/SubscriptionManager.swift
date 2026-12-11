@@ -912,6 +912,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         try await adopt(tokenContainer: handoff.tokenContainer, source: .vpn)
     }
 
+    public func removeSession() async throws {
+        try removeLocalAccount()
+    }
+
     func adopt(tokenContainer: TokenContainer, source: AuthV2TokenAdoptionWideEventData.AdoptionSource?) async throws {
         let adoptionID = UUID().uuidString
 

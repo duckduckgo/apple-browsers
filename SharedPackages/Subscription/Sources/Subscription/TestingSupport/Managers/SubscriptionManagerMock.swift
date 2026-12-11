@@ -346,6 +346,10 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         self.resultTokenContainer = handoff.tokenContainer
     }
 
+    public func removeSession() async throws {
+        try removeLocalAccount()
+    }
+
     public var resultFeatures: [SubscriptionEntitlement] = []
     public var resultFeaturesError: Error?
     public var currentSubscriptionFeaturesCallCount: Int = 0
@@ -410,19 +414,4 @@ public final class SubscriptionManagerMock: SubscriptionManager,
     }
 
     public var currentStorefrontRegion: SubscriptionRegion = .usa
-}
-
-extension SubscriptionManagerMock: SubscriptionTokenHandling {
-
-    public func getToken() async throws -> String {
-        try await getTokenContainer(policy: .localValid).accessToken
-    }
-
-    public func removeToken() async throws {
-        try removeLocalAccount()
-    }
-
-    public func refreshToken() async throws {
-        _ = try await getTokenContainer(policy: .localForceRefresh)
-    }
 }

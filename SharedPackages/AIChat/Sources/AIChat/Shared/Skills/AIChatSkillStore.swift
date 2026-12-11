@@ -53,7 +53,7 @@ public final class AIChatSkillStore: AIChatSkillProviding {
     /// Bumped by every reload and by `stop()`, so a scan that finishes late can't overwrite newer state.
     private var generation = 0
     private var enabledCancellable: AnyCancellable?
-    private nonisolated let winningUserSkills = Locked<[String: AIChatSkill]>([:])
+    private nonisolated let publishedUserSkills = Locked<[AIChatSkill]>([])
 
     public init(userFolder: AIChatUserSkillFolder, bundledSkills: @escaping () -> [AIChatSkill] = { AIChatBundledSkills.all }) {
         self.userFolder = userFolder
@@ -64,10 +64,10 @@ public final class AIChatSkillStore: AIChatSkillProviding {
         skills.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 
-    /// The user skill with this name that won the merge, readable from any thread. The selection tools read prompts
-    /// from code that isn't isolated to the main actor.
-    public nonisolated func userSkill(named name: String) -> AIChatSkill? {
-        winningUserSkills.withLock { $0[name.lowercased()] }
+    /// The user's skills as last read, before the merge, readable from any thread: the selection tools merge them with
+    /// the bundled skills from code that isn't isolated to the main actor. Empty while stopped.
+    public nonisolated var currentUserSkills: [AIChatSkill] {
+        publishedUserSkills.withLock { $0 }
     }
 
     /// Starts and stops the store as `isEnabled` changes, read now and again on every `changes` event, such as a
@@ -133,9 +133,7 @@ public final class AIChatSkillStore: AIChatSkillProviding {
         self.userSkills = userSkills
         let current = Self.merge(user: userSkills, bundled: bundledSkills)
         merged = current
-        winningUserSkills.withLock { winners in
-            winners = Dictionary(current.filter { $0.origin == .user }.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
-        }
+        publishedUserSkills.withLock { $0 = userSkills }
         if current != previous {
             skillsDidChangeSubject.send()
         }
@@ -143,7 +141,7 @@ public final class AIChatSkillStore: AIChatSkillProviding {
 
     /// User skills first, then bundled ones, each by name. A user skill replaces a bundled one with the same name, unless
     /// it has no `duckai` block: a standard skill file from elsewhere must not knock out a bundled action by accident.
-    nonisolated static func merge(user: [AIChatSkill], bundled: [AIChatSkill]) -> [AIChatSkill] {
+    public nonisolated static func merge(user: [AIChatSkill], bundled: [AIChatSkill]) -> [AIChatSkill] {
         let bundledNames = Set(bundled.map { $0.name.lowercased() })
         var names = Set<String>()
         return (byName(Array(user.reversed())) + byName(bundled)).filter { skill in

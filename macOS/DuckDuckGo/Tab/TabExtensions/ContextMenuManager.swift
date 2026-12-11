@@ -741,7 +741,8 @@ private extension ContextMenuManager {
             return
         }
 
-        let request = AIChatTextSummarizationRequest(text: selectedText, websiteURL: webView?.url, websiteTitle: webView?.title, source: .contextMenu)
+        let request = AIChatTextSummarizationRequest(text: selectedText, websiteURL: webView?.url, websiteTitle: webView?.title, source: .contextMenu,
+                                                     prompt: selectionSkillActions.summarizePrompt())
         mainViewController?.aiChatSummarizer.summarize(request)
     }
 
@@ -781,7 +782,7 @@ private extension ContextMenuManager {
             return
         }
         // Without a page report the menu knows no source language, so Translate asks the web view, as the old item did.
-        guard action.sourceLanguage == nil, action.actionID == AIChatBundledSkills.translateSelection else {
+        guard action.sourceLanguage == nil, action.actionID.caseInsensitiveCompare(AIChatBundledSkills.translateSelection) == .orderedSame else {
             performSelectionAction(action, sourceLanguage: action.sourceLanguage)
             return
         }

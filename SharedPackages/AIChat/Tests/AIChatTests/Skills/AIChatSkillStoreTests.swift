@@ -95,8 +95,7 @@ struct AIChatSkillStoreTests {
         try await SkillFolderFixture.waitUntil(timeout: 3) { await store.skill(named: "page-poem") != nil }
         #expect(store.skills.map(\.name) == ["page-poem", "explain-selection", "summarize-page"])
         #expect(store.skill(named: "page-poem")?.origin == .user)
-        #expect(store.userSkill(named: "PAGE-POEM")?.name == "page-poem")
-        #expect(store.userSkill(named: "summarize-page") == nil)
+        #expect(store.currentUserSkills.map(\.name) == ["page-poem"])
     }
 
     @available(macOS 13, iOS 16, *)
@@ -166,7 +165,7 @@ struct AIChatSkillStoreTests {
         updates.send()
         try await SkillFolderFixture.waitUntil(timeout: 3) { await !store.isRunning }
         #expect(store.skill(named: "page-poem") == nil)
-        #expect(store.userSkill(named: "page-poem") == nil)
+        #expect(store.currentUserSkills.isEmpty)
 
         // Stopped means unwatched: a new file stays out until the flag is back on.
         try SkillFolderFixture.write(SkillFolderFixture.skillFile(name: "page-haiku"), to: root, folder: "page-haiku")

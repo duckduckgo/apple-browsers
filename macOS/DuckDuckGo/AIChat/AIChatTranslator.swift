@@ -22,6 +22,7 @@ import AIChat
 import BrowserServicesKit
 import Common
 import PixelKit
+import PrivacyConfig
 import WebKit
 
 /// This struct represents an object that's consumed by `AIChatTranslating` protocol and used to perform text translation.
@@ -88,6 +89,8 @@ final class AIChatTranslator: AIChatTranslating {
     private let currentPageContextProvider: () -> PageContextProtocol?
     private let currentTabProvider: @MainActor () -> Tab?
     private let pageContentExtractor: @MainActor (Tab) async -> AIChatPageContextData?
+    private let featureFlagger: FeatureFlagger
+    private let translatePrompt: (_ targetLanguage: String) -> String
     private let aiChatConversationSourceHandler: AIChatConversationSourceHandler
 
     init(
@@ -98,6 +101,8 @@ final class AIChatTranslator: AIChatTranslating {
         currentPageContextProvider: @escaping () -> PageContextProtocol?,
         currentTabProvider: @escaping @MainActor () -> Tab?,
         pageContentExtractor: @escaping @MainActor (Tab) async -> AIChatPageContextData?,
+        featureFlagger: FeatureFlagger,
+        translatePrompt: @escaping (_ targetLanguage: String) -> String,
         aiChatConversationSourceHandler: AIChatConversationSourceHandler = Application.appDelegate.aiChatConversationSourceHandler
     ) {
         self.aiChatMenuConfig = aiChatMenuConfig
@@ -107,6 +112,8 @@ final class AIChatTranslator: AIChatTranslating {
         self.currentPageContextProvider = currentPageContextProvider
         self.currentTabProvider = currentTabProvider
         self.pageContentExtractor = pageContentExtractor
+        self.featureFlagger = featureFlagger
+        self.translatePrompt = translatePrompt
         self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
     }
 
@@ -125,12 +132,16 @@ final class AIChatTranslator: AIChatTranslating {
             return
         }
 
-        let prompt = AIChatNativePrompt.translationPrompt(request.text,
-                                                          url: request.websiteURL,
-                                                          title: request.websiteTitle,
-                                                          sourceTLD: request.websiteTLD,
-                                                          sourceLanguage: request.sourceLanguage,
-                                                          targetLanguage: targetLanguage)
+        // As on Windows, the flag decides the payload here, so every entry point switches together.
+        let prompt = featureFlagger.isFeatureOn(.aiChatSidebarSkills)
+            ? AIChatNativePrompt.selectionQueryPrompt(translatePrompt(targetLanguage), text: request.text, url: request.websiteURL,
+                                                      pageContext: currentPageContextProvider())
+            : AIChatNativePrompt.translationPrompt(request.text,
+                                                   url: request.websiteURL,
+                                                   title: request.websiteTitle,
+                                                   sourceTLD: request.websiteTLD,
+                                                   sourceLanguage: request.sourceLanguage,
+                                                   targetLanguage: targetLanguage)
         pixelFiring?.fire(AIChatPixel.aiChatTranslateText(source: .init(request.source)), frequency: .dailyAndStandard)
         revealTranslation(prompt)
     }

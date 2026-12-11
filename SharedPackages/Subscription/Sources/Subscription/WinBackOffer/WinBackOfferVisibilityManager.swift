@@ -68,8 +68,20 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     // The amount of time to wait before user is eligible after initial churn
     private let timeBeforeOfferAvailability: TimeInterval
 
-    private var hasActiveSubscription: Bool = false
+    /// Whether the user has an active subscription, as far as this manager knows.
+    private enum SubscriptionActivity {
+        /// Not known yet: no check has returned and no update has arrived.
+        case unknown
+        case active
+        case inactive
+    }
+
+    private var subscriptionActivity: SubscriptionActivity = .unknown
+    /// Incremented each time an update sets `subscriptionActivity`, so a check that started before it doesn't overwrite it.
+    private var subscriptionActivityGeneration = 0
     private var hasRequestedSubscriptionCheck = false
+    /// The latest subscription read while the feature flag was off. Its churn is recorded once the flag is on.
+    private var subscriptionAwaitingChurnCheck: DuckDuckGoSubscription?
     private var subscriptionObservation: AnyCancellable?
 
     public init(subscriptionManager: any SubscriptionStatusProviding,
@@ -109,7 +121,7 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     public var shouldShowLaunchMessage: Bool {
         guard isFeatureEnabled,
               winbackOfferStore.getOfferPresentationDate() == nil,
-              !hasActiveSubscription,
+              subscriptionActivity == .inactive,
               let churnDate = winbackOfferStore.getChurnDate(),
               !winbackOfferStore.hasRedeemedOffer() else {
             return false
@@ -120,10 +132,14 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     }
 
     public var isOfferAvailable: Bool {
-        guard isFeatureEnabled, !hasActiveSubscription else {
+        guard isFeatureEnabled, subscriptionActivity == .inactive else {
             return false
         }
+        return isOfferWindowOpen
+    }
 
+    /// Whether the offer was presented, not redeemed, and its window hasn't ended. Ignores the subscription and the feature flag.
+    private var isOfferWindowOpen: Bool {
         // Check if already redeemed
         guard !winbackOfferStore.hasRedeemedOffer() else {
             return false
@@ -152,6 +168,10 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private var isFeatureEnabled: Bool {
         guard isWinBackOfferFeatureFlagOn else { return false }
         checkSubscriptionIfNeeded()
+        if let subscription = subscriptionAwaitingChurnCheck {
+            subscriptionAwaitingChurnCheck = nil
+            storeChurnDateIfNeeded(subscription: subscription)
+        }
         return true
     }
 
@@ -178,55 +198,96 @@ public final class WinBackOfferVisibilityManager: WinBackOfferVisibilityManaging
         return now.timeIntervalSince(startDate) >= Constants.offerAvailabilityPeriod - 1 * TimeInterval.day
     }
 
-    /// Reads the current subscription once, the first time the feature flag is on.
+    /// Reads the current subscription, the first time the feature flag is on and again after a check that couldn't tell.
     private func checkSubscriptionIfNeeded() {
         guard !hasRequestedSubscriptionCheck else { return }
         hasRequestedSubscriptionCheck = true
+        let generation = subscriptionActivityGeneration
 
         Task { @MainActor [weak self, subscriptionManager] in
-            guard let currentSubscription = try? await subscriptionManager.getSubscription(),
-                  let self else {
-                return
+            let result: Result<DuckDuckGoSubscription?, Error>
+            do {
+                result = .success(try await subscriptionManager.getSubscription())
+            } catch {
+                result = .failure(error)
             }
+            guard let self, generation == subscriptionActivityGeneration else { return }
 
-            hasActiveSubscription = currentSubscription.status.isActive
-
-            if isWinBackOfferFeatureFlagOn {
-                storeChurnDateIfNeeded(subscription: currentSubscription)
+            switch result {
+            case .success(let currentSubscription?):
+                subscriptionActivity = currentSubscription.status.isActive ? .active : .inactive
+                recordChurnWhenFlagIsOn(subscription: currentSubscription)
+            case .success(nil), .failure(SubscriptionTokenError.noTokenAvailable):
+                subscriptionActivity = .inactive
+                subscriptionAwaitingChurnCheck = nil
+            case .failure:
+                // Unknown until the next check or update.
+                hasRequestedSubscriptionCheck = false
             }
         }
     }
 
     private func observeSubscriptionDidChange() {
         subscriptionObservation = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
-            guard let self, case .subscriptionChanged(let subscription) = update.event else { return }
-
-            // A nil subscription means it was cleared (no subscription on backend)
-            guard let newSubscription = subscription else {
-                hasActiveSubscription = false
-                return
-            }
-
-            let wasActive = hasActiveSubscription
-            let isNowActive = newSubscription.status.isActive
-
-            switch (wasActive, isNowActive) {
-            case (false, true) where isOfferAvailable:
-                // User subscribed during the win-back offer
-                completeOfferRedemption()
-            case (false, true):
-                // User subscribed regardless of the win-back offer
-                winbackOfferStore.storeOfferPresentationDate(nil)
-                winbackOfferStore.didDismissUrgencyMessage = false
+            guard let self else { return }
+            switch update.event {
+            case .subscriptionChanged(let subscription):
+                handleSubscriptionChange(subscription)
+            case .authenticationChanged where update.isAuthenticated:
+                // A different account may have signed in: unknown until the subscription is read again.
+                subscriptionActivityGeneration += 1
+                subscriptionActivity = .unknown
+                subscriptionAwaitingChurnCheck = nil
+                hasRequestedSubscriptionCheck = false
+                if isWinBackOfferFeatureFlagOn {
+                    checkSubscriptionIfNeeded()
+                }
+            case .authenticationChanged:
+                subscriptionActivityGeneration += 1
+                subscriptionActivity = .inactive
+                subscriptionAwaitingChurnCheck = nil
             default:
                 break
             }
+        }
+    }
 
-            hasActiveSubscription = isNowActive
+    private func handleSubscriptionChange(_ subscription: DuckDuckGoSubscription?) {
+        subscriptionActivityGeneration += 1
 
-            if isWinBackOfferFeatureFlagOn {
-                storeChurnDateIfNeeded(subscription: newSubscription)
-            }
+        // A nil subscription means it was cleared (no subscription on backend)
+        guard let newSubscription = subscription else {
+            subscriptionActivity = .inactive
+            subscriptionAwaitingChurnCheck = nil
+            return
+        }
+
+        let wasActive = subscriptionActivity == .active
+        let isNowActive = newSubscription.status.isActive
+
+        switch (wasActive, isNowActive) {
+        case (false, true) where isWinBackOfferFeatureFlagOn && isOfferWindowOpen:
+            // User subscribed during the win-back offer
+            completeOfferRedemption()
+        case (false, true):
+            // User subscribed regardless of the win-back offer
+            winbackOfferStore.storeOfferPresentationDate(nil)
+            winbackOfferStore.didDismissUrgencyMessage = false
+        default:
+            break
+        }
+
+        subscriptionActivity = isNowActive ? .active : .inactive
+        recordChurnWhenFlagIsOn(subscription: newSubscription)
+    }
+
+    /// Records the churn of `subscription` now when the feature flag is on, otherwise the next time the flag is read as on.
+    private func recordChurnWhenFlagIsOn(subscription: DuckDuckGoSubscription) {
+        if isWinBackOfferFeatureFlagOn {
+            subscriptionAwaitingChurnCheck = nil
+            storeChurnDateIfNeeded(subscription: subscription)
+        } else {
+            subscriptionAwaitingChurnCheck = subscription
         }
     }
 

@@ -22,6 +22,7 @@ import Common
 import ConcurrencyExtensions
 import FoundationExtensions
 import Foundation
+import os.log
 import Persistence
 import PixelKit
 import UserScript
@@ -551,10 +552,25 @@ extension AIChatUserScript: AIChatBrowserToolsPushing {
 
     @MainActor
     func pushSkillsListChanged() {
-        guard handler.isFireWindowProvider?() != true,
-              let webView, let broker,
-              isClientToolsPage(webView.url) else { return }
+        // Each skipped push is logged, so a chip missing after a skill change shows whether the notice left the app.
+        guard handler.isFireWindowProvider?() != true else {
+            Logger.aiChat.info("Skills list_changed not pushed: Fire window")
+            return
+        }
+        guard let webView else {
+            Logger.aiChat.info("Skills list_changed not pushed: no web view")
+            return
+        }
+        guard let broker else {
+            Logger.aiChat.info("Skills list_changed not pushed: no broker")
+            return
+        }
+        guard isClientToolsPage(webView.url) else {
+            Logger.aiChat.info("Skills list_changed not pushed: page host \(webView.url?.host ?? "nil", privacy: .public) is not Duck.ai")
+            return
+        }
         broker.push(method: AIChatUserScriptMessages.skillsListChanged.rawValue, params: [String: String](), for: self, into: webView)
+        Logger.aiChat.info("Skills list_changed pushed to \(webView.url?.host ?? "nil", privacy: .public)")
     }
 
     @MainActor

@@ -38,7 +38,12 @@ import FeatureFlags_iOS
 struct VPNEntryPoint {
     let screenSource: VPNConnectionWideEventData.ScreenSource
     let subscriptionFunnelOrigin: SubscriptionFunnelOrigin
-    let subscriptionFunnelClickPixel: (_ isSubscriptionActive: Bool?) -> SubscriptionPixel
+    let subscriptionFunnelClickPixel: ((_ isSubscriptionActive: Bool?) -> SubscriptionPixel)?
+
+    /// The browsing menu fires its own subscription pixels when the item is tapped.
+    static func browsingMenu(origin: SubscriptionFunnelOrigin) -> VPNEntryPoint {
+        VPNEntryPoint(screenSource: .browserMenu, subscriptionFunnelOrigin: origin, subscriptionFunnelClickPixel: nil)
+    }
 
     static let toolbar = VPNEntryPoint(
         screenSource: .toolbar,
@@ -67,7 +72,7 @@ struct VPNEntryPoint {
 
     private init(screenSource: VPNConnectionWideEventData.ScreenSource,
                  subscriptionFunnelOrigin: SubscriptionFunnelOrigin,
-                 subscriptionFunnelClickPixel: @escaping (_ isSubscriptionActive: Bool?) -> SubscriptionPixel) {
+                 subscriptionFunnelClickPixel: ((_ isSubscriptionActive: Bool?) -> SubscriptionPixel)?) {
         self.screenSource = screenSource
         self.subscriptionFunnelOrigin = subscriptionFunnelOrigin
         self.subscriptionFunnelClickPixel = subscriptionFunnelClickPixel

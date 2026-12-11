@@ -995,7 +995,7 @@ extension TabViewController {
                                showStatusStringInDetail: Bool = false,
                                showPromoBadge: Bool,
                                origin: SubscriptionFunnelOrigin) -> BrowsingMenuEntry {
-        let vpnPromoHelper = VPNSubscriptionPromotionHelper(origin: origin)
+        let vpnPromoHelper = VPNSubscriptionPromotionHelper()
         let promoStatus = vpnPromoHelper.subscriptionPromoStatus
         var image: UIImage = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOff : DesignSystemImages.Glyphs.Size24.vpnUnlocked
         var showNotificationDot: Bool = true
@@ -1036,37 +1036,15 @@ extension TabViewController {
                                          customDotColor: customDotColor,
                                          detailText: showStatusStringInDetail ? detailText : nil,
                                          detailBadge: detailBadge) { [weak self] in
-            self?.onOpenVPNAction(with: vpnPromoHelper)
+            if let self {
+                delegate?.tabDidRequestSettingsToVPN(self, origin: origin)
+            }
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
                 PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick)
             case .subscribed:
                 break
-            }
-        }
-    }
-
-    private func onOpenVPNAction(with vpnPromoHelper: VPNSubscriptionPromotionHelper) {
-        Task { @MainActor [weak self] in
-            let destination = await vpnPromoHelper.vpnMenuDestination()
-            guard let self else { return }
-
-            switch destination {
-            case .subscriptionFlow(let urlComponents):
-                NotificationCenter.default.post(
-                    name: .settingsDeepLinkNotification,
-                    object: SettingsViewModel.SettingsDeepLinkSection.subscriptionFlow(redirectURLComponents: urlComponents),
-                    userInfo: nil
-                )
-            case .subscriptionSettings:
-                NotificationCenter.default.post(
-                    name: .settingsDeepLinkNotification,
-                    object: SettingsViewModel.SettingsDeepLinkSection.subscriptionSettings,
-                    userInfo: nil
-                )
-            case .vpn:
-                delegate?.tabDidRequestSettingsToVPN(self)
             }
         }
     }

@@ -87,10 +87,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let subscriptionManager = SubscriptionManagerMock()
         subscriptionManager.resultSubscription = .none
         subscriptionManager.hasAppStoreProductsAvailable = true
-        let purchaseURL = try XCTUnwrap(URL(string: "about:blank"))
-        subscriptionManager.resultURL = purchaseURL
-        subscriptionManager.urlForPurchaseFromRedirect = purchaseURL
-        subscriptionManager.resultStorePurchaseManager = StorePurchaseManagerMock()
         dependencies.subscriptionManager = subscriptionManager
         let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
         UIDevice.swizzleCurrent()
@@ -104,6 +100,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
             MockUIDevice.mockUserInterfaceIdiom = idiom
             let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.vpnMenuItem])
             let sut = TabViewController.fake(featureFlagger: featureFlagger)
+            let tabDelegate = MockTabDelegate()
+            sut.delegate = tabDelegate
             XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
 
             for eligibleForFreeTrial in [false, true] {
@@ -134,15 +132,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 }
 
                 for (origin, action) in actions {
-                    let notificationExpectation = expectation(forNotification: .settingsDeepLinkNotification, object: nil) { notification in
-                        guard let deepLink = notification.object as? SettingsViewModel.SettingsDeepLinkSection,
-                              case .subscriptionFlow(let components) = deepLink else {
-                            return false
-                        }
-                        return components?.queryItems?.filter { $0.name == "origin" }.map(\.value) == [origin]
-                    }
                     action()
-                    wait(for: [notificationExpectation], timeout: 1.0)
+                    XCTAssertEqual(tabDelegate.requestedVPNOrigins.last?.rawValue, origin)
                 }
             }
         }

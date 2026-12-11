@@ -33,44 +33,8 @@ protocol VPNSubscriptionPromotionHelping {
     /// Status of the subscription promotion.
     var subscriptionPromoStatus: VPNSubscriptionPromotionStatus { get }
 
-    /// Provides the URL components for subscribing as part of the promotion.
-    func subscriptionURLComponents() -> URLComponents?
-
     /// Records when the promo has been shown to the user.
     func subscriptionPromoWasShown()
-
-    /// Where tapping the VPN menu item should take the user.
-    func vpnMenuDestination() async -> VPNDestination
-}
-
-/// Where tapping a VPN entry point takes the user.
-enum VPNDestination: Equatable {
-    /// The VPN screen, for users with a subscription and VPN entitlement.
-    case vpn
-    /// Subscription settings, for users with an account but no VPN entitlement.
-    case subscriptionSettings
-    /// The purchase flow, for users without a subscription.
-    case subscriptionFlow(URLComponents?)
-
-    static func resolve(subscriptionManager: any SubscriptionManager, purchaseURLComponents: URLComponents? = nil) async -> Self {
-        let hasCachedSubscription = subscriptionManager.isSubscriptionPresent()
-        guard hasCachedSubscription || subscriptionManager.isUserAuthenticated else {
-            return .subscriptionFlow(purchaseURLComponents)
-        }
-
-        // Signed-in users can have the VPN entitlement before the subscription cache is populated.
-        // If the entitlement can't be read for a cached subscriber, let the connection flow check the account.
-        let hasVPNEntitlement = (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) ?? hasCachedSubscription
-        if hasVPNEntitlement {
-            return .vpn
-        }
-        if hasCachedSubscription {
-            return .subscriptionSettings
-        }
-
-        let subscription = try? await subscriptionManager.getSubscription()
-        return subscription == nil ? .subscriptionFlow(purchaseURLComponents) : .subscriptionSettings
-    }
 }
 
 enum VPNSubscriptionPromotionStatus {
@@ -108,8 +72,6 @@ struct VPNSubscriptionPromotionHelper: VPNSubscriptionPromotionHelping {
     /// The pixel firing service used to track user interactions with the promotion.
     private let pixelFiring: (any PixelKitFiring)?
 
-    private let origin: SubscriptionFunnelOrigin
-
     /// Initializes a new instance of the VPNSubscriptionPromotionHelper.
     ///
     /// - Parameters:
@@ -117,17 +79,14 @@ struct VPNSubscriptionPromotionHelper: VPNSubscriptionPromotionHelping {
     ///   - subscriptionManager: The subscription manager. Defaults to the shared instance.
     ///   - freeTrialBadgePersistor: The persistor for tracking promotion views. Defaults to an instance using UserDefaults and a custom key prefix.
     ///   - pixelFiring: The pixel firing service. Defaults to PixelKit.shared.
-    ///   - origin: The menu entry point used for subscription attribution.
     init(featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard, keyPrefix: "vpn-menu-item"),
-         pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
-         origin: SubscriptionFunnelOrigin = .newTabMenu) {
+         pixelFiring: (any PixelKitFiring)? = PixelKit.shared) {
         self.featureFlagger = featureFlagger
         self.subscriptionManager = subscriptionManager
         self.freeTrialBadgePersistor = freeTrialBadgePersistor
         self.pixelFiring = pixelFiring
-        self.origin = origin
     }
 
     /// Status of the subscription promotion
@@ -155,20 +114,9 @@ struct VPNSubscriptionPromotionHelper: VPNSubscriptionPromotionHelping {
             && !freeTrialBadgePersistor.hasReachedViewLimit
     }
 
-    /// Provides the URL components for subscribing as part of the promotion.
-    ///
-    /// - Returns: URL components for the experiment, or `nil` if not applicable.
-    func subscriptionURLComponents() -> URLComponents? {
-        SubscriptionURL.purchaseURLComponentsWithOrigin(origin.rawValue)
-    }
-
     /// Records when the promotion has been shown to the user.
     func subscriptionPromoWasShown() {
         guard featureFlagger.isFeatureOn(.vpnMenuItem) else { return }
         freeTrialBadgePersistor.incrementViewCount()
-    }
-
-    func vpnMenuDestination() async -> VPNDestination {
-        await VPNDestination.resolve(subscriptionManager: subscriptionManager, purchaseURLComponents: subscriptionURLComponents())
     }
 }

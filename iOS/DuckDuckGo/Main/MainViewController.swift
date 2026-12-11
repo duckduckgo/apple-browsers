@@ -1717,13 +1717,18 @@ class MainViewController: UIViewController {
 
     func presentNetworkProtectionStatusSettingsModal(entryPoint: VPNEntryPoint, scrollToStrictRouting: Bool = false) {
         Task {
-            switch await VPNDestination.resolve(subscriptionManager: subscriptionManager) {
-            case .vpn:
+            // Gate on the entitlement, not on the plan's features: an expired subscription still lists the VPN
+            // as a feature, but the VPN cannot connect without the entitlement.
+            if let hasVPNEntitlement = try? await subscriptionManager.isFeatureEnabled(.networkProtection), hasVPNEntitlement {
                 segueToVPN(source: entryPoint.screenSource, scrollToStrictRouting: scrollToStrictRouting)
-            case .subscriptionSettings:
+            } else if subscriptionManager.isUserAuthenticated {
+                // Read after the entitlement check, which signs the user out if their token can't be refreshed.
                 presentSubscriptionSettings()
-            case .subscriptionFlow:
-                PixelKit.fire(entryPoint.subscriptionFunnelClickPixel(nil), frequency: .dailyAndCount)
+            } else {
+                if let subscriptionFunnelClickPixel = entryPoint.subscriptionFunnelClickPixel {
+                    let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
+                    PixelKit.fire(subscriptionFunnelClickPixel(isSubscriptionActive), frequency: .dailyAndCount)
+                }
                 segueToDuckDuckGoSubscription(origin: entryPoint.subscriptionFunnelOrigin.rawValue)
             }
         }
@@ -5184,7 +5189,7 @@ class MainViewController: UIViewController {
         case .subscriptionPlanChangeFlow(let components):
             launchSettings(deepLinkTarget: .subscriptionPlanChangeFlow(redirectURLComponents: components))
         case .subscriptionSettings:
-            presentSubscriptionSettings()
+            launchSettings(deepLinkTarget: .subscriptionSettings)
         case .restoreFlow:
             launchSettings(deepLinkTarget: .restoreFlow)
         default:
@@ -9218,10 +9223,10 @@ extension MainViewController: TabDelegate {
         segueToSettingsAutofillWith(account: nil, card: nil, showCardManagement: true, source: source)
     }
 
-    func tabDidRequestSettingsToVPN(_ tab: TabViewController) {
+    func tabDidRequestSettingsToVPN(_ tab: TabViewController, origin: SubscriptionFunnelOrigin) {
         recordNewTabPageSessionMenuEntry(.menuVpn)
         noteNewTabPageSessionVPNStateBeforeLeaving()
-        segueToVPN(source: .browserMenu)
+        presentNetworkProtectionStatusSettingsModal(entryPoint: .browsingMenu(origin: origin))
     }
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController) {

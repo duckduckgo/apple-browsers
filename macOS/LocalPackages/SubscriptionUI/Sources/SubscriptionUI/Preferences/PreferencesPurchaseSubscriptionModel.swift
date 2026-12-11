@@ -55,7 +55,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
         if shouldDisplayWinBackOffer {
             return UserText.winBackCampaignLoggedOutPreferencesTitle
         } else {
-            return UserText.preferencesSubscriptionInactiveHeader(isPaidAIChatEnabled: isPaidAIChatEnabled)
+            return UserText.preferencesSubscriptionInactiveHeader
         }
     }
 
@@ -63,7 +63,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
         if shouldDisplayWinBackOffer {
             return UserText.winBackCampaignLoggedInPreferencesMessage
         } else {
-            return UserText.preferencesSubscriptionInactiveCaption(region: subscriptionStorefrontRegion, isPaidAIChatEnabled: isPaidAIChatEnabled)
+            return UserText.preferencesSubscriptionInactiveCaption(region: subscriptionStorefrontRegion)
         }
     }
 
@@ -79,7 +79,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
         }
     }
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionPurchasing
     private let userEventHandler: (PreferencesPurchaseSubscriptionModel.UserEvent) -> Void
     private let sheetActionHandler: SubscriptionAccessActionHandlers
     private let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
@@ -93,7 +93,7 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
              didClickPurchase
     }
 
-    public init(subscriptionManager: SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionPurchasing,
                 winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
                 userEventHandler: @escaping (PreferencesPurchaseSubscriptionModel.UserEvent) -> Void,
                 sheetActionHandler: SubscriptionAccessActionHandlers,
@@ -138,10 +138,6 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
     @MainActor
     func openPrivacyPolicy() {
         userEventHandler(.openURL(.privacyPolicy))
-    }
-
-    var isPaidAIChatEnabled: Bool {
-        subscriptionManager is DefaultSubscriptionManager
     }
 
     /// Updates the user's eligibility for a free trial based on subscription manager checks.

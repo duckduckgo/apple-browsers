@@ -29,12 +29,12 @@ protocol SubscriptionRedirectManaging: AnyObject {
 
 final class SubscriptionRedirectManager: SubscriptionRedirectManaging {
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionURLProviding & SubscriptionPurchasing
     private let baseURL: URL
     private let tld: TLD
     private let featureFlagger: FeatureFlagger
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionURLProviding & SubscriptionPurchasing,
          baseURL: URL,
          tld: TLD = Application.appDelegate.tld,
          featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger) {

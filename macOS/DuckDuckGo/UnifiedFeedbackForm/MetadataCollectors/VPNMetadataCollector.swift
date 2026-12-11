@@ -145,11 +145,11 @@ final class DefaultVPNMetadataCollector: VPNMetadataCollector {
     private let statusReporter: NetworkProtectionStatusReporter
     private let ipcClient: VPNControllerXPCClient
     private let defaults: UserDefaults
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let settings: VPNSettings
 
     init(defaults: UserDefaults = .netP,
-         subscriptionManager: any SubscriptionManager) {
+         subscriptionManager: any SubscriptionStatusProviding) {
 
         let ipcClient = VPNControllerXPCClient.shared
         ipcClient.register { _ in }
@@ -176,7 +176,7 @@ final class DefaultVPNMetadataCollector: VPNMetadataCollector {
     func updateSettings() {
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-        let subscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let subscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
         settings.alignTo(subscriptionEnvironment: subscriptionEnvironment)
     }
 

@@ -166,7 +166,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     private let subscriptionAttributionOrigin: String?
     private let wideEventOrigin: String?
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     private let appStorePurchaseFlow: AppStorePurchaseFlow
     private let appStoreRestoreFlow: AppStoreRestoreFlow
     private let subscriptionFeatureAvailability: SubscriptionFeatureAvailability
@@ -188,7 +188,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
     private let subscriptionExperimentAttributionProvider: SubscriptionExperimentAttributionProviding
     private let pixelFiring: PixelFiring?
 
-    init(subscriptionManager: SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing,
          subscriptionFeatureAvailability: SubscriptionFeatureAvailability,
          subscriptionAttributionOrigin: String?,
          planChangeEntry: String? = nil,
@@ -489,7 +489,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         let pendingScheduleNotification = subscriptionSelection.scheduleNotification
 
         // 2: Check for active subscriptions
-        if await subscriptionManager.storePurchaseManager().hasActiveSubscription() {
+        if await subscriptionManager.hasActiveAppStoreSubscription() {
             Logger.subscription.log("Subscription already active")
             setTransactionError(.activeSubscriptionAlreadyPresent)
             PixelKit.fire(Pixel.Event.subscriptionRestoreAfterPurchaseAttempt)
@@ -498,7 +498,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         }
 
         // 3: Configure wide event and start the flow
-        let freeTrialEligible = subscriptionManager.storePurchaseManager().isUserEligibleForFreeTrial()
+        let freeTrialEligible = subscriptionManager.isUserEligibleForFreeTrial()
 
         let data = SubscriptionPurchaseWideEventData(
             purchasePlatform: .appStore,
@@ -772,7 +772,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
 
     func backToSettings(params: Any, original: WKScriptMessage) async -> Encodable? {
         Logger.subscription.log("Back to settings")
-        await subscriptionManager.refreshEntitlements()
+        try? await subscriptionManager.account(forceRefresh: true)
         onBackToSettings?()
         return nil
     }
@@ -804,7 +804,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         setTransactionStatus(isPlanChange ? .planChangePolling : .polling)
 
         subscriptionManager.clearSubscriptionCache()
-        await subscriptionManager.refreshEntitlements()
+        _ = try? await subscriptionManager.getSubscription(forceRefresh: true)
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
         let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
         pixelFiring?.fire(successPixel, frequency: .dailyAndCount)

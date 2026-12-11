@@ -98,7 +98,7 @@ final class NewTabPageViewController: UIViewController, NewTabPage, RemoteMessag
          remoteMessagingPixelReporter: RemoteMessagingPixelReporting? = nil,
          appSettings: AppSettings,
          faviconsCache: FavoritesFaviconCaching,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding,
          internalUserCommands: URLBasedDebugCommands,
          narrowLayoutInLandscape: Bool = false,
          unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature(),

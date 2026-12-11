@@ -57,7 +57,7 @@ final class SearchOnboardingPath: ContextualOnboardingPath {
 
     init(progress: ContextualOnboardingProgressReading,
          storage: BlockedTrackerStoring = SearchOnboardingPathStorage(),
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          trackerMessageProvider: TrackerMessageProviding,
          aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
          aiChatPreferences: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage()) {

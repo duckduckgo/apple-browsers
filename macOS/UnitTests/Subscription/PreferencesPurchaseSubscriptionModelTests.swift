@@ -86,7 +86,7 @@ final class PreferencesPurchaseSubscriptionModelTests: XCTestCase {
         let header = sut.purchaseSectionHeader
 
         // Then
-        XCTAssertEqual(header, UserText.preferencesSubscriptionInactiveHeader(isPaidAIChatEnabled: false))
+        XCTAssertEqual(header, UserText.preferencesSubscriptionInactiveHeader)
     }
 
     func testPurchaseSectionHeader_WhenWinBackOfferNotAvailableAndPaidAIChatEnabled_ReturnsAIChatText() {
@@ -97,7 +97,7 @@ final class PreferencesPurchaseSubscriptionModelTests: XCTestCase {
         let header = sut.purchaseSectionHeader
 
         // Then
-        XCTAssertEqual(header, UserText.preferencesSubscriptionInactiveHeader(isPaidAIChatEnabled: false))
+        XCTAssertEqual(header, UserText.preferencesSubscriptionInactiveHeader)
     }
 
     // MARK: - Purchase Section Caption Tests
@@ -121,7 +121,7 @@ final class PreferencesPurchaseSubscriptionModelTests: XCTestCase {
         let caption = sut.purchaseSectionCaption
 
         // Then
-        XCTAssertEqual(caption, UserText.preferencesSubscriptionInactiveCaption(region: .usa, isPaidAIChatEnabled: false))
+        XCTAssertEqual(caption, UserText.preferencesSubscriptionInactiveCaption(region: .usa))
     }
 
     // MARK: - Purchase Button Title Tests

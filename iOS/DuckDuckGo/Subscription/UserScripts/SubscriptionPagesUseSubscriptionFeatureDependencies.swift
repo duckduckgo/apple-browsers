@@ -32,18 +32,10 @@ struct SubscriptionPagesUseSubscriptionFeatureDependencies {
     let appStorePurchaseFlow: AppStorePurchaseFlow
     let subscriptionFlowsExecuter: DefaultSubscriptionFlowsExecuter
 
-    static func make(subscriptionManager: SubscriptionManager, wideEvent: WideEventManaging) -> Self {
-        let userDefaults = UserDefaults(suiteName: Bundle.main.appGroup(bundle: .subs))!
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: userDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
-        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                             storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                             pendingTransactionHandler: pendingTransactionHandler)
-        let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(subscriptionManager: subscriptionManager,
-                                                               storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                                                               appStoreRestoreFlow: appStoreRestoreFlow,
-                                                               wideEvent: wideEvent,
-                                                               pendingTransactionHandler: pendingTransactionHandler)
+    static func make(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing, wideEvent: WideEventManaging) -> Self {
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
+        let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
+        let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
         let subscriptionFlowsExecuter = DefaultSubscriptionFlowsExecuter(subscriptionManager: subscriptionManager,
                                                                          appStorePurchaseFlow: appStorePurchaseFlow,
                                                                          wideEvent: wideEvent,

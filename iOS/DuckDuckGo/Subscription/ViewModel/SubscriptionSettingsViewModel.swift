@@ -41,7 +41,7 @@ enum CancelDowngradeOverlayStatus {
 
 final class SubscriptionSettingsViewModel: ObservableObject {
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing
     private let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
     private var signOutObserver: Any?
     private var subscriptionChangeObserver: Any?
@@ -222,7 +222,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     private let keyValueStorage: KeyValueStoring
 
-    init(subscriptionManager: SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing = AppDependencyProvider.shared.subscriptionManager,
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          internalUserDecider: InternalUserDecider = AppDependencyProvider.shared.internalUserDecider,
          wideEvent: WideEventManaging = AppDependencyProvider.shared.wideEvent,
@@ -354,12 +354,8 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         Logger.subscription.log("Fetch and update account email")
         guard subscriptionManager.isUserAuthenticated else { return false }
 
-        if forceRefresh {
-            await subscriptionManager.refreshEntitlements()
-        }
-
         do {
-            let account = try await subscriptionManager.account()
+            let account = try await subscriptionManager.account(forceRefresh: forceRefresh)
             Task { @MainActor in
                 self.state.subscriptionEmail = account.email
             }

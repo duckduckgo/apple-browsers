@@ -104,7 +104,7 @@ final class NetworkProtectionDiagnosticsExporter {
 
     // MARK: - Dependencies
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding
     private let defaults: UserDefaults
     private let settings: VPNSettings
     private let proxySettings: TransparentProxySettings
@@ -113,7 +113,7 @@ final class NetworkProtectionDiagnosticsExporter {
 
     // MARK: - Initializers
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding,
          defaults: UserDefaults = .netP,
          settings: VPNSettings = .init(defaults: .netP),
          proxySettings: TransparentProxySettings = .init(defaults: .netP),

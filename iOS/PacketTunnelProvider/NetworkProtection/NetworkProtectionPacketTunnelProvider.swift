@@ -41,7 +41,7 @@ import PrivacyConfig
 final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
     private var cancellables = Set<AnyCancellable>()
-    private let subscriptionManager: (any SubscriptionManager)?
+    private let subscriptionManager: (any SubscriptionStatusProviding & SubscriptionAccessTokenProviding & SubscriptionSessionAdopting)?
     private let configurationStore = ConfigurationStore()
     private let configurationManager: ConfigurationManager
     private let wideEvent: WideEventManaging
@@ -512,7 +512,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
         // MARK: - Configure Subscription
 
-        var tokenHandler: any VPNSubscriptionTokenHandling
+        var tokenHandler: any SubscriptionAccessTokenProviding & SubscriptionSessionAdopting
         var entitlementsCheck: (() async -> Result<Bool, Error>)
         Logger.networkProtection.log("Configure Subscription")
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)

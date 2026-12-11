@@ -98,7 +98,7 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
 
     var currentPurchasePlatform: SubscriptionEnvironment.PurchasePlatform { subscriptionManager.currentEnvironment.purchasePlatform }
 
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionPurchasing
     private let keyValueStore: ThrowingKeyValueStoring
     private let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private let blackFridayCampaignProvider: BlackFridayCampaignProviding
@@ -137,7 +137,7 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
     }
 
     public init(userEventHandler: @escaping (PreferencesSubscriptionSettingsModel.UserEvent) -> Void,
-                subscriptionManager: SubscriptionManager,
+                subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionPurchasing,
                 subscriptionStateUpdate: AnyPublisher<PreferencesSidebarSubscriptionState, Never>,
                 keyValueStore: ThrowingKeyValueStoring,
                 winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
@@ -450,8 +450,7 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
 
         if subscriptionManager.currentEnvironment.purchasePlatform == .appStore {
             Task {
-                let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                                       storePurchaseManager: subscriptionManager.storePurchaseManager())
+                let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
                 await appStoreRestoreFlow.restoreAccountFromPastPurchase()
                 fetchAndUpdateSubscriptionDetails()
             }

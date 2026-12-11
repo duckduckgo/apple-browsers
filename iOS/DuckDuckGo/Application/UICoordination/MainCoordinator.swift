@@ -69,7 +69,7 @@ final class MainCoordinator {
     private(set) var tabManager: TabManager
     private(set) var interactionStateSource: TabInteractionStateSource?
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any MainAppSubscription
     private let featureFlagger: FeatureFlagger
     private let promoCoordinationService: PromoCoordinationService
     private let declaredAgePrompt: DeclaredAgePrompt
@@ -134,7 +134,7 @@ final class MainCoordinator {
          aiChatSettings: AIChatSettings,
          fireproofing: Fireproofing,
          favicons: FaviconManaging,
-         subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+         subscriptionManager: any MainAppSubscription = AppDependencyProvider.shared.subscriptionManager,
          maliciousSiteProtectionService: MaliciousSiteProtectionService,
          customConfigurationURLProvider: CustomConfigurationURLProviding,
          keyValueStore: ThrowingKeyValueStoring,

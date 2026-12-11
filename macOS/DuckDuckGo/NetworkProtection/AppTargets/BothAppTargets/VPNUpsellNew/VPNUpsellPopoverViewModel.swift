@@ -71,7 +71,7 @@ protocol VPNUpsellDismissing: AnyObject {
 final class VPNUpsellPopoverViewModel: ObservableObject {
     @Published private(set) var featureSet: FeatureSet = FeatureSet(core: [], plus: [], isEligibleForFreeTrial: false)
 
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing
     private let upsellDismisser: any VPNUpsellDismissing
     private let urlOpener: @MainActor (URL) -> Void
     private let onDismiss: () -> Void
@@ -83,7 +83,7 @@ final class VPNUpsellPopoverViewModel: ObservableObject {
         .blockHarmfulSites
     ]
 
-    init(subscriptionManager: any SubscriptionManager,
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing,
          upsellDismisser: any VPNUpsellDismissing,
          urlOpener: @escaping @MainActor (URL) -> Void = { @MainActor url in
             Application.appDelegate.windowControllersManager.showTab(with: .contentFromURL(url, source: .appOpenUrl))

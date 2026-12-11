@@ -43,7 +43,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
     private let featureFlagger: FeatureFlagger
     private var internalManager: NETunnelProviderManager?
     private let debugFeatures = NetworkProtectionDebugFeatures()
-    private let tokenHandler: any SubscriptionTokenHandling
+    private let tokenHandler: any SubscriptionAccessTokenProviding
     private let localTokenState: () -> LocalSubscriptionTokenState
     private let errorStore = NetworkProtectionTunnelErrorStore()
     private let snoozeTimingStore = NetworkProtectionSnoozeTimingStore(userDefaults: .networkProtectionGroupDefaults)
@@ -178,7 +178,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
 
     // MARK: - Initializers
 
-    init(tokenHandler: any SubscriptionTokenHandling,
+    init(tokenHandler: any SubscriptionAccessTokenProviding,
          localTokenState: @escaping () -> LocalSubscriptionTokenState,
          featureFlagger: FeatureFlagger,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
@@ -412,7 +412,7 @@ final class NetworkProtectionTunnelController: VPNConnectionContextProvidingTunn
 
         do {
             self.connectionWideEventData?.oauthDuration = WideEvent.MeasuredInterval.startingNow()
-            try await tokenHandler.getToken()
+            _ = try await tokenHandler.accessToken()
             self.connectionWideEventData?.oauthDuration?.complete()
         } catch {
             switch error {

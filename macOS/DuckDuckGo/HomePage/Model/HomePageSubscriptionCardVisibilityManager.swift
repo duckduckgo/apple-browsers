@@ -29,7 +29,7 @@ protocol HomePageSubscriptionCardVisibilityManaging {
 }
 
 final class HomePageSubscriptionCardVisibilityManager: HomePageSubscriptionCardVisibilityManaging {
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     private var persistor: HomePageSubscriptionCardPersisting
 
     private let hasSubscriptionSubject = CurrentValueSubject<Bool, Never>(false)
@@ -42,7 +42,7 @@ final class HomePageSubscriptionCardVisibilityManager: HomePageSubscriptionCardV
         $shouldShowSubscriptionCard
     }
 
-    init(subscriptionManager: any SubscriptionManager, persistor: HomePageSubscriptionCardPersisting) {
+    init(subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing, persistor: HomePageSubscriptionCardPersisting) {
         self.subscriptionManager = subscriptionManager
         self.persistor = persistor
 

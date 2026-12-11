@@ -50,7 +50,7 @@ enum SubscriptionFlow {
         }
     }
 
-    func configuration(subscriptionManager: SubscriptionManager, featureFlagger: FeatureFlagger) -> SubscriptionFlowConfiguration {
+    func configuration(subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionAccessTokenProviding & SubscriptionPurchasing, featureFlagger: FeatureFlagger) -> SubscriptionFlowConfiguration {
         switch self {
         case let .subscribe(redirectURLComponents, landingURL, dependencies):
             return .subscribe(redirectURLComponents: redirectURLComponents,

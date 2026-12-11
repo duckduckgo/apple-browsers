@@ -44,7 +44,7 @@ final class NewTabPageOmnibarModelsProvider: NewTabPageOmnibarModelsProviding {
         lastResolvedUserTier.allowsSubscriptionUpsell(isPurchaseEligible: subscriptionManager.isSubscriptionPurchaseEligible)
     }
     private let modelsService: AIChatModelsProviding
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing & SubscriptionAccessTokenProviding
     private let featureFlagger: FeatureFlagger
 
     /// NTP reuses one webview per window rather than creating a fresh one per "new tab", so an
@@ -71,7 +71,7 @@ final class NewTabPageOmnibarModelsProvider: NewTabPageOmnibarModelsProviding {
 
     init(
         modelsService: AIChatModelsProviding? = nil,
-        subscriptionManager: any SubscriptionManager = Application.appDelegate.subscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing & SubscriptionAccessTokenProviding = Application.appDelegate.subscriptionManager,
         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger
     ) {
         self.modelsService = modelsService ?? AIChatModelsService(baseURL: AIChatModelsService.baseURL(forChatURL: AIChatRemoteSettings().aiChatURL),

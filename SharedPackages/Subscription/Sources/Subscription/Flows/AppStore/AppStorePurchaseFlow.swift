@@ -127,20 +127,20 @@ public protocol AppStorePurchaseFlow {
 }
 
 @available(iOS 15.0, *)
-public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
+final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
     private let subscriptionManager: any SubscriptionManager
     private let storePurchaseManager: any StorePurchaseManager
     private let appStoreRestoreFlow: any AppStoreRestoreFlow
     private let pendingTransactionHandler: PendingTransactionHandling?
 
     // Wide Event
-    private let wideEvent: WideEventManaging
+    private let wideEvent: WideEventManaging?
 
-    public init(subscriptionManager: any SubscriptionManager,
-                storePurchaseManager: any StorePurchaseManager,
-                appStoreRestoreFlow: any AppStoreRestoreFlow,
-                wideEvent: WideEventManaging,
-                pendingTransactionHandler: PendingTransactionHandling? = nil
+    init(subscriptionManager: any SubscriptionManager,
+         storePurchaseManager: any StorePurchaseManager,
+         appStoreRestoreFlow: any AppStoreRestoreFlow,
+         wideEvent: WideEventManaging?,
+         pendingTransactionHandler: PendingTransactionHandling? = nil
     ) {
         self.subscriptionManager = subscriptionManager
         self.storePurchaseManager = storePurchaseManager
@@ -166,18 +166,18 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         } else {
             Logger.subscriptionAppStorePurchaseFlow.log("Try to retrieve an expired Apple subscription or create a new one")
             subscriptionRestoreWideEventData.appleAccountRestoreDuration = WideEvent.MeasuredInterval.startingNow()
-            wideEvent.startFlow(subscriptionRestoreWideEventData)
+            wideEvent?.startFlow(subscriptionRestoreWideEventData)
             // Try to restore an account from a past purchase
             switch await appStoreRestoreFlow.restoreAccountFromPastPurchase() {
             case .success:
                 Logger.subscriptionAppStorePurchaseFlow.log("An active subscription is already present")
                 subscriptionRestoreWideEventData.appleAccountRestoreDuration?.complete()
-                wideEvent.completeFlow(subscriptionRestoreWideEventData, status: .success, onComplete: { _, _ in })
+                wideEvent?.completeFlow(subscriptionRestoreWideEventData, status: .success, onComplete: { _, _ in })
                 return .failure(.activeSubscriptionAlreadyPresent)
             case .failure(let error):
                 subscriptionRestoreWideEventData.appleAccountRestoreDuration?.complete()
                 subscriptionRestoreWideEventData.errorData = .init(error: error)
-                wideEvent.completeFlow(subscriptionRestoreWideEventData, status: .failure, onComplete: { _, _ in })
+                wideEvent?.completeFlow(subscriptionRestoreWideEventData, status: .failure, onComplete: { _, _ in })
                 Logger.subscriptionAppStorePurchaseFlow.log("Failed to restore an account from a past purchase: \(String(describing: error), privacy: .public)")
                 do {
                     var creationStart = WideEvent.MeasuredInterval.startingNow()

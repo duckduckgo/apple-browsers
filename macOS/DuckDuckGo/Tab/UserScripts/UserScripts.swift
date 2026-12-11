@@ -358,11 +358,10 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
 
         var delegate: Subfeature
         let subscriptionManager = Application.appDelegate.subscriptionManager
-        let stripePurchaseFlow = DefaultStripePurchaseFlow(subscriptionManager: subscriptionManager)
+        let stripePurchaseFlow = subscriptionManager.makeStripePurchaseFlow()
         let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
         let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-        let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                         pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+        let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
         let flowPerformer = DefaultSubscriptionFlowsExecuter(
             subscriptionManager: subscriptionManager,
             uiHandler: Application.appDelegate.subscriptionUIHandler,

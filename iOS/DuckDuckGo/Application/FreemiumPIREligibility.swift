@@ -56,12 +56,12 @@ struct FreemiumPIRDebugSettings {
 final class DefaultFreemiumPIREligibilityChecker: FreemiumPIREligibilityChecking {
     private let featureFlagger: FeatureFlagger
     private weak var runPrerequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     private let freemiumPIRDebugSettings: FreemiumPIRDebugSettings
 
     init(featureFlagger: FeatureFlagger,
          runPrerequisitesDelegate: DBPIOSInterface.RunPrerequisitesDelegate?,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          freemiumPIRDebugSettings: FreemiumPIRDebugSettings) {
         self.featureFlagger = featureFlagger
         self.runPrerequisitesDelegate = runPrerequisitesDelegate

@@ -67,7 +67,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     var keyValueStore: ThrowingKeyValueStoring?
 
-    private var subscriptionManager: SubscriptionManager {
+    private var subscriptionManager: any MainAppSubscription {
         AppDependencyProvider.shared.subscriptionManager
     }
     private var featureFlagger: FeatureFlagger {
@@ -618,7 +618,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     private func showAccountDetails() {
         Task {
-            let tokenContainer = try? await subscriptionManager.getTokenContainer(policy: .local)
+            let tokenContainer = try? await subscriptionManager.debugging.getTokenContainer(policy: .local)
             let authenticated = tokenContainer != nil
             let title = authenticated ? "Authenticated" : "Not Authenticated"
             let message = authenticated ?
@@ -662,7 +662,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     private func syncAppleIDAccount() {
         Task {
             do {
-                try await subscriptionManager.storePurchaseManager().syncAppleIDAccount()
+                try await subscriptionManager.syncAppleIDAccount()
             } catch {
                 showAlert(title: "Error syncing!", message: error.localizedDescription)
                 return
@@ -675,7 +675,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     private func validateToken() {
         Task {
             do {
-                let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
+                let tokenContainer = try await subscriptionManager.debugging.getTokenContainer(policy: .localValid)
                 showAlert(title: "Token details", message: "\(tokenContainer.debugDescription)")
             } catch OAuthClientError.missingTokenContainer {
                 showAlert(title: "Not authenticated", message: "No authenticated user found! - Token not available")
@@ -708,7 +708,7 @@ final class SubscriptionDebugViewController: UITableViewController {
                                                   apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: DefaultUserAgentManager.duckDuckGoUserAgent))
         let model = SubscriptionTokensDebugViewModel(keychainManager: keychainManager,
                                                      getTokenContainer: { policy in
-                                                         try await subscriptionManager.getTokenContainer(policy: policy)
+                                                         try await subscriptionManager.debugging.getTokenContainer(policy: policy)
                                                      },
                                                      invalidate: invalidator.map { invalidator in
                                                          { refreshToken in try await invalidator.invalidate(refreshToken: refreshToken) }
@@ -725,7 +725,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     private func setEnvironment(_ environment: SubscriptionEnvironment.ServiceEnvironment) async {
 
-        let currentSubscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let currentSubscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
         var newSubscriptionEnvironment = SubscriptionEnvironment.default
         newSubscriptionEnvironment.serviceEnvironment = environment
 
@@ -733,7 +733,7 @@ final class SubscriptionDebugViewController: UITableViewController {
             await AppDependencyProvider.shared.subscriptionManager.signOut(notifyUI: true)
 
             // Save Subscription environment
-            DefaultSubscriptionManager.save(subscriptionEnvironment: newSubscriptionEnvironment, userDefaults: subscriptionUserDefaults)
+            newSubscriptionEnvironment.save(in: subscriptionUserDefaults)
 
             // The VPN environment is forced to match the subscription environment
             let settings = AppDependencyProvider.shared.vpnSettings
@@ -749,14 +749,14 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     private func setCustomBaseSubscriptionURL(_ url: URL?) {
 
-        let currentSubscriptionEnvironment = DefaultSubscriptionManager.getSavedOrDefaultEnvironment(userDefaults: subscriptionUserDefaults)
+        let currentSubscriptionEnvironment = SubscriptionEnvironment.savedOrDefault(userDefaults: subscriptionUserDefaults)
 
         if currentSubscriptionEnvironment.customBaseSubscriptionURL != url {
             var newSubscriptionEnvironment = currentSubscriptionEnvironment
             newSubscriptionEnvironment.customBaseSubscriptionURL = url
 
             // Save Subscription environment
-            DefaultSubscriptionManager.save(subscriptionEnvironment: newSubscriptionEnvironment, userDefaults: subscriptionUserDefaults)
+            newSubscriptionEnvironment.save(in: subscriptionUserDefaults)
         }
     }
 
@@ -939,21 +939,10 @@ final class SubscriptionDebugViewController: UITableViewController {
             let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
             let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
             let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-            let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                             pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: nil))
+            let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
             // Create the flows and feature
-            let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(
-                subscriptionManager: subscriptionManager,
-                storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                pendingTransactionHandler: pendingTransactionHandler
-            )
-            let appStorePurchaseFlow = DefaultAppStorePurchaseFlow(
-                subscriptionManager: subscriptionManager,
-                storePurchaseManager: subscriptionManager.storePurchaseManager(),
-                appStoreRestoreFlow: appStoreRestoreFlow,
-                wideEvent: AppDependencyProvider.shared.wideEvent,
-                pendingTransactionHandler: pendingTransactionHandler
-            )
+            let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
+            let appStorePurchaseFlow = subscriptionManager.makeAppStorePurchaseFlow()
 
             let subscriptionFeatureAvailability = BrowserServicesKit.DefaultSubscriptionFeatureAvailability(
                 privacyConfigurationManager: ContentBlocking.shared.privacyConfigurationManager,

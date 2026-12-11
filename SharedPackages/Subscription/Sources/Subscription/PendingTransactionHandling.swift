@@ -35,13 +35,13 @@ public protocol PendingTransactionHandling {
 
 /// Default implementation that stores the pending flag in UserDefaults,
 /// fires a pixel on activation if the flag was set, and clears the flag.
-public final class DefaultPendingTransactionHandler: PendingTransactionHandling {
+final class DefaultPendingTransactionHandler: PendingTransactionHandling {
 
     private let userDefaults: UserDefaults
     private let pixelHandler: SubscriptionPixelHandling
 
-    public init(userDefaults: UserDefaults = .standard,
-                pixelHandler: SubscriptionPixelHandling) {
+    init(userDefaults: UserDefaults = .standard,
+         pixelHandler: SubscriptionPixelHandling) {
         self.userDefaults = userDefaults
         self.pixelHandler = pixelHandler
     }

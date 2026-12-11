@@ -30,7 +30,7 @@ protocol SubscriptionAppStoreRestorer {
 }
 
 struct DefaultSubscriptionAppStoreRestorerV2: SubscriptionAppStoreRestorer {
-    private let subscriptionManager: SubscriptionManager
+    private let subscriptionManager: any SubscriptionURLProviding & SubscriptionPurchasing
     private let subscriptionErrorReporter: SubscriptionEventReporter
     private let appStoreRestoreFlow: AppStoreRestoreFlow
     private let featureFlagger: FeatureFlagger
@@ -41,7 +41,7 @@ struct DefaultSubscriptionAppStoreRestorerV2: SubscriptionAppStoreRestorer {
 
     let uiHandler: SubscriptionUIHandling
 
-    public init(subscriptionManager: SubscriptionManager,
+    public init(subscriptionManager: any SubscriptionURLProviding & SubscriptionPurchasing,
                 subscriptionErrorReporter: SubscriptionEventReporter = DefaultSubscriptionEventReporter(),
                 appStoreRestoreFlow: AppStoreRestoreFlow,
                 uiHandler: SubscriptionUIHandling,
@@ -66,7 +66,7 @@ struct DefaultSubscriptionAppStoreRestorerV2: SubscriptionAppStoreRestorer {
                 data.appleAccountRestoreDuration = WideEvent.MeasuredInterval.startingNow()
                 wideEvent.startFlow(data)
             }
-            try await subscriptionManager.storePurchaseManager().syncAppleIDAccount()
+            try await subscriptionManager.syncAppleIDAccount()
             subscriptionRestoreWideEventData?.recordAppStoreSync(error: nil)
             await continueRestore()
         } catch {

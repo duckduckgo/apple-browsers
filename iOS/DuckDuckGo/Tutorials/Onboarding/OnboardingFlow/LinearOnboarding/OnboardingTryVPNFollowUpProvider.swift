@@ -40,7 +40,7 @@ final class OnboardingTryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding 
     private let checkVPNAccess: @MainActor () async -> Bool
     private var vpnAccessCheck: Task<Void, Never>?
 
-    convenience init(subscriptionManager: any SubscriptionManager) {
+    convenience init(subscriptionManager: any SubscriptionStatusProviding) {
         self.init {
             (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) ?? false
         }

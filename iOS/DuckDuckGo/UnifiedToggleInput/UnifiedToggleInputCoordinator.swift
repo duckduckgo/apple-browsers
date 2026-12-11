@@ -487,7 +487,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         lastUsedReasoningModeProvider: DuckAiLastUsedReasoningModeProviding? = nil,
         modelsService: AIChatModelsProviding? = nil,
         preferences: AIChatPreferencesPersisting = AIChatPreferencesPersistor(),
-        subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing & SubscriptionAccessTokenProviding = AppDependencyProvider.shared.subscriptionManager,
         toggleModeStorage: ToggleModeStoring = ToggleModeStorage(),
         stateStore: UnifiedInputStateStoring? = nil,
         syncService: DDGSyncing? = nil,
@@ -1540,7 +1540,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - Usage Warnings
 
-    private func setUpFooter(subscriptionManager: any SubscriptionManager, termsOfServiceStore: DuckAiTermsOfServiceStore?) {
+    private func setUpFooter(subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing & SubscriptionAccessTokenProviding, termsOfServiceStore: DuckAiTermsOfServiceStore?) {
         let viewModel = usageLimitsStore?.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: { [weak self] in self?.models ?? [] },

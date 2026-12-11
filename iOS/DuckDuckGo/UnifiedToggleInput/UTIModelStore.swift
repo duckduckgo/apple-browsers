@@ -63,7 +63,7 @@ final class UTIModelStore {
     }
 
     private let modelsService: AIChatModelsProviding
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     private let isUpdatedModelPickerEnabled: Bool
     private let pickStore: UTIModelPickStoring
     /// `nil` while new chats start on the last pick instead of the default.
@@ -84,7 +84,7 @@ final class UTIModelStore {
     init(
         modelsService: AIChatModelsProviding,
         preferences: AIChatPreferencesPersisting,
-        subscriptionManager: any SubscriptionManager,
+        subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
         isUpdatedModelPickerEnabled: Bool,
         startsNewChatsOnDefault: Bool = false,
         overLimitNewChatDefaults: AnyPublisher<AIChatOverLimitNewChatDefault, Never>? = nil,

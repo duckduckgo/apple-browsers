@@ -69,7 +69,7 @@ enum Preferences {
         var paidAIChatModel: PreferencesPaidAIChatModel?
         var identityTheftRestorationModel: PreferencesIdentityTheftRestorationModel?
         var subscriptionSettingsModel: PreferencesSubscriptionSettingsModel?
-        let subscriptionManager: SubscriptionManager
+        let subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionPurchasing
         let subscriptionUIHandler: SubscriptionUIHandling
         let featureFlagger: FeatureFlagger
         let showTab: @MainActor (Tab.TabContent) -> Void
@@ -102,7 +102,7 @@ enum Preferences {
 
         init(
             model: PreferencesSidebarModel,
-            subscriptionManager: SubscriptionManager,
+            subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionAccountManaging & SubscriptionPurchasing,
             subscriptionUIHandler: SubscriptionUIHandling,
             featureFlagger: FeatureFlagger,
             aiChatURLSettings: AIChatRemoteSettingsProvider,
@@ -319,8 +319,7 @@ enum Preferences {
                     PixelKit.fire(SubscriptionPixel.subscriptionRestorePurchaseEmailStart, frequency: .legacyDailyAndCount)
                 }, restorePurchases: {
                     Task {
-                        let appStoreRestoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: subscriptionManager,
-                                                                               storePurchaseManager: subscriptionManager.storePurchaseManager())
+                        let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
                         let subscriptionRestoreAppleSettingsWideEventData = SubscriptionRestoreWideEventData(
                             restorePlatform: .appleAccount,
                             funnelName: SubscriptionRestoreFunnelOrigin.appSettings.rawValue
@@ -408,8 +407,7 @@ enum Preferences {
         private func makeSubscriptionSettingsViewModel() -> PreferencesSubscriptionSettingsModel {
             let subscriptionAppGroup = Bundle.main.appGroup(bundle: .subs)
             let subscriptionUserDefaults = UserDefaults(suiteName: subscriptionAppGroup)!
-            let pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: subscriptionUserDefaults,
-                                                                             pixelHandler: SubscriptionPixelHandler(source: .mainApp, pixelKit: PixelKit.shared))
+            let pendingTransactionHandler = subscriptionManager.pendingTransactionHandler
             let flowPerformer = DefaultSubscriptionFlowsExecuter(
                 subscriptionManager: subscriptionManager,
                 uiHandler: subscriptionUIHandler,

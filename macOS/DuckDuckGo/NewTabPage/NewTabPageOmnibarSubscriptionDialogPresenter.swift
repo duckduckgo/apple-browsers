@@ -29,13 +29,13 @@ final class NewTabPageOmnibarSubscriptionDialogPresenter: NewTabPageOmnibarSubsc
     private static let featurePage = "duckai"
 
     private let coordinator: SubscriptionNavigationCoordinator
-    private let subscriptionManager: any SubscriptionManager
+    private let subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing
     private let pixelFiring: PixelFiring?
     // Allows tests to exercise the show flow without presenting an AppKit dialog.
     private let showDialog: @MainActor (AIChatSubscriptionUpsellDialog) -> Void
 
     init(coordinator: SubscriptionNavigationCoordinator,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionPurchasing,
          pixelFiring: PixelFiring? = PixelKit.shared,
          showDialog: @escaping @MainActor (AIChatSubscriptionUpsellDialog) -> Void = { @MainActor dialog in dialog.show() }) {
         self.coordinator = coordinator

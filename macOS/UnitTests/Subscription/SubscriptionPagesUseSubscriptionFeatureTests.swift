@@ -72,6 +72,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockPixelHandler = MockDataBrokerProtectionFreemiumPixelHandler()
         mockNotificationCenter = NotificationCenter()
         mockWideEvent = WideEventMock()
+        subscriptionManager.wideEvent = mockWideEvent
         mockEventReporter = MockSubscriptionEventReporter()
         mockRequestValidator = ScriptRequestValidatorMock()
         mockBuildType = ApplicationBuildTypeMock()
@@ -117,6 +118,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         mockWideEvent = nil
         mockEventReporter = nil
         mockRequestValidator = nil
+        mockBuildType = nil
         subscriptionManager = nil
         subscriptionSuccessPixelHandler = nil
         sut = nil
@@ -345,7 +347,7 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         let message = WKScriptMessage.mock(name: "subscriptionSelected", body: [:], webView: webView)
 
         subscriptionManager.resultURL = URL(string: "https://duckduckgo.com/subscriptions")!
-        mockStorePurchaseManager.isEligibleForFreeTrialResult = true
+        subscriptionManager.isEligibleForFreeTrialResult = true
         mockUIHandler.setAlertResponse(alertResponse: .alertFirstButtonReturn)
 
         _ = try await sut.subscriptionSelected(params: ["id": "yearly"], original: message)

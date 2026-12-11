@@ -20,10 +20,20 @@ import Foundation
 import Combine
 import Common
 import FoundationExtensions
+import WideEvent
 @_spi(Testing) import Networking
 
 @_spi(Testing)
-public final class SubscriptionManagerMock: SubscriptionManager {
+public final class SubscriptionManagerMock: SubscriptionManager,
+                                            SubscriptionStatusProviding,
+                                            SubscriptionURLProviding,
+                                            SubscriptionAccountManaging,
+                                            SubscriptionPurchasing,
+                                            SubscriptionAccessTokenProviding,
+                                            SubscriptionSessionExporting,
+                                            SubscriptionSessionAdopting,
+                                            SubscriptionTokenRefreshing,
+                                            SubscriptionDebugging {
 
     public var isEligibleForFreeTrialResult: Bool = false
 
@@ -86,6 +96,66 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public var resultStorePurchaseManager: (any StorePurchaseManager)?
     public func storePurchaseManager() -> any StorePurchaseManager {
         return resultStorePurchaseManager!
+    }
+
+    // MARK: - Purchase and restore flows
+
+    /// The wide event the App Store purchase flow reports to when ``appStorePurchaseFlow`` isn't set.
+    public var wideEvent: WideEventManaging?
+
+    /// The flow returned by ``makeAppStorePurchaseFlow()``. When nil, the mock returns a real flow built around
+    /// ``resultStorePurchaseManager``, ``wideEvent`` and ``pendingTransactionHandler``, or an unconfigured
+    /// `AppStorePurchaseFlowMock` if there's no store purchase manager.
+    public var appStorePurchaseFlow: (any AppStorePurchaseFlow)?
+    public func makeAppStorePurchaseFlow() -> any AppStorePurchaseFlow {
+        if let appStorePurchaseFlow { return appStorePurchaseFlow }
+        guard let resultStorePurchaseManager else { return AppStorePurchaseFlowMock() }
+        return DefaultAppStorePurchaseFlow(subscriptionManager: self,
+                                           storePurchaseManager: resultStorePurchaseManager,
+                                           appStoreRestoreFlow: makeAppStoreRestoreFlow(),
+                                           wideEvent: wideEvent,
+                                           pendingTransactionHandler: pendingTransactionHandler)
+    }
+
+    /// The flow returned by ``makeAppStoreRestoreFlow()``. When nil, the mock returns a real flow built around
+    /// ``resultStorePurchaseManager`` and ``pendingTransactionHandler``, or an unconfigured
+    /// `AppStoreRestoreFlowMock` if there's no store purchase manager.
+    public var appStoreRestoreFlow: (any AppStoreRestoreFlow)?
+    public func makeAppStoreRestoreFlow() -> any AppStoreRestoreFlow {
+        if let appStoreRestoreFlow { return appStoreRestoreFlow }
+        guard let resultStorePurchaseManager else { return AppStoreRestoreFlowMock() }
+        return DefaultAppStoreRestoreFlow(subscriptionManager: self,
+                                          storePurchaseManager: resultStorePurchaseManager,
+                                          pendingTransactionHandler: pendingTransactionHandler)
+    }
+
+    public var stripePurchaseFlow: any StripePurchaseFlow = StripePurchaseFlowMock(prepareSubscriptionPurchaseResult: .failure(.noProductsFound))
+    public func makeStripePurchaseFlow() -> any StripePurchaseFlow {
+        stripePurchaseFlow
+    }
+
+    public var pendingTransactionHandler: any PendingTransactionHandling = PendingTransactionHandlerMock()
+
+    // MARK: - App Store
+
+    public var purchasedProductIDs: [String] {
+        resultStorePurchaseManager?.purchasedProductIDs ?? []
+    }
+
+    public var syncAppleIDAccountCalled = false
+    @MainActor public func syncAppleIDAccount() async throws {
+        syncAppleIDAccountCalled = true
+        try await resultStorePurchaseManager?.syncAppleIDAccount()
+    }
+
+    public var updateAvailableProductsCalled = false
+    @MainActor public func updateAvailableProducts() async {
+        updateAvailableProductsCalled = true
+        await resultStorePurchaseManager?.updateAvailableProducts()
+    }
+
+    @MainActor public func hasActiveAppStoreSubscription() async -> Bool {
+        await resultStorePurchaseManager?.hasActiveSubscription() ?? false
     }
 
     public var resultURL: URL!
@@ -173,9 +243,16 @@ public final class SubscriptionManagerMock: SubscriptionManager {
         }
     }
 
-    /// When set, `account()` returns or throws its result instead of reading the token with the `.local` policy.
+    /// The `forceRefresh` value of every `account(forceRefresh:)` call, in order.
+    public private(set) var accountForceRefreshCalls: [Bool] = []
+    /// When set, `account(forceRefresh:)` returns or throws its result instead of reading the token with the `.local` policy.
     public var accountResult: Result<SubscriptionAccount, SubscriptionTokenError>?
-    public func account() async throws(SubscriptionTokenError) -> SubscriptionAccount {
+    @discardableResult
+    public func account(forceRefresh: Bool) async throws(SubscriptionTokenError) -> SubscriptionAccount {
+        accountForceRefreshCalls.append(forceRefresh)
+        if forceRefresh {
+            _ = try? await getTokenContainer(policy: .localForceRefresh)
+        }
         if let accountResult {
             return try accountResult.get()
         }
@@ -189,15 +266,6 @@ public final class SubscriptionManagerMock: SubscriptionManager {
             return try entitlementsResult.get()
         }
         return try await getTokenContainer(policy: .localValid).decodedAccessToken.subscriptionEntitlements
-    }
-
-    public private(set) var refreshEntitlementsCallCount = 0
-    /// Runs when `refreshEntitlements()` is called, before it requests the token with the `.localForceRefresh` policy.
-    public var onRefreshEntitlements: (() -> Void)?
-    public func refreshEntitlements() async {
-        refreshEntitlementsCallCount += 1
-        onRefreshEntitlements?()
-        _ = try? await getTokenContainer(policy: .localForceRefresh)
     }
 
     public func signOut(notifyUI: Bool, userInitiated: Bool) async {
@@ -276,6 +344,10 @@ public final class SubscriptionManagerMock: SubscriptionManager {
     public func adoptSession(_ handoff: SubscriptionSessionHandoff) async throws {
         adoptedSessions.append(handoff)
         self.resultTokenContainer = handoff.tokenContainer
+    }
+
+    public func removeSession() async throws {
+        try removeLocalAccount()
     }
 
     public var resultFeatures: [SubscriptionEntitlement] = []

@@ -392,7 +392,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private var keyStore: NetworkProtectionKeyStore
 
-    public let tokenHandlerProvider: any VPNSubscriptionTokenHandling
+    public let tokenHandlerProvider: any SubscriptionAccessTokenProviding & SubscriptionSessionAdopting
     private let tokenSource: StartupTokenSource
 
     private var keyRotator: KeyRotator!
@@ -495,7 +495,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 wireGuardInterface: WireGuardGoInterface,
                 keychainType: KeychainType,
                 keyStore: NetworkProtectionKeyStore? = nil,
-                tokenHandlerProvider: any VPNSubscriptionTokenHandling,
+                tokenHandlerProvider: any SubscriptionAccessTokenProviding & SubscriptionSessionAdopting,
                 tokenSource: StartupTokenSource,
                 debugEvents: EventMapping<NetworkProtectionError>,
                 providerEvents: EventMapping<Event>,
@@ -975,14 +975,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         switch tokenOption {
         case .reset:
             Logger.networkProtection.log("Reset token")
-            try await tokenHandlerProvider.removeToken()
+            try await tokenHandlerProvider.removeSession()
             throw TunnelError.tokenReset
         case .set(let sessionHandoff):
             Logger.networkProtection.log("Adopt the session handed off by the app")
             try await tokenHandlerProvider.adoptSession(sessionHandoff)
         case .useExisting:
             Logger.networkProtection.log("Use the existing session")
-            try await tokenHandlerProvider.getToken()
+            _ = try await tokenHandlerProvider.accessToken()
         }
     }
 
@@ -1986,7 +1986,7 @@ extension PacketTunnelProvider: TunnelLifecycleManaging {
     }
 
     func removeToken() async throws {
-        try await tokenHandlerProvider.removeToken()
+        try await tokenHandlerProvider.removeSession()
     }
 }
 

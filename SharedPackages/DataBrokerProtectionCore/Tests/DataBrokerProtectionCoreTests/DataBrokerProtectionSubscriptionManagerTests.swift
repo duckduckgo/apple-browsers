@@ -145,6 +145,56 @@ final class DataBrokerProtectionSubscriptionManagerTests: XCTestCase {
         mockSubscriptionManager.isEligibleForFreeTrialResult = true
         XCTAssertTrue(subscriptionManager.isUserEligibleForFreeTrial())
     }
+
+    func testWhenBuiltFromStatusAndAccessTokenOnly_ItReadsTheFreeTrialEligibilityOnEveryCall() {
+        var isEligible = false
+        let manager = DataBrokerProtectionSubscriptionManager(subscriptionManager: mockSubscriptionManager,
+                                                              subscriptionEnvironment: .init(serviceEnvironment: .production, purchasePlatform: .appStore),
+                                                              isUserEligibleForFreeTrial: { isEligible },
+                                                              runTypeProvider: mockRunTypeProvider)
+        mockSubscriptionManager.isEligibleForFreeTrialResult = true
+
+        XCTAssertFalse(manager.isUserEligibleForFreeTrial())
+        isEligible = true
+        XCTAssertTrue(manager.isUserEligibleForFreeTrial())
+    }
+
+    func testWhenBuiltFromStatusAndAccessTokenOnly_ItReadsTheTokenAndEntitlementFromTheSubscription() async throws {
+        let saved = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        mockSubscriptionManager.resultTokenContainer = saved
+        mockSubscriptionManager.resultFeatures = [.dataBrokerProtection]
+        let manager = DataBrokerProtectionSubscriptionManager(subscriptionManager: mockSubscriptionManager,
+                                                              subscriptionEnvironment: .init(serviceEnvironment: .production, purchasePlatform: .appStore),
+                                                              isUserEligibleForFreeTrial: { false },
+                                                              runTypeProvider: mockRunTypeProvider)
+
+        let token = await manager.accessToken()
+        let entitled = try await manager.hasValidEntitlement()
+
+        XCTAssertEqual(token, saved.accessToken)
+        XCTAssertTrue(entitled)
+        XCTAssertEqual(mockSubscriptionManager.accessTokenCallCount, 1)
+        XCTAssertEqual(mockSubscriptionManager.isFeatureEnabledCallCount, 1)
+    }
+
+    #if DEBUG
+    func testWhenBuiltFromStatusAndAccessTokenOnly_TheDebugRunnerKeepsTheEnvironmentAndFreeTrialEligibility() {
+        let manager = DataBrokerProtectionSubscriptionManager(subscriptionManager: mockSubscriptionManager,
+                                                              subscriptionEnvironment: .init(serviceEnvironment: .production, purchasePlatform: .appStore),
+                                                              isUserEligibleForFreeTrial: { true },
+                                                              runTypeProvider: mockRunTypeProvider)
+
+        let runner = manager.debugRunnerManager(environment: ["PIR_DEBUG_ACCESS_TOKEN": "provided-token"])
+
+        XCTAssertEqual(manager.entitlementEnvironment, "production")
+        XCTAssertEqual(runner.entitlementEnvironment, "production")
+        XCTAssertTrue(runner.isUserEligibleForFreeTrial())
+    }
+
+    func testWhenBuiltFromTheAppSubscriptionManager_ItReportsTheSubscriptionEnvironment() {
+        XCTAssertEqual(subscriptionManager.entitlementEnvironment, "staging")
+    }
+    #endif
 }
 
 final class MockAppRunTypeProvider: AppRunTypeProviding {

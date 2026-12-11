@@ -138,7 +138,7 @@ final class NavigationBarViewController: NSViewController {
     private let vpnUpsellDotBadgePromoDelegate: VPNUpsellDotBadgePromoDelegate
     // swiftlint:enable weak_delegate
 
-    private var subscriptionManager: SubscriptionManager {
+    private var subscriptionManager: any SubscriptionStatusProviding & SubscriptionURLProviding & SubscriptionPurchasing {
         Application.appDelegate.subscriptionManager
     }
 

@@ -81,7 +81,7 @@ final class SubscriptionUserScriptHandler: SubscriptionUserScriptHandling {
     }
 
     let platform: DataModel.Platform
-    let subscriptionManager: any SubscriptionManager
+    let subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding
     weak var navigationDelegate: SubscriptionUserScriptNavigationDelegate?
     weak private var webView: WKWebView?
     weak private var broker: UserScriptMessagePushing?
@@ -89,7 +89,7 @@ final class SubscriptionUserScriptHandler: SubscriptionUserScriptHandling {
     private var cancellables = Set<AnyCancellable>()
 
     init(platform: DataModel.Platform,
-         subscriptionManager: any SubscriptionManager,
+         subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding,
          navigationDelegate: SubscriptionUserScriptNavigationDelegate?) {
         self.platform = platform
         self.subscriptionManager = subscriptionManager
@@ -288,7 +288,7 @@ public final class SubscriptionUserScript: NSObject, Subfeature {
     private let debugHost: String?
 
     public convenience init(platform: DataModel.Platform,
-                            subscriptionManager: any SubscriptionManager,
+                            subscriptionManager: any SubscriptionStatusProviding & SubscriptionAccessTokenProviding,
                             navigationDelegate: SubscriptionUserScriptNavigationDelegate?,
                             debugHost: String?) {
         self.init(handler: SubscriptionUserScriptHandler(platform: platform,

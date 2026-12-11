@@ -424,7 +424,7 @@ final class TabSidebarListViewController: NSViewController {
     }
 
     private func showInsertionIndicator(in section: Section, gap: Int?) {
-        let spacing = section == .pinned ? TabSidebarMetrics.pinnedRowSpacing : TabSidebarMetrics.rowSpacing
+        let spacing = TabSidebarMetrics.rowSpacing
         let frames = rowFrames(section)
         guard let gap, let y = TabSidebarReorder.indicatorY(forGap: gap, rowFrames: frames, spacing: spacing), let rowFrame = frames.values.first else {
             insertionIndicator.isHidden = true
@@ -676,7 +676,7 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         let counts = self.counts
         var height = metrics.listTopPadding + metrics.listBottomPadding
         if counts.pinned > 0 {
-            height += CGFloat(counts.pinned) * metrics.rowHeight + CGFloat(counts.pinned - 1) * metrics.pinnedRowSpacing
+            height += CGFloat(counts.pinned) * metrics.rowHeight + CGFloat(counts.pinned - 1) * metrics.rowSpacing
             height += 1 + 2 * metrics.listTopPadding
         }
         if counts.tabs > 0 {
@@ -711,7 +711,7 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
             }
         }
 
-        addRows(count: counts.pinned, section: 0, spacing: metrics.pinnedRowSpacing)
+        addRows(count: counts.pinned, section: 0, spacing: metrics.rowSpacing)
         if counts.pinned > 0 {
             let separator = NSCollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.separatorKind, with: IndexPath(item: 0, section: 0))
             separator.frame = CGRect(x: metrics.separatorInset, y: y + metrics.listTopPadding, width: max(0, width - 2 * metrics.separatorInset), height: 1)

@@ -103,6 +103,101 @@ final class AdClickAttributionSessionUITests: UITestCase {
         assertAttributedTrackerDetails()
     }
 
+    func testAdClickAttributionPersistsThroughTheFullSingleTabSession() {
+        openSearchResults()
+        webContent["[Ad 5] SERP Ad (heuristic)"].firstMatch.tapWhenHittable(in: app)
+        app.assertPageContains("Publisher site")
+
+        assertAttributedTrackerDetails()
+        closeTrackerDetails()
+        openSingleTabPaymentForm()
+        assertUnattributedTrackerDetails()
+        closeTrackerDetails()
+        app.assertPageContains("Pay")
+        completeOrder(confirmationPrefix: "Order complete")
+        assertAttributedTrackerDetails()
+    }
+
+    func testAdClickAttributionDoesNotFollowIntoANewTab() {
+        openSearchResults()
+        webContent["[Ad 5] SERP Ad (heuristic)"].firstMatch.tapWhenHittable(in: app)
+        app.assertPageContains("Publisher site")
+
+        assertAttributedTrackerDetails()
+        closeTrackerDetails()
+        app.assertPageContains("Publisher site")
+        app.openNewTab()
+        app.openURL("https://www.publisher-company.site/product.html?p=200", expecting: "Red shoes")
+        assertTwoOpenTabs()
+        app.assertPageContains("Buy now")
+        webContent["Buy now"].firstMatch.tapWhenHittable(in: app)
+        dismissHighFiveIfShown()
+        app.assertPageContains("Pay")
+        completeOrder()
+        assertUnattributedTrackerDetails()
+    }
+
+    func testCheckoutResumesWithoutAdClickAttributionAfterRestart() {
+        openSearchResults()
+        webContent["[Ad 5] SERP Ad (heuristic)"].firstMatch.tapWhenHittable(in: app)
+        app.assertPageContains("Publisher site")
+
+        assertAttributedTrackerDetails()
+        closeTrackerDetails()
+        app.assertPageContains("Publisher site")
+        app.assertPageContains("Buy now")
+        tapVisibleElementAtCenter(webContent.links["Buy now"].firstMatch)
+        dismissHighFiveIfShown()
+        app.assertPageContains("Pay")
+        assertAttributedTrackerDetails()
+        closeTrackerDetails()
+
+        relaunchAppPreservingState()
+        app.assertPageContains("Pay")
+        completeOrder()
+        assertUnattributedTrackerDetails()
+    }
+
+    func testAdClickAttributionPersistsAcrossBackAndForwardNavigation() {
+        openSearchResults()
+        webContent["[Ad 5] SERP Ad (heuristic)"].firstMatch.tapWhenHittable(in: app)
+        app.assertPageContains("Publisher site")
+
+        assertAttributedTrackerDetails()
+        closeTrackerDetails()
+        openSingleTabPaymentForm()
+        assertUnattributedTrackerDetails()
+        closeTrackerDetails()
+
+        let browseBack = app.buttons["Browser.Toolbar.Button.Back"]
+        browseBack.tapWhenHittable(in: app)
+        browseBack.tapWhenHittable(in: app)
+        let browseForward = app.buttons["Browser.Toolbar.Button.Forward"]
+        browseForward.tapWhenHittable(in: app)
+        browseForward.tapWhenHittable(in: app)
+
+        app.assertPageContains("Pay")
+        webContent["Pay"].firstMatch.tapWhenHittable(in: app)
+        assertAttributedTrackerDetails()
+    }
+
+    func testAdClickAttributionPersistsAcrossCheckoutRefresh() {
+        openSearchResults()
+        webContent["[Ad 5] SERP Ad (heuristic)"].firstMatch.tapWhenHittable(in: app)
+        app.assertPageContains("Publisher site")
+
+        assertAttributedTrackerDetails()
+        closeTrackerDetails()
+        openSingleTabPaymentForm()
+        assertUnattributedTrackerDetails()
+        closeTrackerDetails()
+
+        app.buttons["Browser.OmniBar.Button.Refresh"].tapWhenHittable(in: app)
+        app.assertPageContains("Pay")
+        webContent["Pay"].firstMatch.tapWhenHittable(in: app)
+        assertAttributedTrackerDetails()
+    }
+
     private func openSearchResults() {
         app.dismissLaunchKeyboard()
         app.openURL("https://www.search-company.site/#ad-id-5", expecting: "[Ad 5] SERP Ad (heuristic)")
@@ -142,6 +237,7 @@ final class AdClickAttributionSessionUITests: UITestCase {
     private func completeOrder(
         tapHighFiveAfterPay: Bool = false,
         tapPayAtVisibleCenter: Bool = false,
+        confirmationPrefix: String? = nil,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
@@ -153,11 +249,24 @@ final class AdClickAttributionSessionUITests: UITestCase {
         if tapHighFiveAfterPay {
             dismissHighFiveIfShown()
         }
-        let confirmation = app.webViews.staticTexts
-            .matching(NSPredicate(format: "label CONTAINS %@", "Order complete"))
-            .firstMatch
+        let confirmationPredicate = confirmationPrefix.map {
+            NSPredicate(format: "label BEGINSWITH %@", $0)
+        } ?? NSPredicate(format: "label CONTAINS %@", "Order complete")
+        let confirmation = app.webViews.staticTexts.matching(confirmationPredicate).firstMatch
         assertVisible(
             confirmation, in: app.webViews.firstMatch, message: "Expected order confirmation.", file: file, line: line)
+    }
+
+    private func openSingleTabPaymentForm(file: StaticString = #filePath, line: UInt = #line) {
+        webContent["Publisher site"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        dismissHighFiveIfShown()
+        app.assertPageContains("Green T-shirt", file: file, line: line)
+        webContent["Green T-shirt"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        app.assertPageContains("Buy now", file: file, line: line)
+        tapVisibleElementAtCenter(webContent.links["Buy now"].firstMatch, file: file, line: line)
+        app.assertPageContains("Pay with payment-company!", file: file, line: line)
+        webContent["Pay with payment-company!"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        app.assertPageContains("Pay First Party", file: file, line: line)
     }
 
     private func tapVisibleElementAtCenter(
@@ -197,6 +306,24 @@ final class AdClickAttributionSessionUITests: UITestCase {
         assertDashboardContent("How our search ads impact our protections", file: file, line: line)
         assertDashboardContent("Ad Company", matchingSuffix: true, file: file, line: line)
         assertDashboardContent("convert.ad-company.site", file: file, line: line)
+    }
+
+    private func assertUnattributedTrackerDetails(file: StaticString = #filePath, line: UInt = #line) {
+        privacyShield.tapWhenHittable(in: app, file: file, line: line)
+
+        webContent["View Tracker Companies"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        let blockedExplanation = "The following third-party domains’ requests were blocked from loading because they were identified as tracking requests. "
+            + "If a company's requests are loaded, it can allow them to profile you."
+        assertDashboardContent(blockedExplanation, file: file, line: line)
+        assertDashboardContent("About our Web Tracking Protections", file: file, line: line)
+        assertDashboardContent("Ad Company", matchingSuffix: true, file: file, line: line)
+        assertDashboardContent("ad-company.site", file: file, line: line)
+        assertDashboardContent("convert.ad-company.site", file: file, line: line)
+        webContent["Back"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+
+        webContent["View Non-Tracker Companies"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        assertDashboardContent("We did not identify any requests from third-party domains.", file: file, line: line)
+        assertDashboardContent("About our Web Tracking Protections", file: file, line: line)
     }
 
     private func closeTrackerDetails(file: StaticString = #filePath, line: UInt = #line) {

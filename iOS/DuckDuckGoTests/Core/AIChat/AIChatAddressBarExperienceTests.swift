@@ -99,6 +99,43 @@ final class AIChatAddressBarExperienceTests: XCTestCase {
         XCTAssertFalse(testee.shouldShowModeToggle)
     }
 
+    // MARK: - Pending onboarding choice
+
+    func testWhenIPadAndPendingOnboardingChoiceIsOnAndSettingIsOffThenModeToggleIsShown() {
+        MockUIDevice.mockUserInterfaceIdiom = .pad
+        let testee = makeExperience(isSearchInputSettingEnabled: false, pendingOnboardingChoice: true)
+
+        XCTAssertTrue(testee.shouldShowModeToggle)
+    }
+
+    func testWhenIPadAndPendingOnboardingChoiceIsOffAndSettingIsOnThenModeToggleIsHidden() {
+        MockUIDevice.mockUserInterfaceIdiom = .pad
+        let testee = makeExperience(isSearchInputSettingEnabled: true, pendingOnboardingChoice: false)
+
+        XCTAssertFalse(testee.shouldShowModeToggle)
+    }
+
+    func testWhenIPadAndNoPendingOnboardingChoiceThenModeToggleFollowsSetting() {
+        MockUIDevice.mockUserInterfaceIdiom = .pad
+
+        XCTAssertTrue(makeExperience(isSearchInputSettingEnabled: true, pendingOnboardingChoice: nil).shouldShowModeToggle)
+        XCTAssertFalse(makeExperience(isSearchInputSettingEnabled: false, pendingOnboardingChoice: nil).shouldShowModeToggle)
+    }
+
+    func testWhenIPhoneAndPendingOnboardingChoiceIsOnThenModeToggleIsHidden() {
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        let testee = makeExperience(isSearchInputSettingEnabled: false, pendingOnboardingChoice: true)
+
+        XCTAssertFalse(testee.shouldShowModeToggle)
+    }
+
+    private func makeExperience(isSearchInputSettingEnabled: Bool, pendingOnboardingChoice: Bool?) -> AIChatAddressBarExperience {
+        AIChatAddressBarExperience(featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []),
+                                   aiChatSettings: MockAIChatSettingsProvider(isAIChatAddressBarUserSettingsEnabled: true,
+                                                                              isAIChatSearchInputUserSettingsEnabled: isSearchInputSettingEnabled),
+                                   pendingOnboardingSearchInputChoice: { pendingOnboardingChoice })
+    }
+
     // MARK: - iPad chrome shortcut consolidation
 
     func testWhenIPadAndChromeShortcutOnAndLargeWidthThenAddressBarButtonHidden() {

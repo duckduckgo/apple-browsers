@@ -5974,7 +5974,7 @@ extension TabViewController: UserContentControllerDelegate {
         breakageReportingSubfeature = BreakageReportingSubfeature(targetWebview: webView)
         userScripts.contentScopeUserScriptIsolated.registerSubfeature(delegate: breakageReportingSubfeature!)
 
-        siteLoadingPerformanceSubfeature = SiteLoadingPerformanceSubfeature()
+        siteLoadingPerformanceSubfeature = SiteLoadingPerformanceSubfeature(reportsBenchmarkSiteLCP: true)
         userScripts.contentScopeUserScriptIsolated.registerSubfeature(delegate: siteLoadingPerformanceSubfeature!)
 
         installPageTranslationBridge(in: userScripts)

@@ -22,6 +22,21 @@
             }
         ]
     },
+    "site_loading_benchmark_lcp": {
+        "description": "Fired, unsampled, when Content Scope Scripts report page-load metrics for a homepage load of one of the sites the macOS crossbench LCP benchmark measures (macOS/scripts/crossbench/wpr-sites.txt), so production LCP can be compared with it. A homepage is the root path on the bare domain, www. or m. The site is deliberately not sent.",
+        "owners": ["THISISDINOSAUR"],
+        "triggers": ["page_load"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "largest_contentful_paint_ms",
+                "type": "integer",
+                "description": "Navigation-to-Largest Contentful Paint in milliseconds, as reported by Content Scope Scripts"
+            }
+        ]
+    },
     "m_site_loading_success": {
         "description": "Fired when a site loading navigation completes successfully.",
         "owners": ["diegoreymendez", "THISISDINOSAUR"],

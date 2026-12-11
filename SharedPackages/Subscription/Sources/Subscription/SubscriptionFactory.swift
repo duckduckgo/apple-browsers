@@ -466,7 +466,8 @@ extension SubscriptionConfiguration.Role {
     var subscriptionProcess: SubscriptionProcess {
         switch self {
         case .mainApp: .browser
-        case .vpnAppExtension, .vpnAgent, .vpnSystemExtension: .vpn
+        case .vpnAgent: .vpn
+        case .vpnAppExtension, .vpnSystemExtension: .vpnTunnel
         case .pirAgent: .pir
         }
     }

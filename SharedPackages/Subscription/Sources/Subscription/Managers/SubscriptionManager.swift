@@ -131,6 +131,12 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     }
     /// The process this manager runs in. Only `.browser` signs the user out automatically.
     private let process: SubscriptionProcess
+    /// Whether a `.vpnTunnel` process has a session. Starts as true, and turns false when the tunnel's token is gone for good.
+    private let tunnelAuthentication: Locked<Bool>
+    private var isTunnelAuthenticated: Bool {
+        get { tunnelAuthentication.wrappedValue }
+        set { tunnelAuthentication.wrappedValue = newValue }
+    }
     public let currentEnvironment: SubscriptionEnvironment
     private let isInternalUserEnabled: () -> Bool
     private let userDefaults: UserDefaults
@@ -203,8 +209,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         self.pendingTransactionHandler = DefaultPendingTransactionHandler(userDefaults: userDefaults, pixelHandler: pixelHandler)
         self.isAuthV2WideEventEnabled = isAuthV2WideEventEnabled
         self.authV2TokenRefreshInstrumentation = authV2TokenRefreshInstrumentation
-        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults] in
-            (userDefaults.isUserAuthenticated, userDefaults.userEntitlements)
+        let tunnelAuthentication = Locked(wrappedValue: true)
+        self.tunnelAuthentication = tunnelAuthentication
+        self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults, tunnelAuthentication] in
+            (process == .vpnTunnel ? tunnelAuthentication.wrappedValue : userDefaults.isUserAuthenticated, userDefaults.userEntitlements)
         }
         self.tierOptionsProvider = tierOptionsProvider ?? DefaultSubscriptionTierOptionsProvider(
             subscriptionEnvironmentPlatform: subscriptionEnvironment.purchasePlatform,
@@ -598,7 +606,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     }
 
     public var isUserAuthenticated: Bool {
-        userDefaults.isUserAuthenticated
+        process == .vpnTunnel ? isTunnelAuthenticated : userDefaults.isUserAuthenticated
     }
 
     public var userEmail: String? {
@@ -620,9 +628,29 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         }
     }
 
+    /// The error a process other than the browser throws when it can't get a token and can't recover one.
+    ///
+    /// A `.vpnTunnel` process always gets `noTokenAvailable` and is marked as signed out. The VPN and PIR agents get
+    /// `noTokenAvailable` only once the browser has signed out, and `tokenTemporarilyUnavailable` otherwise.
+    /// - Parameter underlying: The error reported as `tokenTemporarilyUnavailable`.
+    private func tokenGoneOutsideBrowser(underlying: Error) -> SubscriptionTokenError {
+        guard process != .vpnTunnel else {
+            Logger.subscriptionTokensManagement.log("No usable token in the VPN tunnel, stopping")
+            isTunnelAuthenticated = false
+            return .noTokenAvailable
+        }
+        return isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: underlying) : .noTokenAvailable
+    }
+
     private func updateCachedIsUserAuthenticated(_ newValue: Bool, userInitiated: Bool = false) {
-        // Only the browser owns the shared flag: other processes never sign in or out on its behalf
-        guard process == .browser else { return }
+        // Only the browser owns the shared flag: other processes never sign in or out on its behalf.
+        // A VPN tunnel keeps its own state in memory instead.
+        guard process == .browser else {
+            if process == .vpnTunnel {
+                isTunnelAuthenticated = newValue
+            }
+            return
+        }
         var currentCachedIsAuthenticated = false
         var entitlementsChange: (old: [SubscriptionEntitlement], new: [SubscriptionEntitlement])?
         updateBroadcaster.update {
@@ -727,8 +755,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             case .unrecoverable:
                 throw .noTokenAvailable
             case .unavailable:
-                // This process can't recover a token: the shared flag says whether the browser signed out
-                throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: OAuthClientError.missingTokenContainer) : .noTokenAvailable
+                // This process can't recover a token
+                throw tokenGoneOutsideBrowser(underlying: OAuthClientError.missingTokenContainer)
             case nil:
                 // A token was stored meanwhile, or the keychain can't be read: neither means the token is gone
                 switch localTokenSnapshot() {
@@ -737,7 +765,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 case .readError:
                     throw .tokenTemporarilyUnavailable(underlying: OAuthClientError.missingTokenContainer)
                 case .missing:
-                    throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: OAuthClientError.missingTokenContainer) : .noTokenAvailable
+                    throw tokenGoneOutsideBrowser(underlying: OAuthClientError.missingTokenContainer)
                 }
             }
         } catch let tokenRequestError {
@@ -750,7 +778,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 // Only the browser signs out automatically: other processes keep the token and stop
                 guard process == .browser else {
                     Logger.subscriptionTokensManagement.log("Unknown account in a \(String(describing: self.process), privacy: .public) process, keeping the token")
-                    throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: tokenRequestError) : .noTokenAvailable
+                    throw tokenGoneOutsideBrowser(underlying: tokenRequestError)
                 }
                 // The account doesn't exist on the server: sign out without trying to recover, and delete the backup of that account
                 let failedRequest = await captureFailedTokenRequestState(policy: policy, tokenBeforeAttempt: tokenBeforeAttempt)
@@ -787,7 +815,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     backupOutcome: .notAttempted,
                                                                                     error: nil,
                                                                                     signedOut: false)
-                    throw isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: tokenRequestError) : .noTokenAvailable
+                    throw tokenGoneOutsideBrowser(underlying: tokenRequestError)
                 }
                 let failedRequest = await captureFailedTokenRequestState(policy: policy, tokenBeforeAttempt: tokenBeforeAttempt)
 
@@ -1179,6 +1207,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                     userDefaults.userEntitlements = []
                     return []
                 }
+            } else if process == .vpnTunnel {
+                isTunnelAuthenticated = false
             }
         }
     }

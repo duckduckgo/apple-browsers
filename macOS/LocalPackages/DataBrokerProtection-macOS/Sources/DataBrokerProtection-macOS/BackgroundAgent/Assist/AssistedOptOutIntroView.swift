@@ -99,7 +99,7 @@ struct AssistedOptOutIntroView: View {
 
     private func buttonLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 16, weight: .bold))
+            .font(.system(size: 16, weight: .semibold))
             .padding(.horizontal, 12.5)
     }
 }

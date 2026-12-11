@@ -97,7 +97,7 @@ struct AssistedOptOutStepsPanel: View {
             }
             VStack(alignment: .leading, spacing: session.phase == .submitted ? 2 : 6) {
                 Text(title)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 Text(subtitle)
                     .font(.system(size: session.phase == .failed ? 14 : 12))
@@ -154,7 +154,7 @@ struct AssistedOptOutStepsPanel: View {
     private var whatHappensNext: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(AssistedOptOutText.whatHappensNext)
-                .font(.system(size: 16, weight: .bold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             Text(AssistedOptOutText.followUp(session.broker.name))
                 .font(.system(size: 12))
@@ -180,7 +180,7 @@ struct AssistedOptOutStepsPanel: View {
                 openURL(DataBrokerProtectionNotificationCommand.showFeedbackForm.url)
             } label: {
                 Text(AssistedOptOutText.sendFeedback)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 14, weight: .semibold))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(DismissActionButtonStyle(topPadding: 5.5, bottomPadding: 5.5, pillShape: true,
@@ -236,7 +236,7 @@ struct AssistedOptOutStepsPanel: View {
 
     private func pillLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: .bold))
+            .font(.system(size: 14, weight: .semibold))
             .padding(.horizontal, 4.5)
     }
 }
@@ -341,7 +341,7 @@ private struct AssistedOptOutRecordRow<Status: View>: View {
                 .accessibilityLabel(state.accessibilityLabel)
             VStack(alignment: .leading, spacing: 2) {
                 Text(record?.name ?? brokerName)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 if showsDetails, let details = AssistedOptOutText.recordDetails(location: record?.location, age: record?.age) {
                     Text(details)
@@ -442,7 +442,7 @@ private struct AssistedOptOutErrorCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             Text(message)
                 .font(.system(size: 12))

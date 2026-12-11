@@ -235,6 +235,19 @@ struct AIChatOmnibarTabReadTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A read that finishes after the draft was reset adds no chip", .timeLimit(.minutes(1)))
+    func readFinishedAfterDraftResetAddsNoChip() async {
+        controller.attachPickedTab(tabA)
+        tabCollectionViewModel.selectedTabViewModel?.addressBarSharedTextState.reset()
+
+        await reader.finish("tab-A", with: .read(Self.context()))
+        await settle()
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values.isEmpty)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A picked tab still being read makes the draft sendable until the pick is cancelled", .timeLimit(.minutes(1)))
     func pendingPickMakesDraftSendable() async {
         var sendable: [Bool] = []

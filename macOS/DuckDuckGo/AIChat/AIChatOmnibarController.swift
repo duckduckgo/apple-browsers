@@ -148,6 +148,8 @@ final class AIChatOmnibarController {
     private struct PendingTabRead {
         weak var store: DuckAIPromptDraftStoring?
         let attachment: AIChatTabAttachment
+        /// The draft's `resetCount` when the pick began; a reset since then discards the pick.
+        let resetCount: Int
     }
     private var modelsFetchTask: Task<Void, Never>?
     private var hasBeenActivated = false
@@ -1258,7 +1260,7 @@ final class AIChatOmnibarController {
         guard let draftStore, pickedTabAttachments.count < tabAttachmentsDisplayCap else { return false }
         pickCount += 1
         let pick = startingPageRead(of: attachment, in: draftStore, pickOrder: pickCount)
-        pendingTabReads.append(PendingTabRead(store: draftStore, attachment: pick))
+        pendingTabReads.append(PendingTabRead(store: draftStore, attachment: pick, resetCount: draftStore.resetCount))
         return true
     }
 
@@ -1343,8 +1345,14 @@ final class AIChatOmnibarController {
                                  of tabId: String,
                                  outcome: AIChatTabPageRead.Outcome,
                                  in store: (any DuckAIPromptDraftStoring)?) -> AIChatTabPageRead.Outcome {
-        let pick = pendingTabReads.firstIndex { $0.attachment.pageRead === read }.map { pendingTabReads.remove(at: $0).attachment }
+        let pending = pendingTabReads.firstIndex { $0.attachment.pageRead === read }.map { pendingTabReads.remove(at: $0) }
         guard let store else { return outcome }
+        // The draft was cleared (navigation, Esc twice) while this pick was read: its chip must not come back.
+        if let pending, pending.resetCount != store.resetCount {
+            read.isCancelled = true
+            return outcome
+        }
+        let pick = pending?.attachment
         // Flipped off mid-read: the pick attaches as it would with the flag off, and nothing is reported.
         let isFlagOn = featureFlagger.isFeatureOn(.aiChatPageContextErrors)
         // The tab may have closed while it was read.

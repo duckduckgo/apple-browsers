@@ -66,7 +66,7 @@ holding the whole text, line breaks included.
   it a try! 🔥", "Try it". The Fire dialog it opens is titled "Delete Chat Data".
 - `contextual-leaving`: the dialog's X, Cmd+T and the tab bar, Cmd+R, the address bar.
 - `contextual-completed`: nothing to open: any page after onboarding ends.
-- `contextual-pixels`: names as they fire, all with the `m_mac_` prefix.
+- `contextual-pixels`: names as they fire, with the `m_mac_` prefix unless noted.
   - One per step and event (`event=shown|clicked`, `value=…`): `onboarding_search` (Try a search),
     `onboarding_search-results`, `onboarding_visit-site` (`custom`, `suggested`), `onboarding_trackers-blocked`,
     `onboarding_fire-button`, `onboarding_end`, `onboarding_end-try-duckai`, `onboarding_subscription-promo`.
@@ -74,8 +74,9 @@ holding the whole text, line breaks included.
     Each carries `variant_search_experience` (`search_plus_duckai-search` or `…-chat`: which exit the Welcome flow
     took, not the address bar choice).
   - Older unique pixels: `onboarding_finished_u` when the ending shows, `onboarding_visit_site_custom_u`, the
-    `…_dismiss_button_tapped_u` family for each X, `onboarding_fire_button_try_it_pressed_u`.
-  - The Duck.ai path: `onboarding_thats-duckai_trigger_macos` (`trigger=answer|timeout`).
+    `…_dismiss_button_tapped_u` family for each X (search done's is
+    `onboarding_search-result-dialog_dismiss-button-tapped_u`), `onboarding_fire_button_try_it_pressed_u`.
+  - The Duck.ai path, with no `m_mac_` prefix: `onboarding_thats-duckai_trigger_macos` (`trigger=answer|timeout`).
 
 ## Driving it
 
@@ -88,7 +89,9 @@ Preconditions:
 - `AUTOMATION = True`. `LIVE = ["duckduckgo.com", "improving.duckduckgo.com"]`, plus `"duck.ai"` for Duck.ai.
   Prefer the fixture page for the site visit: it has no trackers and gives the same path. A live site with trackers
   loads many hosts the report flags (espn.com: about a dozen).
-- `contextualOnboarding` can't be pinned (`supportsLocalOverriding: false`), so every run uses its default, on.
+- `contextualOnboarding` can't be pinned (`supportsLocalOverriding: false`) and is remote-releasable, so a run
+  follows the live privacy configuration, which had it on. This is an exception to the README's rule against relying
+  on the live configuration: a run whose config turns it off shows no dialog.
 - A dialog types its text out, then shows its buttons. The message is in the tree at once, so it doesn't tell when
   the buttons are ready: wait for the button's exact label before pressing. `examples/t10_contextual_onboarding.py`
   has the helper.
@@ -99,7 +102,7 @@ Per sub-feature:
   "Try a search!" on the new tab (`onboarding_search` `shown`); pressing "mighty ducks cast" loads its results
   (`clicked` `suggested`) and shows search done. Verified in a VM.
 - `contextual-search-done`: after the Welcome flow's typed search. Proof: the title shows, and Got it swaps the panel
-  to Try a site without a page load. Proved by `examples/t10_contextual_onboarding.py`.
+  to Try a site on the same results page (URL unchanged). Proved by `examples/t10_contextual_onboarding.py`.
 - `contextual-try-site`: Got it on search done. Proof: the title shows; a typed URL or a suggestion loads the site
   (`visit-site` `clicked` `custom` or `suggested`). Proved by `examples/t10_contextual_onboarding.py` (typed);
   pressing `ESPN.com` verified in a VM.
@@ -119,28 +122,34 @@ Per sub-feature:
   upsell in place (`end-try-duckai` `clicked` `dismiss`). Verified in a VM.
 - `contextual-upsell`: after the ending. No thanks: the panel goes, `subscription-promo` `clicked` `dismiss`, no tab
   opens (`examples/t10_contextual_onboarding.py`). Try for free!: a new selected tab (tab count +1) at
-  `https://duckduckgo.com/subscriptions?origin=funnel_onboarding_macos__subscriptionupsell&environment=staging`, its
+  `https://duckduckgo.com/subscriptions?origin=funnel_onboarding_macos__subscriptionupsell&environment=staging` (the
+  build's subscription environment adds `environment=staging`), its
   page headed "Get a secure VPN + private, advanced AI.", `subscription-promo` `clicked` `engage`, and no dialog on
   it. Verified in a VM. Blocked: completing a purchase (`subscriptions.md`).
 - `contextual-duckai-path`: the Welcome flow's "Ask AI" → "Plan a perfect day in London". Proof: "That’s Duck.ai!"
   above the chat, with no X; `onboarding_thats-duckai_trigger_macos` `trigger=timeout` while the answer was still
-  searching the web (the 2-second wait ran out first); Cmd+T opens nothing; the Fire button pulses. Try it
+  searching the web (the 2-second wait ran out first); Cmd+T opens nothing; the Fire button pulses (seen in a
+  screenshot, not checked). Try it
   (`onboarding_fire_button_try_it_pressed_u`) opens "Delete Chat Data"; the burn closes the chat tab and leaves a new
   tab with no dialog; the next Cmd+T opens a tab showing "You’ve got this!" (never Try Duck.ai, even with Search &
   Duck.ai kept), then the upsell. Verified in a VM. `trigger=answer` not observed.
 - `contextual-leaving`: X on search done removed it and fired `search-results` `clicked` `dismiss` and
   `onboarding_search-result-dialog_dismiss-button-tapped_u`; the next site showed the trackers message (Try a site
-  was never shown). Cmd+T while the trackers dialog showed: the new tab showed nothing, and back on the first tab
-  nothing showed. Then Cmd+R on that tab showed the Fire Button dialog, not nothing (Gotchas), and the next site
-  showed "You’ve got this!". Verified in a VM. Window close and a reload with no tab switch first: not driven.
+  was never shown). Verified in a VM. Observed in a VM (notes, not checks): Cmd+T while the trackers dialog showed
+  left the new tab empty, and back on the first tab nothing showed; then Cmd+R on that tab showed the Fire Button
+  dialog, not nothing (Gotchas), and the next site showed "You’ve got this!". From source, not driven: leaving the
+  upsell (a tab switch, a page load or closing the window) completes onboarding. Not driven: window close on other
+  steps, a reload with no tab switch first, and whether a dialog shows only in the selected tab.
 - `contextual-completed`: a search after No thanks shows no dialog (no `onboardingDialogDismissButton`), checked
   3 seconds after the page loads. Proved by `examples/t10_contextual_onboarding.py`.
-- `contextual-pixels`: `mark()` before the action, then `expect_pixel` by name; the step pixels are unique by name
-  and parameters, so `shown` and `clicked` are told apart by order. The values above come from `pixels.ndjson`.
+- `contextual-pixels`: `expect_pixel` with `event` (and `value`) params. It checks params on the first pixel of that
+  name after `mark()`, so `mark()` after the step's `shown` pixel and before the click: a late `shown` then fails the
+  `clicked` check instead of passing it. Skip on the Fire Button fires no `fire-button` pixel (`expect_no_pixel`).
+  The values above come from `pixels.ndjson`.
 - Blocked: a relaunch mid-onboarding and the Duck.ai path's window restorer (the harness doesn't relaunch), macOS 12
-  (the older dialogs), completing a purchase, and `contextualOnboarding` off (can't be pinned). Not driven: Fire
-  Windows, pop-ups, Settings, bookmarks and bang-redirect pages, which show no dialog by design. No XCUITest covers
-  these dialogs.
+  (the older dialogs), completing a purchase, and `contextualOnboarding` off (can't be pinned). Not driven: pop-ups,
+  which show no dialog (`ContextualOnboardingDialogScheduler`), and Fire Windows, Settings, bookmarks and
+  bang-redirect pages. No XCUITest covers these dialogs.
 
 ## Gotchas
 
@@ -149,9 +158,9 @@ Per sub-feature:
   quoted in `find`'s output, then press.
 - The dialog's whole message is in the tree while it is still typing on screen: waiting for its last words doesn't
   wait for the buttons.
-- On espn.com the trackers dialog showed (`trackers-blocked` `shown`) and was gone a few seconds later in two
-  visits of five, with no Got it to press. Inferred from the pixels: the page finished loading a second time at the
-  same address, which onboarding treats as a reload. Use the fixture page in a proof.
+- On espn.com the trackers dialog showed (`trackers-blocked` `shown`, once) and was gone a few seconds later in two
+  visits of five, with no Got it to press. Cause unknown; a "Cookies Managed" overlay was on the page, so a
+  cookie-consent navigation is one hypothesis. Use the fixture page in a proof.
 - Cmd+R after switching tabs and back didn't count as a reload: it showed the next step (the Fire Button, skipping
   the trackers dialog's Got it). Observed once; looks like a product bug, not a harness one.
 - After Fire's "Delete & Close" (here and in the Duck.ai path), the tab left selected doesn't navigate, so no dialog
@@ -164,4 +173,6 @@ Per sub-feature:
 - The older `…_dismiss_button_tapped_u` pixels fired on High five! (`end_dialog_…`) and on the Fire Button's Try
   it (`fire_dialog_…`), not only on an X. Observed, not confirmed as intended: check with the pixel's owners before
   relying on them.
+- While a typed URL loads, `visit-site` `clicked` `custom` and `onboarding_visit_site_custom_u` re-fire about every
+  16 ms for about a second; all but the first are `Skipped`, so they don't count twice.
 - The upsell needs a user who can buy: a VM run's internal user could, signed out.

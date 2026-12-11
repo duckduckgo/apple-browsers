@@ -45,8 +45,8 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
   container (a VM run) gets them with the first prompt; on this Mac they may not show (Fresh state).
 - **Find across windows.** `find`, `press` and `click` search the whole app: every window, the menu bar, and open
   menus and popovers. With a second window (a Duck.ai floating window, Cmd+N) the same id matches once per window
-  and an action is refused as ambiguous; `tab_count()` counts tabs in every window. Pass `nth=` only after reading
-  `find`'s output. A text query also matches by substring, so a short word ("Duck.ai") matches many elements.
+  and an action is refused as ambiguous; `tab_count()` counts only the front window's tabs. Pass `nth=` only after
+  reading `find`'s output. A text query also matches by substring, so a short word ("Duck.ai") matches many elements.
 - **Toggle memory.** The address bar's Search / Duck.ai mode belongs to the tab: once switched to Duck.ai, it stays
   across focus changes and tab switches until the tab submits, navigates or is switched back. Typed text in that
   tab goes to Duck.ai as a prompt; only one word that reads as a URL (no spaces) still navigates. Set up pages with

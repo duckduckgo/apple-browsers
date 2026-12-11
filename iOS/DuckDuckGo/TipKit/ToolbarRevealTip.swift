@@ -18,6 +18,8 @@
 //
 
 import Core
+import DesignResourcesKit
+import DesignResourcesKitIcons
 import FoundationExtensions
 import SwiftUI
 import TipKit
@@ -34,8 +36,19 @@ private struct ToolbarRevealTip: Tip {
         case .scroll, .menu:
             Text(verbatim: NotLocalizedString("toolbar.reveal.tip", value: "Tap the address to show toolbars", comment: "Collapsed toolbar capsule tip"))
         case .menuButton:
-            Text(verbatim: NotLocalizedString("toolbar.menu.tip", value: "Want more room? Hide toolbars from the menu", comment: "Browsing menu button tip"))
+            Text(verbatim: NotLocalizedString("toolbar.menu.tip", value: "Hide the toolbars", comment: "Browsing menu button tip title"))
         }
+    }
+
+    var message: Text? {
+        guard kind == .menuButton else { return nil }
+        return Text(verbatim: NotLocalizedString("toolbar.menu.tip.message",
+                                                 value: "Give this site the whole screen with Hide Toolbars in the menu. Tap the address to bring them back.",
+                                                 comment: "Browsing menu button tip message"))
+    }
+
+    var image: Image? {
+        Image(uiImage: DesignSystemImages.Glyphs.Size24.expand).renderingMode(.template)
     }
 
     var options: [TipOption] {
@@ -102,6 +115,8 @@ final class ToolbarRevealTipPresenter {
         guard let presenter, let anchor, !anchor.isHidden, anchor.window != nil,
               presenter.presentedViewController == nil, tip.shouldDisplay else { return false }
         let popover = TipUIPopoverViewController(tip, sourceItem: anchor)
+        popover.imageSize = CGSize(width: 24, height: 24)
+        popover.imageStyle = Color(designSystemColor: .accentPrimary)
         popover.popoverPresentationController?.passthroughViews = [anchor]
         self.popover = popover
         presenter.present(popover, animated: true)

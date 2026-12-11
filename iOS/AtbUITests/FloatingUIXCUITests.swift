@@ -920,13 +920,15 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
-        let menuTip = app.staticTexts["Want more room? Hide toolbars from the menu"]
+        let menuTip = app.staticTexts["Hide the toolbars"]
+        let menuTipMessage = app.staticTexts["Give this site the whole screen with Hide Toolbars in the menu. Tap the address to bring them back."]
         let capsuleTip = app.staticTexts["Tap the address to show toolbars"]
         openPage(path: "/long-page", heading: Page.longHeading)
         XCTAssertFalse(menuTip.waitForExistence(timeout: 2))
 
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+        XCTAssertTrue(menuTipMessage.exists)
         hideToolbarFromMenu()
         XCTAssertFalse(menuTip.exists)
         XCTAssertFalse(capsuleTip.waitForExistence(timeout: 2))
@@ -955,7 +957,7 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
-        let menuTip = app.staticTexts["Want more room? Hide toolbars from the menu"]
+        let menuTip = app.staticTexts["Hide the toolbars"]
         openPage(path: "/viewport-height?locked&unlock=server", heading: Page.viewportHeightHeading)
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
 
@@ -980,7 +982,7 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
-        XCTAssertTrue(app.staticTexts["Want more room? Hide toolbars from the menu"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Hide the toolbars"].waitForExistence(timeout: timeout))
 
         hideToolbarFromMenu()
         rotateToolbarTest(to: .landscapeLeft)

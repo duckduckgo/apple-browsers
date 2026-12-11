@@ -130,7 +130,112 @@ final class SubscriptionManagerProcessTests: XCTestCase {
         XCTAssertFalse(userDefaults.bool(forKey: "com.duckduckgo.subscription.isUserAuthenticatedReconciled"))
     }
 
+    // MARK: - VPN tunnel
+
+    func testWhenTunnelStartsThenItIsSignedInWhateverItsUserDefaultsSay() {
+        userDefaults.removeObject(forKey: Self.isUserAuthenticatedKey)
+        XCTAssertTrue(makeManager(process: .vpnTunnel).isUserAuthenticated)
+
+        userDefaults.set(false, forKey: Self.isUserAuthenticatedKey)
+        XCTAssertTrue(makeManager(process: .vpnTunnel).isUserAuthenticated)
+    }
+
+    func testWhenTunnelRefreshIsRejectedThenNoTokenIsAvailableAndTheTokenIsKept() async {
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
+
+        await assertTunnelTokenIsGone(makeManager(process: .vpnTunnel))
+    }
+
+    func testWhenTunnelAccountIsUnknownThenNoTokenIsAvailableAndTheTokenIsKept() async {
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.unknownAccount)
+
+        await assertTunnelTokenIsGone(makeManager(process: .vpnTunnel))
+    }
+
+    func testWhenTunnelHasNoTokenThenNoTokenIsAvailable() async {
+        oAuthClient.internalCurrentTokenContainer = nil
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
+        let manager = makeManager(process: .vpnTunnel)
+
+        await assertError(.noTokenAvailable, from: manager)
+        XCTAssertFalse(manager.isUserAuthenticated)
+        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey))
+    }
+
+    func testWhenTunnelCantReadTheKeychainThenTheTokenIsTemporarilyUnavailable() async {
+        oAuthClient.currentTokenContainerError = NSError(domain: "keychain", code: -25308)
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.missingTokenContainer)
+        let manager = makeManager(process: .vpnTunnel)
+
+        await assertTemporarilyUnavailable(from: manager)
+        XCTAssertTrue(manager.isUserAuthenticated)
+    }
+
+    func testWhenTunnelRequestFailsOnTheNetworkThenTheTokenIsTemporarilyUnavailable() async {
+        oAuthClient.getTokensResponse = .failure(URLError(.notConnectedToInternet))
+        let manager = makeManager(process: .vpnTunnel)
+
+        await assertTemporarilyUnavailable(from: manager)
+        XCTAssertTrue(manager.isUserAuthenticated)
+    }
+
+    func testWhenTunnelGetsATokenAfterLosingItThenItIsSignedInAgain() async throws {
+        let token = try XCTUnwrap(oAuthClient.internalCurrentTokenContainer)
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.invalidTokenRequest(.reused))
+        let manager = makeManager(process: .vpnTunnel)
+        await assertError(.noTokenAvailable, from: manager)
+
+        oAuthClient.getTokensResponse = .success(token)
+        _ = try await manager.getTokenContainer(policy: .localValid)
+
+        XCTAssertTrue(manager.isUserAuthenticated)
+    }
+
+    func testWhenTunnelGetsOrLosesATokenThenItNeverWritesTheFlagInItsUserDefaults() async throws {
+        userDefaults.removeObject(forKey: Self.isUserAuthenticatedKey)
+        let token = try XCTUnwrap(oAuthClient.internalCurrentTokenContainer)
+        let manager = makeManager(process: .vpnTunnel)
+
+        oAuthClient.getTokensResponse = .success(token)
+        _ = try await manager.getTokenContainer(policy: .localValid)
+        oAuthClient.getTokensResponse = .failure(OAuthClientError.unknownAccount)
+        _ = try? await manager.getTokenContainer(policy: .localValid)
+
+        XCTAssertNil(userDefaults.object(forKey: Self.isUserAuthenticatedKey))
+    }
+
     // MARK: - Helpers
+
+    private func assertTunnelTokenIsGone(_ manager: DefaultSubscriptionManager, file: StaticString = #filePath, line: UInt = #line) async {
+        await assertError(.noTokenAvailable, from: manager, file: file, line: line)
+        XCTAssertFalse(manager.isUserAuthenticated, file: file, line: line)
+        XCTAssertNotNil(oAuthClient.internalCurrentTokenContainer, file: file, line: line)
+        XCTAssertEqual(oAuthClient.removeLocalAccountCallCount, 0, file: file, line: line)
+        XCTAssertEqual(oAuthClient.logoutCallCount, 0, file: file, line: line)
+        XCTAssertTrue(userDefaults.bool(forKey: Self.isUserAuthenticatedKey), file: file, line: line)
+        XCTAssertNil(automaticSignOutPixel(), file: file, line: line)
+        XCTAssertEqual(signOutNotifications, 0, file: file, line: line)
+    }
+
+    private func assertError(_ expected: SubscriptionTokenError, from manager: DefaultSubscriptionManager, file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            _ = try await manager.getTokenContainer(policy: .localValid)
+            XCTFail("Error expected", file: file, line: line)
+        } catch {
+            XCTAssertEqual(error, expected, file: file, line: line)
+        }
+    }
+
+    private func assertTemporarilyUnavailable(from manager: DefaultSubscriptionManager, file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            _ = try await manager.getTokenContainer(policy: .localValid)
+            XCTFail("Error expected", file: file, line: line)
+        } catch {
+            guard case .tokenTemporarilyUnavailable = error else {
+                return XCTFail("Expected tokenTemporarilyUnavailable, got \(error)", file: file, line: line)
+            }
+        }
+    }
 
     private func makeManager(process: SubscriptionProcess) -> DefaultSubscriptionManager {
         DefaultSubscriptionManager(oAuthClient: oAuthClient,

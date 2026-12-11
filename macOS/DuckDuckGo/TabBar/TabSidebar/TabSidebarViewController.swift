@@ -490,7 +490,14 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
         guard presentation == .compact, appearancePreferences.tabSidebarExpandsOnHover || isPeeking else { return }
         guard isInside != isPeeking else { return }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, !isInside || self.isPointerOverRail else { return }
+            guard let self else { return }
+            if isInside {
+                guard self.isPointerOverRail else { return }
+            } else if self.isPointerOverSidebar {
+                // The titlebar over the panel's top row reports an exit; check again until the pointer really leaves.
+                self.pointerDidHover(false)
+                return
+            }
             self.setPeeking(isInside)
         }
         pendingHover = work
@@ -499,9 +506,15 @@ final class TabSidebarViewController: NSViewController, ThemeUpdateListening {
 
     /// Tracking areas rebuilt under a still pointer as the sidebar collapses report it entering, so check where it really is.
     private var isPointerOverRail: Bool {
-        guard let window = view.window else { return false }
-        let point = view.convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        return view.bounds.contains(point) && point.x < railWidth
+        pointerLocation.map { view.bounds.contains($0) && $0.x < railWidth } ?? false
+    }
+
+    private var isPointerOverSidebar: Bool {
+        pointerLocation.map { view.bounds.contains($0) } ?? false
+    }
+
+    private var pointerLocation: NSPoint? {
+        view.window.map { view.convert($0.mouseLocationOutsideOfEventStream, from: nil) }
     }
 
     /// Opens the rail over the page at the expanded width, or closes it again; the page doesn't move.

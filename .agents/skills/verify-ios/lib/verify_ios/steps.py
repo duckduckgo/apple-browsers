@@ -11,10 +11,12 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import time
 import urllib.parse
 
 from . import env
+from .device import flat_profile
 from .env import Failed
 from .vt import note_gap, vtrace
 
@@ -53,9 +55,30 @@ ONBOARDING = {
 }
 # Only fresh_start sets these: check rejects them in a proof's PROFILE.
 ONBOARDING_KEYS = frozenset(k for start in ONBOARDING.values() for k in start)
-# What each onboarding start shows first, once the intro's typing animation has finished.
-ONBOARDING_INTRO = {"newUser": 'label="Let’s get started!"', "returningUser": 'label="I’ve been here before"',
-                    "returningUserRestore": 'label="Restore My Stuff"'}
+# What each onboarding start shows first, once the intro's typing animation has finished: the button's key in the
+# app's Localizable.strings, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
+ONBOARDING_INTRO = {"newUser": "onboarding.intro.cta", "returningUser": "onboarding.intro.cta.skip",
+                    "returningUserRestore": "onboarding.restore.prompt.restore.cta"}
+STRINGS = "iOS/DuckDuckGo/UserInterfaceResources"
+
+
+def app_string(key, language="en"):
+    """The app's text for a Localizable.strings `key` in `language`: from the built app when there is one, else from
+    this checkout's sources. Falls back to English when the language has no strings file."""
+    for lang in dict.fromkeys([language, language.split("-")[0], "en"]):
+        for path in (f"{env.APP}/{lang}.lproj/Localizable.strings", f"{env.ROOT}/{STRINGS}/{lang}.lproj/Localizable.strings"):
+            if os.path.exists(path):
+                p = env.run(["plutil", "-convert", "json", "-o", "-", path])
+                strings = json.loads(p.stdout) if p.returncode == 0 else {}
+                if key in strings:
+                    return strings[key]
+    raise Failed(f"no app string {key!r} for language {language!r}")
+
+
+def onboarding_intro(ios, start):
+    """Locator for the first button of an onboarding start's intro, in the proof's language. `role=button` because
+    each button also exposes a static text with the same label: a bare label can match both after a relaunch."""
+    return "role=button label=" + shlex.quote(app_string(ONBOARDING_INTRO[start], ios.language["language"]))
 
 
 def fresh_start(ios, onboarding=None):
@@ -69,11 +92,19 @@ def fresh_start(ios, onboarding=None):
         raise ValueError(f"fresh_start: onboarding must be one of {sorted(ONBOARDING)} or None, not {onboarding!r}")
     for key in ONBOARDING_KEYS:   # an earlier fresh_start's choice; check rejects them in PROFILE
         ios.profile.pop(key, None)
+    if onboarding:
+        flat = flat_profile(ios.profile)
+        if "onboardingCompleted" in flat:
+            raise ValueError(f"fresh_start(onboarding={onboarding!r}) shows onboarding: take onboardingCompleted out "
+                             "of PROFILE")
+        if onboarding == "returningUserRestore" and flat.get("debug.onboarding.flowType") == "duckAI":
+            raise ValueError("the Duck.ai onboarding flow never shows the restore prompt: use onboarding="
+                             "\"returningUser\" with debug.onboarding.flowType duckAI")
     ios.profile.update(ONBOARDING.get(onboarding, {}))
     ios.reset(onboarding=bool(onboarding))
     ios.default_capture_conditions()
     if onboarding:
-        ios.wait(ONBOARDING_INTRO[onboarding], "visible", 30)
+        ios.wait(onboarding_intro(ios, onboarding), "visible", 30)
         return
     dismiss_address_bar(ios)
     ios.expect_keyboard(shown=False)

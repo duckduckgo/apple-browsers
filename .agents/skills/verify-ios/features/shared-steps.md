@@ -10,8 +10,10 @@
   showing instead: the install doesn't mark it completed, the launch doesn't wait for the address bar (onboarding
   covers it), and the step adds that start's keys from `steps.ONBOARDING` to `PROFILE`, replacing an earlier start's.
   Every start sets `debug.onboarding.forceRestorePromptEligible`, `false` except for `"returningUserRestore"`.
-  It returns once the screen's first button is visible (`steps.ONBOARDING_INTRO`): the intro types its text before
-  the buttons appear. Later `ios.launch()` calls neither skip nor force onboarding. See [Onboarding](./onboarding.md).
+  It refuses a `PROFILE` with `onboardingCompleted`, and `"returningUserRestore"` with `debug.onboarding.flowType`
+  `duckAI` (that flow never shows the restore prompt), before launching.
+  It returns once the screen's first button is visible (`steps.onboarding_intro(ios, start)`, which looks the label up
+  in the app's strings for the proof's `LANGUAGE`): the intro types its text before the buttons appear. Later `ios.launch()` calls neither skip nor force onboarding. See [Onboarding](./onboarding.md).
 - `dismiss_address_bar`: taps the dismiss control if it exists, and does nothing otherwise. The control differs by
   device: `UnifiedToggleInput.Button.Dismiss` (iPhone) and `Browser.OmniBar.Button.Dismiss` (iPad). A new tab opens
   with the bar focused, and on iPhone the keyboard then covers the toolbar, so its buttons are `NOT_HITTABLE` until you

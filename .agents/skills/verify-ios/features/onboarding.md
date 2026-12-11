@@ -36,13 +36,16 @@ Preconditions:
 - Start with `steps.fresh_start(ios, onboarding=...)`: `"newUser"`, `"returningUser"` or `"returningUserRestore"`. It
   reinstalls without skipping onboarding, sets the launch profile keys in `steps.ONBOARDING` (`debug.onboarding.userType`,
   and `debug.onboarding.forceRestorePromptEligible`, true only for the restore prompt), and returns once the first button
-  of that screen is visible (`steps.ONBOARDING_INTRO`). Plain `fresh_start(ios)` skips onboarding, so a proof
+  of that screen is visible (`steps.onboarding_intro(ios, start)`, in the proof's `LANGUAGE`). Plain `fresh_start(ios)` skips onboarding, so a proof
   expecting the intro fails there. Only `fresh_start` sets those two keys: `check` rejects them in `PROFILE`.
 - `forceRestorePromptEligible` stands in for a preserved sync account and device authentication. It only works with
   `userType` `returningUser`: the prompt shows only to returning users.
-- Buttons have no ids; use their labels, with the typographic apostrophe: `label="I’ve been here before"`,
-  `label="Let’s get started!"`, `label="Restore My Stuff"`, `label="Skip"`, `label="Start Browsing"`,
-  `label="Show Tutorial"`. Match the skip dialog's title with `contains="skip the other tips"`.
+- `fresh_start` refuses `onboardingCompleted` in `PROFILE`, and the restore start with `debug.onboarding.flowType`
+  `duckAI`: the Duck.ai flow never shows the restore prompt, so use `"returningUser"` there.
+- Buttons have no ids; use `role=button` with their labels, with the typographic apostrophe:
+  `role=button label="I’ve been here before"`, `"Let’s get started!"`, `"Restore My Stuff"`, `"Skip"`,
+  `"Start Browsing"`, `"Show Tutorial"`. For the intro's first button, `steps.onboarding_intro(ios, start)` gives the
+  locator in the proof's `LANGUAGE`. Match the skip dialog's title with `contains="skip the other tips"`.
 
 Steps and proof: tap the entry button, then `ios.expect_visible('contains="skip the other tips"')` and
 `label="Start Browsing"`; screenshot each screen. The worked proof is `examples/t14_onboarding.py`: it checks the
@@ -53,6 +56,8 @@ before" and through the restore prompt's "Skip", on iPhone and iPad.
 
 - The intro types its text before its buttons appear; wait for the button to be `visible`, not just to exist.
   `fresh_start` waits up to 30 seconds.
+- Each button also exposes a static text with the same label. A bare `label=` locator queried before the buttons
+  appear, such as right after `ios.launch()`, then matches two elements ("2 matches; add nth="). Use `role=button`.
 - Debug builds overlay a "Skip Onboarding" button at the bottom of each onboarding screen. It completes onboarding at
   once, without the skip dialog: never tap it in a proof of the user's path, and don't match it with a loose
   `contains="Skip"`.

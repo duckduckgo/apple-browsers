@@ -7,11 +7,11 @@ sync account the restore fails silently, so it would prove nothing about a resto
 """
 from verify_ios import steps
 
-INTRO = steps.ONBOARDING_INTRO
 SKIP_DIALOG = 'contains="skip the other tips"'
 
 
 def run(ios):
+    INTRO = {start: steps.onboarding_intro(ios, start) for start in steps.ONBOARDING_INTRO}
     steps.fresh_start(ios)
     ios.check("default start skips onboarding", not ios.exists(INTRO["returningUser"], 3)
               and not ios.exists(INTRO["returningUserRestore"], 1))
@@ -28,14 +28,14 @@ def run(ios):
     ios.shot("intro-returning")
     ios.tap(INTRO["returningUser"])
     ios.expect_visible(SKIP_DIALOG, 15)
-    ios.expect_visible('label="Start Browsing"', 10)
+    ios.expect_visible('role=button label="Start Browsing"', 10)
     ios.shot("skip-from-intro")
 
     steps.fresh_start(ios, onboarding="returningUserRestore")
-    ios.expect_visible('label="Skip"')
+    ios.expect_visible('role=button label="Skip"')
     ios.check("restore prompt replaces the intro's skip button", not ios.exists(INTRO["returningUser"], 1))
     ios.shot("restore-prompt")
-    ios.tap('label="Skip"')
+    ios.tap('role=button label="Skip"')
     ios.expect_visible(SKIP_DIALOG, 15)
-    ios.expect_visible('label="Start Browsing"', 10)
+    ios.expect_visible('role=button label="Start Browsing"', 10)
     ios.shot("skip-from-restore-prompt")

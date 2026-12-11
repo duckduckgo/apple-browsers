@@ -1016,6 +1016,43 @@ class HarnessTests(unittest.TestCase):
                     "debug.onboarding.forceRestorePromptEligible": False}),
             (False, theme)])
 
+    def onboarding_run(self, start, profile=None, language=None):
+        mod = type("Proof", (), {"run": staticmethod(lambda ios: (steps.fresh_start(ios, onboarding=start),
+                                                                   ios.check("ok", True)))})
+        with mock.patch.object(harness.Ios, "default_capture_conditions", lambda ios: None):
+            return harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={},
+                                       device_obj=self.fake, profile=profile or {}, language=language)
+
+    def test_onboarding_intro_is_a_button_in_the_proof_language(self):
+        english = type("Ios", (), {"language": {"language": "en", "locale": "en_US"}})
+        french = type("Ios", (), {"language": {"language": "fr", "locale": "fr_FR"}})
+        self.assertEqual(steps.onboarding_intro(english, "returningUser"), "role=button label='I’ve been here before'")
+        self.assertEqual(steps.onboarding_intro(french, "newUser"), "role=button label='Commençons\u00a0!'")
+        self.assertEqual(device.parse_locator(steps.onboarding_intro(french, "newUser")),
+                         {"sel": {"role": "button", "label": "Commençons\u00a0!"}})
+
+    def test_fresh_start_onto_onboarding_waits_for_the_button_in_the_proof_language(self):
+        english = type("Ios", (), {"language": {"language": "en", "locale": "en_US"}})
+        self.fake.absent = {steps.onboarding_intro(english, "newUser")}
+        r = self.onboarding_run("newUser", language={"language": "fr", "locale": "fr_FR"})
+        self.assertEqual(r["status"], "pass", r)
+
+    def test_fresh_start_onto_onboarding_refuses_profiles_that_hide_the_intro(self):
+        for start, profile, expected in (
+                ("newUser", {"onboardingCompleted": True}, "onboardingCompleted"),
+                ("returningUser", {"onboardingCompleted": False}, "onboardingCompleted"),
+                ("returningUserRestore", {"debug": {"onboarding": {"flowType": "duckAI"}}}, "Duck.ai")):
+            with self.subTest(start=start, profile=profile):
+                self.fake = FakeDevice()
+                r = self.onboarding_run(start, profile)
+                self.assertEqual(r["status"], "error", r)
+                self.assertIn(expected, r["reason"])
+                self.assertFalse(hasattr(self.fake, "reset_onboarding"), "it launched anyway")
+
+    def test_the_duck_ai_flow_still_starts_a_returning_user(self):
+        r = self.onboarding_run("returningUser", {"debug.onboarding.flowType": "duckAI"})
+        self.assertEqual(r["status"], "pass", r)
+
     def test_fresh_start_rejects_an_unknown_onboarding_start(self):
         r = self.run_proof(lambda ios: steps.fresh_start(ios, onboarding="returning"))
         self.assertEqual(r["status"], "error", r)

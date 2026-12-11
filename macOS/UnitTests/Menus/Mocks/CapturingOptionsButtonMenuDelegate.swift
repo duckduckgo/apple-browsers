@@ -25,6 +25,7 @@ class CapturingOptionsButtonMenuDelegate: OptionsButtonMenuDelegate {
     var optionsButtonMenuRequestedPreferencesCalled = false
     var optionsButtonMenuRequestedAppearancePreferencesCalled = false
     var optionsButtonMenuRequestedAccessibilityPreferencesCalled = false
+    var optionsButtonMenuRequestedExtensionsPreferencesCalled = false
     var optionsButtonMenuRequestedBookmarkAllOpenTabsCalled = false
     var optionsButtonMenuRequestedPaidAIChatCalled = false
     var optionsButtonMenuRequestedWinBackOfferPurchasePageCalled = false
@@ -115,5 +116,9 @@ class CapturingOptionsButtonMenuDelegate: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedAccessibilityPreferences(_ menu: NSMenu) {
         optionsButtonMenuRequestedAccessibilityPreferencesCalled = true
+    }
+
+    func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu) {
+        optionsButtonMenuRequestedExtensionsPreferencesCalled = true
     }
 }

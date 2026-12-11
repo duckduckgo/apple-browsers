@@ -1,1 +1,4 @@
+• Tabs you open in the background now show a preview in the tab switcher before you visit them.
+• We've added the Fire Button to Duck.ai's chat history view, so it's easier to delete individual chats.
+• We fixed a bug that sometimes made a tab jump back to its old position after you moved it in the tab switcher.
 • Bug fixes and other improvements.

@@ -233,7 +233,7 @@ final class AutofillPreferencesModel: ObservableObject {
     private let isSandboxed: Bool
     lazy var syncPromoViewModel: SyncPromoViewModel = SyncPromoViewModel(touchpointType: .autofill,
                                                                          primaryButtonAction: { [weak self] in
-        self?.syncPromoManager.goToSyncSettings(for: .autofill)
+        self?.syncPromoManager.goToSyncSettings(for: .autofillSettings)
     },
                                                                          dismissButtonAction: { [weak self] in
         self?.syncPromoManager.promoDismissed()

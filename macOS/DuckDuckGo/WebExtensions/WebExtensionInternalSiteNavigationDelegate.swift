@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Common
 import WebKit
 
 @available(macOS 15.4, *)
@@ -59,12 +60,19 @@ final class WebExtensionInternalSiteNavigationDelegate: NSObject, WKNavigationDe
             return .cancel
         }
 
-        guard let tab = webView.uiDelegate as? Tab else {
+        guard canNavigateToBrowserTab(url),
+              let tab = webView.uiDelegate as? Tab else {
             return .cancel
         }
 
         tab.setContent(.url(url, source: .ui), request: navigationAction.request)
         return .cancel
+    }
+
+    private func canNavigateToBrowserTab(_ url: URL) -> Bool {
+        // This handoff starts a native load, so only allow web URLs from extension pages.
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return URL.NavigationalScheme(rawValue: scheme).isHypertextScheme
     }
 
     /// Saves the page's download as a website's download in the tab would be saved.

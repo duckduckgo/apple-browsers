@@ -172,6 +172,7 @@ class FireExecutor: FireExecuting {
     @MainActor
     init(tabManager: TabManaging,
          downloadManager: DownloadManaging = AppDependencyProvider.shared.downloadManager,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          websiteDataManager: WebsiteDataManaging,
          daxDialogsManager: DaxDialogsManaging,
          syncService: DDGSyncing,
@@ -253,6 +254,7 @@ class FireExecutor: FireExecuting {
                                   dataClearingWideEventService: dataClearingWideEventService),
             HistoryFireWorker(historyManager: historyManager,
                               dataClearingWideEventService: dataClearingWideEventService),
+            DownloadMetadataFireWorker(store: downloadMetadataStore),
             PrivacyStatsFireWorker(privacyStats: privacyStats,
                                    dataClearingWideEventService: dataClearingWideEventService),
             ContextualChatFireWorker(appSettings: appSettings,
@@ -438,6 +440,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChat(chatID: chatID, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: [chatID], isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 
@@ -450,6 +453,7 @@ class FireExecutor: FireExecuting {
         }
         let result = await aiChatDeleter.deleteChats(chatIDs: chatIDs, isFireMode: isFireMode)
         if case .success = result, let browserToolsToken { tabManager.browserToolsService.didClear(browserToolsToken) }
+        if case .success = result { AIChatsDeletedByUser.post(chatIDs: Set(chatIDs), isFireMode: isFireMode) }
         return await clearAppSwitcherSnapshotsIfNeeded(after: result)
     }
 

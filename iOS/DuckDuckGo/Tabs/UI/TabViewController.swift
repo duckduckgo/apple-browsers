@@ -349,14 +349,15 @@ class TabViewController: UIViewController {
             self?.showReaderModeAvailableNotification()
         }
         controller.stateDidChange = { [weak self] in
-            self?.updateReaderModeUI()
+            guard let self, webView != nil else { return }
+            pageContextPageChanges.send()
+            delegate?.tabLoadingStateDidChange(tab: self)
             if #available(iOS 18.4, *) {
-                self?.notifyWebExtensionOfPropertyChange([.readerMode])
+                notifyWebExtensionOfPropertyChange([.readerMode])
             }
         }
         return controller
     }()
-    private var readerModeViewController: ReaderModeViewController?
 
     private(set) lazy var pageSignalsMonitor = PageSignalsMonitor(tld: storageCache.tld,
                                                                   isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) },
@@ -892,7 +893,7 @@ class TabViewController: UIViewController {
 
     private func makePageContextHandler() -> AIChatPageContextHandler {
         AIChatPageContextHandler(
-            webViewProvider: { [weak self] in self?.webView },
+            webViewProvider: { [weak self] in self?.readerModeController.state.isActive == true ? nil : self?.webView },
             userScriptProvider: { [weak self] in self?.userScripts?.pageContextUserScript },
             faviconProvider: { [weak self] url in self?.getFaviconBase64(for: url) },
             attachabilityPolicyProvider: { [weak self] in self?.currentPageContextAttachabilityPolicy() },
@@ -1158,36 +1159,9 @@ class TabViewController: UIViewController {
         }
     }
 
-    private var readerModeContentRuleLists: [WKContentRuleList] {
-        guard privacyConfigurationManager.privacyConfig.isEnabled(featureKey: .contentBlocking),
-              let assets = userContentController.contentBlockingAssets else { return [] }
-        return Array(assets.globalRuleLists.values)
-    }
-
     private func showReaderModeAvailableNotification() {
         guard delegate?.tabCheckIfItsBeingCurrentlyPresented(self) == true else { return }
         chromeDelegate?.omniBar.showReaderModeAvailableNotification()
-    }
-
-    private func updateReaderModeUI() {
-        let state = readerModeController.state
-        if case .active(let article) = state, readerModeViewController == nil {
-            guard presentedViewController == nil, viewIfLoaded?.window != nil else {
-                readerModeController.setActive(false)
-                return
-            }
-            let reader = ReaderModeViewController(article: article, contentRuleLists: readerModeContentRuleLists, close: { [weak self] in
-                self?.readerModeController.setActive(false)
-            }, openLink: { [weak self] url in
-                self?.readerModeController.setActive(false)
-                self?.load(url: url)
-            })
-            readerModeViewController = reader
-            present(reader, animated: false)
-        } else if !state.isActive, let reader = readerModeViewController {
-            readerModeViewController = nil
-            reader.dismiss(animated: false)
-        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -1932,6 +1906,7 @@ class TabViewController: UIViewController {
             delegate?.tabLoadingStateDidChange(tab: self)
 
         case #keyPath(WKWebView.title):
+            guard !readerModeController.state.isActive else { break }
             title = webView.title
             if #available(iOS 18.4, *) {
                 notifyWebExtensionOfPropertyChange([.title])
@@ -2082,6 +2057,10 @@ class TabViewController: UIViewController {
     }
 
     func goBack() {
+        if readerModeController.state.isActive {
+            readerModeController.setActive(false)
+            return
+        }
         freezeMonitor.didAttemptNavigation()
         cancelWebExtensionNavigationWait()
         sitePermissionsState.cancelContentBlockingWaits()
@@ -2469,8 +2448,6 @@ class TabViewController: UIViewController {
     }
 
     func dismiss() {
-        // The reader is presented full screen over the window, so it must close when another tab takes over.
-        readerModeController.setActive(false)
         setSitePermissionsGeolocationActive(false)
         privacyDashboard?.dismiss(animated: true)
         progressWorker.progressBar = nil
@@ -2765,7 +2742,11 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        if webView === self.webView { readerModeController.pageChanged() }
+        if webView === self.webView, readerModeController.committed(navigation) {
+            textZoomCoordinator.onNavigationCommitted(applyToWebView: webView)
+            delegate?.tabLoadingStateDidChange(tab: self)
+            return
+        }
         pageSignalsDidCommitNavigation(to: webView.url)
         pendingNativeLoadURL = nil
         sitePermissionsDidCommit(webView, navigation: navigation)
@@ -2777,7 +2758,9 @@ extension TabViewController: WKNavigationDelegate {
                 webExtensionManagerProvider()?.cpmMessagingHealthMonitor.handle(.navigationCommitted(tabIdentifier: tabModel.uid, url: url))
             }
             let finalURL = duckPlayerNavigationHandler.getDuckURLFor(url)
-            viewModel.captureWebviewDidCommit(finalURL)
+            if navigation == nil || navigation !== readerModeController.exitNavigation {
+                viewModel.captureWebviewDidCommit(finalURL)
+            }
             instrumentation.willLoad(url: url)
         }
 
@@ -2974,7 +2957,10 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        if webView === self.webView { readerModeController.navigationStarted() }
+        if webView === self.webView {
+            readerModeController.navigationStarted()
+            if let navigation, navigation === readerModeController.readerNavigation.navigation { return }
+        }
         if webView === self.webView, case .available = aiChatContextualAttachMoreTabsFeature.state {
             if initialAIChatPromptSession.didStartNavigation(navigation) {
                 userScripts?.aiChatUserScript.cancelPendingTabContextSubmission()
@@ -3035,7 +3021,18 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if webView === self.webView { readerModeController.navigationFinished() }
+        if webView === self.webView {
+            if readerModeController.finishReaderLoad(navigation) {
+                if #unavailable(iOS 16), let script = findInPageScript {
+                    webView.evaluateJavaScript(script.source, in: nil, in: script.getContentWorld(), completionHandler: nil)
+                }
+                onTextZoomChange()
+                hideProgressIndicator()
+                delegate?.tabLoadingStateDidChange(tab: self)
+                return
+            }
+            readerModeController.navigationFinished()
+        }
         terminationReloadMonitor.didFinish()
         updateFloatingPageBackgroundColor(in: webView)
         navigationPixelResponder.didFinish(navigation)
@@ -3524,6 +3521,10 @@ extension TabViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if webView === self.webView, readerModeController.finishReaderLoad(navigation) {
+            readerModeController.pageChanged()
+            return
+        }
         terminationReloadMonitor.didFail(with: error)
         if webView === self.webView, initialAIChatPromptSession.didFailNavigation(navigation) {
             userScripts?.aiChatUserScript.cancelQueuedTabContextSubmissions()
@@ -3582,6 +3583,10 @@ extension TabViewController: WKNavigationDelegate {
     }
     
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if webView === self.webView, readerModeController.finishReaderLoad(navigation) {
+            readerModeController.pageChanged()
+            return
+        }
         if webView === self.webView { readerModeController.navigationFinished() }
         terminationReloadMonitor.didFail(with: error)
         if webView === self.webView, initialAIChatPromptSession.didFailNavigation(navigation) {
@@ -3698,6 +3703,7 @@ extension TabViewController: WKNavigationDelegate {
         if webView === self.webView, navigationAction.isTargetingMainFrame {
             cancelWebExtensionNavigationWait()
             sitePermissionsState.cancelContentBlockingWaits()
+            readerModeController.prepareNavigation(navigationAction)
         }
 
         // Capture the site-loading navigation type only at the moment the navigation is actually allowed.
@@ -3712,7 +3718,9 @@ extension TabViewController: WKNavigationDelegate {
                 if navigationAction.isTargetingMainFrame {
                     self?.cpmReadinessDocumentIsGET = navigationAction.request.httpMethod == "GET"
                 }
-                self?.navigationPixelResponder.willStart(navigationAction)
+                if self?.readerModeController.readerNavigation.requestURL != navigationAction.request.url || navigationAction.navigationType != .other {
+                    self?.navigationPixelResponder.willStart(navigationAction)
+                }
             }
             decisionHandler(decision.webKitPolicy)
         }
@@ -6278,7 +6286,7 @@ extension TabViewController {
 
 extension TabViewController: Navigatable {
     public var canGoBack: Bool {
-        let webViewCanGoBack = webView.canGoBack
+        let webViewCanGoBack = readerModeController.state.isActive || webView.canGoBack
         let navigatedToError = webView.url != nil && isError
         return webViewCanGoBack || navigatedToError || openingTab != nil
     }

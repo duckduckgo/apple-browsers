@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Combine
 import FeatureFlags_iOS
 import PrivacyConfig
@@ -63,6 +64,36 @@ final class ReaderModeController {
     var articleOffered: (() -> Void)?
     var isVisible = false {
         didSet { reconcileSampling() }
+    }
+
+    private(set) var readerNavigation = ReaderTabNavigation()
+    private(set) var exitNavigation: WKNavigation?
+
+    private func suspendScripts(_ suspended: Bool) {
+        (webView?.configuration.userContentController as? UserContentController)?.setReaderScriptsSuspended(suspended)
+    }
+
+    func prepareNavigation(_ action: WKNavigationAction) {
+        let isReaderLoad = action.navigationType == .other && action.request.url != nil && action.request.url == readerNavigation.requestURL
+        suspendScripts(isReaderLoad)
+    }
+
+    func committed(_ navigation: WKNavigation?) -> Bool {
+        guard let webView else { return false }
+        if let navigation, navigation === readerNavigation.navigation {
+            readerNavigation.didCommit(in: webView)
+            return true
+        }
+        pageChanged()
+        return false
+    }
+
+    func finishReaderLoad(_ navigation: WKNavigation?) -> Bool {
+        guard let navigation, navigation === readerNavigation.navigation else { return false }
+        suspendScripts(false)
+        readerNavigation.finished()
+        navigationFinished()
+        return true
     }
 
     private let featureFlagger: FeatureFlagger
@@ -120,6 +151,8 @@ final class ReaderModeController {
     }
 
     func detach() {
+        suspendScripts(false)
+        readerNavigation = ReaderTabNavigation()
         invalidateDocument()
         webView = nil
         documentURL = nil
@@ -134,6 +167,8 @@ final class ReaderModeController {
     }
 
     func processTerminated() {
+        suspendScripts(false)
+        readerNavigation = ReaderTabNavigation()
         invalidateDocument()
         isNavigating = true
         reconcileSampling()
@@ -160,8 +195,14 @@ final class ReaderModeController {
         switch (active, state) {
         case (true, .offered(let article)):
             guard isEnabled, featureFlagger.isFeatureOn(.readerMode), !isNavigating else { return }
+            guard let webView, readerNavigation.load(article, in: webView) else { return }
+            suspendScripts(true)
             state = .active(article)
-        case (false, .active(let article)): state = .offered(article)
+        case (false, .active):
+            suspendScripts(false)
+            exitNavigation = webView?.reload()
+            isNavigating = exitNavigation != nil
+            state = .unavailable
         default: return
         }
         reconcileSampling()
@@ -175,6 +216,7 @@ final class ReaderModeController {
     private func featureFlagChanged() {
         let enabled = featureFlagger.isFeatureOn(.readerMode)
         guard enabled != isEnabled else { return }
+        if !enabled && state.isActive { setActive(false) }
         isEnabled = enabled
         invalidateDocument()
         reconcileSampling()
@@ -274,5 +316,53 @@ final class ReaderModeController {
         guard let result = result as? [String: String], let html = result["html"],
               let value = result["url"], let url = URL(string: value) else { return nil }
         return Snapshot(url: url, html: html)
+    }
+}
+
+/// Replaces the current document at its exact URL. No Reader URL or article is saved in tab state.
+@MainActor
+final class ReaderTabNavigation {
+    private(set) var navigation: WKNavigation?
+    private(set) var requestURL: URL?
+    private var documentID: String?
+
+    func load(_ article: ReaderArticle, in webView: WKWebView) -> Bool {
+        guard navigation == nil, let url = webView.url else { return false }
+        let id = UUID().uuidString
+        let html = ReaderDocument.html(for: article, theme: .designSystem)
+            .replacingOccurrences(of: "<html>", with: "<html data-reader-document=\"\(id)\">")
+        requestURL = url
+        documentID = id
+        navigation = webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: html)
+        return true
+    }
+
+    /// WebKit can put even a simulated response in its page cache. Hide it before caching,
+    /// then request the live article if Back or Forward revives that particular document.
+    func didCommit(in webView: WKWebView) {
+        guard let documentID else { return }
+        webView.callAsyncJavaScript("""
+            if (document.readyState === 'loading') {
+                await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+            }
+            const root = document.documentElement;
+            if (root?.dataset.readerDocument !== id) return;
+            window.addEventListener('pagehide', () => { root.hidden = true; }, { once: true });
+            window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+            document.addEventListener('click', event => {
+                const link = event.target.closest?.('a[href]');
+                if (!link || !link.hash || link.origin !== location.origin ||
+                    link.pathname !== location.pathname || link.search !== location.search) return;
+                event.preventDefault();
+                const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+                target?.scrollIntoView();
+            });
+            """, arguments: ["id": documentID], in: nil, in: .defaultClient, completionHandler: nil)
+    }
+
+    func finished() {
+        navigation = nil
+        requestURL = nil
+        documentID = nil
     }
 }

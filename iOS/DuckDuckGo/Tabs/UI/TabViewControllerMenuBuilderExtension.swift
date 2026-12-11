@@ -468,13 +468,15 @@ extension TabViewController {
 
     private func buildReaderModeEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry? {
         guard featureFlagger.isFeatureOn(.readerMode) else { return nil }
+        let active = readerModeController.state.isActive
         let availability = readerModeController.availability
         let image = (useSmallIcon ? DesignSystemImages.Glyphs.Size16.news : DesignSystemImages.Glyphs.Size24.news).withRenderingMode(.alwaysTemplate)
-        return BrowsingMenuEntry.regular(name: availability == .pending ? UserText.readerModePending : UserText.readerModeOpen,
+        let openTitle = availability == .pending ? UserText.readerModePending : UserText.readerModeOpen
+        return BrowsingMenuEntry.regular(name: active ? UserText.readerModeClose : openTitle,
                                          image: image,
                                          isEnabled: availability == .available,
                                          action: { [weak self] in
-            self?.readerModeController.setActive(true)
+            self?.readerModeController.setActive(!active)
         })
     }
 

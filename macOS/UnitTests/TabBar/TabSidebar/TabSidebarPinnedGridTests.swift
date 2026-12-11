@@ -143,8 +143,7 @@ struct TabSidebarPinnedGridTests {
 
     /// The row as drawn, sampled at a point; scaled so 1x CI runners sample the same spot as Retina Macs.
     private func alpha(_ host: TabSidebarListHost, _ id: TabIdentifier, x: Int, y: Int) throws -> CGFloat {
-        let image = try #require(host.row(id)?.view.dragImage())
-        let rep = try #require(image.representations.first as? NSBitmapImageRep)
+        let rep = try bitmap(of: #require(host.row(id)).view)
         let scale = Double(rep.pixelsWide) / rep.size.width
         return rep.colorAt(x: Int(Double(x) * scale), y: Int(Double(y) * scale))?.alphaComponent ?? 0
     }

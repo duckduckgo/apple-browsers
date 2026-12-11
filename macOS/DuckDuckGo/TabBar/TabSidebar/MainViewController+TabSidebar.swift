@@ -60,10 +60,12 @@ extension MainViewController {
         }
     }
 
-    /// Moves the Duck.ai controls and the Fire button to the navigation bar's trailing edge, or back to the tab bar.
+    /// Moves the Duck.ai controls to lead the navigation bar's buttons and the Fire button to their trailing group, or both back to the tab bar.
     private func moveTabBarButtons(toNavigationBar isMoving: Bool) {
         let stack = navigationBarViewController.tabBarButtonsStackView
-        tabBarViewController.moveTrailingButtons(to: isMoving ? stack : nil)
+        let duckAIStack = navigationBarViewController.duckAIButtonsStackView
+        tabBarViewController.moveTrailingButtons(to: isMoving ? stack : nil, duckAITo: duckAIStack)
         stack.isHidden = !isMoving
+        duckAIStack.isHidden = !isMoving || duckAIStack.arrangedSubviews.isEmpty
     }
 }

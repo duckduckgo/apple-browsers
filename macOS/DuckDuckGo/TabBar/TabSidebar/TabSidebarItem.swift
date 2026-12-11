@@ -203,10 +203,11 @@ enum TabSidebarMetrics {
         let duration: TimeInterval
         let timing: CAMediaTimingFunction
 
-        /// Opens with a soft ease-out, so the width is seen to travel rather than jump.
-        static let expand = Unfurl(duration: 0.26, timing: CAMediaTimingFunction(controlPoints: 0.25, 1, 0.5, 1))
-        /// Closes a little quicker, easing in and out as the open sidebar moves.
-        static let collapse = Unfurl(duration: 0.2, timing: CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1))
+        /// A gentle start and a long, soft landing, so the width is seen to travel rather than jump.
+        static let curve = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
+        static let expand = Unfurl(duration: 0.3, timing: curve)
+        /// Closing is a little quicker.
+        static let collapse = Unfurl(duration: 0.25, timing: curve)
 
         static func to(_ layout: TabSidebarLayout) -> Unfurl {
             layout == .expanded ? .expand : .collapse

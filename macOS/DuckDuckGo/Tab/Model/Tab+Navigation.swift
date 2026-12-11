@@ -89,6 +89,7 @@ extension Tab: NavigationResponder {
             // Find In Page
             .weak(nullable: self.findInPage),
 
+            .weak(nullable: self.readerMode),
             // Hovered link: forget it when a new document is committed
             .weak(nullable: self.hoveredLinks),
 

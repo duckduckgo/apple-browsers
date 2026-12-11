@@ -261,6 +261,36 @@ final public class UserContentController: WKUserContentController {
 #endif
     }
 
+#if os(iOS)
+    // Queue registrations while the tab loads a static Reader document. Rule lists remain installed.
+    private var suspendedScripts: [WKUserScript]?
+
+    @MainActor
+    public func setReaderScriptsSuspended(_ suspended: Bool) {
+        if suspended, suspendedScripts == nil {
+            suspendedScripts = userScripts
+            super.removeAllUserScripts()
+        } else if !suspended, let scripts = suspendedScripts {
+            suspendedScripts = nil
+            scripts.forEach { super.addUserScript($0) }
+        }
+    }
+
+    public override func addUserScript(_ userScript: WKUserScript) {
+        if suspendedScripts != nil {
+            suspendedScripts?.append(userScript)
+        } else {
+            super.addUserScript(userScript)
+        }
+    }
+
+    public override func removeAllUserScripts() {
+        suspendedScripts?.removeAll()
+        super.removeAllUserScripts()
+    }
+
+#endif
+
     private func removeInstalledUserScripts() {
 #if os(macOS)
         // Avoid removal of web extension scripts

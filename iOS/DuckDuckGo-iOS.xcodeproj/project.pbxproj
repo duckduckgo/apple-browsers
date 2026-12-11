@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1CE00000000000000000006 /* ReaderMode in Frameworks */ = {isa = PBXBuildFile; productRef = A1CE00000000000000000002 /* ReaderMode */; };
+		A1CE00000000000000000001 /* ReaderMode in Frameworks */ = {isa = PBXBuildFile; productRef = A1CE00000000000000000002 /* ReaderMode */; };
 		B51E8467683BE56B16C437ED /* FaviconCache in Frameworks */ = {isa = PBXBuildFile; productRef = 23038DD1CF430183D42AF0BF /* FaviconCache */; };
 		607A809482BF475F0283CC7F /* FaviconCache in Frameworks */ = {isa = PBXBuildFile; productRef = 246DC627DC1C93B9CF34D681 /* FaviconCache */; };
 		3CA64CB58342EC3859BABA28 /* FaviconCache in Frameworks */ = {isa = PBXBuildFile; productRef = 5ECE6EFEE3553CECAE21C61E /* FaviconCache */; };
@@ -739,6 +741,7 @@
 			files = (
 				708BA1CBA61D18E2FCEC6043 /* WideEvent in Frameworks */,
 				C14882ED27F211A000D59F0C /* SwiftSoup in Frameworks */,
+				A1CE00000000000000000001 /* ReaderMode in Frameworks */,
 				D61CDA182B7CF78300A0FBB9 /* ZIPFoundation in Frameworks */,
 				FCFC00031F00000000010001 /* DDGError in Frameworks */,
 				A64F1A060000000000000006 /* FeatureFlags-iOS in Frameworks */,
@@ -800,6 +803,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1CE00000000000000000006 /* ReaderMode in Frameworks */,
 				D4D81B61DD5ECD8A1B8CD562 /* WideEvent in Frameworks */,
 				A64F1A070000000000000007 /* FeatureFlags-iOS in Frameworks */,
 				B23B8E32A62743D0AD136A57 /* UIComponents in Frameworks */,
@@ -1285,6 +1289,7 @@
 			packageProductDependencies = (
 				524F28DF1A4A0B9EAD27884C /* WideEvent */,
 				C14882EC27F211A000D59F0C /* SwiftSoup */,
+				A1CE00000000000000000002 /* ReaderMode */,
 				D61CDA172B7CF78300A0FBB9 /* ZIPFoundation */,
 				FCFC00021F00000000010001 /* DDGError */,
 				A64F1A030000000000000003 /* FeatureFlags-iOS */,
@@ -1356,6 +1361,7 @@
 			);
 			name = UnitTests;
 			packageProductDependencies = (
+				A1CE00000000000000000002 /* ReaderMode */,
 				14E03AB9D3B48B3B39B8F80B /* WideEvent */,
 				A64F1A040000000000000004 /* FeatureFlags-iOS */,
 				B23B8E33A62743D0AD136A57 /* UIComponents */,
@@ -1817,6 +1823,7 @@
 			);
 			mainGroup = 84E341891E2F7EFB00BDBA6F;
 			packageReferences = (
+				A1CE00000000000000000003 /* XCLocalSwiftPackageReference "../SharedPackages/ReaderMode" */,
 				FCFC00011F00000000050001 /* XCLocalSwiftPackageReference "../SharedPackages/URLPredictor" */,
 				FCFC00011F00000000010001 /* XCLocalSwiftPackageReference "../SharedPackages/DDGError" */,
 				FCFC00011F00000000020001 /* XCLocalSwiftPackageReference "../SharedPackages/Common" */,
@@ -5193,6 +5200,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		A1CE00000000000000000003 /* XCLocalSwiftPackageReference "../SharedPackages/ReaderMode" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SharedPackages/ReaderMode;
+		};
 		AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = LocalPackages/FaviconCache;
@@ -5389,6 +5400,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		A1CE00000000000000000002 /* ReaderMode */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1CE00000000000000000003 /* XCLocalSwiftPackageReference "../SharedPackages/ReaderMode" */;
+			productName = ReaderMode;
+		};
 		23038DD1CF430183D42AF0BF /* FaviconCache */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = AC4273756CCA1422523DEE76 /* XCLocalSwiftPackageReference "LocalPackages/FaviconCache" */;

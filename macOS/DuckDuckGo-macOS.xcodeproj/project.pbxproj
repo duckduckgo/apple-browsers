@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		52CF7E86E11F2B2B5E36A993 /* ReaderMode in Frameworks */ = {isa = PBXBuildFile; productRef = 72100926409E2504618DA214 /* ReaderMode */; };
+		4C1829AF8A4B4F2651D835FB /* ReaderMode in Frameworks */ = {isa = PBXBuildFile; productRef = D77A61433904D4E68ADBE66A /* ReaderMode */; };
 		0322CFF4BD0A08EC26D3DFD7 /* WideEvent in Frameworks */ = {isa = PBXBuildFile; productRef = E59994348B609380F6349489 /* WideEvent */; };
 		04CF7A0DE37F204EE912B270 /* WebExtensionsTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = E6A0F47EFD7E0E7B21606696 /* WebExtensionsTestSupport */; };
 		08355A13D28C7D20D863D8DE /* AIChatDebugServer in Frameworks */ = {isa = PBXBuildFile; productRef = 052E3BE94C5927500125A19C /* AIChatDebugServer */; };
@@ -576,6 +578,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B80F4ADA0D84B1B19ECCA777 /* ReaderMode */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = ReaderMode; path = ../SharedPackages/ReaderMode; sourceTree = SOURCE_ROOT; };
 		1E7D3C332F2232890099611C /* WebExtensions */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = WebExtensions; path = ../SharedPackages/WebExtensions; sourceTree = SOURCE_ROOT; };
 		1E862A882A9FC01200F84D4B /* SubscriptionUI */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = SubscriptionUI; sourceTree = "<group>"; };
 		2644631CDBDA424A80C1127B /* AppUpdater */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = AppUpdater; path = LocalPackages/AppUpdater; sourceTree = SOURCE_ROOT; };
@@ -1048,6 +1051,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4C1829AF8A4B4F2651D835FB /* ReaderMode in Frameworks */,
 				0A13924A522BDE2329EAE4C4 /* WideEvent in Frameworks */,
 				23F31642A4C5168A6538E6FD /* EventHub in Frameworks */,
 				84DD63DB2E9662700043A25E /* FoundationExtensions in Frameworks */,
@@ -1440,6 +1444,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				52CF7E86E11F2B2B5E36A993 /* ReaderMode in Frameworks */,
 				DD5FCBAE4046A15F255798F3 /* WideEvent in Frameworks */,
 				9FA9C53A7D5A0C25CA7ED287 /* EventHub in Frameworks */,
 				8456E3612F56D7950045E2B1 /* BWIntegration in Frameworks */,
@@ -1576,6 +1581,7 @@
 		378E279C2970217400FCADA2 /* LocalPackages */ = {
 			isa = PBXGroup;
 			children = (
+				B80F4ADA0D84B1B19ECCA777 /* ReaderMode */,
 				7B4659A02FAC000000CCB375 /* AddressBarPerformance */,
 				31B649382DB2899500A7AEE0 /* AIChat */,
 				7B3A16402D4B798000D4C869 /* AppInfoRetriever */,
@@ -1725,6 +1731,7 @@
 			);
 			name = "DuckDuckGo Privacy Browser App Store";
 			packageProductDependencies = (
+				D77A61433904D4E68ADBE66A /* ReaderMode */,
 				E2E9392DAE76D4A028C3D79E /* WideEvent */,
 				3706FA71293F65D500E42796 /* BrowserServicesKit */,
 				7B11B3092EF304B6005F0687 /* AutomationServer */,
@@ -2384,6 +2391,7 @@
 			);
 			name = "DuckDuckGo Privacy Browser";
 			packageProductDependencies = (
+				72100926409E2504618DA214 /* ReaderMode */,
 				FBC1C50F9D49079832EBBECE /* WideEvent */,
 				378F44E329B4BDE900899924 /* SwiftUIExtensions */,
 				4B4D60B02A0C83B900BCD287 /* NetworkProtectionUI */,
@@ -4891,6 +4899,14 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		72100926409E2504618DA214 /* ReaderMode */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReaderMode;
+		};
+		D77A61433904D4E68ADBE66A /* ReaderMode */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReaderMode;
+		};
 		02CEB1343E11D5F92293C1F5 /* WideEvent */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WideEvent;

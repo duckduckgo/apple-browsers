@@ -90,6 +90,7 @@ let package = Package(
             name: "CrashReportingTests",
             dependencies: [
                 "CrashReporting",
+                .product(name: "Crashes", package: "BrowserServicesKit"),
             ],
             path: "Tests/CrashReportingTests",
             resources: [

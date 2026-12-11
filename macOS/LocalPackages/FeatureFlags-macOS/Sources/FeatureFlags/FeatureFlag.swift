@@ -129,6 +129,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219792476428276?focus=true
     case webExtensionICloudPasswords
 
+    /// Allows promoting third-party password manager extensions from the extensions catalog.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221311793918739
+    case passwordManagerExtensionPromos
+
     /// Failsafe kill switch for restarting the embedded context when a failed background load leaves its view alive.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970564251181
     case cpmBackgroundLoadRestart
@@ -781,6 +785,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+
+    /// Offers the bundled games on the no-connection error page, and at duck://games.
+    /// https://app.asana.com/1/137249556945/task/1221253538627320
+    case offlineGames
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
@@ -895,6 +903,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionsCatalogSubfeature.onePassword), category: .webExtensions)
         case .webExtensionICloudPasswords:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionsCatalogSubfeature.iCloudPasswords), category: .webExtensions)
+        case .passwordManagerExtensionPromos:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionManagementSubfeature.passwordManagerPromos), category: .webExtensions)
         case .embeddedExtension:
             Config(source: .remoteReleasable(WebExtensionsSubfeature.embeddedExtension), category: .webExtensions)
         case .appleSurrogateRedirection:
@@ -1262,6 +1272,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
+        case .offlineGames:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
         }
     }
 

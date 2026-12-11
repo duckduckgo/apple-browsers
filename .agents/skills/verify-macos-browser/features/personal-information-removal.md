@@ -8,7 +8,7 @@ opt-outs; the dashboard shows what it found and removed.
 
 - The dashboard needs the app in `/Applications`; elsewhere it shows "Move DuckDuckGo App to Applications"
   (`macOS/DuckDuckGo/DBP/DataBrokerPrerequisitesStatusVerifier.swift`, `LoginItem+DataBrokerProtection.swift`).
-  verify runs the app from `~/verify/<topic>/` in a VM and from DerivedData on this Mac.
+  In a VM verify installs the app there; on this Mac it runs from DerivedData.
 - The background agent is a login item. While macOS waits for the user to approve it, the dashboard shows a
   permissions error instead.
 - Beyond the free scan, it needs a signed-in subscription with the PIR entitlement. Debug builds use the staging

@@ -133,8 +133,6 @@ enum TabSidebarMetrics {
     /// The favicon's leading edge in a row: the tab bar cell's 20pt favicon box sits at 12pt, its 16pt image centred.
     static let rowHorizontalPadding: CGFloat = 14
     static let rowSpacing: CGFloat = 2
-    /// Pinned rows sit a little further apart than tabs.
-    static let pinnedRowSpacing: CGFloat = 8
     static let cornerRadius: CGFloat = 12
     /// Inset of the line under pinned tabs, from the sidebar's edges.
     static let separatorInset: CGFloat = 16

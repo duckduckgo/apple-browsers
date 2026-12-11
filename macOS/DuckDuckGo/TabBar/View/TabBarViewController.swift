@@ -3599,8 +3599,9 @@ extension TabBarViewController: TabBarViewItemDelegate {
 
 }
 
-private extension TabBarViewController {
+extension TabBarViewController {
 
+    /// Shared with the vertical tab sidebar's "New Tab Below".
     func insertNewTab(nextTo tabIndex: TabIndex) {
         /// `New Tab Next to Pinned`:  We'll create a new Tab at the location `0`
         let targetIndex: TabIndex = tabIndex.isPinnedTab
@@ -3610,6 +3611,9 @@ private extension TabBarViewController {
         let tab = Tab(content: .newtab, burnerMode: tabCollectionViewModel.burnerMode)
         tabCollectionViewModel.insert(tab, at: targetIndex, selected: true)
     }
+}
+
+private extension TabBarViewController {
 
     func tabIndex(forTabBarViewItem item: TabBarViewItem) -> TabIndex? {
         let isPinned = item.tabViewModel?.isPinned == true

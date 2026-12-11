@@ -36,8 +36,9 @@ struct AIChatTextSummarizationRequest: Equatable {
     /// The source of the summarize action
     let source: AIChatSelectionActionSource
 
-    /// Sent instead of Duck.ai's summarize tool while `aiChatSidebarSkills` is on.
-    let prompt: String
+    /// Sent instead of Duck.ai's summarize tool while `aiChatSidebarSkills` is on. `nil` for the context menu item and
+    /// the shortcut, which send the skill store's prompt as it stands, without a reply language, as on Windows.
+    var prompt: String?
 }
 
 /// This protocol describes APIs for summarization in AI Chat.
@@ -56,6 +57,7 @@ final class AIChatSummarizer: AIChatSummarizing {
     private let pixelFiring: PixelFiring?
     private let currentPageContextProvider: () -> PageContextProtocol?
     private let featureFlagger: FeatureFlagger
+    private let summarizePrompt: () -> String
     private let aiChatConversationSourceHandler: AIChatConversationSourceHandler
 
     init(
@@ -65,6 +67,7 @@ final class AIChatSummarizer: AIChatSummarizing {
         pixelFiring: PixelFiring?,
         currentPageContextProvider: @escaping () -> PageContextProtocol?,
         featureFlagger: FeatureFlagger,
+        summarizePrompt: @escaping () -> String,
         aiChatConversationSourceHandler: AIChatConversationSourceHandler = Application.appDelegate.aiChatConversationSourceHandler
     ) {
         self.aiChatMenuConfig = aiChatMenuConfig
@@ -73,6 +76,7 @@ final class AIChatSummarizer: AIChatSummarizing {
         self.pixelFiring = pixelFiring
         self.currentPageContextProvider = currentPageContextProvider
         self.featureFlagger = featureFlagger
+        self.summarizePrompt = summarizePrompt
         self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
     }
 
@@ -89,7 +93,7 @@ final class AIChatSummarizer: AIChatSummarizing {
         let pageContext = currentPageContextProvider()
         // As on Windows, the flag decides the payload here, so every entry point switches together.
         let prompt = featureFlagger.isFeatureOn(.aiChatSidebarSkills)
-            ? AIChatNativePrompt.selectionQueryPrompt(request.prompt, text: request.text, url: request.websiteURL, pageContext: pageContext)
+            ? AIChatNativePrompt.selectionQueryPrompt(request.prompt ?? summarizePrompt(), text: request.text, url: request.websiteURL, pageContext: pageContext)
             : AIChatNativePrompt.summaryPrompt(request.text, url: request.websiteURL, title: request.websiteTitle)
         pixelFiring?.fire(AIChatPixel.aiChatSummarizeText(source: request.source), frequency: .dailyAndStandard)
 

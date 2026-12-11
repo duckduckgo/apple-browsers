@@ -1370,8 +1370,7 @@ extension MainViewController {
                 text: selection.text,
                 websiteURL: selection.tab.webView.url,
                 websiteTitle: selection.tab.webView.title,
-                source: .keyboardShortcut,
-                prompt: NSApp.delegateTyped.selectionSkillActions.summarizePrompt()
+                source: .keyboardShortcut
             )
             aiChatSummarizer.summarize(request)
         }

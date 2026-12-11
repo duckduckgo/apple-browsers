@@ -345,6 +345,76 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(kinds, ["query", "query", "summary", "translation"])
     }
 
+    /// The Summarize and Translate context menu items, and the shortcuts, which send the same requests: with the flag on,
+    /// the skill store's prompts (a user's override here) without a reply language, as on Windows.
+    func testContextMenuItemsAndShortcutsSendTheStorePrompts_WithTheSidebarSkillsFlagOn() async throws {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+
+        try await runLegacyEntryPoints()
+
+        let queries = coordinator.revealedPrompts.map { prompt -> String? in
+            guard case .query(let query) = prompt.tool, prompt.selections?.map(\.content) == ["selected"] else { return nil }
+            return query.prompt
+        }
+        let translation = "Put this in \(AIChatSkillTemplate.applyingLanguage(AIChatTranslator.userLanguage(), to: "{language}"))."
+        XCTAssertEqual(queries, ["Give me the gist.", translation, "Give me the gist.", translation])
+        XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "context-menu"], ["source": "keyboard-shortcut"]])
+    }
+
+    func testContextMenuItemsAndShortcutsSendTheStructuredTools_WithTheSidebarSkillsFlagOff() async throws {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = false
+
+        try await runLegacyEntryPoints()
+
+        let kinds = coordinator.revealedPrompts.map { prompt -> String in
+            switch prompt.tool {
+            case .summary(let summary): return "summary: \(summary.text)"
+            case .translation(let translation): return "translation: \(translation.text)"
+            case .query, nil: return "other"
+            }
+        }
+        XCTAssertEqual(kinds, ["summary: selected", "translation: selected", "summary: selected", "translation: selected"])
+    }
+
+    /// Clicks the context menu items, then sends what the shortcut handlers send once they have the page's selection.
+    private func runLegacyEntryPoints() async throws {
+        let userSkills = [
+            AIChatSkill(name: AIChatBundledSkills.summarizeSelection, label: "Gist", order: 1, scope: .selection, prompt: "Give me the gist.", origin: .user),
+            AIChatSkill(name: AIChatBundledSkills.translateSelection, label: "Mine", order: 1, scope: .page, prompt: "Put this in {language}.", origin: .user),
+        ]
+        let skillActions = SelectionSkillActions(skills: [], userSkills: { userSkills }, aiChatMenuConfiguration: config)
+        let summarizer = makeSummarizer(summarizePrompt: skillActions.summarizePrompt)
+        let translator = makeTranslator(translatePrompt: skillActions.translatePrompt(into:))
+        let manager = ContextMenuManager(contextMenuSubfeaturePublisher: Empty<ContextMenuSubfeature?, Never>(),
+                                         contentPublisher: Just(.url(URL(string: "https://example.com/article")!, source: .link)),
+                                         tabsPreferences: TabsPreferences(persistor: MockTabsPreferencesPersistor(),
+                                                                          windowControllersManager: WindowControllersManagerMock()),
+                                         internalUserDecider: MockInternalUserDecider(),
+                                         aiChatMenuConfiguration: config,
+                                         aiChatSummarizer: summarizer,
+                                         aiChatTranslator: translator,
+                                         tld: TLD(),
+                                         selectionSkillActions: skillActions)
+        manager.willShowContextMenu(withSelectedText: "selected", linkURL: nil)
+
+        manager.summarize(NSMenuItem())
+        manager.translate(NSMenuItem())
+        try await waitUntil { self.coordinator.revealedPrompts.count == 2 }
+
+        // As in MainViewController.summarize(_:) and translateSelection(_:).
+        summarizer.summarize(AIChatTextSummarizationRequest(text: "selected", websiteURL: nil, websiteTitle: nil, source: .keyboardShortcut))
+        translator.translate(await AIChatTextTranslationRequest.make(text: "selected", in: nil, tld: TLD(), source: .keyboardShortcut))
+        XCTAssertEqual(coordinator.revealedPrompts.count, 4)
+    }
+
+    private func waitUntil(timeout: TimeInterval = 3, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { return XCTFail("Timed out") }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+    }
+
     /// Duck.ai reports where a new chat came from; a skill run from a selection has its own source.
     func testSelectionSkillExecutorAttributesASkillsChatToTheSelectionSkill() {
         config.shouldDisplayAnyAIChatFeature = true
@@ -391,17 +461,20 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
 
     // MARK: - Factories
 
-    private func makeSummarizer(pixelFiring: PixelFiring? = nil) -> AIChatSummarizer {
+    private func makeSummarizer(pixelFiring: PixelFiring? = nil,
+                                summarizePrompt: @escaping () -> String = { SelectionSkillActions.defaultSummarizePrompt }) -> AIChatSummarizer {
         AIChatSummarizer(aiChatMenuConfig: config,
                          aiChatCoordinator: coordinator,
                          aiChatTabOpener: SelectionActionAIChatTabOpenerMock(),
                          pixelFiring: pixelFiring,
                          currentPageContextProvider: { [pageContext] in pageContext },
                          featureFlagger: featureFlagger,
+                         summarizePrompt: summarizePrompt,
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
     }
 
-    private func makeTranslator(pageContent: AIChatPageContextData? = nil) -> AIChatTranslator {
+    private func makeTranslator(pageContent: AIChatPageContextData? = nil,
+                                translatePrompt: @escaping (String) -> String = { "Translate the selected text into \($0)." }) -> AIChatTranslator {
         AIChatTranslator(aiChatMenuConfig: config,
                          aiChatCoordinator: coordinator,
                          aiChatTabOpener: SelectionActionAIChatTabOpenerMock(),
@@ -413,7 +486,7 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
                              return pageContent
                          },
                          featureFlagger: featureFlagger,
-                         translatePrompt: { "Translate the selected text into \($0)." },
+                         translatePrompt: translatePrompt,
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
     }
 

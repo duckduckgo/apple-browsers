@@ -284,7 +284,8 @@ final class MainViewController: NSViewController {
             currentPageContextProvider: { [weak tabCollectionViewModel] in
                 tabCollectionViewModel?.selectedTabViewModel?.tab.pageContext
             },
-            featureFlagger: featureFlagger
+            featureFlagger: featureFlagger,
+            summarizePrompt: { NSApp.delegateTyped.selectionSkillActions.summarizePrompt() }
         )
 
         aiChatTranslator = AIChatTranslator(

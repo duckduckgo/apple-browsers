@@ -1892,6 +1892,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         }
     }
 
+    /// Hides the input with the draft kept; the too-large error goes, as it does on close.
+    func inputHidden() {
+        isPageTooLargeErrorShown = false
+        omnibarController.inputHidden()
+    }
+
     /// Stops event monitoring. Call this when the view controller is about to be dismissed.
     func cleanup() {
         backgroundView.stopListening()
@@ -2380,7 +2386,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private func appendRecentTabs(_ allCandidates: [AIChatTabAttachment], to menu: NSMenu) {
-        let attachedIds = Set(omnibarController.activeTabAttachments.map(\.id))
+        let attachedIds = Set(omnibarController.pickedTabAttachments.map(\.id))
         let currentTabId = omnibarController.currentTabUUID
         let candidates = allCandidates.prefix(Constants.recentTabsInMenu)
 
@@ -2422,7 +2428,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     @objc private func recentTabClicked(_ sender: NSMenuItem) {
         guard let candidate = sender.representedObject as? AIChatTabAttachment else { return }
-        let wasAttached = omnibarController.activeTabAttachments.contains { $0.id == candidate.id }
+        let wasAttached = omnibarController.pickedTabAttachments.contains { $0.id == candidate.id }
         // Only a toggle that took counts as a mutation; a rejected stale row changed nothing.
         guard omnibarController.togglePickedTabAttachment(candidate) else { return }
         didMutateDuringAttachMenuSession = true
@@ -2441,7 +2447,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         AIChatAttachTabsModal(
             tabs: candidates,
             currentTabId: omnibarController.currentTabUUID,
-            preselectedIds: Set(omnibarController.activeTabAttachments.map(\.id)),
+            preselectedIds: Set(omnibarController.pickedTabAttachments.map(\.id)),
             maxSelection: omnibarController.isTabAttachmentLimitEnabled ? AIChatOmnibarController.maxTabAttachments : .max,
             onAttach: { [weak self] selected in
                 self?.applyTabSelection(selected, offered: candidates)
@@ -2586,7 +2592,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private func applyTabSelection(_ selected: [AIChatTabAttachment], offered: [AIChatTabAttachment]) {
         // Confirming is a fresh pick action; a rejection from last time no longer applies.
         lastAttachmentError = nil
-        let diff = AIChatTabSelectionDiff.compute(current: omnibarController.activeTabAttachments,
+        let diff = AIChatTabSelectionDiff.compute(current: omnibarController.pickedTabAttachments,
                                                  selected: selected,
                                                  offered: offered)
         for id in diff.remove {

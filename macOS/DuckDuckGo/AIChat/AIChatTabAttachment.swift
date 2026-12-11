@@ -63,9 +63,12 @@ final class AIChatTabPageRead {
 
     /// Set before `value` returns, so a finished read can be checked without awaiting.
     private(set) var outcome: Outcome?
+    /// Where the user picked this tab among other picks; `nil` for a read Send started.
+    let pickOrder: Int?
     private var task: Task<Outcome, Never>!
 
-    init(_ read: @escaping @MainActor () async -> Outcome) {
+    init(pickOrder: Int? = nil, _ read: @escaping @MainActor () async -> Outcome) {
+        self.pickOrder = pickOrder
         task = Task { [weak self] in
             let outcome = await read()
             self?.outcome = outcome

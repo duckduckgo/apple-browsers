@@ -73,6 +73,19 @@ struct QuickReturnPromoPolicyTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The flag turned off while the app runs applies to the next check", .timeLimit(.minutes(1)))
+    func flagTurnedOffWhileRunning() {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.enabledFeatureFlags = [.skipPromosOnQuickReturn]
+        let policy = makePolicy(featureFlagger: featureFlagger, timeAway: 10)
+        #expect(policy.isQuickReturn)
+
+        featureFlagger.enabledFeatureFlags = []
+
+        #expect(!policy.isQuickReturn)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A threshold set remotely while the app runs applies to the next check", .timeLimit(.minutes(1)))
     func remoteThresholdChange() {
         let config = MockPrivacyConfiguration()
@@ -110,6 +123,13 @@ struct QuickReturnPromoPolicyTests {
                             config: MockPrivacyConfiguration = MockPrivacyConfiguration()) -> QuickReturnPromoPolicy {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = enabledFlags
+        return makePolicy(featureFlagger: featureFlagger, timeAway: timeAway, json: json, config: config)
+    }
+
+    private func makePolicy(featureFlagger: MockFeatureFlagger,
+                            timeAway: TimeInterval?,
+                            json: String? = nil,
+                            config: MockPrivacyConfiguration = MockPrivacyConfiguration()) -> QuickReturnPromoPolicy {
 
         if let json { config.subfeatureSettings = json }
         let privacyConfigurationManager = MockPrivacyConfigurationManager()

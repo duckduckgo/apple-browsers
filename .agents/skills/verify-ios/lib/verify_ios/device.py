@@ -301,8 +301,12 @@ class Device:
         p = run(["xcrun", "simctl", "get_app_container", self.udid, BUNDLE, "app"])
         return None if p.returncode else env.sha256(os.path.join(p.stdout.strip(), "DuckDuckGo"))
 
-    @vtrace.traced("device", "install", attrs=lambda self, fresh: dict(stage="install", fresh=fresh))
-    def install(self, fresh):
+    @vtrace.traced("device", "install", attrs=lambda self, fresh, **_: dict(stage="install", fresh=fresh))
+    def install(self, fresh, onboarding=False):
+        """Install this worktree's build. Every install skips onboarding (isOnboardingCompleted=true) unless
+        `onboarding`. Then a fresh install deletes the key, so the app decides from its own state as it does for users,
+        and a relaunch leaves it alone. `simctl spawn defaults` writes outside the app's container, so an uninstall
+        keeps it."""
         if not os.path.exists(APP):
             raise Failed(f"no app build at {APP}: run `build --app-only`")
         run(["xcrun", "simctl", "terminate", self.udid, BUNDLE])
@@ -314,8 +318,13 @@ class Device:
             p = run(["xcrun", "simctl", "install", self.udid, APP])
             if p.returncode:
                 raise Failed("simctl install failed", stderr=p.stderr.strip())
-        for k, t, v in (("automationPort", "-int", str(self.web_port)), ("isOnboardingCompleted", "-string", "true")):
+        writes = [("automationPort", "-int", str(self.web_port))]
+        if not onboarding:
+            writes.append(("isOnboardingCompleted", "-string", "true"))
+        for k, t, v in writes:
             run(["xcrun", "simctl", "spawn", self.udid, "defaults", "write", BUNDLE, k, t, v], check=True)
+        if fresh and onboarding:   # fails harmlessly when the key isn't there
+            run(["xcrun", "simctl", "spawn", self.udid, "defaults", "delete", BUNDLE, "isOnboardingCompleted"])
 
     def identity(self, app=APP):
         p = run([f"{SKILL}/lib/ios_identity.sh", self.udid, app])
@@ -325,13 +334,14 @@ class Device:
             return dict(ok=False, reason=(p.stdout[-200:] + p.stderr[-200:]).strip())
 
     @vtrace.traced("device", "launch", attrs=lambda self, fresh=False, **_: dict(stage="launch", fresh=fresh))
-    def launch(self, fresh=False, flags=None, language=None, profile=None):
+    def launch(self, fresh=False, flags=None, language=None, profile=None, onboarding=False):
         """Install this worktree's build if it changed, start the runner, launch, and wait for a real ready signal.
 
         `flags` pins remote feature flags for this launch ({"newTabPageRedesign": True}) on top of env.PINNED_FLAGS, so
         a proof never depends on what the live privacy configuration currently says. `language` ({"language": "fr",
         "locale": "fr_FR"}) replaces env.LANGUAGE, the en-US the text locators assume. `profile` is a proof's PROFILE:
-        more launch profile keys (settings, tabs, Duck.ai options), for a fresh install.
+        more launch profile keys (settings, tabs, Duck.ai options), for a fresh install. `onboarding`: the proof starts on
+        onboarding, so a fresh install doesn't skip it and the launch doesn't wait for the address bar.
         """
         t0 = time.time()
         flags = {**env.PINNED_FLAGS, **(flags or {})}
@@ -344,7 +354,7 @@ class Device:
                 run(["xcrun", "simctl", "terminate", sim["udid"], BUNDLE])
         if env.port_listening(self.web_port, "::1") and not self.web.ready_now():
             raise Failed(f"port {self.web_port} is taken by an app outside this simulator; refusing to drive it")
-        self.install(fresh=fresh)
+        self.install(fresh=fresh, onboarding=onboarding)
         started = self.driver.start()
         if started:
             env.update_state(lambda st: st.setdefault("devices", {}).setdefault(self.device, {}).setdefault("started", []).append(
@@ -380,7 +390,8 @@ class Device:
                          "profiles", profile=launch_args)
         config_url = flat_profile(profile).get("privacyConfigURL")
         override = self.config_override(since, config_url) if config_url else None
-        self.driver.wait({"id": "searchEntry"}, "exists", 20)
+        if not onboarding:   # onboarding covers the browser; the proof waits for its own first screen
+            self.driver.wait({"id": "searchEntry"}, "exists", 20)
         ident = self.identity()
         if not ident.get("ok"):
             raise Failed("running app is not this worktree's build", build=ident)
@@ -443,10 +454,10 @@ class Device:
         from .driver import APP_FOREGROUND
         return self.driver.state() == APP_FOREGROUND
 
-    def reset(self, flags=None, language=None, profile=None):
+    def reset(self, flags=None, language=None, profile=None, onboarding=False):
         """Known state: reinstall (clears app data, per-site permissions and pixel frequency state), launch, one blank tab,
-        or the proof's PROFILE."""
-        return self.launch(fresh=True, flags=flags, language=language, profile=profile)
+        or the proof's PROFILE; onboarding showing instead when `onboarding`."""
+        return self.launch(fresh=True, flags=flags, language=language, profile=profile, onboarding=onboarding)
 
     def terminate(self):
         self.driver.terminate()

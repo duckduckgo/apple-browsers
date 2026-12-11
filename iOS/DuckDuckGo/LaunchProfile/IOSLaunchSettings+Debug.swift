@@ -41,6 +41,7 @@ extension IOSLaunchSettings {
                           keyValueStore: @escaping () throws -> ThrowingKeyValueStoring) -> [LaunchSetting] {
         [onboardingUserType(appSettings),
          onboardingFlowType(appSettings),
+         onboardingForceRestorePromptEligible(appSettings),
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
@@ -81,6 +82,14 @@ extension IOSLaunchSettings {
                        name: \.rawValue) { flow in
             var settings = settings
             settings.onboardingFlowType = flow
+        }
+    }
+
+    static func onboardingForceRestorePromptEligible(_ settings: AppSettings) -> LaunchSetting {
+        LaunchSetting("debug.onboarding.forceRestorePromptEligible",
+                      summary: "Shows the sync restore prompt to returning users without a preserved sync account.") { (isOn: Bool) in
+            var settings = settings
+            settings.onboardingForceRestorePromptEligible = isOn
         }
     }
 

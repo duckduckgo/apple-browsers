@@ -297,7 +297,7 @@ final class IOSLaunchSettingsTests {
     func debugMenuOptionsAreReadBackByTheApp() throws {
         let outcome = try apply(#"""
         {"internalUser": true,
-         "debug": {"onboarding": {"userType": "returningUser", "flowType": "duckAI"},
+         "debug": {"onboarding": {"userType": "returningUser", "flowType": "duckAI", "forceRestorePromptEligible": true},
                    "duckAI": {"customURL": "http://localhost:8080/chat"},
                    "idleReturnThresholdSeconds": 5,
                    "syncEnvironment": "Development",
@@ -308,6 +308,7 @@ final class IOSLaunchSettingsTests {
         #expect(outcome.isSuccess)
         #expect(appSettings.onboardingUserType == .returningUser)
         #expect(appSettings.onboardingFlowType == .duckAI)
+        #expect(appSettings.onboardingForceRestorePromptEligible)
         #expect(AIChatDebugSettings(userDefault: defaults).customURL == "http://localhost:8080/chat")
         let idleReturnOverrides: some KeyedStoring<IdleReturnDebugOverridesKeys> = defaults.keyedStoring()
         #expect(idleReturnOverrides.thresholdSecondsOverride == 5)

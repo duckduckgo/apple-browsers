@@ -385,7 +385,7 @@ class LaunchArgsTests(unittest.TestCase):
         d.device, d._udid, d.web_port, d.runner_port, d.worktree_token, d.language = "iphone", "UDID", 1, 2, "tok", None
         d.runtime = runtime("26.5", ["iphone"])
         d.booted = lambda: True
-        d.install = lambda fresh=False: None
+        d.install = lambda fresh=False, onboarding=False: None
         d._all = lambda: []
         d._dev_state = lambda: {}
         d._web = mock.Mock(ready_now=lambda: True, wait_ready=lambda t: {})
@@ -404,6 +404,32 @@ class LaunchArgsTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         return d
+
+    def test_every_install_skips_onboarding_unless_the_proof_asks_for_it(self):
+        d = self.device()
+        del d.install   # the real one, with simctl stubbed by self.device()
+        d.installed_sha = lambda: None
+        app = tempfile.mkdtemp(dir=TMP)
+        open(os.path.join(app, "DuckDuckGo"), "w").close()
+        with mock.patch.object(device, "APP", app):
+            for fresh, onboarding, written in ((True, False, "true"), (True, True, None), (False, False, "true"),
+                                               (False, True, None)):
+                with self.subTest(fresh=fresh, onboarding=onboarding):
+                    d.logs.clear()
+                    d.install(fresh=fresh, onboarding=onboarding)
+                    writes = {c[c.index("write") + 2]: c[-1] for c in d.logs if "defaults" in c and "write" in c}
+                    deleted = any("delete" in c and "isOnboardingCompleted" in c for c in d.logs)
+                    self.assertEqual(writes.get("isOnboardingCompleted"), written, d.logs)
+                    self.assertEqual(deleted, fresh and onboarding, d.logs)
+                    self.assertIn("automationPort", writes)
+
+    def test_a_launch_onto_onboarding_does_not_wait_for_the_address_bar(self):
+        for onboarding in (False, True):
+            with self.subTest(onboarding=onboarding):
+                d = self.device()
+                d.launch(onboarding=onboarding)
+                waited = [c.args[0] for c in d.driver.wait.call_args_list]
+                self.assertEqual({"id": "searchEntry"} in waited, not onboarding, waited)
 
     def test_a_profile_without_internal_user_launches_as_before(self):
         d = self.device()
@@ -549,6 +575,12 @@ class PreflightTests(unittest.TestCase):
             "profile as a list": ('"""x"""\nPROFILE = ["tabs"]\ndef run(ios): pass\n', "PROFILE"),
             "flags in the profile": ('"""x"""\nPROFILE = {"featureFlags": {"a": True}}\ndef run(ios): pass\n', "FLAGS"),
             "flattened flag in the profile": ('"""x"""\nPROFILE = {"featureFlags.a": True}\ndef run(ios): pass\n', "FLAGS"),
+            "onboarding user type in the profile": (
+                '"""x"""\nPROFILE = {"debug": {"onboarding": {"userType": "returningUser"}}}\ndef run(ios): pass\n',
+                "fresh_start(ios, onboarding=...)"),
+            "flattened restore prompt key in the profile": (
+                '"""x"""\nPROFILE = {"debug.onboarding.forceRestorePromptEligible": True}\ndef run(ios): pass\n',
+                "debug.onboarding.forceRestorePromptEligible"),
             "internal user on its own": ('"""x"""\nPROFILE = {"internalUser": True}\ndef run(ios): pass\n', "privacyConfigURL"),
             "internal user for keys that don't need it": (
                 '"""x"""\nPROFILE = {"internalUser": True, "tabs": ["https://example.com"]}\ndef run(ios): pass\n',
@@ -573,6 +605,11 @@ class PreflightTests(unittest.TestCase):
             with self.subTest(profile):
                 _, problems = harness.load(self.write(f'"""x"""\nPROFILE = {profile}\ndef run(ios): pass\n'))
                 self.assertEqual(problems, [])
+
+    def test_onboarding_flow_type_is_accepted_in_the_profile(self):
+        _, problems = harness.load(self.write(
+            '"""x"""\nPROFILE = {"debug": {"onboarding": {"flowType": "duckAI"}}}\ndef run(ios): pass\n'))
+        self.assertEqual(problems, [])
 
     def test_profile_is_accepted(self):
         _, problems = harness.load(self.write('"""x"""\nPROFILE = {"settings": {"theme": "dark"}}\ndef run(ios): pass\n'))
@@ -728,18 +765,20 @@ class FakeDevice:
         self.cleaned = 0
         self.language = None
 
-    def launch(self, flags=None, language=None, profile=None):
+    def launch(self, flags=None, language=None, profile=None, onboarding=False):
         self.launch_profile = profile
+        self.launch_onboarding = onboarding
         if self.fail_launch:
             raise env.Failed("running app is not this worktree's build")
         self.language = dict(language or env.LANGUAGE)
         return dict(build=dict(runningSha="a" * 64), flags=flags, language=self.language, runtime=PHONE_RUNTIME)
 
-    def reset(self, flags=None, language=None, profile=None):
+    def reset(self, flags=None, language=None, profile=None, onboarding=False):
         if getattr(self, "fail_reset", False):
             raise env.Failed("AutomationServer never reported /contentBlockerReady true")
-        self.reset_profile = profile
-        return self.launch(flags, language, profile)
+        self.reset_profile = dict(profile or {})
+        self.reset_onboarding = onboarding
+        return self.launch(flags, language, profile, onboarding)
 
     def foreground(self):
         return self.fg
@@ -948,6 +987,75 @@ class HarnessTests(unittest.TestCase):
                                 profile=profile)
         self.assertEqual(r["status"], "pass", r)
         self.assertEqual(self.fake.reset_profile, profile)
+
+    def test_fresh_start_onto_onboarding_sets_its_keys_and_a_later_start_drops_them(self):
+        seen = []
+        def run(ios):
+            steps.fresh_start(ios, onboarding="returningUserRestore")
+            seen.append((self.fake.reset_onboarding, self.fake.reset_profile))
+            ios.launch()
+            seen.append((self.fake.launch_onboarding, None))
+            steps.fresh_start(ios, onboarding="returningUser")
+            seen.append((self.fake.reset_onboarding, self.fake.reset_profile))
+            steps.fresh_start(ios)
+            seen.append((self.fake.reset_onboarding, self.fake.reset_profile))
+            ios.check("ok", True)
+        mod = type("Proof", (), {"run": staticmethod(run)})
+        with mock.patch.object(steps, "dismiss_address_bar", lambda ios: None), \
+                mock.patch.object(harness.Ios, "expect_keyboard", lambda ios, shown: None), \
+                mock.patch.object(harness.Ios, "default_capture_conditions", lambda ios: None):
+            r = harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={},
+                                    device_obj=self.fake, profile={"settings": {"theme": "dark"}})
+        self.assertEqual(r["status"], "pass", r)
+        theme = {"settings": {"theme": "dark"}}
+        self.assertEqual(seen, [
+            (True, {**theme, "debug.onboarding.userType": "returningUser",
+                    "debug.onboarding.forceRestorePromptEligible": True}),
+            (True, None),
+            (True, {**theme, "debug.onboarding.userType": "returningUser",
+                    "debug.onboarding.forceRestorePromptEligible": False}),
+            (False, theme)])
+
+    def onboarding_run(self, start, profile=None, language=None):
+        mod = type("Proof", (), {"run": staticmethod(lambda ios: (steps.fresh_start(ios, onboarding=start),
+                                                                   ios.check("ok", True)))})
+        with mock.patch.object(harness.Ios, "default_capture_conditions", lambda ios: None):
+            return harness._run_device(mod, "iphone", tempfile.mkdtemp(dir=TMP), keep=False, flags={},
+                                       device_obj=self.fake, profile=profile or {}, language=language)
+
+    def test_onboarding_intro_is_a_button_in_the_proof_language(self):
+        english = type("Ios", (), {"language": {"language": "en", "locale": "en_US"}})
+        french = type("Ios", (), {"language": {"language": "fr", "locale": "fr_FR"}})
+        self.assertEqual(steps.onboarding_intro(english, "returningUser"), "role=button label='I’ve been here before'")
+        self.assertEqual(steps.onboarding_intro(french, "newUser"), "role=button label='Commençons\u00a0!'")
+        self.assertEqual(device.parse_locator(steps.onboarding_intro(french, "newUser")),
+                         {"sel": {"role": "button", "label": "Commençons\u00a0!"}})
+
+    def test_fresh_start_onto_onboarding_waits_for_the_button_in_the_proof_language(self):
+        english = type("Ios", (), {"language": {"language": "en", "locale": "en_US"}})
+        self.fake.absent = {steps.onboarding_intro(english, "newUser")}
+        r = self.onboarding_run("newUser", language={"language": "fr", "locale": "fr_FR"})
+        self.assertEqual(r["status"], "pass", r)
+
+    def test_fresh_start_onto_onboarding_refuses_profiles_that_hide_the_intro(self):
+        for start, profile, expected in (
+                ("newUser", {"onboardingCompleted": True}, "onboardingCompleted"),
+                ("returningUser", {"onboardingCompleted": False}, "onboardingCompleted"),
+                ("returningUserRestore", {"debug": {"onboarding": {"flowType": "duckAI"}}}, "Duck.ai")):
+            with self.subTest(start=start, profile=profile):
+                self.fake = FakeDevice()
+                r = self.onboarding_run(start, profile)
+                self.assertEqual(r["status"], "error", r)
+                self.assertIn(expected, r["reason"])
+                self.assertFalse(hasattr(self.fake, "reset_onboarding"), "it launched anyway")
+
+    def test_the_duck_ai_flow_still_starts_a_returning_user(self):
+        r = self.onboarding_run("returningUser", {"debug.onboarding.flowType": "duckAI"})
+        self.assertEqual(r["status"], "pass", r)
+
+    def test_fresh_start_rejects_an_unknown_onboarding_start(self):
+        r = self.run_proof(lambda ios: steps.fresh_start(ios, onboarding="returning"))
+        self.assertEqual(r["status"], "error", r)
 
     def test_a_relaunch_reapplies_the_proof_profile(self):
         profile = {"debug": {"daysSinceInstall": 8}}

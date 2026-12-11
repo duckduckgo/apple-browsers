@@ -22,8 +22,7 @@ import UIKit
 import UniformTypeIdentifiers
 import os.log
 
-/// "Ask Duck.ai" in the share sheet. Has no UI: copies the shared images and PDFs into the app-configuration
-/// group container, keeps any text or link, then opens the app on a new Duck.ai chat with them waiting, unsent.
+/// "Ask Duck.ai" in the share sheet: stores the shared content and opens it in a new Duck.ai chat.
 final class ActionViewController: UIViewController {
 
     private enum Constants {
@@ -32,7 +31,6 @@ final class ActionViewController: UIViewController {
 
     private var hasStarted = false
 
-    /// The containing app's: this extension's bundle identifier without its last component.
     private static var appBundleIdentifier: String {
         let identifier = Bundle.main.bundleIdentifier ?? ""
         return identifier.components(separatedBy: ".").dropLast().joined(separator: ".")
@@ -56,7 +54,6 @@ final class ActionViewController: UIViewController {
                 return
             }
             self.openApp(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: Self.appBundleIdentifier)) { opened in
-                // Nothing will read a share the app never opened for.
                 if !opened {
                     store.remove(contentID: contentID)
                 }
@@ -65,8 +62,7 @@ final class ActionViewController: UIViewController {
         }
     }
 
-    /// Same responder-chain route as the Share extension: extensions can't call `UIApplication.shared`. `completion`
-    /// gets whether the app opened, on the main queue. Before iOS 18 the route can't tell, so it reports true.
+    /// Extensions can't call `UIApplication.shared`, so this goes through the responder chain, as the Share extension does.
     private func openApp(_ url: URL, completion: @escaping (Bool) -> Void) {
         let selector = sel_registerName(Constants.openURLSelector)
         var responder = self as UIResponder?

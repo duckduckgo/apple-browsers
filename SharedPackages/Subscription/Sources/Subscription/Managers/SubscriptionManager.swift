@@ -361,7 +361,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             }
         }
 
-        let previousSubscription = await subscriptionCachingService.get()
+        let previousSubscription = subscriptionCachingService.get()
         let subscription = try await requestCoalescer.coalesce(forceRefresh: true) { [self] in
             try await fetchSubscription(forceRefresh: true)
         }
@@ -379,11 +379,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
 
         // Return cached subscription when available and refresh not forced
         if !forceRefresh,
-            let cachedSubscription = await subscriptionCachingService.get() {
+            let cachedSubscription = subscriptionCachingService.get() {
             subscription = cachedSubscription
         } else {
-            let previousSubscription = await subscriptionCachingService.get()
-
             // Obtain a valid token for the remote request
             var tokenContainer: TokenContainer
             do {
@@ -402,10 +400,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 remoteSubscription = try await subscriptionEndpointService.getSubscription(accessToken: tokenContainer.accessToken)
             } catch SubscriptionEndpointServiceError.noData {
                 // No subscription on backend — clear cache and notify if state changed
-                subscriptionCachingService.reset()
-                if previousSubscription != nil {
-                    notifySubscriptionDidChange(nil)
-                }
+                cacheSubscription(nil, notifyingOnlyIfChanged: true)
                 return nil
             } catch {
                 // Transient error (network failure, HTTP 500, etc.) — fall back to cache if available
@@ -421,13 +416,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 return try await cachedSubscriptionOrThrow(error)
             }
 
-            // Update cache
-            await subscriptionCachingService.set(finalSubscription)
-
-            // Notify only if the subscription actually changed
-            if finalSubscription != previousSubscription {
-                notifySubscriptionDidChange(finalSubscription)
-            }
+            cacheSubscription(finalSubscription, notifyingOnlyIfChanged: true)
             subscription = finalSubscription
         }
 
@@ -441,7 +430,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     /// Returns the cached subscription if available, firing the isActive pixel as a side effect.
     /// When no cache exists, throws `fallbackError` so callers propagate the appropriate error.
     private func cachedSubscriptionOrThrow(_ fallbackError: Error) async throws -> DuckDuckGoSubscription {
-        guard let cached = await subscriptionCachingService.get() else {
+        guard let cached = subscriptionCachingService.get() else {
             throw fallbackError
         }
         if cached.isActive {
@@ -472,12 +461,10 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         } catch {
             // Enrichment failed (e.g. transient tier-features error) — cache the raw subscription
             // so isSubscriptionPresent() stays truthful for a caller that just confirmed a purchase.
-            await subscriptionCachingService.set(subscription)
-            notifySubscriptionDidChange(subscription)
+            cacheSubscription(subscription, notifyingOnlyIfChanged: false)
             throw error
         }
-        await subscriptionCachingService.set(enrichedSubscription)
-        notifySubscriptionDidChange(enrichedSubscription)
+        cacheSubscription(enrichedSubscription, notifyingOnlyIfChanged: false)
         return enrichedSubscription
     }
 
@@ -725,10 +712,22 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         Logger.subscription.log("Entitlements changed - New \(String(describing: change.new), privacy: .public) Old \(String(describing: change.old), privacy: .public)")
     }
 
-    /// Delivers a change of the cached subscription to the update streams.
-    /// - Parameter subscription: The new subscription, or nil when the cached one was removed.
-    private func notifySubscriptionDidChange(_ subscription: DuckDuckGoSubscription?) {
-        updateBroadcaster.update { [.subscriptionChanged(subscription)] }
+    /// Stores the subscription in the cache and delivers `.subscriptionChanged` to the update streams, as one step that no
+    /// other cached subscription change can interleave with.
+    /// - Parameters:
+    ///   - subscription: The subscription to cache, or nil to clear the cache.
+    ///   - notifyingOnlyIfChanged: Whether to deliver the update only when `subscription` differs from the cached one.
+    private func cacheSubscription(_ subscription: DuckDuckGoSubscription?, notifyingOnlyIfChanged: Bool) {
+        updateBroadcaster.update {
+            let previousSubscription = subscriptionCachingService.get()
+            if let subscription {
+                subscriptionCachingService.set(subscription)
+            } else {
+                subscriptionCachingService.reset()
+            }
+            guard !notifyingOnlyIfChanged || subscription != previousSubscription else { return [] }
+            return [.subscriptionChanged(subscription)]
+        }
     }
 
     public func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate> {
@@ -945,7 +944,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         FailedTokenRequestState(policy: policy,
                                 tokenBeforeAttempt: tokenBeforeAttempt,
                                 tokenAfterAttempt: localTokenSnapshot(),
-                                cachedSubscription: await subscriptionCachingService.get(),
+                                cachedSubscription: subscriptionCachingService.get(),
                                 capturedAt: Date())
     }
 

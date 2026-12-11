@@ -170,6 +170,36 @@ final class SubscriptionUpdatesTests: XCTestCase {
         XCTAssertEqual(updates.last?.isAuthenticated, state.value)
     }
 
+    func testWhenTheSubscriptionIsCachedConcurrentlyThenTheUpdatesArriveInTheOrderTheCacheChanged() async throws {
+        let cache = RecordingSubscriptionCache()
+        let manager = DefaultSubscriptionManager(oAuthClient: oAuthClient,
+                                                 userDefaults: userDefaults,
+                                                 subscriptionEndpointService: endpointService,
+                                                 subscriptionCachingService: cache,
+                                                 subscriptionEnvironment: SubscriptionEnvironment(serviceEnvironment: .production, purchasePlatform: .appStore),
+                                                 process: .browser,
+                                                 pixelHandler: MockPixelHandler(),
+                                                 initForPurchase: false)
+        endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
+        let stream = manager.subscriptionUpdates()
+        let changes = 100
+
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<changes {
+                group.addTask {
+                    _ = try? await manager.ingestSubscription(SubscriptionMockFactory.subscription(status: .autoRenewable))
+                }
+            }
+        }
+
+        let delivered = await collect(changes + 1, from: stream).dropFirst().map { update -> String? in
+            guard case .subscriptionChanged(let subscription) = update.event else { return nil }
+            return subscription?.productId
+        }
+        XCTAssertEqual(delivered, cache.writtenProductIds)
+        XCTAssertEqual(delivered.last, cache.get()?.productId)
+    }
+
     func testWhenAStreamEndsThenLaterChangesStillReachTheOtherStreams() async throws {
         let ended = manager.subscriptionUpdates()
         let open = manager.subscriptionUpdates()
@@ -283,5 +313,42 @@ private final class LockedFlag: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         storedValue.toggle()
+    }
+}
+
+/// A subscription cache that can be used from any thread and records the order of its writes.
+private final class RecordingSubscriptionCache: SubscriptionCachingService, @unchecked Sendable {
+    private let lock = NSLock()
+    private var cached: DuckDuckGoSubscription?
+    private var writes: [String] = []
+
+    /// The product IDs of the stored subscriptions, in the order they were stored.
+    var writtenProductIds: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return writes
+    }
+
+    var isPresent: Bool { self.get() != nil }
+
+    var cachedSubscriptionStatus: DuckDuckGoSubscription.Status? { self.get()?.status }
+
+    func get() -> DuckDuckGoSubscription? {
+        lock.lock()
+        defer { lock.unlock() }
+        return cached
+    }
+
+    func set(_ subscription: DuckDuckGoSubscription) {
+        lock.lock()
+        defer { lock.unlock() }
+        cached = subscription
+        writes.append(subscription.productId)
+    }
+
+    func reset() {
+        lock.lock()
+        defer { lock.unlock() }
+        cached = nil
     }
 }

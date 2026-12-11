@@ -128,6 +128,11 @@ final class AIChatViewController: NSViewController {
         aiTab.aiChat?.submitAIChatPageContext(.unavailable)
     }
 
+    /// A page the user asked for couldn't be read. Duck.ai shows why until the next `setPageContext`.
+    public func setPageContextError(_ error: AIChatPageContextError) {
+        aiTab.aiChat?.submitAIChatPageContext(PageContextResponse(pageContext: nil, pageContextError: error))
+    }
+
     public func submitSelectionContext(_ selection: AIChatSelectionContextData) {
         aiTab.aiChat?.submitAIChatSelectionContext(selection)
     }

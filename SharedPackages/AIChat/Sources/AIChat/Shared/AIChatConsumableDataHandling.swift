@@ -579,8 +579,17 @@ public struct AIChatTabContentParams: Codable {
 /// Response to the `getAIChatTabContent` request.
 public struct AIChatTabContentResponse: Codable {
     public let pageContext: AIChatPageContextData?
+    public let pageContextError: AIChatPageContextError?
 
-    public init(pageContext: AIChatPageContextData?) {
+    public init(pageContext: AIChatPageContextData?, pageContextError: AIChatPageContextError? = nil) {
         self.pageContext = pageContext
+        self.pageContextError = pageContextError
     }
+}
+
+/// Why a page the user asked for couldn't be read. Sent with a nil `pageContext`.
+public enum AIChatPageContextError: String, Codable, Equatable {
+    case unavailable
+    /// A document over `DocumentPageContextProvider.maxDocumentBytes`.
+    case tooLarge
 }

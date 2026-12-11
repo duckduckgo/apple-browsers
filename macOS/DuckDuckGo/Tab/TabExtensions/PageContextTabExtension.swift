@@ -293,8 +293,12 @@ final class PageContextTabExtension {
                     self.shouldForceContextCollection = false
                     self.fireExtractionOutcome(for: result)
                     if Self.shouldDeliverCollectionResult(pageContext, wasForced: wasForced, cached: self.cachedPageContext) {
-                        Task {
-                            await self.handle(pageContext)
+                        if wasForced, let error = self.readFailureToReport(of: pageContext) {
+                            self.deliverReadFailure(error)
+                        } else {
+                            Task {
+                                await self.handle(pageContext)
+                            }
                         }
                     }
                 } else if self.pendingSignalsOnlyCollection {
@@ -418,6 +422,22 @@ final class PageContextTabExtension {
                 hasContextBeenConsumedByChat = false
             }
         }
+    }
+
+    private var reportsPageErrors: Bool {
+        featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+    }
+
+    private func readFailureToReport(of pageContext: AIChatPageContextData?) -> AIChatPageContextError? {
+        reportsPageErrors ? .failedRead(of: pageContext) : nil
+    }
+
+    /// Tells the sidebar a page the user asked for couldn't be read. Never replaces a page already
+    /// attached, and leaves passive collects alone: they send a bare nil.
+    private func deliverReadFailure(_ error: AIChatPageContextError) {
+        guard cachedPageContext?.hasAttachedPage != true else { return }
+        cachedPageContext = nil
+        aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContextError(error)
     }
 
     private func forcingNonAttachableIfNeeded(_ pageContext: AIChatPageContextData?) -> AIChatPageContextData? {
@@ -575,6 +595,9 @@ final class PageContextTabExtension {
             let expired = self.extractionResolver.expireCollections(olderThan: Self.collectionTimeout)
             if expired.contains(where: { $0.trigger == .userRequest }) {
                 self.shouldForceContextCollection = false
+                if self.reportsPageErrors {
+                    self.deliverReadFailure(.unavailable)
+                }
             }
             expired.forEach { self.fire($0) }
         }
@@ -611,6 +634,9 @@ final class PageContextTabExtension {
             Logger.aiChat.debug("⚠️ PageContext gate: no webview/user script, cannot collect host=\(url.host ?? "nil", privacy: .public)")
             fireExtractionPixel(.failure(.noWebView), trigger: trigger, latency: nil)
             shouldForceContextCollection = false
+            if trigger == .userRequest, reportsPageErrors {
+                deliverReadFailure(.unavailable)
+            }
             return
         }
         extractionResolver.requested(trigger: trigger)
@@ -646,6 +672,9 @@ final class PageContextTabExtension {
             Logger.aiChat.debug("⚠️ PageContext gate: no webview, cannot read document host=\(url.host ?? "nil", privacy: .public)")
             fireExtractionPixel(.failure(.noWebView), trigger: trigger, latency: nil, contextType: .pdf)
             shouldForceContextCollection = false
+            if trigger == .userRequest, reportsPageErrors {
+                deliverReadFailure(.unavailable)
+            }
             return
         }
         guard Self.shouldRunDocumentCollect(trigger: trigger, webViewURL: webView.url, contentURL: url) else {
@@ -676,7 +705,11 @@ final class PageContextTabExtension {
                 self.fireExtractionPixel(.success, trigger: trigger, latency: latency, contextType: .pdf)
             case .tooLarge(let pageContext):
                 Logger.aiChat.debug("🚫 PageContext: document over size ceiling host=\(url.host ?? "nil", privacy: .public)")
-                await self.handle(pageContext)
+                if wasForced, self.reportsPageErrors {
+                    self.deliverReadFailure(.tooLarge)
+                } else {
+                    await self.handle(pageContext)
+                }
                 self.fireExtractionPixel(.prevented(PageContextExtractionOutcome.documentTooLargeCategory), trigger: trigger, latency: latency)
             case .unavailable:
                 Logger.aiChat.debug("⚠️ PageContext: document bytes unavailable host=\(url.host ?? "nil", privacy: .public)")
@@ -685,7 +718,11 @@ final class PageContextTabExtension {
                 // through the same gate as markdown, so a failed read can't wipe a page that's
                 // already attached (a re-triggered "Ask About Page" on an attached PDF).
                 if Self.shouldDeliverCollectionResult(nil, wasForced: wasForced, cached: self.cachedPageContext) {
-                    await self.handle(DocumentPageContextProvider.metadataContext(url: url, title: title, attachable: false))
+                    if wasForced, self.reportsPageErrors {
+                        self.deliverReadFailure(.unavailable)
+                    } else {
+                        await self.handle(DocumentPageContextProvider.metadataContext(url: url, title: title, attachable: false))
+                    }
                 }
                 self.fireExtractionPixel(.failure(.documentUnavailable), trigger: trigger, latency: latency, contextType: .pdf)
             }

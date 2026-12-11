@@ -314,16 +314,19 @@ class Run:
             return None if code == 0 else f"cleanup exited {code}: {_last(out)}"
 
         def left():
-            code, out = self.ssh(host, f"pgrep -fl '{LEFT_RUNNING}'; pgrep -lx screencapture; true")
+            # with a hook, release destroyed the VM
+            out = "" if hooked else self.ssh(host, f"pgrep -fl '{LEFT_RUNNING}'; pgrep -lx screencapture; true")[1]
             local = "\n".join(sorted(set(_pgrep(LOCAL_LEFT).splitlines()) - before))
             return judge_left("\n".join(filter(None, [out.strip() and f"in {host}: {out.strip()}", local])))
 
         def unlocked_after():
             return f"its lock is held: {self.lock(host)}" if os.path.exists(self.lock(host)) else None
 
+        hooked = bool(os.environ.get("VERIFY_VM_HOOK"))
+        # with a hook, the VM only exists once reserve has run the hook's `up`
+        access = [("VM free and reserved", reserve), ("ssh without a prompt", ssh_ok)]
         steps = [
-            ("ssh without a prompt", ssh_ok),
-            ("VM free and reserved", reserve),
+            *(access if hooked else access[::-1]),
             ("same macOS major as this Mac", lambda: judge_same_major(_run(["sw_vers", "-productVersion"])[1].strip(),
                                                                       state.get("macos", ""))),
             ("auto-login session up", lambda: judge_logged_in(ioreg())),

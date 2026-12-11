@@ -173,8 +173,10 @@ struct AssistedOptOutStatus: View {
                                                              : AssistedOptOutText.agentInControl)
         case .userTurn:
             pill(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
+                .opacity(0.8)
         case .submitted:
             pill(label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette)))
+                .opacity(0.8)
         case .failed:
             pill(label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette)))
         }
@@ -182,22 +184,22 @@ struct AssistedOptOutStatus: View {
 
     private func pill(_ status: some View) -> some View {
         status
-            .font(.system(size: 13))
+            .font(.system(size: 12))
             .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 8)
             .frame(height: AssistedOptOutAgentPill.height)
             .background(Capsule().fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
-            .overlay(Capsule().strokeBorder(Color(designSystemColor: .containerBorderPrimary, palette: palette), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(Color(designSystemColor: .containerBorderSecondary, palette: palette), lineWidth: 1))
             .fixedSize()
     }
 
     private func label(_ title: String, dot: Color) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             Circle()
                 .fill(dot)
                 .frame(width: 8, height: 8)
+                .frame(width: 16, height: 16)
             Text(title)
-                .fontWeight(.medium)
         }
     }
 }
@@ -205,7 +207,7 @@ struct AssistedOptOutStatus: View {
 /// The light blue capsule shown while DuckDuckGo works on the page, with a ring that keeps pulsing out of its edge.
 @MainActor
 private struct AssistedOptOutAgentPill: View {
-    fileprivate static let height: CGFloat = 30
+    fileprivate static let height: CGFloat = 26
     private static let pulseSpread: CGFloat = 6
     private static let pulseCycle: TimeInterval = 2.4
     private static let pulseActiveFraction = 0.7
@@ -220,18 +222,17 @@ private struct AssistedOptOutAgentPill: View {
         HStack(spacing: 6) {
             Image(nsImage: DesignSystemImages.Color.Size24.duckDuckGo)
                 .resizable()
-                .frame(width: 18, height: 18)
+                .frame(width: 16, height: 16)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(Color(designSystemColor: .accentTextSecondary, palette: palette))
+                .font(.system(size: 12))
+                .foregroundColor(Color(designSystemColor: .accentAltTextSecondary, palette: palette))
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 12)
+        .padding(.horizontal, 8)
         .frame(height: Self.height)
-        .background(Capsule().fill(accent.opacity(0.1)))
-        .overlay(Capsule().strokeBorder(accent.opacity(0.25), lineWidth: 1))
+        .background(Capsule().fill(Color(designSystemColor: .accentAltPrimary, palette: palette)))
+        .overlay(Capsule().strokeBorder(Color(designSystemColor: .accentTextSecondary, palette: palette).opacity(0.16), lineWidth: 1))
         .background(pulse(accent))
         .fixedSize()
     }

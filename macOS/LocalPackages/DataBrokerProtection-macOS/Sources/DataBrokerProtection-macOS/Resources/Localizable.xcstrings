@@ -2648,19 +2648,19 @@
       }
     },
     "pir.assisted.confirming.subtitle" : {
-      "comment" : "Panel subtitle after DuckDuckGo sent the removal request, while it waits for the data broker to confirm it. %@ is the data broker name.",
+      "comment" : "Panel subtitle after DuckDuckGo sent the removal request, while the data broker sends its confirmation email. %@ is the data broker name.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We're waiting for %@ to confirm it got your request."
+            "value" : "%@ is sending a confirmation email. This can take a few minutes."
           }
         }
       }
     },
     "pir.assisted.experimental-note" : {
-      "comment" : "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback link.",
+      "comment" : "Feedback prompt on the finished assisted removal panel, followed by a Send Feedback button.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2726,7 +2726,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ didn't confirm it received your request, so we stopped."
+            "value" : "%@ didn't confirm they received the removal request, so we stopped."
           }
         }
       }
@@ -2972,7 +2972,7 @@
       }
     },
     "pir.assisted.send-feedback" : {
-      "comment" : "Inline link after the feedback prompt. Opens the feedback form in the browser.",
+      "comment" : "Button below the feedback prompt. Opens the feedback form in the browser.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

@@ -39,6 +39,9 @@ public struct ClientToolCapability: Codable, Equatable, Sendable {
     /// Not a browser tool: asks once for the ones a chat expects to use. Offered behind its own flag.
     public static let requestAccess = Self(canonicalName: "requestAccess", version: 1)
 
+    /// Not a browser tool: loads a skill's instructions for Duck.ai. Offered behind the sidebar-skills flag, even with browser tools off.
+    public static let loadUserSkill = Self(canonicalName: "loadUserSkill", version: 1)
+
     public static let browserTools: [Self] = [.listOpenTabs, .switchToTab, .searchHistory, .readTabContent, .findInPage, .highlightInPage, .pinTab, .openTab, .closeTabs, .bookmarkTab, .searchDownloads, .searchBookmarks]
 
     public init(name: String, version: Int) throws {

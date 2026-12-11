@@ -168,6 +168,17 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     /// Pushed (native→FE) when feature flags change the advertised client-tool capabilities.
     case clientToolsChanged
 
+    // MARK: - Skills
+
+    /// Requested (FE→native) for the metadata of every skill Duck.ai may show. Native replies with `AIChatSkillsListResponse`.
+    case skillsList = "skills/list"
+
+    /// Requested (FE→native) for the user's own skills the model may load. Native replies with `AIChatUserSkillsListResponse`.
+    case userSkillsList = "userSkills/list"
+
+    /// Pushed (native→FE) when the skills change. Duck.ai requests both lists again.
+    case skillsListChanged = "notifications/skills/list_changed"
+
     // MARK: - Bonus offer
 
     /// Requested (FE→native) when Duck.ai loads. Native replies with the stored bonus record (if any stored) and the install facts.

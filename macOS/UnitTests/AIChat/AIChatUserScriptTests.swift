@@ -506,12 +506,149 @@ final class AIChatUserScriptTests: XCTestCase {
         XCTAssertNil(service.clientToolsConfiguration)
     }
 
-    @MainActor private func makeBrowserToolsService(featureFlagger: MockFeatureFlagger? = nil) -> AIChatBrowserToolsService {
+    @MainActor private func makeBrowserToolsService(featureFlagger: MockFeatureFlagger? = nil,
+                                                    skillStore: (any AIChatSkillProviding)? = nil) -> AIChatBrowserToolsService {
         AIChatBrowserToolsService(featureFlagger: featureFlagger ?? browserToolsFlags(),
                                  windowControllersManager: WindowControllersManagerMock(),
                                  historyCoordinator: HistoryCoordinatingMock(),
                                  bookmarkManager: MockBookmarkManager(),
-                                 permissionManager: PermissionManagerMock())
+                                 permissionManager: PermissionManagerMock(),
+                                 skillStore: skillStore)
+    }
+
+    // MARK: - Skills
+
+    @MainActor func testSkillsAreOfferedOnlyToADuckAIChatOutsideFireWithTheFlagOn() async throws {
+        let cases: [(flag: Bool, isFire: Bool, url: String, offered: Bool)] = [
+            (false, false, "https://duck.ai/chat", false),
+            (true, true, "https://duck.ai/chat", false),
+            (true, false, "https://example.com", false),
+            (true, false, "https://duck.ai/chat", true)
+        ]
+        for testCase in cases {
+            let flags = browserToolsFlags()
+            flags.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = testCase.flag
+            let service = makeBrowserToolsService(featureFlagger: flags, skillStore: SkillStoreFake(skills: [Self.userSkill]))
+            userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: service, pixelFiring: nil)
+            mockHandler.configResponse = AIChatNativeConfigValues.defaultValues
+            mockHandler.isFireWindowProvider = { testCase.isFire }
+            let webView = ClientToolsDocumentWebView()
+            webView.documentURL = URL(string: testCase.url)
+            let label = "flag: \(testCase.flag), Fire: \(testCase.isFire), \(testCase.url)"
+
+            let config = try await nativeConfig(from: webView)
+            let skills = try await skillsList(from: webView)
+            let userSkills = try await userSkillsList(from: webView)
+
+            XCTAssertEqual(config.supportsSkills, testCase.offered ? true : nil, label)
+            XCTAssertEqual(skills.skills.map(\.name), testCase.offered ? ["page-poem"] : [], label)
+            XCTAssertEqual(userSkills.skills.map(\.name), testCase.offered ? ["page-poem"] : [], label)
+            XCTAssertEqual(config.clientTools?.capabilities.contains(.loadUserSkill) == true, testCase.offered, label)
+        }
+    }
+
+    @MainActor func testWhenBrowserToolsAreOffThenOnlyLoadUserSkillIsOfferedAndNoBrowserToolsPixelFires() async throws {
+        let flags = browserToolsFlags()
+        flags.featuresStub[FeatureFlag.aiChatBrowserTools.rawValue] = false
+        flags.featuresStub[FeatureFlag.aiChatBrowserToolRequestAccess.rawValue] = true
+        flags.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        let pixels = PixelKitMock()
+        let service = makeBrowserToolsService(featureFlagger: flags, skillStore: SkillStoreFake(skills: []))
+        userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: service, pixelFiring: pixels)
+        mockHandler.configResponse = AIChatNativeConfigValues.defaultValues
+        let webView = ClientToolsDocumentWebView()
+        webView.documentURL = URL(string: "https://duck.ai/chat")
+
+        let config = try await nativeConfig(from: webView)
+
+        XCTAssertEqual(config.clientTools?.capabilities, [.loadUserSkill])
+        XCTAssertFalse(config.supportsBrowserToolsAnswerMetrics)
+        XCTAssertTrue(pixels.actualFireCalls.isEmpty)
+    }
+
+    @MainActor func testSkillsListChangedIsPushedWhenTheSkillsChangeOrTheFlagFlips() async {
+        let flags = browserToolsFlags()
+        flags.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        let store = SkillStoreFake(skills: [])
+        let service = makeBrowserToolsService(featureFlagger: flags, skillStore: store)
+        let pusher = ClientToolsChangePusherSpy()
+        service.register(pusher)
+
+        store.skills = [Self.userSkill]
+        XCTAssertEqual(pusher.skillsListChanges, 1)
+
+        flags.triggerUpdate()
+        await settleFeatureFlagUpdate()
+        XCTAssertEqual(pusher.skillsListChanges, 1, "An unrelated flag update changes nothing")
+
+        flags.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = false
+        flags.triggerUpdate()
+        await settleFeatureFlagUpdate()
+        XCTAssertEqual(pusher.skillsListChanges, 2)
+        XCTAssertEqual(pusher.configurations.last??.capabilities, [.listOpenTabs], "loadUserSkill leaves clientTools")
+
+        store.skills = []
+        XCTAssertEqual(pusher.skillsListChanges, 2, "No pushes while the flag is off")
+
+        flags.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = true
+        flags.triggerUpdate()
+        await settleFeatureFlagUpdate()
+        XCTAssertEqual(pusher.skillsListChanges, 3)
+        XCTAssertEqual(pusher.configurations.last??.capabilities, [.listOpenTabs, .loadUserSkill])
+    }
+
+    @MainActor func testSkillsListChangedReachesOnlyADuckAIChatOutsideFire() async throws {
+        userScript = AIChatUserScript(handler: mockHandler, urlSettings: AIChatMockDebugSettings(), browserTools: nil)
+        let broker = UserScriptMessageBroker(context: "skills-tests", requiresRunInPageContentWorld: true)
+        userScript.broker = broker
+        let webView = ClientToolsDocumentWebView()
+        userScript.webView = webView
+        let cases: [(url: String, isFire: Bool, shouldPush: Bool)] = [
+            ("https://duck.ai/chat", false, true),
+            ("https://duck.ai/chat", true, false),
+            ("https://example.com", false, false)
+        ]
+
+        for testCase in cases {
+            webView.documentURL = URL(string: testCase.url)
+            mockHandler.isFireWindowProvider = { testCase.isFire }
+            webView.evaluatedScripts.removeAll()
+            withExtendedLifetime(broker) {
+                userScript.pushSkillsListChanged()
+            }
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+
+            XCTAssertEqual(webView.evaluatedScripts.count, testCase.shouldPush ? 1 : 0, "\(testCase.url), Fire: \(testCase.isFire)")
+            if testCase.shouldPush {
+                XCTAssertTrue(try XCTUnwrap(webView.evaluatedScripts.first).contains("notifications/skills/list_changed"))
+            }
+        }
+    }
+
+    func testWhenSkillsAreOnThenOnlyBundledSuggestionIDsAreReportedAsIs() {
+        let bundled: Set<String> = ["summarize-page"]
+
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("summarize-page", isSkillsEnabled: true, bundledSkillNames: bundled), "summarize-page")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("Summarize-Page", isSkillsEnabled: true, bundledSkillNames: bundled), "summarize-page")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("my-secret-project", isSkillsEnabled: true, bundledSkillNames: bundled), "custom")
+        XCTAssertEqual(AIChatPixel.suggestionPixelID("ask-about-page", isSkillsEnabled: false, bundledSkillNames: bundled), "ask-about-page")
+    }
+
+    private static let userSkill = AIChatSkill(name: "page-poem", label: "Poem", description: "Writes a poem", order: 1, scope: .page,
+                                               prompt: "Write a poem about the page.", origin: .user)
+
+    @MainActor private func skillsList(from webView: WKWebView) async throws -> AIChatSkillsListResponse {
+        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.skillsList.rawValue))
+        let response = try await handler([:], WKScriptMessage.mock(webView: webView))
+        return try XCTUnwrap(response as? AIChatSkillsListResponse)
+    }
+
+    @MainActor private func userSkillsList(from webView: WKWebView) async throws -> AIChatUserSkillsListResponse {
+        let handler = try XCTUnwrap(userScript.handler(forMethodNamed: AIChatUserScriptMessages.userSkillsList.rawValue))
+        let response = try await handler([:], WKScriptMessage.mock(webView: webView))
+        return try XCTUnwrap(response as? AIChatUserSkillsListResponse)
     }
 
     @MainActor private func settleFeatureFlagUpdate() async {
@@ -1250,11 +1387,35 @@ private final class ClientToolsChangePusherSpy: AIChatBrowserToolsPushing {
     let pushTargetWebView: WKWebView? = nil
     private(set) var configurations: [ClientToolsConfiguration?] = []
 
+    private(set) var skillsListChanges = 0
+
     func pushClientToolsChanged(_ data: ClientToolsChangedData) {
         configurations.append(data.clientTools)
     }
 
     func pushTabChanged(_ data: AIChatTabChangedData) {}
+
+    func pushSkillsListChanged() {
+        skillsListChanges += 1
+    }
+}
+
+@MainActor
+private final class SkillStoreFake: AIChatSkillProviding {
+    private let changes = PassthroughSubject<Void, Never>()
+    var skills: [AIChatSkill] {
+        didSet { changes.send() }
+    }
+
+    init(skills: [AIChatSkill]) {
+        self.skills = skills
+    }
+
+    var skillsDidChange: AnyPublisher<Void, Never> { changes.eraseToAnyPublisher() }
+
+    func skill(named name: String) -> AIChatSkill? {
+        skills.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
 }
 
 @MainActor

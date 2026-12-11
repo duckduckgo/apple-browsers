@@ -22,6 +22,7 @@ import Common
 import ConcurrencyExtensions
 import FoundationExtensions
 import Foundation
+import os.log
 import Persistence
 import PixelKit
 import UserScript
@@ -296,6 +297,17 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return await self.handler.executeClientTool(params: params, message: message, permissionPrompter: prompter)
             }
 
+        case .skillsList:
+            return { @MainActor [weak self] _, message in
+                guard let self else { return nil }
+                return self.browserTools?.skillsList(isFireWindow: !self.mayOfferSkills(to: message)) ?? AIChatSkillsListResponse.empty
+            }
+        case .userSkillsList:
+            return { @MainActor [weak self] _, message in
+                guard let self else { return nil }
+                return self.browserTools?.userSkillsList(isFireWindow: !self.mayOfferSkills(to: message)) ?? AIChatUserSkillsListResponse.empty
+            }
+
         case .reportMetric:
             return handler.reportMetric
         case .togglePageContextTelemetry:
@@ -479,8 +491,9 @@ extension AIChatUserScript: ClientToolPermissionPrompting {
         let response = await handler.getAIChatNativeConfigValues(params: params, message: message)
         guard var configValues = response as? AIChatNativeConfigValues else { return response }
         configValues.clientTools = clientToolsConfiguration(for: message)
-        // Only where tools are offered, so Fire windows never send the answer metrics.
-        configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil
+        // Only where browser actions are offered, so Fire windows and skills alone never send the answer metrics.
+        configValues.supportsBrowserToolsAnswerMetrics = configValues.clientTools != nil && browserTools?.catalog.hasBrowserActions == true
+        configValues.supportsSkills = browserTools?.isSkillsEnabled == true && mayOfferSkills(to: message) ? true : nil
         // The model's state and text reach the page only through `pushToDuckAI`. A page it skips,
         // such as Duck.ai on duckduckgo.com, would wait for a summary that never arrives.
         if !isDuckAIPushDestination(message.messageWebView?.url) {
@@ -499,9 +512,18 @@ extension AIChatUserScript: ClientToolPermissionPrompting {
     fileprivate func clientToolsConfiguration(for message: UserScriptMessage) -> ClientToolsConfiguration? {
         guard isClientToolsPage(message.messageWebView?.url),
               handler.isFireWindowProvider?() != true,
-              let configuration = browserTools?.clientToolsConfiguration else { return nil }
-        pixelFiring?.fire(BrowserToolsPixel.enabled, frequency: .daily)
+              let browserTools,
+              let configuration = browserTools.clientToolsConfiguration else { return nil }
+        if browserTools.catalog.hasBrowserActions {
+            pixelFiring?.fire(BrowserToolsPixel.enabled, frequency: .daily)
+        }
         return configuration
+    }
+
+    /// Skills are user content, so only a Duck.ai chat outside Fire gets them.
+    @MainActor
+    fileprivate func mayOfferSkills(to message: UserScriptMessage) -> Bool {
+        isClientToolsPage(message.messageWebView?.url) && handler.isFireWindowProvider?() != true
     }
 
     @MainActor
@@ -522,10 +544,33 @@ extension AIChatUserScript: AIChatBrowserToolsPushing {
         guard handler.isFireWindowProvider?() != true,
               let webView, let broker,
               isClientToolsPage(webView.url) else { return }
-        if data.clientTools != nil {
+        if data.clientTools != nil, browserTools?.catalog.hasBrowserActions == true {
             pixelFiring?.fire(BrowserToolsPixel.enabled, frequency: .daily)
         }
         broker.push(method: AIChatUserScriptMessages.clientToolsChanged.rawValue, params: data, for: self, into: webView)
+    }
+
+    @MainActor
+    func pushSkillsListChanged() {
+        // Each skipped push is logged, so a chip missing after a skill change shows whether the notice left the app.
+        guard handler.isFireWindowProvider?() != true else {
+            Logger.aiChat.info("Skills list_changed not pushed: Fire window")
+            return
+        }
+        guard let webView else {
+            Logger.aiChat.info("Skills list_changed not pushed: no web view")
+            return
+        }
+        guard let broker else {
+            Logger.aiChat.info("Skills list_changed not pushed: no broker")
+            return
+        }
+        guard isClientToolsPage(webView.url) else {
+            Logger.aiChat.info("Skills list_changed not pushed: page host \(webView.url?.host ?? "nil", privacy: .public) is not Duck.ai")
+            return
+        }
+        broker.push(method: AIChatUserScriptMessages.skillsListChanged.rawValue, params: [String: String](), for: self, into: webView)
+        Logger.aiChat.info("Skills list_changed pushed to \(webView.url?.host ?? "nil", privacy: .public)")
     }
 
     @MainActor

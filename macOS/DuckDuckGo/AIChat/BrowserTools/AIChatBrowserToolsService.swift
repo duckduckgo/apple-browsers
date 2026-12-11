@@ -18,6 +18,7 @@
 
 import AIChat
 import Combine
+import ConcurrencyExtensions
 import FeatureFlags_macOS
 import Foundation
 import History
@@ -39,24 +40,32 @@ final class AIChatBrowserToolsService {
     private let windowControllersManager: WindowControllersManagerProtocol
     private let pushers = NSHashTable<AnyObject>.weakObjects()
     private var lastClientToolsConfiguration: ClientToolsConfiguration?
+    private let skillStore: (any AIChatSkillProviding)?
+    private var lastIsSkillsEnabled: Bool
+    private var skillChanges: AnyCancellable?
     private var featureFlagChanges: AnyCancellable?
     private var fireBurns: AnyCancellable?
 
     /// Whether browser tools are enabled by the parent feature flag.
     var isEnabled: Bool { configuration.isEnabled }
 
-    /// - Parameter tools: overridable so tests can register their own catalog.
+    /// - Parameters:
+    ///   - skillStore: the skills Duck.ai can list and load. Nil turns skills off whatever the flag says.
+    ///   - tools: overridable so tests can register their own catalog.
     init(featureFlagger: FeatureFlagger,
          windowControllersManager: WindowControllersManagerProtocol,
          historyCoordinator: HistoryCoordinating,
          bookmarkManager: BookmarkManager,
          permissionManager: PermissionManagerProtocol,
+         skillStore: (any AIChatSkillProviding)? = nil,
          tools: [any BrowserTool]? = nil) {
         let tools = tools ?? Self.defaultTools(windowControllersManager: windowControllersManager,
                                                historyCoordinator: historyCoordinator,
-                                               bookmarkManager: bookmarkManager)
+                                               bookmarkManager: bookmarkManager,
+                                               skillStore: skillStore)
         let configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger,
-                                                            askToolNames: Set(tools.filter { $0.permissionMode == .ask }.map(\.name)))
+                                                            askToolNames: Set(tools.filter { $0.permissionMode == .ask }.map(\.name)),
+                                                            hasSkillStore: skillStore != nil)
         let catalog = BrowserToolCatalog(tools: tools, configuration: configuration)
         let permissions = BrowserToolSitePermissions(permissionManager: permissionManager)
         let clientToolPermissions = ClientToolPermissionCoordinator(permissions: permissions)
@@ -74,9 +83,18 @@ final class AIChatBrowserToolsService {
         invoker.instrumentation = instrumentation
         self.invoker = invoker
         self.lastClientToolsConfiguration = catalog.clientToolsConfiguration
+        self.skillStore = skillStore
+        self.lastIsSkillsEnabled = configuration.isSkillsEnabled
+        self.skillChanges = skillStore?.skillsDidChange.sink { [weak self] in
+            MainActor.assumeMainThread {
+                guard let self, self.isSkillsEnabled else { return }
+                self.pushSkillsListChanged()
+            }
+        }
         self.featureFlagChanges = featureFlagger.updatesPublisher.sink { [weak self] in
             Task { @MainActor in
                 self?.pushClientToolsChangedIfNeeded()
+                self?.pushSkillsListChangedIfFlagChanged()
             }
         }
     }
@@ -91,9 +109,10 @@ final class AIChatBrowserToolsService {
     /// Registration order determines the order of the advertised capabilities.
     private static func defaultTools(windowControllersManager: WindowControllersManagerProtocol,
                                      historyCoordinator: HistoryCoordinating,
-                                     bookmarkManager: BookmarkManager) -> [any BrowserTool] {
+                                     bookmarkManager: BookmarkManager,
+                                     skillStore: (any AIChatSkillProviding)?) -> [any BrowserTool] {
         let reader = BrowserToolPageContentReader(windowControllersManager: windowControllersManager)
-        return [
+        let browserActions: [any BrowserTool] = [
             ListOpenTabsBrowserTool(windowControllersManager: windowControllersManager),
             SwitchToTabBrowserTool(windowControllersManager: windowControllersManager),
             SearchHistoryBrowserTool(historyCoordinator: historyCoordinator),
@@ -107,11 +126,29 @@ final class AIChatBrowserToolsService {
             SearchDownloadsBrowserTool(),
             SearchBookmarksBrowserTool(bookmarkManager: bookmarkManager)
         ]
+        return browserActions + (skillStore.map { [LoadUserSkillBrowserTool(store: $0)] } ?? [])
     }
 
     /// Advertised to Duck.ai in `getAIChatNativeConfigValues`. Nil when no tool is enabled.
     var clientToolsConfiguration: ClientToolsConfiguration? {
         catalog.clientToolsConfiguration
+    }
+
+    /// Whether Duck.ai may list and load skills: the flag is on and there is a store. Callers still check Fire and the page.
+    var isSkillsEnabled: Bool {
+        configuration.isSkillsEnabled
+    }
+
+    /// The `skills/list` reply. Empty when skills are off or in Fire.
+    func skillsList(isFireWindow: Bool) -> AIChatSkillsListResponse {
+        guard let skillStore, isSkillsEnabled, !isFireWindow else { return .empty }
+        return AIChatSkillsListResponse(publishing: skillStore.skills)
+    }
+
+    /// The `userSkills/list` reply. Empty when skills are off or in Fire.
+    func userSkillsList(isFireWindow: Bool) -> AIChatUserSkillsListResponse {
+        guard let skillStore, isSkillsEnabled, !isFireWindow else { return .empty }
+        return AIChatUserSkillsListResponse(publishing: skillStore.skills)
     }
 
     // MARK: - Pushes
@@ -143,6 +180,20 @@ final class AIChatBrowserToolsService {
         }
     }
 
+    /// Turning the flag on or off changes both lists, so Duck.ai asks for them again.
+    private func pushSkillsListChangedIfFlagChanged() {
+        let isSkillsEnabled = isSkillsEnabled
+        guard isSkillsEnabled != lastIsSkillsEnabled else { return }
+        lastIsSkillsEnabled = isSkillsEnabled
+        pushSkillsListChanged()
+    }
+
+    private func pushSkillsListChanged() {
+        for pusher in livePushers {
+            pusher.pushSkillsListChanged()
+        }
+    }
+
     private var livePushers: [AIChatBrowserToolsPushing] {
         pushers.allObjects.compactMap { $0 as? AIChatBrowserToolsPushing }
     }
@@ -157,6 +208,9 @@ protocol AIChatBrowserToolsPushing: AnyObject {
 
     func pushClientToolsChanged(_ data: ClientToolsChangedData)
     func pushTabChanged(_ data: AIChatTabChangedData)
+
+    /// Tells Duck.ai to request `skills/list` and `userSkills/list` again.
+    func pushSkillsListChanged()
 }
 
 /// Maps browser-tools sub-features onto macOS feature flags. A tool's `name` is its sub-feature's
@@ -166,10 +220,17 @@ final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
 
     private let featureFlagger: FeatureFlagger
     private let askToolNames: Set<String>
+    private let hasSkillStore: Bool
 
-    init(featureFlagger: FeatureFlagger, askToolNames: Set<String>) {
+    init(featureFlagger: FeatureFlagger, askToolNames: Set<String>, hasSkillStore: Bool = false) {
         self.featureFlagger = featureFlagger
         self.askToolNames = askToolNames
+        self.hasSkillStore = hasSkillStore
+    }
+
+    /// Independent of the browser-tools flags: Duck.ai loads skills even when no browser tool is on.
+    var isSkillsEnabled: Bool {
+        hasSkillStore && featureFlagger.isFeatureOn(.aiChatSidebarSkills)
     }
 
     var isEnabled: Bool {
@@ -181,6 +242,7 @@ final class AIChatBrowserToolsConfiguration: BrowserToolsConfiguration {
     }
 
     func isToolEnabled(named name: String) -> Bool {
+        if name == ClientToolCapability.loadUserSkill.name { return isSkillsEnabled }
         guard isEnabled,
               let subfeature = AIChatBrowserToolsSubfeature(rawValue: name),
               let flag = Self.featureFlag(for: subfeature) else { return false }

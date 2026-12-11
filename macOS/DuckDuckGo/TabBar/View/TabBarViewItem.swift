@@ -146,6 +146,15 @@ final class TabBarItemCellView: NSView {
         }
     }
 
+    /// Set, the narrow stages lay out at this width from the leading edge, so their content holds still while the cell resizes.
+    var contentWidth: CGFloat? {
+        didSet {
+            if contentWidth != oldValue {
+                needsLayout = true
+            }
+        }
+    }
+
     var widthStage: WidthStage = .full {
         didSet {
             if widthStage != oldValue {
@@ -384,12 +393,13 @@ final class TabBarItemCellView: NSView {
             (isAudioOrCrashShown        ? Metrics.audioAndCrashButtonSide : 0) +
             (closeButton.isShown        ? Metrics.closeButtonDimension : 0)
 
+        let width = contentWidth ?? bounds.width
         // tighten elements to fit all
-        let spacing = min(4, bounds.width - 4 - totalWidth)
+        let spacing = min(4, width - 4 - totalWidth)
         totalWidth += (numberOfElements - 1) * spacing
 
         // shift all shown elements from center
-        var x = (bounds.width - totalWidth) / 2
+        var x = (width - totalWidth) / 2
 
         if faviconView.isShown {
             assert(closeButton.isHidden)
@@ -420,7 +430,7 @@ final class TabBarItemCellView: NSView {
         assert(titleView.isHidden)
 
         let elementWidth: CGFloat = 20
-        let x = (bounds.width - elementWidth) / 2
+        let x = ((contentWidth ?? bounds.width) - elementWidth) / 2
         let faviconFrame = NSRect(x: x.rounded(), y: bounds.midY - elementWidth * 0.5, width: elementWidth, height: elementWidth)
 
         faviconView.frame = faviconFrame

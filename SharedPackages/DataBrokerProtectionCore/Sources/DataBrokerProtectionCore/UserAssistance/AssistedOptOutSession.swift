@@ -85,7 +85,8 @@ public final class AssistedOptOutSession: ObservableObject, OptOutAssistanceObse
     }
 
     public var currentStepTitle: String? {
-        steps.titles.indices.contains(currentStepIndex) ? steps.titles[currentStepIndex] : nil
+        if phase == .userTurn, let title = steps.userTurnTitle { return title }
+        return steps.titles.indices.contains(currentStepIndex) ? steps.titles[currentStepIndex] : nil
     }
 
     public var dashboardItem: AssistedOptOut {

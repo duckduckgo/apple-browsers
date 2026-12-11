@@ -23,7 +23,7 @@ import UITestingSupport
 final class AdClickAttributionSessionUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
-        ["featureFlags.slideToDelete": false]
+        ["featureFlags.slideToDelete": false, "debug.disableAnimations": true]
     }
 
     private var webContent: XCUIElementQuery {
@@ -264,8 +264,14 @@ final class AdClickAttributionSessionUITests: UITestCase {
         webContent["Green T-shirt"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
         app.assertPageContains("Buy now", file: file, line: line)
         tapVisibleElementAtCenter(webContent.links["Buy now"].firstMatch, file: file, line: line)
-        assertCheckoutButton("Pay with payment-company!", file: file, line: line)
-        webContent.buttons["Pay with payment-company!"].firstMatch.tapWhenHittable(in: app, file: file, line: line)
+        let paymentCompanyButton = webContent.buttons["Pay with payment-company!"].firstMatch
+        assertVisible(
+            paymentCompanyButton,
+            in: app.webViews.firstMatch,
+            message: "Expected visible checkout button: Pay with payment-company!",
+            file: file,
+            line: line)
+        tapVisibleElementAtCenter(paymentCompanyButton, file: file, line: line)
         app.assertPageContains("Pay First Party", file: file, line: line)
     }
 

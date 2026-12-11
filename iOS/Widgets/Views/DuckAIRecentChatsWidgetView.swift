@@ -228,6 +228,7 @@ private struct DuckAIRecentChatRow: View {
             if showsDetail, let thumbnail {
                 Image(uiImage: thumbnail)
                     .resizable()
+                    .useFullColorRendering()
                     .scaledToFill()
                     .frame(width: 40, height: 40)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

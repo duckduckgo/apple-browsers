@@ -24,37 +24,194 @@ import Common
 
 final class SubscriptionFactoryTests: XCTestCase {
 
+    /// A keychain access group no test process is entitled to, so a stack built on the real keychain can never reach a stored item.
+    private static let unreachableKeychainType = KeychainType.dataProtection(.named("com.duckduckgo.subscription.SubscriptionFactoryTests"))
+    private static let environment = SubscriptionEnvironment(serviceEnvironment: .staging, purchasePlatform: .stripe)
+
     private var userDefaults: UserDefaults!
     private var debugSettings: SubscriptionDebugSettings { SubscriptionDebugSettings(userDefaults: userDefaults) }
+    private var keychain: KeychainOperationsMock!
+    private var pixelHandler: RecordingPixelHandler!
     private var isInternalUser = false
+    private var isBackupTokenEnabled = false
 
     override func setUp() {
         super.setUp()
         userDefaults = UserDefaults(suiteName: "SubscriptionFactoryTests.\(UUID().uuidString)")!
+        keychain = KeychainOperationsMock()
+        pixelHandler = RecordingPixelHandler()
         isInternalUser = false
+        isBackupTokenEnabled = false
     }
 
     override func tearDown() {
         userDefaults = nil
+        keychain = nil
+        pixelHandler = nil
         super.tearDown()
     }
 
-    // MARK: - Roles
+    // MARK: - Roles built through the public builders
 
-    func testKeychainErrorSource_followsTheRole() {
-        XCTAssertEqual(SubscriptionConfiguration.Role.mainApp.keychainErrorSource, .browser)
-        XCTAssertEqual(SubscriptionConfiguration.Role.vpnAppExtension.keychainErrorSource, .vpn)
-        XCTAssertEqual(SubscriptionConfiguration.Role.vpnAgent.keychainErrorSource, .vpn)
-        XCTAssertEqual(SubscriptionConfiguration.Role.pirAgent.keychainErrorSource, .pir)
-        XCTAssertEqual(SubscriptionConfiguration.Role.vpnSystemExtension.keychainErrorSource, .vpn)
+    func testMainApp_setsUpTokenRecovery_andRetriesUnauthorizedResponses() throws {
+        let madeManager = SubscriptionFactory.makeMainApp(environment: Self.environment,
+                                                          keychainType: Self.unreachableKeychainType,
+                                                          userDefaults: userDefaults,
+                                                          userAgent: "test",
+                                                          pixelHandler: pixelHandler,
+                                                          wideEvent: WideEventMock(),
+                                                          features: SubscriptionFeatures(isBackupTokenEnabled: { true }))
+        let subscriptionManager = try XCTUnwrap(madeManager as? DefaultSubscriptionManager)
+
+        XCTAssertNotNil(subscriptionManager.tokenRecoveryCoordinator)
+        XCTAssertTrue(retriesUnauthorizedResponses(subscriptionManager))
     }
 
-    func testUnauthorizedResponses_areRetriedOnlyByTheAppAndTheAgents() {
-        XCTAssertTrue(SubscriptionConfiguration.Role.mainApp.refreshesTokenOnUnauthorizedResponse)
-        XCTAssertTrue(SubscriptionConfiguration.Role.vpnAgent.refreshesTokenOnUnauthorizedResponse)
-        XCTAssertTrue(SubscriptionConfiguration.Role.pirAgent.refreshesTokenOnUnauthorizedResponse)
-        XCTAssertFalse(SubscriptionConfiguration.Role.vpnAppExtension.refreshesTokenOnUnauthorizedResponse)
-        XCTAssertFalse(SubscriptionConfiguration.Role.vpnSystemExtension.refreshesTokenOnUnauthorizedResponse)
+    func testVPNAppExtension_setsUpNoRecoveryNorBackup_andDoesNotRetryUnauthorizedResponses() async throws {
+        let madeManager = SubscriptionFactory.makeVPNAppExtension(environment: Self.environment,
+                                                                  keychainType: Self.unreachableKeychainType,
+                                                                  userDefaults: userDefaults,
+                                                                  userAgent: "test",
+                                                                  pixelHandler: pixelHandler,
+                                                                  wideEvent: WideEventMock(),
+                                                                  shouldSuppressTokenRefreshFailure: { false },
+                                                                  isVPNConnected: { nil })
+        let subscriptionManager = try XCTUnwrap(madeManager as? DefaultSubscriptionManager)
+
+        XCTAssertNil(subscriptionManager.tokenRecoveryCoordinator)
+        let restoreError = await backupRestoreError(subscriptionManager)
+        XCTAssertEqual(restoreError, .unavailable)
+        XCTAssertFalse(retriesUnauthorizedResponses(subscriptionManager))
+    }
+
+    func testVPNAgent_setsUpNoRecoveryNorBackup_andRetriesUnauthorizedResponses() async throws {
+        let madeManager = SubscriptionFactory.makeVPNAgent(environment: Self.environment,
+                                                           keychainType: Self.unreachableKeychainType,
+                                                           userDefaults: userDefaults,
+                                                           userAgent: "test",
+                                                           pixelHandler: pixelHandler,
+                                                           wideEvent: WideEventMock())
+        let subscriptionManager = try XCTUnwrap(madeManager as? DefaultSubscriptionManager)
+
+        XCTAssertNil(subscriptionManager.tokenRecoveryCoordinator)
+        let restoreError = await backupRestoreError(subscriptionManager)
+        XCTAssertEqual(restoreError, .unavailable)
+        XCTAssertTrue(retriesUnauthorizedResponses(subscriptionManager))
+    }
+
+    func testPIRAgent_setsUpNoRecoveryNorBackup_andRetriesUnauthorizedResponses() async throws {
+        let madeManager = SubscriptionFactory.makePIRAgent(environment: Self.environment,
+                                                           keychainType: Self.unreachableKeychainType,
+                                                           userDefaults: userDefaults,
+                                                           userAgent: "test",
+                                                           pixelHandler: pixelHandler,
+                                                           wideEvent: WideEventMock())
+        let subscriptionManager = try XCTUnwrap(madeManager as? DefaultSubscriptionManager)
+
+        XCTAssertNil(subscriptionManager.tokenRecoveryCoordinator)
+        let restoreError = await backupRestoreError(subscriptionManager)
+        XCTAssertEqual(restoreError, .unavailable)
+        XCTAssertTrue(retriesUnauthorizedResponses(subscriptionManager))
+    }
+
+    func testVPNSystemExtension_setsUpNoRecoveryNorBackup_andDoesNotRetryUnauthorizedResponses() async throws {
+        let madeManager = SubscriptionFactory.makeVPNSystemExtension(environment: Self.environment,
+                                                                     tokenStorage: MockTokenStorage(),
+                                                                     serviceEnvironment: { .staging },
+                                                                     userDefaults: userDefaults,
+                                                                     userAgent: "test",
+                                                                     pixelHandler: pixelHandler,
+                                                                     wideEvent: WideEventMock(),
+                                                                     shouldSuppressTokenRefreshFailure: { false },
+                                                                     isVPNConnected: { nil })
+        let subscriptionManager = try XCTUnwrap(madeManager as? DefaultSubscriptionManager)
+
+        XCTAssertNil(subscriptionManager.tokenRecoveryCoordinator)
+        let restoreError = await backupRestoreError(subscriptionManager)
+        XCTAssertEqual(restoreError, .unavailable)
+        XCTAssertFalse(retriesUnauthorizedResponses(subscriptionManager))
+    }
+
+    // MARK: - Roles built on a test keychain
+
+    func testBackupToken_isUsedOnlyByTheMainApp() async throws {
+        isBackupTokenEnabled = true
+        let backup = OAuthTokensFactory.makeDeadTokenContainer()
+
+        for role in [SubscriptionConfiguration.Role.mainApp, .vpnAppExtension, .vpnAgent, .pirAgent] {
+            keychain.reset()
+            try backupStorage().saveTokenContainer(backup)
+            let subscriptionManager = makeOnTestKeychain(role)
+
+            let restoreError = await backupRestoreError(subscriptionManager)
+
+            if role.isMainApp {
+                XCTAssertEqual(restoreError, .expired, "\(role)")
+                XCTAssertNil(try backupStorage().getTokenContainer(), "\(role)")
+            } else {
+                XCTAssertEqual(restoreError, .unavailable, "\(role)")
+                XCTAssertEqual(try backupStorage().getTokenContainer(), backup, "\(role)")
+            }
+        }
+    }
+
+    func testBackupTokenFlag_isReadOnEveryUse_onOffOn() async throws {
+        let backup = OAuthTokensFactory.makeDeadTokenContainer()
+        let subscriptionManager = makeOnTestKeychain(.mainApp)
+
+        isBackupTokenEnabled = true
+        try backupStorage().saveTokenContainer(backup)
+        var restoreError = await backupRestoreError(subscriptionManager)
+        XCTAssertEqual(restoreError, .expired)
+        XCTAssertNil(try backupStorage().getTokenContainer())
+
+        isBackupTokenEnabled = false
+        try backupStorage().saveTokenContainer(backup)
+        restoreError = await backupRestoreError(subscriptionManager)
+        XCTAssertEqual(restoreError, .unavailable)
+        XCTAssertEqual(try backupStorage().getTokenContainer(), backup)
+
+        isBackupTokenEnabled = true
+        restoreError = await backupRestoreError(subscriptionManager)
+        XCTAssertEqual(restoreError, .expired)
+        XCTAssertNil(try backupStorage().getTokenContainer())
+    }
+
+    func testKeychainErrors_reportTheProcessOfTheRole() {
+        let expectedSources: [(SubscriptionConfiguration.Role, KeychainErrorSource)] = [(.mainApp, .browser),
+                                                                                        (.vpnAppExtension, .vpn),
+                                                                                        (.vpnAgent, .vpn),
+                                                                                        (.pirAgent, .pir)]
+        for (role, expectedSource) in expectedSources {
+            pixelHandler = RecordingPixelHandler()
+            keychain.reset()
+            keychain.shouldFailCopyMatching = true
+            keychain.copyMatchingFailureStatus = errSecInteractionNotAllowed
+            let subscriptionManager = makeOnTestKeychain(role)
+
+            XCTAssertEqual(subscriptionManager.localTokenState(), .readError, "\(role)")
+
+            let expectedError = SubscriptionPixelType.keychainAccessError(.getAuthToken, .keychainLookupFailure(errSecInteractionNotAllowed), expectedSource)
+            let reportedErrors = pixelHandler.keychainAccessErrors
+            XCTAssertFalse(reportedErrors.isEmpty, "\(role)")
+            XCTAssertTrue(reportedErrors.allSatisfy { $0 == expectedError }, "\(role): \(reportedErrors)")
+        }
+    }
+
+    func testUnauthorizedResponse_isRetriedWithTheRolesStoredToken() async throws {
+        let stored = OAuthTokensFactory.makeValidTokenContainer()
+        let request = try XCTUnwrap(APIRequestV2(url: URL(string: "https://example.com")!))
+
+        for role in [SubscriptionConfiguration.Role.mainApp, .vpnAgent, .pirAgent] {
+            keychain.reset()
+            try tokenStorage().saveTokenContainer(stored)
+            let subscriptionManager = makeOnTestKeychain(role)
+            let refresh = try XCTUnwrap(subscriptionAPIService(subscriptionManager).authorizationRefresherCallback, "\(role)")
+
+            let accessToken = try await refresh(request)
+
+            XCTAssertEqual(accessToken, stored.accessToken, "\(role)")
+        }
     }
 
     func testSystemExtension_usesItsOwnTokenStorage_andSetsUpNoRecovery() async throws {
@@ -169,11 +326,75 @@ final class SubscriptionFactoryTests: XCTestCase {
 
     // MARK: - Helpers
 
+    private func makeOnTestKeychain(_ role: SubscriptionConfiguration.Role) -> DefaultSubscriptionManager {
+        let configuration = SubscriptionConfiguration(environment: Self.environment,
+                                                      role: role,
+                                                      keychainType: Self.unreachableKeychainType,
+                                                      userDefaults: userDefaults,
+                                                      userAgent: "test",
+                                                      pixelHandler: pixelHandler,
+                                                      wideEvent: WideEventMock(),
+                                                      features: SubscriptionFeatures(isBackupTokenEnabled: { [unowned self] in isBackupTokenEnabled }))
+        return SubscriptionFactory.make(configuration, keychainOperations: keychain)
+    }
+
+    private func tokenStorage() -> SubscriptionTokenKeychainStorage {
+        keychainStorage(field: .tokenContainer)
+    }
+
+    private func backupStorage() -> SubscriptionTokenKeychainStorage {
+        keychainStorage(field: .backupTokenContainer)
+    }
+
+    private func keychainStorage(field: SubscriptionTokenKeychainStorage.SubscriptionKeychainField) -> SubscriptionTokenKeychainStorage {
+        let keychainManager = KeychainManager(keychainOperations: keychain,
+                                              attributes: SubscriptionTokenKeychainStorage.defaultAttributes(keychainType: Self.unreachableKeychainType),
+                                              pixelHandler: MockPixelHandler())
+        return SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: userDefaults, field: field, errorEventsHandler: { _, _ in })
+    }
+
+    private func backupRestoreError(_ subscriptionManager: DefaultSubscriptionManager) async -> TokenBackupError? {
+        do {
+            _ = try await subscriptionManager.oAuthClient.restoreFromBackup(expectedExternalID: nil)
+            XCTFail("Expected the backup restore to fail")
+            return nil
+        } catch {
+            return error as? TokenBackupError
+        }
+    }
+
+    private func subscriptionAPIService(_ subscriptionManager: DefaultSubscriptionManager) throws -> APIService {
+        try XCTUnwrap(subscriptionManager.subscriptionEndpointService as? DefaultSubscriptionEndpointService).apiService
+    }
+
+    private func retriesUnauthorizedResponses(_ subscriptionManager: DefaultSubscriptionManager) -> Bool {
+        (try? subscriptionAPIService(subscriptionManager).authorizationRefresherCallback) != nil
+    }
+
     private func enabledOverrides(on serviceEnvironment: SubscriptionEnvironment.ServiceEnvironment) -> [SubscriptionFeatureFlags] {
         let flags = SubscriptionFactory.purchaseOverrideFlags(environment: SubscriptionEnvironment(serviceEnvironment: serviceEnvironment, purchasePlatform: .appStore),
                                                               userDefaults: userDefaults,
                                                               isInternalUser: { [unowned self] in isInternalUser })
         let all: [SubscriptionFeatureFlags] = [.useSubscriptionUSARegionOverride, .useSubscriptionROWRegionOverride, .useSubscriptionNoProductsOverride]
         return all.filter { flags.isFeatureOn($0) }
+    }
+}
+
+private final class RecordingPixelHandler: SubscriptionPixelHandling {
+
+    private let lock = NSLock()
+    private var pixels: [SubscriptionPixelType] = []
+
+    var keychainAccessErrors: [SubscriptionPixelType] {
+        lock.withLock {
+            pixels.filter {
+                if case .keychainAccessError = $0 { return true }
+                return false
+            }
+        }
+    }
+
+    func handle(pixel: SubscriptionPixelType) {
+        lock.withLock { pixels.append(pixel) }
     }
 }

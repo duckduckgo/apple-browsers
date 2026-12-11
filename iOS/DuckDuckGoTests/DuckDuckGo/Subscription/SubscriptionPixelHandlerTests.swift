@@ -332,6 +332,37 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
         )
     }
 
+    // MARK: - Keychain access error
+
+    func testKeychainAccessErrorPixel_fromTheBrowser() {
+        assertKeychainAccessErrorPixel(keychainErrorSource: .browser, expectedSource: "browser")
+    }
+
+    func testKeychainAccessErrorPixel_fromTheVPN() {
+        assertKeychainAccessErrorPixel(keychainErrorSource: .vpn, expectedSource: "vpn")
+    }
+
+    func testKeychainAccessErrorPixel_fromPIR() {
+        assertKeychainAccessErrorPixel(keychainErrorSource: .pir, expectedSource: "pir")
+    }
+
+    private func assertKeychainAccessErrorPixel(keychainErrorSource: KeychainErrorSource, expectedSource: String) {
+        let error = AccountKeychainAccessError.keychainLookupFailure(errSecInteractionNotAllowed)
+        let handler = SubscriptionPixelHandler(source: subscriptionSource, pixelKit: phonePixelKit)
+        handler.handle(pixel: .keychainAccessError(.getAuthToken, error, keychainErrorSource))
+
+        assertLegacyDailyAndCountPixel(
+            baseName: "m_privacy-pro_keychain_access_error", platformMarker: "_ios_phone",
+            expectedParameters: [
+                "access_type": "getAuthToken",
+                "error": error.localizedDescription,
+                "source": expectedSource,
+                "authVersion": "v2",
+                PixelKit.Parameters.appVersion: "1.0.0"
+            ]
+        )
+    }
+
     // MARK: - Backup token
 
     /// A PixelKit for an iPhone, so the names carry the `_ios_phone` marker.
@@ -455,6 +486,25 @@ final class SubscriptionPixelHandlerTests: XCTestCase {
 
         XCTAssertNotNil(daily, "Expected daily pixel \(dailyName)")
         XCTAssertNotNil(count, "Expected count pixel \(countName)")
+
+        if daily?.parameters[PixelKit.Parameters.test] != nil {
+            modifiedExpectedParameters[PixelKit.Parameters.test] = "1"
+        }
+
+        assertParameters(modifiedExpectedParameters, in: daily?.parameters)
+        assertParameters(modifiedExpectedParameters, in: count?.parameters)
+    }
+
+    private func assertLegacyDailyAndCountPixel(baseName: String, platformMarker: String = "", expectedParameters: [String: String]) {
+        let dailyName = baseName + "_d" + platformMarker
+        let countName = baseName + "_c" + platformMarker
+
+        var modifiedExpectedParameters = expectedParameters
+        let daily = firedPixels.first(where: { $0.name == dailyName })
+        let count = firedPixels.first(where: { $0.name == countName })
+
+        XCTAssertNotNil(daily, "Expected daily pixel \(dailyName). Fired: \(firedPixels.map(\.name))")
+        XCTAssertNotNil(count, "Expected count pixel \(countName). Fired: \(firedPixels.map(\.name))")
 
         if daily?.parameters[PixelKit.Parameters.test] != nil {
             modifiedExpectedParameters[PixelKit.Parameters.test] = "1"

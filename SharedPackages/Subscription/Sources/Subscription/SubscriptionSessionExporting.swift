@@ -24,7 +24,7 @@ public protocol SubscriptionSessionExporting {
     /// Exports the signed-in session for another process to adopt, then refreshes this process's token so the two
     /// stop sharing a refresh token.
     /// - Returns: A handoff holding a valid token, refreshed first when it has expired or is about to.
-    /// - Throws: `SubscriptionTokenError.noTokenAvailable` when the user is signed out, and
-    ///   `SubscriptionTokenError.tokenTemporarilyUnavailable` when the session can't be exported or the refresh fails.
-    func makeSessionHandoff() async throws(SubscriptionTokenError) -> SubscriptionSessionHandoff
+    /// - Throws: `SubscriptionSessionHandoffError.exportFailed` when the session can't be exported, and
+    ///   `SubscriptionSessionHandoffError.branchFailed` when it was exported but the refresh that follows fails.
+    func makeSessionHandoff() async throws(SubscriptionSessionHandoffError) -> SubscriptionSessionHandoff
 }

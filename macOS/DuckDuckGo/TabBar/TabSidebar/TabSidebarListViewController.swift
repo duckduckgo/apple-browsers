@@ -300,7 +300,7 @@ final class TabSidebarListViewController: NSViewController {
         let hasFill = section == .pinned && (isTile || configuration.isCompact)
         let state = TabSidebarRowState(isSelected: id == content.selectedID, isPinned: section == .pinned, isCompact: configuration.isCompact,
                                        isGridTile: isTile,
-                                       tileFill: hasFill && !isMorphing ? configuration.style.color(.containerFillTertiary) : nil,
+                                       tileFill: hasFill && !isMorphing ? configuration.style.color(.containerFillSecondary) : nil,
                                        railRowWidth: configuration.isCompact ? configuration.railWidth - 2 * configuration.horizontalPadding : nil)
         row.configure(item: item, state: state, animated: animated)
     }

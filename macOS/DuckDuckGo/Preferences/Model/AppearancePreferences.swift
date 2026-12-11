@@ -65,8 +65,6 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
         case newTabPageDidChangeAnyCustomizationSetting = "new-tab-page.did-change-any-customization-setting"
         case showTabsInSidebar = "tabs.sidebar.is-enabled"
         case isTabSidebarCompact = "tabs.sidebar.is-compact"
-        /// Before the icon rail, a hidden sidebar; it becomes the rail.
-        case legacyIsTabSidebarHidden = "tabs.sidebar.is-hidden"
         case tabSidebarWidth = "tabs.sidebar.width"
         case tabSidebarExpandsOnHover = "tabs.sidebar.expands-on-hover"
         case tabSidebarPinnedTabsGrid = "tabs.sidebar.pinned-tabs-grid"
@@ -78,15 +76,8 @@ struct AppearancePreferencesUserDefaultsPersistor: AppearancePreferencesPersisto
     }
 
     var isTabSidebarCompact: Bool {
-        get {
-            (try? keyValueStore.object(forKey: Key.isTabSidebarCompact.rawValue) as? Bool)
-                ?? (try? keyValueStore.object(forKey: Key.legacyIsTabSidebarHidden.rawValue) as? Bool)
-                ?? false
-        }
-        set {
-            try? keyValueStore.set(newValue, forKey: Key.isTabSidebarCompact.rawValue)
-            try? keyValueStore.removeObject(forKey: Key.legacyIsTabSidebarHidden.rawValue)
-        }
+        get { (try? keyValueStore.object(forKey: Key.isTabSidebarCompact.rawValue) as? Bool) ?? false }
+        set { try? keyValueStore.set(newValue, forKey: Key.isTabSidebarCompact.rawValue) }
     }
 
     var tabSidebarWidth: Double? {
@@ -510,7 +501,7 @@ final class AppearancePreferences: ObservableObject {
             .eraseToAnyPublisher()
     }
 
-    /// Whether the sidebar starts hidden in new windows. Not a setting: it follows the last toggle.
+    /// Whether the sidebar starts compact in new windows. Not a setting: it follows the last toggle.
     var isTabSidebarCompact: Bool {
         get { persistor.isTabSidebarCompact }
         set { persistor.isTabSidebarCompact = newValue }

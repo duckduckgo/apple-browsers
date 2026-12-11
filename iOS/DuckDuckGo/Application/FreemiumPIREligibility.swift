@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import Core
 import DataBrokerProtection_iOS
 import Persistence
 import PrivacyConfig

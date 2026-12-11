@@ -19,7 +19,7 @@
 
 import Testing
 import Foundation
-import Core
+import AppAuthentication
 import FeatureFlags_iOS
 @testable import DuckDuckGo
 @testable import DDGSync

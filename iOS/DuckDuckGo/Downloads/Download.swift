@@ -19,7 +19,7 @@
 
 import Foundation
 import WebKit
-import Core
+import AppStatistics
 
 protocol DownloadDelegate: AnyObject {
     func downloadDidFinish(_ download: Download, error: Error?)

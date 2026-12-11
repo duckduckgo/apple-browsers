@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 import DesignResourcesKit
 
 /// The production tab switcher chrome: a custom top title bar plus a `BrowserToolbarView` bottom

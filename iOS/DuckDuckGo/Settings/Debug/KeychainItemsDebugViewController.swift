@@ -19,7 +19,6 @@
 
 import UIKit
 import WebKit
-import Core
 
 private struct KeychainItem {
     

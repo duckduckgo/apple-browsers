@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppStatistics
 import RemoteMessaging
 import class UIKit.UIApplication
 

@@ -19,7 +19,6 @@
 
 import Foundation
 import Testing
-import Core
 @_spi(Testing) import Persistence
 import PrivacyConfig
 @testable import DuckDuckGo

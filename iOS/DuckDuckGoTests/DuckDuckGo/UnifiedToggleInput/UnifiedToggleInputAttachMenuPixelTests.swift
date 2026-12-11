@@ -18,7 +18,6 @@
 //
 
 import AIChat
-import Core
 @_spi(Testing) import PixelKit
 import Testing
 import UIKit

@@ -19,7 +19,8 @@
 
 import Foundation
 import PrivacyConfig
-import Core
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 
 // MARK: - Fallback
 

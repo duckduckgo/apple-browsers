@@ -650,6 +650,7 @@
 		D65D0FA22E7239740075A784 /* PerformanceTest */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = PerformanceTest; sourceTree = "<group>"; };
 		F19EDA9F2FB3B0E20065427A /* Waitlist-macOS */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = "Waitlist-macOS"; sourceTree = "<group>"; };
 		FA57C0DE0000000000000017 /* HangMetrics */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = HangMetrics; path = ../SharedPackages/HangMetrics; sourceTree = SOURCE_ROOT; };
+		0C4DC1D7409531B37B3B9905 /* SyncDataProviders */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = SyncDataProviders; path = ../SharedPackages/SyncDataProviders; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -1584,6 +1585,7 @@
 				2644631CDBDA424A80C1127B /* AppUpdater */,
 				4BCB82792E92E25F004B7543 /* AttributedMetric */,
 				4BE4D0BA2D8D2DE400D63840 /* BrowserServicesKit */,
+				0C4DC1D7409531B37B3B9905 /* SyncDataProviders */,
 				378E279D2970217400FCADA2 /* BuildToolPlugins */,
 				84225D6C2F56C00900A75315 /* BWIntegration */,
 				84AECC4E2DFBF75700438ACC /* CommonObjCExtensions */,
@@ -2631,6 +2633,7 @@
 			);
 			mainGroup = AA585D75248FD31100E9A3E2;
 			packageReferences = (
+				921C5A0E432CFB8969DBB7BD /* XCLocalSwiftPackageReference "../SharedPackages/SyncDataProviders" */,
 				FCFC00012F00000000010001 /* XCLocalSwiftPackageReference "../SharedPackages/DDGError" */,
 				FCFC00012F00000000020001 /* XCLocalSwiftPackageReference "../SharedPackages/Common" */,
 				FCFC00012F00000000030001 /* XCLocalSwiftPackageReference "../SharedPackages/Persistence" */,
@@ -4771,6 +4774,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SharedPackages/PixelKit;
 		};
+		921C5A0E432CFB8969DBB7BD /* XCLocalSwiftPackageReference "../SharedPackages/SyncDataProviders" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SharedPackages/SyncDataProviders;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -5265,6 +5272,7 @@
 		};
 		4B9EE3392D76C8BD00DDC75C /* SyncDataProviders */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 921C5A0E432CFB8969DBB7BD /* XCLocalSwiftPackageReference "../SharedPackages/SyncDataProviders" */;
 			productName = SyncDataProviders;
 		};
 		4B9EE33B2D76C8C700DDC75C /* UserScript */ = {
@@ -5349,6 +5357,7 @@
 		};
 		4B9EE3652D76CABB00DDC75C /* SyncDataProviders */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 921C5A0E432CFB8969DBB7BD /* XCLocalSwiftPackageReference "../SharedPackages/SyncDataProviders" */;
 			productName = SyncDataProviders;
 		};
 		4B9EE3672D76CB1600DDC75C /* Subscription */ = {

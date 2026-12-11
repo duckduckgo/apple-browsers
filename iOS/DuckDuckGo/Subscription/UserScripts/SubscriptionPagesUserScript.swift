@@ -24,7 +24,6 @@ import Combine
 import Foundation
 import WebKit
 import UserScript
-import Core
 import os.log
 
 /// The user script that will be the broker for all subscription features

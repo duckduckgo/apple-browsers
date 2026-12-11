@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppStatistics
 import PixelKit
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {

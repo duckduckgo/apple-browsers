@@ -18,7 +18,8 @@
 //
 
 import Bookmarks
-import Core
+import AppEnvironment
+import AppTelemetry
 import Common
 import FoundationExtensions
 import Foundation

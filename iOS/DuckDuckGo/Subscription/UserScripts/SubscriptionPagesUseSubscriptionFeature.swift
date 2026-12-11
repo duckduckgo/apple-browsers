@@ -25,7 +25,8 @@ import WebKit
 import UserScript
 import Combine
 import Subscription
-import Core
+import AppStatistics
+import AppTelemetry
 import os.log
 import Networking
 import PixelKit

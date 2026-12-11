@@ -20,7 +20,7 @@
 import SwiftUI
 import UIComponents
 import UIKit
-import Core
+import AppStatistics
 import DesignResourcesKit
 import DesignResourcesKitIcons
 

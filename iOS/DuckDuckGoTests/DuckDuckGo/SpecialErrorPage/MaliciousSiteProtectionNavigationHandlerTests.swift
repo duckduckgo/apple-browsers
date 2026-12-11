@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppStatistics
 import Testing
 import WebKit
 import SpecialErrorPages

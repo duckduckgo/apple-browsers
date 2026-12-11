@@ -23,7 +23,6 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import Combine
-import Core
 
 protocol CredentialProviderListDetailsViewControllerDelegate: AnyObject {
     func credentialProviderListDetailsViewControllerDidProvideText(_ controller: CredentialProviderListDetailsViewController, text: String)

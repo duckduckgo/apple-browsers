@@ -20,7 +20,8 @@
 import XCTest
 import OHHTTPStubs
 import OHHTTPStubsSwift
-@testable import Core
+@testable import AppStatistics
+@testable import AppTelemetry
 @testable import BrowserServicesKit
 @_spi(Testing) import PixelKit
 

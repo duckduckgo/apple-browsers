@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppEnvironment
 import Bookmarks
-import Core
+import BrowserData
 import Foundation
 import Persistence
 import UserScript

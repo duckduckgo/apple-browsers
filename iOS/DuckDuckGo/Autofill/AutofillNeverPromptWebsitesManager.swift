@@ -19,7 +19,7 @@
 
 import Foundation
 import BrowserServicesKit
-import Core
+import AppTelemetry
 import PixelKit
 
 class AutofillNeverPromptWebsitesManager {

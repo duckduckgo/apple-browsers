@@ -20,7 +20,6 @@
 import XCTest
 import BrowserServicesKit
 @_spi(Testing) @testable import Subscription
-import Core
 @_spi(Testing) import PixelKit
 @_spi(Testing) import WideEvent
 import PixelExperimentKit

@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 import Bookmarks
 
 class SaveBookmarkActivity: UIActivity {

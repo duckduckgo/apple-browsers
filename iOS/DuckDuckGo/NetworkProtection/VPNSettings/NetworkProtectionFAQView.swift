@@ -20,7 +20,6 @@
 import Foundation
 import WebKit
 import SwiftUI
-import Core
 
 @MainActor
 struct NetworkProtectionFAQView: View {

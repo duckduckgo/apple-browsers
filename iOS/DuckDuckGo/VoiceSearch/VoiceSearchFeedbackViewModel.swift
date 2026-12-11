@@ -18,7 +18,8 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
+import AppTelemetry
 import UIKit
 import AIChat
 import PixelKit

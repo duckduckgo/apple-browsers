@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppStatistics
+import AppTelemetry
 import Common
 import FoundationExtensions
 import PageRefreshMonitor

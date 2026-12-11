@@ -18,7 +18,8 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
+import AppTelemetry
 import PrivacyDashboard
 import SwiftUI
 import BrowserServicesKit

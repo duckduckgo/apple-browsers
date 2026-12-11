@@ -22,7 +22,9 @@
 import AIChat
 import BrowserServicesKit
 import Configuration
-import Core
+import AppEnvironment
+import AppStatistics
+import InstallStatistics
 import DDGSync
 import Foundation
 import LaunchProfile

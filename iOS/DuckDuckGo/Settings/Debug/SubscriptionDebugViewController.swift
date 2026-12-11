@@ -23,7 +23,9 @@ import WebKit
 import BrowserServicesKit
 import FoundationExtensions
 import Subscription
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import Common
 import VPN
 import StoreKit

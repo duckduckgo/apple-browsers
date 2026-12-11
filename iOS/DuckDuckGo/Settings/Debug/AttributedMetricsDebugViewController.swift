@@ -22,7 +22,8 @@ import AttributedMetric
 import PixelKit
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
+import InstallStatistics
 
 final class AttributedMetricsDebugViewController: UITableViewController {
 

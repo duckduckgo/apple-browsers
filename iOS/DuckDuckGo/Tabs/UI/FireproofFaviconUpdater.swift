@@ -19,7 +19,9 @@
 
 import Bookmarks
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import BrowserData
+import BrowserPrivacy
 import FaviconCache
 import CoreData
 import os.log

@@ -19,7 +19,9 @@
 
 import AIChat
 import Bookmarks
-import Core
+import BrowserDataMigration
+import BrowserPrivacy
+import BrowserUtilities
 import CoreData
 import Foundation
 import Persistence

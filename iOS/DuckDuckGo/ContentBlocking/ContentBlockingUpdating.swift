@@ -20,7 +20,6 @@
 import AIChat
 import Foundation
 import BrowserServicesKit
-import Core
 import Combine
 import CombineExtensions
 import SitePermissions

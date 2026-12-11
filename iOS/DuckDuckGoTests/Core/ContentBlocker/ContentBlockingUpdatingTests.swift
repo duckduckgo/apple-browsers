@@ -21,7 +21,8 @@ import XCTest
 import WebKit
 import Combine
 import Common
-import Core
+import AppEnvironment
+import EmbeddedPrivacyConfiguration
 import TrackerRadarKit
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils

@@ -18,7 +18,7 @@
 //
 
 import Combine
-import Core
+import AppTelemetry
 import FeatureFlags_iOS
 import Foundation
 import Persistence

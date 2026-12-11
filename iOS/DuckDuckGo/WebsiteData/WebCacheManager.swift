@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
+import BrowserUtilities
 import Common
 import FoundationExtensions
 import WebKit

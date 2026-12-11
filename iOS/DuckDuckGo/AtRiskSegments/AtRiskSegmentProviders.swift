@@ -18,7 +18,8 @@
 //
 
 import BrowserServicesKit
-import Core
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import FeatureFlags_iOS
 import Foundation
 import Persistence

@@ -21,9 +21,10 @@ import BrowserServicesKit
 import Combine
 import PrivacyConfig
 import PrivacyConfigTestsUtils
+import PixelExperimentKit
 import PixelKit
 import XCTest
-@testable import Core
+@testable import AppStatistics
 
 class AtbServerTests: XCTestCase {
     

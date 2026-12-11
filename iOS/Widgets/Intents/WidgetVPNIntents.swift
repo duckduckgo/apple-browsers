@@ -17,12 +17,13 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import AppIntents
+import AppExtensionTelemetry
 import NetworkExtension
 import Persistence
 import VPN
 import WidgetKit
-import Core
 import VPNWidgetSupport
 import PixelKit
 
@@ -56,7 +57,7 @@ struct WidgetDisableVPNIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         _ = WidgetsPixelKitSetup.didSetUp
         do {
-            PixelKit.fire(Pixel.Event.networkProtectionWidgetDisconnectAttempt, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetDisconnectAttempt, frequency: .dailyAndCount)
 
             let controller = VPNWidgetTunnelController()
             try await controller.stop()
@@ -64,15 +65,15 @@ struct WidgetDisableVPNIntent: AppIntent {
             await VPNSnoozeLiveActivityManager().endSnoozeActivity()
             VPNReloadStatusWidgets()
 
-            PixelKit.fire(Pixel.Event.networkProtectionWidgetDisconnectSuccess, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetDisconnectSuccess, frequency: .dailyAndCount)
             return .result()
         } catch VPNWidgetTunnelController.StopFailure.vpnNotConfigured,
                 NEVPNError.configurationDisabled {
 
-            PixelKit.fire(Pixel.Event.networkProtectionWidgetDisconnectCancelled, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetDisconnectCancelled, frequency: .dailyAndCount)
             return .result()
         } catch {
-            PixelKit.fire(Pixel.Event.networkProtectionWidgetDisconnectFailure.withError(error), frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetDisconnectFailure.withError(error), frequency: .dailyAndCount)
             throw error
         }
     }
@@ -108,7 +109,7 @@ struct WidgetEnableVPNIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         _ = WidgetsPixelKitSetup.didSetUp
         do {
-            PixelKit.fire(Pixel.Event.networkProtectionWidgetConnectAttempt, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetConnectAttempt, frequency: .dailyAndCount)
 
             let controller = VPNWidgetTunnelController()
             try await controller.start(settings: VPNSettings(defaults: .networkProtectionGroupDefaults))
@@ -116,17 +117,17 @@ struct WidgetEnableVPNIntent: AppIntent {
             await VPNSnoozeLiveActivityManager().endSnoozeActivity()
             VPNReloadStatusWidgets()
 
-            PixelKit.fire(Pixel.Event.networkProtectionWidgetConnectSuccess, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetConnectSuccess, frequency: .dailyAndCount)
             return .result()
         } catch {
             switch error {
             case VPNWidgetTunnelController.StartFailure.vpnNotConfigured,
                 NEVPNError.configurationDisabled:
 
-                PixelKit.fire(Pixel.Event.networkProtectionWidgetConnectCancelled, frequency: .dailyAndCount)
+                PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetConnectCancelled, frequency: .dailyAndCount)
                 throw EnableAttemptFailure.cancelled
             default:
-                PixelKit.fire(Pixel.Event.networkProtectionWidgetConnectFailure.withError(error), frequency: .dailyAndCount)
+                PixelKit.fire(LegacyNamedPixel.networkProtectionWidgetConnectFailure.withError(error), frequency: .dailyAndCount)
                 throw error
             }
         }

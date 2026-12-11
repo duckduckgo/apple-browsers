@@ -23,7 +23,7 @@ import ContentBlocking
 import Persistence
 import PrivacyConfig
 import SegmentSkipPrefixList
-import Core
+import BrowserPrivacy
 import DDGSync
 import WebExtensions
 

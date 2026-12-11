@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import EmbeddedPrivacyConfiguration
 import Persistence
 import PrivacyConfig
 import FeatureFlags_iOS

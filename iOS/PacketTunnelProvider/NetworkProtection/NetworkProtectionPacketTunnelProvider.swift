@@ -17,13 +17,13 @@
 //  limitations under the License.
 //
 
-import BrowserServicesKit
 import Combine
 import Common
 import DDGError
 import FoundationExtensions
 import Configuration
-import Core
+import AppEnvironment
+import AppExtensionTelemetry
 import Foundation
 import UIKit
 import NetworkExtension
@@ -55,7 +55,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
         switch event {
         case .userBecameActive:
-            PixelKit.fire(Pixel.Event.networkProtectionActiveUser,
+            PixelKit.fire(LegacyNamedPixel.networkProtectionActiveUser,
                           frequency: .legacyDailyNoSuffix,
                           options: .parameters([PixelParameters.vpnCohort: PixelKit.cohort(from: defaults.vpnFirstEnabled)]))
         case .connectionTesterStatusChange(let status, let server):
@@ -68,7 +68,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch status {
             case .failed(let duration):
-                let pixel: Pixel.Event = {
+                let pixel: LegacyNamedPixel = {
                     switch duration {
                     case .immediate:
                         return .networkProtectionConnectionTesterFailureDetected
@@ -81,12 +81,12 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                               frequency: .legacyDailyAndCount,
                               options: .parameters([PixelParameters.server: server]))
             case .recovered(let duration, let failureCount):
-                let pixel: Pixel.Event = {
+                let pixel: LegacyNamedPixel = {
                     switch duration {
                     case .immediate:
-                        return .networkProtectionConnectionTesterFailureRecovered(failureCount: failureCount)
+                        return .networkProtectionConnectionTesterFailureRecovered
                     case .extended:
-                        return .networkProtectionConnectionTesterExtendedFailureRecovered(failureCount: failureCount)
+                        return .networkProtectionConnectionTesterExtendedFailureRecovered
                     }
                 }()
 
@@ -112,19 +112,19 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
             switch attempt {
             case .connecting:
                 if loopDetector.connectionLoopDetected { return }
-                PixelKit.fire(Pixel.Event.networkProtectionEnableAttemptConnecting,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionEnableAttemptConnecting,
                               frequency: .legacyDailyAndCount,
                               options: .parameters(sourceParameters))
             case .success:
                 let versionStore = NetworkProtectionLastVersionRunStore(userDefaults: .networkProtectionGroupDefaults)
                 versionStore.lastExtensionVersionRun = AppVersion.shared.versionAndBuildNumber
 
-                PixelKit.fire(Pixel.Event.networkProtectionEnableAttemptSuccess,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionEnableAttemptSuccess,
                               frequency: .legacyDailyAndCount,
                               options: .parameters(sourceParameters))
             case .failure:
                 if loopDetector.connectionLoopDetected { return }
-                PixelKit.fire(Pixel.Event.networkProtectionEnableAttemptFailure,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionEnableAttemptFailure,
                               frequency: .legacyDailyAndCount,
                               options: .parameters(sourceParameters))
             }
@@ -140,10 +140,10 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch result {
             case .failureDetected:
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelFailureDetected,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelFailureDetected,
                               frequency: .legacyDailyAndCount)
             case .failureRecovered:
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelFailureRecovered,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelFailureRecovered,
                               frequency: .legacyDailyAndCount)
             case .networkPathChanged(let newPath):
                 defaults.updateNetworkPath(with: newPath)
@@ -158,10 +158,10 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch result {
             case .error:
-                PixelKit.fire(Pixel.Event.networkProtectionLatencyError, frequency: .legacyDailyNoSuffix)
+                PixelKit.fire(LegacyNamedPixel.networkProtectionLatencyError, frequency: .legacyDailyNoSuffix)
             case .quality(let quality):
                 guard quality != .unknown else { return }
-                PixelKit.fire(Pixel.Event.networkProtectionLatency(quality: quality.rawValue),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionLatency(quality: quality.rawValue),
                               frequency: .legacyDailyAndCount,
                               options: .parameters(["location": location.stringValue]))
             }
@@ -177,15 +177,15 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch step {
             case .begin:
-                PixelKit.fire(Pixel.Event.networkProtectionRekeyAttempt,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionRekeyAttempt,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .failure(let error):
-                PixelKit.fire(Pixel.Event.networkProtectionRekeyFailure.withError(error),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionRekeyFailure.withError(error),
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .success:
-                PixelKit.fire(Pixel.Event.networkProtectionRekeyCompleted,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionRekeyCompleted,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             }
@@ -202,16 +202,16 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
             switch step {
             case .begin:
                 if loopDetector.connectionLoopDetected { return }
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelStartAttempt,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelStartAttempt,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .failure(let error):
                 if loopDetector.connectionLoopDetected { return }
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelStartFailure.withError(error),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelStartFailure.withError(error),
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .success:
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelStartSuccess,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelStartSuccess,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             }
@@ -227,12 +227,12 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch step {
             case .begin:
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelStopAttempt)
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelStopAttempt)
             case .failure(let error):
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelStopFailure.withError(error),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelStopFailure.withError(error),
                               frequency: .legacyDailyAndCount)
             case .success:
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelStopSuccess,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelStopSuccess,
                               frequency: .legacyDailyAndCount)
             }
         case .tunnelUpdateAttempt(let step):
@@ -247,15 +247,15 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch step {
             case .begin:
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelUpdateAttempt,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelUpdateAttempt,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .failure(let error):
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelUpdateFailure.withError(error),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelUpdateFailure.withError(error),
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .success:
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelUpdateSuccess,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelUpdateSuccess,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             }
@@ -272,7 +272,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
             switch step {
             case .begin, .success: break
             case .failure(let error):
-                PixelKit.fire(Pixel.Event.networkProtectionTunnelWakeFailure.withError(error),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelWakeFailure.withError(error),
                               frequency: .legacyDailyAndCount)
             }
         case .failureRecoveryAttempt(let step):
@@ -292,16 +292,16 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch step {
             case .started:
-                PixelKit.fire(Pixel.Event.networkProtectionFailureRecoveryStarted,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionFailureRecoveryStarted,
                               frequency: .legacyDailyAndCount)
             case .completed(.healthy):
-                PixelKit.fire(Pixel.Event.networkProtectionFailureRecoveryCompletedHealthy,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionFailureRecoveryCompletedHealthy,
                               frequency: .legacyDailyAndCount)
             case .completed(.unhealthy):
-                PixelKit.fire(Pixel.Event.networkProtectionFailureRecoveryCompletedUnhealthy,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionFailureRecoveryCompletedUnhealthy,
                               frequency: .legacyDailyAndCount)
             case .failed(let error):
-                PixelKit.fire(Pixel.Event.networkProtectionFailureRecoveryFailed.withError(error),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionFailureRecoveryFailed.withError(error),
                               frequency: .legacyDailyAndCount)
             }
         case .serverMigrationAttempt(let step):
@@ -316,31 +316,31 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             switch step {
             case .begin:
-                PixelKit.fire(Pixel.Event.networkProtectionServerMigrationAttempt,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionServerMigrationAttempt,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .failure(let error):
-                PixelKit.fire(Pixel.Event.networkProtectionServerMigrationAttemptFailure.withError(error),
+                PixelKit.fire(LegacyNamedPixel.networkProtectionServerMigrationAttemptFailure.withError(error),
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             case .success:
-                PixelKit.fire(Pixel.Event.networkProtectionServerMigrationAttemptSuccess,
+                PixelKit.fire(LegacyNamedPixel.networkProtectionServerMigrationAttemptSuccess,
                               frequency: .legacyDailyAndCount,
                               options: .withRetry)
             }
         case .tunnelStartOnDemandWithoutAccessToken(let error):
             Logger.networkProtection.error("🔴 Starting tunnel without an auth token")
             if loopDetector.connectionLoopDetected { return }
-            PixelKit.fire(Pixel.Event.networkProtectionTunnelStartAttemptOnDemandWithoutAccessToken.withError(error),
+            PixelKit.fire(LegacyNamedPixel.networkProtectionTunnelStartAttemptOnDemandWithoutAccessToken.withError(error),
                           frequency: .legacyDailyAndCount)
         case .adapterEndTemporaryShutdownStateAttemptFailure(let error):
-            PixelKit.fire(Pixel.Event.networkProtectionAdapterEndTemporaryShutdownStateAttemptFailure.withError(error), frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionAdapterEndTemporaryShutdownStateAttemptFailure.withError(error), frequency: .dailyAndCount)
         case .adapterEndTemporaryShutdownStateRecoverySuccess:
-            PixelKit.fire(Pixel.Event.networkProtectionAdapterEndTemporaryShutdownStateRecoverySuccess, frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionAdapterEndTemporaryShutdownStateRecoverySuccess, frequency: .dailyAndCount)
         case .adapterEndTemporaryShutdownStateRecoveryFailure(let error):
-            PixelKit.fire(Pixel.Event.networkProtectionAdapterEndTemporaryShutdownStateRecoveryFailure.withError(error), frequency: .dailyAndCount)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionAdapterEndTemporaryShutdownStateRecoveryFailure.withError(error), frequency: .dailyAndCount)
         case .connectionFailureLoopDetected(let error):
-            PixelKit.fire(Pixel.Event.networkProtectionConnectionFailureLoopDetected.withError(error),
+            PixelKit.fire(LegacyNamedPixel.networkProtectionConnectionFailureLoopDetected.withError(error),
                           frequency: .legacyDailyAndCount,
                           options: .withRetry)
         }
@@ -350,7 +350,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
     private static func networkProtectionDebugEvents(controllerErrorStore: NetworkProtectionTunnelErrorStore) -> EventMapping<NetworkProtectionError> {
         return EventMapping { event, _, _, _ in
-            let pixelEvent: Pixel.Event
+            let pixelEvent: LegacyNamedPixel
             var pixelError: Error?
             var params: [String: String] = [:]
 
@@ -456,7 +456,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         case .appUpdate, .userInitiated:
             break
         default:
-            PixelKit.fire(Pixel.Event.networkProtectionDisconnected,
+            PixelKit.fire(LegacyNamedPixel.networkProtectionDisconnected,
                           frequency: .legacyDailyAndCount,
                           options: .parameters([PixelParameters.reason: String(reason.rawValue)]))
         }
@@ -466,7 +466,8 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
     @MainActor
     @objc init() {
         let processStartedAt = Date()
-        APIRequest.Headers.setUserAgent(DefaultUserAgentManager.duckDuckGoUserAgent)
+        let userAgent = AppUserAgent.value(for: .shared, osVersion: UIDevice.current.systemVersion)
+        APIRequest.Headers.setUserAgent(userAgent)
         Self.configurePixelStorage()
 
         let settings = VPNSettings(defaults: .networkProtectionGroupDefaults)
@@ -517,7 +518,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         Logger.networkProtection.log("Configure Subscription")
         let authEnvironment: OAuthEnvironment = subscriptionEnvironment.serviceEnvironment == .production ? .production : .staging
         let authService = DefaultOAuthService(baseURL: authEnvironment.url,
-                                              apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: DefaultUserAgentManager.duckDuckGoUserAgent))
+                                              apiService: APIServiceFactory.makeAPIServiceForAuthV2(withUserAgent: userAgent))
 
         let pixelHandler = SubscriptionPixelHandler(source: .systemExtension, pixelKit: PixelKit.shared)
         // keychain storage
@@ -530,7 +531,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                               PixelParameters.subscriptionKeychainError: error.localizedDescription,
                               PixelParameters.source: KeychainErrorSource.vpn.rawValue,
                               PixelParameters.authVersion: "v2"]
-            PixelKit.fire(Pixel.Event.subscriptionKeychainAccessError,
+            PixelKit.fire(LegacyNamedPixel.subscriptionKeychainAccessError,
                           frequency: .legacyDailyAndCount,
                           options: .parameters(parameters))
         }
@@ -556,7 +557,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
                                             authService: authService,
                                             refreshEventMapping: authV2RefreshInstrumentation.eventMapping)
 
-        let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: DefaultUserAgentManager.duckDuckGoUserAgent),
+        let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: userAgent),
                                                                              baseURL: subscriptionEnvironment.serviceEnvironment.url)
         let storePurchaseManager = DefaultStorePurchaseManager(subscriptionFeatureMappingCache: subscriptionEndpointService)
         let subscriptionManager = DefaultSubscriptionManager(storePurchaseManager: storePurchaseManager,
@@ -616,7 +617,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         startMonitoringMemoryPressureEvents()
 
         observeServerChanges()
-        APIRequest.Headers.setUserAgent(DefaultUserAgentManager.duckDuckGoUserAgent)
+        APIRequest.Headers.setUserAgent(userAgent)
     }
 
     deinit {
@@ -648,10 +649,10 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
 
             if event.contains(.warning) {
                 Logger.networkProtectionMemory.warning("Received memory pressure warning")
-                PixelKit.fire(Pixel.Event.networkProtectionMemoryWarning, frequency: .legacyDailyNoSuffix)
+                PixelKit.fire(LegacyNamedPixel.networkProtectionMemoryWarning, frequency: .legacyDailyNoSuffix)
             } else if event.contains(.critical) {
                 Logger.networkProtectionMemory.warning("Received memory pressure critical warning")
-                PixelKit.fire(Pixel.Event.networkProtectionMemoryCritical, frequency: .legacyDailyNoSuffix)
+                PixelKit.fire(LegacyNamedPixel.networkProtectionMemoryCritical, frequency: .legacyDailyNoSuffix)
             }
         }
 
@@ -739,7 +740,7 @@ final class NetworkProtectionPacketTunnelProvider: PacketTunnelProvider {
         } catch {
             // Always falls back to UserDefaults.networkProtectionGroupDefaults here.
             _ = Self.setupPixelKit(vpnFileStoreDirectory: nil)
-            PixelKit.fire(Pixel.Event.networkProtectionPixelStorageSetupFailure.withError(error))
+            PixelKit.fire(LegacyNamedPixel.networkProtectionPixelStorageSetupFailure.withError(error))
 
             // One-off migration from Pixel to PixelKit, using the fallback UserDefaults
             let destination: ThrowingKeyValueStoring = UserDefaults.networkProtectionGroupDefaults

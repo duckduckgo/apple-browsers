@@ -27,6 +27,8 @@ APP_ID = com.duckduckgo.mobile.ios.alpha
 
 // A prefix for group ids. Must start with "group.".
 GROUP_ID_PREFIX = group.com.duckduckgo.alpha
+DDG_BUILD_CHANNEL = alpha
+DDG_BUILD_CHANNEL[config=Alpha Debug] = alpha-debug
 STATISTICS_APP_GROUP = $(GROUP_ID_PREFIX).statistics
 
 // The keychain access group for subscriptions

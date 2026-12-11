@@ -18,7 +18,8 @@
 //
 
 import UIKit
-import Core
+import AppRouting
+import AppTelemetry
 import PixelKit
 
 enum LaunchAction {

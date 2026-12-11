@@ -19,7 +19,7 @@
 
 import Foundation
 import Persistence
-import Core
+import AppTelemetry
 import PixelKit
 
 /// Session activity types for switchbar usage

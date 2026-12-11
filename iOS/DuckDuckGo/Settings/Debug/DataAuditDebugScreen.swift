@@ -18,7 +18,9 @@
 //
 
 import SwiftUI
-import Core
+import AppEnvironment
+import BrowserPrivacy
+import BrowserUtilities
 
 struct DataAuditDebugScreen: View {
 

@@ -20,7 +20,6 @@
 import UIKit
 import BrowserServicesKit
 import Combine
-import Core
 import SwiftUI
 
 protocol AutofillCreditCardDetailsViewControllerDelegate: AnyObject {

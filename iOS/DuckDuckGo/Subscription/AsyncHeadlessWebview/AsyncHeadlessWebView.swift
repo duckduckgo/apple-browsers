@@ -22,7 +22,6 @@ import WebKit
 import UserScript
 import SwiftUI
 import DesignResourcesKit
-import Core
 import PrivacyConfig
 
 ///

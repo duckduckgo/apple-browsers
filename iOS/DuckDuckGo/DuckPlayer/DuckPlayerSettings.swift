@@ -17,8 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Combine
-import Core
+import AppEnvironment
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import FeatureFlags_iOS
 

@@ -20,7 +20,9 @@
 import AIChat
 import BrowserServicesKit
 import Common
-import Core
+import AppTelemetry
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import DDGError
 import EventHub
 import Foundation

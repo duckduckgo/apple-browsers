@@ -19,7 +19,6 @@
 
 import UIKit
 import BrowserServicesKit
-import Core
 import DesignResourcesKit
 
 class CredentialProviderListItemTableViewCell: UITableViewCell {

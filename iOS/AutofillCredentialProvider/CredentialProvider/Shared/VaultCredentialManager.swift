@@ -20,7 +20,7 @@
 import Foundation
 import AuthenticationServices
 import BrowserServicesKit
-import Core
+import AppExtensionTelemetry
 import SecureStorage
 import PixelKit
 
@@ -89,7 +89,7 @@ final class VaultCredentialManager: VaultCredentialManaging {
         do {
             return try vault.websiteCredentialsFor(accountId: accountId)
         } catch {
-            PixelKit.fire(Pixel.Event.secureVaultError.withError(error))
+            PixelKit.fire(LegacyNamedPixel.secureVaultError.withError(error))
             return nil
         }
     }
@@ -105,7 +105,7 @@ final class VaultCredentialManager: VaultCredentialManaging {
                     }
                 }
             } catch {
-                PixelKit.fire(Pixel.Event.secureVaultError.withError(error))
+                PixelKit.fire(LegacyNamedPixel.secureVaultError.withError(error))
             }
         }
     }

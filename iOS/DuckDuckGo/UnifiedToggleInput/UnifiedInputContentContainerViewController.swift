@@ -26,7 +26,9 @@ import PrivacyConfig
 import Bookmarks
 import Persistence
 import History
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import DDGSync
 import Suggestions
 import AIChat

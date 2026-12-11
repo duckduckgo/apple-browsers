@@ -18,10 +18,12 @@
 //
 
 import Foundation
-import Core
+import AppExtensionTelemetry
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import Combine
 import Common
+import Configuration
 import FoundationExtensions
 import PixelKit
 
@@ -89,7 +91,7 @@ public final class VPNPrivacyConfigurationManager: PrivacyConfigurationManaging 
                 fetchedConfigData = (data, configData, etag)
                 updatesSubject.send(())
             } catch {
-                let pixel = Pixel.Event.couldNotParseConfiguration(configuration: .privacyConfiguration, target: .vpn)
+                let pixel = LegacyNamedPixel.couldNotParseVPNConfiguration(Configuration.privacyConfiguration.rawValue)
                 PixelKit.fire(pixel.withError(error), frequency: .dailyAndCount)
                 fetchedConfigData = nil
                 return .embeddedFallback

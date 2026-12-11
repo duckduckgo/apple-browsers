@@ -19,7 +19,7 @@
 
 import UIKit
 import Bookmarks
-import Core
+import AppStatistics
 import FeatureFlags_iOS
 import PrivacyConfig
 import Suggestions

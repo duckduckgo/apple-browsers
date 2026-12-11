@@ -19,7 +19,7 @@
 
 import UIKit
 import BrowserServicesKit
-import Core
+import AppEnvironment
 import LocalAuthentication
 import PrivacyConfig
 

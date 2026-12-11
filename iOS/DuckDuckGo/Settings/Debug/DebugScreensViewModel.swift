@@ -22,7 +22,9 @@ import SwiftUI
 import UIKit
 import PrivacyConfig
 import Combine
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserPrivacy
 import Configuration
 import FeatureFlags_iOS
 

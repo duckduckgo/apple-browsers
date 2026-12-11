@@ -22,7 +22,7 @@ import CoreData
 import Bookmarks
 import Suggestions
 import Persistence
-import Core
+import BrowserDataMigration
 
 final class CachedBookmarks {
 

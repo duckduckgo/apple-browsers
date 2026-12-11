@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+
 
 protocol TabSwitcherDelegate: AnyObject {
 

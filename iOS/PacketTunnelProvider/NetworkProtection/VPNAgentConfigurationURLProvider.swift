@@ -18,8 +18,7 @@
 //
 
 import Foundation
-import Core
-import BrowserServicesKit
+import EmbeddedPrivacyConfiguration
 import Configuration
 
 struct VPNAgentConfigurationURLProvider: ConfigurationURLProviding {

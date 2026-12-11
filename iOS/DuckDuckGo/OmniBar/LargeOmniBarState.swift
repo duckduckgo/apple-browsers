@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import BrowserUtilities
 import BrowserServicesKit
 import FeatureFlags_iOS
 struct LargeOmniBarState {

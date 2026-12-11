@@ -17,8 +17,8 @@
 //  limitations under the License.
 //
 
+import Foundation
 import UserScript
-import Core
 import Combine
 
 final class AsyncHeadlessWebViewViewModel: ObservableObject {

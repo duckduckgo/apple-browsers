@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import BrowserPrivacy
 import Kingfisher
 
 class FaviconRequestModifier: ImageDownloadRequestModifier {

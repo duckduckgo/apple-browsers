@@ -19,7 +19,7 @@
 
 import Bookmarks
 import Combine
-import Core
+import AppTelemetry
 import FeatureFlags_iOS
 import Foundation
 @_spi(Testing) import Persistence

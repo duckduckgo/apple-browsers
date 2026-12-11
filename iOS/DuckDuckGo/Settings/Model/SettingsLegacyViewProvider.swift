@@ -20,7 +20,8 @@
 import UIKit
 import SwiftUI
 import DDGSync
-import Core
+import AppStatistics
+import AppTelemetry
 import BrowserServicesKit
 import SyncUI_iOS
 import Persistence

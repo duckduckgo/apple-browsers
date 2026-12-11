@@ -21,7 +21,6 @@ import SwiftUI
 import UIKit
 import Foundation
 import DesignResourcesKit
-import Core
 import DataBrokerProtection_iOS
 import PrivacyConfig
 import VPN

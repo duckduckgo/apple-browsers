@@ -18,7 +18,7 @@
 //
 
 import Combine
-import Core
+import AppTelemetry
 import Foundation
 import UIKit
 import UserNotifications

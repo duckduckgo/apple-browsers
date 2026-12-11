@@ -19,7 +19,6 @@
 
 import Foundation
 import Bookmarks
-import Core
 import BrowserServicesKit
 import PrivacyDashboard
 

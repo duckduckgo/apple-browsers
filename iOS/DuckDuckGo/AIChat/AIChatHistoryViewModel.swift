@@ -21,7 +21,7 @@ import Combine
 import Foundation
 import UIKit
 import AIChat
-import Core
+import BrowserPrivacy
 import PrivacyConfig
 import DesignResourcesKitIcons
 import os.log

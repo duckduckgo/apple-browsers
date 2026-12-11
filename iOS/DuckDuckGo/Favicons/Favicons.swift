@@ -25,7 +25,10 @@ import UIKit
 import LinkPresentation
 import WidgetKit
 import os.log
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserData
+import BrowserPrivacy
 import FaviconCache
 
 protocol FaviconManaging: FaviconProviding, FavoritesFaviconCaching, FaviconStoring {

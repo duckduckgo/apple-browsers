@@ -19,7 +19,9 @@
 
 @preconcurrency import WebKit
 import SwiftUI
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserPrivacy
 import os.log
 import Combine
 import UserScript

@@ -17,6 +17,8 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppExtensionTelemetry
 import Bookmarks
 import Combine
 import Common
@@ -27,7 +29,9 @@ import Persistence
 import SyncDataProviders
 import WidgetKit
 import os.log
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserDataMigration
 import PixelKit
 
 public protocol FavoritesDisplayModeStoring: AnyObject {

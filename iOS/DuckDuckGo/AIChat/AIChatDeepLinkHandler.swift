@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppExtensionTelemetry
 import Foundation
-import Core
+import AppTelemetry
 import AIChat
 import PixelKit
 

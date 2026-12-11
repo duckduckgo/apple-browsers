@@ -20,7 +20,8 @@
 import AIChat
 import AIChatDebugServer
 import PrivacyConfig
-import Core
+import AppStatistics
+import InstallStatistics
 import DebugServer
 import FeatureFlags_iOS
 import FoundationExtensions

@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import AppTelemetry
 import Foundation
 import PixelKit
 

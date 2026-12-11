@@ -18,7 +18,6 @@
 //
 
 import BrowserServicesKit
-import Core
 import Foundation
 import Testing
 @testable import DuckDuckGo

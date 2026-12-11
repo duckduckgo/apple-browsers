@@ -19,7 +19,7 @@
 
 import Foundation
 import Persistence
-import Core
+import AppEnvironment
 
 protocol InactivityNotificationStateStoring: AnyObject {
     var interactionCount: Int { get }

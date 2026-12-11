@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import AIChat
-import Core
+import AppRouting
+import AppStatistics
+import AppTelemetry
 import PixelKit
 
 /// Fires as `m_aichat_entry_point`; the `m_` prefix plus the platform suffix are applied by PixelKit.

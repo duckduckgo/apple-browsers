@@ -22,7 +22,9 @@
 import AIChat
 import Common
 import Configuration
-import Core
+import AppStatistics
+import BrowserUtilities
+import InstallStatistics
 import FeatureFlags_iOS
 import Foundation
 import LaunchProfile

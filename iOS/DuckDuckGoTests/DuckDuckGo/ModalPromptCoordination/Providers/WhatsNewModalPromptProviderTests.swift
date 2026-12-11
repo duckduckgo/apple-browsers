@@ -21,7 +21,6 @@ import UIKit
 import Foundation
 import Testing
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 @testable import DuckDuckGo
 
 @MainActor

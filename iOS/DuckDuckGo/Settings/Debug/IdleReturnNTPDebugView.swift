@@ -18,7 +18,7 @@
 //
 
 import SwiftUI
-import Core
+import AppEnvironment
 import Persistence
 
 /// Debug view to override the idle-return NTP threshold (in seconds) for testing.

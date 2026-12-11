@@ -18,10 +18,11 @@
 //
 
 
+import AppExtensionTelemetry
 import UIKit
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import DDGSync
 import WebKit
 import Bookmarks

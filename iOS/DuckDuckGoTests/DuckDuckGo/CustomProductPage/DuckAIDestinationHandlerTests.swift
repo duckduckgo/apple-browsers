@@ -20,7 +20,7 @@
 import Foundation
 import Testing
 import AIChat
-import Core
+import AppTelemetry
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 

@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import XCTest
 @testable import DuckDuckGo
-import Core
+import AppAuthentication
+import AppStatistics
+import AppTelemetry
 import Combine
 import FeatureFlags_iOS
 @testable import DDGSync

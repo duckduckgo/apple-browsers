@@ -20,7 +20,7 @@
 import XCTest
 import UIKit
 import AIChat
-import Core
+import AppStatistics
 @testable import DuckDuckGo
 
 @MainActor

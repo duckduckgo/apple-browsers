@@ -24,7 +24,6 @@ import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import DDGSync
-import Core
 
 final class AutofillCreditCardListViewController: UIViewController {
     

@@ -21,7 +21,8 @@ import UIKit
 import SwiftUI
 import Combine
 import DesignResourcesKitIcons
-import Core
+import AppTelemetry
+import BrowserUtilities
 import PixelKit
 
 class SwitchBarTextEntryView: UIView {

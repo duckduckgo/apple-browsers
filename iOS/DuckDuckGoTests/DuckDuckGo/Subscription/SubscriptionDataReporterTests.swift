@@ -19,7 +19,8 @@
 
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppStatistics
+import InstallStatistics
 import BrowserServicesKit
 @testable import DDGSync
 @testable import SecureStorage

@@ -19,7 +19,6 @@
 
 import AIChat
 import Combine
-import Core
 import DesignResourcesKit
 import UIKit
 import FeatureFlags_iOS

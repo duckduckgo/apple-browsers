@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import AppEnvironment
 import SetDefaultBrowserCore
 
 final class DefaultBrowserInfoStore: DefaultBrowserContextStorage {

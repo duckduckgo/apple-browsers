@@ -18,7 +18,9 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import TrackerRadarKit
 import BrowserServicesKit
 import Common

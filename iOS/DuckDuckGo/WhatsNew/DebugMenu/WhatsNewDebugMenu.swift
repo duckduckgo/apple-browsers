@@ -20,7 +20,8 @@
 import SwiftUI
 import Persistence
 import CoreData
-import Core
+import AppStatistics
+import BrowserPrivacy
 import RemoteMessaging
 import BrowserServicesKit
 import DesignResourcesKitIcons

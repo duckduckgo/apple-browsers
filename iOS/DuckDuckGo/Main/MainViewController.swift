@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import AIChat
 import AVFoundation
 import Bookmarks
@@ -26,7 +27,13 @@ import Combine
 import Common
 import FoundationExtensions
 import Configuration
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import CoreData
 import DataBrokerProtection_iOS
 import DDGSync

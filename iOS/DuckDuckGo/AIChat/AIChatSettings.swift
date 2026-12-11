@@ -21,7 +21,10 @@ import PrivacyConfig
 import AIChat
 import Combine
 import Foundation
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import Persistence
 import FeatureFlags_iOS
 import PixelKit

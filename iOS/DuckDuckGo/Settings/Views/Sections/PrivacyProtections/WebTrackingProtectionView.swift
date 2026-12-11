@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppStatistics
+import AppTelemetry
 import SwiftUI
 import UIKit
 import DesignResourcesKit

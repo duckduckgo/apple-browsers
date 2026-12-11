@@ -20,7 +20,7 @@
 import XCTest
 import WebExtensions
 @testable import DuckDuckGo
-@testable import Core
+@testable import EmbeddedPrivacyConfiguration
 import BrowserServicesKitTestsUtils
 import WebKit
 import PrivacyConfig

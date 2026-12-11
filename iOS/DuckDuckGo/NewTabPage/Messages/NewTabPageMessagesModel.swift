@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Combine
-import Core
+import AppTelemetry
 import Foundation
 import PixelKit
 import RemoteMessaging

@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import SwiftUI
-import Core
+import AppTelemetry
 import PixelKit
 
 class TextZoomEditorModel: ObservableObject {

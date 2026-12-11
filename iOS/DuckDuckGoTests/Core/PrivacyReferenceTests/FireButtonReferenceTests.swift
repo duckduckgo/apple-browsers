@@ -22,7 +22,7 @@ import FoundationExtensions
 import XCTest
 import os.log
 import WebKit
-@testable import Core
+@testable import AppStatistics
 @testable import DuckDuckGo
 @_spi(Testing) import Persistence
 import BrowserServicesKitTestsUtils

@@ -20,7 +20,6 @@
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import Core
 import DuckUI
 import Lottie
 import MetricBuilder

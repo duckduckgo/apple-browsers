@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import BrowserUtilities
 import WideEvent
 
 struct ContextualChatFireWorker: FireExecutorWorker {

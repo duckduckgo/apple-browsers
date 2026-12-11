@@ -19,7 +19,8 @@
 
 import UIKit
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
 import BrowserServicesKit
 import Common
 import FoundationExtensions

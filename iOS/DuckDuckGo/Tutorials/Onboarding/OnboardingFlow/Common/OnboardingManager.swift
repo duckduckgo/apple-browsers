@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import AVKit
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppStatistics
 import Onboarding
 import Persistence
 import PrivacyConfig

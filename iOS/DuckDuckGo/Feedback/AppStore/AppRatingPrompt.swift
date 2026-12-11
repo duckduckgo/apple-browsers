@@ -19,7 +19,7 @@
 
 import Foundation
 import FoundationExtensions
-import Core
+import BrowserPrivacy
 import CoreData
 import os.log
 import PrivacyConfig

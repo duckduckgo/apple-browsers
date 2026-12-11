@@ -18,12 +18,10 @@
 //
 
 import XCTest
-import Core
 import FoundationExtensions
 @_spi(Testing) import Persistence
 import BrowserServicesKit
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 import AIChat
 @testable import DuckDuckGo
 

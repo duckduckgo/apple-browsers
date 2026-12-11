@@ -19,7 +19,6 @@
 
 import SwiftUI
 import DesignResourcesKit
-import Core
 
 extension Font {
     init(uiFont: UIFont) {

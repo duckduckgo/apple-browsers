@@ -19,7 +19,6 @@
 
 import Foundation
 import Persistence
-import Core
 
 struct AIChatSettingsMigration {
 

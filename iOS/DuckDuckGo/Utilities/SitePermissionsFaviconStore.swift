@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import Combine
-import Core
+import BrowserData
 import FaviconCache
 import Kingfisher
 import SitePermissions

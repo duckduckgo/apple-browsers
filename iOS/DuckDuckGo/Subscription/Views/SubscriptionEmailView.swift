@@ -19,7 +19,6 @@
 
 import SwiftUI
 import Foundation
-import Core
 import Combine
 import DataBrokerProtection_iOS
 import PrivacyConfig

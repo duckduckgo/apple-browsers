@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppEnvironment
 import BrowserServicesKit
 import FeatureFlags_iOS
 import PixelKit

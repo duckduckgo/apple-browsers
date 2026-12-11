@@ -21,7 +21,6 @@ import XCTest
 import CoreData
 import Bookmarks
 @_spi(Testing) import Persistence
-@testable import Core
 @testable import DuckDuckGo
 
 class BookmarksStateValidationTests: XCTestCase {

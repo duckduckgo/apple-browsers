@@ -18,7 +18,9 @@
 //
 
 import AIChat
-import Core
+import AppTelemetry
+import BrowserPrivacy
+import BrowserUtilities
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import FoundationExtensions

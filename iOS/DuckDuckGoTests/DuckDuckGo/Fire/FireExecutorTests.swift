@@ -20,7 +20,9 @@
 import XCTest
 @_spi(Testing) import PixelKit
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import AppTelemetry
 import AIChat
 import AIChatTestingUtilities
 import BrowserServicesKit

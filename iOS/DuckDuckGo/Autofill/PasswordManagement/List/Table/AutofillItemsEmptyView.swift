@@ -21,7 +21,7 @@ import SwiftUI
 import DesignResourcesKit
 import DuckUI
 import MetricBuilder
-import Core
+import AppTelemetry
 import PixelKit
 
 struct AutofillItemsEmptyView: View {

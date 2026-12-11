@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "5b73afdb33ceb86e2731614f01b4dca4c7c75a2c",
-        "version" : "23.21.0"
+        "revision" : "7f5cf44415227720c5e97ae2ac87f778ef6437c9",
+        "version" : "24.5.0"
       }
     },
     {

@@ -35,6 +35,7 @@ final class OfflineGamesTabTests: XCTestCase {
         XCTAssertEqual(sut.errorReportBrokenSiteButton.title(for: .normal), UserText.offlineGamesPlayButton)
         sut.errorReportBrokenSiteButton.updateConfiguration()
         XCTAssertEqual(sut.errorReportBrokenSiteButton.titleLabel?.font.familyName, "Dax Pixel")
+        XCTAssertEqual(sut.errorReportBrokenSiteButton.configuration?.image?.size, CGSize(width: 32, height: 32))
     }
 
     @MainActor

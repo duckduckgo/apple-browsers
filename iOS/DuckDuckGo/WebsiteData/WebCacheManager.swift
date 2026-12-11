@@ -28,6 +28,7 @@ import WideEvent
 import PrivacyConfig
 
 import WKAbstractions
+import OfflineGames
 
 /// Result structure containing per-action results from website data clearing.
 /// Returned to FireExecutor for wide event instrumentation.
@@ -150,6 +151,7 @@ public class WebCacheManager: WebsiteDataManaging {
     let dataStoreIDManager: DataStoreIDManaging
     let dataStoreCleaner: WebsiteDataStoreCleaning
     let observationsCleaner: ObservationsDataCleaning
+    let offlineGamesSavedData: OfflineGamesSavedData
     private let featureFlagger: FeatureFlagger
     private let memoryCacheCleaner: MemoryCacheCleaning
     private let fireModeMemoryCacheCleaner: MemoryCacheCleaning
@@ -159,6 +161,7 @@ public class WebCacheManager: WebsiteDataManaging {
          dataStoreIDManager: DataStoreIDManaging,
          dataStoreCleaner: WebsiteDataStoreCleaning = DefaultWebsiteDataStoreCleaner(),
          observationsCleaner: ObservationsDataCleaning = DefaultObservationsDataCleaner(),
+         offlineGamesSavedData: OfflineGamesSavedData = OfflineGamesSavedData(),
          featureFlagger: FeatureFlagger,
          memoryCacheCleaner: MemoryCacheCleaning,
          fireModeMemoryCacheCleaner: MemoryCacheCleaning) {
@@ -167,6 +170,7 @@ public class WebCacheManager: WebsiteDataManaging {
         self.dataStoreIDManager = dataStoreIDManager
         self.dataStoreCleaner = dataStoreCleaner
         self.observationsCleaner = observationsCleaner
+        self.offlineGamesSavedData = offlineGamesSavedData
         self.featureFlagger = featureFlagger
         self.memoryCacheCleaner = memoryCacheCleaner
         self.fireModeMemoryCacheCleaner = fireModeMemoryCacheCleaner
@@ -385,6 +389,9 @@ extension WebCacheManager {
         }
 
         await dataStore.removeData(ofTypes: fireproofableTypesExceptCookies, for: removableRecords)
+        if case .all = scope, featureFlagger.isFeatureOn(.offlineGames) {
+            offlineGamesSavedData.erase()
+        }
         return .success(())
     }
 

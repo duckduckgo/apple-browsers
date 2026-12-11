@@ -22,6 +22,7 @@
 		1EC8B18A2F29145C00F18679 /* WebExtensions in Frameworks */ = {isa = PBXBuildFile; productRef = 1EC8B1892F29145C00F18679 /* WebExtensions */; };
 		29C82D9B675B47949D507434 /* SitePermissions in Frameworks */ = {isa = PBXBuildFile; productRef = EB524B1ECD7D46B5B31CBF8C /* SitePermissions */; };
 		315C77822CFA41A400699683 /* AIChat in Frameworks */ = {isa = PBXBuildFile; productRef = 315C77812CFA41A400699683 /* AIChat */; };
+		B7F33AA5441CFA3A468D17D2 /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = CF7C84FD6868A0A91C818878 /* OfflineGames */; };
 		315E39652F86ABEE00D2289D /* DebugServer in Frameworks */ = {isa = PBXBuildFile; productRef = 315E39642F86ABEE00D2289D /* DebugServer */; };
 		E11208A4C3BD7469664DDCD4 /* LaunchProfile in Frameworks */ = {isa = PBXBuildFile; productRef = CB9AC65A869F4AE769FAFA86 /* LaunchProfile */; };
 		316AC7872DC28DD1003D9770 /* UIComponents in Frameworks */ = {isa = PBXBuildFile; productRef = 316AC7862DC28DD1003D9770 /* UIComponents */; };
@@ -748,6 +749,7 @@
 				85C298522E968FC300C35DD0 /* FoundationExtensions in Frameworks */,
 				9FB6272E2E08251D00CBDEED /* SetDefaultBrowserUI in Frameworks */,
 				315C77822CFA41A400699683 /* AIChat in Frameworks */,
+				B7F33AA5441CFA3A468D17D2 /* OfflineGames in Frameworks */,
 				4BF557F02DF79393008E16A8 /* WebKit.framework in Frameworks */,
 				9F8FE9492BAE50E50071E372 /* Lottie in Frameworks */,
 				9F909E392EEA6BD00057F518 /* UIKitExtensions in Frameworks */,
@@ -1295,6 +1297,7 @@
 				9F8FE9482BAE50E50071E372 /* Lottie */,
 				7B2CCBA42D11ABBA00FE5852 /* VPNWidgetSupport */,
 				315C77812CFA41A400699683 /* AIChat */,
+				CF7C84FD6868A0A91C818878 /* OfflineGames */,
 				4B94B79D2D4831D90014AAB8 /* SyncUI-iOS */,
 				9F254AF02CF8D5250063B308 /* MaliciousSiteProtection */,
 				4BC95E782D7416A1002FAB32 /* Crashes */,
@@ -5453,6 +5456,10 @@
 		3004078C2C9D0195DAB2197C /* Persistence */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Persistence;
+		};
+		CF7C84FD6868A0A91C818878 /* OfflineGames */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OfflineGames;
 		};
 		315C77812CFA41A400699683 /* AIChat */ = {
 			isa = XCSwiftPackageProductDependency;

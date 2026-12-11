@@ -296,9 +296,11 @@ final class TabSidebarListViewController: NSViewController {
     private func configure(_ row: TabSidebarItemView, id: TabIdentifier, animated: Bool) {
         guard let (item, section) = itemsByID[id] else { return }
         let isTile = section == .pinned && configuration.showsPinnedGrid
+        // Pinned tabs rest on a fill as grid tiles and in the rail; the hover panel's list keeps them plain.
+        let hasFill = section == .pinned && (isTile || configuration.isCompact)
         let state = TabSidebarRowState(isSelected: id == content.selectedID, isPinned: section == .pinned, isCompact: configuration.isCompact,
                                        isGridTile: isTile,
-                                       tileFill: isTile && !isMorphing ? configuration.style.color(.controlsFillPrimary) : nil,
+                                       tileFill: hasFill && !isMorphing ? configuration.style.color(.containerFillTertiary) : nil,
                                        railRowWidth: configuration.isCompact ? configuration.railWidth - 2 * configuration.horizontalPadding : nil)
         row.configure(item: item, state: state, animated: animated)
     }

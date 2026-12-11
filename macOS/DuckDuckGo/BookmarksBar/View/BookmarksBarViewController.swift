@@ -259,6 +259,8 @@ final class BookmarksBarViewController: NSViewController {
         bookmarksBarScrollView.usesPredominantAxisScrolling = false
         bookmarksBarScrollView.horizontalScrollElasticity = .none
         bookmarksBarScrollView.verticalScrollElasticity = .none
+        // With the tab sidebar the bar sits under the titlebar; left automatic, leaving full screen shifts its items by the titlebar's height.
+        bookmarksBarScrollView.automaticallyAdjustsContentInsets = false
         bookmarksBarScrollView.contentView = clipView
 
         clippedItemsIndicator = MouseOverButton(frame: .zero)

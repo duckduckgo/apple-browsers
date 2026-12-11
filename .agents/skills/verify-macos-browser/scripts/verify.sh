@@ -212,11 +212,13 @@ pkill -INT -x screencapture; sleep 1; pkill -9 -x screencapture
 launchctl bootout "gui/$(id -u)/com.duckduckgo.macos.DBP.backgroundAgent.debug" 2>/dev/null
 for _ in 1 2 3 4 5; do pkill -f "$HOME/verify/" || break; sleep 1; done
 pkill -9 -f "$HOME/verify/"
+pkill -f "ddg-extension-update-testing-.*/serve_updates.py"   # the update test server outlives a killed app
 cd ~/Library
 data() { local t c; t=$(getconf DARWIN_USER_TEMP_DIR) c=$(getconf DARWIN_USER_CACHE_DIR)
     printf "%s\n" "Application Support/$1" "Caches/$1" "Containers/$1" "WebKit/$1" "HTTPStorages/$1" \
         "Saved Application State/$1.savedState" "Group Containers/"HKE973VLUW.* Caches/wide-event-validation-log.jsonl \
-        "$t$1" "$t"*"+$1" "$c$1" "$c"*"+$1"; }
+        "$t$1" "$t"*"+$1" "$c$1" "$c"*"+$1" \
+        "$HOME/Desktop/ddg-extension-update-testing" /tmp/ddg-extension-update-testing-*; }   # the update test profile
 data "$1" | while IFS= read -r p; do rm -rf "$p" 2>/dev/null; done   # macOS keeps the WebKit T/*+<bundle> folders: emptied
 defaults delete "$1" >/dev/null 2>&1; defaults delete com.duckduckgo.wide-pixel.storage >/dev/null 2>&1
 rm -f "Preferences/$1.plist" Preferences/com.duckduckgo.wide-pixel.storage.plist

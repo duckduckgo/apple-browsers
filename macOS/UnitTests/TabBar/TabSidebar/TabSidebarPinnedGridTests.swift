@@ -96,6 +96,26 @@ struct TabSidebarPinnedGridTests {
     }
 
     @available(macOS 13, *)
+    @Test("Tiles take their fill only once the grid has settled, so moving tiles don't stack it", .timeLimit(.minutes(1)))
+    func tileFillWaitsForSettle() throws {
+        let host = TabSidebarListHost(pinned: Self.pinned, pinnedTabsGrid: true)
+        defer { host.close() }
+        var configuration = host.list.configuration
+        configuration.layout = .compact
+        host.list.setConfiguration(configuration, animated: false)
+        host.settle()
+
+        configuration.layout = .expanded
+        host.list.setConfiguration(configuration, animated: true)
+        let moving = try #require(host.row("p1")).state
+        #expect(moving.isGridTile)
+        #expect(moving.tileFill == nil)
+
+        RunLoop.main.run(until: Date().addingTimeInterval(TabSidebarMetrics.Unfurl.expand.duration + 0.3))
+        #expect(try #require(host.row("p1")).state.tileFill != nil)
+    }
+
+    @available(macOS 13, *)
     @Test("Dragging a pinned tab over the grid drops before or after the tile under the pointer", .timeLimit(.minutes(1)))
     func gridReorderReadsBothAxes() {
         let host = TabSidebarListHost(pinned: Self.pinned, pinnedTabsGrid: true)

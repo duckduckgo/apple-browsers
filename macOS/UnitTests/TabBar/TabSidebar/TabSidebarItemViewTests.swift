@@ -291,4 +291,17 @@ struct TabBackgroundShapeTests {
         #expect(try pathBounds(displaysRamps: false) == CGRect(x: 0, y: 0, width: 200, height: 36))
         #expect(try pathBounds(displaysRamps: true) == CGRect(x: -12, y: 0, width: 224, height: 36))
     }
+
+    @available(macOS 13, *)
+    @Test("The sidebar's hover fills the plate; the tab bar's sits inset", .timeLimit(.minutes(1)))
+    func sidebarHoverMatchesPlate() throws {
+        func hoverFrame(displaysRamps: Bool) throws -> NSRect {
+            let view = TabBackgroundView(frame: NSRect(x: 0, y: 0, width: 200, height: 36))
+            view.displaysRamps = displaysRamps
+            view.layout()
+            return try #require(view.subviews.first { $0 is ColorView }).frame
+        }
+        #expect(try hoverFrame(displaysRamps: false) == NSRect(x: 0, y: 0, width: 200, height: 36))
+        #expect(try hoverFrame(displaysRamps: true) == NSRect(x: 4, y: 4, width: 192, height: 28))
+    }
 }

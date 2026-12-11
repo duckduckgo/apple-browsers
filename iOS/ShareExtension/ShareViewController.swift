@@ -35,7 +35,7 @@ class ShareViewController: SLComposeServiceViewController {
         static let openURLSelector = "openURL:"
     }
 
-    /// Set in the Info.plist of the builds that send images and PDFs to Duck.ai; Release leaves it out.
+    /// Absent from Release builds' Info.plist.
     private static let sharesFilesToAIChatKey = "AIChatShareFiles"
 
     private var hasStarted = false
@@ -48,9 +48,6 @@ class ShareViewController: SLComposeServiceViewController {
             return []
         }
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        // Images and PDFs, with any text, go to Duck.ai, which says what it couldn't attach, such as a mix or too many:
-        // activation can't limit a share made of several items as a whole. A web link, or any other file, keeps the
-        // browser's link and search path, as before.
         Self.sharedItems(in: providers) { [weak self] items in
             guard let self else { return }
             if items.goesToAIChat {
@@ -73,22 +70,18 @@ class ShareViewController: SLComposeServiceViewController {
         }
     }
 
-    /// What a share holds, as far as choosing between Duck.ai and the browser goes.
     struct SharedItems {
         var fileTypes: [UTType] = []
         var hasWebLink = false
         var hasOtherFile = false
 
-        /// Only images or PDFs, with any text.
         var goesToAIChat: Bool { !fileTypes.isEmpty && !hasWebLink && !hasOtherFile }
     }
 
-    /// Sorts each shared item, reading a file URL's type from its extension. Calls back on the main queue.
     private static func sharedItems(in providers: [NSItemProvider], completion: @escaping (SharedItems) -> Void) {
         let group = DispatchGroup()
         let lock = NSLock()
         var items = SharedItems()
-        // File URLs report on their own queues while this loop still runs, so every change takes the lock.
         func update(_ change: (inout SharedItems) -> Void) {
             lock.lock()
             change(&items)
@@ -123,7 +116,7 @@ class ShareViewController: SLComposeServiceViewController {
         }
     }
 
-    /// Same handoff as Ask Duck.ai, through the statistics group, the only one this extension has.
+    /// Uses the statistics group, the only app group this extension has.
     private func shareToAIChat(_ providers: [NSItemProvider]) {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "STATISTICS_APP_GROUP") as? String,
               let store = AIChatSharedContentStore.appGroup(group) else {
@@ -139,7 +132,6 @@ class ShareViewController: SLComposeServiceViewController {
                     return
                 }
                 self.openDeepLink(AIChatShareDeepLink.url(contentID: contentID, appBundleIdentifier: appBundleIdentifier)) { opened in
-                    // Nothing will read a share the app never opened for.
                     if !opened {
                         store.remove(contentID: contentID)
                     }
@@ -165,7 +157,6 @@ class ShareViewController: SLComposeServiceViewController {
 
     private func loadUrl(fromUrlProvider urlProvider: NSItemProvider) {
         urlProvider.loadItem(forTypeIdentifier: Identifier.url, options: nil) { [weak self] (item, _) in
-            // A file's URL is a local path, not a page the browser can open or a query to search for.
             if let url = item as? URL, !url.isFileURL {
                 self?.open(url: url)
             }
@@ -187,7 +178,6 @@ class ShareViewController: SLComposeServiceViewController {
         openDeepLink(URL(string: AppDeepLinkSchemes.quickLink.appending(url.absoluteString))!)
     }
 
-    /// `completion` gets whether the app opened, on the main queue. Before iOS 18 the route can't tell, so it reports true.
     private func openDeepLink(_ deepLink: URL, completion: ((Bool) -> Void)? = nil) {
         let selector = sel_registerName(Constants.openURLSelector)
         var responder = self as UIResponder?

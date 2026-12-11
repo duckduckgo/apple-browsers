@@ -315,6 +315,8 @@ final class TabBarItemCellView: NSView {
     override func layout() {
         super.layout()
 
+        // The sidebar's grid-rail morph lays out inside an animation, so the content moves with the cell instead of jumping ahead of it.
+        guard !isVertical else { return layout(widthStage: widthStage) }
         withoutAnimation {
             layout(widthStage: widthStage)
         }
@@ -324,8 +326,12 @@ final class TabBarItemCellView: NSView {
         mouseOverView.frame = bounds
 
         if backgroundView.frame != bounds {
-            withoutAnimation {
+            if isVertical {
                 backgroundView.frame = bounds
+            } else {
+                withoutAnimation {
+                    backgroundView.frame = bounds
+                }
             }
         }
 

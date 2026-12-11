@@ -394,9 +394,11 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         unifiedSuggestionsHost?.rideWithCard(glide)
     }
 
-    /// Calls `perform` once the content shows `mode`'s answer to the current text. A newer call replaces a pending one.
+    /// Calls `perform` once the content shows `mode`'s answer to the current text, or after a short timeout.
+    /// A newer call replaces a pending one.
     func whenContentResolves(for mode: TextEntryMode, perform: @escaping () -> Void) {
         contentResolvedObservation = contentResolvedPublisher(for: mode)
+            .merge(with: Just(true).delay(for: .seconds(Self.contentResolveTimeout), scheduler: DispatchQueue.main))
             .first { $0 }
             .sink { _ in perform() }
     }
@@ -411,11 +413,17 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             // The loader fetches an empty query when autocomplete is off.
             let query = appSettings.autocomplete ? switchBarHandler.currentText : ""
             guard let searchLoader, !query.isEmpty else { return Just(true).eraseToAnyPublisher() }
-            return searchLoader.$result.map { [weak searchLoader] _ in searchLoader?.lastCompletedFetchQuery == query }.eraseToAnyPublisher()
+            // Any result published after the switch is the loader's newest answer, even to text typed since.
+            return searchLoader.$result.dropFirst().map { _ in true }
+                .prepend(searchLoader.lastCompletedFetchQuery == query)
+                .eraseToAnyPublisher()
         case .aiChat:
             return duckAIStateRelay.map { $0?.settled ?? true }.eraseToAnyPublisher()
         }
     }
+
+    /// Content that never reports an answer still shows, so a mode switch can't leave it hidden.
+    private static let contentResolveTimeout: TimeInterval = 0.5
 
     func placeContentWithoutAnimation<Result>(_ changes: () -> Result) -> Result {
         guard let unifiedSuggestionsHost else { return changes() }

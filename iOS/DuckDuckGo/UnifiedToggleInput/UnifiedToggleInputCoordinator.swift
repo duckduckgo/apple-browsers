@@ -1944,6 +1944,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     func completeOmnibarDeactivation(resetView: Bool = true) -> Bool {
         guard isOmnibarSession else { return false }
         cancelPendingOmnibarFocus()
+        cancelPendingModeChange()
         inputMode = committedInputMode
         keyboardMonitor.disarm()
         displayState = .hidden
@@ -2302,7 +2303,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - Toggle State Persistence
 
-    /// A pick on the resting card is the user's mode switch; the session that starts from it lays the card out for the mode.
+    /// A pick on the resting card is the user's mode switch. Its state commits now; the session that starts
+    /// from it lays the card out for the mode, so the page never resizes for it.
     private func switchRestingCardMode(to mode: TextEntryMode) {
         let effectiveMode = effectiveInputMode(for: mode)
         guard effectiveMode != inputMode else { return }
@@ -2310,7 +2312,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             pixelReporter.reportModeSwitched(to: effectiveMode, currentText: currentText, defaultOmnibarMode: aiChatSettings.defaultOmnibarMode)
         }
         inputMode = effectiveMode
+        committedInputMode = effectiveMode
+        updateInitialPromptPreparationState()
         syncInputBehaviorToHandler()
+        updateFloatingReturnKeyState()
+        promptLengthGate.refresh()
+        recordUserChoiceToStore()
         modeChangeSubject.send(effectiveMode)
     }
 
@@ -3206,19 +3213,28 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
             changeInputMode(to: mode, in: vc)
             return
         }
-        pendingModeChange = Self.keyboardSwitched.sink { [weak self, weak vc] _ in
+        pendingModeChange = Self.keyboardSwitched.sink { [weak self, weak vc] didShow in
             guard let self, let vc else { return }
+            guard didShow else { return cancelPendingModeChange() }
             pendingModeChange = nil
             Self.withAnimationsEnabled { self.changeInputMode(to: mode, in: vc) }
         }
     }
 
-    /// The keyboard shows after a reload, or goes away.
-    private static var keyboardSwitched: AnyPublisher<Notification, Never> {
-        NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)
-            .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification))
+    /// True once the reloaded keyboard shows, false if it goes away first.
+    private static var keyboardSwitched: AnyPublisher<Bool, Never> {
+        NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification).map { _ in true }
+            .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification).map { _ in false })
             .first()
             .eraseToAnyPublisher()
+    }
+
+    /// Drops a picked mode whose keyboard never came in, putting the keys and the toggle back on the current mode.
+    private func cancelPendingModeChange() {
+        guard pendingModeChange != nil else { return }
+        pendingModeChange = nil
+        viewController.cancelKeyboardAhead()
+        viewController.setInputMode(inputMode, animated: false)
     }
 
     /// UIKit can post keyboard notifications with animations off, which would make the mode change snap.

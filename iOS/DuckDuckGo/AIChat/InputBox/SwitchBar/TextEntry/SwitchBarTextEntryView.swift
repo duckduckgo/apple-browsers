@@ -141,6 +141,12 @@ class SwitchBarTextEntryView: UIView {
         return true
     }
 
+    /// Puts the keys back on the committed mode when a picked mode is dropped.
+    func cancelKeyboardAhead(style: Style) {
+        guard keyboardModeAhead != nil || self.style != style else { return }
+        _ = switchKeyboardAhead(to: currentMode, style: style)
+    }
+
     /// Pass `animated: false` when the caller drives its own animation — the snapshot crossfade
     /// would otherwise capture the old layout and drift as the parent moves.
     func setVoiceButtonAppearance(_ appearance: VoiceButtonAppearance, animated: Bool = true) {

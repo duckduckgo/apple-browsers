@@ -105,7 +105,7 @@ class MainViewCoordinator {
     var unifiedInputContentContainer: UIView!
     /// Owned so a subsequent show can cancel an in-flight dismiss and skip the stale completion.
     private var omnibarDismissAnimator: UIViewPropertyAnimator?
-    private var actionsAfterOmnibarDismissStops: [() -> Void] = []
+    private var actionsAfterOmnibarDismissFinishes: [() -> Void] = []
     var isOmnibarDismissInProgress: Bool { omnibarDismissAnimator != nil }
     /// Stationary focused-content snapshot retained until dismiss ends or is interrupted.
     private var omnibarDismissContentSnapshot: UIView?
@@ -838,13 +838,14 @@ class MainViewCoordinator {
             guard let self else { return }
             self.omnibarDismissAnimator = nil
             self.isInlineInputDismissInProgress = false
-            defer { self.runActionsAfterOmnibarDismissStops() }
             // Interrupted / superseded: still drop transient dismiss chrome, but skip finish so a concurrent show wins.
             guard position == .end else {
+                self.actionsAfterOmnibarDismissFinishes = []
                 input?.restoreGlassAfterOmnibarTransition()
                 self.performOmnibarDismissInterruptCleanup()
                 return
             }
+            defer { self.runActionsAfterOmnibarDismissFinishes() }
             self.omnibarDismissInterruptCleanup = nil
             self.removeOmnibarDismissContentSnapshot()
             self.finishUnifiedToggleInputOmnibarDismiss(reattachingOmnibar: reattachingOmnibar)
@@ -856,18 +857,18 @@ class MainViewCoordinator {
         resigningInput?()
     }
 
-    /// Runs `action` once the dismiss in flight stops, finished or interrupted; at once when none is in flight.
-    func whenOmnibarDismissStops(_ action: @escaping () -> Void) {
+    /// Runs `action` once the dismiss in flight finishes, at once when none is in flight; a show that interrupts it drops `action`.
+    func whenOmnibarDismissFinishes(_ action: @escaping () -> Void) {
         guard omnibarDismissAnimator != nil else {
             action()
             return
         }
-        actionsAfterOmnibarDismissStops.append(action)
+        actionsAfterOmnibarDismissFinishes.append(action)
     }
 
-    private func runActionsAfterOmnibarDismissStops() {
-        let actions = actionsAfterOmnibarDismissStops
-        actionsAfterOmnibarDismissStops = []
+    private func runActionsAfterOmnibarDismissFinishes() {
+        let actions = actionsAfterOmnibarDismissFinishes
+        actionsAfterOmnibarDismissFinishes = []
         actions.forEach { $0() }
     }
 

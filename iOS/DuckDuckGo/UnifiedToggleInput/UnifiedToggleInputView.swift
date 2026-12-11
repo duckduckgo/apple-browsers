@@ -1350,6 +1350,10 @@ final class UnifiedToggleInputView: UIView {
         textEntryView.switchKeyboardAhead(to: mode, style: textEntryStyle(for: mode))
     }
 
+    func cancelKeyboardAhead() {
+        textEntryView.cancelKeyboardAhead(style: textEntryStyle(for: handler.currentToggleState))
+    }
+
     private func textEntryStyle(for mode: TextEntryMode) -> SwitchBarTextEntryView.Style {
         mode == .aiChat ? .multiLine : .singleLine
     }

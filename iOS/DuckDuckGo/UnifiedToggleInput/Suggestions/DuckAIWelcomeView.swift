@@ -80,13 +80,13 @@ struct DuckAIWelcomeView: View {
         return Font(UIFontMetrics(forTextStyle: .title2).scaledFont(for: font))
     }
 
+    /// Underlines only the inserted word, even where the translation repeats it.
     private static var message: AttributedString {
-        let word = UserText.aiChatFocusedWelcomePrivate
-        var message = AttributedString(String(format: UserText.aiChatFocusedWelcomeMessage, word))
-        if let range = message.range(of: word) {
-            message[range].underlineStyle = .single
-        }
-        return message
+        var word = AttributedString(UserText.aiChatFocusedWelcomePrivate)
+        word.underlineStyle = .single
+        let parts = UserText.aiChatFocusedWelcomeMessage.components(separatedBy: "%@")
+        guard parts.count == 2 else { return AttributedString(String(format: UserText.aiChatFocusedWelcomeMessage, UserText.aiChatFocusedWelcomePrivate)) }
+        return AttributedString(parts[0]) + word + AttributedString(parts[1])
     }
 
     private enum Metrics {

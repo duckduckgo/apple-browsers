@@ -203,8 +203,8 @@ enum TabSidebarMetrics {
         let duration: TimeInterval
         let timing: CAMediaTimingFunction
 
-        /// A gentle start and a long, soft landing, so the width is seen to travel rather than jump.
-        static let curve = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
+        /// Travel spread across the middle of the move, so the width is seen to slide rather than snap.
+        static let curve = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.15, 1)
         static let expand = Unfurl(duration: 0.3, timing: curve)
         /// Closing is a little quicker.
         static let collapse = Unfurl(duration: 0.25, timing: curve)

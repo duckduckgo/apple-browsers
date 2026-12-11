@@ -601,6 +601,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     let webViewDidReceiveRedirectPublisher = PassthroughSubject<Void, Never>()
     let webViewDidFailNavigationPublisher = PassthroughSubject<Void, Never>()
     let webViewRenderingProgressDidChangePublisher = PassthroughSubject<Void, Never>()
+    private let firstVisuallyNonEmptyLayoutPublisher = PassthroughSubject<Void, Never>()
     /// Fires on same-document (SPA) navigations, which `webViewDidFinishNavigationPublisher` filters out.
     let webViewDidPerformSameDocumentNavigationPublisher = PassthroughSubject<Void, Never>()
 
@@ -1277,11 +1278,11 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
             // Turn that off before any navigation starts: once one has, WebKit keeps showing the old
             // frame and the change only lands with the new page's first paint.
             webView.setValue(false, forKey: "drawsBackground")
-            // Restore the default only once the loaded page is on screen: restoring it earlier, e.g. when the tab
-            // was shown just before the load ended, paints white for a frame or two before the page's own frame.
-            webView.publisher(for: \.isLoading)
-                .drop(while: { !$0 })
-                .first(where: { !$0 })
+            // Restore the default once the page's first frame is on screen, so pages without a background of
+            // their own get white early. Restoring before that frame paints white for a frame or two, and a web
+            // view outside a window gets a fresh frame when it's added, so wait for that too.
+            firstVisuallyNonEmptyLayoutPublisher
+                .first()
                 .flatMap { [weak webView] _ -> AnyPublisher<Void, Never> in
                     guard let webView else { return Empty().eraseToAnyPublisher() }
                     return webView.publisher(for: \.superview).compactMap { $0 }.first().asVoid().eraseToAnyPublisher()
@@ -1678,6 +1679,9 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
     }
 
     func renderingProgressDidChange(progressEvents: UInt) {
+        if progressEvents & _WKRenderingProgressEvents.firstVisuallyNonEmptyLayout.rawValue != 0 {
+            firstVisuallyNonEmptyLayoutPublisher.send()
+        }
         // Emit only after first paint event, when the white background content is not visible anymore
         if progressEvents >= _WKRenderingProgressEvents.firstVisuallyNonEmptyLayout.rawValue {
             webViewRenderingProgressDidChangePublisher.send()

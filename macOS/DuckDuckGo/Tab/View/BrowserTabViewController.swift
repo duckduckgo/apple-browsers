@@ -153,6 +153,7 @@ final class BrowserTabViewController: NSViewController {
     private var pinnedTabsDelegatesCancellable: AnyCancellable?
     private var keyWindowSelectedTabCancellable: AnyCancellable?
     private var contentOverlayWindowResizeCancellable: AnyCancellable?
+    private var webViewContainerAppearanceCancellable: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
 
     private weak var previouslySelectedTab: Tab?
@@ -672,12 +673,17 @@ final class BrowserTabViewController: NSViewController {
         let container = WebViewContainerView(tab: tab, webView: webView, frame: view.bounds)
         self.webViewContainer = container
         // The tab keeps a web view transparent until its first page is on screen; show a dark-aware background behind it.
+        webViewContainerAppearanceCancellable = nil
         if webView.value(forKey: "drawsBackground") as? Bool == false {
             container.wantsLayer = true
+            // A CGColor doesn't follow appearance changes, so resolve it again on each change.
             let background = NSColor(singleUseColor: .duckAIWebViewBackground)
-            container.effectiveAppearance.performAsCurrentDrawingAppearance {
-                container.layer?.backgroundColor = background.cgColor
-            }
+            webViewContainerAppearanceCancellable = container.publisher(for: \.effectiveAppearance)
+                .sink { [weak container] appearance in
+                    appearance.performAsCurrentDrawingAppearance {
+                        container?.layer?.backgroundColor = background.cgColor
+                    }
+                }
         }
         self.webViewContainer?.setContentHuggingPriority(.defaultLow, for: .vertical)
         self.webViewContainer?.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)

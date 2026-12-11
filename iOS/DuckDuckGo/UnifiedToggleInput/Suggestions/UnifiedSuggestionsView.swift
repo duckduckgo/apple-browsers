@@ -82,11 +82,6 @@ struct UnifiedSuggestionsView: View {
                      isVisible: showsRedesignedSearchModules)
     }
 
-    /// The welcome stands in for the page, so it carries the page's messages; favorites give way to it.
-    private var welcomeMessages: NewTabPageMessagesModel? {
-        viewModel.content.isDuckAIWelcome ? favoritesPresentation.viewController?.messagesModel : nil
-    }
-
     private var showsRecentChatsList: Bool {
         usesScrollableEscapeHatch && mode == .aiChat && !viewModel.content.isDuckAIWelcome
     }
@@ -106,16 +101,12 @@ struct UnifiedSuggestionsView: View {
             if usesRedesignedNewTabPageLayout {
                 RedesignedFocusedSearchModulesView(embeddedModules: embeddedModules,
                                                    recentChats: showsRecentChatsList ? viewModel.listViewModel(for: .recents) : nil,
-                                                   showsDuckAIWelcome: viewModel.content.isDuckAIWelcome,
-                                                   welcomeMessages: welcomeMessages,
                                                    escapeHatch: escapeHatch,
                                                    showsEscapeHatch: showsFocusedLayerEscapeHatch,
-                                                   syncPromo: syncPromo,
+                                                   syncPromo: usesScrollableEscapeHatch ? syncPromo : nil,
                                                    isAddressBarAtBottom: isAddressBarAtBottom,
                                                    placesEscapeHatchAboveInput: placesEscapeHatchAboveInput,
                                                    isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
-                                                   inputBottomClearance: viewModel.inputBottomClearance,
-                                                   welcomeBand: viewModel.welcomeBand,
                                                    cardRide: viewModel.cardRide,
                                                    contentTopInset: viewModel.contentTopInset,
                                                    usesScrollableEscapeHatch: usesScrollableEscapeHatch,
@@ -141,25 +132,24 @@ struct UnifiedSuggestionsView: View {
                     }
                     .transition(.identity)
                     .modifier(FocusedContentDismissFade(isFadingOut: usesScrollableEscapeHatch && viewModel.isFadingOut))
-                legacyLayoutWelcome
+            }
+            if viewModel.content.isDuckAIWelcome && !viewModel.isFireTab {
+                duckAIWelcome
             }
         }
     }
 
-    /// The legacy page lays its sections from the top, so over it the welcome stacks them above the card itself.
-    private var legacyLayoutWelcome: some View {
-        let isVisible = viewModel.content.isDuckAIWelcome && !viewModel.isFireTab
-        return DuckAIWelcomeStackView(syncPromo: syncPromo,
-                                      messagesModel: welcomeMessages,
-                                      escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
-                                      isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
-                                      inputBottomClearance: viewModel.inputBottomClearance,
-                                      welcomeBand: viewModel.welcomeBand,
-                                      cardRide: viewModel.cardRide)
-            .opacity(isVisible ? 1 : 0)
-            .allowsHitTesting(isVisible)
-            .accessibilityHidden(!isVisible)
-            .transition(.identity)
+    /// Stacks the page's sections, the escape hatch included, above a bottom card, whichever page sits behind.
+    private var duckAIWelcome: some View {
+        DuckAIWelcomeStackView(syncPromo: syncPromo,
+                               messagesModel: favoritesPresentation.viewController?.messagesModel,
+                               escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
+                               showsEscapeHatch: showsFocusedLayerEscapeHatch,
+                               isEscapeHatchHeld: viewModel.isEscapeHatchHeld,
+                               usesRedesignedEscapeHatch: usesRedesignedNewTabPageLayout,
+                               inputBottomClearance: viewModel.inputBottomClearance,
+                               welcomeBand: viewModel.welcomeBand,
+                               cardRide: viewModel.cardRide)
             .modifier(FocusedContentDismissFade(isFadingOut: viewModel.isFadingOut))
     }
 

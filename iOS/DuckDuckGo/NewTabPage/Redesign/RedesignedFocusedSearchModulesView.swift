@@ -19,27 +19,20 @@
 
 import DesignResourcesKit
 import SwiftUI
-import UIComponents
 
 struct RedesignedFocusedSearchModulesView: View {
     /// Set when no live page sits behind the editor (a loaded web page), so this view draws the modules itself.
     var embeddedModules: EmbeddedModules?
     var recentChats: SuggestionsListViewModel?
-    /// Duck.ai's welcome, shown above a bottom input card.
-    var showsDuckAIWelcome = false
-    /// The page's messages, stacked above the escape hatch under the welcome.
-    var welcomeMessages: NewTabPageMessagesModel?
     var escapeHatch: EscapeHatchModel?
     /// Whether the escape hatch shows here. It stays laid out while hidden, so a mode switch never animates it in.
     var showsEscapeHatch = true
     var syncPromo: AnyView?
     var isAddressBarAtBottom = false
-    /// The input card sits at the bottom, so the hatch sits right above it instead of leading the content.
+    /// The input card sits at the bottom, where the Duck.ai welcome stacks the hatch above it instead.
     var placesEscapeHatchAboveInput = false
     /// Hidden while the card moves, until the hatch rides in with it.
     var isEscapeHatchHeld = false
-    var inputBottomClearance: CGFloat = 0
-    var welcomeBand = DuckAIWelcomeBand()
     var cardRide = FocusedCardRide()
     var contentTopInset: CGFloat = 0
     var usesScrollableEscapeHatch = true
@@ -50,8 +43,16 @@ struct RedesignedFocusedSearchModulesView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if let escapeHatch, !placesEscapeHatchAboveInput {
-                        escapeHatchView(escapeHatch)
+                        RedesignedEscapeHatchView(model: escapeHatch)
+                            .modifier(EmbeddedEscapeHatchGeometryReader())
+                            .frame(maxWidth: .infinity)
                             .padding(.top, RedesignedNewTabPageModulesView.Metrics.moduleGap)
+                            .padding(.horizontal, 16)
+                            .opacity(showsEscapeHatch && !isEscapeHatchHeld ? 1 : 0)
+                            .allowsHitTesting(showsEscapeHatch)
+                            .accessibilityHidden(!showsEscapeHatch)
+                            .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+                            .modifier(RidesWithFocusedCard(ride: cardRide))
                             .transition(.identity)
                     }
                     if let embeddedModules {
@@ -99,48 +100,6 @@ struct RedesignedFocusedSearchModulesView: View {
             .modifier(FocusedContentVerticalBounce(isEnabled: usesScrollableEscapeHatch))
             .scrollDismissesKeyboardIfAvailable()
         }
-        // The reader spans the whole area above the input; the scroll view only spans its content.
-        .overlay(alignment: .bottom) {
-            if showsDuckAIWelcome {
-                welcomeAboveInput
-            } else if let escapeHatch, placesEscapeHatchAboveInput {
-                escapeHatchAboveInput(escapeHatch)
-            }
-        }
-    }
-
-    /// Placed from the host's bottom edge, so it lands with the card instead of riding the safe area's animation.
-    private func escapeHatchAboveInput(_ escapeHatch: EscapeHatchModel) -> some View {
-        escapeHatchView(escapeHatch)
-            .padding(.bottom, inputBottomClearance + Metrics.escapeHatchGapAboveInput)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .ignoresSafeArea(.container, edges: .bottom)
-            .transition(.identity)
-    }
-
-    private var welcomeAboveInput: some View {
-        DuckAIWelcomeStackView(syncPromo: syncPromo,
-                               messagesModel: welcomeMessages,
-                               escapeHatch: placesEscapeHatchAboveInput ? escapeHatch : nil,
-                               showsEscapeHatch: showsEscapeHatch,
-                               isEscapeHatchHeld: isEscapeHatchHeld,
-                               usesRedesignedEscapeHatch: true,
-                               inputBottomClearance: inputBottomClearance,
-                               welcomeBand: welcomeBand,
-                               cardRide: cardRide)
-    }
-
-    private func escapeHatchView(_ escapeHatch: EscapeHatchModel) -> some View {
-        RedesignedEscapeHatchView(model: escapeHatch)
-            // Only the hatch leading the content reports its place, so the logo keeps clear of it.
-            .if(!placesEscapeHatchAboveInput) { $0.modifier(EmbeddedEscapeHatchGeometryReader()) }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 16)
-            .opacity(showsEscapeHatch && !isEscapeHatchHeld ? 1 : 0)
-            .allowsHitTesting(showsEscapeHatch)
-            .accessibilityHidden(!showsEscapeHatch)
-            .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
-            .modifier(RidesWithFocusedCard(ride: cardRide))
     }
 
     /// Lines the first module up with where the page draws it in Search mode.
@@ -153,7 +112,6 @@ struct RedesignedFocusedSearchModulesView: View {
     private enum Metrics {
         /// The UTI card's 8pt bottom margin plus the container's 4pt top bar clearance.
         static let topBarInputBottomMargin: CGFloat = 12
-        static let escapeHatchGapAboveInput: CGFloat = 8
     }
 }
 

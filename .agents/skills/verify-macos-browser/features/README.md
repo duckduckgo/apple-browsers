@@ -36,7 +36,8 @@ The quirks every proof meets, so the harness steps that handle them have a spec.
 - **Skip onboarding.** A wiped container opens the Welcome tab. In a VM, `build` brings the app to the front, presses
   `MainMenu.skipOnboarding` (Debug → Skip Onboarding) and retries up to five times until a regular tab replaced the
   Welcome tab and the app is frontmost; otherwise it stops with `ONBOARDING NOT SKIPPED`. `--keep-onboarding` keeps
-  it. On this Mac, nothing is wiped or skipped: the proof starts from whatever state the Debug app has.
+  it. To prove onboarding itself, press Debug → Reset Onboarding and open a new window (`onboarding.md`). On this
+  Mac, nothing is wiped or skipped: the proof starts from whatever state the Debug app has.
 - **Fresh state.** Duck.ai's own first-use state (accepted terms, chat history) lives in its web storage, which the
   VM wipe clears; on this Mac it doesn't, so a proof must not assume a first or a later visit.
 - **Duck.ai terms.** When Duck.ai asks to accept its terms ("Continue"), in a tab or the sidebar, press Continue
@@ -78,6 +79,9 @@ Keep implementation details out; name user paths, stable handles, required state
     Duck.ai mode (example `t6_duckai_tab`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
+- Onboarding
+  - [Welcome flow](./onboarding.md): the first-run Welcome tab, from "Hi there." to the search or Duck.ai junction,
+    its settings and where each exit lands (example `t9_onboarding`).
 - [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
   History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
 

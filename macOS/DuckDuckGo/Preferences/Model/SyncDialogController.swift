@@ -79,16 +79,13 @@ final class SyncDialogController {
     private let keyValueStore: KeyValueStoring
     private let diagnosisHelper: SyncDiagnosisHelper
     private let deviceNameProvider: @MainActor () -> String
+    private let syncSetupAttemptTracker: SyncSetupAttemptTracker?
 
     private enum Constants {
         static let authenticationCancelledPromptCountKey = "sync.authentication-cancelled-prompt.presented-count"
         static let authenticationCancelledPromptMaxPresentationCount = 2
     }
 
-    private static let defaultConnectionControllerFactory: (DDGSyncing, SyncConnectionControllerDelegate) -> SyncConnectionControlling = { syncService, delegate in
-        let device = deviceInfo()
-        return syncService.createConnectionController(deviceName: device.name, deviceType: device.type, delegate: delegate, attemptTracker: nil)
-    }
     private static let defaultCloseSetupConfirmation: @MainActor () async -> Bool = {
         NSAlert.syncCloseSetupConfirmation().runModal() == .alertFirstButtonReturn
     }
@@ -100,6 +97,7 @@ final class SyncDialogController {
 
     private var cancellables = Set<AnyCancellable>()
     private var syncPromoSource: String?
+    private var syncSetupEntryPoint: SyncSetupEntryPoint?
     private var authenticationCancelledPromptContinuation: (@MainActor () -> Void)?
     private var isFlowAuthenticationDeferred = false
     private var pendingFallbackAbandonedPixel: SyncSetupPixelKitEvent?
@@ -136,14 +134,22 @@ final class SyncDialogController {
         keyValueStore: KeyValueStoring = UserDefaults.standard,
         confirmCloseSetup: (@MainActor () async -> Bool)? = nil,
         confirmPairingV2Setup: (@MainActor (String) async -> Bool)? = nil,
-        deviceNameProvider: (@MainActor () -> String)? = nil
+        deviceNameProvider: (@MainActor () -> String)? = nil,
+        syncSetupAttemptTracker: SyncSetupAttemptTracker? = nil
     ) {
         self.confirmCloseSetup = confirmCloseSetup ?? SyncDialogController.defaultCloseSetupConfirmation
         self.confirmPairingV2Setup = confirmPairingV2Setup
         self.syncService = syncService
         self.userAuthenticator = userAuthenticator
         self.syncPausedStateManager = syncPausedStateManager
-        self.connectionControllerFactory = connectionControllerFactory ?? SyncDialogController.defaultConnectionControllerFactory
+        self.syncSetupAttemptTracker = syncSetupAttemptTracker
+        self.connectionControllerFactory = connectionControllerFactory ?? { syncService, delegate in
+            let device = SyncDialogController.deviceInfo()
+            return syncService.createConnectionController(deviceName: device.name,
+                                                          deviceType: device.type,
+                                                          delegate: delegate,
+                                                          attemptTracker: syncSetupAttemptTracker)
+        }
         self.featureFlagger = featureFlagger ?? Application.appDelegate.featureFlagger
         self.pixelFiring = pixelFiring
         self.keyValueStore = keyValueStore
@@ -188,6 +194,15 @@ final class SyncDialogController {
     func launchedFromSyncPromo(_ sender: Notification) {
         guard syncPromoSource.flatMap(SyncPairingURL.init(rawValue:)) == nil else { return }
         syncPromoSource = sender.userInfo?[SyncPromoManager.Constants.syncPromoSourceKey] as? String
+        syncSetupEntryPoint = sender.userInfo?[SyncPromoManager.Constants.syncSetupEntryPointKey] as? SyncSetupEntryPoint
+    }
+
+    private func startSyncSetupAttempt(setupMode: SyncSetupWideEventData.SetupMode) {
+        syncSetupAttemptTracker?.start(entryPoint: (syncSetupEntryPoint ?? .settingsPage).rawValue,
+                                       setupMode: setupMode,
+                                       existingAccount: syncService.account != nil,
+                                       flowVersion: SyncSetupWideEventData.FlowVersion(rawValue: syncSetupFlowVersion) ?? .v1,
+                                       uiVersion: .v2)
     }
 
     @MainActor
@@ -908,10 +923,17 @@ extension SyncDialogController: SyncSettingsViewHandling {
 
     @MainActor
     func syncWithAnotherDevicePressed(source: SyncDeviceButtonTouchpoint?) async {
+        await syncWithAnotherDevicePressed(source: source, entryPoint: nil)
+    }
+
+    @MainActor
+    func syncWithAnotherDevicePressed(source: SyncDeviceButtonTouchpoint?, entryPoint: SyncSetupEntryPoint?) async {
         if let source { // Must be if let so as not to override any existing source with nil
             syncPromoSource = source.rawValue
+            syncSetupEntryPoint = entryPoint ?? SyncSetupEntryPoint(source)
         }
 
+        startSyncSetupAttempt(setupMode: .multiDevice)
         isFlowAuthenticationDeferred = false
         guard await checkAuthenticated(setupSource: syncService.account == nil ? .settingsNotSynced : .settingsSynced,
                                        presentDialogOnCancel: true,
@@ -944,6 +966,7 @@ extension SyncDialogController: SyncSettingsViewHandling {
     @MainActor
     func syncWithServerPressed() async {
         pixelFiring?.fire(SyncSettingsPixelKitEvent.backUpThisDeviceTapped)
+        startSyncSetupAttempt(setupMode: .singleDevice)
         isFlowAuthenticationDeferred = true
         presentDialog(for: .syncAnotherDevicePrompt)
     }
@@ -951,6 +974,7 @@ extension SyncDialogController: SyncSettingsViewHandling {
     @MainActor
     func recoverDataPressed() async {
         pixelFiring?.fire(SyncSettingsPixelKitEvent.recoverSyncedDataTapped)
+        startSyncSetupAttempt(setupMode: .recovery)
         isFlowAuthenticationDeferred = true
         presentDialog(for: .recoverSyncedData)
     }

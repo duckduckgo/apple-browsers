@@ -147,52 +147,6 @@ extension DaxAnimation {
     )
 }
 
-// MARK: - Dax Animation Scaling
-
-extension DaxAnimation {
-
-    /// Below this height Dax is hidden rather than shrunk further.
-    static let minVisibleHeight: CGFloat = 170.0
-
-    /// Uniformly scales `size`, the left/right `bottomPadding` and `exitOffset`.
-    /// Keeps the already-resolved `position`: the large-screen choice was made at init.
-    func scaled(by scale: CGFloat) -> DaxAnimation {
-        let scaledSize = CGSize(width: size.width * scale, height: size.height * scale)
-        let scaledPosition: Position = {
-            switch position {
-            case .left(let bottomPadding, let xOffset):
-                return .left(bottomPadding: bottomPadding * scale, xOffset: xOffset)
-            case .right(let bottomPadding, let xOffset):
-                return .right(bottomPadding: bottomPadding * scale, xOffset: xOffset)
-            case .bottom, .absolute:
-                return position
-            }
-        }()
-        return DaxAnimation(
-            animationName: animationName,
-            size: scaledSize,
-            position: scaledPosition,
-            entranceOffset: entranceOffset,
-            exitOffset: exitOffset.map { CGPoint(x: -scaledSize.width, y: $0.y) },
-            twoStagesAnimation: twoStagesAnimation,
-            exitDuration: exitDuration,
-            fadeOut: fadeOut,
-            loop: loop,
-            fadeInTime: fadeInTime,
-            startDelay: startDelay
-        )
-    }
-
-    /// Scales down (never up) so Dax is at most `maxHeight` tall.
-    /// Returns `nil` when that would make Dax shorter than `minHeight`.
-    func scaledToFit(maxHeight: CGFloat, minHeight: CGFloat = DaxAnimation.minVisibleHeight) -> DaxAnimation? {
-        let targetHeight = min(size.height, maxHeight)
-        guard targetHeight >= minHeight else { return nil }
-        return targetHeight == size.height ? self : scaled(by: targetHeight / size.height)
-    }
-
-}
-
 // MARK: - Dax Animation Overlay
 
 /// Full-screen overlay that plays a Dax Lottie at the configured position. Z-order: background

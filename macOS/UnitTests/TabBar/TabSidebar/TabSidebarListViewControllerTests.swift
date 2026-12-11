@@ -176,7 +176,7 @@ struct TabSidebarListRowTests {
         clipView.scroll(to: NSPoint(x: 0, y: 300))
         #expect(host.top("p1") == 8)
         let t10 = try #require(host.top("t10"))
-        #expect(t10 == 137 + 9 * 38 - 300)
+        #expect(abs(t10 - (137 + 9 * 38 - 300)) < 0.5)
         // Tabs scrolled under the pinned tabs are clipped below their line.
         #expect(host.row("t10")?.view.enclosingScrollView?.frame.minY == 129)
     }

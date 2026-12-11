@@ -773,8 +773,7 @@ extension MainViewController {
     private func moveTopBarCardIfNeeded(for mode: TextEntryMode,
                                         coordinator: UnifiedToggleInputCoordinator,
                                         motion: FocusedCardMotion = .glide) {
-        guard movesTopBarCard(for: mode, coordinator: coordinator) else { return }
-        let placement = focusedCardPlacement(for: mode)
+        guard let placement = topBarCardDestination(for: mode, coordinator: coordinator) else { return }
         let backdrop = focusedCardBackdrop(coordinator: coordinator)
         let backdropView = view(for: backdrop, coordinator: coordinator)
         // The hatch rests on the card, so it moves with it instead of crossfading in place.
@@ -797,14 +796,16 @@ extension MainViewController {
         }
     }
 
-    private func movesTopBarCard(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> Bool {
-        coordinator.isOmnibarSession && appSettings.currentAddressBarPosition == .top
-            && focusedCardPlacement(for: mode) != coordinator.placement
+    /// Where the omnibar card moves for `mode`, or nil when it stays put.
+    private func topBarCardDestination(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> FocusedInputPlacement? {
+        guard coordinator.isOmnibarSession, appSettings.currentAddressBarPosition == .top else { return nil }
+        let placement = focusedCardPlacement(for: mode)
+        return placement != coordinator.placement ? placement : nil
     }
 
     /// The keys swap on tap and the card glides once the new keyboard is in, so the swap never stalls the glide.
     private func switchesKeyboardBeforeCardMove(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) -> Bool {
-        movesTopBarCard(for: mode, coordinator: coordinator) && coordinator.isInputEditing && keyboardShowing
+        topBarCardDestination(for: mode, coordinator: coordinator) != nil && coordinator.isInputEditing && keyboardShowing
     }
 
     /// Runs on the card's motion, so the card resizes for the picked mode on the same timing as it moves.

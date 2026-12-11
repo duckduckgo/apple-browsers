@@ -5530,6 +5530,9 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Blokuoja trečiųjų šalių stebėjimo priemones";
 
+/* Translations settings header description */
+"settings.translations.description.accuracy" = "„DuckDuckGo“ privačiai verčia puslapius tavo įrenginyje keliomis kalbomis. Vertimai gali būti ne visada tikslūs.";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Neapsaugotos svetainės";
 

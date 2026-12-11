@@ -5530,6 +5530,9 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Bloqueia rastreadores de terceiros";
 
+/* Translations settings header description */
+"settings.translations.description.accuracy" = "O DuckDuckGo traduz páginas de forma privada no teu dispositivo em alguns idiomas. As traduções podem nem sempre ser precisas.";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Sites desprotegidos";
 

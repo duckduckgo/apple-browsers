@@ -5530,6 +5530,9 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Blokira sledilnike tretjih oseb";
 
+/* Translations settings header description */
+"settings.translations.description.accuracy" = "DuckDuckGo zasebno prevaja strani v nekaj jezikih v vaši napravi. Prevodi morda niso vedno točni.";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Nezaščitene strani";
 

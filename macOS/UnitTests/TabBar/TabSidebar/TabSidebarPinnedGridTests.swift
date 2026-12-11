@@ -50,7 +50,7 @@ struct TabSidebarPinnedGridTests {
     }
 
     @available(macOS 13, *)
-    @Test("Tiles don't overlap, and tab rows start below the grid and its line", .timeLimit(.minutes(1)))
+    @Test("Tiles don't overlap, and tab rows start below the grid, which has no line under it", .timeLimit(.minutes(1)))
     func tilesSitAboveTabs() throws {
         let host = TabSidebarListHost(pinned: Self.pinned, pinnedTabsGrid: true)
         defer { host.close() }
@@ -62,8 +62,9 @@ struct TabSidebarPinnedGridTests {
         }
         #expect(tiles.map(\.minX) == [8, 131, 8, 131, 8])
         #expect(tiles.map(\.minY) == [8, 8, 50, 50, 92])
-        // Last tile row ends at 128; the line sits 8pt below it, and tabs 8pt below the line.
-        #expect(try frame(host, "t1").minY == 145)
+        // Last tile row ends at 128; with no line under the grid, tabs start 8pt below it.
+        #expect(try frame(host, "t1").minY == 136)
+        #expect(host.collectionViews().allSatisfy { $0.visibleSupplementaryViews(ofKind: TabSidebarListLayout.separatorKind).isEmpty })
     }
 
     @available(macOS 13, *)

@@ -21,6 +21,7 @@ import UIKit
 import BrowserServicesKit
 import Core
 import Bookmarks
+import Common
 import DesignResourcesKit
 import PixelKit
 
@@ -344,7 +345,8 @@ extension TabSwitcherViewController {
             onBookmarkSelected: { [weak self] in self?.selectModeBookmarkSelected() },
             onCloseOther: { [weak self] in self?.selectModeCloseOtherTabs() },
             onCloseSelected: { [weak self] in self?.selectModeCloseSelectedTabs() },
-            onBookmarkAll: { [weak self] in self?.selectModeBookmarkAll() }
+            onBookmarkAll: { [weak self] in self?.selectModeBookmarkAll() },
+            makeAskDuckAIAction: { [weak self] in self?.makeMultiSelectionAskDuckAIAction() }
         ))
     }
 
@@ -383,6 +385,10 @@ extension TabSwitcherViewController {
         return menuBuilder.longPressMenu(state: state, actions: TabSwitcherLongPressMenuActions(
             onShare: { [weak self] in self?.longPressMenuShareLinks(tabs: tabs) },
             onBookmark: { [weak self] in self?.longPressMenuBookmarkTabs(indexPaths: indexPaths) },
+            makeMultiSelectionAskDuckAIAction: { [weak self] in
+                guard !tabs.isEmpty, tabs.count == indexPaths.count else { return nil }
+                return self?.makeMultiSelectionAskDuckAIAction(including: tabs)
+            },
             onSelect: { [weak self] in self?.longPressMenuSelectTabs(indexPaths: indexPaths) },
             onClose: { [weak self] in self?.longPressMenuCloseTabs(indexPaths: indexPaths) },
             onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) },
@@ -451,6 +457,39 @@ extension TabSwitcherViewController {
 
 // MARK: Select mode menu actions
 extension TabSwitcherViewController {
+
+    private func multiSelectionAIChatTabs(including contextTabs: [Tab]) -> [Tab] {
+        let feature = aiChatMenusFeature
+        guard isEditing, feature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
+        let orderedTabs = selectedTabs.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
+        guard contextTabs.isEmpty || Set(contextTabs.map(\.uid)).isSubset(of: orderedTabs.map(\.uid)) else { return [] }
+        return feature.eligibleMultiSelection(in: orderedTabs,
+                                              isPhone: DevicePlatform.isIphone,
+                                              configuredLimit: aiChatSettings.aiChatAttachMoreTabsLimit)
+    }
+
+    private func makeMultiSelectionAskDuckAIAction(including contextTabs: [Tab] = []) -> (() -> Void)? {
+        let tabs = multiSelectionAIChatTabs(including: contextTabs)
+        guard !tabs.isEmpty else { return nil }
+        return { [weak self] in
+            guard let self, self.multiSelectionAIChatTabs(including: contextTabs).map(\.uid) == tabs.map(\.uid) else { return }
+            self.openAIChatWithTabs(tabs)
+        }
+    }
+
+    func restoreMultiSelection(tabIDs: Set<TabUID>) {
+        let indexPaths = tabsModel.tabs.enumerated().compactMap { index, tab in
+            tabIDs.contains(tab.uid) ? IndexPath(row: index, section: 0) : nil
+        }
+        guard !indexPaths.isEmpty else { return }
+        transitionToMultiSelect()
+        for indexPath in indexPaths {
+            collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
+            (collectionView.cellForItem(at: indexPath) as? TabViewCell)?.refreshSelectionAppearance()
+        }
+        updateUIForSelectionMode()
+        refreshTitleViews()
+    }
 
     func selectModeCloseSelectedTabs() {
         self.closeTabs(withIndexPaths: selectedTabs,

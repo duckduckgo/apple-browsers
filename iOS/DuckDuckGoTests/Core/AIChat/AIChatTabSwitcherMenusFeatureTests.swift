@@ -48,4 +48,28 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         flags.enabledFeatureFlags = []
         XCTAssertFalse(feature.isAvailable)
     }
+
+    func testMultiSelectionCountsOnlyEligibleTabsOnPhone() {
+        let pages = (1...4).map { index in
+            Tab(uid: "web-\(index)", link: Link(title: nil, url: URL(string: "https://example.com/\(index)")!), fireTab: false)
+        }
+        let excluded = [
+            Tab(uid: "home", fireTab: false),
+            Tab(uid: "chat", link: Link(title: nil, url: URL(string: "https://duck.ai")!), fireTab: false),
+        ]
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
+        let mixedSelection = [pages[0], excluded[0], pages[1], excluded[1], pages[2]]
+
+        let eligible = feature.eligibleMultiSelection(in: mixedSelection, isPhone: true, configuredLimit: 3)
+        XCTAssertEqual(eligible.map(\.uid), ["web-1", "web-2", "web-3"])
+        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true, configuredLimit: 2).isEmpty)
+        let withinLowerLimit = [pages[0], excluded[0], pages[1], excluded[1]]
+        XCTAssertEqual(feature.eligibleMultiSelection(in: withinLowerLimit, isPhone: true, configuredLimit: 2).map(\.uid), ["web-1", "web-2"])
+        XCTAssertTrue(feature.eligibleMultiSelection(in: pages, isPhone: true, configuredLimit: 4).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: excluded, isPhone: true, configuredLimit: 3).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: false, configuredLimit: 3).isEmpty)
+        flags.enabledFeatureFlags = []
+        XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true, configuredLimit: 3).isEmpty)
+    }
 }

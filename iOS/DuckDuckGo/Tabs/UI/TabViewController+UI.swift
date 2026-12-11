@@ -196,7 +196,9 @@ extension TabViewController {
         errorActionButtonFillWidthConstraint.priority = .defaultHigh
         let errorContentHeightConstraint = errorScrollView.contentLayoutGuide.heightAnchor.constraint(
             equalTo: errorScrollView.frameLayoutGuide.heightAnchor)
-        errorContentHeightConstraint.priority = .defaultHigh
+        // Below compression resistance, so the hidden error page never squeezes views stacked above it,
+        // such as contextual onboarding dialogs after a rotation.
+        errorContentHeightConstraint.priority = .defaultLow
         NSLayoutConstraint.activate([
             error.topAnchor.constraint(equalTo: safeArea.topAnchor),
             error.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor),

@@ -19,7 +19,7 @@
 import AppKit
 import DesignResourcesKitIcons
 
-/// The sidebar's scrolling list: pinned rows, a line, tab rows, and New Tab, which sticks to the foot once the list overflows.
+/// The sidebar's list: pinned rows and a line held at the top, tab rows scrolling under them, and New Tab, which sticks to the foot once the list overflows.
 @MainActor
 final class TabSidebarListViewController: NSViewController {
 
@@ -58,17 +58,15 @@ final class TabSidebarListViewController: NSViewController {
     private(set) var content = TabSidebarContent()
     private(set) var configuration: Configuration
 
-    private let listLayout = TabSidebarListLayout()
-    private lazy var collectionView = TabSidebarCollectionView()
-    private let scrollView = NSScrollView()
-    /// Holds the collection view: AppKit sizes a collection view that is the document itself, and flashes the scrollers each time.
-    private let documentView = TabSidebarFlippedView()
+    /// Pinned tabs stay put while tabs scroll, as the tab bar keeps them in a collection view of their own.
+    private let pinnedList = TabSidebarSectionList(section: .pinned)
+    private let tabsList = TabSidebarSectionList(section: .tabs)
+    private var lists: [TabSidebarSectionList] { [pinnedList, tabsList] }
     /// The list at its own width: the rail's when compact, however wide the host's clip still is.
     private let listContainer = TabSidebarFlippedView()
     private let stickyLine = TabSidebarColorView()
     private lazy var stickyNewTabButton = makeNewTabButton()
     private let insertionIndicator = TabSidebarColorView()
-    private var dataSource: NSCollectionViewDiffableDataSource<Int, TabIdentifier>!
     private var itemsByID: [TabIdentifier: (item: TabSidebarItem, section: Section)] = [:]
     /// The row this list is dragging, while it drags one.
     var draggingID: TabIdentifier?
@@ -93,43 +91,42 @@ final class TabSidebarListViewController: NSViewController {
         root.setAccessibilityLabel(UserText.tabSidebarAccessibilityLabel)
         root.setAccessibilityIdentifier("TabSidebar")
 
-        collectionView.collectionViewLayout = listLayout
-        collectionView.backgroundColors = [.clear]
-        collectionView.isSelectable = false
-        collectionView.register(TabSidebarItemView.self, forItemWithIdentifier: TabSidebarItemView.identifier)
-        collectionView.register(TabSidebarColorView.self, forSupplementaryViewOfKind: TabSidebarListLayout.separatorKind,
-                                withIdentifier: TabSidebarColorView.identifier)
-        collectionView.register(TabSidebarNewTabFooter.self, forSupplementaryViewOfKind: TabSidebarListLayout.newTabKind,
-                                withIdentifier: TabSidebarNewTabFooter.identifier)
-        collectionView.setAccessibilityElement(false)
-        collectionView.pinnedTabsLabel = UserText.tabSidebarPinnedTabs
-
-        documentView.addSubview(collectionView)
-        scrollView.documentView = documentView
-        scrollView.drawsBackground = false
-        scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = true
-        scrollView.horizontalScrollElasticity = .none
-        scrollView.contentView.drawsBackground = false
-        scrollView.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(listDidScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
-        scrollView.contentView.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(sizeDocumentView), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
-        listLayout.onContentHeightChange = { [weak self] in self?.sizeDocumentView() }
+        for list in lists {
+            setUp(list)
+        }
+        pinnedList.collectionView.pinnedTabsLabel = UserText.tabSidebarPinnedTabs
+        // Pinned tabs only scroll once they fill half the list; until then they don't bounce.
+        pinnedList.scrollView.verticalScrollElasticity = .none
 
         insertionIndicator.isHidden = true
         insertionIndicator.wantsLayer = true
         insertionIndicator.layer?.cornerRadius = TabSidebarMetrics.insertionIndicatorHeight / 2
         insertionIndicator.layer?.zPosition = 10
-        collectionView.addSubview(insertionIndicator)
+        tabsList.collectionView.addSubview(insertionIndicator)
 
-        listContainer.addSubview(scrollView)
+        listContainer.addSubview(pinnedList.scrollView)
+        listContainer.addSubview(tabsList.scrollView)
         listContainer.addSubview(stickyLine)
         listContainer.addSubview(stickyNewTabButton)
         root.addSubview(listContainer)
         view = root
 
-        dataSource = NSCollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
+        applySnapshot(animated: false)
+        applyConfiguration(animated: false)
+    }
+
+    private func setUp(_ list: TabSidebarSectionList) {
+        let collectionView = list.collectionView
+        collectionView.register(TabSidebarItemView.self, forItemWithIdentifier: TabSidebarItemView.identifier)
+        collectionView.register(TabSidebarColorView.self, forSupplementaryViewOfKind: TabSidebarListLayout.separatorKind,
+                                withIdentifier: TabSidebarColorView.identifier)
+        collectionView.register(TabSidebarNewTabFooter.self, forSupplementaryViewOfKind: TabSidebarListLayout.newTabKind,
+                                withIdentifier: TabSidebarNewTabFooter.identifier)
+        let clip = list.scrollView.contentView
+        NotificationCenter.default.addObserver(self, selector: #selector(listDidScroll), name: NSView.boundsDidChangeNotification, object: clip)
+        NotificationCenter.default.addObserver(self, selector: #selector(sizeDocumentViews), name: NSView.frameDidChangeNotification, object: clip)
+        list.layout.onContentHeightChange = { [weak self] in self?.sizeDocumentViews() }
+        list.dataSource = NSCollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
             let item = collectionView.makeItem(withIdentifier: TabSidebarItemView.identifier, for: indexPath)
             if let self, let row = item as? TabSidebarItemView {
                 row.delegate = self
@@ -137,7 +134,7 @@ final class TabSidebarListViewController: NSViewController {
             }
             return item
         }
-        dataSource.supplementaryViewProvider = { [weak self] collectionView, kind, indexPath in
+        list.dataSource.supplementaryViewProvider = { [weak self] collectionView, kind, indexPath in
             let view: NSView?
             switch kind {
             case TabSidebarListLayout.separatorKind:
@@ -156,8 +153,6 @@ final class TabSidebarListViewController: NSViewController {
             }
             return view as? (NSView & NSCollectionViewElement)
         }
-        applySnapshot(animated: false)
-        applyConfiguration(animated: false)
     }
 
     // MARK: - Updates
@@ -190,12 +185,14 @@ final class TabSidebarListViewController: NSViewController {
     private func rowsDidMove() {
         if let window = view.window, window.isVisible {
             let point = window.mouseLocationOutsideOfEventStream
-            for case let item as TabSidebarItemView in collectionView.visibleItems() {
+            for item in visibleRows {
                 item.refreshHover(atWindowPoint: point)
             }
         }
         guard let (id, anchor) = crashInfoAnchor else { return }
-        let isShown = crashIndicator(for: id) === anchor && collectionView.visibleRect.intersects(anchor.convert(anchor.bounds, to: collectionView))
+        let isShown = crashIndicator(for: id) === anchor && lists.contains { list in
+            anchor.isDescendant(of: list.collectionView) && list.collectionView.visibleRect.intersects(anchor.convert(anchor.bounds, to: list.collectionView))
+        }
         guard !isShown else { return }
         crashInfoAnchor = nil
         onAction(.dismissCrashInfo(id))
@@ -225,11 +222,15 @@ final class TabSidebarListViewController: NSViewController {
         stickyLine.color = style.color(.containerBorderPrimary)
         insertionIndicator.color = style.color(.accentPrimary)
         stickyNewTabButton.style = style
-        collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.separatorKind).forEach { ($0 as? TabSidebarColorView)?.color = style.color(.surfaceDecorationPrimary) }
-        collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.newTabKind).forEach { ($0 as? TabSidebarNewTabFooter)?.button.style = style }
-        listLayout.horizontalPadding = configuration.horizontalPadding
-        listLayout.showsPinnedGrid = configuration.showsPinnedGrid
+        for list in lists {
+            let collectionView = list.collectionView
+            collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.separatorKind).forEach { ($0 as? TabSidebarColorView)?.color = style.color(.surfaceDecorationPrimary) }
+            collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.newTabKind).forEach { ($0 as? TabSidebarNewTabFooter)?.button.style = style }
+            list.layout.horizontalPadding = configuration.horizontalPadding
+            list.layout.showsPinnedGrid = configuration.showsPinnedGrid
+        }
         reconfigureVisibleRows(animated: animated)
+        updateNewTabPlacement()
         view.needsLayout = true
         view.layoutSubtreeIfNeeded()
         scrollToSelection(animated: false)
@@ -238,19 +239,26 @@ final class TabSidebarListViewController: NSViewController {
 
     private func applySnapshot(animated: Bool) {
         indexItems()
-        var snapshot = NSDiffableDataSourceSnapshot<Int, TabIdentifier>()
-        snapshot.appendSections([Section.pinned.rawValue, Section.tabs.rawValue])
-        snapshot.appendItems(content.pinned.map(\.id), toSection: Section.pinned.rawValue)
-        snapshot.appendItems(content.tabs.map(\.id), toSection: Section.tabs.rawValue)
-        collectionView.hasPinnedSection = !content.pinned.isEmpty
+        pinnedList.collectionView.hasPinnedSection = !content.pinned.isEmpty
+        // Each list keeps both sections, so index paths name the same section in either.
+        func snapshot(of section: Section) -> NSDiffableDataSourceSnapshot<Int, TabIdentifier> {
+            var snapshot = NSDiffableDataSourceSnapshot<Int, TabIdentifier>()
+            snapshot.appendSections([Section.pinned.rawValue, Section.tabs.rawValue])
+            snapshot.appendItems(sectionItems(section).map(\.id), toSection: section.rawValue)
+            return snapshot
+        }
         guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            dataSource.apply(snapshot, animatingDifferences: false)
-            listLayout.invalidateLayout()
+            for list in lists {
+                list.dataSource.apply(snapshot(of: list.section), animatingDifferences: false)
+                list.layout.invalidateLayout()
+            }
             return
         }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = TabSidebarMetrics.rowMoveDuration
-            dataSource.apply(snapshot, animatingDifferences: true)
+            for list in lists {
+                list.dataSource.apply(snapshot(of: list.section), animatingDifferences: true)
+            }
         }, completionHandler: { [weak self] in
             MainActor.assumeMainThread { self?.rowsDidMove() }
         })
@@ -263,10 +271,13 @@ final class TabSidebarListViewController: NSViewController {
     }
 
     private func reconfigureVisibleRows(animated: Bool) {
-        for item in collectionView.visibleItems() {
-            guard let row = item as? TabSidebarItemView, !row.item.id.isEmpty else { continue }
+        for row in visibleRows where !row.item.id.isEmpty {
             configure(row, id: row.item.id, animated: animated)
         }
+    }
+
+    private var visibleRows: [TabSidebarItemView] {
+        lists.flatMap { $0.collectionView.visibleItems() }.compactMap { $0 as? TabSidebarItemView }
     }
 
     private func configure(_ row: TabSidebarItemView, id: TabIdentifier, animated: Bool) {
@@ -286,37 +297,41 @@ final class TabSidebarListViewController: NSViewController {
         let frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
         guard frame != listContainer.frame else { return }
         // Resizing keeps the list's top offset, as SwiftUI's scroll view does; the clip view would otherwise keep its bottom.
-        let top = listContainer.frame.height > 0 ? scrollView.contentView.bounds.minY : 0
+        let tops = lists.map { listContainer.frame.height > 0 ? $0.scrollView.contentView.bounds.minY : 0 }
         listContainer.frame = frame
         updateNewTabPlacement()
-        scrollView.tile()
-        collectionView.layoutSubtreeIfNeeded()
-        let maxTop = max(0, collectionView.frame.height - scrollView.contentView.bounds.height)
-        scrollView.contentView.scroll(to: NSPoint(x: 0, y: min(top, maxTop)))
-        scrollView.reflectScrolledClipView(scrollView.contentView)
+        for (list, top) in zip(lists, tops) {
+            let scrollView = list.scrollView
+            scrollView.tile()
+            list.collectionView.layoutSubtreeIfNeeded()
+            let maxTop = max(0, list.collectionView.frame.height - scrollView.contentView.bounds.height)
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: min(top, maxTop)))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        }
         // Hosts size the list after it appears (unfurl, window resize); keep the selected tab in view.
         scrollToSelection(animated: false)
     }
 
-    /// The list fills the clip's width, and its height or the content's, whichever is taller, as AppKit would size it.
-    @objc private func sizeDocumentView() {
-        let clip = scrollView.contentView.bounds.size
-        let size = NSSize(width: clip.width, height: max(listLayout.collectionViewContentSize.height, clip.height))
-        guard documentView.frame.size != size else { return }
-        documentView.setFrameSize(size)
-        collectionView.setFrameSize(size)
+    /// Each list fills its clip's width, and its height or the content's, whichever is taller, as AppKit would size it.
+    @objc private func sizeDocumentViews() {
+        for list in lists {
+            list.sizeDocumentView()
+        }
     }
 
-    /// New Tab follows the last tab until the list overflows, then sticks to the foot under a line.
+    /// Pinned tabs hold the top, up to half the list; New Tab follows the last tab until the list overflows, then sticks to the foot under a line.
     private func updateNewTabPlacement() {
         let bounds = listContainer.bounds
         let newTabBlock = TabSidebarMetrics.rowHeight + TabSidebarMetrics.newTabPadding
-        let isStuck = listLayout.listContentHeight + newTabBlock > bounds.height + 0.5
-        listLayout.showsNewTab = !isStuck
+        let pinnedHeight = pinnedList.layout.contentHeight(width: bounds.width)
+        let isStuck = pinnedHeight + tabsList.layout.contentHeight(width: bounds.width) + newTabBlock > bounds.height + 0.5
+        tabsList.layout.showsNewTab = !isStuck
         stickyLine.isHidden = !isStuck
         stickyNewTabButton.isHidden = !isStuck
         let stickyHeight = isStuck ? 1 + newTabBlock + TabSidebarMetrics.newTabPadding : 0
-        scrollView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - stickyHeight)
+        let pinnedAreaHeight = min(pinnedHeight, (bounds.height / 2).rounded())
+        pinnedList.scrollView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: pinnedAreaHeight)
+        tabsList.scrollView.frame = NSRect(x: 0, y: pinnedAreaHeight, width: bounds.width, height: max(0, bounds.height - pinnedAreaHeight - stickyHeight))
         stickyLine.frame = NSRect(x: 0, y: bounds.height - stickyHeight, width: bounds.width, height: 1)
         let padding = configuration.horizontalPadding
         stickyNewTabButton.frame = NSRect(x: padding, y: bounds.height - stickyHeight + 1 + TabSidebarMetrics.newTabPadding,
@@ -324,12 +339,15 @@ final class TabSidebarListViewController: NSViewController {
     }
 
     private func scrollToSelection(animated: Bool) {
-        guard let id = content.selectedID, let index = content.tabs.firstIndex(where: { $0.id == id }) else { return }
-        let indexPath = IndexPath(item: index, section: Section.tabs.rawValue)
+        guard let id = content.selectedID, let (_, section) = itemsByID[id],
+              let index = sectionItems(section).firstIndex(where: { $0.id == id }) else { return }
+        let indexPath = IndexPath(item: index, section: section.rawValue)
+        let list = self.list(section)
+        let scrollView = list.scrollView
         scrollView.tile()
-        collectionView.layoutSubtreeIfNeeded()
+        list.collectionView.layoutSubtreeIfNeeded()
         let visible = scrollView.contentView.bounds
-        guard visible.height > 0, let frame = listLayout.itemFrame(at: indexPath) else { return }
+        guard visible.height > 0, let frame = list.layout.itemFrame(at: indexPath) else { return }
         var origin = visible.origin
         if frame.minY < visible.minY {
             origin.y = frame.minY
@@ -361,12 +379,22 @@ final class TabSidebarListViewController: NSViewController {
         section == .pinned ? content.pinned : content.tabs
     }
 
+    private func list(_ section: Section) -> TabSidebarSectionList {
+        section == .pinned ? pinnedList : tabsList
+    }
+
+    /// The section's row frames, in its own collection view.
     private func rowFrames(_ section: Section) -> [Int: CGRect] {
         var frames: [Int: CGRect] = [:]
         for index in sectionItems(section).indices {
-            frames[index] = listLayout.itemFrame(at: IndexPath(item: index, section: section.rawValue))
+            frames[index] = list(section).layout.itemFrame(at: IndexPath(item: index, section: section.rawValue))
         }
         return frames
+    }
+
+    /// Where the drag is, in the section's collection view.
+    private func location(of info: NSDraggingInfo, in section: Section) -> NSPoint {
+        list(section).collectionView.convert(info.draggingLocation, from: nil)
     }
 
     enum Drop: Equatable {
@@ -380,10 +408,9 @@ final class TabSidebarListViewController: NSViewController {
 
     /// What a drop here would do, as the tab bar decides it.
     func drop(for info: NSDraggingInfo) -> Drop? {
-        let location = collectionView.convert(info.draggingLocation, from: nil)
         switch TabDrop.payload(of: info) {
         case .url(let url):
-            return .url(url, gap: gap(in: .tabs, at: location))
+            return .url(url, gap: gap(in: .tabs, at: location(of: info, in: .tabs)))
         case .text:
             return info.draggingPasteboard.string(forType: .string).map(Drop.text)
         case .tab:
@@ -391,18 +418,19 @@ final class TabSidebarListViewController: NSViewController {
             if (info.draggingSource as AnyObject?) === self, let draggingID {
                 // Pinned and unpinned tabs don't trade places; each section takes drops over its own rows.
                 guard let (_, section) = itemsByID[draggingID] else { return nil }
+                let location = location(of: info, in: section)
                 let zone = rowFrames(section).values.reduce(CGRect.null) { $0.union($1) }
                 guard zone.contains(location) else { return nil }
                 return .reorder(draggingID, section: section, gap: gap(in: section, at: location))
             }
-            return .tab(gap: gap(in: .tabs, at: location))
+            return .tab(gap: gap(in: .tabs, at: location(of: info, in: .tabs)))
         case nil:
             return nil
         }
     }
 
     private func isGrid(_ section: Section) -> Bool {
-        section == .pinned && listLayout.showsPinnedGrid
+        section == .pinned && pinnedList.layout.showsPinnedGrid
     }
 
     private func gap(in section: Section, at location: NSPoint) -> Int {
@@ -418,20 +446,19 @@ final class TabSidebarListViewController: NSViewController {
             insertionIndicator.isHidden = true
             return []
         }
-        let location = collectionView.convert(info.draggingLocation, from: nil)
         switch drop {
         case .reorder(let id, let section, let gap):
             let items = sectionItems(section)
             let source = items.firstIndex { $0.id == id }
             // Hidden when the drop would leave the order unchanged.
             let moves = source.flatMap { TabSidebarReorder.destinationIndex(movingFrom: $0, toGap: gap, count: items.count) } != nil
-            showInsertionIndicator(in: section, gap: moves ? gap : nil, at: location)
+            showInsertionIndicator(in: section, gap: moves ? gap : nil, at: location(of: info, in: section))
             return .private
         case .tab(let gap):
-            showInsertionIndicator(in: .tabs, gap: gap, at: location)
+            showInsertionIndicator(in: .tabs, gap: gap, at: location(of: info, in: .tabs))
             return .private
         case .url(_, let gap):
-            showInsertionIndicator(in: .tabs, gap: gap, at: location)
+            showInsertionIndicator(in: .tabs, gap: gap, at: location(of: info, in: .tabs))
             return .copy
         case .text:
             insertionIndicator.isHidden = true
@@ -444,6 +471,10 @@ final class TabSidebarListViewController: NSViewController {
         let spacing = TabSidebarMetrics.rowSpacing
         let frames = rowFrames(section)
         let thickness = TabSidebarMetrics.insertionIndicatorHeight
+        let collectionView = list(section).collectionView
+        if insertionIndicator.superview !== collectionView {
+            collectionView.addSubview(insertionIndicator)
+        }
         if isGrid(section) {
             guard let gap, let (x, tile) = TabSidebarReorder.indicatorX(forGap: gap, tileFrames: frames, near: location, spacing: TabSidebarPinnedGrid.spacing) else {
                 insertionIndicator.isHidden = true
@@ -497,10 +528,7 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
 
     /// The visible crash indicator of tab `id`, to anchor its explanation.
     func crashIndicator(for id: TabIdentifier) -> NSView? {
-        collectionView.visibleItems().lazy
-            .compactMap { $0 as? TabSidebarItemView }
-            .first { $0.item.id == id }?
-            .crashIndicator
+        visibleRows.first { $0.item.id == id }?.crashIndicator
     }
 
     func rowDidRequest(_ action: TabSidebarAction) {
@@ -518,7 +546,7 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
     func rowHoverDidChange(_ row: TabSidebarItemView) {
         if row.isHovered, draggingID == nil {
             onHoverChange((row.item.id, row.view.convert(row.view.bounds, to: nil)))
-        } else if !collectionView.visibleItems().contains(where: { ($0 as? TabSidebarItemView)?.isHovered == true }) {
+        } else if !visibleRows.contains(where: \.isHovered) {
             onHoverChange(nil)
         }
     }
@@ -603,6 +631,44 @@ private final class TabSidebarListRootView: NSView {
     }
 }
 
+/// One section's collection view in its own scroll view.
+@MainActor
+private final class TabSidebarSectionList {
+    let section: TabSidebarListViewController.Section
+    let layout: TabSidebarListLayout
+    let collectionView = TabSidebarCollectionView()
+    let scrollView = NSScrollView()
+    /// Holds the collection view: AppKit sizes a collection view that is the document itself, and flashes the scrollers each time.
+    let documentView = TabSidebarFlippedView()
+    var dataSource: NSCollectionViewDiffableDataSource<Int, TabIdentifier>!
+
+    init(section: TabSidebarListViewController.Section) {
+        self.section = section
+        layout = TabSidebarListLayout(section: section)
+        collectionView.collectionViewLayout = layout
+        collectionView.backgroundColors = [.clear]
+        collectionView.isSelectable = false
+        collectionView.setAccessibilityElement(false)
+        documentView.addSubview(collectionView)
+        scrollView.documentView = documentView
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.horizontalScrollElasticity = .none
+        scrollView.contentView.drawsBackground = false
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        scrollView.contentView.postsFrameChangedNotifications = true
+    }
+
+    func sizeDocumentView() {
+        let clip = scrollView.contentView.bounds.size
+        let size = NSSize(width: clip.width, height: max(layout.collectionViewContentSize.height, clip.height))
+        guard documentView.frame.size != size else { return }
+        documentView.setFrameSize(size)
+        collectionView.setFrameSize(size)
+    }
+}
+
 private final class TabSidebarCollectionView: NSCollectionView {
     var pinnedTabsLabel = ""
     var hasPinnedSection = false
@@ -673,8 +739,19 @@ extension TabSidebarPlateButton {
 
 // MARK: - Layout
 
-/// Pinned rows or the pinned grid, the line under them, full-width tab rows, then New Tab while it isn't stuck to the foot.
+/// Lays out one section: pinned rows or the pinned grid and the line under them, or full-width tab rows then New Tab while it isn't stuck to the foot.
 final class TabSidebarListLayout: NSCollectionViewLayout {
+
+    let section: TabSidebarListViewController.Section
+
+    init(section: TabSidebarListViewController.Section) {
+        self.section = section
+        super.init()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("TabSidebarListLayout: Bad initializer")
+    }
 
     static let separatorKind = "TabSidebarSeparator"
     static let newTabKind = "TabSidebarNewTab"
@@ -697,19 +774,18 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
     /// The list sizes the collection view to its content, as AppKit only does for a scroll view's document.
     var onContentHeightChange: () -> Void = {}
 
-    /// The list's height without New Tab: paddings, rows and the line.
-    var listContentHeight: CGFloat {
+    /// The section's height at `width`, without New Tab: paddings, rows and, under pinned tabs, the line.
+    func contentHeight(width: CGFloat) -> CGFloat {
         let metrics = TabSidebarMetrics.self
         let counts = self.counts
-        var height = metrics.listTopPadding + metrics.listBottomPadding
-        if counts.pinned > 0 {
-            height += pinnedGrid(width: currentWidth)?.height(tileCount: counts.pinned) ?? rowsHeight(counts.pinned)
-            height += 1 + 2 * metrics.listTopPadding
+        switch section {
+        case .pinned:
+            guard counts.pinned > 0 else { return 0 }
+            let rows = pinnedGrid(width: width)?.height(tileCount: counts.pinned) ?? rowsHeight(counts.pinned)
+            return 2 * metrics.listTopPadding + rows + 1
+        case .tabs:
+            return metrics.listTopPadding + metrics.listBottomPadding + (counts.tabs > 0 ? rowsHeight(counts.tabs) : 0)
         }
-        if counts.tabs > 0 {
-            height += rowsHeight(counts.tabs)
-        }
-        return height
     }
 
     private var currentWidth: CGFloat {
@@ -742,7 +818,7 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         supplementaryAttributes = [:]
         let rowWidth = self.rowWidth(width)
         let counts = self.counts
-        var y = metrics.listTopPadding
+        var y = section == .pinned && counts.pinned == 0 ? 0 : metrics.listTopPadding
 
         func addRows(count: Int, section: Int, spacing: CGFloat) {
             for index in 0..<count {
@@ -772,11 +848,13 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
             separator.frame = CGRect(x: metrics.separatorInset, y: y + metrics.listTopPadding, width: max(0, width - 2 * metrics.separatorInset), height: 1)
             attributes.append(separator)
             supplementaryAttributes[Self.separatorKind] = separator
-            y += 1 + 2 * metrics.listTopPadding
+            y += 1 + metrics.listTopPadding
         }
         addRows(count: counts.tabs, section: 1, spacing: metrics.rowSpacing)
-        y += metrics.listBottomPadding
-        if showsNewTab {
+        if section == .tabs {
+            y += metrics.listBottomPadding
+        }
+        if section == .tabs, showsNewTab {
             let newTab = NSCollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.newTabKind, with: IndexPath(item: 0, section: 1))
             newTab.frame = CGRect(x: horizontalPadding, y: y, width: rowWidth, height: metrics.rowHeight + metrics.newTabPadding)
             attributes.append(newTab)

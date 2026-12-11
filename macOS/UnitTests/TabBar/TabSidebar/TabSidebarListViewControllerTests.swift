@@ -57,15 +57,28 @@ final class TabSidebarListHost {
         NSPoint(x: x, y: window.contentView!.bounds.height - y)
     }
 
-    /// The rows on screen: the tab bar's cells, each driven by its collection view item.
-    func rows() -> [TabSidebarItemView] {
+    /// The pinned tabs' collection view, then the tabs'.
+    func collectionViews() -> [NSCollectionView] {
         var views: [NSView] = [list.view]
-        var collectionView: NSCollectionView?
-        while collectionView == nil, let view = views.popLast() {
-            collectionView = view as? NSCollectionView
+        var found: [NSCollectionView] = []
+        while !views.isEmpty {
+            let view = views.removeFirst()
+            if let collectionView = view as? NSCollectionView {
+                found.append(collectionView)
+            }
             views.append(contentsOf: view.subviews)
         }
-        return (collectionView?.visibleItems() ?? []).compactMap { $0 as? TabSidebarItemView }
+        return found
+    }
+
+    /// The rows on screen: the tab bar's cells, each driven by its collection view item.
+    func rows() -> [TabSidebarItemView] {
+        collectionViews().flatMap { $0.visibleItems() }.compactMap { $0 as? TabSidebarItemView }
+    }
+
+    /// Where row `id` sits from the list's top.
+    func top(_ id: TabIdentifier) -> CGFloat? {
+        row(id).map { list.view.convert($0.view.bounds, from: $0.view).minY }
     }
 
     func row(_ id: TabIdentifier) -> TabSidebarItemView? {
@@ -125,7 +138,7 @@ struct TabSidebarListRowTests {
     func pinnedSectionIsNamed() throws {
         let host = TabSidebarListHost()
         defer { host.close() }
-        let collectionView = try #require(host.rows().first?.view.enclosingScrollView?.documentView?.subviews.first { $0 is NSCollectionView })
+        let collectionView = try #require(host.collectionViews().first)
 
         let sections = collectionView.accessibilityChildren() ?? []
         let first = try #require(sections.first as? NSObject)
@@ -141,6 +154,45 @@ struct TabSidebarListRowTests {
         func top(_ id: TabIdentifier) throws -> CGFloat { try #require(host.row(id)).view.frame.minY }
 
         #expect(try top("p2") - top("p1") == top("t2") - top("t1"))
+    }
+
+    @available(macOS 13, *)
+    @Test("Rows sit where they did when pinned and tab rows shared one list", .timeLimit(.minutes(1)))
+    func rowsKeepTheirPlaces() {
+        let host = TabSidebarListHost()
+        defer { host.close() }
+
+        #expect(["p1", "p2", "p3", "t1", "t2"].map { host.top($0) } == [8, 46, 84, 137, 175])
+    }
+
+    @available(macOS 13, *)
+    @Test("Pinned tabs stay at the top while tabs scroll under them", .timeLimit(.minutes(1)))
+    func pinnedTabsStayWhileTabsScroll() throws {
+        let tabs = (1...50).map { TabSidebarItem(id: "t\($0)", title: "t\($0)") }
+        let host = TabSidebarListHost(tabs: tabs, height: 400)
+        defer { host.close() }
+        let clipView = try #require(host.row("t1")?.view.enclosingScrollView?.contentView)
+
+        clipView.scroll(to: NSPoint(x: 0, y: 300))
+        host.settle()
+        #expect(host.top("p1") == 8)
+        let t10 = try #require(host.top("t10"))
+        #expect(t10 == 137 + 9 * 38 - 300)
+        // Tabs scrolled under the pinned tabs are clipped below their line.
+        #expect(host.row("t10")?.view.enclosingScrollView?.frame.minY == 129)
+    }
+
+    @available(macOS 13, *)
+    @Test("Pinned tabs past half the list scroll on their own", .timeLimit(.minutes(1)))
+    func manyPinnedTabsScroll() throws {
+        let pinned = (1...20).map { TabSidebarItem(id: "p\($0)", title: "p\($0)") }
+        let host = TabSidebarListHost(pinned: pinned, height: 400)
+        defer { host.close() }
+        let pinnedScrollView = try #require(host.row("p1")?.view.enclosingScrollView)
+        let tabsScrollView = try #require(host.row("t1")?.view.enclosingScrollView)
+
+        #expect(pinnedScrollView.frame.height == 200)
+        #expect(tabsScrollView.frame.minY == 200)
     }
 
     @available(macOS 13, *)

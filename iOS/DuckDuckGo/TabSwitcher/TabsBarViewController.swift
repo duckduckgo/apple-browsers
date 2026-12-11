@@ -183,6 +183,9 @@ class TabsBarViewController: UIViewController {
 
     private var cancellables = Set<AnyCancellable>()
 
+    /// `true` during the Duck.ai Fire onboarding step. See `setOnboardingControlsLocked(_:)`.
+    private(set) var areOnboardingControlsLocked = false
+
     var tabsCount: Int {
         return tabsModel?.count ?? 0
     }
@@ -1331,4 +1334,24 @@ extension MainViewController: TabsBarDelegate {
         dismissContextualSheetIfNeeded(completion: completion)
     }
 
+}
+
+// MARK: - Onboarding
+
+extension TabsBarViewController {
+
+    /// Locks the tab bar during the Duck.ai Fire onboarding step, like the iPhone toolbar.
+    /// The Fire button stays enabled because the step asks the user to tap it.
+    func setOnboardingControlsLocked(_ locked: Bool) {
+        guard areOnboardingControlsLocked != locked else { return }
+        areOnboardingControlsLocked = locked
+
+        // Tabs: no select, close, drag or context menu.
+        collectionView.isUserInteractionEnabled = !locked
+
+        [addTabButton, tabSwitcherButton, aiChatChip, aiChatMenuButton].forEach { control in
+            control.isUserInteractionEnabled = !locked
+            control.alpha = locked ? 0.5 : 1
+        }
+    }
 }

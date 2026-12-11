@@ -182,6 +182,31 @@ struct MainMenuTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func homeShortcutIsKeyCommandOnlyAndFollowsContext(homeShortcutEnabled: Bool) {
+        let spec = MainMenuSpec(isEnabled: true, idiom: .pad, context: .init(homeShortcutEnabled: homeShortcutEnabled))
+        let home = spec.keyCommandItems.first { $0.command == .home }
+        #expect((home != nil) == homeShortcutEnabled)
+        #expect(!spec.menus.flatMap(\.allItems).contains { $0.command == .home })
+        if let home {
+            #expect(home.title == UserText.menuHome)
+            #expect(home.shortcut == .init(input: "h", modifiers: [.shift, .command]))
+            #expect(home.command.action == #selector(MainViewController.keyboardHome))
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func homeShortcutNeedsATabInTheBrowser() {
+        var state = MenuCommandAvailability.State(shortcutsEnabled: true, presentation: .browser)
+        #expect(!MenuCommandAvailability(state: state).isEnabled(.home))
+        state.hasTab = true
+        #expect(MenuCommandAvailability(state: state).isEnabled(.home))
+        let tabSwitcher = MenuCommandAvailability.State(shortcutsEnabled: true, presentation: .tabSwitcher, hasTab: true)
+        #expect(!MenuCommandAvailability(state: tabSwitcher).isEnabled(.home))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func duckAICommandsAreDisabledWhenDuckAIIsOff() {
         let state = MenuCommandAvailability.State(shortcutsEnabled: true, presentation: .browser)

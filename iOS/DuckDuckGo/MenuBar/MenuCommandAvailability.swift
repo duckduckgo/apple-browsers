@@ -75,7 +75,7 @@ struct MenuCommandAvailability {
         case .addBookmark, .addFavorite: return state.hasWebsite
         case .voiceSearch: return state.voiceSearchEnabled
         case .location, .newTabOnRight: return true
-        case .duplicateTab: return state.hasTab
+        case .duplicateTab, .home: return state.hasTab
         case .stop: return state.isLoading
         case .reload: return state.hasWebsite
         case .share, .printPage, .find, .zoomIn, .zoomOut, .actualSize:

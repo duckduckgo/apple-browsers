@@ -26,7 +26,8 @@ extension MainViewController {
                                     context: .init(voiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled,
                                                    fireModeEnabled: fireModeCapability.isFireModeEnabled,
                                                    aiChatEnabled: aiChatSettings.isAIChatEnabled,
-                                                   favorites: mainMenuBookmarks.favorites))
+                                                   favorites: mainMenuBookmarks.favorites,
+                                                   homeShortcutEnabled: isPad && featureFlagger.isFeatureOn(.iPadHomeButton)))
         let settingsCommand = UIKeyCommand(title: UserText.settingsTitle, action: #selector(keyboardSettings),
                                           input: ",", modifierFlags: .command)
         settingsCommand.wantsPriorityOverSystemBehavior = true
@@ -294,6 +295,16 @@ extension MainViewController {
 
         recordUserOpenedTab()
         newTab()
+    }
+
+    @objc func keyboardHome() {
+        KeyboardShortcutPixel.fireUsed(with: pixelFiring)
+        guard isMenuCommandAllowed(.home) else { return }
+        guard tabSwitcherController == nil else { return }
+        guard isShortcutEnabled() else { return }
+        guard isPad, featureFlagger.isFeatureOn(.iPadHomeButton) else { return }
+
+        onHomePressed()
     }
 
     @objc func keyboardNewFireTab() {

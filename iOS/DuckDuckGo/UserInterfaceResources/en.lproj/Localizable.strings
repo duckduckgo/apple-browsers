@@ -3511,6 +3511,9 @@ https://duckduckgo.com/mac";
 /* iPad menu bar command */
 "menuHideTabs" = "Hide Tabs";
 
+/* iPad keyboard shortcut that opens the New Tab Page in the current tab */
+"menuHome" = "Home";
+
 /* iPad menu bar command */
 "menuImportBookmarks" = "Import Bookmarks...";
 

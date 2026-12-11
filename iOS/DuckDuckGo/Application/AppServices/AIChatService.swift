@@ -42,9 +42,8 @@ final class AIChatService: NSObject {
     }
 
     private func removeExpiredSharedContent() {
-        let stores = sharedContentStores.stores
-        DispatchQueue.global(qos: .utility).async {
-            stores.forEach { $0.removeExpired() }
+        DispatchQueue.global(qos: .utility).async { [sharedContentStores] in
+            sharedContentStores.stores.forEach { $0.removeExpired() }
         }
     }
 

@@ -41,7 +41,7 @@ extension AIChatSharedContentStore {
 
 }
 
-public protocol AIChatSharedContentStoresProviding {
+public protocol AIChatSharedContentStoresProviding: Sendable {
     var stores: [AIChatSharedContentStore] { get }
 }
 

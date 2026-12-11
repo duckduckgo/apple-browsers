@@ -139,6 +139,28 @@ struct TabSidebarItemPointerTests {
         #expect(pinned.cell.closeButton.isHidden)
         #expect(!pinned.cell.faviconView.isHidden)
     }
+
+    @available(macOS 13, *)
+    @Test("In the rail, hovering a tab with a mute or crash button keeps that button in place", .timeLimit(.minutes(1)))
+    func railBadgeStaysUnderPointer() {
+        let host = RowHost()
+        defer { host.close() }
+        for item in [TabSidebarItem(id: "a", title: "A", audio: .playing),
+                     TabSidebarItem(id: "c", title: "C", showsCrashIndicator: true)] {
+            let tab = host.railRow(item)
+            tab.view.layoutSubtreeIfNeeded()
+            let badge = item.audio != nil ? tab.cell.audioButton : tab.cell.crashIndicatorButton
+            let restingFrame = badge.frame
+
+            tab.refreshHover(atWindowPoint: badge.convert(NSPoint(x: badge.bounds.midX, y: badge.bounds.midY), to: nil))
+            tab.view.layoutSubtreeIfNeeded()
+
+            #expect(tab.isHovered)
+            #expect(tab.cell.closeButton.isHidden)
+            #expect(!tab.cell.faviconView.isHidden)
+            #expect(badge.frame == restingFrame)
+        }
+    }
 }
 
 @MainActor

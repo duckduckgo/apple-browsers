@@ -158,8 +158,8 @@ final class TabSidebarItemView: NSCollectionViewItem {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
-        fade.duration = TabSidebarMetrics.unfurlDuration
-        fade.timingFunction = TabSidebarMetrics.unfurlTiming
+        fade.duration = TabSidebarMetrics.Unfurl.expand.duration
+        fade.timingFunction = TabSidebarMetrics.Unfurl.expand.timing
         layer.add(fade, forKey: "unfurlFade")
     }
 

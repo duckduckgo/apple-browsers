@@ -20,6 +20,7 @@
 import Foundation
 import Onboarding
 import PrivacyConfig
+import enum Common.DevicePlatform
 
 
 protocol ContextualOnboardingContentProviding {
@@ -30,15 +31,19 @@ struct ContextualOnboardingContentProvider: ContextualOnboardingContentProviding
     private let tryAIContentProvider: OnboardingEndOfJourneyTryAIContentProviding
     private let downloadReasonProvider: OnboardingDownloadReasonHandling
     private let searchExperienceProvider: OnboardingSearchExperienceProvider
+    /// Dax on the end-of-journey dialog is iPad-only: on iPhone there isn't enough room with the keyboard up.
+    private let isIphone: Bool
 
     init(
         tryAIContentProvider: OnboardingEndOfJourneyTryAIContentProviding = OnboardingEndOfJourneyTryAIProvider(),
         downloadReasonProvider: OnboardingDownloadReasonHandling = OnboardingManager(),
-        searchExperienceProvider: OnboardingSearchExperienceProvider = OnboardingSearchExperience()
+        searchExperienceProvider: OnboardingSearchExperienceProvider = OnboardingSearchExperience(),
+        isIphone: Bool = DevicePlatform.isIphone
     ) {
         self.tryAIContentProvider = tryAIContentProvider
         self.downloadReasonProvider = downloadReasonProvider
         self.searchExperienceProvider = searchExperienceProvider
+        self.isIphone = isIphone
     }
 }
 
@@ -110,7 +115,7 @@ extension ContextualOnboardingContentProvider {
             primaryAction: .tryDuckAI,
             secondaryCTA: tryAI.secondaryCTA,
             secondaryAction: .skip,
-            daxAnimation: nil,
+            daxAnimation: isIphone ? nil : .thumbUp,
             isManuallyDismissable: false
         )
     }
@@ -125,7 +130,7 @@ extension ContextualOnboardingContentProvider {
             primaryAction: .completeAndActivateSearch,
             secondaryCTA: nil,
             secondaryAction: nil,
-            daxAnimation: nil,
+            daxAnimation: isIphone ? nil : .thumbUp,
             isManuallyDismissable: true
         )
     }

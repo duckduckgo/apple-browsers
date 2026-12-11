@@ -28,7 +28,8 @@ struct ContextualOnboardingContentProviderTests {
     private func makeSUT(
         tryAIContent: OnboardingEndOfJourneyTryAIContent? = nil,
         reason: OnboardingDownloadReason? = nil,
-        didStartAIChat: Bool = false
+        didStartAIChat: Bool = false,
+        isIphone: Bool = true
     ) -> ContextualOnboardingContentProvider {
         let manager = OnboardingManagerMock()
         manager.currentDownloadReason = reason
@@ -37,7 +38,8 @@ struct ContextualOnboardingContentProviderTests {
         return ContextualOnboardingContentProvider(
             tryAIContentProvider: StubTryAIContentProvider(dialogContent: tryAIContent),
             downloadReasonProvider: manager,
-            searchExperienceProvider: searchExperience
+            searchExperienceProvider: searchExperience,
+            isIphone: isIphone
         )
     }
 
@@ -127,6 +129,52 @@ struct ContextualOnboardingContentProviderTests {
         #expect(content.primaryAction == .completeAndActivateSearch)
         #expect(content.isManuallyDismissable == true)
         #expect(content.daxAnimation == nil)
+    }
+
+    // MARK: - Dax (iPad only)
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Try-AI variant shows Dax on iPad only", .timeLimit(.minutes(1)), arguments: [true, false])
+    func tryAIVariantShowsDaxOnIPadOnly(isIphone: Bool) {
+        // GIVEN
+        let tryAIContent = OnboardingEndOfJourneyTryAIContent(title: "Title", message: "Message", primaryCTA: "Primary", secondaryCTA: "Secondary")
+        let sut = makeSUT(tryAIContent: tryAIContent, reason: .browserPrivately, isIphone: isIphone)
+
+        // WHEN
+        let content = sut.endOfJourneyContent
+
+        // THEN
+        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .thumbUp
+        #expect(content.daxAnimation == expectedDaxAnimation)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Standard completion shows Dax on iPad only", .timeLimit(.minutes(1)), arguments: [true, false])
+    func standardCompletionShowsDaxOnIPadOnly(isIphone: Bool) {
+        // GIVEN
+        let sut = makeSUT(reason: .browserPrivately, didStartAIChat: false, isIphone: isIphone)
+
+        // WHEN
+        let content = sut.endOfJourneyContent
+
+        // THEN
+        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .thumbUp
+        #expect(content.daxAnimation == expectedDaxAnimation)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("AI completion shows Dax on iPad only", .timeLimit(.minutes(1)), arguments: [true, false])
+    func aiCompletionShowsDaxOnIPadOnly(isIphone: Bool) {
+        // GIVEN — the AI-flavored copy goes through the same standard content builder.
+        let sut = makeSUT(reason: .privateAIChat, isIphone: isIphone)
+
+        // WHEN
+        let content = sut.endOfJourneyContent
+
+        // THEN
+        #expect(content.message == UserText.Onboarding.ContextualOnboarding.EndOfJourney.aiMessage)
+        let expectedDaxAnimation: DaxAnimation? = isIphone ? nil : .thumbUp
+        #expect(content.daxAnimation == expectedDaxAnimation)
     }
 
 }

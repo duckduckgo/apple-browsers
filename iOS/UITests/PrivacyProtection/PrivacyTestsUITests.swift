@@ -46,6 +46,7 @@ final class PrivacyTestsUITests: UITestCase {
     }
 
     func testFingerprintingProtectionsPassBookmarkletAndCanBeDeleted() {
+        mergeLaunchProfile(["featureFlags.slideToDelete": false])
         app.launch()
         app.dismissLaunchKeyboard()
         app.resetBookmarks()

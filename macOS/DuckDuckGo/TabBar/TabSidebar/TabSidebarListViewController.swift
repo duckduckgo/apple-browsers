@@ -30,8 +30,11 @@ final class TabSidebarListViewController: NSViewController {
         /// Side padding when expanded (the traffic lights' inset); nil centres favicons on the rail's axis.
         var expandedListPadding: CGFloat?
         var style: TabSidebarStyle
+        /// Pinned tabs as icon tiles when expanded; the rail keeps one per row.
+        var pinnedTabsGrid = false
 
         var isCompact: Bool { layout == .compact }
+        var showsPinnedGrid: Bool { pinnedTabsGrid && !isCompact }
 
         var horizontalPadding: CGFloat {
             if isCompact { return TabSidebarMetrics.railListPadding }
@@ -200,7 +203,7 @@ final class TabSidebarListViewController: NSViewController {
 
     func setConfiguration(_ configuration: Configuration, animated: Bool) {
         guard configuration != self.configuration else { return }
-        let layoutChanged = configuration.layout != self.configuration.layout
+        let layoutChanged = configuration.layout != self.configuration.layout || configuration.showsPinnedGrid != self.configuration.showsPinnedGrid
         self.configuration = configuration
         guard isViewLoaded else { return }
         let shouldAnimate = animated && layoutChanged && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -224,6 +227,7 @@ final class TabSidebarListViewController: NSViewController {
         collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.separatorKind).forEach { ($0 as? TabSidebarColorView)?.color = style.color(.surfaceDecorationPrimary) }
         collectionView.visibleSupplementaryViews(ofKind: TabSidebarListLayout.newTabKind).forEach { ($0 as? TabSidebarNewTabFooter)?.button.style = style }
         listLayout.horizontalPadding = configuration.horizontalPadding
+        listLayout.showsPinnedGrid = configuration.showsPinnedGrid
         reconfigureVisibleRows(animated: animated)
         view.needsLayout = true
         view.layoutSubtreeIfNeeded()
@@ -266,7 +270,9 @@ final class TabSidebarListViewController: NSViewController {
 
     private func configure(_ row: TabSidebarItemView, id: TabIdentifier, animated: Bool) {
         guard let (item, section) = itemsByID[id] else { return }
-        let state = TabSidebarRowState(isSelected: id == content.selectedID, isPinned: section == .pinned, isCompact: configuration.isCompact)
+        let isTile = section == .pinned && configuration.showsPinnedGrid
+        let state = TabSidebarRowState(isSelected: id == content.selectedID, isPinned: section == .pinned, isCompact: configuration.isCompact,
+                                       tileFill: isTile ? configuration.style.color(.controlsFillPrimary) : nil)
         row.configure(item: item, state: state, animated: animated)
     }
 
@@ -393,8 +399,15 @@ final class TabSidebarListViewController: NSViewController {
         }
     }
 
+    private func isGrid(_ section: Section) -> Bool {
+        section == .pinned && listLayout.showsPinnedGrid
+    }
+
     private func gap(in section: Section, at location: NSPoint) -> Int {
         let frames = rowFrames(section)
+        if isGrid(section) {
+            return TabSidebarReorder.insertionGap(at: location, tileFrames: frames, tileCount: frames.count)
+        }
         return TabSidebarReorder.insertionGap(atY: location.y, rowFrames: frames, rowCount: frames.count)
     }
 
@@ -403,19 +416,20 @@ final class TabSidebarListViewController: NSViewController {
             insertionIndicator.isHidden = true
             return []
         }
+        let location = collectionView.convert(info.draggingLocation, from: nil)
         switch drop {
         case .reorder(let id, let section, let gap):
             let items = sectionItems(section)
             let source = items.firstIndex { $0.id == id }
             // Hidden when the drop would leave the order unchanged.
             let moves = source.flatMap { TabSidebarReorder.destinationIndex(movingFrom: $0, toGap: gap, count: items.count) } != nil
-            showInsertionIndicator(in: section, gap: moves ? gap : nil)
+            showInsertionIndicator(in: section, gap: moves ? gap : nil, at: location)
             return .private
         case .tab(let gap):
-            showInsertionIndicator(in: .tabs, gap: gap)
+            showInsertionIndicator(in: .tabs, gap: gap, at: location)
             return .private
         case .url(_, let gap):
-            showInsertionIndicator(in: .tabs, gap: gap)
+            showInsertionIndicator(in: .tabs, gap: gap, at: location)
             return .copy
         case .text:
             insertionIndicator.isHidden = true
@@ -423,15 +437,25 @@ final class TabSidebarListViewController: NSViewController {
         }
     }
 
-    private func showInsertionIndicator(in section: Section, gap: Int?) {
+    /// A line between rows, or on the pinned grid a bar beside the tile on the pointer's row.
+    private func showInsertionIndicator(in section: Section, gap: Int?, at location: NSPoint) {
         let spacing = TabSidebarMetrics.rowSpacing
         let frames = rowFrames(section)
+        let thickness = TabSidebarMetrics.insertionIndicatorHeight
+        if isGrid(section) {
+            guard let gap, let (x, tile) = TabSidebarReorder.indicatorX(forGap: gap, tileFrames: frames, near: location, spacing: TabSidebarPinnedGrid.spacing) else {
+                insertionIndicator.isHidden = true
+                return
+            }
+            insertionIndicator.frame = NSRect(x: x - thickness / 2, y: tile.minY, width: thickness, height: tile.height)
+            insertionIndicator.isHidden = false
+            return
+        }
         guard let gap, let y = TabSidebarReorder.indicatorY(forGap: gap, rowFrames: frames, spacing: spacing), let rowFrame = frames.values.first else {
             insertionIndicator.isHidden = true
             return
         }
-        let height = TabSidebarMetrics.insertionIndicatorHeight
-        insertionIndicator.frame = NSRect(x: rowFrame.minX, y: y - height / 2, width: rowFrame.width, height: height)
+        insertionIndicator.frame = NSRect(x: rowFrame.minX, y: y - thickness / 2, width: rowFrame.width, height: thickness)
         insertionIndicator.isHidden = false
     }
 
@@ -647,7 +671,7 @@ extension TabSidebarPlateButton {
 
 // MARK: - Layout
 
-/// Full-width rows: pinned rows, the line under them, tab rows, then New Tab while it isn't stuck to the foot.
+/// Pinned rows or the pinned grid, the line under them, full-width tab rows, then New Tab while it isn't stuck to the foot.
 final class TabSidebarListLayout: NSCollectionViewLayout {
 
     static let separatorKind = "TabSidebarSeparator"
@@ -655,6 +679,7 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
 
     var horizontalPadding: CGFloat = 0 { didSet { if horizontalPadding != oldValue { invalidateLayout() } } }
     var showsNewTab = true { didSet { if showsNewTab != oldValue { invalidateLayout() } } }
+    var showsPinnedGrid = false { didSet { if showsPinnedGrid != oldValue { invalidateLayout() } } }
 
     private var attributes: [NSCollectionViewLayoutAttributes] = []
 
@@ -676,13 +701,30 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         let counts = self.counts
         var height = metrics.listTopPadding + metrics.listBottomPadding
         if counts.pinned > 0 {
-            height += CGFloat(counts.pinned) * metrics.rowHeight + CGFloat(counts.pinned - 1) * metrics.rowSpacing
+            height += pinnedGrid(width: currentWidth)?.height(tileCount: counts.pinned) ?? rowsHeight(counts.pinned)
             height += 1 + 2 * metrics.listTopPadding
         }
         if counts.tabs > 0 {
-            height += CGFloat(counts.tabs) * metrics.rowHeight + CGFloat(counts.tabs - 1) * metrics.rowSpacing
+            height += rowsHeight(counts.tabs)
         }
         return height
+    }
+
+    private var currentWidth: CGFloat {
+        collectionView?.enclosingScrollView?.contentView.bounds.width ?? collectionView?.bounds.width ?? 0
+    }
+
+    private func rowWidth(_ width: CGFloat) -> CGFloat {
+        max(0, width - 2 * horizontalPadding)
+    }
+
+    private func rowsHeight(_ count: Int) -> CGFloat {
+        CGFloat(count) * TabSidebarMetrics.rowHeight + CGFloat(count - 1) * TabSidebarMetrics.rowSpacing
+    }
+
+    /// The pinned tiles' geometry at this list width, while pinned tabs show as a grid.
+    private func pinnedGrid(width: CGFloat) -> TabSidebarPinnedGrid? {
+        showsPinnedGrid ? TabSidebarPinnedGrid(width: rowWidth(width)) : nil
     }
 
     func itemFrame(at indexPath: IndexPath) -> CGRect? {
@@ -692,11 +734,11 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
     override func prepare() {
         super.prepare()
         let metrics = TabSidebarMetrics.self
-        width = collectionView?.enclosingScrollView?.contentView.bounds.width ?? collectionView?.bounds.width ?? 0
+        width = currentWidth
         attributes = []
         itemAttributes = [:]
         supplementaryAttributes = [:]
-        let rowWidth = max(0, width - 2 * horizontalPadding)
+        let rowWidth = self.rowWidth(width)
         let counts = self.counts
         var y = metrics.listTopPadding
 
@@ -711,7 +753,18 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
             }
         }
 
-        addRows(count: counts.pinned, section: 0, spacing: metrics.rowSpacing)
+        if let grid = pinnedGrid(width: width) {
+            for index in 0..<counts.pinned {
+                let indexPath = IndexPath(item: index, section: 0)
+                let item = NSCollectionViewLayoutAttributes(forItemWith: indexPath)
+                item.frame = grid.frame(at: index).offsetBy(dx: horizontalPadding, dy: y)
+                attributes.append(item)
+                itemAttributes[indexPath] = item
+            }
+            y += grid.height(tileCount: counts.pinned)
+        } else {
+            addRows(count: counts.pinned, section: 0, spacing: metrics.rowSpacing)
+        }
         if counts.pinned > 0 {
             let separator = NSCollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.separatorKind, with: IndexPath(item: 0, section: 0))
             separator.frame = CGRect(x: metrics.separatorInset, y: y + metrics.listTopPadding, width: max(0, width - 2 * metrics.separatorInset), height: 1)

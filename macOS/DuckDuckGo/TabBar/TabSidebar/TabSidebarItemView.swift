@@ -24,6 +24,10 @@ struct TabSidebarRowState: Equatable {
     var isSelected = false
     var isPinned = false
     var isCompact = false
+    /// Set, the row is a tile of the pinned grid: favicon only, on this resting fill.
+    var tileFill: NSColor?
+
+    var isGridTile: Bool { tileFill != nil }
 }
 
 /// Calls from a row back to its list.
@@ -47,6 +51,8 @@ final class TabSidebarItemView: NSCollectionViewItem {
     private(set) var item = TabSidebarItem(id: "", title: "")
     private(set) var state = TabSidebarRowState()
     private(set) var isHovered = false
+    /// A grid tile's resting plate, under the cell's selected plate and hover overlay.
+    private let tileFillView = TabSidebarColorView()
 
     var cell: TabBarItemCellView {
         view as! TabBarItemCellView // swiftlint:disable:this force_cast
@@ -58,6 +64,12 @@ final class TabSidebarItemView: NSCollectionViewItem {
         cell.isVertical = true
         cell.target = self
         cell.mouseOverView.delegate = self
+        tileFillView.wantsLayer = true
+        tileFillView.layer?.cornerRadius = TabSidebarMetrics.cornerRadius
+        tileFillView.layer?.cornerCurve = .circular
+        tileFillView.autoresizingMask = [.width, .height]
+        tileFillView.isHidden = true
+        cell.addSubview(tileFillView, positioned: .below, relativeTo: nil)
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
@@ -79,7 +91,7 @@ final class TabSidebarItemView: NSCollectionViewItem {
     func configure(item: TabSidebarItem, state: TabSidebarRowState, animated: Bool) {
         let previous = self.item
         let isNewItem = item.id != previous.id
-        let wasCompact = self.state.isCompact
+        let wasTitleHidden = cell.widthStage.isTitleHidden
         let animated = animated && !isNewItem && view.window != nil
         self.item = item
         self.state = state
@@ -87,6 +99,8 @@ final class TabSidebarItemView: NSCollectionViewItem {
             cell.clear()
         }
         cell.widthStage = widthStage
+        tileFillView.color = state.tileFill
+        tileFillView.isHidden = !state.isGridTile
         configureFavicon(previous: isNewItem ? nil : previous, animated: animated)
         cell.titleView.displayTitleIfNeeded(title: displayTitle, url: item.url, isLoading: item.isLoading, animated: animated)
         cell.showAudioState(audioState)
@@ -97,13 +111,14 @@ final class TabSidebarItemView: NSCollectionViewItem {
         cell.setAccessibilitySelected(state.isSelected)
         cell.setAccessibilityCustomActions(accessibilityActions)
         updateSubviews()
-        if animated, wasCompact, !state.isCompact {
+        if animated, wasTitleHidden, !widthStage.isTitleHidden {
             fadeInTitle()
         }
     }
 
-    /// Expanded rows use the vertical stage; the rail uses the tab bar's narrow ones.
+    /// Expanded rows use the vertical stage; the rail and the pinned grid use the tab bar's narrow ones.
     private var widthStage: TabBarItemCellView.WidthStage {
+        if state.isGridTile { return .pinned }
         guard state.isCompact else { return .vertical }
         return state.isPinned ? .pinned : .withoutTitle
     }

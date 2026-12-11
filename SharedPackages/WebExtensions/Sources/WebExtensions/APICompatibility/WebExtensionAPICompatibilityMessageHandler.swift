@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Common
 import Foundation
 import WebKit
 
@@ -27,7 +28,6 @@ import WebKit
 @available(macOS 15.4, iOS 18.4, *)
 final class WebExtensionAPICompatibilityMessageHandler: NSObject, WKScriptMessageHandler {
 
-    private static let extensionScheme = "webkit-extension"
     private static let errorKind = "error"
 
     /// Name and version of the loaded extension that owns the given extension page URL.
@@ -54,9 +54,9 @@ final class WebExtensionAPICompatibilityMessageHandler: NSObject, WKScriptMessag
     }
 
     func handle(body: Any, originProtocol: String, originHost: String) {
-        guard originProtocol == Self.extensionScheme,
+        guard URL.NavigationalScheme(rawValue: originProtocol).isWebExtension,
               !originHost.isEmpty,
-              let url = URL(string: "\(Self.extensionScheme)://\(originHost)/"),
+              let url = URL(string: "\(originProtocol)://\(originHost)/"),
               let owner = resolveExtension(url),
               let payload = body as? [String: Any],
               let kind = payload["kind"] as? String else {

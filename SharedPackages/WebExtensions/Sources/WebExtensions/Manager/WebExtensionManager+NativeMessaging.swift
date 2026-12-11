@@ -70,6 +70,7 @@ extension WebExtensionManager: WebExtensionLoadingDelegate {
         if let identity = installingStoreIdentities[identifier]
             ?? installationStore.installedExtension(withUniqueIdentifier: identifier)?.storeIdentity,
            identity.store == .chromeWebStore,
+           context.baseURL.navigationalScheme != .safariWebExtension,
            let baseURL = URL(string: "webkit-extension://\(identifier.lowercased())/") {
             context.baseURL = baseURL
             Logger.webExtensions.debug("Chrome Web Store extension base URL: \(baseURL.absoluteString, privacy: .public)")

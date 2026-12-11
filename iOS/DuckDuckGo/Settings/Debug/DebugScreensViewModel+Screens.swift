@@ -231,86 +231,54 @@ extension DebugScreensViewModel {
 
             // MARK: Controllers
             .controller(title: "Image Cache", { d in
-                return self.debugStoryboard.instantiateViewController(identifier: "ImageCacheDebugViewController") { coder in
-                    ImageCacheDebugViewController(coder: coder,
-                                                  bookmarksDatabase: d.bookmarksDatabase,
-                                                  tabsModel: d.tabManager.allTabsModel,
-                                                  fireproofing: d.fireproofing)
-                }
+                ImageCacheDebugViewController(bookmarksDatabase: d.bookmarksDatabase,
+                                              tabsModel: d.tabManager.allTabsModel,
+                                              fireproofing: d.fireproofing)
             }),
             .controller(title: "Sync", { d in
-                return self.debugStoryboard.instantiateViewController(identifier: "SyncDebugViewController") { coder in
-                    SyncDebugViewController(coder: coder,
-                                            sync: d.syncService,
-                                            bookmarksDatabase: d.bookmarksDatabase)
-                }
+                SyncDebugViewController(sync: d.syncService, bookmarksDatabase: d.bookmarksDatabase)
             }),
             .controller(title: "Log Viewer", { d in
                 return LogViewerViewController(dependencies: d)
             }),
             .controller(title: "Configuration Refresh Info", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "ConfigurationDebugViewController") { coder in
-                    ConfigurationDebugViewController(coder: coder)
-                }
+                ConfigurationDebugViewController()
             }),
             .controller(title: "VPN", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "NetworkProtectionDebugViewController") { coder in
-                    NetworkProtectionDebugViewController(coder: coder)
-                }
+                NetworkProtectionDebugViewController()
             }),
-            AppDependencyProvider.shared.featureFlagger.isFeatureOn(.personalInformationRemoval) ? .controller(title: "PIR", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "DataBrokerProtectionDebugViewController") { coder in
-                    DataBrokerProtectionDebugViewController(coder: coder,
-                                                            databaseDelegate: self.dependencies.databaseDelegate,
-                                                            debuggingDelegate: self.dependencies.debuggingDelegate,
-                                                            runPrequisitesDelegate: self.dependencies.runPrequisitesDelegate,
-                                                            freemiumPIRDebugSettings: self.dependencies.freemiumPIRDebugSettings,
-                                                            freemiumDBPUserStateManager: self.dependencies.freemiumDBPUserStateManager)
-                }
+            AppDependencyProvider.shared.featureFlagger.isFeatureOn(.personalInformationRemoval) ? .controller(title: "PIR", { d in
+                DataBrokerProtectionDebugViewController(databaseDelegate: d.databaseDelegate,
+                                                        debuggingDelegate: d.debuggingDelegate,
+                                                        runPrequisitesDelegate: d.runPrequisitesDelegate,
+                                                        freemiumPIRDebugSettings: d.freemiumPIRDebugSettings,
+                                                        freemiumDBPUserStateManager: d.freemiumDBPUserStateManager)
             }) : nil,
             webExtensionsDebugScreen,
             .controller(title: "File Size Inspector", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "FileSizeDebug") { coder in
-                    FileSizeDebugViewController(coder: coder)
-                }
+                FileSizeDebugViewController()
             }),
             .controller(title: "Cookies", { d in
-                return self.debugStoryboard.instantiateViewController(identifier: "CookieDebugViewController") { coder in
-                    CookieDebugViewController(coder: coder, fireproofing: d.fireproofing)
-                }
+                CookieDebugViewController(fireproofing: d.fireproofing)
             }),
             .controller(title: "Keychain Items", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "KeychainItemsDebugViewController") { coder in
-                    KeychainItemsDebugViewController(coder: coder)
-                }
+                KeychainItemsDebugViewController()
             }),
             .controller(title: "Autofill", { d in
-                let autofillDebugViewController = self.debugStoryboard.instantiateViewController(identifier: "AutofillDebugViewController") { coder in
-                    AutofillDebugViewController(coder: coder)
-                }
-                autofillDebugViewController.keyValueStore = d.keyValueStore
-                return autofillDebugViewController
+                AutofillDebugViewController(keyValueStore: d.keyValueStore)
             }),
             .controller(title: "Logging", { _ in
                 return LoggingDebugViewController()
             }),
-            .controller(title: "Subscription", { dependencies in
-                let subscriptionDebugViewController = self.debugStoryboard.instantiateViewController(identifier: "SubscriptionDebugViewController") { coder in
-                    SubscriptionDebugViewController(
-                        coder: coder,
-                        subscriptionDataReporter: dependencies.subscriptionDataReporter,
-                        debugSettings: SubscriptionDebugSettingsUserDefaultsPersistor(keyValueStore: dependencies.keyValueStore)
-                    )
-                }
-                subscriptionDebugViewController.keyValueStore = dependencies.keyValueStore
-                return subscriptionDebugViewController
+            .controller(title: "Subscription", { d in
+                SubscriptionDebugViewController(
+                    subscriptionDataReporter: d.subscriptionDataReporter,
+                    debugSettings: SubscriptionDebugSettingsUserDefaultsPersistor(keyValueStore: d.keyValueStore),
+                    keyValueStore: d.keyValueStore
+                )
             }),
             .controller(title: "Configuration URLs", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "ConfigurationURLDebugViewController") { coder in
-                    let viewController = ConfigurationURLDebugViewController(coder: coder)
-                    viewController?.viewModel = self
-                    return viewController
-                }
+                ConfigurationURLDebugViewController(viewModel: self)
             }),
             .controller(title: "Onboarding", { d in
                 class OnboardingDebugViewController: UIHostingController<OnboardingDebugView>, OnboardingDelegate {
@@ -367,9 +335,7 @@ extension DebugScreensViewModel {
                 return onboardingController
             }),
             .controller(title: "Attributed Metrics", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "AttributedMetricsDebugViewController") { coder in
-                    AttributedMetricsDebugViewController(coder: coder)
-                }
+                AttributedMetricsDebugViewController()
             }),
         ].compactMap { $0 }
     }

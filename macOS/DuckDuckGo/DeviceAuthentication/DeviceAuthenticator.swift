@@ -32,6 +32,7 @@ protocol UserAuthenticating {
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason, result: @escaping (DeviceAuthenticationResult) -> Void)
     func authenticateUser(reason: DeviceAuthenticator.AuthenticationReason) async -> DeviceAuthenticationResult
     func isAuthenticationPromptNeeded(reason: DeviceAuthenticator.AuthenticationReason) -> Bool
+    func canAuthenticate() -> Bool
 }
 
 final class DeviceAuthenticator: UserAuthenticating {
@@ -173,6 +174,10 @@ final class DeviceAuthenticator: UserAuthenticating {
         let needsAuthenticationForViewAllCredentials = reason == .viewAllCredentials
         return needsAuthenticationForCreditCardsAutofill || needsAuthenticationForSyncSettings || needsAuthenticationForDeleteAllPasswords || needsAuthenticationForViewAllCredentials ||
             requiresAuthentication
+    }
+
+    func canAuthenticate() -> Bool {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }
 
     func authenticateUser(reason: AuthenticationReason, result: @escaping (DeviceAuthenticationResult) -> Void) {

@@ -129,7 +129,7 @@ extension MainViewController {
         }
         coordinator.onWillActivateFromOmnibar = { [weak self] in
             // Reparents before the session state the placement resolver reads exists, since focus follows at once.
-            self?.placeUnifiedToggleInputInChrome()
+            self?.placeUnifiedToggleInputInChromeForSession()
         }
         coordinator.bottomCardFloor = { [weak self] in
             self?.viewCoordinator.bottomCardFloorInWindow ?? .greatestFiniteMagnitude
@@ -595,9 +595,10 @@ extension MainViewController {
 extension MainViewController {
 
     func installUnifiedToggleInputViewController(_ inputVC: UnifiedToggleInputViewController) {
-        addChild(inputVC)
         inputVC.view.translatesAutoresizingMaskIntoConstraints = false
+        // The view moves in before addChild, so a view coming from another parent never leaves the window.
         viewCoordinator.unifiedToggleInputContainer.addSubview(inputVC.view)
+        addChild(inputVC)
         NSLayoutConstraint.activate([
             inputVC.view.topAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.topAnchor),
             inputVC.view.leadingAnchor.constraint(equalTo: viewCoordinator.unifiedToggleInputContainer.leadingAnchor),

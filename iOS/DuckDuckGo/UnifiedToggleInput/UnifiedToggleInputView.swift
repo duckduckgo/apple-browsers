@@ -1938,8 +1938,7 @@ final class UnifiedToggleInputView: UIView {
         guard isExpanded else { return }
 
         let showToolbar = mode == .aiChat
-        // The handler's "Ask" label reaches the toolbar a run loop late; read it now, so the revealed
-        // submit button doesn't shrink to the arrow and grow back.
+        // Sync the submit style before the reveal, so the revealed button starts at its final width.
         updateSubmitButtonStyle()
         toolsToolbar.prepareForToolbarVisibilityChange(showToolbar: showToolbar)
         toolbarHeightConstraint.constant = showToolbar ? Constants.toolbarHeight : 0
@@ -2465,17 +2464,16 @@ private extension UnifiedToggleInputView {
             }
             .store(in: &cancellables)
 
+        // Applied in the same pass, so the voice button never shows for a frame before "Ask".
         handler.termsOfServiceSendButtonPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateSubmitButtonStyle()
+            .sink { [weak self] sendButton in
+                self?.toolsToolbar.termsOfServiceSendButton = sendButton
             }
             .store(in: &cancellables)
 
         handler.reservesTermsOfServiceSendButtonPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateSubmitButtonStyle()
+            .sink { [weak self] reserves in
+                self?.toolsToolbar.reservesTermsOfServiceSendButton = reserves
             }
             .store(in: &cancellables)
 

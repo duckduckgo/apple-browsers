@@ -1758,8 +1758,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                              allowsInactiveFocus: Bool = false,
                              isFocusRequestValid: @escaping () -> Bool = { true },
                              onFocus: ((Bool) -> Void)? = nil) {
-        // Tools picked on the resting card carry into the session.
-        let keepsToolsSelection = isParkedOnNewTabPage
+        // The resting card is already expanded, and its tools carry into the session.
+        let startsFromRestingCard = isParkedOnNewTabPage
         onWillActivateFromOmnibar?()
         restoreAttachmentsRetainedForDismiss()
         let tabAttachmentDraftText = browserTabAttachmentDraftText()
@@ -1776,7 +1776,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isInputVisibleForKeyboard = true
         hasSubmittedPrompt = false
         viewController.handler.resetInteractionState()
-        if keepsToolsSelection {
+        if startsFromRestingCard {
             refreshToolsPresentation()
         } else {
             resetToolsSelection()
@@ -1788,7 +1788,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         footerController?.refresh()
         syncInputOutcomeMeasurement()
 
-        viewController.applyCardLayout(.collapsed, animated: false)
+        if !startsFromRestingCard {
+            viewController.applyCardLayout(.collapsed, animated: false)
+        }
         let renderState = computeRenderState()
 
         // Set text before apply so clearDismissSnapshot sees the correct handler state when
@@ -1811,8 +1813,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
         let expandedHeight = editingHeight()
 
-        // Pre-stage to the start pose so the intent handler animates from initial to final height.
-        viewController.prepareForOmnibarEditingShow()
+        // Pre-stage to the address bar's pose so the intent handler animates from initial to final height.
+        if !startsFromRestingCard {
+            viewController.prepareForOmnibarEditingShow()
+        }
         let initialHeight = editingHeight()
         intentSubject.send(.showOmnibarEditing(expandedHeight: initialHeight, pendingExpandedHeight: expandedHeight))
 
@@ -2412,14 +2416,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func unparkFromNewTabPage() {
-        let previousSurface = restingSurface
-        stateMachine.moveToChrome()
-        // The resting card's top pose must not reach the Duck.ai tab, which anchors only a bottom card above the
-        // safe area. Entering the Duck.ai tab can already have moved the surface to the chrome, and an omnibar
-        // session sets its own position.
-        if !isOmnibarSession {
-            placement = .bottom
-        }
+        let previousSurface = moveSurfaceToChrome()
         switch previousSurface {
         case .chrome:
             return
@@ -2430,6 +2427,20 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         viewController.apply(computeRenderState().viewConfig, animated: false)
         applyToolbarPresentation()
+    }
+
+    /// Moves the surface to the chrome without rendering, for a session that applies its own pose next.
+    @discardableResult
+    func moveSurfaceToChrome() -> UTIRestingSurface {
+        let previousSurface = restingSurface
+        stateMachine.moveToChrome()
+        // The resting card's top pose must not reach the Duck.ai tab, which anchors only a bottom card above the
+        // safe area. Entering the Duck.ai tab can already have moved the surface to the chrome, and an omnibar
+        // session sets its own position.
+        if !isOmnibarSession {
+            placement = .bottom
+        }
+        return previousSurface
     }
 
     /// Whether the toggle row appears in the UTI and the swipe-between-modes gesture is active.

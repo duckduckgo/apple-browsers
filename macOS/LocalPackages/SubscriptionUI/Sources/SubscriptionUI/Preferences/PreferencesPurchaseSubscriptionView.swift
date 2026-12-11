@@ -118,12 +118,10 @@ public struct PreferencesPurchaseSubscriptionView: View {
                                       title: UserText.personalInformationRemovalServiceTitle,
                                       description: UserText.personalInformationRemovalServiceDescription))
 
-            // AI Chat (Duck.ai) - Only add if enabled
-            if model.isPaidAIChatEnabled {
-                features.append(SectionView(iconName: "Ai-Chat-icon",
-                                          title: UserText.paidAIChatTitle,
-                                          description: UserText.paidAIChatServiceDescription))
-            }
+            // AI Chat (Duck.ai)
+            features.append(SectionView(iconName: "Ai-Chat-icon",
+                                      title: UserText.paidAIChatTitle,
+                                      description: UserText.paidAIChatServiceDescription))
 
             // Identity Theft Restoration
             features.append(SectionView(iconName: "ITR-Icon",
@@ -136,12 +134,10 @@ public struct PreferencesPurchaseSubscriptionView: View {
                                       title: UserText.vpnServiceTitle,
                                       description: UserText.vpnServiceDescription))
 
-            // AI Chat (Duck.ai) - Only add if enabled
-            if model.isPaidAIChatEnabled {
-                features.append(SectionView(iconName: "Ai-Chat-icon",
-                                          title: UserText.paidAIChatTitle,
-                                          description: UserText.paidAIChatServiceDescription))
-            }
+            // AI Chat (Duck.ai)
+            features.append(SectionView(iconName: "Ai-Chat-icon",
+                                      title: UserText.paidAIChatTitle,
+                                      description: UserText.paidAIChatServiceDescription))
 
             // Identity Theft Restoration
             features.append(SectionView(iconName: "ITR-Icon",

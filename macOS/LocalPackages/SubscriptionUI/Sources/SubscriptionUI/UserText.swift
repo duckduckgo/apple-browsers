@@ -225,24 +225,13 @@ enum UserText {
     static let removeFromThisDeviceButton = NSLocalizedString("subscription.preferences.remove.from.this.device.button", bundle: Bundle.module, value: "Remove From This Device", comment: "Button to remove subscription from this device")
 
     // MARK: Preferences when subscription is inactive
-    static func preferencesSubscriptionInactiveHeader(isPaidAIChatEnabled: Bool) -> String {
-        if isPaidAIChatEnabled {
-            return NSLocalizedString("subscription.preferences.subscription.inactive.header.us", bundle: Bundle.module, value: "Secure your Wi-Fi, and chat privately with advanced AI models", comment: "Header for the subscription preferences pane when the subscription is inactive")
-        }
-        return NSLocalizedString("subscription.preferences.subscription.inactive.header.no.duck.ai.us", bundle: Bundle.module, value: "Protect your connection and identity with one subscription.", comment: "Header for the subscription preferences pane when the subscription is inactive")
-    }
-    static func preferencesSubscriptionInactiveCaption(region: SubscriptionRegion, isPaidAIChatEnabled: Bool) -> String {
+    static let preferencesSubscriptionInactiveHeader = NSLocalizedString("subscription.preferences.subscription.inactive.header.us", bundle: Bundle.module, value: "Secure your Wi-Fi, and chat privately with advanced AI models", comment: "Header for the subscription preferences pane when the subscription is inactive")
+    static func preferencesSubscriptionInactiveCaption(region: SubscriptionRegion) -> String {
         switch region {
         case .usa:
-            if isPaidAIChatEnabled {
-                return NSLocalizedString("subscription.preferences.subscription.inactive.us.caption", bundle: Bundle.module, value: "Subscribers get our VPN, advanced AI models in Duck.ai, Personal Information Removal, and Identity Theft Restoration.", comment: "Caption for the subscription preferences pane when the subscription is inactive")
-            }
-            return NSLocalizedString("subscription.preferences.subscription.inactive.us.caption.no.duck.ai", bundle: Bundle.module, value: "Subscribers get our VPN, Personal Information Removal, and Identity Theft Restoration.", comment: "Caption for the subscription preferences pane when the subscription is inactive")
+            return NSLocalizedString("subscription.preferences.subscription.inactive.us.caption", bundle: Bundle.module, value: "Subscribers get our VPN, advanced AI models in Duck.ai, Personal Information Removal, and Identity Theft Restoration.", comment: "Caption for the subscription preferences pane when the subscription is inactive")
         case .restOfWorld:
-            if isPaidAIChatEnabled {
-                return NSLocalizedString("subscription.preferences.subscription.inactive.row.caption", bundle: Bundle.module, value: "Subscribers get our VPN, advanced AI models in Duck.ai, and Identity Theft Restoration.", comment: "Caption for the subscription preferences pane when the subscription is inactive")
-            }
-            return NSLocalizedString("subscription.preferences.subscription.inactive.row.caption.deprecated", bundle: Bundle.module, value: "Subscribers get our VPN and Identity Theft Restoration.", comment: "Caption for the subscription preferences pane when the subscription is inactive")
+            return NSLocalizedString("subscription.preferences.subscription.inactive.row.caption", bundle: Bundle.module, value: "Subscribers get our VPN, advanced AI models in Duck.ai, and Identity Theft Restoration.", comment: "Caption for the subscription preferences pane when the subscription is inactive")
         }
     }
 

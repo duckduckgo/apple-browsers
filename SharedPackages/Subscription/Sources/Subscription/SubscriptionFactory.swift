@@ -193,7 +193,7 @@ public enum SubscriptionFactory {
     ///   - userAgent: The user agent of the subscription and auth requests.
     ///   - pixelHandler: Receives the subscription pixels.
     ///   - wideEvent: Records the token refresh wide events.
-    /// - Returns: The subscription state, the access token, and the free trial eligibility and environment from purchasing.
+    /// - Returns: The subscription state and the access token.
     public static func makePIRAgent(environment: SubscriptionEnvironment,
                                     keychainType: KeychainType,
                                     userDefaults: UserDefaults,
@@ -359,7 +359,8 @@ public enum SubscriptionFactory {
                                                              wideEvent: configuration.wideEvent,
                                                              isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
                                                              authV2TokenRefreshInstrumentation: refreshInstrumentation,
-                                                             isStripeProductsByPlanCountryEnabled: features.isStripeProductsByPlanCountryEnabled)
+                                                             isStripeProductsByPlanCountryEnabled: features.isStripeProductsByPlanCountryEnabled,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
             subscriptionManager.tokenRecoveryCoordinator = makeRecoveryCoordinator(subscriptionManager: subscriptionManager,
                                                                                    authClient: authClient,
                                                                                    pendingTransactionHandler: pendingTransactionHandler,
@@ -372,7 +373,8 @@ public enum SubscriptionFactory {
                                                              subscriptionEnvironment: environment,
                                                              pixelHandler: pixelHandler,
                                                              isInternalUserEnabled: features.isInternalUser,
-                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation)
+                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
         case .vpnAppExtension, .vpnSystemExtension:
             subscriptionManager = DefaultSubscriptionManager(storePurchaseManager: storePurchaseManager,
                                                              oAuthClient: authClient,
@@ -383,7 +385,8 @@ public enum SubscriptionFactory {
                                                              initForPurchase: false,
                                                              wideEvent: configuration.wideEvent,
                                                              isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
-                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation)
+                                                             authV2TokenRefreshInstrumentation: refreshInstrumentation,
+                                                             pendingTransactionHandler: pendingTransactionHandler)
         }
         return subscriptionManager
     }

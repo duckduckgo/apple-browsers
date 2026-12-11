@@ -20,6 +20,7 @@
 import UIKit
 import Core
 import Persistence
+import FeatureFlags_iOS
 
 /// Represents the state where the scene has been connected and is ready for initial setup.
 /// - Usage:
@@ -43,13 +44,16 @@ struct Connected: ConnectedHandling {
     let appDependencies: AppDependencies
     let sceneDependencies: SceneDependencies
     let actionToHandle: AppAction?
-    let didFinishLaunchingStartTime: CFAbsoluteTime
+    /// Draws the first screen at connect, or on the first foreground when that is deferred.
+    private var initialView: InitialViewLoader
+    /// Handed to the first foreground only. Only whether the page was drawn is passed on, not the outcome.
+    private var drewIdleReturnNewTabPage: Bool { initialView.drewIdleReturnNewTabPage }
     private let lastBackgroundDateStorage: any ThrowingKeyedStoring<IdleReturnLastBackgroundDateKeys>
 
     init(stateContext: Launching.StateContext, actionToHandle: AppAction?, window: UIWindow,
-         lastBackgroundDateStorage: any ThrowingKeyedStoring<IdleReturnLastBackgroundDateKeys>) {
+         lastBackgroundDateStorage: any ThrowingKeyedStoring<IdleReturnLastBackgroundDateKeys>,
+         isReattachingWindow: Bool = false) {
         appDependencies = stateContext.appDependencies
-        didFinishLaunchingStartTime = stateContext.didFinishLaunchingStartTime
         self.actionToHandle = actionToHandle
         self.lastBackgroundDateStorage = lastBackgroundDateStorage
 
@@ -73,11 +77,15 @@ struct Connected: ConnectedHandling {
         launchTaskManager.register(task: ClearInteractionStateTask(autoClearService: autoClearService,
                                                                    interactionStateSource: mainCoordinator.interactionStateSource,
                                                                    tabManager: mainCoordinator.tabManager))
+        initialView = Self.makeInitialViewLoader(appDependencies: appDependencies, isReattachingWindow: isReattachingWindow)
         sceneDependencies = SceneDependencies(screenshotService: screenshotService,
                                               authenticationService: authenticationService,
                                               autoClearService: autoClearService)
 
-        configure(window, with: mainCoordinator)
+        attach(window, to: mainCoordinator)
+        // Before the window shows, so the first frame is this screen.
+        initialView.loadAtConnection(hasLaunchAction: actionToHandle != nil)
+        show(window)
     }
 
     /// Temporary logic to handle cases where the window is disconnected and later reconnected.
@@ -86,7 +94,7 @@ struct Connected: ConnectedHandling {
     init(stateContext: Foreground.StateContext, actionToHandle: AppAction?, window: UIWindow,
          lastBackgroundDateStorage: any ThrowingKeyedStoring<IdleReturnLastBackgroundDateKeys>) {
         appDependencies = stateContext.appDependencies
-        didFinishLaunchingStartTime = 0
+        initialView = Self.makeInitialViewLoader(appDependencies: stateContext.appDependencies, isReattachingWindow: true)
         self.actionToHandle = actionToHandle
         self.lastBackgroundDateStorage = lastBackgroundDateStorage
 
@@ -108,7 +116,10 @@ struct Connected: ConnectedHandling {
         sceneDependencies = SceneDependencies(screenshotService: screenshotService,
                                               authenticationService: authenticationService,
                                               autoClearService: autoClearService)
-        configure(window, with: mainCoordinator)
+        attach(window, to: mainCoordinator)
+        // Before the window shows, so the first frame is this screen.
+        initialView.loadAtConnection(hasLaunchAction: actionToHandle != nil)
+        show(window)
     }
 
     /// Temporary logic to handle cases where the window is disconnected and later reconnected.
@@ -117,7 +128,7 @@ struct Connected: ConnectedHandling {
     init(stateContext: Background.StateContext, actionToHandle: AppAction?, window: UIWindow,
          lastBackgroundDateStorage: any ThrowingKeyedStoring<IdleReturnLastBackgroundDateKeys>) {
         appDependencies = stateContext.appDependencies
-        didFinishLaunchingStartTime = 0
+        initialView = Self.makeInitialViewLoader(appDependencies: stateContext.appDependencies, isReattachingWindow: true)
         self.actionToHandle = actionToHandle
         self.lastBackgroundDateStorage = lastBackgroundDateStorage
 
@@ -139,15 +150,46 @@ struct Connected: ConnectedHandling {
         sceneDependencies = SceneDependencies(screenshotService: screenshotService,
                                               authenticationService: authenticationService,
                                               autoClearService: autoClearService)
-        configure(window, with: mainCoordinator)
+        attach(window, to: mainCoordinator)
+        // Before the window shows, so the first frame is this screen.
+        initialView.loadAtConnection(hasLaunchAction: actionToHandle != nil)
+        show(window)
     }
 
-    private func configure(_ window: UIWindow, with mainCoordinator: MainCoordinator) {
+    /// Puts the main view controller in the window, styled for the current theme.
+    private func attach(_ window: UIWindow, to mainCoordinator: MainCoordinator) {
         ThemeManager.shared.updateUserInterfaceStyle(window: window)
         window.rootViewController = mainCoordinator.controller
+    }
+
+    /// Makes the window key and visible.
+    private func show(_ window: UIWindow) {
         sceneDependencies.authenticationService.suspend()
         window.makeKeyAndVisible()
-        mainCoordinator.start()
+        appDependencies.mainCoordinator.controller.reconcileStagedNewTabPageFocusAfterWindowAttach()
+        window.accessibilityIdentifier = "Browser.Window.Main"
+    }
+
+    /// Makes the loader for this scene's first screen.
+    private static func makeInitialViewLoader(appDependencies: AppDependencies, isReattachingWindow: Bool = false) -> InitialViewLoader {
+        let mainCoordinator = appDependencies.mainCoordinator
+        // Scene connection can't tell a user launch from a background one, so a deferred first screen
+        // always waits for the first foreground.
+        let defersUntilForeground = !isReattachingWindow
+            && appDependencies.featureFlagger.isFeatureOn(.deferInitialViewUntilForeground)
+        var hasPendingLaunchAction = false
+        return InitialViewLoader(
+            defersUntilForeground: defersUntilForeground,
+            drawsIdleReturnNewTabPage: { hasLaunchAction in
+                hasPendingLaunchAction = hasLaunchAction
+                guard !isReattachingWindow else { return false }
+                return appDependencies.idleReturnEvaluator.evaluateReturn()
+                    .drawsNewTabPageAtLaunch(isFeatureOn: appDependencies.featureFlagger.isFeatureOn(.idleReturnNewTabPageAtLaunch),
+                                             hasLaunchAction: hasLaunchAction,
+                                             isAppLockEnabled: PrivacyUserDefaults().authenticationEnabled,
+                                             hasPageToReplace: mainCoordinator.tabManager.currentTabsModel.currentTab?.link != nil)
+            },
+            start: { mainCoordinator.start(drawsIdleReturnNewTabPage: $0, hasLaunchAction: hasPendingLaunchAction) })
     }
 
 }
@@ -156,16 +198,25 @@ extension Connected {
 
     struct StateContext {
 
-        let didFinishLaunchingStartTime: CFAbsoluteTime
         let appDependencies: AppDependencies
         let sceneDependencies: SceneDependencies
+        let drewIdleReturnNewTabPage: Bool
+        /// Set when the first screen still waits for a foreground.
+        let pendingInitialView: InitialViewLoader?
 
     }
 
     func makeStateContext(sceneDependencies: SceneDependencies) -> StateContext {
-        .init(didFinishLaunchingStartTime: didFinishLaunchingStartTime,
-              appDependencies: appDependencies,
-              sceneDependencies: sceneDependencies)
+        .init(appDependencies: appDependencies,
+              sceneDependencies: sceneDependencies,
+              drewIdleReturnNewTabPage: drewIdleReturnNewTabPage,
+              pendingInitialView: initialView.isPending ? initialView : nil)
+    }
+
+    func loadInitialViewIfPending(actionToHandle: AppAction?) -> any ConnectedHandling {
+        var connected = self
+        connected.initialView.loadIfPending(hasLaunchAction: actionToHandle != nil)
+        return connected
     }
 
     func makeBackgroundState() -> any BackgroundHandling {

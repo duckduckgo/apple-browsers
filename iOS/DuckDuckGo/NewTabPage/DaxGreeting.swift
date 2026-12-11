@@ -30,7 +30,6 @@ enum DaxGreeting: String, CaseIterable {
     case morning
     case stillAwake
     case nightOwl
-    case youreBack
     case goodbyeAds
     case askMe
     case duckDuckHello
@@ -39,7 +38,6 @@ enum DaxGreeting: String, CaseIterable {
     case readyToSearchPrivately
     case heyThere
     case whatsOnYourMind
-    case howCanIHelp
     case letsExplore
     case letsDoThis
     case readyToDiveIn
@@ -69,7 +67,6 @@ enum DaxGreeting: String, CaseIterable {
         case .morning: return UserText.daxGreetingMorning
         case .stillAwake: return UserText.daxGreetingStillAwake
         case .nightOwl: return UserText.daxGreetingNightOwl
-        case .youreBack: return UserText.daxGreetingYoureBack
         case .goodbyeAds: return UserText.daxGreetingGoodbyeAds
         case .askMe: return UserText.daxGreetingAskMe
         case .duckDuckHello: return UserText.daxGreetingDuckDuckHello
@@ -78,7 +75,6 @@ enum DaxGreeting: String, CaseIterable {
         case .readyToSearchPrivately: return UserText.daxGreetingReadyToSearchPrivately
         case .heyThere: return UserText.daxGreetingHeyThere
         case .whatsOnYourMind: return UserText.daxGreetingWhatsOnYourMind
-        case .howCanIHelp: return UserText.daxGreetingHowCanIHelp
         case .letsExplore: return UserText.daxGreetingLetsExplore
         case .letsDoThis: return UserText.daxGreetingLetsDoThis
         case .readyToDiveIn: return UserText.daxGreetingReadyToDiveIn
@@ -87,6 +83,6 @@ enum DaxGreeting: String, CaseIterable {
 
     static let generic: [DaxGreeting] = [
         .duckDuckHello, .niceToSeeYou, .readyWhenYouAre, .readyToSearchPrivately, .heyThere,
-        .whatsOnYourMind, .howCanIHelp, .letsExplore, .letsDoThis, .readyToDiveIn
+        .whatsOnYourMind, .letsExplore, .letsDoThis, .readyToDiveIn
     ]
 }

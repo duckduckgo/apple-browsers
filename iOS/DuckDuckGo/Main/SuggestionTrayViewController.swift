@@ -165,6 +165,9 @@ class SuggestionTrayViewController: UIViewController {
         return autocompleteController?.selectedSuggestion
     }
 
+    var hasKeyboardSelectedSuggestion: Bool {
+        selectedSuggestion != nil || autocompleteController?.highlightedSuggestion != nil
+    }
 
     enum SuggestionType: Equatable {
 
@@ -484,7 +487,6 @@ class SuggestionTrayViewController: UIViewController {
         let dependencies = newTabPageDependencies
         let controller = NewTabPageViewController(
             isFocussedState: true,
-            dismissKeyboardOnScroll: aiChatSettings.isAIChatSearchInputUserSettingsEnabled,
             tab: Tab(fireTab: tabsModelProvider().shouldCreateFireTabs),
             interactionModel: dependencies.favoritesModel,
             homePageMessagesConfiguration: dependencies.homePageMessagesConfiguration,
@@ -561,7 +563,8 @@ class SuggestionTrayViewController: UIViewController {
             requestRunner.run(request, completion: completion)
         }
         let loader = SearchSuggestionsLoader(dataSource: dataSource,
-                                             useUnifiedURLPrediction: featureFlagger.isFeatureOn(.unifiedURLPredictor))
+                                             useUnifiedURLPrediction: featureFlagger.isFeatureOn(.unifiedURLPredictor),
+                                             featureFlagger: featureFlagger)
         let querySubject = CurrentValueSubject<String, Never>("")
         let source = SearchSuggestionsSource(loader: loader,
                                              query: { querySubject.value },

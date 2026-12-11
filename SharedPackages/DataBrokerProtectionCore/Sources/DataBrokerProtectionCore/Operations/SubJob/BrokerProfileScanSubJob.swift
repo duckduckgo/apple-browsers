@@ -521,6 +521,13 @@ struct BrokerProfileScanSubJob {
                     let now = Date()
                     let calculateDurationSinceLastStage = now.timeIntervalSince(attempt.lastStageDate) * 1000
                     let calculateDurationSinceStart = now.timeIntervalSince(attempt.startDate) * 1000
+                    let userSentEmail = (try? database.fetchOptOutHistoryEvents(brokerId: brokerId,
+                                                                                profileQueryId: profileQueryId,
+                                                                                extractedProfileId: extractedProfileId))?
+                        .contains { $0.type == .optOutByUserEmail } == true
+                    // Approximation: assisted brokers can only be removed through an assisted run today.
+                    // Replace with a request marker before a broker can be removed both ways: https://app.asana.com/1/137249556945/task/1221280863246984
+                    let userAssisted = dependencies.userAssistanceConfig.isEnabled(forBrokerURL: brokerProfileQueryData.dataBroker.url)
                     pixelHandler.fire(.optOutFinish(dataBroker: attempt.dataBroker,
                                                     attemptId: attemptUUID,
                                                     duration: calculateDurationSinceLastStage,
@@ -531,7 +538,9 @@ struct BrokerProfileScanSubJob {
                                                      parent: brokerProfileQueryData.dataBroker.parent ?? "",
                                                      brokerType: brokerProfileQueryData.dataBroker.type,
                                                      vpnConnectionState: vpnConnectionState,
-                                                     vpnBypassStatus: vpnBypassStatus))
+                                                     vpnBypassStatus: vpnBypassStatus,
+                                                     emailSent: userSentEmail,
+                                                     userAssisted: userAssisted))
                 }
             }
         }

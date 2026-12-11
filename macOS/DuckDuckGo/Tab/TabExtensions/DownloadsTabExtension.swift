@@ -315,10 +315,18 @@ protocol DownloadsTabExtensionProtocol: AnyObject, NavigationResponder, Download
     func saveWebViewContent(from webView: WKWebView, pdfHUD: WKPDFHUDViewWrapper?, location: DownloadsTabExtension.DownloadLocation)
 
     func saveDownloadedData(_ data: Data?, suggestedFilename: String, mimeType: String, originatingURL: URL) async throws -> URL?
+
+    /// Saves a download that started outside the tab's own navigation, such as from a `webkit-extension:` page shown in the tab.
+    func enqueueDownload(_ download: WebKitDownload)
 }
 
 extension DownloadsTabExtension: TabExtension, DownloadsTabExtensionProtocol {
     func getPublicProtocol() -> DownloadsTabExtensionProtocol { self }
+
+    @MainActor
+    func enqueueDownload(_ download: WebKitDownload) {
+        enqueueDownload(download, withNavigationAction: nil)
+    }
 
     var savePanelDialogPublisher: AnyPublisher<Tab.UserDialog?, Never> {
         $savePanelDialogRequest.map { $0.map { request in

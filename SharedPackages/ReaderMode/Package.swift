@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "ReaderMode", targets: ["ReaderMode"])],
     dependencies: [
         .package(path: "../Infrastructure/DesignResourcesKit"),
-        .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.13.9")
+        .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.4")
     ],
     targets: [
         .target(name: "ReaderMode", dependencies: [

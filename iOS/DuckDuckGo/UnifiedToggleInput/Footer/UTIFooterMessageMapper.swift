@@ -46,14 +46,20 @@ struct UTIFooterMessageMapper {
     static let privacyTermsURL = URL(string: "https://duckduckgo.com/duckai/privacy-terms")!
 
     func message(for notice: CreateImageModelSwitchNotice) -> UTIFooterMessage {
-        let subtitleFormat = notice.previousModelHasExtraPrivacyProtections
-            ? UserText.utiCreateImageModelSwitchPrivacyPreservingSubtitle
-            : UserText.utiCreateImageModelSwitchSubtitle
+        let subtitleFormat: String?
+        switch notice.reason {
+        case .imageCreation:
+            subtitleFormat = notice.previousModelHasExtraPrivacyProtections
+                ? UserText.utiCreateImageModelSwitchPrivacyPreservingSubtitle
+                : UserText.utiCreateImageModelSwitchSubtitle
+        case .sharedFiles:
+            subtitleFormat = notice.leavesExtraPrivacyProtections ? UserText.aiChatShareModelSwitchPrivacyPreservingSubtitle : nil
+        }
 
         return UTIFooterMessage(
             icon: .modelSwitch,
             title: String(format: UserText.utiCreateImageModelSwitchTitle, notice.newModelShortName),
-            subtitle: String(format: subtitleFormat, notice.previousModelShortName),
+            subtitle: subtitleFormat.map { String(format: $0, notice.previousModelShortName) },
             primaryAction: nil,
             isDismissible: true,
             link: nil
@@ -77,11 +83,31 @@ struct UTIFooterMessageMapper {
     func promptTooLongMessage(count: Int, limit: Int) -> UTIFooterMessage {
         UTIFooterMessage(
             icon: .alert,
-            title: UserText.aiChatPromptTooLongTitle,
-            subtitle: String(format: UserText.aiChatPromptTooLongCountFormat, count, limit),
+            title: PromptLengthText.format(UserText.aiChatPromptTooLongFormat, count, limit),
+            subtitle: nil,
             primaryAction: nil,
-            isDismissible: false
+            isDismissible: false,
+            titleStyle: .error
         )
+    }
+
+    /// The link opens Duck.ai Settings in the page the input sits on; the URL only gives the card its link run.
+    func defaultModelNudgeMessage(format: String = UserText.aiChatDefaultModelNudgeFormat,
+                                  settingsText: String = UserText.aiChatDefaultModelNudgeSettings) -> UTIFooterMessage {
+        UTIFooterMessage(
+            icon: .info,
+            title: String(format: format, settingsText),
+            subtitle: nil,
+            primaryAction: nil,
+            isDismissible: true,
+            link: .init(text: settingsText, url: Self.duckAISettingsURL)
+        )
+    }
+
+    static let duckAISettingsURL = AIChatURLParameters.settingsOpenURL(from: URL(string: "https://duck.ai")!)
+
+    func temporaryErrorMessage(_ title: String) -> UTIFooterMessage {
+        UTIFooterMessage(icon: .alert, title: title, subtitle: nil, primaryAction: nil, isDismissible: false, titleStyle: .error)
     }
 
     func multiTabPromotionMessage(title: String = UserText.aiChatMultiTabPromotion) -> UTIFooterMessage {
@@ -175,5 +201,28 @@ struct UTIFooterMessageMapper {
         case .startUsingWeeklyLimit:
             return UserText.utiDuckAIWarningsStartUsingWeeklyLimit
         }
+    }
+}
+
+/// Writes character counts in the locale's digits without grouping separators, as the design writes them (16000, not 16,000).
+enum PromptLengthText {
+    static func number(_ value: Int, locale: Locale = .current) -> String {
+        value.formatted(.number.grouping(.never).locale(locale))
+    }
+
+    /// Fills a `%1$d`/`%2$d` format with the count and the limit.
+    static func format(_ format: String, _ count: Int, _ limit: Int, locale: Locale = .current) -> String {
+        let objectFormat = positional(format).replacingOccurrences(of: "%1$d", with: "%1$@").replacingOccurrences(of: "%2$d", with: "%2$@")
+        return String(format: objectFormat, number(count, locale: locale), number(limit, locale: locale))
+    }
+
+    /// A translation may use plain `%d`s; numbers them in order so the first is the count and the second the limit.
+    static func positional(_ format: String) -> String {
+        var result = format
+        for index in 1...2 {
+            guard let range = result.range(of: "(?<!%)%d", options: .regularExpression) else { break }
+            result.replaceSubrange(range, with: "%\(index)$d")
+        }
+        return result
     }
 }

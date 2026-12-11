@@ -27,6 +27,8 @@ import Foundation
 /// reports calls to placeholders to the API compatibility log.
 ///
 /// Some namespaces are implemented rather than placeholders:
+/// - On macOS, `chrome.downloads.download` saves data and same-extension blob URLs using the browser's download preferences.
+///   Its completion event is delivered to the page that requested the download.
 /// - `chrome.idle`, on macOS: the state (`locked`, `idle` or `active`) comes from the app through
 ///   `idleMessageHandlerName`, and `onStateChanged` polls while it has listeners.
 /// - `chrome.offscreen`: `createDocument` loads the document in a hidden iframe, so the offscreen
@@ -36,13 +38,35 @@ import Foundation
 ///   one, so DuckDuckGo autofill can step aside for it. Without that handler they are persisted in
 ///   `storage.local` under one reserved key.
 ///
+/// In an extension page embedded in a website, `chrome.action.openPopup` is relayed to the extension's
+/// background page, since calling WebKit's own there would take the website's web process down.
+/// `action.setBadgeBackgroundColor` and `action.setBadgeTextColor` relay their color to the app through
+/// `badgeColorMessageHandlerName`.
+/// Extension pages also expose the DuckDuckGo brand through `navigator.userAgentData`.
+///
+/// The `chrome` and `browser` globals of an extension page keep WebKit's namespace when the page
+/// assigns them, since WebKit stops delivering runtime messages to a page whose globals were replaced
+/// (see `WebExtensionNamespaceGlobalsGuard`).
+/// `tabs.getCurrent()` answers `undefined` in a top-level page shown outside a tab, like an action
+/// popup, as in Chrome.
+///
+/// A background page holds a keep-alive port when the app asks, so WebKit keeps the page loaded while
+/// the extension has a native messaging port open, as Chrome does (see `keepBackgroundAliveFunctionName`).
+/// WebKit also unloads a background page 30 seconds after the extension's last event even while its other
+/// pages hold ports to it, and those pages never hear a disconnect. So while another page holds such a port,
+/// it messages the background page every 15 seconds (see `backgroundKeepAliveMessageKey`).
+///
 /// A few extensions also get a fix of their own, listed in `extensionFixes` with the problem each one
-/// solves, for Chrome-only code no generic stub can cover.
+/// solves, for Chrome-only code no generic stub can cover. Proton Pass's feature flags request, for
+/// one, carries its Chrome identifier instead of WebKit's, so Proton's server turns on biometric unlock.
+/// Bitwarden's passkey requests go to the app through `passkeyMessageHandlerName`, so "Log in with passkey"
+/// works from its popup.
 ///
 /// Chrome's enum-like constants WebKit lacks (`scripting.ExecutionWorld`, `tabs.TAB_ID_NONE`,
 /// `windows.WINDOW_ID_*`) are defined with Chrome's values. `Symbol.dispose` and `Symbol.asyncDispose`
 /// are defined where missing. `chrome.permissions` grants `idle` and `offscreen` itself, since the script
-/// implements them, and asks the app about `privacy`, so the user decides whether an extension gets it.
+/// implements them, and `webRequestAuthProvider`, since WebKit implements `webRequest.onAuthRequired` under
+/// `webRequest`. The app asks the user about `privacy` and, on macOS, `downloads`.
 public enum WebExtensionAPIStubScript {
 
     /// Property on `globalThis` holding the objects the script decorated, so WebKit's native
@@ -53,6 +77,13 @@ public enum WebExtensionAPIStubScript {
     /// optional: a page with no handler of this name hears `active`.
     public static let idleMessageHandlerName = "ddgWebExtensionIdle"
 
+    public static let clipboardReadMessageHandlerName = "ddgWebExtensionClipboardRead"
+
+    /// Name of the script message handler Bitwarden's passkey requests go through, since WebKit refuses
+    /// them in extension pages (see `WebExtensionPasskeyMessageHandler`).
+    public static let passkeyMessageHandlerName = "ddgWebExtensionPasskey"
+    public static let downloadMessageHandlerName = "ddgWebExtensionDownload"
+
     /// Name of the script message handler `chrome.privacy.services` settings go through. It is
     /// optional: without it the settings stay in the extension's own storage.
     public static let privacyMessageHandlerName = "ddgWebExtensionPrivacy"
@@ -61,12 +92,37 @@ public enum WebExtensionAPIStubScript {
     /// doesn't know (see `WebExtensionAppPermission`). Without it they are never held.
     public static let permissionsMessageHandlerName = "ddgWebExtensionPermissions"
 
-    /// Permissions WebKit doesn't know that the script implements itself. They are always granted,
-    /// without asking the user.
-    static let localPermissionNames = ["idle", "offscreen"]
+    /// Name of the script message handler `action.setBadgeBackgroundColor` and `action.setBadgeTextColor`
+    /// relay the color to as `#rrggbb`, since WebKit never passes it to the app. Without it the colors are dropped.
+    public static let badgeColorMessageHandlerName = "ddgWebExtensionBadgeColor"
+
+    /// Native messaging application a background page holds a port to only so WebKit keeps it loaded.
+    /// The app answers this port itself and starts no host.
+    public static let keepAliveApplicationIdentifier = "com.duckduckgo.background-keep-alive"
+
+    /// Global function of a background page that renews its port to `keepAliveApplicationIdentifier`,
+    /// which keeps WebKit from unloading the page, or closes that port when called with `false`. It
+    /// returns whether it succeeded.
+    public static let keepBackgroundAliveFunctionName = "__ddgKeepBackgroundAlive"
+
+    /// Key of the `runtime.sendMessage` message an extension page sends its background page every 15 seconds
+    /// while it holds a port to it, so WebKit keeps the background page loaded. The extension's own
+    /// `runtime.onMessage` listeners never see it.
+    static let backgroundKeepAliveMessageKey = "__ddgKeepBackgroundLoaded"
+
+    /// Permissions WebKit doesn't know that the script implements itself, or that WebKit covers under
+    /// another name (`webRequestAuthProvider`). They are always granted, without asking the user.
+    static let localPermissionNames = ["idle", "offscreen", "webRequestAuthProvider"]
 
     /// Permissions WebKit doesn't know that the script or the app implements.
     static let providedPermissionNames = Set(localPermissionNames + WebExtensionAppPermission.allCases.map(\.rawValue))
+#if os(macOS)
+    private static let downloadBridgeEnabled = true
+    private static let maximumDataURLLength = WebExtensionDownload.maximumDataURLLength
+#else
+    private static let downloadBridgeEnabled = false
+    private static let maximumDataURLLength = 0
+#endif
 
     /// `names` as a JavaScript array literal.
     private static func jsArray(_ names: [String]) -> String {
@@ -105,13 +161,75 @@ public enum WebExtensionAPIStubScript {
         // `browser_specific_settings.duckduckgo` and need no Chrome shims. Keep in sync with
         // `WKWebExtension.needsChromeCompatibility`.
         try {
-            var settings = api.runtime && typeof api.runtime.getManifest === "function"
-                ? api.runtime.getManifest().browser_specific_settings : undefined;
+            var manifest = api.runtime && typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : undefined;
+            var settings = manifest && manifest.browser_specific_settings;
             if (settings && settings.duckduckgo) {
                 return;
             }
         } catch (error) {
             // A page that cannot read its manifest is treated like any other extension page.
+        }
+
+        // Keep the `browser` and `chrome` globals on WebKit's namespace (see `WebExtensionNamespaceGlobalsGuard`).
+        \(WebExtensionNamespaceGlobalsGuard.source)
+
+        // Match the DuckDuckGo client-hint brand extensions can detect on Windows. Keep native
+        // values when available; WebKit versions without this API get its low-entropy surface.
+        // This changes JavaScript detection only, not HTTP client-hint headers.
+        try {
+            var navigator = globalThis.navigator;
+            if (navigator) {
+                var originalUAData = navigator.userAgentData;
+                var existingBrands = originalUAData ? originalUAData.brands : [];
+                var hasDuckDuckGoBrand = existingBrands.some(function(item) { return item.brand === "DuckDuckGo"; });
+                if (!hasDuckDuckGoBrand) {
+                    var chromeVersion = /Chrome[/]([0-9.]+)/.exec(navigator.userAgent || "");
+                    var fullBrandVersion = chromeVersion ? chromeVersion[1] : "0.0.0.0";
+                    var brandVersion = fullBrandVersion.split(".")[0];
+
+                    function brandedList(list, version) {
+                        var result = (list || []).map(function(item) { return { brand: item.brand, version: item.version }; });
+                        if (!result.some(function(item) { return item.brand === "DuckDuckGo"; })) {
+                            result.push({ brand: "DuckDuckGo", version: version });
+                        }
+                        return result;
+                    }
+
+                    var uaData = {
+                        get brands() { return brandedList(existingBrands, brandVersion); },
+                        get mobile() { return originalUAData ? originalUAData.mobile : false; },
+                        get platform() { return originalUAData ? originalUAData.platform : "macOS"; },
+                        toJSON: function() {
+                            return { brands: this.brands, mobile: this.mobile, platform: this.platform };
+                        },
+                        getHighEntropyValues: async function(hints) {
+                            if (hints === null || (typeof hints !== "object" && typeof hints !== "function")) {
+                                throw new TypeError("Client hints must be an iterable object");
+                            }
+                            // Snapshot and convert the sequence before yielding, as native argument conversion does.
+                            var requested = [];
+                            for (var hint of hints) {
+                                requested.push(`${hint}`);
+                            }
+                            var values = originalUAData && typeof originalUAData.getHighEntropyValues === "function"
+                                ? await originalUAData.getHighEntropyValues(requested) : {};
+                            var result = Object.assign({}, values, uaData.toJSON());
+                            // A native implementation may deliberately withhold high-entropy values.
+                            if (requested.indexOf("fullVersionList") !== -1 && (!originalUAData || values.fullVersionList !== undefined)) {
+                                result.fullVersionList = brandedList(values.fullVersionList, fullBrandVersion);
+                            }
+                            return result;
+                        }
+                    };
+                    Object.defineProperty(navigator, "userAgentData", {
+                        configurable: true,
+                        enumerable: true,
+                        get: function() { return uaData; }
+                    });
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not expose the DuckDuckGo client-hint brand: " + error);
         }
 
         // `Symbol.dispose` and `Symbol.asyncDispose` (explicit resource management, `using`
@@ -141,12 +259,30 @@ public enum WebExtensionAPIStubScript {
             {
                 // Bitwarden's inline menu only loads its field button from `chrome-extension:`,
                 // `moz-extension:` or `safari-web-extension:` URLs, so on `webkit-extension:` pages the
-                // button never shows.
+                // button never shows. Its "Log in with passkey" asks for its server's passkey from the
+                // popup, which WebKit refuses in an extension page.
                 name: "Bitwarden",
                 matches: function(manifest) {
                     return manifest.homepage_url === "https://bitwarden.com";
                 },
-                apply: reportChromeExtensionProtocol
+                apply: function() {
+                    reportChromeExtensionProtocol();
+                    routePasskeyRequestsToApp();
+                }
+            },
+            {
+                // Proton's server turns on desktop features such as biometric unlock (`PassDesktopUnlock`)
+                // only for the extension identifiers it knows, and Proton Pass names itself with
+                // `runtime.id`. Ours is WebKit's identifier, which stays private, so `runtime.id` can't
+                // report a stable Chrome identifier. Only the feature flags request carries the Chrome
+                // identifier instead; no web page sees it.
+                name: "Proton Pass",
+                matches: function(manifest) {
+                    var connectable = manifest.externally_connectable;
+                    return Boolean(connectable) && Array.isArray(connectable.matches)
+                        && connectable.matches.indexOf("https://pass.proton.me/*") !== -1;
+                },
+                apply: sendChromeIdentifierWithFeatureFlagsRequest
             }
         ];
 
@@ -172,6 +308,243 @@ public enum WebExtensionAPIStubScript {
             });
         }
 
+        // WebKit refuses a passkey request from an extension page, because a `webkit-extension:` origin
+        // matches no RP ID. `navigator.credentials.get` sends a request that names an RP ID to the app,
+        // which makes it only for the extensions it allows. The answer is shaped like a
+        // `PublicKeyCredential` and passes `instanceof`. A conditional (autofill) request, or one without
+        // an RP ID, goes to WebKit as before. An abort signal doesn't cancel a request already sent.
+        // The method is replaced on `CredentialsContainer.prototype`: WebKit can discard the wrapper of
+        // `navigator.credentials` and make a new one, which loses a property set on the old one.
+        function routePasskeyRequestsToApp() {
+            var container = globalThis.CredentialsContainer && globalThis.CredentialsContainer.prototype;
+            var handlers = globalThis.webkit && globalThis.webkit.messageHandlers;
+            var handler = handlers && handlers["\(Self.passkeyMessageHandlerName)"];
+            if (!container || typeof container.get !== "function" || !handler
+                || typeof globalThis.PublicKeyCredential !== "function"
+                || typeof globalThis.AuthenticatorAssertionResponse !== "function"
+                || typeof globalThis.btoa !== "function" || typeof globalThis.atob !== "function") {
+                return;
+            }
+            var originalGet = container.get;
+
+            function bytesOf(source) {
+                if (source instanceof ArrayBuffer) {
+                    return new Uint8Array(source);
+                }
+                if (ArrayBuffer.isView(source)) {
+                    return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+                }
+                throw new TypeError("Expected an ArrayBuffer or a view of one");
+            }
+
+            function toBase64URL(source) {
+                var bytes = bytesOf(source);
+                var binary = "";
+                for (var index = 0; index < bytes.length; index++) {
+                    binary += String.fromCharCode(bytes[index]);
+                }
+                return globalThis.btoa(binary).split("+").join("-").split("/").join("_").split("=").join("");
+            }
+
+            function fromBase64URL(string) {
+                var binary = globalThis.atob(string.split("-").join("+").split("_").join("/"));
+                var bytes = new Uint8Array(binary.length);
+                for (var index = 0; index < binary.length; index++) {
+                    bytes[index] = binary.charCodeAt(index);
+                }
+                return bytes.buffer;
+            }
+
+            function setValue(object, name, value) {
+                Object.defineProperty(object, name, { value: value, enumerable: true, configurable: true });
+            }
+
+            function makeCredential(reply, requestsPRF) {
+                var response = Object.create(globalThis.AuthenticatorAssertionResponse.prototype);
+                setValue(response, "clientDataJSON", fromBase64URL(reply.clientDataJSON));
+                setValue(response, "authenticatorData", fromBase64URL(reply.authenticatorData));
+                setValue(response, "signature", fromBase64URL(reply.signature));
+                setValue(response, "userHandle", typeof reply.userHandle === "string" ? fromBase64URL(reply.userHandle) : null);
+
+                var extensionResults = {};
+                if (requestsPRF) {
+                    extensionResults.prf = typeof reply.prfFirst === "string"
+                        ? { results: { first: fromBase64URL(reply.prfFirst) } } : {};
+                }
+
+                var credential = Object.create(globalThis.PublicKeyCredential.prototype);
+                setValue(credential, "id", reply.id);
+                setValue(credential, "rawId", fromBase64URL(reply.id));
+                setValue(credential, "type", "public-key");
+                setValue(credential, "authenticatorAttachment", reply.attachment);
+                setValue(credential, "response", response);
+                setValue(credential, "getClientExtensionResults", function() { return extensionResults; });
+                // WebAuthn's `AuthenticationResponseJSON`, as Chrome's `PublicKeyCredential.toJSON()` returns it:
+                // binary values, the PRF result included, are base64url.
+                setValue(credential, "toJSON", function() {
+                    var responseJSON = {
+                        clientDataJSON: reply.clientDataJSON,
+                        authenticatorData: reply.authenticatorData,
+                        signature: reply.signature
+                    };
+                    if (typeof reply.userHandle === "string") {
+                        responseJSON.userHandle = reply.userHandle;
+                    }
+                    var extensionResultsJSON = {};
+                    if (requestsPRF) {
+                        extensionResultsJSON.prf = typeof reply.prfFirst === "string"
+                            ? { results: { first: reply.prfFirst } } : {};
+                    }
+                    return {
+                        id: reply.id,
+                        rawId: reply.id,
+                        response: responseJSON,
+                        authenticatorAttachment: reply.attachment,
+                        clientExtensionResults: extensionResultsJSON,
+                        type: "public-key"
+                    };
+                });
+                return credential;
+            }
+
+            function routedGet(options) {
+                var publicKey = options && options.publicKey;
+                if (!publicKey || typeof publicKey.rpId !== "string" || options.mediation === "conditional") {
+                    return originalGet.apply(this, arguments);
+                }
+                var request;
+                var requestsPRF = false;
+                try {
+                    request = { rpId: publicKey.rpId, challenge: toBase64URL(publicKey.challenge) };
+                    if (Array.isArray(publicKey.allowCredentials)) {
+                        request.allowCredentials = publicKey.allowCredentials.map(function(descriptor) {
+                            return toBase64URL(descriptor.id);
+                        });
+                    }
+                    if (typeof publicKey.userVerification === "string") {
+                        request.userVerification = publicKey.userVerification;
+                    }
+                    var prf = publicKey.extensions && publicKey.extensions.prf;
+                    if (prf) {
+                        requestsPRF = true;
+                        if (prf.eval && prf.eval.first) {
+                            request.prfFirst = toBase64URL(prf.eval.first);
+                        }
+                    }
+                } catch (error) {
+                    return Promise.reject(error);
+                }
+                return handler.postMessage(request).then(function(reply) {
+                    return makeCredential(reply, requestsPRF);
+                }, function(error) {
+                    if (error && error.message === "TypeError") {
+                        throw new TypeError("The passkey request is malformed.");
+                    }
+                    throw new DOMException("The operation either timed out or was not allowed.", "NotAllowedError");
+                });
+            }
+
+            Object.defineProperty(container, "get", {
+                value: routedGet, writable: true, enumerable: true, configurable: true
+            });
+        }
+
+        // Proton Pass fetches `<API URL>/feature/v2/frontend` with a `webExtensionId` query parameter set
+        // to the first word of `runtime.id`. That request goes out with the parameter set to the Chrome
+        // identifier of the manifest `key` instead, derived as `WKWebExtension.chromeExtensionIdentifier`
+        // derives it. Every other request, and this one when there is no identifier, goes through as is.
+        function sendChromeIdentifierWithFeatureFlagsRequest(manifest) {
+            var featureFlagsPath = "/feature/v2/frontend";
+            var originalFetch = globalThis.fetch;
+            var publicKey = decodedManifestKey(manifest);
+            if (typeof originalFetch !== "function" || publicKey === null) {
+                return;
+            }
+            var chromeIdentifier = null;
+
+            function isRequest(input) {
+                return typeof globalThis.Request === "function" && input instanceof globalThis.Request;
+            }
+
+            // The request's URL when it asks for the feature flags as `runtime.id`, or `null`.
+            function featureFlagsRequestURL(input) {
+                try {
+                    var href = typeof input === "string" ? input
+                        : isRequest(input) ? input.url
+                        : typeof globalThis.URL === "function" && input instanceof globalThis.URL ? input.href
+                        : null;
+                    if (href === null || href.indexOf(featureFlagsPath) === -1) {
+                        return null;
+                    }
+                    var url = globalThis.location ? new URL(href, globalThis.location.href) : new URL(href);
+                    var runtimeIdentifier = typeof api.runtime.id === "string" ? api.runtime.id.split(" ")[0] : "";
+                    if (!url.pathname.endsWith(featureFlagsPath) || runtimeIdentifier === ""
+                        || url.searchParams.get("webExtensionId") !== runtimeIdentifier) {
+                        return null;
+                    }
+                    return url;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            globalThis.fetch = function(input) {
+                var url = featureFlagsRequestURL(input);
+                if (url === null) {
+                    return originalFetch.apply(this, arguments);
+                }
+                var target = this;
+                var args = Array.prototype.slice.call(arguments);
+                chromeIdentifier = chromeIdentifier || chromeIdentifierOfKey(publicKey);
+                return chromeIdentifier.then(function(identifier) {
+                    if (identifier !== null) {
+                        try {
+                            url.searchParams.set("webExtensionId", identifier);
+                            args[0] = isRequest(input) ? new Request(url.href, input) : url.href;
+                        } catch (error) {
+                            args[0] = input;
+                        }
+                    }
+                    return originalFetch.apply(target, args);
+                });
+            };
+        }
+
+        // The bytes of the manifest `key` (base64-encoded DER), or `null` when there is none.
+        function decodedManifestKey(manifest) {
+            if (typeof manifest.key !== "string" || manifest.key === "" || typeof globalThis.atob !== "function") {
+                return null;
+            }
+            var binary;
+            try {
+                binary = globalThis.atob(manifest.key);
+            } catch (error) {
+                return null;
+            }
+            var bytes = new Uint8Array(binary.length);
+            for (var index = 0; index < binary.length; index++) {
+                bytes[index] = binary.charCodeAt(index);
+            }
+            return bytes.length > 0 ? bytes : null;
+        }
+
+        // Chrome's identifier for a public key: the first 16 bytes of its SHA-256 digest in hex, with the
+        // digits 0-f written as the letters a-p. Resolves `null` when the digest can't be computed.
+        function chromeIdentifierOfKey(publicKey) {
+            var letters = "abcdefghijklmnop";
+            return Promise.resolve()
+                .then(function() { return globalThis.crypto.subtle.digest("SHA-256", publicKey); })
+                .then(function(digest) {
+                    var hash = new Uint8Array(digest);
+                    var identifier = "";
+                    for (var index = 0; index < 16; index++) {
+                        identifier += letters[hash[index] >> 4] + letters[hash[index] & 15];
+                    }
+                    return identifier;
+                })
+                .catch(function() { return null; });
+        }
+
         (function applyExtensionFixes() {
             var manifest = null;
             try {
@@ -185,7 +558,7 @@ public enum WebExtensionAPIStubScript {
             extensionFixes.forEach(function(fix) {
                 try {
                     if (fix.matches(manifest)) {
-                        fix.apply();
+                        fix.apply(manifest);
                     }
                 } catch (error) {
                     console.info("[DuckDuckGo] Could not apply the " + fix.name + " fix: " + error);
@@ -199,7 +572,7 @@ public enum WebExtensionAPIStubScript {
         var missingNamespaces = [
             { name: "notifications" },
             { name: "offscreen", kind: "offscreen" },
-            { name: "downloads" },
+            { name: "downloads", kind: "downloads" },
             { name: "idle", kind: "idle" },
             { name: "management" },
             { name: "privacy", kind: "privacy" },
@@ -215,7 +588,10 @@ public enum WebExtensionAPIStubScript {
         var missingMembers = [
             { path: "storage.managed", kind: "managedStorage" },
             { path: "webNavigation.onCreatedNavigationTarget", kind: "event" },
-            { path: "runtime.onSuspend", kind: "event" }
+            { path: "webNavigation.onHistoryStateUpdated", kind: "event" },
+            { path: "webNavigation.onTabReplaced", kind: "event" },
+            { path: "runtime.onSuspend", kind: "event" },
+            { path: "runtime.onUpdateAvailable", kind: "event" }
         ];
 
         // The enum-like constants Chrome hangs off its namespaces, with Chrome's documented values.
@@ -889,7 +1265,57 @@ public enum WebExtensionAPIStubScript {
             return value !== null && typeof value === "object" ? Object.freeze(value) : value;
         }
 
+        function makeDownloads() {
+            var placeholder = makeStub("downloads", true);
+            if (!\(downloadBridgeEnabled)) { return placeholder; }
+            var listeners = new Set();
+            var downloads = Object.create(placeholder);
+            downloads.onChanged = {
+                addListener: function(listener) { if (typeof listener === "function") { listeners.add(listener); } },
+                removeListener: function(listener) { listeners.delete(listener); },
+                hasListener: function(listener) { return listeners.has(listener); },
+                hasListeners: function() { return listeners.size > 0; }
+            };
+            // Read the caller's options before it can reuse them. A throwing getter rejects the promise.
+            async function snapshotDownloadOptions(options) {
+                var keys = options && typeof options === "object" && !Array.isArray(options) ? Object.keys(options) : [];
+                if (keys.length !== 2 || !keys.includes("url") || !keys.includes("filename")) {
+                    throw new Error("Unsupported download options");
+                }
+                var url = options.url;
+                var filename = options.filename;
+                if (typeof url !== "string" || typeof filename !== "string" || filename.length > 255) {
+                    throw new Error("Unsupported download options");
+                }
+                if (url.length > \(maximumDataURLLength) && /^data:/i.test(url)) {
+                    throw new Error("Attachment data URL is too long");
+                }
+                return { url: url, filename: filename };
+            }
+            // Download events are scoped to the initiating page. The reply contains only the basename and ID.
+            downloads.download = function(options, callback) {
+                var promise = snapshotDownloadOptions(options).then(function(request) {
+                    var handler = globalThis.webkit && globalThis.webkit.messageHandlers["\(Self.downloadMessageHandlerName)"];
+                    if (!handler) { throw new Error("Extension downloads are unavailable"); }
+                    return handler.postMessage(request);
+                }).then(function(result) {
+                    // A caller can register its listener after receiving the download ID.
+                    setTimeout(function() {
+                        listeners.forEach(function(listener) {
+                            invokeCallback(listener, { id: result.id, filename: { current: result.filename }, state: { current: "complete" } });
+                        });
+                    }, 0);
+                    return result.id;
+                });
+                return answerBothStyles(promise, callback);
+            };
+            return downloads;
+        }
+
         function makeMember(entry, path) {
+            if (entry.kind === "downloads") {
+                return makeDownloads();
+            }
             if (entry.kind === "event") {
                 return makeEvent(path);
             }
@@ -962,6 +1388,25 @@ public enum WebExtensionAPIStubScript {
         // `privacy` lets an extension take over DuckDuckGo autofill.
         var appPermissionNames = \(jsArray(WebExtensionAppPermission.allCases.map(\.rawValue)));
         var permissionsMessageHandlerName = "\(Self.permissionsMessageHandlerName)";
+
+        // Bitwarden reads text from its background or offscreen extension document when its clear timer fires.
+        var clipboardReadPermission = "\(WebExtensionManifestPermission.clipboardRead.rawValue)";
+        if (isAppPermission(clipboardReadPermission) && manifest &&
+            [manifest.permissions, manifest.optional_permissions].some(function(names) {
+                return Array.isArray(names) && names.includes(clipboardReadPermission);
+            })) {
+            var clipboard = globalThis.navigator && globalThis.navigator.clipboard;
+            var clipboardHandlers = globalThis.webkit && globalThis.webkit.messageHandlers;
+            var clipboardHandler = clipboardHandlers && clipboardHandlers["\(Self.clipboardReadMessageHandlerName)"];
+            if (clipboard && typeof clipboard.readText === "function" && clipboardHandler) {
+                var originalReadText = clipboard.readText.bind(clipboard);
+                define(clipboard, "readText", async function() {
+                    var text = await clipboardHandler.postMessage(null);
+                    // Without an app grant, WebKit still handles a user-initiated paste under its own rules.
+                    return typeof text === "string" ? text : originalReadText();
+                });
+            }
+        }
 
         function isLocalPermission(name) {
             return localPermissionNames.indexOf(name) !== -1;
@@ -1115,6 +1560,15 @@ public enum WebExtensionAPIStubScript {
             var wrapper = function(descriptor) {
                 var callback = arguments.length > 0 ? arguments[arguments.length - 1] : undefined;
                 var hostQuery = splitPermissions(descriptor);
+                var preparation = methodName === "request" && hostQuery.appNames.length > 0
+                    ? askApp({ action: "prepareRequest", permissions: hostQuery.appNames }, null) : null;
+                function cancelPreparation() {
+                    if (preparation === null) { return Promise.resolve(false); }
+                    return preparation.then(function(identifier) {
+                        return typeof identifier === "string" ? askApp({ action: "cancelRequest",
+                            permissions: hostQuery.appNames, requestIdentifier: identifier }, false) : false;
+                    });
+                }
                 var promise;
                 if (hostQuery.isEmpty) {
                     // Only app permissions leave the answer to the app.
@@ -1132,11 +1586,20 @@ public enum WebExtensionAPIStubScript {
                 if (hostQuery.appNames.length > 0) {
                     promise = promise.then(function(hostAnswer) {
                         if (hostAnswer !== true && methodName !== "remove") {
-                            return false;
+                            return cancelPreparation().then(function() { return false; });
+                        }
+                        if (preparation !== null) {
+                            return preparation.then(function(identifier) {
+                                if (typeof identifier !== "string") { return false; }
+                                return askApp({ action: "request", permissions: hostQuery.appNames,
+                                    requestIdentifier: identifier }, false).then(function(answer) { return answer === true; });
+                            });
                         }
                         return askAppAbout(methodName, hostQuery.appNames).then(function(appAnswer) {
                             return hostAnswer === true && appAnswer;
                         });
+                    }, function(error) {
+                        return cancelPreparation().then(function() { throw error; });
                     });
                 }
                 if (typeof callback === "function") {
@@ -1274,10 +1737,480 @@ public enum WebExtensionAPIStubScript {
             console.info("[DuckDuckGo] Could not wrap chrome.permissions: " + error);
         }
 
-        if (stubbedNamespaces.length > 0 || stubbedMembers.length > 0 || wrappedNamespaces.length > 0) {
+        // Chrome answers `tabs.getCurrent()` with `undefined` in a page shown outside a tab, like an
+        // action popup, but WebKit answers the tab the popup was opened over. Proton Pass's popup takes
+        // a tab as a sign it runs in a full tab and sizes itself to 100% instead of 600×430, so its
+        // popover shrinks to almost nothing. A top-level page is in its tab only when the tab shows
+        // that page. Another page, even one of the same extension, means the page is outside the tab.
+        // So does a tab without a URL: WebKit hides the URL of a page the extension can't access,
+        // like the new tab page, but an extension always sees its own page's URL. A frame keeps
+        // WebKit's answer.
+        function isOutsideTab(tab) {
+            if (tab === null || typeof tab !== "object") {
+                return false;
+            }
+            if (globalThis.top !== globalThis || globalThis.location === undefined
+                || typeof globalThis.location.href !== "string") {
+                return false;
+            }
+            if (typeof tab.url !== "string" || tab.url === "") {
+                return true;
+            }
+            return pageOf(tab.url) !== pageOf(globalThis.location.href);
+        }
+
+        // `url` without its fragment, with the scheme and the host lowercased, so that it names one page.
+        function pageOf(url) {
+            var fragment = url.indexOf("#");
+            if (fragment !== -1) {
+                url = url.slice(0, fragment);
+            }
+            var start = url.indexOf("://");
+            if (start === -1) {
+                return url;
+            }
+            var end = url.slice(start + 3).search(/[/?]/);
+            var authorityEnd = end === -1 ? url.length : start + 3 + end;
+            return url.slice(0, authorityEnd).toLowerCase() + url.slice(authorityEnd);
+        }
+
+        try {
+            var tabs = api.tabs;
+            var originalGetCurrent = tabs ? tabs.getCurrent : undefined;
+            if (typeof originalGetCurrent === "function" && originalGetCurrent[wrappedMarkerName] !== true) {
+                var getCurrent = function() {
+                    var last = arguments.length > 0 ? arguments[arguments.length - 1] : undefined;
+                    var promise = new Promise(function(resolve) {
+                        resolve(originalGetCurrent.call(tabs));
+                    }).then(function(tab) {
+                        return isOutsideTab(tab) ? undefined : tab;
+                    });
+                    return answerBothStyles(promise, typeof last === "function" ? last : undefined);
+                };
+                Object.defineProperty(getCurrent, wrappedMarkerName, { value: true });
+                if (define(tabs, "getCurrent", getCurrent)) {
+                    wrappedNamespaces.push("tabs.getCurrent");
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not wrap chrome.tabs.getCurrent: " + error);
+        }
+
+        // An extension page loaded in an iframe inside a website runs in that website's web
+        // process. iCloud Passwords' completion list is one: it is the "Enable Password AutoFill"
+        // prompt under a login field. WebKit treats `action.openPopup()` from such a frame as an
+        // invalid message and terminates the web process, which takes the website down with it.
+        // So the frame hands the call to the extension's background page through runtime
+        // messaging, and the background page makes it with WebKit's own `openPopup`. WebKit then
+        // presents and tracks the popup as it does for any `openPopup` call, with the options as
+        // given and without the user gesture a toolbar click marks. `runtime.sendMessage` reaches
+        // every page of the extension, so the extension's own `runtime.onMessage` listeners are kept
+        // from relay messages in all of them, and only the background page answers.
+        var actionOpenPopupRelayKey = "__ddgActionOpenPopup";
+
+        // See the background keep-alive below.
+        var backgroundKeepAliveMessageKey = "\(Self.backgroundKeepAliveMessageKey)";
+
+        function hasOwnKey(message, key) {
+            return message !== null && typeof message === "object" && Object.prototype.hasOwnProperty.call(message, key);
+        }
+
+        function isActionOpenPopupRelay(message) {
+            return hasOwnKey(message, actionOpenPopupRelayKey);
+        }
+
+        // Messages the script sends between the extension's pages, which the extension never sees.
+        function isStubMessage(message) {
+            return isActionOpenPopupRelay(message) || hasOwnKey(message, backgroundKeepAliveMessageKey);
+        }
+
+        // Frames inside the extension's own pages run in its process, where WebKit's `openPopup` works.
+        function isEmbeddedInWebsite() {
+            try {
+                if (globalThis.top === undefined || globalThis.top === globalThis) {
+                    return false;
+                }
+                return globalThis.top.location.protocol !== "webkit-extension:";
+            } catch (error) {
+                // A website is cross-origin to an extension page, so reading its `location` throws.
+                return true;
+            }
+        }
+
+        function isBackgroundPage() {
+            try {
+                var background = api.runtime.getManifest().background;
+                var page = background && background.page;
+                if (typeof page !== "string" || globalThis.location === undefined) {
+                    return false;
+                }
+                return globalThis.location.pathname === (page.charAt(0) === "/" ? page : "/" + page);
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function makeRelayedOpenPopup() {
+            return function() {
+                var last = arguments.length > 0 ? arguments[arguments.length - 1] : undefined;
+                var callback = typeof last === "function" ? last : undefined;
+                var first = arguments.length > 0 ? arguments[0] : undefined;
+                var request = {};
+                request[actionOpenPopupRelayKey] = first !== null && typeof first === "object" ? first : {};
+                var promise = Promise.resolve().then(function() {
+                    return api.runtime.sendMessage(request);
+                }).then(function(reply) {
+                    if (reply === null || typeof reply !== "object") {
+                        throw new Error("The extension's background page did not open the popup");
+                    }
+                    if (typeof reply.error === "string") {
+                        throw new Error(reply.error);
+                    }
+                    return undefined;
+                });
+                return answerBothStyles(promise, callback);
+            };
+        }
+
+        // Returns a function that registers a listener directly, past the filter, or `null` when the
+        // listeners couldn't be wrapped.
+        function hideStubMessages() {
+            var onMessage = api.runtime.onMessage;
+            var addListener = onMessage.addListener;
+            var removeListener = onMessage.removeListener;
+            var hasListener = onMessage.hasListener;
+            if (typeof addListener !== "function" || typeof removeListener !== "function"
+                || typeof hasListener !== "function") {
+                return null;
+            }
+
+            // Each extension listener is registered through one wrapper that skips stub messages,
+            // so removing or looking up the original listener finds the same wrapper.
+            var wrappers = new WeakMap();
+            function wrapperFor(listener) {
+                if (typeof listener !== "function") {
+                    return listener;
+                }
+                var wrapper = wrappers.get(listener);
+                if (wrapper === undefined) {
+                    wrapper = function(message) {
+                        return isStubMessage(message) ? undefined : listener.apply(this, arguments);
+                    };
+                    wrappers.set(listener, wrapper);
+                }
+                return wrapper;
+            }
+
+            var isWrapped = define(onMessage, "addListener", function(listener) {
+                return addListener.call(onMessage, wrapperFor(listener));
+            }) && define(onMessage, "removeListener", function(listener) {
+                return removeListener.call(onMessage, wrapperFor(listener));
+            }) && define(onMessage, "hasListener", function(listener) {
+                return hasListener.call(onMessage, wrapperFor(listener));
+            });
+            if (!isWrapped) {
+                return null;
+            }
+            return function(listener) {
+                addListener.call(onMessage, listener);
+            };
+        }
+
+        function installActionOpenPopupRelay(addListenerDirectly) {
+            addListenerDirectly(function(message, sender, sendResponse) {
+                if (!isActionOpenPopupRelay(message) || !sender || sender.id !== api.runtime.id) {
+                    return undefined;
+                }
+                Promise.resolve().then(function() {
+                    return api.action.openPopup(message[actionOpenPopupRelayKey]);
+                }).then(function() {
+                    sendResponse({});
+                }, function(error) {
+                    var text = error && error.message ? String(error.message) : String(error);
+                    // WebKit rejects options it doesn't support as "Invalid call to action.openPopup()",
+                    // which the API compatibility log counts as invalid arguments.
+                    reportAPI("error", text);
+                    sendResponse({ error: text });
+                });
+                return true;
+            });
+        }
+
+        var relayedMembers = [];
+        var addListenerDirectly = null;
+        try {
+            if (api.runtime && api.runtime.onMessage) {
+                addListenerDirectly = hideStubMessages();
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not hide stub messages from runtime.onMessage: " + error);
+        }
+
+        try {
+            if (api.action && api.action.openPopup !== undefined && api.runtime) {
+                if (isEmbeddedInWebsite()) {
+                    if (typeof api.runtime.sendMessage === "function"
+                        && define(api.action, "openPopup", makeRelayedOpenPopup())) {
+                        relayedMembers.push("action.openPopup");
+                    }
+                } else if (addListenerDirectly !== null && isBackgroundPage()) {
+                    installActionOpenPopupRelay(addListenerDirectly);
+                    relayedMembers.push("runtime.onMessage");
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not relay chrome.action.openPopup: " + error);
+        }
+
+        // WebKit unloads a background page 30 seconds after the extension's last event, even while
+        // the extension's other pages hold ports to it, and those pages never hear a disconnect.
+        // Dashlane's popup then posts into a page that is gone, and its "Continue" button does nothing.
+        //
+        // So while a page other than the background page holds a port to its own extension, it sends
+        // a `backgroundKeepAliveMessageKey` message every 15 seconds. Each one is an event in the
+        // background page, which restarts WebKit's 30 seconds. The background page has a listener of
+        // its own for it, since WebKit may not deliver a message to a page with no listeners, and the
+        // extension's listeners never see it (see `hideStubMessages`).
+        var backgroundKeepAliveIntervalInMilliseconds = 15000;
+        var portsToOwnExtension = new Set();
+        var backgroundKeepAliveTimer = null;
+
+        function sendBackgroundKeepAlive() {
+            var message = {};
+            message[backgroundKeepAliveMessageKey] = true;
+            try {
+                var result = api.runtime.sendMessage(message);
+                if (result && typeof result.then === "function") {
+                    result.then(undefined, function() {});
+                }
+            } catch (error) {
+                // No page received it. The next one may.
+            }
+        }
+
+        function updateBackgroundKeepAliveTimer() {
+            if (portsToOwnExtension.size > 0 && backgroundKeepAliveTimer === null) {
+                backgroundKeepAliveTimer = setInterval(sendBackgroundKeepAlive, backgroundKeepAliveIntervalInMilliseconds);
+            } else if (portsToOwnExtension.size === 0 && backgroundKeepAliveTimer !== null) {
+                clearInterval(backgroundKeepAliveTimer);
+                backgroundKeepAliveTimer = null;
+            }
+        }
+
+        function forgetPortToOwnExtension(port) {
+            portsToOwnExtension.delete(port);
+            updateBackgroundKeepAliveTimer();
+        }
+
+        // Wraps `runtime.connect` to track the page's open ports to its own extension. The page that
+        // calls `port.disconnect()` hears no `onDisconnect`, so that call is wrapped too.
+        function keepBackgroundLoadedWhileConnected() {
+            var connect = api.runtime.connect;
+            return define(api.runtime, "connect", function(extensionId) {
+                var port = connect.apply(api.runtime, arguments);
+                var isOwnExtension = typeof extensionId !== "string" || extensionId === api.runtime.id;
+                if (!isOwnExtension || !port || !port.onDisconnect) {
+                    return port;
+                }
+                portsToOwnExtension.add(port);
+                port.onDisconnect.addListener(function() {
+                    forgetPortToOwnExtension(port);
+                });
+                var disconnect = port.disconnect;
+                if (typeof disconnect === "function") {
+                    port.disconnect = function() {
+                        forgetPortToOwnExtension(port);
+                        return disconnect.apply(this, arguments);
+                    };
+                }
+                updateBackgroundKeepAliveTimer();
+                return port;
+            });
+        }
+
+        try {
+            if (addListenerDirectly !== null) {
+                if (isBackgroundPage()) {
+                    addListenerDirectly(function() {
+                        return undefined;
+                    });
+                } else if (typeof api.runtime.connect === "function" && typeof api.runtime.sendMessage === "function"
+                    && typeof setInterval === "function") {
+                    keepBackgroundLoadedWhileConnected();
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not keep the background page loaded for extension page ports: " + error);
+        }
+
+        // Chrome keeps a background running as long as it has a native messaging port open, and
+        // extensions rely on that. iCloud Passwords keeps its paired session and its host's
+        // capabilities only in the background page: after an unload, its completion list offers
+        // only "Manage Passwords", and the button does nothing.
+        //
+        // WebKit keeps a background page loaded while the page has open ports that carried
+        // something from it in the last two minutes. But when any one port of the page closes,
+        // WebKit forgets all the page's ports (`WebExtensionContext::removePort` drops the whole
+        // set once one channel's count reaches zero), so the page unloads 30 seconds later even
+        // with its native port open. Closing the popup or reloading a website is enough.
+        //
+        // So while the extension has a native port open, the page holds a port to
+        // `keepAliveApplicationIdentifier`, which the app answers itself. The page renews that port
+        // whenever a port that reached it disconnects, and whenever the app calls
+        // `keepBackgroundAliveFunctionName`, which it does well within WebKit's 30 seconds. Opening a
+        // port puts the page back among WebKit's pages with ports and counts as activity. The old port
+        // is closed first, because closing it makes WebKit forget the page's ports again.
+        //
+        // The page keeps every port that reaches it until the port disconnects. Otherwise the garbage
+        // collector removes the ports nobody kept, which also makes WebKit forget the page's ports, and
+        // without a disconnect event. Chrome keeps an open port until it disconnects, too.
+        var keepAlivePort = null;
+        var watchesIncomingPorts = false;
+        var incomingPorts = [];
+
+        function closeKeepAlivePort() {
+            var port = keepAlivePort;
+            keepAlivePort = null;
+            if (port !== null) {
+                try {
+                    port.disconnect();
+                } catch (error) {
+                    // Already disconnected.
+                }
+            }
+        }
+
+        function renewKeepAlivePort() {
+            closeKeepAlivePort();
+            keepAlivePort = api.runtime.connectNative("\(Self.keepAliveApplicationIdentifier)");
+        }
+
+        function watchIncomingPorts() {
+            if (watchesIncomingPorts) {
+                return;
+            }
+            watchesIncomingPorts = true;
+            api.runtime.onConnect.addListener(function(port) {
+                incomingPorts.push(port);
+                port.onDisconnect.addListener(function() {
+                    var index = incomingPorts.indexOf(port);
+                    if (index !== -1) {
+                        incomingPorts.splice(index, 1);
+                    }
+                    if (keepAlivePort === null) {
+                        return;
+                    }
+                    try {
+                        renewKeepAlivePort();
+                    } catch (error) {
+                        keepAlivePort = null;
+                    }
+                });
+            });
+        }
+
+        // Renews the keep-alive port, or closes it when `keepAlive` is `false`. Returns whether it succeeded.
+        function keepBackgroundAlive(keepAlive) {
+            try {
+                if (keepAlive === false) {
+                    closeKeepAlivePort();
+                    return true;
+                }
+                watchIncomingPorts();
+                renewKeepAlivePort();
+                return true;
+            } catch (error) {
+                keepAlivePort = null;
+                return false;
+            }
+        }
+
+        try {
+            if (api.runtime && typeof api.runtime.connectNative === "function" && api.runtime.onConnect
+                && isBackgroundPage()) {
+                Object.defineProperty(globalThis, "\(Self.keepBackgroundAliveFunctionName)", {
+                    value: keepBackgroundAlive,
+                    enumerable: false,
+                    configurable: true
+                });
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not define the background keep-alive: " + error);
+        }
+
+        // WebKit accepts `setBadgeBackgroundColor` but never passes the color to the app, and has no
+        // `setBadgeTextColor`, so both send the color through `badgeColorMessageHandlerName` as `#rrggbb`.
+        var badgeColorMessageHandlerName = "\(Self.badgeColorMessageHandlerName)";
+        var badgeColorContext;
+
+        // Normalizes Chrome's `[r, g, b, a]` array or CSS color string to an opaque `#rrggbb`, or to `""` when it's
+        // fully transparent or not a color, which restores the default color.
+        function badgeColorHex(color) {
+            var context = badgeColorContext ||= new OffscreenCanvas(1, 1).getContext("2d");
+            context.fillStyle = "transparent";
+            context.fillStyle = Array.isArray(color) ? "rgb(" + color.map(function(c, i) { return i === 3 ? c / 255 : c; }) + ")" : color;
+            var hex = context.fillStyle;
+            if (hex[0] === "#") {
+                return hex;
+            }
+            // A translucent color (or an invalid one, which leaves `transparent` in place) reads back as `rgba(r, g, b, a)`.
+            var channels = hex.match(/[\\d.]+/g);
+            if (channels[3] === "0") {
+                return "";
+            }
+            context.fillStyle = "rgb(" + channels.slice(0, 3) + ")";
+            return context.fillStyle;
+        }
+
+        function relayBadgeColor(kind, details) {
+            try {
+                var handlers = globalThis.webkit && globalThis.webkit.messageHandlers;
+                var handler = handlers && handlers[badgeColorMessageHandlerName];
+                var color = details !== null && typeof details === "object" ? badgeColorHex(details.color) : null;
+                if (handler && color !== null) {
+                    handler.postMessage({ kind: kind, color: color });
+                }
+            } catch (error) {
+                console.info("[DuckDuckGo] Could not relay the badge color: " + error);
+            }
+        }
+
+        function relayBadgeColorSetter(namespace, name, kind) {
+            var original = namespace[name];
+            return define(namespace, name, function(details) {
+                relayBadgeColor(kind, details);
+                if (typeof original === "function") {
+                    return original.apply(this, arguments);
+                }
+                var last = arguments.length > 0 ? arguments[arguments.length - 1] : undefined;
+                return answerBothStyles(Promise.resolve(), typeof last === "function" ? last : undefined);
+            });
+        }
+
+        // Manifest V2 extensions set badge colors through `browserAction` or `pageAction` instead of `action`.
+        var badgeActionNamespaces = ["action", "browserAction", "pageAction"];
+
+        badgeActionNamespaces.forEach(function(name) {
+            try {
+                var namespace = api[name];
+                if (namespace && typeof namespace.setBadgeBackgroundColor === "function") {
+                    if (relayBadgeColorSetter(namespace, "setBadgeBackgroundColor", "background")) {
+                        relayedMembers.push(name + ".setBadgeBackgroundColor");
+                    }
+                    if (relayBadgeColorSetter(namespace, "setBadgeTextColor", "text")) {
+                        relayedMembers.push(name + ".setBadgeTextColor");
+                    }
+                }
+            } catch (error) {
+                console.info("[DuckDuckGo] Could not relay the " + name + " badge colors: " + error);
+            }
+        });
+
+        if (stubbedNamespaces.length > 0 || stubbedMembers.length > 0 || wrappedNamespaces.length > 0
+            || relayedMembers.length > 0) {
             console.info("[DuckDuckGo] Stubbed unavailable extension APIs — namespaces: ["
                 + stubbedNamespaces.join(", ") + "], members: [" + stubbedMembers.join(", ")
-                + "], wrapped: [" + wrappedNamespaces.join(", ") + "]");
+                + "], wrapped: [" + wrappedNamespaces.join(", ") + "], relayed: [" + relayedMembers.join(", ") + "]");
         }
     })();
 

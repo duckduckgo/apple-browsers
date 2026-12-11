@@ -50,7 +50,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         isReturningUser: @escaping () -> Bool?,
         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
         triedAIChatDuringOnboarding: Bool = false,
-        isAIChatBoostActive: Bool? = nil
+        aiChatBonusStateProvider: AIChatBonusStateProviding,
+        isWebExtensionsInstalled: @escaping @MainActor () -> Bool = { false }
     ) {
         self.init(
             bookmarksDatabase: bookmarksDatabase,
@@ -69,7 +70,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
             isReturningUser: isReturningUser,
             aiChatPreferencesStorage: aiChatPreferencesStorage,
             triedAIChatDuringOnboarding: triedAIChatDuringOnboarding,
-            isAIChatBoostActive: isAIChatBoostActive
+            aiChatBonusStateProvider: aiChatBonusStateProvider,
+            isWebExtensionsInstalled: isWebExtensionsInstalled
         )
     }
 
@@ -90,7 +92,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         isReturningUser: @escaping () -> Bool?,
         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
         triedAIChatDuringOnboarding: Bool = false, // macOS onboarding has no Duck.ai step yet
-        isAIChatBoostActive: Bool? = nil  // `nil` by default until macOS provides it, so rules using it fail.
+        aiChatBonusStateProvider: AIChatBonusStateProviding,
+        isWebExtensionsInstalled: @escaping @MainActor () -> Bool = { false }
     ) {
         self.bookmarksDatabase = bookmarksDatabase
         self.appearancePreferences = appearancePreferences
@@ -108,7 +111,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         self.isReturningUser = isReturningUser
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
         self.triedAIChatDuringOnboarding = triedAIChatDuringOnboarding
-        self.isAIChatBoostActive = isAIChatBoostActive
+        self.aiChatBonusStateProvider = aiChatBonusStateProvider
+        self.isWebExtensionsInstalled = isWebExtensionsInstalled
     }
 
     let bookmarksDatabase: CoreDataDatabase
@@ -127,7 +131,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
     let isReturningUser: () -> Bool?
     let aiChatPreferencesStorage: AIChatPreferencesStorage
     let triedAIChatDuringOnboarding: Bool
-    let isAIChatBoostActive: Bool?
+    let aiChatBonusStateProvider: AIChatBonusStateProviding
+    let isWebExtensionsInstalled: @MainActor () -> Bool
 
     func refreshConfigMatcher(using store: RemoteMessagingStoring) async -> RemoteMessagingConfigMatcher {
 
@@ -231,6 +236,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
             pinnedTabsManagerProvider.currentPinnedTabManagers.map { $0.tabCollection.tabs.count }.reduce(0, +)
         }
 
+        let isWebExtensionsInstalled = await MainActor.run { self.isWebExtensionsInstalled() }
+
         let enabledFeatureFlags: [String] = FeatureFlag.allCases.filter { flag in
             flag.cohortType == nil && featureFlagger.isFeatureOn(for: flag)
         }.map(\.rawValue)
@@ -239,6 +246,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         let canUpgradeOS = OSUpgradeCapabilityOverridePersistor().canUpgradeOS(default: hardwareCanUpgradeOS)
 
         let isAIChatEnabled = aiChatPreferencesStorage.isAIFeaturesEnabled
+        // `nil` when the bonus record can't be read, so a rule using it fails rather than assuming no boost.
+        let isAIChatBoostActive = try? aiChatBonusStateProvider.isBoostActive()
 
         return RemoteMessagingConfigMatcher(
             appAttributeMatcher: AppAttributeMatcher(statisticsStore: statisticsStore,
@@ -271,6 +280,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
                                                        isDuckPlayerEnabled: duckPlayerPreferencesPersistor.duckPlayerModeBool != false,
                                                        isCurrentFreemiumPIRUser: isCurrentFreemiumDBPUser,
                                                        isCurrentPIRUser: isCurrentPIRUser,
+                                                       isWebExtensionsInstalled: isWebExtensionsInstalled,
                                                        dismissedDeprecatedMacRemoteMessageIds: deprecatedRemoteMessageStorage.dismissedMessageIDs(),
                                                        enabledFeatureFlags: enabledFeatureFlags,
                                                        isReturningUser: isReturningUser(),

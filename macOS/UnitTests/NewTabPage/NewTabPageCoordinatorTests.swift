@@ -32,7 +32,7 @@ import PrivacyStats
 import SharedTestUtilities
 import XCTest
 import RemoteMessagingTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 final class MockPrivacyStats: PrivacyStatsCollecting {
@@ -201,7 +201,8 @@ final class NewTabPageCoordinatorTests: XCTestCase {
             syncService: MockDDGSyncing(authState: .inactive, isSyncInProgress: false),
             pinningManager: MockPinningManager(),
             fireDailyPixel: { self.firePixelCalls.append($0) },
-            dockCustomization: DockCustomizerMock()
+            dockCustomization: DockCustomizerMock(),
+            addToDockVideoPresenter: CapturingAddToDockVideoPresenter()
         )
     }
 

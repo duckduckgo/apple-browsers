@@ -18,8 +18,7 @@
 
 import XCTest
 import PrivacyConfig
-import SubscriptionTestingUtilities
-@testable import Subscription
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
@@ -411,7 +410,8 @@ final class SubscriptionPromoViewModelTests: XCTestCase {
             activeOffers: [],
             tier: nil,
             availableChanges: nil,
-            pendingPlans: nil
+            pendingPlans: nil,
+            planCountry: nil
         )
     }
 }

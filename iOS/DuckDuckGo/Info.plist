@@ -6,8 +6,11 @@
 	<array>
 		<string>com.duckduckgo.app.configurationRefresh</string>
 		<string>com.duckduckgo.app.remoteMessageRefresh</string>
+		<string>com.duckduckgo.app.subscriptionTokenRefresh</string>
+		<string>com.duckduckgo.app.syncAuditLogRefresh</string>
 		<string>com.duckduckgo.app.maliciousSiteProtectionHashPrefixSetRefresh</string>
 		<string>com.duckduckgo.app.maliciousSiteProtectionFilterSetRefresh</string>
+		<string>com.duckduckgo.app.segmentSkipPrefixListRefresh</string>
 		<string>com.duckduckgo.app.dbp.backgroundProcessing</string>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).dbp.continuedProcessing.*</string>
 	</array>
@@ -142,6 +145,7 @@
 				<string>ddgOpenAIVoiceChat</string>
 				<string>ddgNewEmail</string>
 				<string>ddgCPP</string>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER).aichat-share</string>
 			</array>
 		</dict>
 	</array>

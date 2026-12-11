@@ -84,9 +84,11 @@ struct BrowsingMenuSheetView: View {
 
     private let model: BrowsingMenuModel
     private let onDismiss: (_ wasActionSelected: Bool) -> Void
+    private let dismissInstantly: (() -> Void)?
 
     @State private var highlightTag: BrowsingMenuModel.Entry.Tag?
     @State private var actionToPerform: (() -> Void)?
+    @State private var wasActionSelected = false
     @State private var isScrolledBelowHeader: Bool = false
     @State private var headerBottomY: CGFloat = 0
 
@@ -99,9 +101,11 @@ struct BrowsingMenuSheetView: View {
     init(model: BrowsingMenuModel,
          headerDataSource: BrowsingMenuHeaderDataSource,
          highlightRowWithTag: BrowsingMenuModel.Entry.Tag? = nil,
+         dismissInstantly: (() -> Void)? = nil,
          onDismiss: @escaping (_ wasActionSelected: Bool) -> Void) {
         self.model = model
         self.headerDataSource = headerDataSource
+        self.dismissInstantly = dismissInstantly
         self.onDismiss = onDismiss
         _highlightTag = State(initialValue: highlightRowWithTag)
     }
@@ -112,6 +116,7 @@ struct BrowsingMenuSheetView: View {
             menuSections
         }
         .compactSectionSpacingIfAvailable()
+        .accessibilityIdentifier("Browser.Menu.List")
         .hideScrollContentBackground()
         .listStyle(.insetGrouped)
         .bounceBasedOnSizeIfAvailable()
@@ -120,7 +125,7 @@ struct BrowsingMenuSheetView: View {
         .background(Color(designSystemColor: .background).opacity(0.1))
         .onDisappear(perform: {
             actionToPerform?()
-            onDismiss(actionToPerform != nil)
+            onDismiss(wasActionSelected)
         })
         .safeAreaInset(edge: .top, spacing: isHeaderVisible ? -Metrics.listTopPadding : 0, content: {
             if isHeaderVisible {
@@ -179,6 +184,19 @@ struct BrowsingMenuSheetView: View {
             )
     }
 
+    /// The action runs once the menu has disappeared, or straight away when the menu hides instantly.
+    /// An instant action runs before the menu hides, so a transition it starts keeps the menu's backdrop.
+    private func select(_ entry: BrowsingMenuModel.Entry) {
+        wasActionSelected = true
+        if entry.dismissesMenuInstantly, let dismissInstantly {
+            entry.action()
+            dismissInstantly()
+        } else {
+            actionToPerform = { entry.action() }
+            dismiss()
+        }
+    }
+
     @ViewBuilder
     private var headerSection: some View {
         Section {
@@ -186,8 +204,7 @@ struct BrowsingMenuSheetView: View {
                 HStack(spacing: Metrics.headerHorizontalSpacing) {
                     ForEach(model.headerItems) { headerItem in
                         MenuHeaderButton(entryData: headerItem) {
-                            actionToPerform = { headerItem.action() }
-                            dismiss()
+                            select(headerItem)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -212,9 +229,9 @@ struct BrowsingMenuSheetView: View {
                     let isHighlighted = highlightTag != nil && item.tag == highlightTag
 
                     MenuRowButton(entryData: item, isHighlighted: isHighlighted) {
-                        actionToPerform = { item.action() }
-                        dismiss()
+                        select(item)
                     }
+                    .disabled(!item.isEnabled)
                     .listRowBackground(Color.rowBackgroundColor)
                 }
             }
@@ -239,6 +256,7 @@ extension BrowsingMenuModel {
         let detail: Detail?
         let action: () -> Void
         let tag: Tag?
+        let accessibilityIdentifier: String?
         var isEnabled: Bool = true
 
         func hash(into hasher: inout Hasher) {
@@ -254,12 +272,17 @@ extension BrowsingMenuModel {
             case fire
             case openBookmarks
             case sitePermissions
+            case newTab
         }
 
         enum Detail {
             case text(String)
             case badge(String)
+            case count(Int)
         }
+
+        /// New tabs bring their own transition, so the menu gets out of the way at once.
+        var dismissesMenuInstantly: Bool { tag == .newTab }
 
         var hasDetails: Bool {
             showNotificationDot || detail != nil
@@ -277,8 +300,22 @@ extension BrowsingMenuModel.Entry {
 
             return nil
 
-        case .regular(let name, let accessibilityLabel, let image, let showNotificationDot, let customDotColor, let detailText, let detailBadge, let entryTag, let isEnabled, let action):
-            let detail: Detail? = if let detailBadge {
+        case let .regular(
+            name,
+            accessibilityLabel,
+            image,
+            showNotificationDot,
+            customDotColor,
+            detailText,
+            detailBadge,
+            detailCount,
+            entryTag,
+            identifier,
+            isEnabled,
+            action):
+            let detail: Detail? = if let detailCount {
+                .count(detailCount)
+            } else if let detailBadge {
                 .badge(detailBadge)
             } else if let detailText {
                 .text(detailText)
@@ -287,14 +324,15 @@ extension BrowsingMenuModel.Entry {
             }
             self.init(
                 name: name,
-                accessibilityLabel: accessibilityLabel,
+                accessibilityLabel: accessibilityLabel ?? detailCount.map { UserText.browsingMenuItemWithNewCount(name: name, count: $0) },
                 image: image,
-                showNotificationDot: showNotificationDot,
+                showNotificationDot: showNotificationDot && detailCount == nil,
                 customDotColor: customDotColor,
                 detail: detail,
                 action: action,
                 tag: tag ?? entryTag,
-                isEnabled: isEnabled
+                accessibilityIdentifier: identifier,
+                isEnabled: isEnabled,
             )
         }
     }
@@ -331,11 +369,11 @@ private struct MenuRowButton: View {
                 }
             }
         }
-        .disabled(!entryData.isEnabled)
         .accessibilityLabel(entryData.accessibilityLabel ?? entryData.name)
         .if(entryData.tag == .sitePermissions) { view in
             view.accessibilityIdentifier("BrowsingMenu.SitePermissions")
         }
+        .accessibilityIdentifier(ifPresent: entryData.accessibilityIdentifier)
     }
 
     struct DetailView: View {
@@ -356,14 +394,31 @@ private struct MenuRowButton: View {
                             .foregroundStyle(Color(designSystemColor: .textSecondary))
                     case .badge(let string):
                         BadgeView(text: string)
+                    case .count(let count):
+                        CountBadge(count: count)
                     }
                 }
             }
         }
     }
 
+    struct CountBadge: View {
+        let count: Int
+
+        var body: some View {
+            Text("\(count)")
+                .daxFootnoteSemibold()
+                .foregroundStyle(Color(designSystemColor: .accentContentPrimary))
+                .padding(.horizontal, Metrics.countBadgeHorizontalPadding)
+                .frame(minWidth: Metrics.countBadgeSize, minHeight: Metrics.countBadgeSize)
+                .background(Capsule().fill(Color(designSystemColor: .accentPrimary)))
+        }
+    }
+
     private struct Metrics {
         static let dotSize: CGFloat = 8.0
+        static let countBadgeSize: CGFloat = 22.0
+        static let countBadgeHorizontalPadding: CGFloat = 6.0
         static let detailStackSpacing: CGFloat = 4.0
         static let iconTitleHorizontalSpacing: CGFloat = 16
         static let textDotHorizontalSpacing: CGFloat = 4
@@ -397,6 +452,7 @@ private struct MenuHeaderButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(entryData.accessibilityLabel ?? entryData.name)
+        .accessibilityIdentifier(ifPresent: entryData.accessibilityIdentifier)
     }
 }
 
@@ -431,7 +487,7 @@ private struct BrowsingMenuHeaderView: View {
         Button(action: onDismiss) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(CloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle())
         .accessibilityLabel(UserText.keyCommandClose)
     }
 

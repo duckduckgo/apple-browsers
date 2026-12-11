@@ -1,4 +1,7 @@
 /* No comment provided by engineer. */
+" " = " ";
+
+/* No comment provided by engineer. */
 "-config.rollout.<parent>.<subfeature> true/false" = "-config.rollout.<parent>.<subfeature> true/false";
 
 /* No comment provided by engineer. */
@@ -226,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Isprobaj besplatno";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Blokira invazivne alate za praćenje prije nego što se učitaju, učinkovito eliminirajući oglase koji se oslanjaju na praćenje.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Blokira alate za praćenje prije nego što se učitaju, učinkovito eliminirajući oglase koji se oslanjaju na praćenje. DuckDuckGo nikad ne vidi videozapise ni stranice koje gledaš.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "Blokiranje YouTube oglasa";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Dno";
@@ -295,6 +298,12 @@
 /* Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message. */
 "aichat.attachment.image.turn.limit" = "Možeš priložiti samo %d slike/a odjednom.";
 
+/* Attachment menu option to add one or more files to a Duck.ai message */
+"aichat.attachment.option.add.files" = "Dodaj datoteke";
+
+/* Attachment menu option to add one or more images to a Duck.ai message */
+"aichat.attachment.option.add.images" = "Dodaj slike";
+
 /* attachment-menu option that opens the Choose Tabs picker */
 "aichat.attachment.option.add.tabs" = "Dodaj kartice";
 
@@ -340,6 +349,12 @@
 /* Error message displayed when the user tries to upload an unsupported file type and we know which type is accepted. Parameter is a single accepted type. E.g. This file type is not supported, please attach a PDF. */
 "aichat.attachment.unsupported.file.type.single" = "Ova vrsta datoteke nije podržana, priloži %@.";
 
+/* accessibility label for closing the tab attachment picker without applying changes */
+"aichat.choose-tabs.close.accessibility-label" = "Zatvori";
+
+/* accessibility label for applying the tab attachment selection */
+"aichat.choose-tabs.confirm.accessibility-label" = "Priloži odabrane kartice";
+
 /* empty state shown when no tabs match the search query */
 "aichat.choose-tabs.no-matches" = "Nema odgovarajućih kartica";
 
@@ -361,11 +376,26 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "Sada koristi %@";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "Možeš promijeniti zadani model za sva nova čavrljanja u %@.";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "Postavke";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "Uređivanjem će se odgovor zamijeniti novim.";
 
+/* Accessibility label for the close-tab button in the Duck.ai tab header */
+"aichat.header.closeTab.a11y" = "Zatvori karticu";
+
 /* Title shown in the Duck.ai tab header while editing a previously sent message */
 "aichat.header.editMessage" = "Uredi poruku";
+
+/* Label shown in the Duck.ai tab header for free plan users */
+"aichat.header.freePlan" = "Besplatni plan";
+
+/* Label shown in the Duck.ai tab header for paid subscribers */
+"aichat.header.paidTitle" = "Duck.ai";
 
 /* Accessibility label for the Plus (+) button in the Duck.ai tab header that opens a menu of new-chat and new-tab actions */
 "aichat.header.plusMenu.a11y" = "Novo";
@@ -382,8 +412,32 @@
 /* Title for the New Tab row in the Duck.ai tab header Plus (+) menu */
 "aichat.header.plusMenu.newTab" = "Nova kartica";
 
+/* Section header in the Duck.ai tab header Plus (+) menu; every row below it opens a new tab */
+"aichat.header.plusMenu.newTabSection" = "Nova kartica";
+
+/* Row in the New Tab section of the Duck.ai tab header Plus (+) menu — opens a new Duck.ai chat in a new tab */
+"aichat.header.plusMenu.newTabSection.chat" = "Čavrljanje";
+
+/* Row in the New Tab section of the Duck.ai tab header Plus (+) menu — opens Duck.ai in image generation mode in a new tab */
+"aichat.header.plusMenu.newTabSection.image" = "Slikovno";
+
+/* Row in the Duck.ai tab header Plus (+) menu — opens a new tab in search mode */
+"aichat.header.plusMenu.newTabSection.search" = "Pretraživanje";
+
+/* Row in the New Tab section of the Duck.ai tab header Plus (+) menu — opens a new Duck.ai voice chat in a new tab */
+"aichat.header.plusMenu.newTabSection.voiceChat" = "Glasovno čavrljanje";
+
 /* Title for the New Voice Chat row in the Duck.ai tab header Plus (+) menu */
 "aichat.header.plusMenu.newVoiceChat" = "Novo glasovno čavrljanje";
+
+/* Accessibility label for the chat-list / recent-chats button in the Duck.ai tab header */
+"aichat.header.recentChats.a11y" = "Nedavna čavrljanja";
+
+/* Label shown in the Duck.ai tab header prompting free users to upgrade */
+"aichat.header.upgrade" = "Nadogradnja";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "Sva čavrljanja su izbrisana";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Preuzimanje nije uspjelo. Pokušaj ponovno.";
@@ -393,6 +447,9 @@
 
 /* Title shown when the user has no Duck.ai chat history yet. */
 "aiChat.history.emptyState.title" = "Nema nedavnih čavrljanja";
+
+/* Accessibility label for the fire button that deletes every Duck.ai chat from the chats list. */
+"aiChat.history.fireAll.a11y" = "Izbriši sve čavrljanja";
 
 /* Message of the alert shown when Duck.ai chat history fails to load. */
 "aiChat.history.loadError.message" = "Došlo je do pogreške prilikom učitavanja tvojih Duck.ai čavrljanja. Pokušaj ponovno nešto kasnije.";
@@ -442,6 +499,12 @@
 /* Multi-select toolbar button that deletes all chats when none are individually selected. */
 "aiChat.history.selection.deleteAll" = "Izbriši sve";
 
+/* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
+"aiChat.history.sidebar.hide.a11y" = "Sakrij čavrljanja";
+
+/* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
+"aiChat.history.sidebar.show.a11y" = "Prikaži čavrljanja";
+
 /* Accessibility label for the delete action revealed by swiping a Duck.ai chat row. */
 "aiChat.history.swipe.delete.a11y" = "Izbriši čavrljanje";
 
@@ -458,7 +521,7 @@
 "aichat.model-picker.pro-plan-exclusive" = "Ekskluzivno za plan Pro";
 
 /* Section header for subscription models shown to users who are not eligible for a free trial */
-"aichat.model-picker.subscriber-exclusive" = "Ekskluzivno za pretplatnike";
+"aichat.model-picker.subscriber-exclusive" = "Otključaj uz pretplatu";
 
 /* Section header for subscription models shown to free users */
 "aichat.model-picker.try-free" = "Isprobaj besplatno";
@@ -468,6 +531,36 @@
 
 /* Spoken name of the inline attachment icon in the multi-tab feature promotion, used in the VoiceOver accessibility label. */
 "aichat.multiTab.promotion.attachment" = "prilog";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the file picker so the user can attach a PDF or other document for Duck.ai to summarize. */
+"aichat.new-chat-hint.documents" = "Sažmi PDF";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it selects the image generation tool. */
+"aichat.new-chat-hint.image-generation" = "Izradi sliku";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the photo library so the user can ask about a photo. */
+"aichat.new-chat-hint.photo" = "Pitaj o fotografijama";
+
+/* VoiceOver label of the Duck.ai attachment chip holding a long block of text the user pasted */
+"aichat.pasted.text.accessibility.label" = "Zalijepljeni tekst";
+
+/* Character counter under the title of the Duck.ai pasted-text sheet, e.g. 923/16,000. %1$d is the number of characters in the pasted text, %2$d is the most it may hold. Keep both numbers; change the slash only if your language writes this kind of counter differently. */
+"aichat.pasted.text.count" = "%1$d/%2$d";
+
+/* What VoiceOver reads for the character counter in the Duck.ai pasted-text sheet, e.g. 923 of 16,000 characters. %1$d is the number of characters in the pasted text, %2$d is the most it may hold */
+"aichat.pasted.text.count.accessibility" = "%1$d od %2$d znakova";
+
+/* Title of the sheet that edits a long block of text the user pasted into Duck.ai */
+"aichat.pasted.text.edit.sheet.title" = "Uredi tekst";
+
+/* VoiceOver action on a Duck.ai pasted-text attachment chip that removes it from the message */
+"aichat.pasted.text.remove" = "Ukloni";
+
+/* Title of the sheet that shows a long block of text the user pasted into a Duck.ai message that was already sent */
+"aichat.pasted.text.sheet.title" = "Zalijepljeni tekst";
+
+/* Error shown below the Duck.ai input while the message is longer than allowed, e.g. Please try a shorter message. 17002/16000. %1$d is the number of characters in the message, %2$d is the most characters allowed */
+"aichat.prompt.too.long.format" = "Pokušaj s kraćom porukom. %1$d/%2$d";
 
 /* Subtitle for the extended reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.extended.subtitle" = "Za analitičke zadatke";
@@ -529,6 +622,30 @@
 /* Link inside the Duck.ai Terms of Service disclaimer that opens the Duck.ai Privacy Policy and Terms of Service page */
 "aichat.termsOfService.disclaimer.link" = "Pravila privatnosti i Uvjete pružanja usluge";
 
+/* Accessibility label for the circled-plus button that opens the attach and tools menu in the Duck.ai native input toolbar */
+"aichat.toolbar.add.button.accessibility.label" = "Dodaj";
+
+/* Accessibility label for the attachment button in the Duck.ai native input toolbar */
+"aichat.toolbar.attach.button.accessibility.label" = "Priloži";
+
+/* Accessibility label for the reasoning mode button in the Duck.ai native input toolbar */
+"aichat.toolbar.reasoning.button.accessibility.label" = "Način rasuđivanja";
+
+/* Accessibility label for the return/new-line button in the Duck.ai native input toolbar */
+"aichat.toolbar.returnkey.button.accessibility.label" = "Umetni novi redak";
+
+/* Accessibility label for the stop generating button in the Duck.ai native input toolbar */
+"aichat.toolbar.stop.button.accessibility.label" = "Zaustavi generiranje";
+
+/* Accessibility label for the submit button in the Duck.ai native input toolbar */
+"aichat.toolbar.submit.button.accessibility.label" = "Pošalji";
+
+/* Accessibility label for the tools button in the unified input toolbar */
+"aichat.toolbar.tools.button.accessibility.label" = "Alati";
+
+/* Accessibility label for the button that clears the selected Duck.ai tool in unified input */
+"aichat.toolbar.tools.clear.button.accessibility.label" = "Ukloni odabrani alat";
+
 /* Subtitle for the customize responses action in the unified input tools menu */
 "aichat.toolbar.tools.customizeResponses.subtitle" = "Postavi ton, duljinu i ponašanje";
 
@@ -585,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "%d%% tjednog ograničenja";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "Nije dostupno za modele s nultom razinom vidljivosti pružatelja usluga";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "Nije dostupno u čavrljanjima s datotekama";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "Nije dostupno u ovom čavrljanju";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "Postojeće knjižne oznake neće se duplicirati.";
@@ -1072,12 +1198,6 @@
 /* Login name label for login details on autofill */
 "autofill.logins.details.login-name" = "Naslov";
 
-/* Message for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.message" = "Za spremanje ove lozinke unesi web-mjesto ili korisničko ime.";
-
-/* Title for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.title" = "Potrebno je web-mjesto ili korisničko ime";
-
 /* Title when adding new autofill login */
 "autofill.logins.details.new-title" = "Dodaj lozinku";
 
@@ -1089,15 +1209,6 @@
 
 /* Password label for login details on autofill */
 "autofill.logins.details.password" = "Lozinka";
-
-/* Action text for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.action" = "U redu";
-
-/* Message for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.message" = "Već imaš spremljenu lozinku za ovo korisničko ime i web lokaciju.";
-
-/* Title for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.title" = "Ova lozinka već postoji";
 
 /* Username label for login details on autofill */
 "autofill.logins.details.username" = "Korisničko ime";
@@ -1203,9 +1314,6 @@
 
 /* Description of autofill onboarding prompt's secure storage feature with a string describing the available biometry + passcode as a parameter */
 "autofill.onboarding.key-features.secure-storage.biometric.description" = "Lozinke su šifrirane, pohranjene na uređaju i zaključane pomoću %@.";
-
-/* Description of autofill onboarding prompt's secure storage feature */
-"autofill.onboarding.key-features.secure-storage.description" = "Passwords are encrypted, stored on device, and locked with Face ID or passcode.";
 
 /* Parameter for the description of autofill onboarding prompt's secure storage feature describing Face ID biometry + passcode */
 "autofill.onboarding.key-features.secure-storage.description.parameter.face-id" = "prepoznavanja lica (Face ID) ili šifre";
@@ -1483,6 +1591,117 @@
 /* No comment provided by engineer. */
 "Brokers" = "Brokeri";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Dopustiti usluzi Duck.ai dodavanje kartice u knjižne oznake?";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Dopustiti usluzi Duck.ai zatvaranje kartica?";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Dopustiti usluzi Duck.ai otvaranje nove kartice?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Dopustiti usluzi Duck.ai pretraživanje tvojih knjižnih oznaka?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Dopustiti usluzi Duck.ai pretraživanje tvojih preuzimanja?";
+
+/* Title of the prompt asking to let Duck.ai switch tabs */
+"browser-tool.permission.title.switch-to-tab" = "Dopustiti usluzi Duck.ai prebacivanje na drugu karticu?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Označavati stranice knjižnim oznakama i dodavati mape knjižnih oznaka.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Označavanje stranice knjižnom oznakom";
+
+/* Heading for Duck.ai browser tools that perform actions */
+"browser-tool.settings.can-do" = "Što Duck.ai može učiniti";
+
+/* Heading for read-only Duck.ai browser tools */
+"browser-tool.settings.can-see" = "Što Duck.ai može vidjeti";
+
+/* Explains the scope of Duck.ai browser tool permissions in Settings */
+"browser-tool.settings.caption" = "Odaberi koje radnje Duck.ai može izvršavati u pregledniku i može li ih izvršavati bez traženja dopuštenja svaki puta. Ove se postavke primjenjuju na svako web-mjesto i svaki razgovor.";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "Zatvarati kartice kad to zatražiš.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "Zatvori kartice";
+
+/* Description of Duck.ai's Find in Page browser tool */
+"browser-tool.settings.find-in-page.detail" = "Pronađi tekst na stranici i pogledaj kratke isječke oko svakog podudaranja.";
+
+/* Description of Duck.ai's List Open Tabs browser tool */
+"browser-tool.settings.list-open-tabs.detail" = "Pogledaj naslov i adresu svake otvorene kartice.";
+
+/* Name of Duck.ai's browser tool for listing open tabs */
+"browser-tool.settings.list-open-tabs.title" = "Popis otvorenih kartica";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "Otvarati stranicu u novoj kartici.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "Otvori karticu";
+
+/* Description of Duck.ai's Read Tab Content browser tool */
+"browser-tool.settings.read-tab-content.detail" = "Pročitaj naslov, adresu i tekst kartice.";
+
+/* Name of Duck.ai's browser tool for reading a tab */
+"browser-tool.settings.read-tab-content.title" = "Čitanje sadržaja kartice";
+
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Resetiraj";
+
+/* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.message" = "Sve što Duck.ai može koristiti u pregledniku vratit će se na zadane postavke. To ne utječe na dopuštenja za web-mjesta.";
+
+/* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.title" = "Resetirati pristup pregledniku?";
+
+/* Button that restores the default permission for every Duck.ai browser tool */
+"browser-tool.settings.reset-all" = "Resetiraj sve";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "Pretraživati tvoje knjižne oznake i njihove mape.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "Pretraži knjižne oznake";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Pretraživati nazive i izvore preuzetih datoteka.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Pretraživanje preuzimanja";
+
+/* Description of Duck.ai's Search Browsing History browser tool */
+"browser-tool.settings.search-history.detail" = "Pretraživati cijelu tvoju povijest pregledavanja web stranica.";
+
+/* Name of Duck.ai's browser tool for searching browsing history */
+"browser-tool.settings.search-history.title" = "Pretraživanje povijesti pregledavanja";
+
+/* Browser tool permission option that lets Duck.ai act without asking */
+"browser-tool.settings.state.allow" = "Uvijek dopusti";
+
+/* Browser tool permission option that asks the user before acting */
+"browser-tool.settings.state.ask" = "Uvijek pitaj";
+
+/* Browser tool permission option that denies access */
+"browser-tool.settings.state.deny" = "Nikada ne dopusti";
+
+/* Description of Duck.ai's Switch to Tab browser tool */
+"browser-tool.settings.switch-to-tab.detail" = "Prebaci jednu od otvorenih kartica u prvi plan.";
+
+/* Name of Duck.ai's browser tool for bringing an open tab forward */
+"browser-tool.settings.switch-to-tab.title" = "Prebaci se na karticu";
+
+/* Settings screen and navigation row for Duck.ai browser tool permissions */
+"browser-tool.settings.title" = "Pristup pregledniku";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
+
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Otkazivanje nije dopušteno više od jednom";
 
@@ -1542,6 +1761,21 @@
 
 /* Parameter is domain name (string) */
 "contextual.onboarding.browsing.one.tracker" = "*%1$@* te je pokušao pratiti ovdje. Blokirani su!\n\n☝️ Dodirni štit za više informacija.";
+
+/* Body of the alternative onboarding end-of-journey dialog promoting Duck.ai. */
+"contextual.onboarding.eoj-try-ai.message" = "Razgovori su anonimizirani, račun nije potreban. A i besplatno je!";
+
+/* Primary button on the alternative onboarding end-of-journey dialog; opens Duck.ai. 'Duck.ai' is a brand name and should not be translated. */
+"contextual.onboarding.eoj-try-ai.primary-button" = "Isprobaj Duck.ai";
+
+/* Secondary button on the alternative onboarding end-of-journey dialog; skips to the new tab page. */
+"contextual.onboarding.eoj-try-ai.secondary-button" = "Preskoči";
+
+/* Title of the alternative onboarding end-of-journey dialog promoting Duck.ai. 'Duck.ai' is a brand name and should not be translated. */
+"contextual.onboarding.eoj-try-ai.title" = "Privatno čavrljaj s popularnim AI-jevima na Duck.ai";
+
+/* Body of the onboarding end-of-journey dialog for users who chose the AI-chat download reason. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. 'Duck.ai' is a brand name and should not be translated. */
+"contextual.onboarding.eoj.private-ai-chat.message" = "Započni privatno AI čavrljanje uz Duck.ai ili prebaci na traženje za zaštićeno pregledavanje.";
 
 /* Button on the last screen of the onboarding, it will dismiss the onboarding screen. */
 "contextual.onboarding.final-screen.button" = "Daj pet!";
@@ -1661,7 +1895,7 @@
 "crash.report.dialog.title" = "Automatski slati izvješća o padu?";
 
 /* No comment provided by engineer. */
-"Current Dismiss Count: %@" = "Current Dismiss Count: %@";
+"Current Dismiss Count: %@" = "Trenutni broj odbacivanja: %@";
 
 /* No comment provided by engineer. */
 "Current Subscriptions" = "Postojeće pretplate";
@@ -2044,6 +2278,24 @@
 /* Navigation bar title for Duck.ai Control Center education screen */
 "duckai.control.center.education.navBar.title" = "Dodaj Duck.ai glasovni prečac u svoj kontrolni centar";
 
+/* Button that declines using the on-device model. Duck.ai uses its cloud model instead. */
+"duckai.local-model-access.no-thanks" = "Ne, hvala";
+
+/* Body of the pop-up asking whether Duck.ai may use the on-device model. %@ is the model's name, for example Apple Intelligence. */
+"duckai.local-model-access.prompt.message" = "Upotrebljava %@ za određene zadatke, kao što su sažeci sadržaja stranica. Razgovor nikad ne napušta tvoj uređaj i smanjuje potrošnju tvog paketa Duck.ai.";
+
+/* Title of the pop-up asking whether Duck.ai may use the on-device model. */
+"duckai.local-model-access.prompt.title" = "Duck.ai želi upotrebljavati model na uređaju radi veće privatnosti";
+
+/* Button that lets Duck.ai use the on-device model. */
+"duckai.local-model-access.turn-on" = "Uključi";
+
+/* Button that downloads the on-device model for Duck.ai page summaries. %@ is the download size, such as 975 MB. */
+"duckai.local-model-install.install" = "Instaliraj %@";
+
+/* Second paragraph of the pop-up that offers to download an on-device AI for Duck.ai page summaries. */
+"duckai.local-model-install.prompt.future-use" = "Nakon instalacije, lokalna umjetna inteligencija upotrebljavat će se za buduće sažetke stranica.";
+
 /* AI features settings explanation */
 "duckai.preferences.text.markdown" = "DuckDuckGo AI značajke privatne su i neobavezne. Tvoji podaci se ne koriste za obuku AI-a.";
 
@@ -2061,9 +2313,6 @@
 
 /* Destructive button confirming deletion of a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.button" = "Izbriši";
-
-/* Message of the confirmation alert shown before deleting a recent Duck.ai chat. %@ is the chat title. */
-"duckai.recent.chat.remove.confirmation.message" = "Čavrljanje \"%@\" bit će trajno izbrisano svugdje.";
 
 /* Title of the confirmation alert shown before deleting a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.title" = "Izbrisati ovo čavrljanje?";
@@ -2109,6 +2358,57 @@
 
 /* Used in the link to learn more about the AI features. */
 "duckai.settings.learn.more" = "Saznajte više";
+
+/* Footer of the On-Device Model section in AI Features settings. It explains the toggle above it. */
+"duckai.settings.local-model-access.footer" = "Modeli na uređaju pomažu zadržati sadržaj stranica na uređaju i smanjiti potrošnju tvog paketa. Model na uređaju upotrebljavat će se za radnje kao što je Sažmi stranicu.";
+
+/* Section title in AI Features settings for on-device models Duck.ai may use. */
+"duckai.settings.local-model-access.title" = "Model na uređaju";
+
+/* Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPad. */
+"duckai.settings.local-model-access.turn-on-confirmation.message.ipad" = "Za sažetke stranica na ovom iPadu, Duck.ai će upotrebljavati Apple Intelligence. Stranice se obrađuju na tvom iPadu, ništa se ne šalje modelu u oblaku, a pritom se troši manje tvog paketa Duck.ai.";
+
+/* Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPhone. */
+"duckai.settings.local-model-access.turn-on-confirmation.message.iphone" = "Za sažetke stranica na ovom iPadu, Duck.ai će upotrebljavati Apple Intelligence. Stranice se obrađuju na tvom iPhoneu, ništa se ne šalje modelu u oblaku, a pritom se troši manje tvog paketa Duck.ai.";
+
+/* Title of the alert shown before turning on Apple Intelligence for Duck.ai page summaries. */
+"duckai.settings.local-model-access.turn-on-confirmation.title" = "Uključiti Apple Intelligence?";
+
+/* Title of the toggle in AI Features settings that lets Duck.ai use the on-device model. %@ is the model's name, for example Apple Intelligence. */
+"duckai.settings.local-model-access.use-model.title" = "Koristi %@";
+
+/* Accessibility label of the button in AI Features settings that stops downloading the on-device model. */
+"duckai.settings.local-model.cancel-download" = "Otkaži preuzimanje";
+
+/* Shown in AI Features settings on iPad when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.ipad" = "Na tvom iPadu nema dovoljno prostora za model.";
+
+/* Shown in AI Features settings on iPhone when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.iphone" = "Na tvom iPhoneu nema dovoljno prostora za model.";
+
+/* Shown in AI Features settings when downloading the on-device model failed. */
+"duckai.settings.local-model.download-failed" = "Preuzimanje modela nije uspjelo. Provjeri svoju vezu i pokušaj ponovno.";
+
+/* Button in AI Features settings that downloads the on-device model for Duck.ai page summaries. */
+"duckai.settings.local-model.install" = "Instaliraj";
+
+/* Name of the row for the downloadable on-device AI in the On-Device Model section of AI Features settings, on devices without Apple Intelligence. */
+"duckai.settings.local-model.local-ai.title" = "Lokalna umjetna inteligencija";
+
+/* Caption under the downloadable on-device AI in AI Features settings. %@ is the AI's name, such as Granite 4.0 1B. */
+"duckai.settings.local-model.model.caption" = "Upotrebljava %@ za zadatke kao što su sažeci stranica.";
+
+/* Download progress next to the on-device model's name in AI Features settings. %1$@ is how much has downloaded and %2$@ the total, such as (400 MB/975 MB). */
+"duckai.settings.local-model.progress" = "(%1$@/%2$@)";
+
+/* The on-device model's download size next to its name in AI Features settings, such as (975 MB). */
+"duckai.settings.local-model.size" = "(%@)";
+
+/* Button in AI Features settings that retries downloading the on-device model. */
+"duckai.settings.local-model.try-again" = "Pokušaj ponovno";
+
+/* Button in AI Features settings that deletes the downloaded on-device model. */
+"duckai.settings.local-model.uninstall" = "Deinstaliraj";
 
 /* Accessibility label for Duck.ai */
 "duckai.settings.title" = "Duck.ai";
@@ -2389,6 +2689,9 @@
 /* Suggested prompt submitted text: is a movie/show worth watching */
 "duckai.suggestion.worth-watching.prompt" = "Isplati li se ovo gledati? Daj mi mišljenje bez spoilera.";
 
+/* Caption under the compose button that appears when the user pulls up past the bottom of a Duck.ai chat; releasing opens a new chat. */
+"duckai.swipe.new-chat.label" = "Novo čavrljanje";
+
 /* Generic title sent to Duck.ai for an attached text selection rather than a full web page */
 "duckai.text-selection.context-title" = "Odabir teksta";
 
@@ -2430,6 +2733,9 @@
 
 /* Text displayed when DuckPlayer is in 'Ask' mode. */
 "duckPlayer.ask.label" = "Pitaj svaki puta";
+
+/* Button text to play a video in Duck Player */
+"duckplayer.floating.pill.title" = "Pusti u Duck Playeru";
 
 /* Text displayed when DuckPlayer is in off. */
 "duckPlayer.never.label" = "Nikada";
@@ -2645,7 +2951,7 @@
 "Enter duration in seconds. Examples: 30, 60, 300" = "Enter duration in seconds. Examples: 30, 60, 300";
 
 /* No comment provided by engineer. */
-"Entry Pill" = "Entry Pill";
+"Entry Pill" = "Ulazni gumb";
 
 /* Button title to Sign In */
 "error.email-protection-sign-in.action" = "Prijava";
@@ -2704,8 +3010,14 @@
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Vrati se na…";
 
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Povratak na";
+
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Vrati se na %1$@, %2$@";
+
+/* Button in the Return to module header that opens the tab switcher */
+"escapeHatch.showAllTabs.label" = "Prikaži sve kartice";
 
 /* Swipe action that closes the open tab referenced by the escape hatch card */
 "escapeHatch.swipeAction.closeTab" = "Zatvori karticu";
@@ -2989,6 +3301,9 @@
 /* No comment provided by engineer. */
 "feedback.websiteLoading.form.urlPlaceholder" = "Koje web-mjesto ima problema?";
 
+/* Clear Find in Page query */
+"findInPage.clear" = "Izbriši pretraživanje";
+
 /* Used to indicate number of entries found and position of the currently viewed one: e.g. 1 of 10 */
 "findinpage.count" = "%1$d od %2$d";
 
@@ -3117,6 +3432,9 @@
 
 /* Placeholder text for the duck.ai input field when a chat is already active */
 "input.field.placeholder.duckai.followup" = "Odgovori...";
+
+/* Placeholder text for the duck.ai input field when the image generation tool is selected */
+"input.field.placeholder.duckai.imageGeneration" = "Kreiraj slike privatno";
 
 /* No comment provided by engineer. */
 "Install Extension" = "Instaliraj proširenje";
@@ -3280,6 +3598,126 @@
 /* No comment provided by engineer. */
 "menu.button.hint" = "Izbornik pregledavanja";
 
+/* iPad menu bar command */
+"menuActualSize" = "Stvarna veličina";
+
+/* iPad menu bar command */
+"menuAddToDock" = "Dodaj DuckDuckGo na svoju traku izbornika…";
+
+/* iPad menu bar command */
+"menuAddWidget" = "Dodaj widget na početni zaslon...";
+
+/* iPad menu bar command */
+"menuBack" = "Natrag";
+
+/* iPad menu bar title */
+"menuBookmarks" = "Knjižne oznake";
+
+/* iPad menu bar command */
+"menuClearTabsAndData" = "Obriši kartice i podatke";
+
+/* iPad Duck.ai menu bar command */
+"menuDeleteAllChats" = "Izbriši sva čavrljanja...";
+
+/* iPad menu bar command */
+"menuDuplicateTab" = "Dupliciraj karticu";
+
+/* iPad menu bar command */
+"menuExportBookmarks" = "Izvezi knjižne oznake...";
+
+/* iPad menu bar submenu */
+"menuFavorites" = "Omiljeno";
+
+/* iPad menu bar command */
+"menuFeedback" = "Podijeli povratne informacije";
+
+/* iPad menu bar command */
+"menuForward" = "Naprijed";
+
+/* iPad menu bar command */
+"menuHideBookmarks" = "Sakrij knjižne oznake";
+
+/* iPad menu bar command */
+"menuHideDownloads" = "Sakrij preuzimanja";
+
+/* iPad menu bar command */
+"menuHideDuckAIButton" = "Sakrij gumb Duck.ai";
+
+/* iPad menu bar command */
+"menuHidePasswords" = "Sakrij lozinke";
+
+/* iPad menu bar command */
+"menuHideTabs" = "Sakrij kartice";
+
+/* iPad menu bar command */
+"menuImportBookmarks" = "Uvezi knjižne oznake...";
+
+/* iPad menu bar command */
+"menuImportBookmarksAndPasswords" = "Uvezi knjižne oznake i lozinke...";
+
+/* iPad menu bar command */
+"menuLastTab" = "Posljednja kartica";
+
+/* iPad Duck.ai menu bar command */
+"menuNewChat" = "Novo čavrljanje";
+
+/* iPad Duck.ai menu bar command */
+"menuNewImageChat" = "Novo slikovno čavrljanje";
+
+/* iPad menu bar command */
+"menuNewTabOnRight" = "Nova kartica desno";
+
+/* iPad Duck.ai menu bar command */
+"menuNewVoiceChat" = "Novo glasovno čavrljanje";
+
+/* iPad menu bar command */
+"menuNextTab" = "Prikaži sljedeću karticu";
+
+/* iPad Duck.ai menu bar command */
+"menuOpenDuckAI" = "Otvori Duck.ai";
+
+/* iPad menu bar command */
+"menuOpenLocation" = "Otvori lokaciju...";
+
+/* iPad menu bar command */
+"menuPreviousTab" = "Prikaži prethodnu karticu";
+
+/* iPad menu bar command */
+"menuPrint" = "Ispis…";
+
+/* iPad Duck.ai menu bar section header */
+"menuRecentChats" = "Nedavna čavrljanja";
+
+/* iPad menu bar command selecting a numbered tab */
+"menuSelectTab" = "Odaberi karticu %d";
+
+/* iPad menu bar command */
+"menuSetDefaultBrowser" = "Postavi DuckDuckGo kao zadani preglednik...";
+
+/* iPad menu bar command */
+"menuSettings" = "DuckDuckGo postavke...";
+
+/* iPad menu bar command */
+"menuShowBookmarks" = "Prikaži knjižne oznake";
+
+/* iPad menu bar command */
+"menuShowDownloads" = "Prikaži preuzimanja";
+
+/* iPad menu bar command */
+"menuShowDuckAIButton" = "Prikaži gumb Duck.ai";
+
+/* iPad menu bar command */
+"menuShowPasswords" = "Prikaži lozinke";
+
+/* iPad menu bar command */
+"menuShowTabs" = "Prikaži kartice";
+
+/* iPad menu bar command */
+"menuStop" = "Zaustavi";
+
+/* iPad menu bar command */
+"menuVoiceSearch" = "Privatno glasovno pretraživanje";
+
 /* No comment provided by engineer. */
 "Message" = "Poruka";
 
@@ -3390,6 +3828,12 @@
 
 /* Title text for an iOS quick action that opens VPN settings */
 "network.protection.quick-action.open-vpn" = "Otvori VPN";
+
+/* The body of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.body" = "Otvori DuckDuckGo kako bi se obnovila VPN veza.";
+
+/* The title of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.title" = "Veza s DuckDuckGo VPN-om je prekinuta";
 
 /* Button title for tooltip about VPN snooze mode */
 "network.protection.snooze.tip.action" = "Saznajte više";
@@ -3604,6 +4048,93 @@
 /* Title for the Strict Routing setting item. */
 "network.protection.vpn.strict.routing.setting.title" = "Primijeni Strogo usmjeravanje (preporučeno)";
 
+/* Opens the app settings from the New Tab Page customization sheet */
+"new-tab-page.customization.all-settings" = "Postavke";
+
+/* Setting to always show the keyboard when a new tab is opened */
+"new-tab-page.customization.always-show-keyboard" = "Uvijek prikazuj tipkovnicu";
+
+/* Name of the New Tab Page section showing messages, in the customization sheet */
+"new-tab-page.customization.messages" = "Poruke";
+
+/* Accessibility label of the blue illustrated theme option in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-blue" = "Plava";
+
+/* Accessibility label of the plain theme option, without an illustration, in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-plain" = "Obična";
+
+/* Title of the sheet for customizing the New Tab Page */
+"new-tab-page.customization.title" = "Prilagodi početnu stranicu";
+
+/* Dax greeting on the New Tab page. Refers to private AI chat. */
+"new-tab-page.dax-greeting.askMe" = "Pitaj me bilo što.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.duckDuckHello" = "Duck Duck Bok.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.friday" = "Još malo pa vikend.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.goodbyeAds" = "Zbogom, neželjeni oglasi!";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.heyThere" = "Pozdrav.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.letsDoThis" = "Učinimo to!";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.letsExplore" = "Istražujmo.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.monday" = "Ponedjeljak je. Učinimo to.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.morning" = "Dobro jutro, sunce.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.newDayNewTabs" = "Novi dan, nove kartice.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.niceToSeeYou" = "Lijepo te je vidjeti.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.nightOwl" = "Stvarno sam noćna ptica.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.readyToSearchPrivately" = "Jesi li spreman za privatno pretraživanje?";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.readyWhenYouAre" = "Spreman sam kad i ti.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.stillAwake" = "Nikad ne spavam.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.whatsOnYourMind" = "Što ti je na umu?";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.whereShouldWeStart" = "Odakle ćemo početi?";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.whereToToday" = "Kamo danas?";
+
+/* Name field placeholder in the Add Favorite sheet */
+"new-tab-page.favorite.name" = "Naziv";
+
+/* Error shown when saving a favorite fails */
+"new-tab-page.favorite.save-failed" = "Favorit nije moguće spremiti.";
+
+/* URL field placeholder in the Add Favorite sheet */
+"new-tab-page.favorite.url" = "URL";
+
+/* Button that expands the New Tab Page favorites grid to show all favorites */
+"new-tab-page.favorites.see-all" = "Prikaži sve";
+
+/* Button that collapses the New Tab Page favorites grid to show fewer favorites */
+"new-tab-page.favorites.see-less" = "Prikaži manje";
+
 /* Confirm button for the new address bar picker */
 "new.address.bar.picker.confirm" = "Potvrdi";
 
@@ -3682,8 +4213,41 @@
 /* Button on the Add to Dock tutorial screen of the onboarding, it will proceed to the next step of the onboarding. */
 "onboarding.addToDock.buttons.gotIt" = "Shvatio/la sam";
 
+/* The message of the onboarding dialog popup that promotes adding the DDG browser icon to the dock. */
+"onboarding.addToDock.promo.intro.message" = "Bit ću ti na dohvat ruke za brzi pristup.";
+
 /* Button to change the default browser */
 "onboarding.browsers.cta" = "Odaberi preglednik";
+
+/* Label for the option to set up the app to block ads and pop-ups. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.blockAds" = "Blokiraj oglase\ni skočne prozore";
+
+/* Label for the option to set up the app for private searching and browsing. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.browsePrivately" = "Pretražuj i pregledavaj\nprivatno";
+
+/* Label for the option to set up the app for private AI chat. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.chatWithAI" = "Čavrljaj privatno\ns AI-jem";
+
+/* Heading shown above the browser comparison chart during onboarding for users who chose to search and browse privately or to chat with AI privately. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.comparison.title-generic" = "Na pravom si\nmjestu!\nZaštite su\naktivirane.";
+
+/* Heading shown above the browser comparison chart during onboarding for users who chose to block ads and pop-ups. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.comparison.title-no-ads" = "Na pravom si\nmjestu!\nBlokiranje oglasa\nje aktivirano.";
+
+/* Heading shown above the browser comparison chart during onboarding for users who chose to disable AI features. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.comparison.title-no-ai" = "Na pravom si\nmjestu!\nZnačajke umjetne inteligencije\nisključene su.";
+
+/* Button to continue to the next onboarding screen after choosing a reason. */
+"onboarding.downloadReason.cta" = "Dalje";
+
+/* Subtitle of the onboarding screen asking why the user downloaded the app. */
+"onboarding.downloadReason.message" = "Odaberi što te najviše zanima pa ćemo od toga krenuti.";
+
+/* Label for the option to set up the app without AI features in search results. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.removeAI" = "Onemogući\nAI značajke";
+
+/* Title of the onboarding screen asking why the user downloaded the app. */
+"onboarding.downloadReason.title" = "Postavi sve po svome";
 
 /* Message in the onboarding dialog popup that promotes adding the DuckDuckGo browser icon to the iPhone dock, shown during the Duck.ai onboarding flow. */
 "onboarding.duckai.addToDock.promo.message" = "Smjestit ću se na dohvat ruke za sva tvoja svakodnevna AI čavrljanja i pregledavanja.";
@@ -3712,8 +4276,8 @@
 /* Title of the dialog in the Duck.ai onboarding flow asking the user if they want to set DuckDuckGo as their default browser. */
 "onboarding.duckai.browser.title" = "Želiš li postaviti DuckDuckGo kao svoj zadani preglednik?";
 
-/* Message of the last screen of the onboarding to the browser app for the Duck.ai flow. 'Duck.ai' is a brand name and should not be translated. '[[chat_icon]]' is a placeholder and should not be translated. */
-"onboarding.duckai.contextual.end-of-journey.message" = "Započni privatno AI čavrljanje uz Duck.ai ili prebaci na traženje za zaštićeno pregledavanje.\n\nDuck.ai s možeš koristiti bilo kojeg mjesta na kojem vidiš ikonu za čavrljanje [[chat_icon]]";
+/* Message of the last screen of the onboarding to the browser app for the Duck.ai flow. */
+"onboarding.duckai.contextual.end-of-journey.message" = "Započni privatno AI čavrljanje uz Duck.ai ili se prebaci na opciju traženja za zaštićeno pregledavanje.";
 
 /* Body text of the subscription promo shown at the end of the Duck.ai onboarding flow. Describes the paid Duck.ai subscription. 'GPT', 'Claude' are brand names and should not be translated. */
 "onboarding.duckai.contextual.subscription.message" = "Također nudimo plaćenu pretplatu s naprednim AI modelima i većim količinama čavrljanja od GPT-a i Claudea, sigurnim VPN-om i još mnogo toga.";
@@ -3838,6 +4402,84 @@
 /* Button to skip the onboarding process */
 "onboarding.intro.cta.skip" = "Već sam bio ovdje";
 
+/* Subtitle for the accept-other-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.acceptOtherCookies.subtitle" = "Skriva više skočnih prozora prihvaćanjem kolačića koji se ne mogu odbiti";
+
+/* Title for the accept-other-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.acceptOtherCookies.title" = "Prihvati neke kolačiće";
+
+/* Button to continue to the next onboarding screen from the ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.cta" = "Dalje";
+
+/* Footer text shown above the button on the ad-blocking personalization screen, reassuring the user the choices can be changed later. */
+"onboarding.personalization.adBlocking.footer" = "To uvijek možeš prilagoditi kasnije u Postavkama.";
+
+/* Subtitle for the reject-optional-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.rejectOptionalCookies.subtitle" = "Maksimalno štiti privatnost i zatvara skočne prozore s kolačićima";
+
+/* Title for the reject-optional-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.rejectOptionalCookies.title" = "Odbij neobavezne kolačiće";
+
+/* Title of the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.title" = "Internet bez 'šuma'.";
+
+/* Title for the YouTube ad blocking option on the onboarding ad-blocking personalization screen. 'YouTube' is a brand name and should not be translated. */
+"onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Blokiraj videooglase na YouTubeu";
+
+/* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
+"onboarding.personalization.addressBarToggle.cta.primary" = "Otvori kartice za čavrljanje s AI-jem";
+
+/* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
+"onboarding.personalization.addressBarToggle.cta.secondary" = "Ne sada";
+
+/* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
+"onboarding.personalization.addressBarToggle.footer" = "Možeš se jednim dodirom prebaciti na Pretraživanje";
+
+/* Title of the onboarding address bar toggle mode personalization screen. */
+"onboarding.personalization.addressBarToggle.title" = "Želiš li da se nove kartice otvaraju s AI čavrljanjem?";
+
+/* Button to continue to the next onboarding screen from the AI model personalization screen. */
+"onboarding.personalization.aiModel.cta" = "Dalje";
+
+/* Message of the onboarding AI model personalization screen. Duck.ai is a brand name and should not be translated */
+"onboarding.personalization.aiModel.message" = "Uz Duck.ai možeš se prebaciti kad god poželiš.";
+
+/* Title of the onboarding AI model personalization screen. */
+"onboarding.personalization.aiModel.title" = "Odaberi AI koji želiš prvo isprobati";
+
+/* Button to continue to the next onboarding screen from the AI search personalization screen. */
+"onboarding.personalization.aiSearch.cta" = "Dalje";
+
+/* Subtitle for the hide AI-generated images option on the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.hideAIGeneratedImages.subtitle" = "Filtriraj poznata neželjena web-mjesta s AI-jem iz rezultata pretraživanja slika";
+
+/* Title for the hide AI-generated images option on the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.hideAIGeneratedImages.title" = "Sakrij slike generirane umjetnom inteligencijom";
+
+/* Subtitle for the Search Assist option on the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.searchAssist.subtitle" = "Uključi odgovore generirane umjetnom inteligencijom uz rezultate pretraživanja";
+
+/* Title for the Search Assist option on the onboarding AI search personalization screen. 'Search Assist' is a DuckDuckGo product name and should not be translated. */
+"onboarding.personalization.aiSearch.searchAssist.title" = "Search Assist";
+
+/* Title of the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.title" = "Pretraživanje bez umjetne inteligencije";
+
+/* Primary button to turn Duck.ai on from the onboarding Duck.ai enabled personalization screen. 'Duck.ai' is a brand name and should not be translated. */
+"onboarding.personalization.duckAIEnabled.cta.primary" = "Uključi Duck.ai";
+
+/* Secondary button to keep Duck.ai off from the onboarding Duck.ai enabled personalization screen. 'Duck.ai' is a brand name and should not be translated. */
+"onboarding.personalization.duckAIEnabled.cta.secondary" = "Drži Duck.ai isključenim";
+
+/* Message of the onboarding Duck.ai enabled personalization screen. 'Duck.ai' is a brand name and should not be translated. */
+"onboarding.personalization.duckAIEnabled.message" = "Na Duck.ai tvoja čavrljanja mi anonimiziramo i nikada ih ne koristimo za obuku AI-ja.";
+
+/* Title of the onboarding Duck.ai enabled personalization screen. */
+"onboarding.personalization.duckAIEnabled.title" = "Želiš li mogućnost privatnog čavrljanja s popularnim AI-jevima?";
+
+/* Title for the private search Duck.ai query onboarding screen. */
+"onboarding.personalization.duckAIQuery.privateSearch.title" = "Sada isprobaj privatno pretraživanje!";
+
 /* Button on the Privacy Pro promotion onboarding step. Tapping the button navigates to the Privacy Pro paywall. */
 "onboarding.privacypro.promo.buttons.learnMore" = "Saznajte više";
 
@@ -3894,15 +4536,6 @@
 
 /* Button on the Subscription promotion onboarding step when the user is eligible for a free trial. Tapping the button navigates to the Subscription paywall. */
 "onboarding.subscription.promo.buttons.tryItForFree" = "Isprobaj besplatno!";
-
-/* Full message with placeholders: %1$@ will be replaced with 'VPN + 2 more premium protections' (bold), %2$@ will be replaced with 'optional paid subscription' (bold). */
-"onboarding.subscription.promo.message" = "DuckDuckGo također ima siguran %1$@, dostupan s %2$@.";
-
-/* Bold text 'paid Privacy Pro subscription'. This will replace the second placeholder (%2$@) in the following string - onboarding.subscription.promo.message. */
-"onboarding.subscription.promo.message.optional-subscription-bold" = "neobaveznom plaćenom pretplatom";
-
-/* Bold text 'VPN + 2 more premium protections'. This will replace the first placeholder (%1$@) in the following string - onboarding.subscription.promo.messag. */
-"onboarding.subscription.promo.message.vpn-two-more-bold" = "VPN + još 2 vrhunske zaštite";
 
 /* No comment provided by engineer. */
 "onboarding.widgets.continueButton" = "Dodaj widget";
@@ -4078,11 +4711,17 @@
 /* Description of too many requests error when syncing. */
 "prefrences.sync.too-many-requests.description" = "Sinkronizacija i sigurnosno kopiranje Sync & Backup privremeno su nedostupni.";
 
+/* Fireproofing setting toggle label */
+"preserveLogins.askOnSignIn" = "Zatraži označavanje web-mjesta kao zaštićenih (Fireproof) prilikom prijave";
+
 /* No comment provided by engineer. */
 "preserveLogins.domain.list.footer" = "Web-mjesta oslanjaju se na kolačiće kako bi te zadržala prijavljenim/om. Kada je web-mjesto označeno kao zaštićeno, kolačići neće biti izbrisani i ostat ćeš prijavljen/a čak i nakon upotrebe gumba Fire. I dalje blokiramo alate za praćenje trećih strana koje pronađemo na mrežnim mjestima označenim kao Fireproof.";
 
 /* Section header above Fireproofed websites list */
 "preserveLogins.domain.list.title" = "Zaštićena web-mjesta";
+
+/* Empty Fireproof sites list */
+"preserveLogins.emptyState" = "Još nema web-mjesta koja su označena kao zaštićena";
 
 /* Alert message explaining to users that the benefit of fireproofing a site is that they will be kept signed in */
 "preserveLogins.fireproof.message" = "Postavljanjem Fireproof za ovo web-mjesto i dalje ćete ostati prijavljeni nakon korištenja gumba Fire.";
@@ -4114,6 +4753,9 @@
 /* Confirmation button in alert */
 "preserveLogins.remove.all.ok" = "U redu";
 
+/* Button to remove all Fireproof sites */
+"preserveLogins.removeAllSites" = "Ukloni sva zaštićena web-mjesta";
+
 /* No comment provided by engineer. */
 "Previews" = "Pretpregledi";
 
@@ -4121,7 +4763,7 @@
 "Primary / First Action" = "Primarna/prva radnja";
 
 /* No comment provided by engineer. */
-"Priming Modal" = "Priming Modal";
+"Priming Modal" = "Uvodni modalni prozor";
 
 /* No comment provided by engineer. */
 "Privacy Protections" = "Zaštita privatnosti";
@@ -4184,10 +4826,10 @@
 "Reset" = "Resetiraj";
 
 /* No comment provided by engineer. */
-"Reset Pill Dismiss Count" = "Reset Pill Dismiss Count";
+"Reset Pill Dismiss Count" = "Ponovno postavi broj odbacivanja gumba";
 
 /* No comment provided by engineer. */
-"Reset Priming Modal State" = "Reset Priming Modal State";
+"Reset Priming Modal State" = "Ponovno postavi stanje uvodnog modalnog prozora";
 
 /* No comment provided by engineer. */
 "Reset to Default" = "Reset to Default";
@@ -4216,6 +4858,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Izbrisati kartice, podatke mrežne lokacije i čavrljanja?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Čavrljanja u Duck.ai neće biti izbrisana. Dodirni %@ za promjenu.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Čavrljanja u Duck.ai neće biti izbrisana. Promijeni ovo u postavkama brisanja podataka.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Izbriši sve";
 
@@ -4240,8 +4888,14 @@
 /* Informational message explaining that new tabs can also be deleted individually */
 "scoped.fire.confirmation.new.tabs.info" = "Nove kartice koje si kreirao također se mogu pojedinačno izbrisati.";
 
+/* Accessibility label for the button in the fire confirmation dialog that opens Data Clearing settings */
+"scoped.fire.confirmation.settings.button" = "Postavke brisanja podataka";
+
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "Brisanje podataka mrežnih lokacija može te odjaviti s računa.";
+
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Povuci za brisanje svega";
 
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Pretraži ili unesi adresu";
@@ -4260,6 +4914,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Omiljeno";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Preskače plaćene promocije unutar YouTube videozapisa.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "Kada je uključen, DuckDuckGo će anonimno otkriti smetnje pri blokiranju sponzoriranog sadržaja kako bi poboljšao doživljaj za sve.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Uvijek";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Pitaj prije preskakanja";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Nikada";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Preskoči sponzorirani sadržaj";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "Općenite povratne informacije";
@@ -4416,6 +5088,12 @@
 
 /* Footnote for the hide AI-generated images setting; ends with a Learn more link to the help page (do not remove the link) */
 "settings.aifeatures.hide.ai.generated.images.subtitle" = "Filtrira poznata neželjena web-mjesta s AI-jem iz rezultata pretraživanja slika. [Saznaj više](ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/results/how-to-filter-out-ai-images-in-duckduckgo-search-results)";
+
+/* Settings screen description for the Duck.ai keyboard animation toggle */
+"settings.aifeatures.keyboard.animation.subtitle" = "Prikaži animaciju oko tipkovnice kada prijeđeš na Duck.ai ili tipkaš u njemu.";
+
+/* Settings screen toggle title for the Duck.ai keyboard animation */
+"settings.aifeatures.keyboard.animation.title" = "Animacija tipkovnice Duck.ai";
 
 /* Label describing a feature which is turned on always */
 "settings.always.on" = "Uvijek uključeno";
@@ -4584,6 +5262,12 @@
 
 /* Option to always default the omnibar toggle to Search */
 "settings.default.omnibar.mode.search" = "Traži";
+
+/* Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats */
+"settings.delete.all.includes.duckai.chats" = "Izbriši sve uključuje razgovore s Duck.ai-om";
+
+/* Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on */
+"settings.delete.all.includes.duckai.chats.footer" = "Kada je opcija Izbriši sve uključena, njenim odabirom i upotrebom gumba Fire Button izbrisat će se i tvoja čavrljanja s Duck.ai-om, uključujući prikvačena čavrljanja.";
 
 /* Settings screen cell text for option to delete Duck.ai chats when using scoped fire */
 "settings.delete.duckai.chats" = "Izbriši Duck.ai čavrljanja";
@@ -4805,12 +5489,6 @@
 "settings.subscription.DBP.title" = "Personal Information Removal";
 
 /* Privacy pro description subtitle in settings */
-"settings.subscription.description.no.duck.ai.row" = "Pretplatnici dobivaju naš VPN i uslugu Identity Theft Restoration (oporavak od krađe identiteta).";
-
-/* Privacy pro description subtitle in settings */
-"settings.subscription.description.no.duck.ai.us" = "Pretplatnici dobivaju naš VPN te usluge Personal Information Removal (uklanjanje osobnih podataka) i Identity Theft Restoration (oporavak od krađe identiteta).";
-
-/* Privacy pro description subtitle in settings */
 "settings.subscription.description.row" = "Pretplatnici dobivaju naš VPN, napredne AI modele u Duck.ai te usluge Personal Information Removal (uklanjanje osobnih podataka) i Identity Theft Restoration (oporavak od krađe identiteta).";
 
 /* Privacy pro description subtitle in settings */
@@ -4839,9 +5517,6 @@
 
 /* Call to action title for Privacy Pro settings */
 "settings.subscription.subscribe.title" = "Osiguraj svoj Wi-Fi i privatno čavrljaj s naprednim AI modelima";
-
-/* Call to action title for Privacy Pro settings */
-"settings.subscription.subscribe.title.no.ai.chat" = "Osiguraj svoj Wi-Fi i zaštiti svoj identitet";
 
 /* Try DuckDuckGo Subscription Free button text */
 "settings.subscription.try.free.button" = "Isprobaj besplatno";
@@ -4936,6 +5611,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Blokira alate za praćenje trećih strana";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Prijevodi";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Pitaj za prevođenje stranica";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "Stranice možeš prevesti i iz izbornika preglednika.";
+
+/* Translations settings header description */
+"settings.translations.description.accuracy" = "DuckDuckGo privatno prevodi stranice na tvom uređaju na nekoliko jezika. Prijevodi možda nisu uvijek točni.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Jezični paketi";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "Još nema preuzetih jezičnih paketa";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Jezični paket nije moguće izbrisati";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Jezični paket izbrisan";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Nezaštićena web-mjesta";
 
@@ -5014,9 +5713,6 @@
 /* No comment provided by engineer. */
 "Status:" = "Status:";
 
-/* No comment provided by engineer. */
-"Stored Hostname: %@" = "Pohranjeno ime glavnog računala: %@";
-
 /* Button for adding this subscription to another device */
 "subscription.activate.add.to.device.button" = "Dodaj na uređaj";
 
@@ -5071,9 +5767,6 @@
 /* Pending downgrade info for monthly plan. Parameters are tier name and effective date. This reads as 'Your plan will downgrade to Plus on (date).' */
 "subscription.cancel.pending.downgrade.banner.caption" = "Tvoj će se plan vratiti na %1$@ dana %2$@.";
 
-/* Change plan or cancel title */
-"subscription.change.plan" = "Ažuriraj plan ili odustani";
-
 /* Navigation Button for closing subscription view */
 "subscription.close" = "Zatvori";
 
@@ -5107,6 +5800,9 @@
 /* Alert content for not found subscription */
 "subscription.expired.alert.message" = "Tvoja pretplata povezana s ovim Apple računom više nije aktivna.";
 
+/* Subtitle in header when the subscription has been cancelled but is still active until it expires */
+"subscription.expiring" = "Istječe";
+
 /* FAQ Button */
 "subscription.faq" = "Često postavljana pitanja i podrška";
 
@@ -5136,6 +5832,9 @@
 
 /* Header for the subscription section */
 "subscription.manage.title" = "Pretplata";
+
+/* Subscription status shown after the user withdrew from the subscription contract */
+"subscription.not.subscribed" = "Nije pretplaćen";
 
 /* Alert content for not found subscription */
 "subscription.notFound.alert.message" = "Ne postoji pretplata povezana s ovim Apple računom.";
@@ -5178,6 +5877,9 @@
 
 /* Progress view title when restoring past subscription purchase */
 "subscription.progress.view.restoring.subscription" = "Obnavljanje pretplate...";
+
+/* Progress view title while withdrawing from the subscription contract */
+"subscription.progress.view.withdraw.in.progress" = "Otkazivanje pretplate u tijeku…";
 
 /* Dismiss button on the reinstaller subscription promo. */
 "subscription.promo.reinstaller.buttons.notNow" = "Ne sada";
@@ -5284,11 +5986,62 @@
 /* View All Plans button to see available subscription tiers */
 "subscription.view.all.plans" = "Pogledaj sve planove";
 
+/* Button that confirms withdrawal from the subscription contract */
+"subscription.withdraw.confirm.button" = "Potvrdi otkazivanje";
+
+/* Duck.ai item in the list of features that stop working after withdrawing from the subscription contract, e.g. VPN, Personal Information Removal and advanced Duck.ai models */
+"subscription.withdraw.confirm.feature.advanced.duckai" = "napredni Duck.ai modeli";
+
+/* VPN item in the list of features the user loses access to after withdrawing from the subscription contract, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models */
+"subscription.withdraw.confirm.feature.vpn" = "VPN";
+
+/* Second paragraph of the alert confirming withdrawal from the subscription contract. Parameter is a localized list of features, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models. */
+"subscription.withdraw.confirm.lose.access.message" = "Nakon što potvrdiš, izgubit ćeš pristup %@.";
+
+/* Message of the alert confirming withdrawal from the subscription contract. Parameters are the tier name (e.g. Plus) and the refund amount with currency. */
+"subscription.withdraw.confirm.message" = "Tvoja pretplata %1$@ prestat će odmah, a iznos od %2$@ bit će ti vraćen na izvorni način plaćanja u roku od 14 dana.";
+
+/* Message of the alert confirming withdrawal from the subscription contract, used when the refund amount is unknown. Parameter is the tier name (e.g. Plus). */
+"subscription.withdraw.confirm.message.no.amount" = "Tvoja pretplata %@ odmah će prestati, a puni iznos bit će ti vraćen na izvorni način plaćanja u roku od 14 dana.";
+
+/* Title of the alert confirming withdrawal from the subscription contract */
+"subscription.withdraw.confirm.title" = "Otkazati pretplatu?";
+
+/* Button that opens the help page to complete a failed subscription withdrawal */
+"subscription.withdraw.error.button" = "Otvori stranicu za pomoć";
+
+/* Message of the alert shown when withdrawing from the subscription contract fails */
+"subscription.withdraw.error.message" = "Nismo mogli automatski obraditi tvoje otkazivanje. Za dovršavanje otkazivanja posjeti našu stranicu za pomoć.";
+
+/* Action title that starts withdrawing from the subscription contract with a full refund */
+"subscription.withdraw.from.contract" = "Otkaži ugovor";
+
+/* Subtitle of the Withdraw from Contract action. Parameter is the last date the user can withdraw. */
+"subscription.withdraw.from.contract.subtitle" = "Možeš otkazati i dobiti puni povrat novca do %@";
+
+/* Button that dismisses the withdrawal confirmation and keeps the subscription */
+"subscription.withdraw.keep.button" = "Zadrži pretplatu";
+
+/* Confirmation shown after withdrawing from the subscription contract. Parameter is the withdrawal date. */
+"subscription.withdrawn.info" = "Pretplatu si otkazao %@.";
+
+/* Shown below the withdrawal confirmation. Parameter is the refunded amount with currency. */
+"subscription.withdrawn.refund.info" = "Tvoj povrat novca u iznosu od %@ obrađuje se.";
+
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "SwiftUI upozorenje";
 
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Brisanje podataka poslužitelja";
+
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "Novi uređaj dodan je u Sync & Backup.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Novi uređaji dodani su u Sync & Backup.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Aktivnost usluge Sync & Backup";
 
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Sinkroniziraj";
@@ -5305,11 +6058,29 @@
 /* Fallback device name for confirmation dialogs */
 "sync.pairing-v2.unknown-peer-name" = "drugi uređaj";
 
+/* Title for a button in the Sync Promotion banner on the Bookmarks or Passwords screen that opens Sync settings to connect another device */
+"sync.promo.another-device.connect.action" = "Poveži se";
+
+/* Message for the Sync Promotion banner on the Bookmarks or Passwords screen, shown when Sync is on but only this device is connected */
+"sync.promo.another-device.message" = "Sync & Backup uključen je na ovom uređaju.";
+
+/* Title for a button in the Sync Promotion banner on the Bookmarks or Passwords screen that opens a screen with links to get DuckDuckGo on other platforms */
+"sync.promo.bookmarks.another-device.get-desktop-app.action" = "Dohvati aplikaciju";
+
+/* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
+"sync.promo.bookmarks.another-device.title" = "Želiš li također sinkronizirati knjižne oznake sa svojom aplikacijom za računala?";
+
 /* Message for the Sync Promotion banner when user has bookmarks that can be synced */
 "sync.promo.bookmarks.message" = "Nije potreban račun. Enkripcija od početka do kraja znači da nitko osim tebe ne može vidjeti tvoje knjižne oznake, čak ni mi.";
 
+/* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
+"sync.promo.bookmarks.redesign.message" = "Šifrirano od početka do kraja. Nitko ne može vidjeti tvoje knjižne oznake, čak ni mi.";
+
 /* Title for the Sync Promotion banner */
 "sync.promo.bookmarks.title" = "Sinkroniziraj i sigurnosno kopiraj svoje knjižne oznake";
+
+/* Accessibility label for the close button on the Sync Promotion banner */
+"sync.promo.close.accessibility.label" = "Odbaci promociju sinkronizacije";
 
 /* Title for a button in the Sync Promotion banner to set up Sync */
 "sync.promo.confirm.action" = "Postavljanje sinkronizacije";
@@ -5323,11 +6094,20 @@
 /* Title for a button in the Sync Promotion banner to dismiss Sync promotion banner */
 "sync.promo.dismiss.action" = "Ne, hvala";
 
+/* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
+"sync.promo.passwords.another-device.title" = "Želiš li također sinkronizirati lozinke sa svojom aplikacijom za računala?";
+
 /* Message for the Sync Promotion banner when user has passwords that can be synced */
 "sync.promo.passwords.message" = "Nije potreban račun. Enkripcija s kraja na kraj znači da nitko osim tebe ne može vidjeti tvoje lozinke, čak ni mi.";
 
+/* Message for the redesigned Sync Promotion banner on the Passwords screen */
+"sync.promo.passwords.redesign.message" = "Šifrirano od početka do kraja. Nitko ne može vidjeti tvoje lozinke, čak ni mi.";
+
 /* Title for the Sync Promotion banner */
 "sync.promo.passwords.title" = "Sinkroniziraj i sigurnosno kopiraj svoje lozinke";
+
+/* Title for the button in the redesigned Sync Promotion banner and the Data Import summary Sync card that opens Sync settings and starts setting up Sync */
+"sync.promo.redesign.confirm.action" = "Pokreni sinkronizaciju";
 
 /* Button title to start backup */
 "sync.recovery.alternative.prompt.backup.button" = "Sync & Backup ovog uređaja";
@@ -5449,6 +6229,12 @@
 /* Bookmark all tabs menu item */
 "tab.switcher.bookmarkAll" = "Označi sve kartice";
 
+/* Menu item that switches the tab switcher to a grid layout */
+"tab.switcher.grid.view.menu.title" = "Mreža";
+
+/* Menu item that switches the tab switcher to a list layout */
+"tab.switcher.list.view.menu.title" = "Popis";
+
 /* Action button to hide tracker count banner */
 "tab.switcher.tracker.count.hide.action" = "Sakrij";
 
@@ -5511,6 +6297,69 @@
 
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
+
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Preuzimanje jezičnog paketa…";
+
+/* Title of the banner offering to translate a web page that is in another language */
+"translation.banner.title" = "Prevesti ovu stranicu?";
+
+/* Button in the translation banner that translates the current web page */
+"translation.banner.translate" = "Prevedi";
+
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Stranica je prevedena";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Prevođenje stranice…";
+
+/* Accessibility label of the button that closes the translation download sheet without downloading */
+"translation.download-sheet.close" = "Zatvori";
+
+/* Button in the translation sheet that downloads the language pack and translates the current web page */
+"translation.download-sheet.download" = "Preuzmi i prevedi";
+
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Jezik: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "Ovo jednokratno preuzimanje omogućuje ti da privatno prevodiš stranice na svom uređaju.";
+
+/* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
+"translation.download-sheet.size" = "Veličina preuzimanja: %@";
+
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Preuzeti jezični paket?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Jezični paket nije moguće preuzeti";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Nema dovoljno prostora za pohranu. Oslobodi prostor i pokušaj ponovno.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Poveži se s internetom da preuzmeš jezični paket";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Pokušaj ponovno";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Stranicu nije moguće prevesti";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Prikaži izvornu stranicu";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Prevedi stranicu (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Prevođenje…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Prevedi stranicu";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
@@ -5860,9 +6709,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Onemogućeno do ponovnog pokretanja";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo blokira video oglase na YouTubeu, tako da možeš gledati videozapise bez prekida.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Omogući blokiranje YouTube oglasa";
 
@@ -5887,8 +6733,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Blokiraj oglase na YouTubeu";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "Kad je uključen, DuckDuckGo će anonimno otkriti smetnje u blokiranju oglasa ili pogreške na YouTubeu kako bi poboljšao iskustvo za sve. DuckDuckGo nikad ne vidi koje videozapise gledaš niti bilo kakve osobne podatke.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "Kada je uključen, DuckDuckGo će anonimno otkriti pogreške na YouTubeu kako bi poboljšao doživljaj za sve.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Saznaj više";

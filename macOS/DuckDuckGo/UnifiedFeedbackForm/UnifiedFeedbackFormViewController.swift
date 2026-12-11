@@ -23,7 +23,6 @@ import Combine
 import PixelKit
 import Subscription
 import Networking
-import PrivacyConfig
 
 final class UnifiedFeedbackFormViewController: NSViewController {
     // Using a dynamic height in the form was causing layout problems and couldn't be completed in time for the release that needed this form.
@@ -47,14 +46,21 @@ final class UnifiedFeedbackFormViewController: NSViewController {
 
     init(feedbackSender: UnifiedFeedbackSender = DefaultFeedbackSender(),
          source: UnifiedFeedbackSource = .default,
-         featureFlagger: FeatureFlagger) {
+         reportType: UnifiedFeedbackReportType = .prompt,
+         subcategory: String? = nil) {
         self.feedbackSender = feedbackSender
         self.viewModel = UnifiedFeedbackFormViewModel(subscriptionManager: Application.appDelegate.subscriptionManager,
                                                       vpnMetadataCollector: DefaultVPNMetadataCollector(subscriptionManager: Application.appDelegate.subscriptionManager),
                                                       dbpMetadataCollector: DefaultDBPMetadataCollector(),
                                                       feedbackSender: feedbackSender,
-                                                      featureFlagger: featureFlagger,
                                                       source: source)
+
+        if reportType != .prompt {
+            self.viewModel.selectedReportType = reportType.rawValue
+        }
+        if let subcategory {
+            self.viewModel.selectedSubcategory = subcategory
+        }
 
         super.init(nibName: nil, bundle: nil)
         self.viewModel.delegate = self

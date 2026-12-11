@@ -64,6 +64,7 @@ import PrivacyDashboard
 import PrivacyStats
 import RemoteMessaging
 import ScreenTimeDataCleaner
+import SegmentSkipPrefixList
 import ServiceManagement
 import Subscription
 import SyncDataProviders
@@ -76,7 +77,31 @@ import WebKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
+    /// Where the app keeps its key-value store files.
+    /// Integration tests use their own directory, emptied on launch (see `prepareIntegrationTestsKeyValueStoresLocation`),
+    /// so they neither read nor change the developer's app data.
+    static var keyValueStoresLocation: URL {
 #if DEBUG
+        if AppVersion.runType == .integrationTests {
+            return URL.sandboxApplicationSupportURL.appendingPathComponent("IntegrationTestsKeyValueStores", isDirectory: true)
+        }
+#endif
+        return URL.sandboxApplicationSupportURL
+    }
+
+#if DEBUG
+    /// Called before the key-value stores are created: `URL.sandboxApplicationSupportURL` needs `NSApp`.
+    private static func prepareIntegrationTestsKeyValueStoresLocation() {
+        guard AppVersion.runType == .integrationTests else { return }
+        let location = keyValueStoresLocation
+        try? FileManager.default.removeItem(at: location)
+        do {
+            try FileManager.default.createDirectory(at: location, withIntermediateDirectories: true)
+        } catch {
+            fatalError("Could not prepare the integration tests key value stores location: \(error)")
+        }
+    }
+
     let disableCVDisplayLinkLogs: Void = {
         // Disable noisy CVDisplayLink logs
         CFPreferencesSetValue("cv_note" as CFString,
@@ -104,25 +129,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hangMetricsService: HangMetricsService
 
     let keyValueStore: ThrowingKeyValueStoring
+    private let startupFailureInstrumentation: any StartupFailureInstrumentation
 
     let faviconManager: FaviconManager
+    /// The only favicon rasterizer: one web view and web content process for the whole app, shared by the favicon
+    /// managers (the burner windows' too) and the data importers.
+    let faviconRasterizer: FaviconRasterizer
     let pinnedTabsManager = PinnedTabsManager()
     let pinningManager = LocalPinningManager()
     let tabDragAndDropManager: TabDragAndDropManager
     let pinnedTabsManagerProvider: PinnedTabsManagerProvider
     private(set) var stateRestorationManager: AppStateRestorationManager!
     let applicationUpdateDetector: ApplicationUpdateDetector
-    var cpmAppSessionDiagnostics: CPMAppSessionDiagnostics {
-        let versionChange: CPMAppSessionDiagnostics.VersionChange?
-        switch applicationUpdateDetector.isApplicationUpdated() {
-        case .updated: versionChange = .updated
-        case .downgraded: versionChange = .downgraded
-        case .noChange: versionChange = nil
-        }
-        return CPMAppSessionDiagnostics(appVersionChange: versionChange, launchDate: appLaunchDate) {
-            NSApp.isActive ? .active : .inactive
-        }
-    }
     private(set) var uncleanExitRestartSourceResolver: UncleanExitRestartSourceResolver!
     private var grammarFeaturesManager = GrammarFeaturesManager()
     let internalUserDecider: InternalUserDecider
@@ -138,6 +156,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let visualizeFireSettingsDecider: VisualizeFireSettingsDecider
     let contentScopeExperimentsManager: ContentScopeExperimentsManaging
     let contentScopePreferences: ContentScopePreferences
+    private(set) lazy var segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
+    /// One instance for the app, so every tab shares the segments cache.
+    let segmentSkipSegmentsProvider = SegmentSkipSegmentsProvider()
+    /// Local hash-prefix list checked before every segment lookup.
+    private(set) lazy var segmentSkipPrefixList = SegmentSkipPrefixListManager(
+        directory: FileManager.default.configurationDirectory(),
+        keyValueStore: keyValueStore,
+        isEnabled: { [featureFlagger, segmentSkipPreferences] in
+            featureFlagger.isFeatureOn(.segmentSkip) && segmentSkipPreferences.setting != .off
+        })
+    private var segmentSkipPrefixListCancellables = Set<AnyCancellable>()
     let featureFlagOverridesPublishingHandler = FeatureFlagOverridesPublishingHandler<FeatureFlag>()
     private var appIconChanger: AppIconChanger!
     private var autoClearHandler: AutoClearHandler!
@@ -155,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var aiChatSyncCleaner: AIChatSyncCleaning?
     private var isSyncInProgressCancellable: AnyCancellable?
     private var syncFeatureFlagsCancellable: AnyCancellable?
+    private(set) var auditLogBackgroundScheduler: SyncAuditLogBackgroundScheduler?
     private var screenLockedCancellable: AnyCancellable?
     private var emailCancellables = Set<AnyCancellable>()
     private(set) var promoService: PromoService?
@@ -164,7 +194,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private(set) lazy var cookiePopupsBlockedPromoDelegate: CookiePopupsBlockedPromoDelegate = { // swiftlint:disable:this weak_delegate
         CookiePopupsBlockedPromoDelegate(
-            featureFlagger: featureFlagger,
             keyValueStore: keyValueStore,
             windowControllersManager: windowControllersManager,
             cookiePopupProtectionPreferences: cookiePopupProtectionPreferences,
@@ -186,8 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var duckPlayerOverlayObserver: DuckPlayerOverlayObserver = {
         DuckPlayerOverlayObserver(
             duckPlayer: duckPlayer,
-            windowControllersManager: windowControllersManager,
-            featureFlagger: featureFlagger
+            windowControllersManager: windowControllersManager
         )
     }()
 
@@ -203,7 +231,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeSyncSetupPromoManager(_ content: SyncPromoContent, contentCount: @escaping () -> Int) -> SyncPromoManager {
         SyncPromoManager(
             content: content,
-            featureFlagger: featureFlagger,
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             syncService: syncService,
             contentCountProvider: contentCount,
@@ -238,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let tabCrashAggregator = TabCrashAggregator()
     let windowControllersManager: WindowControllersManager
     private let fireWindowOpenPixelReporter: FireWindowOpenPixelReporter
+    private var onboardingDuckAIPathWindowRestorer: OnboardingDuckAIPathWindowRestorer?
     let tabSuspensionService: TabSuspensionService
     let subscriptionNavigationCoordinator: SubscriptionNavigationCoordinator
 
@@ -287,6 +315,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private(set) lazy var duckAiLauncherPromo = DuckAiLauncherPromo(featureFlagger: featureFlagger, keyValueStore: keyValueStore)
 
+    /// Shared by every Duck.ai omnibar and the New Tab Page, so the chats table is observed once.
+    @MainActor
+    private(set) lazy var aiChatPromptSuggestionsProvider = AIChatPromptSuggestionsProvider(
+        keyValueStore: keyValueStore,
+        featureFlagger: featureFlagger,
+        chatsObserver: duckAiNativeStorageHandler as? DuckAiNativeChatsObserving
+    )
+
+    @MainActor
+    private(set) lazy var localModelAccessPrompt = LocalModelAccessPrompt(themeManager: themeManager,
+                                                                            translateOffers: aiChatBrowserToolsService.permissionPrompts)
+
+    @MainActor
+    private(set) lazy var aiChatScreenshotCaptureService = AIChatScreenshotCaptureService()
+
     @MainActor
     private(set) lazy var newTabPageCoordinator: NewTabPageCoordinator = NewTabPageCoordinator(
         appearancePreferences: appearancePreferences,
@@ -320,7 +363,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         syncService: syncService,
         pinningManager: pinningManager,
         promoService: promoService,
-        dockCustomization: dockCustomization
+        dockCustomization: dockCustomization,
+        addToDockVideoPresenter: addToDockVideoPresenter
     )
 
     private(set) lazy var aiChatTabOpener: AIChatTabOpening = AIChatTabOpener(
@@ -332,10 +376,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Open surfaces stamp it via `NSApp.delegateTyped.aiChatConversationSourceHandler`; the user-script
     /// handler is injected the same instance.
     let aiChatConversationSourceHandler = AIChatConversationSourceHandler()
+    /// The app's single owner of the Duck.ai bonus record, shared by every consumer.
+    let aiChatBonusService = AIChatBonusService()
+    /// The bonus offer bridge handler and message log, shared by every Duck.ai tab.
+    let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
+    let selectionSkillActions: SelectionSkillActions
+    let selectionToolsConfigs: SelectionToolsConfigs
     let aiChatSessionStore: AIChatSessionStoring
 
     let aiChatBrowserToolsService: AIChatBrowserToolsService
+    let localModelService: AIChatLocalModelService
     let aiChatPreferences: AIChatPreferences
     let promptBarPreferences: PromptBarPreferences
     private(set) var aiChatHistoryCleaner: AIChatHistoryCleaning!
@@ -376,26 +427,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settingsMigrator = NewTabPageProtectionsReportSettingsMigrator(legacyKeyValueStore: UserDefaultsWrapper<Any>.sharedDefaults)
 
     let remoteMessagingClient: RemoteMessagingClient!
-    let onboardingContextualDialogsManager: ContextualOnboardingDialogTypeProviding & ContextualOnboardingStateUpdater
+    let onboardingContextualDialogsManager: ContextualOnboardingDialogTypeProviding & ContextualOnboardingStateUpdater & ContextualOnboardingPathStarting
 
     @MainActor
     var isOnboardingReadyForPrompts: Bool {
-        guard onboardingContextualDialogsManager.state == .onboardingCompleted else { return false }
-        if NonBlockingOnboarding(featureFlagger: featureFlagger).isNonBlocking {
-            let isActiveTabOnboarding = windowControllersManager.lastKeyMainWindowController?.activeTab?.content == .onboarding
-            return !isActiveTabOnboarding
-        }
-        return OnboardingActionsManager.isOnboardingFinished
+        OnboardingActionsManager.isOnboardingFinished && onboardingContextualDialogsManager.state == .onboardingCompleted
     }
 
     let defaultBrowserAndDockPromptService: DefaultBrowserAndDockPromptService
     let eventHubIntegration: MacOSEventHubIntegration
     private lazy var webNotificationClickHandler = WebNotificationClickHandler(tabFinder: windowControllersManager)
-    private lazy var onboardingNonBlockingExperiment = OnboardingNonBlockingExperiment(featureFlagger: featureFlagger)
+    @MainActor private lazy var syncLoginNotificationClickHandler = SyncLoginNotificationClickHandler(
+        featureFlagger: featureFlagger,
+        syncService: { [weak self] in self?.syncService },
+        windowControllers: windowControllersManager
+    )
+    let userChurnService: UserChurnService
     let userChurnScheduler: UserChurnBackgroundActivityScheduler
+    let defaultBrowserWinBackConfirmationMonitor: DefaultBrowserConfirmationMonitor
     lazy var vpnUpsellPopoverPresenter = DefaultVPNUpsellPopoverPresenter(
         subscriptionManager: subscriptionManager,
-        featureFlagger: featureFlagger,
         buttonDelegate: vpnUpsellToolbarButtonPromoDelegate
     )
     let themeManager: ThemeManager
@@ -403,7 +454,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let wideEvent: WideEventManaging
     let freeTrialConversionService: FreeTrialConversionInstrumentationService
     let subscriptionManager: any SubscriptionManager
-    static let deadTokenRecoverer = DeadTokenRecoverer()
 
     public let subscriptionUIHandler: SubscriptionUIHandling
 
@@ -451,13 +501,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
 
     lazy var vpnUpsellToolbarButtonPromoDelegate = VPNUpsellToolbarButtonPromoDelegate( // swiftlint:disable:this weak_delegate
-        featureFlagger: featureFlagger,
         visibilityManager: vpnUpsellVisibilityManager,
         persistor: vpnUpsellUserDefaultsPersistor
     )
 
     lazy var vpnUpsellDotBadgePromoDelegate = VPNUpsellDotBadgePromoDelegate( // swiftlint:disable:this weak_delegate
-        featureFlagger: featureFlagger,
         visibilityManager: vpnUpsellVisibilityManager,
         persistor: vpnUpsellUserDefaultsPersistor
     )
@@ -489,7 +537,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     lazy var bookmarksEmptyStatePromoDelegate: BookmarksEmptyStatePromoDelegate = { // swiftlint:disable:this weak_delegate
         BookmarksEmptyStatePromoDelegate(
-            featureFlagger: featureFlagger,
             hasTopLevelEntitiesProvider: { [bookmarkManager] in
                 bookmarkManager.hasTopLevelEntities()
             },
@@ -504,7 +551,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     lazy var autofillEmptyStatePromoDelegate: AutofillEmptyStatePromoDelegate = { // swiftlint:disable:this weak_delegate
         AutofillEmptyStatePromoDelegate(
-            featureFlagger: featureFlagger,
             isAnyCategoryEmptyProvider: {
                 guard let vault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter.shared) else { return false }
                 return (try? vault.accountsCount()) == 0 || (try? vault.identitiesCount()) == 0 || (try? vault.creditCardsCount()) == 0
@@ -580,16 +626,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Wide Event Service
 
+    @MainActor lazy var syncSetupAttemptTracker = SyncSetupAttemptTracker(
+        wideEvent: wideEvent,
+        isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
+    )
+
     private lazy var wideEventService: WideEventService = {
         return WideEventService(
             wideEvent: wideEvent,
-            subscriptionManager: subscriptionManager
+            subscriptionManager: subscriptionManager,
+            isSyncSetupWideEventEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
         )
     }()
 
     private(set) var webExtensionManager: WebExtensionManaging?
     /// Whether a password manager extension has taken autofill over from DuckDuckGo.
     let webExtensionAutofillTakeover: WebExtensionAutofillTakeover
+    private var nativeBitwardenRetirement: AnyObject?
     private(set) var webExtensionAvailability: WebExtensionAvailabilityProviding
     private let webExtensionManagerHolder = WebExtensionManagerHolder()
     private var webExtensionFeatureFlagHandler: AnyObject?
@@ -618,6 +671,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var updateController: UpdateController?
     private var updateNotificationPromoBridge: UpdateNotificationPromoBridge?
     let dockCustomization: DockCustomization
+    let addToDockVideoPresenter: AddToDockVideoPresenting
 
     @UserDefaultsWrapper(key: .firstLaunchDate, defaultValue: Date.monthAgo)
     static var firstLaunchDate: Date
@@ -650,7 +704,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     // swiftlint:disable cyclomatic_complexity
-    init(dockCustomization: DockCustomization) {
+    override init() {
         let startupProfiler = StartupProfiler()
         let profilerToken = startupProfiler.startMeasuring(.appDelegateInit)
         defer {
@@ -658,7 +712,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         self.startupProfiler = startupProfiler
-        self.dockCustomization = dockCustomization
 
         if [.unitTests, .integrationTests].contains(AppVersion.runType) {
             keyStore = (NSClassFromString("MockEncryptionKeyStore") as? EncryptionKeyStoring.Type)!.init()
@@ -697,12 +750,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.configurePixelKit(isInternalUser: internalUserDecider.isInternalUser)
         }
 
+        let startupFailureInstrumentation = StartupFailureMetrics()
+        self.startupFailureInstrumentation = startupFailureInstrumentation
+        if AppVersion.runType.requiresEnvironment {
+            startupFailureInstrumentation.recordUserReturnedToApp()
+        }
+
+#if DEBUG
+        Self.prepareIntegrationTestsKeyValueStoresLocation()
+#endif
         do {
-            keyValueStore = try KeyValueFileStore(location: URL.sandboxApplicationSupportURL, name: "AppKeyValueStore")
+            keyValueStore = try KeyValueFileStore(location: Self.keyValueStoresLocation, name: "AppKeyValueStore")
             // perform a dummy read to ensure that KVS is accessible
             _ = try keyValueStore.object(forKey: AppearancePreferencesUserDefaultsPersistor.Key.newTabPageIsProtectionsReportVisible.rawValue)
         } catch {
             PixelKit.fire(DebugEvent(GeneralPixel.keyValueFileStoreInitError, error: error))
+            startupFailureInstrumentation.recordFailure()
             Thread.sleep(forTimeInterval: 1)
             fatalError("Could not prepare key value store: \(error.localizedDescription)")
         }
@@ -710,7 +773,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bookmarkDatabase = BookmarkDatabase()
 
         if AppVersion.runType.requiresEnvironment {
-            let commonDatabase = Database()
+            let commonDatabase = Database(onStartupFailure: startupFailureInstrumentation.recordFailure)
             database = commonDatabase
 
             database.db.loadStore { _, error in
@@ -723,6 +786,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     PixelKit.fire(DebugEvent(GeneralPixel.dbInitializationError(error: error)))
                 }
 
+                startupFailureInstrumentation.recordFailure()
                 // Give Pixel a chance to be sent, but not too long
                 Thread.sleep(forTimeInterval: 1)
                 fatalError("Could not load DB: \(error.localizedDescription)")
@@ -735,6 +799,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 bookmarkDatabase.preFormFactorSpecificFavoritesFolderOrder = favoritesOrder
             } catch {
                 PixelKit.fire(DebugEvent(GeneralPixel.bookmarksCouldNotLoadDatabase(error: error)))
+                startupFailureInstrumentation.recordFailure()
                 Thread.sleep(forTimeInterval: 1)
                 fatalError("Could not create Bookmarks database stack: \(error.localizedDescription)")
             }
@@ -742,6 +807,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bookmarkDatabase.db.loadStore { context, error in
                 guard let context = context else {
                     PixelKit.fire(DebugEvent(GeneralPixel.bookmarksCouldNotLoadDatabase(error: error)))
+                    startupFailureInstrumentation.recordFailure()
                     Thread.sleep(forTimeInterval: 1)
                     fatalError("Could not create Bookmarks database stack: \(error?.localizedDescription ?? "err")")
                 }
@@ -760,6 +826,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // When TEST_PRIVACY_CONFIG_PATH is set, skip cached config to use the test config from embedded data provider
         let useTestConfig = (buildType.isDebugBuild || buildType.isReviewBuild) && ProcessInfo.processInfo.environment[AppPrivacyConfigurationDataProvider.EnvironmentKeys.testPrivacyConfigPath] != nil
+
+        // Clear cached config before loading it when the override source changes or is no longer eligible.
+        let overrideMarker = PrivacyConfigurationOverrideMarker(defaults: UserDefaults.appConfiguration)
+        overrideMarker.resetIfNeeded(userDefaults: .standard, isInternalUser: internalUserDecider.isInternalUser) { [configurationStore] in
+            configurationStore.removeStoredPrivacyConfiguration()
+        }
+
         let fetchedEtag: String? = useTestConfig ? nil : configurationStore.loadEtag(for: .privacyConfiguration)
         let fetchedData: Data? = useTestConfig ? nil : configurationStore.loadData(for: .privacyConfiguration)
 
@@ -808,7 +881,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     store: ExperimentsDataStore(),
                     fireCohortAssigned: PixelKit.fireExperimentEnrollmentPixel(subfeatureID:experiment:)
                 ),
-                for: FeatureFlag.self
+                for: FeatureFlag.self,
+                clearOverridesForNonInternalUser: true
             )
             featureFlagger = defaultFeatureFlagger
             self.contentScopeExperimentsManager = defaultFeatureFlagger
@@ -816,16 +890,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             featureFlagOverrides.applyUITestsFeatureFlagsIfNeeded()
         }
         self.featureFlagger = featureFlagger
+        startupFailureInstrumentation.configure(featureFlagger: featureFlagger, feature: FeatureFlag.startupFailureMetrics)
+        if AppVersion.runType.requiresEnvironment {
+            startupFailureInstrumentation.recordUserReturnedToApp()
+        }
+        self.dockCustomization = DockCustomizer(featureFlagger: featureFlagger)
+        self.addToDockVideoPresenter = AddToDockVideoPresenter()
         webExtensionAutofillTakeover = WebExtensionAutofillTakeover()
 
         // Created at launch so the VPN issues observer catches notifications before the first report
         networkSignalsProvider = NetworkSignalsProvider(
             pathProvider: NetworkPathMonitor(),
             vpnConnectivityIssuesProvider: ConnectivityIssueObserverThroughDistributedNotifications(),
-            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout),
-            isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+            pingQualityProvider: HostnamePinger(host: NetworkSignalsProvider.pingHost, timeout: NetworkSignalsProvider.lookupTimeout))
 
-        memoryPressureProvider = MemoryPressureMonitor(isEnabledProvider: { [featureFlagger] in featureFlagger.isFeatureOn(.pageSignals) })
+        memoryPressureProvider = MemoryPressureMonitor()
 
         webExtensionAvailability = WebExtensionAvailability(
             featureFlagger: featureFlagger,
@@ -835,7 +914,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         wideEvent = WideEvent(
-            useMockRequests: buildType.isDebugBuild || buildType.isReviewBuild || buildType.isAlphaBuild,
+            isDevMode: !BuildFlags.isProductionBuild,
             featureFlagProvider: WideEventFeatureFlagAdapter(featureFlagger: featureFlagger)
         )
 
@@ -846,6 +925,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 privacyConfigurationManager: privacyConfigurationManager
             ),
             featureFlagger: featureFlagger
+        )
+        selectionSkillActions = SelectionSkillActions(aiChatMenuConfiguration: aiChatMenuConfiguration)
+        selectionToolsConfigs = SelectionToolsConfigs(
+            featureFlagger: featureFlagger,
+            aiChatMenuConfiguration: aiChatMenuConfiguration,
+            preferences: DefaultAIChatPreferencesStorage(),
+            privacyConfigurationManager: privacyConfigurationManager,
+            skillActions: selectionSkillActions
         )
 
         appearancePreferences = AppearancePreferences(
@@ -909,10 +996,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager, userDefaults: .subs) { accessType, error in
             PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
                                                                                  accessError: error,
-                                                                                 source: KeychainErrorSource.browser,
-                                                                                 authVersion: KeychainErrorAuthVersion.v2),
+                                                                                 source: KeychainErrorSource.browser),
                           frequency: .legacyDailyAndCount)
         }
+        let backupTokenStorage = SubscriptionTokenKeychainStorage(keychainManager: keychainManager,
+                                                                  userDefaults: .subs,
+                                                                  field: .backupTokenContainer,
+                                                                  errorEventsHandler: pixelHandler.backupKeychainErrorHandler())
 
         let isAuthV2WideEventEnabled = {
 #if DEBUG
@@ -925,7 +1015,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                                     isFeatureEnabled: isAuthV2WideEventEnabled)
         let authClient = DefaultOAuthClient(tokensStorage: tokenStorage,
                                             authService: authService,
-                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping)
+                                            refreshEventMapping: authV2RefreshInstrumentation.eventMapping,
+                                            backupStorage: backupTokenStorage,
+                                            isBackupEnabled: { featureFlagger.isFeatureOn(.authBackupToken) },
+                                            backupUserDefaults: subscriptionUserDefaults,
+                                            backupEventMapping: pixelHandler.backupEventMapping())
         Logger.general.log("Configuring Subscription")
         var apiServiceForSubscription = APIServiceFactory.makeAPIServiceForSubscription(withUserAgent: UserAgent.duckDuckGoUserAgent())
         let subscriptionEndpointService = DefaultSubscriptionEndpointService(apiService: apiServiceForSubscription,
@@ -933,15 +1027,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         apiServiceForSubscription.authorizationRefresherCallback = { _ in
 
             guard let tokenContainer = try? tokenStorage.getTokenContainer() else {
+                Logger.subscriptionTokensManagement.error("Unauthorized response, but no current token can be read to refresh")
                 throw OAuthClientError.internalError("Missing refresh token")
             }
 
             if tokenContainer.decodedAccessToken.isExpired() {
-                Logger.OAuth.debug("Refreshing tokens")
+                Logger.subscriptionTokensManagement.log("Unauthorized response with an expired access token, refreshing it")
                 let tokens = try await authClient.getTokens(policy: .localForceRefresh, trigger: .backend)
                 return tokens.accessToken
             } else {
-                Logger.general.debug("Trying to refresh valid token, using the old one")
+                Logger.subscriptionTokensManagement.log("Unauthorized response with an unexpired access token, retrying with it")
                 return tokenContainer.accessToken
             }
         }
@@ -976,15 +1071,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                     isInternalUserEnabled: isInternalUserEnabled,
                                                                     wideEvent: wideEvent,
                                                                     isAuthV2WideEventEnabled: isAuthV2WideEventEnabled,
-                                                                    authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation)
+                                                                    authV2TokenRefreshInstrumentation: authV2RefreshInstrumentation,
+                                                                    isStripeProductsByPlanCountryEnabled: {
+            featureFlagger.isFeatureOn(.stripeProductsByPlanCountry)
+                                                                    })
 
         // Expired refresh token recovery
         let restoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: defaultSubscriptionManager,
                                                      storePurchaseManager: defaultSubscriptionManager.storePurchaseManager(),
                                                      pendingTransactionHandler: pendingTransactionHandler)
-        defaultSubscriptionManager.tokenRecoveryHandler = {
-            try await Self.deadTokenRecoverer.attemptRecoveryFromPastPurchase(purchasePlatform: defaultSubscriptionManager.currentEnvironment.purchasePlatform, restoreFlow: restoreFlow)
-        }
+        let backupRecovery = BackupTokenRecovery(oAuthClient: authClient, pixelHandler: pixelHandler)
+        let appStoreRecovery = AppStoreTokenRecovery(purchasePlatform: defaultSubscriptionManager.currentEnvironment.purchasePlatform,
+                                                     restoreFlow: restoreFlow)
+        defaultSubscriptionManager.tokenRecoveryCoordinator = TokenRecoveryCoordinator(invalidTokenStrategies: [backupRecovery, appStoreRecovery],
+                                                                                       missingTokenStrategies: [backupRecovery])
 
         subscriptionManager = defaultSubscriptionManager
         freeTrialConversionService = DefaultFreeTrialConversionInstrumentationService(
@@ -1005,8 +1105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 featureFlagProvider: SubscriptionPageFeatureFlagAdapter(featureFlagger: featureFlagger)
             ),
             internalUserDecider: internalUserDecider,
-            featureFlagger: featureFlagger,
-            pinningManager: pinningManager
+            pinningManager: pinningManager,
+            featureFlagger: featureFlagger
         )
         tabsPreferences = TabsPreferences(
             persistor: TabsPreferencesUserDefaultsPersistor(keyValueStore: UserDefaults.standard),
@@ -1022,9 +1122,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pinnedTabsManagerProvider.tabsPreferences = tabsPreferences
         pinnedTabsManagerProvider.windowControllersManager = windowControllersManager
 
-        aiChatBrowserToolsService = AIChatBrowserToolsService(featureFlagger: featureFlagger,
-                                                              windowControllersManager: windowControllersManager,
-                                                              historyCoordinator: historyCoordinator)
+        // The flag also gates Apple Intelligence, so remote config could turn it on for everyone. The
+        // downloadable model stays internal either way. Decided at launch: a change in internal status
+        // applies after a relaunch.
+        let downloadableModel: AIChatDownloadableLocalModel? = internalUserDecider.isInternalUser
+            ? .llamaCpp(privacyConfigurationManager: privacyConfigurationManager)
+            : nil
+        localModelService = AIChatLocalModelService(featureFlagger: featureFlagger,
+                                                     downloadableModel: downloadableModel)
 
         contentScopePreferences = ContentScopePreferences(windowControllersManager: windowControllersManager)
         webTrackingProtectionPreferences = WebTrackingProtectionPreferences(persistor: WebTrackingProtectionPreferencesUserDefaultsPersistor(), windowControllersManager: windowControllersManager)
@@ -1036,7 +1141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             aiChatMenuConfiguration: aiChatMenuConfiguration,
             windowControllersManager: windowControllersManager,
             featureFlagger: featureFlagger,
-            promptBarPreferences: promptBarPreferences
+            promptBarPreferences: promptBarPreferences,
+            localModelService: localModelService
         )
 
         let subscriptionNavigationCoordinator = SubscriptionNavigationCoordinator(
@@ -1045,7 +1151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.subscriptionNavigationCoordinator = subscriptionNavigationCoordinator
 
-        themeManager = ThemeManager(appearancePreferences: appearancePreferences, featureFlagger: featureFlagger)
+        themeManager = ThemeManager(appearancePreferences: appearancePreferences)
 
         let voiceChatPermissionOverride = DuckAiVoiceChatPermissionOverride(featureFlagger: featureFlagger)
         let websitePermissionDefaults = WebsitePermissionDefaults(
@@ -1054,21 +1160,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             autoplayPreferences: autoplayPreferences
         )
         self.websitePermissionDefaults = websitePermissionDefaults
+        let faviconRasterizer = FaviconRasterizer(featureFlagger: featureFlagger)
+        self.faviconRasterizer = faviconRasterizer
 #if DEBUG
         if AppVersion.runType.requiresEnvironment {
             fireproofDomains = FireproofDomains(store: FireproofDomainsStore(database: database.db, tableName: "FireproofDomains"), tld: tld)
-            faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger)
+            faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger, faviconRasterizer: faviconRasterizer)
             permissionManager = PermissionManager(store: LocalPermissionStore(database: database.db), decisionOverride: voiceChatPermissionOverride, defaults: websitePermissionDefaults)
         } else {
             fireproofDomains = FireproofDomains(store: FireproofDomainsStore(context: nil), tld: tld)
-            faviconManager = FaviconManager(cacheType: .inMemory, bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger)
+            faviconManager = FaviconManager(cacheType: .inMemory, bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger, faviconRasterizer: faviconRasterizer)
             permissionManager = PermissionManager(store: LocalPermissionStore(database: nil), decisionOverride: voiceChatPermissionOverride, defaults: websitePermissionDefaults)
         }
 #else
         fireproofDomains = FireproofDomains(store: FireproofDomainsStore(database: database.db, tableName: "FireproofDomains"), tld: tld)
-        faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger)
+        faviconManager = FaviconManager(cacheType: .standard(database.db), bookmarkManager: bookmarkManager, fireproofDomains: fireproofDomains, privacyConfigurationManager: privacyConfigurationManager, featureFlagger: featureFlagger, faviconRasterizer: faviconRasterizer)
         permissionManager = PermissionManager(store: LocalPermissionStore(database: database.db), decisionOverride: voiceChatPermissionOverride, defaults: websitePermissionDefaults)
 #endif
+        aiChatBrowserToolsService = AIChatBrowserToolsService(featureFlagger: featureFlagger,
+                                                              windowControllersManager: windowControllersManager,
+                                                              historyCoordinator: historyCoordinator,
+                                                              bookmarkManager: bookmarkManager,
+                                                              permissionManager: permissionManager)
         notificationService = UserNotificationAuthorizationService()
 
         webCacheManager = WebCacheManager(fireproofDomains: fireproofDomains)
@@ -1159,6 +1272,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                           wideEventManaging: wideEvent,
                                           aiChatSyncCleaner: { Application.appDelegate.aiChatSyncCleaner })
 
+        aiChatBonusOffer = AIChatBonusOfferDependencies(
+            handler: AIChatBonusHandler(service: aiChatBonusService, factsProvider: AIChatBonusFactsProvider()),
+            messageLog: AIChatBonusMessageLog()
+        )
+
         var appContentBlocking: AppContentBlocking?
 #if DEBUG
         if AppVersion.runType.requiresEnvironment {
@@ -1169,6 +1287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 configurationStore: configurationStore,
                 contentScopeExperimentsManager: self.contentScopeExperimentsManager,
                 onboardingNavigationDelegate: windowControllersManager,
+                onboardingPathStarter: { Application.appDelegate.onboardingContextualDialogsManager },
                 appearancePreferences: appearancePreferences,
                 themeManager: themeManager,
                 startupPreferences: startupPreferences,
@@ -1185,10 +1304,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 autoconsentManagement: autoconsentManagement,
                 contentScopePreferences: contentScopePreferences,
                 syncErrorHandler: syncErrorHandler,
+                aiChatBonusOffer: aiChatBonusOffer,
                 webExtensionAvailability: webExtensionAvailability,
                 dockCustomization: dockCustomization,
                 reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-                installDateProvider: { AppDelegate.firstLaunchDate }
+                installDateProvider: { AppDelegate.firstLaunchDate },
+                topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+                selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
             )
             privacyFeatures = AppPrivacyFeatures(contentBlocking: contentBlocking, database: database.db)
             appContentBlocking = contentBlocking
@@ -1204,6 +1326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             configurationStore: configurationStore,
             contentScopeExperimentsManager: self.contentScopeExperimentsManager,
             onboardingNavigationDelegate: windowControllersManager,
+            onboardingPathStarter: { Application.appDelegate.onboardingContextualDialogsManager },
             appearancePreferences: appearancePreferences,
             themeManager: themeManager,
             startupPreferences: startupPreferences,
@@ -1220,10 +1343,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             autoconsentManagement: autoconsentManagement,
             contentScopePreferences: contentScopePreferences,
             syncErrorHandler: syncErrorHandler,
+            aiChatBonusOffer: aiChatBonusOffer,
             webExtensionAvailability: webExtensionAvailability,
             dockCustomization: dockCustomization,
             reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: keyValueStore),
-            installDateProvider: { AppDelegate.firstLaunchDate }
+            installDateProvider: { AppDelegate.firstLaunchDate },
+            topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: faviconManager),
+            selectionToolsAvailability: selectionToolsConfigs.availabilityPublisher
         )
         privacyFeatures = AppPrivacyFeatures(
             contentBlocking: contentBlocking,
@@ -1241,15 +1367,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             httpsUpgrade: privacyFeatures.httpsUpgrade
         )
 
-        onboardingContextualDialogsManager = ContextualDialogsManager(
+        let contextualDialogsManager = ContextualDialogsManager(
             trackerMessageProvider: TrackerMessageProvider(
                 entityProviding: privacyFeatures.contentBlocking.contentBlockingManager
             ),
-            subscriptionUpsellExperiment: OnboardingSubscriptionUpsellExperiment(
-                featureFlagger: featureFlagger,
-                subscriptionManager: subscriptionManager
-            ),
-            isNonBlocking: { [featureFlagger] in NonBlockingOnboarding(featureFlagger: featureFlagger).isNonBlocking }
+            subscriptionManager: subscriptionManager,
+            settings: keyValueStore.throwingKeyedStoring(),
+            uiLocker: windowControllersManager,
+            aiChatMenuConfig: aiChatMenuConfiguration
+        )
+        onboardingContextualDialogsManager = contextualDialogsManager
+        onboardingDuckAIPathWindowRestorer = OnboardingDuckAIPathWindowRestorer(
+            windowDidOpen: windowControllersManager.didRegisterWindowController.map { $0 as DuckAIOnboardingWindow }.eraseToAnyPublisher(),
+            onboarding: contextualDialogsManager,
+            isDuckAIAvailable: { [aiChatMenuConfiguration] in aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature },
+            clearDuckAIChats: { [aiChatHistoryCleaner] in _ = await aiChatHistoryCleaner?.cleanAIChatHistory() },
+            aiChatURL: { AIChatRemoteSettings().aiChatURL },
+            pixelReporter: OnboardingPixelReporter(onboardingStateProvider: contextualDialogsManager)
         )
 
         let onboardingManager = onboardingContextualDialogsManager
@@ -1259,12 +1393,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                                 notificationPresenter: notificationPresenter,
                                                                                 uiHosting: { windowControllersManager.activeViewController },
                                                                                 isOnboardingCompletedProvider: { onboardingManager.state == .onboardingCompleted },
-                                                                                dockCustomization: dockCustomization)
+                                                                                dockCustomization: dockCustomization,
+                                                                                addToDockVideoFeatureFlagger: featureFlagger,
+                                                                                addToDockVideoPresenter: addToDockVideoPresenter)
         // Dedicated store: EventHub flushes often and `KeyValueFileStore.set` rewrites the whole file.
         // `try?` — telemetry runs in memory rather than failing launch.
         eventHubIntegration = MacOSEventHubIntegration(
             privacyConfigurationManager: privacyConfigurationManager,
-            keyValueStore: try? KeyValueFileStore(location: URL.sandboxApplicationSupportURL, name: "EventHubKeyValueStore"))
+            keyValueStore: try? KeyValueFileStore(location: Self.keyValueStoresLocation, name: "EventHubKeyValueStore"),
+            // Not the lazy `segmentSkipPreferences`, which needs `self`; instances on the same store share every write.
+            segmentSkipPreferences: SegmentSkipPreferences(store: keyValueStore))
+        autoconsentManagement.eventHub = eventHubIntegration.eventHub
+        autoconsentManagement.pixelFiring = PixelKit.shared
 
         if AppVersion.runType.requiresEnvironment {
             let reinstallUserDetection = DefaultReinstallUserDetection(keyValueStore: keyValueStore)
@@ -1288,7 +1428,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 themeManager: themeManager,
                 dbpDataManagerProvider: { DataBrokerProtectionManager.shared.dataManager },
                 // App Store builds can't detect reinstalls, so rules using it fail there rather than treating everyone as new.
-                isReturningUser: { isSparkleBuild ? reinstallUserDetection.isReinstallingUser : nil }
+                isReturningUser: { isSparkleBuild ? reinstallUserDetection.isReinstallingUser : nil },
+                aiChatBonusStateProvider: aiChatBonusService,
+                isWebExtensionsInstalled: { [webExtensionManagerHolder] in
+                    guard #available(macOS 15.4, *) else { return false }
+                    return webExtensionManagerHolder.manager?.hasUserInstalledExtensions ?? false
+                }
             )
             let subscriptionManagerForPIR = subscriptionManager
             activeRemoteMessageModel = ActiveRemoteMessageModel(remoteMessagingClient: remoteMessagingClient, openURLHandler: { url in
@@ -1362,7 +1507,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PixelKit.configureExperimentKit(featureFlagger: featureFlagger, eventTracker: ExperimentEventTracker(store: UserDefaults.appConfiguration))
 
         crashReporting = CrashReportingFactory.makeCrashReporting(internalUserDecider: internalUserDecider,
-                                                                  featureFlagger: featureFlagger,
                                                                   keyValueStore: UserDefaults.standard)
 
         let watchdogDiagnosticProvider = MacWatchdogDiagnosticProvider(windowControllersManager: windowControllersManager)
@@ -1416,12 +1560,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
 
-        userChurnScheduler = UserChurnBackgroundActivityScheduler(
+        userChurnService = UserChurnService(
             defaultBrowserProvider: SystemDefaultBrowserProvider(),
             keyValueStore: keyValueStore,
             pixelFiring: PixelKit.shared,
             atbProvider: { LocalStatisticsStore().atb }
         )
+        userChurnScheduler = UserChurnBackgroundActivityScheduler(userChurnService: userChurnService)
+
+        defaultBrowserWinBackConfirmationMonitor = DefaultBrowserConfirmationMonitor(
+            source: .winBack,
+            store: DefaultBrowserConfirmationStore(source: .winBack, keyValueStore: keyValueStore),
+            defaultBrowserProvider: SystemDefaultBrowserProvider(),
+            dateProvider: DebugSimulatedDateStore.makeDateProvider(keyValueStore: keyValueStore)
+        )
+        defaultBrowserWinBackConfirmationMonitor.resume()
 
         bitwardenManager = BWManagerProvider.makeManager()
         passwordManagerCoordinator = PasswordManagerCoordinator(bitwardenManagement: bitwardenManager)
@@ -1531,6 +1684,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             Logger.general.error("Problem when checking for reinstalling user: \(error.localizedDescription)")
         }
+        OnboardingActionsManager.migrateRetiredNonBlockingOnboarding(keyValueStore: keyValueStore)
 
         APIRequest.Headers.setUserAgent(UserAgent.duckDuckGoUserAgent())
 
@@ -1586,9 +1740,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard AppVersion.runType.requiresEnvironment else { return }
         defer {
             didFinishLaunching = true
+            startupFailureInstrumentation.recordSuccessfulStartup()
         }
 
         let profilerToken = startupProfiler.measureSequence(initialStep: .appDidFinishLaunchingBeforeRestoration)
+
+        // Not in init: creating the Fire view model reads `NSApp.delegate`, which isn't set yet.
+        aiChatBrowserToolsService.revokeChatGrants(whenBurning: fireCoordinator.fireViewModel.fire.burningDataPublisher)
 
         Task {
             await subscriptionManager.loadInitialData()
@@ -1617,7 +1775,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             WebKitPasskeyRequestCanceller.install()
         }
 
-        configurationManager.start()
+        startConfigurationManager()
 
         let isFirstLaunch = LocalStatisticsStore().atb == nil
 
@@ -1658,18 +1816,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let subscriptionPromoDelegate = FireWindowSubscriptionPromoDelegate()
         self.subscriptionPromoDelegate = subscriptionPromoDelegate
-        let activeDomainPublisher = ActiveDomainPublisher(windowControllersManager: windowControllersManager)
         let dependencies = PromoDependencies(
             keyValueStore: keyValueStore,
             isExternallyActivated: urlEventHandlerResult.willOpenWindows,
             isNewUserProvider: { AppDelegate.isNewUser },
-            isOnboardingCompletedProvider: { [featureFlagger, onboardingContextualDialogsManager] in
-                NonBlockingOnboarding(featureFlagger: featureFlagger).isNonBlocking
-                ? onboardingContextualDialogsManager.state == .onboardingCompleted && !activeDomainPublisher.isActiveTabOnboarding
-                : OnboardingActionsManager.isOnboardingFinished
-            },
+            isOnboardingCompletedProvider: { OnboardingActionsManager.isOnboardingFinished },
             activeRemoteMessageModel: activeRemoteMessageModel,
             defaultBrowserAndDockPromptService: defaultBrowserAndDockPromptService,
+            userChurnService: userChurnService,
+            defaultBrowserWinBackConfirmationMonitor: defaultBrowserWinBackConfirmationMonitor,
             sessionRestoreCoordinator: sessionRestorePromptCoordinator,
             subscriptionPromoDelegate: subscriptionPromoDelegate,
             featureFlagger: featureFlagger,
@@ -1719,6 +1874,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        startSegmentSkipPrefixListUpdates()
         subscribeToEmailProtectionStatusNotifications()
         subscribeToDataImportCompleteNotification()
         subscribeToInternalUserChanges()
@@ -1773,6 +1929,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         userChurnScheduler.start()
+        auditLogBackgroundScheduler?.start(isApplicationActive: NSApp.isActive)
 
         memoryUsageMonitor.enableIfNeeded(featureFlagger: featureFlagger)
 
@@ -1802,6 +1959,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Handles `-privacyConfigURL` before starting scheduled refreshes, so they use the override URL.
+    private func startConfigurationManager() {
+        let handler = PrivacyConfigurationOverrideHandler(
+            privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
+            urlProvider: configurationURLProvider,
+            overrideMarker: PrivacyConfigurationOverrideMarker(defaults: UserDefaults.appConfiguration)
+        )
+        let configurationManager = configurationManager
+        let argument = UserDefaults.standard.string(forKey: PrivacyConfigurationOverrideArgument.launchArgumentKey)
+        let overrideTask = handler.handle(argument: argument) {
+            try await configurationManager.fetchPrivacyConfiguration(isDebug: true)
+        }
+        if let overrideTask {
+            Task { @MainActor in
+                await overrideTask.value
+                configurationManager.start()
+            }
+        } else {
+            configurationManager.start()
+        }
+    }
+
     private func fireFailedCompilationsPixelIfNeeded() {
         let store = FailedCompilationsStore()
         if store.hasAnyFailures {
@@ -1824,6 +2003,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         promoService?.applicationDidBecomeActive()
 
         hangMetricsService.resume()
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.appDidBecomeActive() }
+
+        // Reads and writes end an expired boost too, but neither may happen soon after the app becomes active.
+        try? aiChatBonusService.endBoostIfExpired()
+
+        Task { [subscriptionManager] in
+            await subscriptionManager.restoreMissingTokenIfPossible()
+        }
 
         // Fire quit survey return user pixel if the user completed the survey and returned within 8-14 day window
         let quitSurveyPersistor = QuitSurveyUserDefaultsPersistor(keyValueStore: keyValueStore)
@@ -1838,6 +2025,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fireDailyAIChatSettingsStatePixel()
         fireDailyAIFeaturesStatePixel()
         fireDailyPromptBarStatePixel()
+        aiChatScreenshotCaptureService.reportPermissionGrantIfNeeded()
         fireDailyAdBlockingPixel()
         fireDailyAutoClearOnExitEnabledPixel()
 
@@ -1845,6 +2033,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fireThemeDailyPixel()
 
         initializeSync()
+        auditLogBackgroundScheduler?.confirmScreenUnlockedIfUnknown()
 
         let freemiumDBPUserStateManager = DefaultFreemiumDBPUserStateManager(userDefaults: .dbp)
         let pirGatekeeper = DefaultDataBrokerProtectionFeatureGatekeeper(
@@ -1866,10 +2055,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func fireDailyActiveUserPixels() {
         PixelKit.fire(GeneralPixel.dailyActiveUser, frequency: .legacyDaily)
         PixelKit.fire(GeneralPixel.dailyDefaultBrowser(isDefault: defaultBrowserPreferences.isDefault), frequency: .daily)
-        if defaultBrowserPreferences.isDefault {
-            onboardingNonBlockingExperiment.fireMetric(.setAsDefaultEnabled)
-        }
         PixelKit.fire(GeneralPixel.dailyAddedToDock(isAddedToDock: dockCustomization.isAddedToDock), frequency: .daily)
+        OtherDistributionInstalledPixelReporter().fireDailyPixel()
     }
 
     private func fireDailyFireWindowConfigurationPixels() {
@@ -1899,7 +2086,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isGlobalShortcutEnabled: { [promptBarPreferences] in promptBarPreferences.isKeyboardShortcutEnabled },
             isMenuBarIconVisible: { [promptBarPreferences] in promptBarPreferences.isMenuBarIconVisible },
             isNewTabPageSearchBoxVisible: { [appearancePreferences] in appearancePreferences.isOmnibarVisible },
-            newTabPageOmnibarMode: { [keyValueStore] in NewTabPageOmnibarConfigProvider.storedMode(in: keyValueStore) }
+            newTabPageOmnibarMode: { [keyValueStore] in NewTabPageOmnibarModeStore(keyValueStore: keyValueStore).mode }
         ).firePixel()
     }
 
@@ -1936,10 +2123,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isEnabled = adBlockingAvailability.isEnabled
         let storage: any KeyedStoring<YouTubeAdBlockingSettings> = UserDefaults.standard.keyedStoring()
         let analyticsEnabled = isEnabled && (storage.youTubeAnalyticsEnabled ?? false)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(
             WebExtensionPixel.dailyAdBlockingState(
                 isEnabled: isEnabled,
-                analyticsEnabled: analyticsEnabled
+                analyticsEnabled: analyticsEnabled,
+                segmentSkipStatus: segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                segmentSkipAnalyticsEnabled: segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn)
             ),
             frequency: .daily
         )
@@ -1979,14 +2169,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
             self.updateController = appStoreFactory.instantiate(
                 internalUserDecider: internalUserDecider,
+                featureFlagger: featureFlagger,
+                privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
                 pixelFiring: PixelKit.shared,
                 notificationPresenter: notificationPresenter,
-                isOnboardingFinished: { [weak self, featureFlagger] in
-                    if NonBlockingOnboarding(featureFlagger: featureFlagger).isNonBlocking {
-                        return self?.isOnboardingReadyForPrompts == true
-                    }
-                    return OnboardingActionsManager.isOnboardingFinished
-                }
+                keyValueStore: UserDefaults.standard,
+                applicationUpdateDetector: applicationUpdateDetector,
+                isOnboardingFinished: { OnboardingActionsManager.isOnboardingFinished }
             )
         } else {
             assert(buildType.isSparkleBuild)
@@ -2001,6 +2190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let sparkleUpdateController = sparkleFactory.instantiate(
                 internalUserDecider: internalUserDecider,
                 featureFlagger: featureFlagger,
+                privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
                 pixelFiring: PixelKit.shared,
                 notificationPresenter: notificationPresenter,
                 keyValueStore: UserDefaults.standard,
@@ -2016,12 +2206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 },
                 wideEvent: wideEvent,
-                isOnboardingFinished: { [weak self, featureFlagger] in
-                    if NonBlockingOnboarding(featureFlagger: featureFlagger).isNonBlocking {
-                        return self?.isOnboardingReadyForPrompts == true
-                    }
-                    return OnboardingActionsManager.isOnboardingFinished
-                },
+                isOnboardingFinished: { OnboardingActionsManager.isOnboardingFinished },
                 openUpdatesPage: { [windowControllersManager] in
                     windowControllersManager.showTab(with: .releaseNotes)
                 }
@@ -2144,9 +2329,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 })
             },
 
-            // 9. Close windows before quitting while waiting for ⌘Q release
-            .perform { [windowControllersManager] in
-                windowControllersManager.setOnboardingTab(nil)
+            // 9. Free the downloadable local model, or llama.cpp aborts the app as it exits
+            .terminationDecider { [localModelService] _ in
+                .async(Task {
+                    await localModelService.prepareForTermination()
+                    return .next
+                })
+            },
+
+            // 10. Close windows before quitting while waiting for ⌘Q release
+            .perform {
                 NSApp.visibleWindows.forEach { $0.close() }
             }
         ]
@@ -2221,6 +2413,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        // No new windows while onboarding locks the UI.
+        guard !windowControllersManager.userInteractionLock.isLocked else { return nil }
         return ApplicationDockMenu(internalUserDecider: internalUserDecider, isFireWindowDefault: visualizeFireSettingsDecider.isOpenFireWindowByDefaultEnabled)
     }
 
@@ -2259,13 +2453,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &darkReaderCancellables)
 
-        let webExtensionsPublisher = featureFlagger.updatesPublisher
-            .compactMap { [weak featureFlagger] in
-                featureFlagger?.isFeatureOn(.webExtensions)
-            }
-            .removeDuplicates()
-            .eraseToAnyPublisher()
-
         let embeddedExtensionPublisher = featureFlagger.updatesPublisher
             .compactMap { [weak featureFlagger] in
                 featureFlagger?.isFeatureOn(.embeddedExtension)
@@ -2297,19 +2484,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         webExtensionFeatureFlagHandler = WebExtensionFeatureFlagHandler(
             webExtensionManagerProvider: { [weak self] in self?.webExtensionManager },
-            featureFlagPublisher: webExtensionsPublisher,
             embeddedExtensionFlagPublisher: embeddedExtensionPublisher,
             adBlockingExtensionFlagPublisher: adBlockingExtensionPublisher,
             adBlockingDefaultsFlagPublisher: adBlockingDefaultsPublisher,
-            onFeatureFlagEnabled: { [weak self] in
-                await self?.initializeWebExtensions()
-            },
-            onFeatureFlagDisabled: { [weak self] in
-                self?.webExtensionLifecycleCoordinator?.cancelAll()
-                self?.webExtensionLifecycleCoordinator = nil
-                self?.webExtensionManager = nil
-                self?.webExtensionAutofillTakeover.extensionsDidBecomeUnavailable()
-            },
             onEmbeddedExtensionFlagEnabled: { [weak self] in
                 await self?.syncEmbeddedExtensions()
             },
@@ -2321,61 +2498,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
 
-        if featureFlagger.isFeatureOn(.webExtensions) {
-            // Create manager synchronously so it's available during state restoration.
-            // Tabs restored before the manager exists won't have webExtensionController attached.
-            let webExtensionManager = WebExtensionManagerFactory.makeManager(
-                keyValueStore: keyValueStore,
-                privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
-                autoconsentPreferences: cookiePopupProtectionPreferences,
-                darkReaderExcludedDomainsProvider: darkReaderSettings,
-                scriptletConfiguration: makeScriptletConfiguration()
-            )
-            self.webExtensionManager = webExtensionManager
-            webExtensionAutofillTakeover.manager = webExtensionManager
-
-            let coordinator = WebExtensionLifecycleCoordinator(
-                manager: webExtensionManager,
-                initialLoadGateEnabledProvider: { [weak self] in
-                    self?.featureFlagger.isFeatureOn(.webExtensionStateRestorationGate) == true
-                },
-                pixelFiring: MacOSWebExtensionPixelFiring()
-            ) { [weak self] in
-                self?.enabledEmbeddedExtensionTypes() ?? []
-            }
-            self.webExtensionLifecycleCoordinator = coordinator
-
-            // Load extensions asynchronously - the controller is already attached to tabs
-            let initialLoad = coordinator.loadAndSync()
-            Task { @MainActor [weak self] in
-                await initialLoad.value
-                self?.startRemoteDisableEnforcer(for: webExtensionManager)
-            }
-        } else {
-            webExtensionAutofillTakeover.extensionsDidBecomeUnavailable()
-        }
-    }
-
-    /// Bitwarden's Chrome Web Store ID. Bitwarden is disabled while the `webExtensionBitwarden` flag is off.
-    private static let bitwardenChromeWebStoreID = "nngceckbapebfimnlniiiahkandclblb"
-
-    @available(macOS 15.4, *)
-    @MainActor
-    private func initializeWebExtensions() async {
-        guard webExtensionManager == nil else {
-            await webExtensionLifecycleCoordinator?.loadAndSync().value
-            return
-        }
-
+        // Create manager synchronously so it's available during state restoration.
+        // Tabs restored before the manager exists won't have webExtensionController attached.
         let webExtensionManager = WebExtensionManagerFactory.makeManager(
             keyValueStore: keyValueStore,
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             autoconsentPreferences: cookiePopupProtectionPreferences,
-            darkReaderExcludedDomainsProvider: darkReaderFeatureSettings,
-            scriptletConfiguration: makeScriptletConfiguration()
+            themeManager: themeManager,
+            darkReaderExcludedDomainsProvider: darkReaderSettings,
+            scriptletConfiguration: makeScriptletConfiguration(),
+            eventHub: eventHubIntegration.eventHub,
+            isAppleSurrogateRedirectionEnabled: { [webExtensionAvailability] in webExtensionAvailability.isAppleSurrogateRedirectionEnabled }
         )
         self.webExtensionManager = webExtensionManager
         webExtensionAutofillTakeover.manager = webExtensionManager
+        webExtensionManager.installRemoteDisableEnforcer(
+            configurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
+            featureFlagger: featureFlagger
+        )
+        webExtensionManager.installUserAllowlistNotifier(
+            privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager
+        )
+        let nativeBitwardenRetirement = NativeBitwardenRetirement(
+            isBitwardenExtensionInstalled: { [weak webExtensionManager] in
+                webExtensionManager?.isBitwardenExtensionInstalled ?? false
+            },
+            disableNativeIntegration: { [passwordManagerCoordinator] in
+                passwordManagerCoordinator.setEnabled(false)
+            }
+        )
+        self.nativeBitwardenRetirement = nativeBitwardenRetirement
 
         let coordinator = WebExtensionLifecycleCoordinator(
             manager: webExtensionManager,
@@ -2387,25 +2539,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.enabledEmbeddedExtensionTypes() ?? []
         }
         self.webExtensionLifecycleCoordinator = coordinator
-        await coordinator.loadAndSync().value
-        startRemoteDisableEnforcer(for: webExtensionManager)
+
+        // Load extensions asynchronously - the controller is already attached to tabs
+        let initialLoad = coordinator.loadAndSync()
+        Task { @MainActor [weak self, weak nativeBitwardenRetirement] in
+            await initialLoad.value
+            self?.startRemoteDisableEnforcer(for: webExtensionManager)
+            nativeBitwardenRetirement?.retireIfNeeded()
+        }
     }
 
     /// Call it after the initial load, so an enforcement pass can't race it.
     @available(macOS 15.4, *)
     @MainActor
     private func startRemoteDisableEnforcer(for webExtensionManager: WebExtensionManager) {
-        guard self.webExtensionManager === webExtensionManager, webExtensionManager.remoteDisableEnforcer == nil else { return }
-        let remoteDisableEnforcer = WebExtensionRemoteDisableEnforcer(
-            manager: webExtensionManager,
-            configurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
-            disabledExtensionIDs: { [featureFlagger] in
-                featureFlagger.isFeatureOn(.webExtensionBitwarden) ? [] : [Self.bitwardenChromeWebStoreID]
-            },
-            disabledExtensionIDsDidChange: featureFlagger.updatesPublisher
-        )
-        webExtensionManager.remoteDisableEnforcer = remoteDisableEnforcer
-        remoteDisableEnforcer.start()
+        guard self.webExtensionManager === webExtensionManager else { return }
+        webExtensionManager.startRemoteDisableEnforcer()
     }
 
     @available(macOS 15.4, *)
@@ -2523,6 +2672,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dataProvidersSource: syncDataProviders,
             errorEvents: SyncErrorHandler(),
             unifiedDeviceListEvents: UnifiedDeviceListPixelHandler(),
+            auditLogEvents: SyncAuditLogPixelHandler(),
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
             keyValueStore: keyValueStore,
             environment: environment,
@@ -2545,11 +2695,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 canWriteUnifiedDeviceList: { [featureFlagger] in
                     featureFlagger.isFeatureOn(.syncCanWriteUnifiedDeviceList)
                 },
-                canUsePatchEndpointForLegacyDeviceRename: { [featureFlagger] in
-                    featureFlagger.isFeatureOn(.syncCanUsePatchEndpointForLegacyDeviceRename)
-                },
                 canReadUnifiedDeviceList: { [featureFlagger] in
                     featureFlagger.isFeatureOn(.syncCanReadUnifiedDeviceList)
+                },
+                isLoginAuditLogEnabled: { [featureFlagger] in
+                    featureFlagger.isFeatureOn(.syncLoginAuditLog)
                 }
             )
         )
@@ -2559,8 +2709,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             featureFlagProvider: AIChatFeatureFlagProvider(featureFlagger: featureFlagger),
             httpRequestErrorHandler: syncErrorHandler.handleAiChatsError
         )
-        syncService.setCustomOperations([AIChatDeleteOperation(cleaner: aiChatSyncCleaner)])
+        let notificationSettings = SyncNotificationSettings(featureFlagger: featureFlagger, authorizationService: notificationService)
+        let notificationPermissionReporter = SyncNotificationPermissionReporter(settings: notificationSettings) { [weak syncService] in
+            guard let syncService, syncService.authState == .active || syncService.authState == .addingNewDevice else { return nil }
+            return syncService.account?.userId
+        }
+        syncService.setCustomOperations([
+            AIChatDeleteOperation(cleaner: aiChatSyncCleaner),
+            notificationPermissionReporter
+        ])
 
+        let syncLoginNotifications = SyncLoginNotificationService(settings: notificationSettings)
+        syncService.loginNotificationHandler = { [weak syncService] notification in
+            guard let syncService else { return }
+            await syncLoginNotifications.deliver(notification, using: syncService)
+        }
         syncService.initializeIfNeeded()
         syncDataProviders.setUpDatabaseCleaners(syncService: syncService)
 
@@ -2585,7 +2748,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 })
             }
 
-        subscribeSyncQueueToScreenLockedNotifications()
+        auditLogBackgroundScheduler = SyncAuditLogBackgroundScheduler(
+            syncService: syncService,
+            featureFlagger: featureFlagger,
+            notificationSettings: notificationSettings
+        )
+        subscribeToSyncScreenLockChanges()
         subscribeToSyncFeatureFlags(syncService)
     }
 
@@ -2619,7 +2787,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
     }
 
-    private func subscribeSyncQueueToScreenLockedNotifications() {
+    @MainActor
+    private func subscribeToSyncScreenLockChanges() {
         let screenIsLockedPublisher = DistributedNotificationCenter.default
             .publisher(for: .init(rawValue: "com.apple.screenIsLocked"))
             .map { _ in true }
@@ -2630,6 +2799,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screenLockedCancellable = Publishers.Merge(screenIsLockedPublisher, screenIsUnlockedPublisher)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isLocked in
+                self?.auditLogBackgroundScheduler?.setScreenLocked(isLocked)
                 guard let syncService = self?.syncService, syncService.authState != .inactive else {
                     return
                 }
@@ -2641,6 +2811,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     syncService.scheduler.resumeSyncQueue()
                 }
             }
+    }
+
+    private func startSegmentSkipPrefixListUpdates() {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.start() }
+
+        let enabledStateDidChange: () -> Void = { [segmentSkipPrefixList] in
+            Task { await segmentSkipPrefixList.enabledStateDidChange() }
+        }
+        segmentSkipPreferences.updates
+            .sink { enabledStateDidChange() }
+            .store(in: &segmentSkipPrefixListCancellables)
+        featureFlagOverridesPublishingHandler.flagDidChangePublisher
+            .filter { $0.0 == .segmentSkip }
+            .sink { _ in enabledStateDidChange() }
+            .store(in: &segmentSkipPrefixListCancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [segmentSkipPrefixList] _ in
+                Task { await segmentSkipPrefixList.systemDidWake() }
+            }
+            .store(in: &segmentSkipPrefixListCancellables)
     }
 
     private func subscribeToEmailProtectionStatusNotifications() {
@@ -2796,7 +2986,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                           themeManager: themeManager,
                                                           aiChatTabOpener: aiChatTabOpener,
                                                           duckAiNativeStorageHandler: duckAiNativeStorageHandler,
-                                                          preferences: aiChatPreferencesPersistor)
+                                                          preferences: aiChatPreferencesPersistor,
+                                                          promptSuggestionsProvider: aiChatPromptSuggestionsProvider)
         let positionStore = PromptBarPreferencesUserDefaultsPersistor(keyValueStore: keyValueStore)
         let coordinator = PromptBarCoordinator(
             preferences: promptBarPreferences,
@@ -2907,18 +3098,27 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if notification.request.content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier {
+            return [.banner, .list, .sound]
+        }
         return .banner
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
+        let content = response.notification.request.content
+        if content.categoryIdentifier == SyncLoginNotificationService.categoryIdentifier {
+            await syncLoginNotificationClickHandler.handle(response)
+            return
+        }
+
         if let notificationIdentifier = DefaultBrowserAndDockPromptNotificationIdentifier(rawValue: response.notification.request.identifier) {
             await defaultBrowserAndDockPromptService.handleNotificationResponse(notificationIdentifier)
             return
         }
 
         // Handle web notification clicks
-        let userInfo = response.notification.request.content.userInfo
+        let userInfo = content.userInfo
         if let tabUUID = userInfo[WebNotificationsHandler.UserInfoKey.tabUUID] as? String,
            let notificationId = userInfo[WebNotificationsHandler.UserInfoKey.notificationId] as? String {
             await webNotificationClickHandler.handleClick(tabUUID: tabUUID, notificationId: notificationId)
@@ -2997,6 +3197,15 @@ struct DuckAiNativeStoragePixelAdapter: DuckAiNativeStoragePixelFiring {
             break
         case .lastUsedReasoningModeParseError:
             break
+        case .invalidValue(let invalidValue):
+            PixelKit.fire(DuckAiNativeStorageInvalidValuePixel(parameters: invalidValue.parameters), frequency: .dailyAndCount)
         }
     }
+}
+
+struct DuckAiNativeStorageInvalidValuePixel: PixelKit.Event {
+    let parameters: [String: String]?
+    var name: String { DuckAiNativeStorageInvalidValue.pixelName + "_macos" }
+    var namePrefix: PixelKitNamePrefix { .none }
+    var standardParameters: [PixelKitStandardParameter]? { nil }
 }

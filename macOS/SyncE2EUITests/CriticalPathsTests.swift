@@ -28,6 +28,7 @@ final class CriticalPathsTests: XCTestCase {
         static let syncThisDeviceToggle = "SyncSettings.syncThisDeviceToggle"
         static let currentDeviceRow = "SyncSettings.deviceRow.current"
         static let mobileDeviceRow = "SyncSettings.deviceRow.mobile"
+        static let deviceDetailsDestructiveButton = "SyncSettings.deviceDetails.destructiveButton"
         static let successCopyCodeButton = "SyncSuccessCopyCodeButton"
         static let successDoneButton = "SyncSuccessDoneButton"
         static let turnOffSyncDeleteServerDataButton = "SyncSettings.turnOffSync.deleteServerDataButton"
@@ -60,7 +61,6 @@ final class CriticalPathsTests: XCTestCase {
     override func setUp() {
         app = XCUIApplication(bundleIdentifier: "com.duckduckgo.macos.browser.review")
         app.launchEnvironment["UITEST_MODE"] = "1"
-        app.launchEnvironment["FEATURE_FLAGS"] = "syncImprovedPairingFlow=true"
         app.launch()
         ensureMainWindowOpen()
         selectDevelopmentEnvironment()
@@ -159,10 +159,8 @@ final class CriticalPathsTests: XCTestCase {
         ensureSyncSettingsWindowOpen()
         settingsWindow.popUpButtons["Settings"].click()
         settingsWindow.menuItems["Bookmarks"].click()
-        bookmarksWindow.staticTexts["www.spreadprivacy.com"].rightClick()
-        bookmarksWindow.menus.menuItems["ContextualMenu.deleteBookmark"].click()
-        bookmarksWindow.staticTexts["www.duckduckgo.com"].rightClick()
-        bookmarksWindow.menus.menuItems["ContextualMenu.deleteBookmark"].click()
+        deleteBookmark("www.spreadprivacy.com", in: bookmarksWindow)
+        deleteBookmark("www.duckduckgo.com", in: bookmarksWindow)
 
         bookmarksWindow.splitGroups.children(matching: .popUpButton).element.click()
         bookmarksWindow.menuItems["Settings"].click()
@@ -309,7 +307,9 @@ final class CriticalPathsTests: XCTestCase {
         let sheetsQuery = settingsWindow.sheets
 
         openCurrentDeviceDetails()
-        sheetsQuery.buttons[Titles.removeDevice].assertExists().click()
+        let removeDeviceButton = sheetsQuery.buttons[Identifiers.deviceDetailsDestructiveButton].assertExists()
+        XCTAssertEqual(removeDeviceButton.label, Titles.removeDevice)
+        removeDeviceButton.click()
         sheetsQuery.buttons[Titles.remove].assertExists().click()
     }
 
@@ -340,8 +340,6 @@ final class CriticalPathsTests: XCTestCase {
                 .withOffset(CGVector(dx: -45.0, dy: 0.0))
                 .click()
         }
-
-        settingsWindow.sheets.buttons[Titles.removeDevice].assertExists()
     }
 
     private func assertSyncIsEnabled() {
@@ -386,6 +384,16 @@ final class CriticalPathsTests: XCTestCase {
         urlTextField.typeText("www.spreadprivacy.com")
         favoriteCheckBox.click()
         addButton.click()
+    }
+
+    private func deleteBookmark(_ title: String, in bookmarksWindow: XCUIElement) {
+        // On macOS 27, XCUITest finds no hit point for the center of a bookmark row label,
+        // so right-click a coordinate on the label text instead of the element itself.
+        bookmarksWindow.staticTexts[title].assertExists()
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
+            .withOffset(CGVector(dx: 20.0, dy: 0.0))
+            .rightClick()
+        bookmarksWindow.menus.menuItems["ContextualMenu.deleteBookmark"].click()
     }
 
     private func addLogin() {

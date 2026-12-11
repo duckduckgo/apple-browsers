@@ -70,6 +70,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         var contentScopeExperimentsManager: ContentScopeExperimentsManaging
         var aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
         var aiChatSessionStore: AIChatSessionStoring
+        let selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
         var tabCrashAggregator: TabCrashAggregator
         var tabsPreferences: TabsPreferences
         var autoplayPreferences: AutoplayPreferences
@@ -90,6 +91,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     private let onboardingPixelReporter: OnboardingAddressBarReporting
     private let internalUserDecider: InternalUserDecider?
     private let pageRefreshMonitor: PageRefreshMonitoring
+    private let webExtensionManagerProvider: @MainActor () -> WebExtensionManaging?
     let featureFlagger: FeatureFlagger
     private let privacyFeatures: AnyPrivacyFeatures
     private let fireproofDomains: FireproofDomains
@@ -119,7 +121,6 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
     private(set) var userContentController: UserContentController?
     private(set) var specialPagesUserScript: SpecialPagesUserScript?
-    private(set) var onboardingActionsManager: OnboardingActionsManager?
 
     @MainActor
     convenience init(id: String? = nil,
@@ -166,6 +167,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                      pageRefreshMonitor: PageRefreshMonitoring = PageRefreshMonitor(onDidDetectRefreshPattern: PageRefreshMonitor.onDidDetectRefreshPattern),
                      aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable? = nil,
                      aiChatSessionStore: AIChatSessionStoring? = nil,
+                     selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>? = nil,
                      tabCrashAggregator: TabCrashAggregator? = nil,
                      themeManager: ThemeManaging? = nil,
                      eventHub: EventHubManaging? = nil,
@@ -191,7 +193,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                 bookmarkManager: NSApp.delegateTyped.bookmarkManager,
                 fireproofDomains: fireproofDomains,
                 privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager,
-                featureFlagger: featureFlagger ?? NSApp.delegateTyped.featureFlagger)
+                featureFlagger: featureFlagger ?? NSApp.delegateTyped.featureFlagger,
+                faviconRasterizer: NSApp.delegateTyped.faviconRasterizer)
         }
 
         self.init(id: id,
@@ -239,6 +242,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                   pageRefreshMonitor: pageRefreshMonitor,
                   aiChatMenuConfiguration: aiChatMenuConfiguration ?? NSApp.delegateTyped.aiChatMenuConfiguration,
                   aiChatSessionStore: aiChatSessionStore ?? NSApp.delegateTyped.aiChatSessionStore,
+                  selectionToolsAvailability: selectionToolsAvailability ?? NSApp.delegateTyped.selectionToolsConfigs.availabilityPublisher,
                   tabCrashAggregator: tabCrashAggregator ?? NSApp.delegateTyped.tabCrashAggregator,
                   themeManager: themeManager ?? NSApp.delegateTyped.themeManager,
                   eventHub: eventHub ?? NSApp.delegateTyped.eventHubIntegration.eventHub,
@@ -293,6 +297,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
          pageRefreshMonitor: PageRefreshMonitoring,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          aiChatSessionStore: AIChatSessionStoring,
+         selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>,
          tabCrashAggregator: TabCrashAggregator,
          themeManager: ThemeManaging,
          eventHub: EventHubManaging,
@@ -321,9 +326,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         self.startupPreferences = startupPreferences
         self.tabsPreferences = tabsPreferences
         self.themeManager = themeManager
+        self.webExtensionManagerProvider = webExtensionManagerProvider
 
         self.specialPagesUserScript = SpecialPagesUserScript()
-        self.onboardingActionsManager = specialPagesUserScript?.withAllSubfeatures()
+        specialPagesUserScript?.withAllSubfeatures()
         let configuration = webViewConfiguration ?? WKWebViewConfiguration()
         configuration.applyStandardConfiguration(featureFlagger: featureFlagger,
                                                  contentBlocking: privacyFeatures.contentBlocking,
@@ -378,6 +384,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                                                           contentScopeExperimentsManager: contentScopeExperimentsManager,
                                                           aiChatMenuConfiguration: aiChatMenuConfiguration,
                                                           aiChatSessionStore: aiChatSessionStore,
+                                                          selectionToolsAvailability: selectionToolsAvailability,
                                                           tabCrashAggregator: tabCrashAggregator,
                                                           tabsPreferences: tabsPreferences,
                                                           autoplayPreferences: autoplayPreferences,
@@ -594,6 +601,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     let webViewDidReceiveRedirectPublisher = PassthroughSubject<Void, Never>()
     let webViewDidFailNavigationPublisher = PassthroughSubject<Void, Never>()
     let webViewRenderingProgressDidChangePublisher = PassthroughSubject<Void, Never>()
+    private let firstVisuallyNonEmptyLayoutPublisher = PassthroughSubject<Void, Never>()
     /// Fires on same-document (SPA) navigations, which `webViewDidFinishNavigationPublisher` filters out.
     let webViewDidPerformSameDocumentNavigationPublisher = PassthroughSubject<Void, Never>()
 
@@ -621,9 +629,6 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     }
 
     var contentChangeEnabled = true
-
-    /// Called before an actual tab close, never for moves or internal replacement.
-    var onClose: (@MainActor () -> Void)?
 
     var isLazyLoadingInProgress = false
 
@@ -664,26 +669,28 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     @Published var hasCommittedContent = false
 
     @discardableResult
-    func setContent(_ newContent: TabContent) -> ExpectedNavigation? {
+    func setContent(_ newContent: TabContent, request: URLRequest? = nil) -> ExpectedNavigation? {
         guard contentChangeEnabled else { return nil }
 
         let oldContent = self.content
         let newContent: TabContent = {
-            if case .settings(pane: .some) = oldContent,
-               case .settings(pane: nil) = newContent {
+            if case .settings(pane: .some(let pane), syncSource: _) = oldContent,
+               case .settings(pane: nil, syncSource: let source) = newContent {
                 // prevent clearing currently selected pane (for state persistence purposes)
-                return oldContent
+                return .settings(pane: pane, syncSource: source)
             }
             return newContent
         }()
 
+        if let request, request.url != newContent.urlForWebView { return nil }
+
         // The same chat differs only by the source of the navigation that opened it; reopening it must not reload.
-        if case .aiChat(let newURL, source: _) = newContent, case .aiChat(let oldURL, source: _) = self.content, newURL == oldURL {
+        if request == nil, case .aiChat(let newURL, source: _) = newContent, case .aiChat(let oldURL, source: _) = self.content, newURL == oldURL {
             return nil
         }
 
         // reload if content differs or user-entered
-        guard newContent != self.content || newContent.isUserEnteredUrl else { return nil }
+        guard request != nil || newContent != self.content || newContent.isUserEnteredUrl else { return nil }
 
         self.content = newContent
 
@@ -694,7 +701,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
         if error != nil { error = nil }
 
-        return reloadIfNeeded(source: .contentUpdated)
+        return reloadIfNeeded(source: .contentUpdated, request: request)
     }
 
     @discardableResult
@@ -1027,13 +1034,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
             return
         }
 
-        let onboarding = NonBlockingOnboarding(featureFlagger: Application.appDelegate.featureFlagger)
-        let updater = Application.appDelegate.onboardingContextualDialogsManager
-        if onboarding.isNonBlocking {
-            onboarding.initializeContextualOnboarding(updater)
-        } else {
-            updater.state = .notStarted
-        }
+        Application.appDelegate.onboardingContextualDialogsManager.state = .notStarted
         setContent(.onboarding)
     }
 
@@ -1099,23 +1100,32 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     }
     @MainActor(unsafe)
     @discardableResult
-    private func reloadIfNeeded(source reloadIfNeededSource: ReloadIfNeededSource) -> ExpectedNavigation? {
+    private func reloadIfNeeded(source reloadIfNeededSource: ReloadIfNeededSource, request originalRequest: URLRequest? = nil) -> ExpectedNavigation? {
         guard let url = content.urlForWebView,
               shouldReload(url, source: reloadIfNeededSource) else { return nil }
 
-        if case .settings = content, case .settings = webView.url.flatMap({ TabContent.contentFromURL($0, source: .ui) }) {
-            // replace WebView URL without adding a new history item if switching settings panes
-            webView.evaluateJavaScript("location.replace('\(url.absoluteString.escapedJavaScriptString())')", in: nil, in: .defaultClient)
-            return nil
-        }
+        // An explicit request must keep its method and body instead of reloading or restoring an older navigation.
+        if originalRequest == nil {
+            if case .settings = content, case .settings = webView.url.flatMap({ TabContent.contentFromURL($0, source: .ui) }) {
+                // replace WebView URL without adding a new history item if switching settings panes
+                webView.evaluateJavaScript("location.replace('\(url.absoluteString.escapedJavaScriptString())')", in: nil, in: .defaultClient)
+                return nil
+            }
 
-        if webView.url == url, webView.backForwardList.currentItem?.url == url, !webView.isLoading, !content.isUserRequestedPageDownload {
-            return reload()
+            if webView.url == url, webView.backForwardList.currentItem?.safeURL == url, !webView.isLoading, !content.isUserRequestedPageDownload {
+                return reload()
+            }
+            if restoreInteractionStateIfNeeded() { return nil /* session restored */ }
         }
-        if restoreInteractionStateIfNeeded() { return nil /* session restored */ }
         invalidateInteractionStateData()
 
         let source = content.source
+        // Pages of loaded extensions show in `webExtensionPageWebView`; `webView` loads an empty stand-in to keep the page in its history.
+        // Others load here to show the error page.
+        if isLoadedWebExtensionPage(url) {
+            return webView.navigator(distributedNavigationDelegate: navigationDelegate)
+                .loadSimulatedRequest(URLRequest(url: url), responseHTML: "", withExpectedNavigationType: source.navigationType)
+        }
         if url.isFileURL {
             // WebKit won‘t load local page‘s external resouces even with `allowingReadAccessTo` provided
             // this could be fixed using a custom scheme handler loading local resources in future.
@@ -1124,8 +1134,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                 .loadFileURL(url, allowingReadAccessTo: readAccessScopeURL, withExpectedNavigationType: source.navigationType)
         }
 
-        var request = URLRequest(url: url, cachePolicy: content.cachePolicy)
-        if content.isUserEnteredUrl {
+        var request = originalRequest ?? URLRequest(url: url, cachePolicy: content.cachePolicy)
+        if originalRequest == nil, content.isUserEnteredUrl {
             request.attribution = .user
         }
 
@@ -1183,6 +1193,15 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     }
 
     @MainActor
+    private func isLoadedWebExtensionPage(_ url: URL) -> Bool {
+        guard #available(macOS 15.4, *), url.isWebExtensionUrl else {
+            return false
+        }
+
+        return webExtensionManagerProvider()?.extensionContext(for: url)?.webViewConfiguration != nil
+    }
+
+    @MainActor
     private func restoreInteractionStateIfNeeded() -> Bool {
         // only restore session from interactionStateData passed to Tab.init
         guard case .loadCachedFromTabContent(let interactionStateData) = self.interactionState else { return false }
@@ -1233,6 +1252,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         invalidateInteractionStateData()
 
         self.history?.clearNavigationHistory(keepingCurrent: keepingCurrent)
+        self.pageContext?.linkedPageDomains = []
     }
 
     private var webViewCancellables = Set<AnyCancellable>()
@@ -1252,6 +1272,28 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         permissions.webView = webView
 
         webViewCancellables.removeAll()
+
+        if featureFlagger.isFeatureOn(.transparentWebViewUntilFirstPaint) {
+            // WebKit paints a web view white until its page's first frame, which flashes in dark mode.
+            // Turn that off before any navigation starts: once one has, WebKit keeps showing the old
+            // frame and the change only lands with the new page's first paint.
+            webView.setValue(false, forKey: "drawsBackground")
+            // Restore the default once the page's first frame is on screen, so pages without a background of
+            // their own get white early. Restoring before that frame paints white for a frame or two, and a web
+            // view outside a window gets a fresh frame when it's added, so wait for that too.
+            firstVisuallyNonEmptyLayoutPublisher
+                .first()
+                .flatMap { [weak webView] _ -> AnyPublisher<Void, Never> in
+                    guard let webView else { return Empty().eraseToAnyPublisher() }
+                    return webView.publisher(for: \.superview).compactMap { $0 }.first().asVoid().eraseToAnyPublisher()
+                }
+                .sink { [weak webView] _ in
+                    webView?.doAfterNextPresentationUpdate {
+                        webView?.setValue(true, forKey: "drawsBackground")
+                    }
+                }
+                .store(in: &webViewCancellables)
+        }
 
         webView.observe(\.superview, options: .old) { [weak self] _, change in
             // if the webView is being added to superview - reload if needed
@@ -1532,9 +1574,6 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
 
     @MainActor
     func didStart(_ navigation: Navigation) {
-        if navigation.url.isHttpOrHttps, navigation.navigationAction.navigationType != .alternateHtmlLoad {
-            Application.appDelegate.windowControllersManager.recordBrowsingBeforeOnboardingCompletion()
-        }
         delegate?.tabDidStartNavigation(self)
         permissions.tabDidStartNavigation()
         userInteractionDialog = nil
@@ -1593,6 +1632,12 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
                 // duck://error?.. URL performed in SpecialErrorPageTabExtension.swift
                 || error as NSError is MaliciousSiteError else { return }
 
+        // `webView` can't load a loaded extension's page for real (on reload or uncached history): restore its stand-in.
+        guard !isLoadedWebExtensionPage(url) else {
+            webView.loadAlternateHTML("", baseURL: url, forUnreachableURL: url)
+            return
+        }
+
         self.error = error
 
         // when already displaying the error page and reload navigation fails again: don‘t navigate, just update page HTML
@@ -1634,6 +1679,9 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
     }
 
     func renderingProgressDidChange(progressEvents: UInt) {
+        if progressEvents & _WKRenderingProgressEvents.firstVisuallyNonEmptyLayout.rawValue != 0 {
+            firstVisuallyNonEmptyLayoutPublisher.send()
+        }
         // Emit only after first paint event, when the white background content is not visible anymore
         if progressEvents >= _WKRenderingProgressEvents.firstVisuallyNonEmptyLayout.rawValue {
             webViewRenderingProgressDidChangePublisher.send()
@@ -1696,4 +1744,18 @@ extension Tab {
     static var objcDelegateKeyPath: String { #keyPath(objcDelegate) }
     @objc private var objcDelegate: Any? { delegate }
 
+}
+
+private extension WKWebView {
+
+    /// Runs `block` once WebKit has put the web view's next frame on screen, or right away without the SPI.
+    func doAfterNextPresentationUpdate(_ block: @escaping () -> Void) {
+        let selector = NSSelectorFromString("_doAfterNextPresentationUpdate:")
+        guard responds(to: selector) else {
+            block()
+            return
+        }
+        let objcBlock: @convention(block) () -> Void = block
+        perform(selector, with: objcBlock)
+    }
 }

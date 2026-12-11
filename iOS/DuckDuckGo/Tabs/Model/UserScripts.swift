@@ -21,11 +21,13 @@ import AIChat
 import BrowserServicesKit
 import Common
 import Core
+import DDGError
 import EventHub
 import Foundation
 import FoundationExtensions
 import os.log
 import PrivacyConfig
+import SegmentSkipPrefixList
 import SERPSettings
 import SitePermissions
 import SpecialErrorPages
@@ -51,6 +53,7 @@ final class UserScripts: UserScriptsProvider {
     let duckAiNativeStorageUserScript: DuckAiNativeStorageUserScript?
     let pageContextUserScript: PageContextUserScript
     let internalFeedbackUserScript: InternalFeedbackUserScript
+    let duckAILoadingSkeletonUserScript: DuckAILoadingSkeletonUserScript?
 
     var specialPages: SpecialPagesUserScript?
     var duckPlayer: DuckPlayerControlling? {
@@ -63,36 +66,48 @@ final class UserScripts: UserScriptsProvider {
     var specialErrorPageUserScript: SpecialErrorPageUserScript?
 
     private(set) var faviconScript = FaviconUserScript()
-    private(set) var findInPageScript: FindInPageUserScript? = {
-        if #available(iOS 26, *) {
-            return nil
-        }
-        return FindInPageUserScript()
-    }()
+    private(set) var findInPageScript: FindInPageUserScript?
 
     private(set) var selectionFrameScript: SelectionFrameUserScript
-    private(set) var fullScreenVideoScript = FullScreenVideoUserScript()
     private(set) var mediaCaptureUserScript: MediaCaptureUserScript?
     private(set) var geolocationUserScript: GeolocationUserScript?
     private(set) var printingSubfeature = PrintingSubfeature()
+    private(set) var segmentSkipSubfeature: SegmentSkipSubfeature
     private(set) var trackerProtectionSubfeature = TrackerProtectionSubfeature()
+    private(set) var browserUiLockSubfeature = BrowserUiLockSubfeature()
 
     private let isAutoconsentExtensionAvailable: Bool
+
+    private let privacyConfigurationManager: PrivacyConfigurationManaging
+    private let contentScopeProperties: ContentScopeProperties
+    private let isolatedConfigGenerator: BrowserUiLockConfigPatch
+    private var pageTranslationSourceCache: String?
 
     init(with sourceProvider: ScriptSourceProviding,
          appSettings: AppSettings = AppDependencyProvider.shared.appSettings,
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
+         findInPageImplementation: FindInPageImplementation = AppDependencyProvider.shared.findInPageImplementation,
          sitePermissionsEnabled: Bool = false,
          mediaCaptureUserScript: MediaCaptureUserScript? = nil,
          internalFeedbackAttachmentsProvider: InternalFeedbackAttachmentsProviding = AppDependencyProvider.shared.internalFeedbackAttachmentsProvider,
          internalFeedbackTabCountProvider: InternalFeedbackTabCountProvider = AppDependencyProvider.shared.internalFeedbackTabCountProvider,
          geolocationUserScript: GeolocationUserScript? = nil,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
-         aiChatDebugSettings: AIChatDebugSettingsHandling = AIChatDebugSettings()) {
+         segmentSkipPreferences: SegmentSkipPreferences,
+         segmentSkipSegmentsProvider: SegmentSkipSegmentsProvider = AppDependencyProvider.shared.segmentSkipSegmentsProvider,
+         aiChatDebugSettings: AIChatDebugSettingsHandling = AIChatDebugSettings(),
+         unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature()) {
 
         isAutoconsentExtensionAvailable = sourceProvider.webExtensionAvailability?.isAutoconsentExtensionAvailable ?? false
+        findInPageScript = findInPageImplementation == .legacy ? FindInPageUserScript() : nil
 
         selectionFrameScript = SelectionFrameUserScript()
+        duckAILoadingSkeletonUserScript = DuckAILoadingSkeletonUserScript(unifiedToggleInputFeature: unifiedToggleInputFeature,
+                                                                          debugSettings: aiChatDebugSettings)
+        segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
+                                                        preferences: segmentSkipPreferences,
+                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                        mayHaveSegments: sourceProvider.segmentSkipPrefixList.mayHaveSegments(videoID:))
         self.mediaCaptureUserScript = mediaCaptureUserScript
         self.geolocationUserScript = sitePermissionsEnabled ? geolocationUserScript : nil
 
@@ -100,21 +115,32 @@ final class UserScripts: UserScriptsProvider {
         autofillUserScript.sessionKey = sourceProvider.contentScopeProperties.sessionKey
 
         loginFormDetectionScript = sourceProvider.loginDetectionEnabled ? LoginFormDetectionUserScript() : nil
+        privacyConfigurationManager = sourceProvider.privacyConfigurationManager
+        contentScopeProperties = sourceProvider.contentScopeProperties
+        isolatedConfigGenerator = BrowserUiLockConfigPatch(
+            base: ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: featureFlagger,
+                                                               privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+                                                               excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                                   + [PrivacyFeature.aiChatBrowserTools.rawValue]),
+            featureFlagger: featureFlagger
+        )
         do {
             let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
                                                                                 privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                excludedFeatures: [PrivacyFeature.autoconsent.rawValue])
-            let isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                        privacyConfigurationManager: sourceProvider.privacyConfigurationManager)
+                                                                                excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue,
+                                                                                                   PrivacyFeature.aiChatBrowserTools.rawValue])
             contentScopeUserScript = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
                                                                 properties: sourceProvider.contentScopeProperties,
-                                                                scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData),
-                                                                allowedNonisolatedFeatures: [PageContextUserScript.featureName, PrintingSubfeature.featureNameValue, TrackerProtectionSubfeature.featureNameValue],
+                                                                scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData,
+                                                                                             disableScriptSurrogateInjection: sourceProvider.webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true),
+                                                                allowedNonisolatedFeatures: [PageContextUserScript.featureName, PrintingSubfeature.featureNameValue, TrackerProtectionSubfeature.featureNameValue,
+                                                                                             SelectionFrameUserScript.featureName],
                                                                 privacyConfigurationJSONGenerator: configGenerator)
             contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
                                                                         properties: sourceProvider.contentScopeProperties,
                                                                         scriptContext: .contentScopeIsolated,
-                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator,
+                                                                        isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled)
         } catch {
             if let error = error as? UserScriptError {
                 error.fireLoadJSFailedPixelIfNeeded()
@@ -124,7 +150,8 @@ final class UserScripts: UserScriptsProvider {
         autoconsentUserScript = AutoconsentUserScript(
             config: sourceProvider.privacyConfigurationManager.privacyConfig,
             webExtensionAvailability: sourceProvider.webExtensionAvailability,
-            featureFlagger: featureFlagger
+            featureFlagger: featureFlagger,
+            isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled
         )
 
         // `setupSucceeded == nil` (setup still in flight) is treated as "available"
@@ -139,18 +166,24 @@ final class UserScripts: UserScriptsProvider {
         let aiChatScriptHandler = AIChatUserScriptHandler(experimentalAIChatManager: experimentalManager,
                                                           syncHandler: AIChatSyncHandler(sync: sourceProvider.sync,
                                                                                          httpRequestErrorHandler: sourceProvider.syncErrorHandler.handleAiChatsError),
+                                                          bonusHandler: sourceProvider.aiChatBonusOffer.handler,
                                                           featureFlagger: featureFlagger,
                                                           isNativeStorageBridgeAvailable: isNativeStorageBridgeAvailable,
                                                           attachmentPrivacyWebKeySource: duckAiNativeStorageHandler,
-                                                          homepageAiChatsProvider: homepageAiChatsProvider)
+                                                          termsOfServiceWebRecordSource: duckAiNativeStorageHandler,
+                                                          homepageAiChatsProvider: homepageAiChatsProvider,
+                                                          bonusMessageLog: sourceProvider.aiChatBonusOffer.messageLog)
         aiChatUserScript = AIChatUserScript(handler: aiChatScriptHandler,
-                                            debugSettings: aiChatDebugSettings)
+                                            debugSettings: aiChatDebugSettings,
+                                            bonusMessageLog: sourceProvider.aiChatBonusOffer.messageLog,
+                                            localModelService: sourceProvider.aiChatLocalModel?.service,
+                                            localModelAccessPrompt: sourceProvider.aiChatLocalModel?.accessPrompt)
         serpSettingsUserScript = SERPSettingsUserScript(serpSettingsProviding: SERPSettingsProvider(aiChatProvider: aiChatSettings))
 
         if isNativeStorageBridgeAvailable,
            let duckAiNativeStorageHandler {
             var originRules: [HostnameMatchingRule] = [
-                .exactOrSubdomain(hostname: "duck.ai"),
+                .exact(hostname: "duck.ai"),
             ]
             if let debugHostname = aiChatDebugSettings.messagePolicyHostname {
                 originRules.append(.exact(hostname: debugHostname))
@@ -158,6 +191,7 @@ final class UserScripts: UserScriptsProvider {
             duckAiNativeStorageUserScript = DuckAiNativeStorageUserScript(
                 handler: duckAiNativeStorageHandler,
                 originRules: originRules,
+                framePolicy: aiChatDebugSettings.messagePolicyHostname == nil ? .secureMainFrame : .mainFrame,
                 pixelFiring: DuckAiNativeStoragePixelAdapter()
             )
         } else {
@@ -172,11 +206,9 @@ final class UserScripts: UserScriptsProvider {
         )
 
         subscriptionNavigationHandler = SubscriptionURLNavigationHandler()
-        let subscriptionFeatureFlagAdapter = SubscriptionUserScriptFeatureFlagAdapter(featureFlagger: featureFlagger)
         subscriptionUserScript = SubscriptionUserScript(
             platform: .ios,
             subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
-            featureFlagProvider: subscriptionFeatureFlagAdapter,
             navigationDelegate: subscriptionNavigationHandler,
             debugHost: aiChatDebugSettings.messagePolicyHostname)
 
@@ -184,14 +216,16 @@ final class UserScripts: UserScriptsProvider {
         contentScopeUserScriptIsolated.registerSubfeature(delegate: aiChatUserScript)
         contentScopeUserScriptIsolated.registerSubfeature(delegate: subscriptionUserScript)
         contentScopeUserScriptIsolated.registerSubfeature(delegate: serpSettingsUserScript)
-        contentScopeUserScriptIsolated.registerSubfeature(delegate: selectionFrameScript)
         contentScopeUserScriptIsolated.registerSubfeature(delegate: internalFeedbackUserScript)
+        contentScopeUserScriptIsolated.registerSubfeature(delegate: segmentSkipSubfeature)
+        contentScopeUserScriptIsolated.registerSubfeature(delegate: browserUiLockSubfeature)
         if let duckAiNativeStorageUserScript {
             contentScopeUserScriptIsolated.registerSubfeature(delegate: duckAiNativeStorageUserScript)
         }
         contentScopeUserScript.registerSubfeature(delegate: printingSubfeature)
         contentScopeUserScript.registerSubfeature(delegate: pageContextUserScript)
         contentScopeUserScript.registerSubfeature(delegate: trackerProtectionSubfeature)
+        contentScopeUserScript.registerSubfeature(delegate: selectionFrameScript)
 
         // Special pages - Such as Duck Player
         specialPages = SpecialPagesUserScript()
@@ -210,17 +244,63 @@ final class UserScripts: UserScriptsProvider {
         contentScopeUserScriptIsolated.registerSubfeature(delegate: handler)
     }
 
+    enum PageTranslationSourceError: DDGError {
+        case empty
+
+        static var errorDomain: String { "com.duckduckgo.pageTranslationSource" }
+
+        var errorCode: Int {
+            switch self {
+            case .empty: return 1
+            }
+        }
+
+        var description: String {
+            switch self {
+            case .empty: return "The page translation script couldn't be generated"
+            }
+        }
+    }
+
+    /// C-S-S's `pageTranslation` bundle, injected only when the user translates a page. It messages
+    /// through the isolated script's handler, so it gets that broker's config. Built on first use.
+    ///
+    /// Running it again in a page that has it does nothing: a page restored from the back-forward
+    /// cache, or one whose user scripts were rebuilt, keeps the bundle, and a second copy would
+    /// answer every request too.
+    func pageTranslationSource() throws -> String {
+        if let pageTranslationSourceCache {
+            return pageTranslationSourceCache
+        }
+        let bundle = try ContentScopeUserScript.generateSource(privacyConfigurationManager,
+                                                               properties: contentScopeProperties,
+                                                               scriptContext: .pageTranslation,
+                                                               config: contentScopeUserScriptIsolated.broker.messagingConfig(),
+                                                               privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+        guard !bundle.isEmpty else { throw PageTranslationSourceError.empty }
+        // The isolated world's globals are invisible to the page, so the page can't set the marker.
+        let source = """
+            "use strict";
+            if (!globalThis.__ddgPageTranslation) {
+            globalThis.__ddgPageTranslation = true;
+            \(bundle)
+            }
+            """
+        pageTranslationSourceCache = source
+        return source
+    }
+
     lazy var userScripts: [UserScript] = {
         var scripts: [UserScript?] = [
             findInPageScript,
-            fullScreenVideoScript,
             mediaCaptureUserScript,
             geolocationUserScript?.policyScript,
             geolocationUserScript,
             autofillUserScript,
             loginFormDetectionScript,
             contentScopeUserScript,
-            contentScopeUserScriptIsolated
+            contentScopeUserScriptIsolated,
+            duckAILoadingSkeletonUserScript
         ]
 
         if !isAutoconsentExtensionAvailable {
@@ -352,12 +432,6 @@ private final class IOSInternalFeedbackDeviceInfoProvider: InternalFeedbackDevic
             let used = Self.string(fromByteCount: Int64(memoryFootprint), countStyle: .memory)
             let total = Self.string(fromByteCount: Int64(ProcessInfo.processInfo.physicalMemory), countStyle: .memory)
             diagnostics["Memory"] = "\(used) used, \(total) total"
-        }
-
-        let homeURL = URL(fileURLWithPath: NSHomeDirectory())
-        if let values = try? homeURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
-           let freeBytes = values.volumeAvailableCapacityForImportantUsage {
-            diagnostics["Disk"] = "\(Self.string(fromByteCount: freeBytes, countStyle: .file)) free"
         }
 
         return diagnostics

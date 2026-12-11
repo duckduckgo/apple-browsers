@@ -18,10 +18,12 @@
 //
 
 import Foundation
+import FoundationExtensions
 import SwiftUI
 import UIKit
 import WebKit
 import BareBonesBrowserKit
+import BrowserServicesKit
 import Core
 import DataBrokerProtection_iOS
 import AIChat
@@ -35,6 +37,7 @@ extension DebugScreensViewModel {
 
     /// Just add your view or debug building logic to this array. In the UI this will be ordered by the title.
     /// Note that the storyboard is not passed to the controller builder - ideally we'll mirgate away from that to SwiftUI entirely
+    /// A screen option that stores a value also needs a launch profile key (see .claude/skills/ddg-ios-launch-profile).
     var screens: [DebugScreen] {
         return [
             // MARK: Actions
@@ -51,6 +54,9 @@ extension DebugScreensViewModel {
                         d.webExtensionManager?.clearCachedScriptlets()
                     }
                 }
+            }),
+            .view(title: "New Tab Transition", { _ in
+                NewTabTransitionDebugView()
             }),
             .view(title: "CPM", { d in
                 CPMDebugScreensView(
@@ -70,6 +76,9 @@ extension DebugScreensViewModel {
             }),
             .action(title: "Reset TipKit", { d in
                 d.tipKitUIActionHandler.resetTipKitTapped()
+            }),
+            .action(title: NotLocalizedString("debug.toolbarTip.reset", value: "Reset Toolbar Tip", comment: "Debug menu action"), { _ in
+                ToolbarRevealTipPresenter.requestReset()
             }),
             .action(title: "Reset Settings > Complete Setup", { d in
                 try? d.keyValueStore.set(nil, forKey: SettingsViewModel.Constants.didDismissSetAsDefaultBrowserKey)
@@ -92,6 +101,9 @@ extension DebugScreensViewModel {
                 controller.presentShareSheet(withItems: [DiagnosticReportDataSource(delegate: Delegate(), tabManager: d.tabManager, fireproofing: d.fireproofing)], fromView: controller.view)
             }),
             resetModalPromptsCooldownPeriodScreen,
+            .action(title: "Force Show Declared Age", { _ in
+                self.forceShowDeclaredAge()
+            }),
 
             // MARK: SwiftUI Views
             .view(title: "DuckUI", { _ in
@@ -100,14 +112,18 @@ extension DebugScreensViewModel {
             .view(title: "Ad Blocking", { d in
                 AdBlockingDebugView(keyValueStore: d.keyValueStore)
             }),
+            .view(title: "Segment Skip", { d in
+                SegmentSkipPrefixListDebugView(manager: d.segmentSkipPrefixList)
+            }),
             .view(title: "AI Chat", { dependencies in
-                AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler)
+                AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
+                                aiChatBonusMessageLog: dependencies.aiChatBonusMessageLog,
+                                featureFlagger: AppDependencyProvider.shared.featureFlagger,
+                                tabManager: dependencies.tabManager,
+                                aiChatLocalModel: dependencies.aiChatLocalModel)
             }),
             .view(title: "Duck.ai Toggle Prompt", { _ in
                 DuckAIToggleDebugView()
-            }),
-            .view(title: "Search Token", { _ in
-                SearchTokenDebugView()
             }),
             .view(title: "Data Audit", { _ in
                 DataAuditDebugScreen()
@@ -127,6 +143,10 @@ extension DebugScreensViewModel {
             .view(title: "DuckPlayer", { _ in
                 DuckPlayerDebugSettingsView()
             }),
+            .view(title: "At-Risk Segments", { d in
+                d.atRiskSegmentDebugSupport.map { AnyView(AtRiskSegmentsDebugView(support: $0)) }
+                    ?? AnyView(Text(verbatim: "Not available"))
+            }),
             .view(title: "Idle Return NTP", { _ in
                 IdleReturnNTPDebugView()
             }),
@@ -136,8 +156,12 @@ extension DebugScreensViewModel {
             .view(title: "History", { d in
                 HistoryDebugRootView(tabManager: d.tabManager)
             }),
-            .view(title: "Bookmarks", { _ in
-                BookmarksDebugRootView()
+            .view(title: "Bookmarks", accessibilityIdentifier: "Debug.Screen.Bookmarks", { dependencies in
+                BookmarksDebugRootView(bookmarksDatabase: dependencies.bookmarksDatabase)
+            }),
+            .view(title: "Favorites", { d in
+                FavoritesDebugView(bookmarksDatabase: d.bookmarksDatabase,
+                                   favoritesDisplayMode: AppDependencyProvider.shared.appSettings.favoritesDisplayMode)
             }),
             .view(title: "Remote Messaging", { dependencies in
                 RemoteMessagingDebugRootView(remoteMessagingDebugHandler: dependencies.remoteMessagingDebugHandler)
@@ -160,6 +184,9 @@ extension DebugScreensViewModel {
                                             userAgent: DefaultUserAgentManager.duckDuckGoUserAgent)
 
             }),
+            .view(title: "Slide to Delete", { _ in
+                SlideToDeleteDebugView()
+            }),
             .view(title: "Alert Playground", { _ in
                 AlertPlaygroundView()
             }),
@@ -178,6 +205,12 @@ extension DebugScreensViewModel {
             .view(title: "Win-back Offer", { d in
                 WinBackOfferDebugView(keyValueStore: d.keyValueStore)
             }),
+            .view(title: "Translation Models", { d in
+                TranslationModelsDebugView(
+                    models: d.translationModels,
+                    capability: WebPageTranslationCapability.create(featureFlagger: AppDependencyProvider.shared.featureFlagger)
+                )
+            }),
             .view(title: "Prompt Coordination", { d in
                 PromptCoordinationDebugView(
                     diagnosticsProvider: d.promoCoordinationDiagnosticsProvider,
@@ -188,6 +221,7 @@ extension DebugScreensViewModel {
                 WhatsNewDebugView(
                     diagnosticsProvider: dependencies.promoCoordinationDiagnosticsProvider,
                     cooldownResetter: dependencies.promoCoordinationCooldownResetter,
+                    keyValueStore: dependencies.keyValueStore,
                     remoteMessagingDebugHandler: dependencies.remoteMessagingDebugHandler
                 )
             }),
@@ -197,86 +231,54 @@ extension DebugScreensViewModel {
 
             // MARK: Controllers
             .controller(title: "Image Cache", { d in
-                return self.debugStoryboard.instantiateViewController(identifier: "ImageCacheDebugViewController") { coder in
-                    ImageCacheDebugViewController(coder: coder,
-                                                  bookmarksDatabase: d.bookmarksDatabase,
-                                                  tabsModel: d.tabManager.allTabsModel,
-                                                  fireproofing: d.fireproofing)
-                }
+                ImageCacheDebugViewController(bookmarksDatabase: d.bookmarksDatabase,
+                                              tabsModel: d.tabManager.allTabsModel,
+                                              fireproofing: d.fireproofing)
             }),
             .controller(title: "Sync", { d in
-                return self.debugStoryboard.instantiateViewController(identifier: "SyncDebugViewController") { coder in
-                    SyncDebugViewController(coder: coder,
-                                            sync: d.syncService,
-                                            bookmarksDatabase: d.bookmarksDatabase)
-                }
+                SyncDebugViewController(sync: d.syncService, bookmarksDatabase: d.bookmarksDatabase)
             }),
             .controller(title: "Log Viewer", { d in
                 return LogViewerViewController(dependencies: d)
             }),
             .controller(title: "Configuration Refresh Info", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "ConfigurationDebugViewController") { coder in
-                    ConfigurationDebugViewController(coder: coder)
-                }
+                ConfigurationDebugViewController()
             }),
             .controller(title: "VPN", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "NetworkProtectionDebugViewController") { coder in
-                    NetworkProtectionDebugViewController(coder: coder)
-                }
+                NetworkProtectionDebugViewController()
             }),
-            AppDependencyProvider.shared.featureFlagger.isFeatureOn(.personalInformationRemoval) ? .controller(title: "PIR", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "DataBrokerProtectionDebugViewController") { coder in
-                    DataBrokerProtectionDebugViewController(coder: coder,
-                                                            databaseDelegate: self.dependencies.databaseDelegate,
-                                                            debuggingDelegate: self.dependencies.debuggingDelegate,
-                                                            runPrequisitesDelegate: self.dependencies.runPrequisitesDelegate,
-                                                            freemiumPIRDebugSettings: self.dependencies.freemiumPIRDebugSettings,
-                                                            freemiumDBPUserStateManager: self.dependencies.freemiumDBPUserStateManager)
-                }
+            AppDependencyProvider.shared.featureFlagger.isFeatureOn(.personalInformationRemoval) ? .controller(title: "PIR", { d in
+                DataBrokerProtectionDebugViewController(databaseDelegate: d.databaseDelegate,
+                                                        debuggingDelegate: d.debuggingDelegate,
+                                                        runPrequisitesDelegate: d.runPrequisitesDelegate,
+                                                        freemiumPIRDebugSettings: d.freemiumPIRDebugSettings,
+                                                        freemiumDBPUserStateManager: d.freemiumDBPUserStateManager)
             }) : nil,
             webExtensionsDebugScreen,
             .controller(title: "File Size Inspector", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "FileSizeDebug") { coder in
-                    FileSizeDebugViewController(coder: coder)
-                }
+                FileSizeDebugViewController()
             }),
             .controller(title: "Cookies", { d in
-                return self.debugStoryboard.instantiateViewController(identifier: "CookieDebugViewController") { coder in
-                    CookieDebugViewController(coder: coder, fireproofing: d.fireproofing)
-                }
+                CookieDebugViewController(fireproofing: d.fireproofing)
             }),
             .controller(title: "Keychain Items", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "KeychainItemsDebugViewController") { coder in
-                    KeychainItemsDebugViewController(coder: coder)
-                }
+                KeychainItemsDebugViewController()
             }),
             .controller(title: "Autofill", { d in
-                let autofillDebugViewController = self.debugStoryboard.instantiateViewController(identifier: "AutofillDebugViewController") { coder in
-                    AutofillDebugViewController(coder: coder)
-                }
-                autofillDebugViewController.keyValueStore = d.keyValueStore
-                return autofillDebugViewController
+                AutofillDebugViewController(keyValueStore: d.keyValueStore)
             }),
             .controller(title: "Logging", { _ in
                 return LoggingDebugViewController()
             }),
-            .controller(title: "Subscription", { dependencies in
-                let subscriptionDebugViewController = self.debugStoryboard.instantiateViewController(identifier: "SubscriptionDebugViewController") { coder in
-                    SubscriptionDebugViewController(
-                        coder: coder,
-                        subscriptionDataReporter: dependencies.subscriptionDataReporter,
-                        debugSettings: SubscriptionDebugSettingsUserDefaultsPersistor(keyValueStore: dependencies.keyValueStore)
-                    )
-                }
-                subscriptionDebugViewController.keyValueStore = dependencies.keyValueStore
-                return subscriptionDebugViewController
+            .controller(title: "Subscription", { d in
+                SubscriptionDebugViewController(
+                    subscriptionDataReporter: d.subscriptionDataReporter,
+                    debugSettings: SubscriptionDebugSettingsUserDefaultsPersistor(keyValueStore: d.keyValueStore),
+                    keyValueStore: d.keyValueStore
+                )
             }),
             .controller(title: "Configuration URLs", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "ConfigurationURLDebugViewController") { coder in
-                    let viewController = ConfigurationURLDebugViewController(coder: coder)
-                    viewController?.viewModel = self
-                    return viewController
-                }
+                ConfigurationURLDebugViewController(viewModel: self)
             }),
             .controller(title: "Onboarding", { d in
                 class OnboardingDebugViewController: UIHostingController<OnboardingDebugView>, OnboardingDelegate {
@@ -287,19 +289,29 @@ extension DebugScreensViewModel {
                         controller.presentingViewController?.dismiss(animated: true)
                     }
 
-                    func openAIChatFromOnboarding(_ query: String?, autoSend: Bool, flowType: AIChatOnboardingFlowType) {}
+                    func openAIChatFromOnboarding(_ query: String?, autoSend: Bool, modelId: String?, flowType: AIChatOnboardingFlowType) {}
 
                     func searchFromOnboarding(for query: String) {}
+
+                    func presentSubscriptionPaywallFromOnboarding(from controller: UIViewController, onDismiss: @escaping () -> Void) {
+                        onDismiss()
+                    }
                 }
 
                 weak var capturedController: OnboardingDebugViewController?
 
-                // swiftlint:disable:next empty_parentheses_with_trailing_closure
-                let onboardingController = OnboardingDebugViewController(rootView: OnboardingDebugView() {
+                // The app always injects `DaxDialogs`; the debug screen edits its time-limit state.
+                guard let daxDialogs = d.daxDialogManager as? DaxDialogs else {
+                    assertionFailure("Expected DaxDialogs")
+                    return UIViewController()
+                }
+
+                let onboardingController = OnboardingDebugViewController(rootView: OnboardingDebugView(timeLimit: daxDialogs.timeLimit) {
                     guard let capturedController else { return }
 
+                    let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
                     let viewModel = OnboardingIntroFactory.makeViewModel(
-                        pixelReporter: OnboardingPixelReporter(),
+                        pixelReporter: OnboardingPixelReporter(subscriptionManager: subscriptionManager),
                         systemSettingsPiPTutorialManager: d.systemSettingsPiPTutorialManager,
                         daxDialogsManager: d.daxDialogManager,
                         syncAutoRestoreHandler: d.syncAutoRestoreHandler,
@@ -309,7 +321,8 @@ extension DebugScreensViewModel {
                         adBlockingAvailability: AdBlockingAvailability(
                             featureFlagger: AppDependencyProvider.shared.featureFlagger,
                             isEnabledByUserProvider: { false }
-                        )
+                        ),
+                        subscriptionManager: subscriptionManager
                     )
                     let controller = OnboardingIntroFactory.makeController(
                         viewModel: viewModel,
@@ -322,9 +335,7 @@ extension DebugScreensViewModel {
                 return onboardingController
             }),
             .controller(title: "Attributed Metrics", { _ in
-                return self.debugStoryboard.instantiateViewController(identifier: "AttributedMetricsDebugViewController") { coder in
-                    AttributedMetricsDebugViewController(coder: coder)
-                }
+                AttributedMetricsDebugViewController()
             }),
         ].compactMap { $0 }
     }
@@ -337,9 +348,18 @@ extension DebugScreensViewModel {
         }
     }
 
+    @MainActor
+    private func forceShowDeclaredAge() {
+        guard let controller = UIApplication.shared.firstKeyWindow?.rootViewController?.presentedViewController else { return }
+
+        let requester = DeclaredAgeRequester(service: DefaultDeclaredAgeService(), storage: dependencies.keyValueStore.throwingKeyedStoring())
+        let prompt = DeclaredAgePrompt(requester: requester, featureFlagger: AppDependencyProvider.shared.featureFlagger)
+        prompt.anchorProvider = { controller }
+        prompt.present()
+    }
+
     private var webExtensionsDebugScreen: DebugScreen? {
-        guard #available(iOS 18.4, *),
-              AppDependencyProvider.shared.featureFlagger.isFeatureOn(.webExtensions) else {
+        guard #available(iOS 18.4, *) else {
             return nil
         }
 

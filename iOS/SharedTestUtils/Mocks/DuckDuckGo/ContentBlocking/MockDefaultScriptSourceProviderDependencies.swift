@@ -18,8 +18,13 @@
 //
 
 @testable import DuckDuckGo
+import AIChat
+import AIChatTestingUtilities
 import BrowserServicesKitTestsUtils
+import Foundation
+@_spi(Testing) import Persistence
 import PrivacyConfig
+import SegmentSkipPrefixList
 
 extension DefaultScriptSourceProvider.Dependencies {
 
@@ -32,7 +37,9 @@ extension DefaultScriptSourceProvider.Dependencies {
              contentScopeExperimentsManager: MockContentScopeExperimentManager(),
              internalUserDecider: MockInternalUserDecider(),
              syncErrorHandler: CapturingAdapterErrorHandler(),
-             webExtensionAvailability: nil)
+             webExtensionAvailability: nil,
+             aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+             segmentSkipPrefixList: .makeMock())
     }
 
     static func makeMock(privacyConfig: PrivacyConfigurationManaging) -> Self {
@@ -44,6 +51,18 @@ extension DefaultScriptSourceProvider.Dependencies {
              contentScopeExperimentsManager: MockContentScopeExperimentManager(),
              internalUserDecider: MockInternalUserDecider(),
              syncErrorHandler: CapturingAdapterErrorHandler(),
-             webExtensionAvailability: nil)
+             webExtensionAvailability: nil,
+             aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+             segmentSkipPrefixList: .makeMock())
+    }
+}
+
+extension SegmentSkipPrefixListManager {
+
+    /// Disabled and never started: no list, no downloads.
+    static func makeMock() -> SegmentSkipPrefixListManager {
+        SegmentSkipPrefixListManager(directory: FileManager.default.temporaryDirectory,
+                                     keyValueStore: InMemoryThrowingKeyValueStore(),
+                                     isEnabled: { false })
     }
 }

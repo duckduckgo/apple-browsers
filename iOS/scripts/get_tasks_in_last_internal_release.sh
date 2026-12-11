@@ -17,11 +17,11 @@ find_task_urls_in_git_log() {
 
 	# 1. Fetch all commit messages since the last release tag
 	# 2. Extract Asana task URLs from the commit messages
-	#    (Use -A 1 to handle cases where URL is on the next line after "Task/Issue URL:")
+	#    (Use -A 1 to handle cases where URL is on the next line after "Asana:" or "Task/Issue URL:")
 	# 3. Filter only lines containing Asana URLs
 	# 4. Remove duplicates
-	git log "${last_release_tag}"..HEAD -- ./ ../SharedPackages/BrowserServicesKit/ \
-		| grep -A 1 'Task.*URL' \
+	git log "${last_release_tag}"..HEAD -- ./ ../SharedPackages/ \
+		| grep -A 1 -E 'Task.*URL|^[[:space:]]*Asana:' \
 		| sed -nE 's|.*(https://app\.asana\.com.*)|\1|p' \
 		| uniq
 }

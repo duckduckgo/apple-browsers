@@ -78,6 +78,14 @@ private final class PairingV2ConfirmationDelegateMock: PairingV2ConfirmationDele
     func pairingV2CoordinatorDidSendJoinReport(_ report: PairingV2JoinReport) async {
         sentJoinReports.append(report)
     }
+
+    var didChangeStateHandler: ((PairingV2State) async -> Void)?
+
+    func pairingV2CoordinatorDidChangeState(_ state: PairingV2State, negotiatedVersion: PairingV2ProtocolVersion) async {
+        await didChangeStateHandler?(state)
+    }
+
+    func pairingV2CoordinatorDidReceiveJoinerMessage(_ message: PairingV2ApplicationMessage) async {}
 }
 
 private actor PairingV2CoordinatorTestGate {
@@ -871,6 +879,46 @@ final class PairingV2CoordinatorTests: XCTestCase {
         XCTAssertTrue(setup.messageExchanger.closeChannelCalls.isEmpty)
     }
 
+    func testWhenHostReceivesSuccessfulJoinReportThenPollsAuditLogWithoutFailingPairing() async throws {
+        let dependencies = MockSyncDependencies()
+        dependencies.isLoginAuditLogEnabled = { true }
+        try dependencies.keyValueStore.set(true, forKey: DDGSync.Constants.syncEnabledKey)
+        let accountManager = try XCTUnwrap(dependencies.account as? AccountManagingMock)
+        let polled = expectation(description: "Audit log polled after successful pairing")
+        accountManager.fetchAuditLogHandler = { _, _, _ in
+            polled.fulfill()
+            throw URLError(.notConnectedToInternet)
+        }
+        let setup = try await makeV21HostWaitingForJoinStatus(joinStatusDeadline: 10, now: Date.init, dependencies: dependencies)
+        XCTAssertTrue(accountManager.fetchAuditLogCalls.isEmpty)
+        setup.messageExchanger.fetchMessagesStub = [try encryptedDoneMessage(for: setup)]
+
+        try await setup.coordinator.pollOnce()
+
+        XCTAssertEqual(setup.coordinator.state, .completed(.recoveryCodeSent(credentialKind: .ddg)))
+        await fulfillment(of: [polled], timeout: 1)
+    }
+
+    func testWhenHostReceivesFailedJoinReportThenDoesNotPollAuditLog() async throws {
+        let dependencies = MockSyncDependencies()
+        dependencies.isLoginAuditLogEnabled = { true }
+        try dependencies.keyValueStore.set(true, forKey: DDGSync.Constants.syncEnabledKey)
+        let accountManager = try XCTUnwrap(dependencies.account as? AccountManagingMock)
+        let setup = try await makeV21HostWaitingForJoinStatus(joinStatusDeadline: 10, now: Date.init, dependencies: dependencies)
+        let encrypted = try setup.messageCrypto.encrypt(
+            .recoveryCodeDone(.init(reason: .loginFailed)),
+            recipientPublicKey: setup.payload.publicKey,
+            senderChannelID: setup.peerKeyPair.channelID
+        )
+        setup.messageExchanger.fetchMessagesStub = [.init(seq: 3, version: encrypted.version, payload: encrypted.payload)]
+
+        try await setup.coordinator.pollOnce()
+
+        XCTAssertEqual(setup.coordinator.state, .completed(.recoveryCodeSent(credentialKind: .ddg)))
+        await setup.coordinator.postPairingAuditLogPollTask?.value
+        XCTAssertTrue(accountManager.fetchAuditLogCalls.isEmpty)
+    }
+
     func testRecoveryCodeDoneJustBeforeJoinStatusDeadlineCompletesHost() async throws {
         let clock = PairingV2CoordinatorTestClock()
         let setup = try await makeV21HostWaitingForJoinStatus(joinStatusDeadline: 10, now: { clock.now })
@@ -980,6 +1028,49 @@ final class PairingV2CoordinatorTests: XCTestCase {
         } catch let error as SyncError {
             XCTAssertEqual(error, .pollingDidTimeOut)
         }
+    }
+
+    func testWhenCancelledWhileReportingStateChangeThenSkipsTheStaleCommands() async throws {
+        let dependencies = MockSyncDependencies()
+        try dependencies.secureStore.persistAccount(SyncAccount.mock)
+        let syncService = DDGSync(dataProvidersSource: MockDataProvidersSource(), dependencies: dependencies)
+        let messageExchanger = PairingV2MessageExchangingMock()
+        let messageCrypto = PairingV2MessageCrypto()
+        let peerKeyPair = try makePeerKeyPair()
+        let confirmationDelegate = PairingV2ConfirmationDelegateMock()
+        let coordinator = makeCoordinator(syncService: syncService,
+                                          messageExchanger: messageExchanger,
+                                          messageCrypto: messageCrypto,
+                                          confirmationDelegate: confirmationDelegate,
+                                          advertisedVersion: .v2Point1)
+        confirmationDelegate.didChangeStateHandler = { [weak coordinator] state in
+            guard case .hostWaitingForConfirmation = state else { return }
+            await coordinator?.cancel()
+        }
+
+        let payload = try await coordinator.startPresenting()
+        messageExchanger.fetchMessagesStub = try encryptedPeerMessages(
+            [
+                .hello(.init(channelId: peerKeyPair.channelID, publicKey: peerKeyPair.publicKey, version: "2.1")),
+                .recoveryCodeRequest(.init(type: PairingV2ApplicationMessage.MessageType.recoveryCodeRequest,
+                                           name: "Peer",
+                                           kind: .ddg))
+            ],
+            recipientPublicKey: payload.publicKey,
+            peerKeyPair: peerKeyPair,
+            messageCrypto: messageCrypto
+        )
+        try? await coordinator.pollOnce()
+
+        let sentMessages = try decryptedSentMessages(from: messageExchanger,
+                                                     peerPrivateKey: peerKeyPair.privateKey,
+                                                     messageCrypto: messageCrypto)
+        XCTAssertEqual(coordinator.state, .failed(.cancelled))
+        XCTAssertTrue(confirmationDelegate.allowPeerToJoinCalls.isEmpty)
+        XCTAssertFalse(sentMessages.contains { message in
+            if case .recoveryCodeAwaitingConfirmation = message { return true }
+            return false
+        })
     }
 
     func testWhenV21PeerCancelsWhileConfirmationIsPendingThenDismissesAndNeverReleasesRecoveryCode() async throws {
@@ -1802,6 +1893,8 @@ final class PairingV2CoordinatorTests: XCTestCase {
 
     func testWhenPeerDeniesWhileConfirmationIsPendingThenDismissesAndDiscardsBufferedRecoveryCode() async throws {
         let setup = try await makeNativeJoinerReadyForLogin()
+        let closeChannelExpectation = expectation(description: "Local channel closed")
+        setup.messageExchanger.closeChannelHandler = { _ in closeChannelExpectation.fulfill() }
         let confirmationGate = PairingV2CoordinatorTestGate()
         setup.confirmationDelegate.joinPeerHandler = {
             await confirmationGate.wait()
@@ -1827,6 +1920,10 @@ final class PairingV2CoordinatorTests: XCTestCase {
         XCTAssertEqual(setup.coordinator.state, .failed(.recoveryCodeDenied))
         XCTAssertEqual(setup.confirmationDelegate.dismissConfirmationCallCount, 1)
         XCTAssertNil(setup.coordinator.pendingRecoveryKey)
+        guard await XCTWaiter.fulfillment(of: [closeChannelExpectation], timeout: 2) == .completed else {
+            XCTFail("Expected channel cleanup to finish before inspecting sent messages")
+            return
+        }
         XCTAssertEqual(try recoveryCodeDoneCount(in: setup.messageExchanger,
                                                  peerPrivateKey: setup.peerKeyPair.privateKey,
                                                  messageCrypto: setup.messageCrypto), 0)
@@ -2286,7 +2383,8 @@ final class PairingV2CoordinatorTests: XCTestCase {
 
     private func makeV21HostWaitingForJoinStatus(
         joinStatusDeadline: TimeInterval,
-        now: @escaping () -> Date
+        now: @escaping () -> Date,
+        dependencies: MockSyncDependencies = MockSyncDependencies()
     ) async throws -> (
         coordinator: PairingV2Coordinator,
         messageExchanger: PairingV2MessageExchangingMock,
@@ -2295,7 +2393,6 @@ final class PairingV2CoordinatorTests: XCTestCase {
         payload: PairingV2QRCodePayload,
         confirmationDelegate: PairingV2ConfirmationDelegateMock
     ) {
-        let dependencies = MockSyncDependencies()
         try dependencies.secureStore.persistAccount(SyncAccount.mock)
         let syncService = DDGSync(dataProvidersSource: MockDataProvidersSource(), dependencies: dependencies)
         let messageExchanger = PairingV2MessageExchangingMock()

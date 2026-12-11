@@ -413,12 +413,30 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
 
     func testWhenFeatureFlaggerIsInitializedWithLocalOverridesAndUserIsNotInternalThenAllFlagsAreCleared() throws {
         internalUserDeciderStore.isInternalUser = false
-        _ = createFeatureFlaggerWithLocalOverrides()
+        _ = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
         XCTAssertEqual(overrides.clearAllOverrideCallCount, 1)
     }
 
+    func testWhenCleanupIsDisabledAndUserIsNotInternalThenOverridesAreNotCleared() {
+        internalUserDeciderStore.isInternalUser = false
+        _ = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: false)
+        XCTAssertEqual(overrides.clearAllOverrideCallCount, 0)
+    }
+
+    func testWhenCleanupIsEnabledAndUserIsInternalThenOverridesAreNotCleared() {
+        internalUserDeciderStore.isInternalUser = true
+        _ = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
+        XCTAssertEqual(overrides.clearAllOverrideCallCount, 0)
+    }
+
+    func testWhenCleanupIsDisabledAndUserIsInternalThenOverridesAreNotCleared() {
+        internalUserDeciderStore.isInternalUser = true
+        _ = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: false)
+        XCTAssertEqual(overrides.clearAllOverrideCallCount, 0)
+    }
+
     func testWhenLocalOverridesIsSetUpAndUserIsInternalThenLocalOverrideTakesPrecedenceWhenCheckingFlagValue() throws {
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides()
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
         internalUserDeciderStore.isInternalUser = true
 
         overrides.override = { _ in return true }
@@ -429,7 +447,7 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
     }
 
     func testWhenLocalExperimentOverridesIsSetUpAndUserIsInternalThenLocalOverrideTakesPrecedenceWhenCheckingFlagValue() throws {
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides()
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
         internalUserDeciderStore.isInternalUser = true
 
         overrides.experimentOverride = { _ in return TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue }
@@ -441,7 +459,7 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
     }
 
     func testWhenLocalOverridesIsSetUpAndUserIsInternalAndAllowOverrideIsFalseThenLocalOverrideIsNotCheckedWhenCheckingFlagValue() throws {
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides()
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
         internalUserDeciderStore.isInternalUser = true
 
         XCTAssertFalse(featureFlagger.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault, allowOverride: false))
@@ -449,7 +467,7 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
     }
 
     func testWhenLocalExperimentOverridesIsSetUpAndUserIsInternalAndAllowOverrideIsFalseThenLocalOverrideIsNotCheckedWhenCheckingFlagValue() throws {
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides()
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
         internalUserDeciderStore.isInternalUser = true
         overrides.experimentOverride = { _ in return TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue }
         let actualCohort = featureFlagger.resolveCohort(for: TestFeatureFlag.overridableExperimentFlagWithCohortBByDefault, allowOverride: false)
@@ -459,7 +477,7 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
     }
 
     func testWhenLocalOverridesIsSetUpAndUserIsNotInternalThenLocalOverrideIsNotCheckedWhenCheckingFlagValue() throws {
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides()
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
         internalUserDeciderStore.isInternalUser = false
 
         XCTAssertFalse(featureFlagger.isFeatureOn(for: TestFeatureFlag.overridableFlagDisabledByDefault))
@@ -467,7 +485,7 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
     }
 
     func testWhenLocalExperimentOverridesIsSetUpAndUserIsNotInternalThenLocalOverrideIsNotCheckedWhenCheckingFlagValue() throws {
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides()
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(clearOverridesForNonInternalUser: true)
         internalUserDeciderStore.isInternalUser = false
         overrides.experimentOverride = { _ in return TestFeatureFlag.FakeExperimentCohort.cohortA.rawValue }
 
@@ -477,7 +495,7 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
 
     func testWhenAllowOverridesClosureReturnsTrueAndUserIsNotInternalThenLocalOverrideIsRespected() throws {
         internalUserDeciderStore.isInternalUser = false
-        let featureFlagger = createFeatureFlaggerWithLocalOverrides(allowOverrides: { true })
+        let featureFlagger = createFeatureFlaggerWithLocalOverrides(allowOverrides: { true }, clearOverridesForNonInternalUser: true)
 
         overrides.override = { _ in return true }
 
@@ -500,7 +518,8 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
     }
 
     private func createFeatureFlaggerWithLocalOverrides(withMockedConfigData data: Data = DefaultFeatureFlaggerTests.embeddedConfig(),
-                                                        allowOverrides: (() -> Bool)? = nil) -> DefaultFeatureFlagger {
+                                                        allowOverrides: (() -> Bool)? = nil,
+                                                        clearOverridesForNonInternalUser: Bool) -> DefaultFeatureFlagger {
         let mockEmbeddedData = MockEmbeddedDataProvider(data: data, etag: "embeddedConfigETag")
         let manager = PrivacyConfigurationManager(fetchedETag: nil,
                                                   fetchedData: nil,
@@ -515,7 +534,8 @@ final class DefaultFeatureFlaggerTests: XCTestCase {
                                      localOverrides: overrides,
                                      allowOverrides: allowOverrides,
                                      experimentManager: nil,
-                                     for: TestFeatureFlag.self)
+                                     for: TestFeatureFlag.self,
+                                     clearOverridesForNonInternalUser: clearOverridesForNonInternalUser)
     }
 
     private static func embeddedConfig(autofillState: String = "enabled",
@@ -563,7 +583,7 @@ extension FeatureFlagSource: FeatureFlagDescribing {
     }
 
     public var cohortType: (any FeatureFlagCohortDescribing.Type)? { nil }
-    public static let allCases: [FeatureFlagSource]  = []
+    public static var allCases: [FeatureFlagSource] { [] }
     public var supportsLocalOverriding: Bool { false }
     public var rawValue: String { "rawValue" }
     public var source: FeatureFlagSource { self }
@@ -623,7 +643,7 @@ private struct DefaultValueTestFlags: FeatureFlagDescribing {
     var supportsLocalOverriding: Bool
     var source: FeatureFlagSource
     var cohortType: (any FeatureFlagCohortDescribing.Type)?
-    static var allCases: [DefaultValueTestFlags] = []
+    static var allCases: [DefaultValueTestFlags] { [] }
 
     init(rawValue: String = "", defaultValue: FeatureFlagDefaultValue = .disabled, supportsLocalOverriding: Bool = true, source: FeatureFlagSource = .disabled, cohortType: (any FeatureFlagCohortDescribing.Type)? = nil) {
         self.rawValue = rawValue

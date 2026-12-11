@@ -21,6 +21,14 @@ import Foundation
 import Subscription
 
 /// Represents the origin point from which the user enters the subscription funnel in the iOS app.
+///
+/// Every case's raw value must also appear in the `subscriptionFunnelOrigin` entry of
+/// `iOS/PixelDefinitions/pixels/params_dictionary.json5` — keep the two lists in sync when adding,
+/// renaming, or removing a case here.
+///
+/// Privacy note: this is a product funnel-step identifier, not an ad-attribution channel — never add
+/// an ad-campaign or marketing-attribution origin as a case here (those are a distinct concept,
+/// handled by AttributedMetric's install-origin parsing).
 enum SubscriptionFunnelOrigin: String {
     /// User entered the funnel via the onboarding dialog screen.
     /// https://app.asana.com/1/137249556945/project/1207260194172075/task/1210468753388385
@@ -41,6 +49,9 @@ enum SubscriptionFunnelOrigin: String {
     /// User entered the funnel via the VPN menu item in the New Tab Page app menu.
     /// https://app.asana.com/1/137249556945/project/1207260194172075/task/1212891971534036
     case newTabMenu = "funnel_appmenu_ios"
+
+    /// User entered the funnel via the VPN menu item in the Duck.ai tab app menu.
+    case aiChatMenu = "funnel_appmenu_ios__chat"
 
     /// User entered the funnel by tapping a gated model in the Unified Toggle Input model picker from the address bar.
     /// https://app.asana.com/1/137249556945/project/1207260194172075/task/1213994750860310
@@ -111,6 +122,15 @@ enum SubscriptionFunnelOrigin: String {
     /// https://app.asana.com/1/137249556945/task/1216395339071576
     case duckAIVoiceChatDurationLimit = "funnel_duckai_ios__voicechatdurationlimit"
 
+    /// Frontend-reported: the upgrade prompt shown when switching to a gated model mid-chat. Only reaches
+    /// pixels as the source of a subscribe / upgrade-to-Pro modal click.
+    /// https://app.asana.com/1/137249556945/task/1217475599862970
+    case duckAISwitchModel = "funnel_duckai_ios__switchmodel"
+
+    /// Frontend-reported: a subscribe / upgrade-to-Pro modal the frontend could not attribute to an entry point.
+    /// https://app.asana.com/1/137249556945/task/1217475599862970
+    case duckAIUnknown = "funnel_duckai_ios__unknown"
+
     // MARK: - Win-Back Offer Origins
     
     /// User entered via win-back offer launch prompt
@@ -160,7 +180,8 @@ extension SubscriptionFunnelOrigin {
         switch self {
         case .newTabMenu:
             return .newTabPage
-        case .addressBarModelPicker,
+        case .aiChatMenu,
+                .addressBarModelPicker,
                 .addressBarReasoningPicker,
                 .addressBarUsageLimit,
                 .duckAIModelPicker,
@@ -176,7 +197,9 @@ extension SubscriptionFunnelOrigin {
                 .duckAISettings,
                 .duckAIDisclaimerBanner,
                 .duckAIVoiceChatLimit,
-                .duckAIVoiceChatDurationLimit:
+                .duckAIVoiceChatDurationLimit,
+                .duckAISwitchModel,
+                .duckAIUnknown:
             return .duckAI
         case .onboarding,
                 .skippedOnboarding:
@@ -214,4 +237,7 @@ enum SubscriptionRestoreFunnelOrigin: String {
 enum SubscriptionPlanChangeOrigin: String {
     /// User triggered a plan change by cancelling a pending downgrade.
     case cancelDowngrade = "funnel_canceldowngrade_ios"
+
+    /// User triggered a plan change from the subscription cancellation flow.
+    case cancellationFlow = "funnel_appsettings_ios_cancellationflow"
 }

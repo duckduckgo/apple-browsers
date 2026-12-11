@@ -33,11 +33,12 @@ import DataBrokerProtection_iOS
 import Subscription
 import WebExtensions
 import PixelKit
+import SegmentSkipPrefixList
+import WebPageTranslation
 
 class SettingsLegacyViewProvider: ObservableObject {
 
     enum StoryboardName {
-        static let settings = "Settings"
         static let homeRow = "HomeRow"
         static let feedback = "Feedback"
     }
@@ -61,11 +62,17 @@ class SettingsLegacyViewProvider: ObservableObject {
     let remoteMessagingDebugHandler: RemoteMessagingDebugHandling
     let webExtensionManager: WebExtensionManaging?
     let syncAutoRestoreHandler: SyncAutoRestoreHandling
+    let syncSetupAttemptTracker: SyncSetupAttemptTracker
     let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
+    let aiChatBonusMessageLog: AIChatBonusMessageLog?
     let freemiumPIRDebugSettings: FreemiumPIRDebugSettings
     let freemiumDBPUserStateManager: FreemiumDBPUserStateManaging
     let promoCoordinationDiagnosticsProvider: PromoCoordinationDiagnosticsProviding?
     let promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting?
+    let translationModels: TranslationModels?
+    let atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport?
+    let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let daxGreetingDebugging: DaxGreetingDebugging
 
     init(syncService: any DDGSyncing,
@@ -87,12 +94,18 @@ class SettingsLegacyViewProvider: ObservableObject {
          productSurfaceTelemetry: ProductSurfaceTelemetry,
          webExtensionManager: WebExtensionManaging?,
          syncAutoRestoreHandler: SyncAutoRestoreHandling,
+         syncSetupAttemptTracker: SyncSetupAttemptTracker,
          freemiumPIRDebugSettings: FreemiumPIRDebugSettings,
          freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
          daxGreetingDebugging: DaxGreetingDebugging,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
+         aiChatBonusMessageLog: AIChatBonusMessageLog? = nil,
          promoCoordinationDiagnosticsProvider: PromoCoordinationDiagnosticsProviding? = nil,
-         promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting? = nil) {
+         promoCoordinationCooldownResetter: PromoCoordinationCooldownResetting? = nil,
+         translationModels: TranslationModels? = nil,
+         atRiskSegmentDebugSupport: AtRiskSegmentDebugSupport? = nil,
+         aiChatLocalModel: AIChatLocalModelDependencies? = nil,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager) {
         self.syncService = syncService
         self.syncDataProviders = syncDataProviders
         self.appSettings = appSettings
@@ -112,20 +125,25 @@ class SettingsLegacyViewProvider: ObservableObject {
         self.productSurfaceTelemetry = productSurfaceTelemetry
         self.webExtensionManager = webExtensionManager
         self.syncAutoRestoreHandler = syncAutoRestoreHandler
+        self.syncSetupAttemptTracker = syncSetupAttemptTracker
         self.duckAiNativeStorageHandler = duckAiNativeStorageHandler
+        self.aiChatBonusMessageLog = aiChatBonusMessageLog
         self.freemiumPIRDebugSettings = freemiumPIRDebugSettings
         self.freemiumDBPUserStateManager = freemiumDBPUserStateManager
         self.promoCoordinationDiagnosticsProvider = promoCoordinationDiagnosticsProvider
         self.promoCoordinationCooldownResetter = promoCoordinationCooldownResetter
+        self.translationModels = translationModels
+        self.atRiskSegmentDebugSupport = atRiskSegmentDebugSupport
+        self.aiChatLocalModel = aiChatLocalModel
+        self.segmentSkipPrefixList = segmentSkipPrefixList
         self.daxGreetingDebugging = daxGreetingDebugging
     }
     
     enum LegacyView {
         case addToDock,
-             sync(PairingInfo?),
+             sync(PairingInfo?, showDeviceActivity: Bool = false),
              autofill,
              appIcon,
-             gpc,
              unprotectedSites,
              fireproofSites,
              keyboard,
@@ -146,10 +164,7 @@ class SettingsLegacyViewProvider: ObservableObject {
     }
 
     private func instantiateFireproofingController() -> UIViewController {
-        let storyboard = UIStoryboard(name: StoryboardName.settings, bundle: nil)
-        return storyboard.instantiateViewController(identifier: "FireProofSites") { coder in
-            return FireproofingSettingsViewController(coder: coder, fireproofing: self.fireproofing, favicons: self.favicons, websiteDataManager: self.websiteDataManager)
-        }
+        return FireproofingSettingsViewController(fireproofing: fireproofing, favicons: favicons, websiteDataManager: websiteDataManager)
     }
 
     private func instantiateDebugController() -> UIViewController {
@@ -174,20 +189,21 @@ class SettingsLegacyViewProvider: ObservableObject {
             remoteMessagingDebugHandler: self.remoteMessagingDebugHandler,
             webExtensionManager: self.webExtensionManager,
             duckAiNativeStorageHandler: self.duckAiNativeStorageHandler,
+            aiChatBonusMessageLog: self.aiChatBonusMessageLog,
             promoCoordinationDiagnosticsProvider: self.promoCoordinationDiagnosticsProvider,
             promoCoordinationCooldownResetter: self.promoCoordinationCooldownResetter,
-            daxGreetingDebugging: self.daxGreetingDebugging))
+            translationModels: self.translationModels,
+            atRiskSegmentDebugSupport: self.atRiskSegmentDebugSupport,
+            daxGreetingDebugging: self.daxGreetingDebugging,
+            aiChatLocalModel: self.aiChatLocalModel,
+            segmentSkipPrefixList: self.segmentSkipPrefixList))
     }
 
     // Legacy UIKit Views (Pushed unmodified)
     var addToDock: UIViewController { instantiate( "instructions", fromStoryboard: StoryboardName.homeRow) }
-    var gpc: UIViewController { instantiate("DoNotSell", fromStoryboard: StoryboardName.settings) }
     var unprotectedSites: UIViewController { UnprotectedSitesViewController() }
     var fireproofSites: UIViewController { instantiateFireproofingController() }
     var keyboard: UIViewController {
-        guard AppDependencyProvider.shared.featureFlagger.isFeatureOn(.alwaysShowKeyboardOnNewTabPage) else {
-            return instantiate("Keyboard", fromStoryboard: StoryboardName.settings)
-        }
         let controller = UIHostingController(rootView: KeyboardSettingsView())
         controller.title = UserText.settingsKeyboard
         return controller
@@ -209,7 +225,8 @@ class SettingsLegacyViewProvider: ObservableObject {
                                           syncPausedStateManager: self.syncPausedStateManager,
                                           source: source,
                                           pairingInfo: pairingInfo,
-                                          syncAutoRestoreHandler: syncAutoRestoreHandler)
+                                          syncAutoRestoreHandler: syncAutoRestoreHandler,
+                                          syncSetupAttemptTracker: syncSetupAttemptTracker)
     }
 
     func loginSettings(delegate: AutofillSettingsViewControllerDelegate,

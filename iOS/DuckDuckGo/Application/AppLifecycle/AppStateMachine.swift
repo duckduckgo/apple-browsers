@@ -18,6 +18,7 @@
 //
 
 import UIKit
+import BrowserServicesKit
 import Core
 import PixelKit
 
@@ -89,14 +90,12 @@ protocol InitializingHandling {
 
     init()
 
-    func makeLaunchingState() throws -> any LaunchingHandling
+    func makeLaunchingState(startupFailureInstrumentation: any StartupFailureInstrumentation) throws -> any LaunchingHandling
 
 }
 
 @MainActor
 protocol LaunchingHandling {
-
-    init() throws
 
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling
 
@@ -106,6 +105,8 @@ protocol LaunchingHandling {
 protocol ConnectedHandling {
 
     associatedtype Dependencies
+    /// Draws the scene's first screen if it was deferred, and returns the state to keep.
+    func loadInitialViewIfPending(actionToHandle: AppAction?) -> any ConnectedHandling
     func makeBackgroundState() -> any BackgroundHandling
     func makeForegroundState(actionToHandle: AppAction?) -> any ForegroundHandling
 
@@ -128,7 +129,7 @@ protocol ForegroundHandling {
 protocol BackgroundHandling {
 
     func onTransition()
-    func willLeave()
+    func willLeave(actionToHandle: AppAction?) -> any BackgroundHandling
     func didReturn()
 
     func makeForegroundState(actionToHandle: AppAction?) -> any ForegroundHandling
@@ -190,13 +191,16 @@ final class AppStateMachine {
 
     private let terminatingStateFactory: TerminatingStateFactory
     private let launchBreadcrumb: LaunchBreadcrumb
+    private let startupFailureInstrumentation: any StartupFailureInstrumentation
 
     init(initialState: AppState,
          terminatingStateFactory: TerminatingStateFactory = DefaultTerminatingStateFactory(),
-         launchBreadcrumb: LaunchBreadcrumb = LaunchBreadcrumb()) {
+         launchBreadcrumb: LaunchBreadcrumb = LaunchBreadcrumb(),
+         startupFailureInstrumentation: any StartupFailureInstrumentation = StartupFailureMetrics()) {
         self.currentState = initialState
         self.terminatingStateFactory = terminatingStateFactory
         self.launchBreadcrumb = launchBreadcrumb
+        self.startupFailureInstrumentation = startupFailureInstrumentation
     }
 
     func handle(_ event: AppEvent) {
@@ -237,11 +241,12 @@ final class AppStateMachine {
         } else {
             launchBreadcrumb.startLaunch()
             do {
-                let launching = try initializing.makeLaunchingState()
+                let launching = try initializing.makeLaunchingState(startupFailureInstrumentation: startupFailureInstrumentation)
                 launchBreadcrumb.mark(.launched)
                 currentState = .launching(launching)
             } catch {
                 launchBreadcrumb.mark(.terminating)
+                startupFailureInstrumentation.recordFailure()
                 currentState = .terminating(terminatingStateFactory.makeTerminatingState(error: error))
             }
         }
@@ -263,6 +268,7 @@ final class AppStateMachine {
     private func respond(to event: AppEvent, in connected: any ConnectedHandling) {
         switch event {
         case .didBecomeActive:
+            let connected = connected.loadInitialViewIfPending(actionToHandle: actionToHandle)
             let foreground = connected.makeForegroundState(actionToHandle: actionToHandle)
             foreground.onTransition()
             foreground.didReturn()
@@ -275,10 +281,8 @@ final class AppStateMachine {
             actionToHandle = nil
             currentState = .background(background)
         case .willEnterForeground:
-            // This has been fixed on Apple side for scenes and is always called after the scene connects.
-            // However, we only transition to Foreground after didBecomeActive, since both events occur in sequence.
-            // We may revisit this if any UI glitches appear, as some work could potentially happen earlier in willEnterForeground.
             launchBreadcrumb.mark(.enteringForeground)
+            currentState = .connected(connected.loadInitialViewIfPending(actionToHandle: actionToHandle))
         case .willConnectToWindow(let window):
             let windowChanged = lastConnectedWindowIdentifier != ObjectIdentifier(window)
             storeWindowIdentifier(window)
@@ -321,7 +325,7 @@ final class AppStateMachine {
             background.didReturn()
             actionToHandle = nil
         case .willEnterForeground:
-            background.willLeave()
+            currentState = .background(background.willLeave(actionToHandle: actionToHandle))
         case .willConnectToWindow(let window): // Please remove once we stop supporting iOS 16
             storeWindowIdentifier(window)
             currentState = .connected(background.makeConnectedState(window: window, actionToHandle: actionToHandle))

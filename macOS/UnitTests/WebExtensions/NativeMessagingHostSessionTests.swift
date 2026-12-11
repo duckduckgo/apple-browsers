@@ -18,6 +18,7 @@
 
 import AppKit
 import WebExtensions
+import WebKit
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -295,10 +296,100 @@ final class NativeMessagingHostSessionTests: XCTestCase {
         XCTAssertTrue(waitForNoRunningHosts(), "The host process outlived the exchange")
     }
 
+    // MARK: - Errors the extension sees
+
+    /// Extensions tell failures apart by Chrome's messages. Proton Pass says its desktop app is not
+    /// installed only when the message contains "not found".
+    @available(macOS 15.4, *)
+    func testWhenTheHostIsNotFoundThenTheExtensionSeesChromesNotFoundMessage() {
+        let error = NativeMessagingHandler.HandlerError.hostUnavailable(
+            host: "me.proton.pass.nm",
+            underlying: NativeMessagingHostManifestLocator.LocatorError.notFound(name: "me.proton.pass.nm"))
+
+        XCTAssertEqual(extensionMessage(for: error),
+                       "Specified native messaging host not found.")
+    }
+
+    @available(macOS 15.4, *)
+    func testWhenAHostFailsThenTheExtensionSeesChromesMessageForThatFailure() {
+        typealias HandlerError = NativeMessagingHandler.HandlerError
+        typealias SessionError = NativeMessagingHostSession.SessionError
+        typealias LocatorError = NativeMessagingHostManifestLocator.LocatorError
+        let cases: [(Error, String)] = [
+            (HandlerError.hostUnavailable(host: "x", underlying: LocatorError.executableMissing(path: "/x")),
+             "Specified native messaging host not found."),
+            (HandlerError.hostUnavailable(host: "X", underlying: LocatorError.invalidName(name: "X")),
+             "Invalid native messaging host name specified."),
+            (HandlerError.containingApplicationRoute, "Invalid native messaging host name specified."),
+            (HandlerError.permissionMissing(host: "x"), "Access to the specified native messaging host is forbidden."),
+            (HandlerError.originNotAllowed(host: "x", origin: nil), "Access to the specified native messaging host is forbidden."),
+            (HandlerError.originMismatch(host: "x", manifestOrigin: "a", webStoreOrigin: "b"),
+             "Access to the specified native messaging host is forbidden."),
+            (SessionError.launchFailed(underlying: CocoaError(.fileNoSuchFile)), "Failed to start native messaging host."),
+            (SessionError.hostEnded, "Native host has exited."),
+            (HandlerError.timedOut(host: "x"), "Error when communicating with the native messaging host."),
+            (NativeMessagingFramingError.messageTooLarge(length: 1), "Error when communicating with the native messaging host."),
+        ]
+
+        for (error, message) in cases {
+            XCTAssertEqual(extensionMessage(for: error), message, "\(error)")
+        }
+    }
+
+    /// WebKit passes the message to the extension only for a port whose opening fails, so a missing host
+    /// has to fail there.
+    @available(macOS 15.4, *)
+    func testWhenTheHostIsNotInstalledThenTheConnectionIsRefusedWithChromesNotFoundMessage() async throws {
+        let extensionDirectory = directory.appendingPathComponent("extension")
+        try FileManager.default.createDirectory(at: extensionDirectory, withIntermediateDirectories: true)
+        let manifest: [String: Any] = ["manifest_version": 3, "name": "Native Messaging Test", "version": "1.0",
+                                       "permissions": ["nativeMessaging"]]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: extensionDirectory.appendingPathComponent("manifest.json"))
+        let context = WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: extensionDirectory))
+        context.setPermissionStatus(.grantedExplicitly, for: .nativeMessaging)
+        let handler = NativeMessagingHandler(hostsDirectories: [])
+
+        do {
+            try handler.validateConnection(applicationIdentifier: "com.duckduckgo.test.not_installed", for: context)
+            XCTFail("Expected the connection to be refused")
+        } catch {
+            XCTAssertEqual(extensionMessage(for: error), "Specified native messaging host not found.")
+        }
+    }
+
+    @available(macOS 15.4, *)
+    func testWhenAHostExitsWithFailureThenTheExtensionSeesThatTheHostExited() throws {
+        let executable = try makeHost(named: "failing-host", script: Self.failingHostScript)
+        let session = makeSession(executable: executable)
+
+        let finished = expectation(description: "session finished")
+        var terminationError: Error?
+        session.terminationHandler = { error in
+            terminationError = error
+            finished.fulfill()
+        }
+
+        try session.start()
+
+        wait(for: [finished], timeout: 10)
+        let error = try XCTUnwrap(terminationError)
+        XCTAssertEqual(extensionMessage(for: error), "Native host has exited.")
+    }
+
     // MARK: - Helpers
+
+    /// The message WebKit gives the extension, which is the error's real `localizedDescription`. Unit tests
+    /// replace that description with debug details (see `NSErrorAdditionalInfo.swift`), so this turns it off.
+    @available(macOS 15.4, *)
+    private func extensionMessage(for error: Error) -> String {
+        NSError.disableSwizzledDescription = true
+        defer { NSError.disableSwizzledDescription = false }
+        return (NativeMessagingHandler.ExtensionFacingError(error) as NSError).localizedDescription
+    }
 
     private func makeSession(executable: URL) -> NativeMessagingHostSession {
         NativeMessagingHostSession(hostName: "com.duckduckgo.test.host",
+                                   extensionIdentifier: "test-extension",
                                    executable: executable,
                                    callerOrigin: Self.callerOrigin)
     }

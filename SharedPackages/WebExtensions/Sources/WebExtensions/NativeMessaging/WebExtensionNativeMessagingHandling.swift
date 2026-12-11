@@ -35,8 +35,23 @@ public protocol WebExtensionNativeMessagingHandling: AnyObject {
                  applicationIdentifier: String?,
                  for context: WKWebExtensionContext) async throws
 
+    /// Checks the named host before the port opens, and throws the error the extension should see.
+    ///
+    /// WebKit reports an error the port's opening fails with to the page, with its message, but fires
+    /// `onDisconnect` without the error when `connect(_:applicationIdentifier:for:)` fails later.
+    /// Extensions tell failures apart by Chrome's message, so the checks that can fail fast run here.
+    func validateConnection(applicationIdentifier: String?, for context: WKWebExtensionContext) throws
+
+    /// Whether the extension has a port to a host open.
+    func hasOpenPorts(for context: WKWebExtensionContext) -> Bool
+
     /// Sends one message to the named host and returns its answer.
     func sendMessage(_ message: Any,
                      applicationIdentifier: String?,
                      for context: WKWebExtensionContext) async throws -> Any?
+}
+
+@available(macOS 15.4, iOS 18.4, *)
+public extension WebExtensionNativeMessagingHandling {
+    func validateConnection(applicationIdentifier: String?, for context: WKWebExtensionContext) throws {}
 }

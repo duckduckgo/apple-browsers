@@ -22,8 +22,6 @@ import Foundation
 
 /// Represents the consent status information from the web extension
 public struct ConsentStatusInfo {
-    private static let maximumCPMErrorsLength = 255
-
     public let consentManaged: Bool
     public let cosmetic: Bool?
     public let optoutFailed: Bool?
@@ -32,8 +30,6 @@ public struct ConsentStatusInfo {
     public let consentRule: String?
     public let consentHeuristicEnabled: Bool?
     public let cpmStage: String?
-    public let cpmErrors: String?
-    public let cpmQueueSize: Int?
     public let cpmConfigVersion: String?
 
     public init(
@@ -45,8 +41,6 @@ public struct ConsentStatusInfo {
         consentRule: String? = nil,
         consentHeuristicEnabled: Bool? = nil,
         cpmStage: String? = nil,
-        cpmErrors: String? = nil,
-        cpmQueueSize: Int? = nil,
         cpmConfigVersion: String? = nil
     ) {
         self.consentManaged = consentManaged
@@ -57,8 +51,6 @@ public struct ConsentStatusInfo {
         self.consentRule = consentRule
         self.consentHeuristicEnabled = consentHeuristicEnabled
         self.cpmStage = cpmStage
-        self.cpmErrors = cpmErrors.map(Self.cappedCPMErrors)
-        self.cpmQueueSize = cpmQueueSize
         self.cpmConfigVersion = cpmConfigVersion
     }
 
@@ -76,13 +68,15 @@ public struct ConsentStatusInfo {
         self.consentRule = consentStatus["consentRule"] as? String
         self.consentHeuristicEnabled = consentStatus["consentHeuristicEnabled"] as? Bool
         self.cpmStage = consentStatus["cpmStage"] as? String
-        self.cpmErrors = (consentStatus["cpmErrors"] as? String).map(Self.cappedCPMErrors)
-        self.cpmQueueSize = consentStatus["cpmQueueSize"] as? Int
         self.cpmConfigVersion = consentStatus["cpmConfigVersion"] as? String
     }
 
-    private static func cappedCPMErrors(_ errors: String) -> String {
-        String(errors.prefix(maximumCPMErrorsLength))
+    /// The extension's stages in which it is running but will never answer the page's init.
+    static let unanswerableCPMStages: Set<String> = ["config_unavailable", "settings_missing"]
+
+    /// Whether the extension said it cannot answer the page's init: no configuration, or no settings.
+    var cpmCannotAnswerPage: Bool {
+        cpmStage.map(Self.unanswerableCPMStages.contains) ?? false
     }
 }
 
@@ -175,4 +169,14 @@ public protocol AutoconsentMessageHandlerDelegate: AnyObject {
     /// - Parameters:
     ///   - pixelInfo: Information about the pixel to fire (name, type, parameters)
     func sendPixel(_ pixelInfo: PixelInfo)
+
+    /// Called when the web extension reports the CPM coverage counts of one summary window.
+    ///
+    /// The extension builds the counts next to the `autoconsent_summary` pixel it sends, so the delegate only has
+    /// to hand them to the daily coverage telemetry.
+    ///
+    /// - Parameters:
+    ///   - counts: Unhandled popups and pages of the window
+    ///   - siteRank: Popularity bucket of the sites the counts belong to, `nil` when the extension could not tell
+    func reportCPMCoverage(counts: CPMCoverageCounts, siteRank: CPMSiteRank?)
 }

@@ -55,7 +55,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     /// collection view (which scrolls vertically), not the horizontally-paging `contentView`.
     private weak var scrollEdgeScrollView: UIScrollView?
     private weak var centerView: UIView?
-    private var glassCenterContainer: UIVisualEffectView?
+    private var glassCenterContainer: UIView?
     private var layoutConstraints: [NSLayoutConstraint] = []
     private var isFireModeEnabled = false
     private var interfaceMode: TabSwitcherViewController.InterfaceMode = .regularSize
@@ -96,6 +96,8 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         let label = UILabel()
         label.font = UIFont.daxHeadline()
         label.textColor = UIColor(designSystemColor: .textPrimary)
+        label.isAccessibilityElement = true
+        label.accessibilityIdentifier = "TabSwitcher.Title"
         return label
     }()
 
@@ -114,7 +116,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     private lazy var editMenuButton: FloatingTabSwitcherMenuButton = {
         let button = FloatingTabSwitcherMenuButton()
         button.configuration = .plain()
-        button.configuration?.image = menuImage
+        button.configuration?.image = DesignSystemImages.Glyphs.Size24.menuDotsHorizontal
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = UserText.actionGenericEdit
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -142,7 +144,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
 
     private lazy var multiSelectMenuItem = UIBarButtonItem(
         title: nil,
-        image: menuImage,
+        image: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal,
         primaryAction: nil,
         menu: UIMenu(children: []))
 
@@ -194,7 +196,15 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         duckChatItem.accessibilityIdentifier = "TabSwitcher.Button.DuckChat"
         duckChatItem.accessibilityLabel = UserText.duckAiFeatureName
         tabsStyleItem.accessibilityLabel = UserText.tabSwitcherGridViewMenuTitle
+        tabsStyleItem.accessibilityIdentifier = "TabSwitcher.Button.ViewStyle"
         editMenuItem.accessibilityLabel = UserText.actionGenericEdit
+        editMenuItem.accessibilityIdentifier = "TabSwitcher.Button.Edit"
+        editMenuButton.accessibilityIdentifier = "TabSwitcher.Button.Edit"
+        selectAllItem.accessibilityIdentifier = "TabSwitcher.Button.SelectAll"
+        deselectAllItem.accessibilityIdentifier = "TabSwitcher.Button.DeselectAll"
+        multiSelectMenuItem.accessibilityLabel = "More Menu"
+        multiSelectMenuItem.accessibilityIdentifier = "TabSwitcher.Button.More"
+        closeTabsItem.accessibilityIdentifier = "TabSwitcher.Button.CloseSelected"
 
         attachTopScrollViewInteraction()
     }
@@ -239,26 +249,33 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
         glassCenterContainer = nil
     }
 
-    /// Wraps the mode switcher in a glass capsule on iOS 26 so it stays legible over the
-    /// glass navigation bar (otherwise it washes out). Below iOS 26 the raw view is used.
+    /// Places a glass capsule behind the mode switcher on iOS 26 so it stays legible over the
+    /// navigation bar. Below iOS 26 the raw view is used.
     private func centerTitleView() -> UIView? {
         guard let centerView else { return nil }
         guard #available(iOS 26.0, *) else { return centerView }
 
         if let glassCenterContainer { return glassCenterContainer }
 
+        let containerView = UIView()
         let effectView = UIVisualEffectView(effect: UIGlassEffect())
         effectView.cornerConfiguration = .capsule()
+        effectView.translatesAutoresizingMaskIntoConstraints = false
         centerView.translatesAutoresizingMaskIntoConstraints = false
-        effectView.contentView.addSubview(centerView)
+        containerView.addSubview(effectView)
+        containerView.addSubview(centerView)
         NSLayoutConstraint.activate([
-            centerView.topAnchor.constraint(equalTo: effectView.contentView.topAnchor),
-            centerView.bottomAnchor.constraint(equalTo: effectView.contentView.bottomAnchor),
-            centerView.leadingAnchor.constraint(equalTo: effectView.contentView.leadingAnchor),
-            centerView.trailingAnchor.constraint(equalTo: effectView.contentView.trailingAnchor),
+            effectView.topAnchor.constraint(equalTo: containerView.topAnchor),
+            effectView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
+            effectView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
+            effectView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
+            centerView.topAnchor.constraint(equalTo: containerView.topAnchor),
+            centerView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
+            centerView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
+            centerView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
         ])
-        glassCenterContainer = effectView
-        return effectView
+        glassCenterContainer = containerView
+        return containerView
     }
 
     func setTitle(_ title: String?) {
@@ -280,6 +297,17 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
             onNewChat: { [weak self] in self?.actions.onNewChatTapped?() },
             isNewChatAvailable: { [weak self] in self?.actions.isNewChatAvailable?() ?? false }
         ))
+    }
+
+    func configureDuckChatMenu(_ menu: UIMenu?) {
+        duckChatItem.menu = menu
+        // A primary action sets the item's image too, so it has to carry the icon.
+        duckChatItem.primaryAction = menu == nil
+            ? UIAction(image: DesignSystemImages.Glyphs.Size24.aiChat) { [weak self] _ in self?.actions.onDuckChatTapped?() }
+            : nil
+        if #available(iOS 16.0, *) {
+            duckChatItem.preferredMenuElementOrder = .fixed
+        }
     }
 
     func decorate(theme: Theme) {
@@ -468,13 +496,6 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     }
 
     // MARK: - Private
-
-    private var menuImage: UIImage {
-        if #available(iOS 26.0, *) {
-            return DesignSystemImages.Glyphs.Size24.menuDotsHorizontal
-        }
-        return DesignSystemImages.Glyphs.Size24.moreApple
-    }
 
     private func setToolbarItems(_ items: [UIBarButtonItem]) {
         if items.isEmpty {

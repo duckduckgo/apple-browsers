@@ -21,10 +21,9 @@ import AppKit
 import FeatureFlags_macOS
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 /// Lays the real prompt stack out and measures the resulting frames, rather than restating the
 /// height formula: the vertical anchors live in `AIChatOmnibarContainerViewController`.
@@ -271,14 +270,13 @@ final class PromptBarOmnibarContentLayoutTests: XCTestCase {
 
     private func makeContent() -> PromptBarOmnibarContentViewController {
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.featuresStub[FeatureFlag.appRebranding.rawValue] = true
         let appearancePreferences = AppearancePreferences(
             persistor: AppearancePreferencesPersistorMock(),
             privacyConfigurationManager: MockPrivacyConfigurationManager(),
             featureFlagger: featureFlagger,
             aiChatMenuConfig: MockAIChatConfig()
         )
-        let themeManager = ThemeManager(appearancePreferences: appearancePreferences, featureFlagger: featureFlagger)
+        let themeManager = ThemeManager(appearancePreferences: appearancePreferences)
         let draftStore = EphemeralPromptDraftStore()
 
         let omnibarController = AIChatOmnibarController(

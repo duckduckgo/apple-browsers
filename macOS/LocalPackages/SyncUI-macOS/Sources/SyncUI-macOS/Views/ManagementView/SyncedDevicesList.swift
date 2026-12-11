@@ -91,7 +91,7 @@ struct SyncedDevicesList: View {
         switch device.kind {
         case .current, .desktop:
             return "SyncSettings.deviceRow.desktop"
-        case .mobile:
+        case .mobile, .tablet:
             return "SyncSettings.deviceRow.mobile"
         case .thirdParty:
             return "SyncSettings.deviceRow.thirdParty"
@@ -132,6 +132,8 @@ struct SyncedDeviceIcon: View {
             return DesignSystemImages.Glyphs.Size16.deviceLaptop
         case .mobile:
             return DesignSystemImages.Glyphs.Size16.deviceMobile
+        case .tablet:
+            return DesignSystemImages.Glyphs.Size16.deviceTablet
         case .thirdParty:
             return DesignSystemImages.Glyphs.Size16.globe
         case .unknown:
@@ -143,7 +145,7 @@ struct SyncedDeviceIcon: View {
         switch kind {
         case .current, .desktop:
             return "SyncSettings.syncedDevice.desktop"
-        case .mobile:
+        case .mobile, .tablet:
             return "SyncSettings.syncedDevice.mobile"
         case .thirdParty:
             return "SyncSettings.syncedDevice.thirdParty"

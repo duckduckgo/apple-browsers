@@ -24,6 +24,9 @@ import Combine
 /// To be fleshed out when UI is settled
 class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate {
 
+    func dismissPendingLoginEventsOnActivityOpen() {}
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {}
+
     fileprivate var monitor = Monitor<SyncManagementViewModelDelegate>()
     var syncBookmarksPausedTitle: String? = "syncBookmarksPausedTitle"
     var syncCredentialsPausedTitle: String? = "syncCredentialsPausedTitle"
@@ -54,7 +57,9 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
             print(val)
             expectation.fulfill()
         }
-        wait(for: [expectation], timeout: 5)
+        withExtendedLifetime(cancellable) {
+            wait(for: [expectation], timeout: 5)
+        }
     }
 
     func testViewModelReturnsExpectedStrings() {
@@ -154,6 +159,12 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
 
     var isUserAuthenticationPromptNeeded: Bool { false }
 
+    func syncSetupDeviceAuthWillAppear() {}
+
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool) {}
+
+    func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {}
+
     func authenticateUser() async throws {
         monitor.incrementCalls(function: #function.cleaningFunctionName())
     }
@@ -177,6 +188,14 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
     }
 
     func showRecoveryCodeEntry() {
+        monitor.incrementCalls(function: #function.cleaningFunctionName())
+    }
+
+    func recoverSyncedDataSheetClosed() {
+        monitor.incrementCalls(function: #function.cleaningFunctionName())
+    }
+
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination) {
         monitor.incrementCalls(function: #function.cleaningFunctionName())
     }
 
@@ -259,7 +278,7 @@ class SyncManagementViewModelTests: XCTestCase, SyncManagementViewModelDelegate 
         monitor.incrementCalls(function: #function.cleaningFunctionName())
     }
 
-    func shareLink(for url: URL, with message: String, from rect: CGRect) {
+    func shareLink(for url: URL, with message: String, from sourceView: UIView) {
         monitor.incrementCalls(function: #function.cleaningFunctionName())
     }
 }

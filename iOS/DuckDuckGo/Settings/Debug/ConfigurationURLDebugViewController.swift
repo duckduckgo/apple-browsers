@@ -18,10 +18,10 @@
 //
 
 import UIKit
-import WebKit
 import Core
 import Configuration
 import DesignResourcesKit
+import DesignResourcesKitIcons
 
 final class ConfigurationURLDebugViewController: UITableViewController {
 
@@ -36,13 +36,34 @@ final class ConfigurationURLDebugViewController: UITableViewController {
         return formatter
     }()
 
-    weak var viewModel: DebugScreensViewModel?
+    private weak var viewModel: DebugScreensViewModel?
     
     private var configurationItems: [DebugScreensViewModel.ConfigurationItem] {
         return viewModel?.getConfigurationItems() ?? []
     }
 
-    @IBAction func resetAll() {
+    init(viewModel: DebugScreensViewModel) {
+        self.viewModel = viewModel
+        super.init(style: .insetGrouped)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("Not implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+
+        navigationItem.title = "Configuration URLs"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Reset All", style: .plain, target: self, action: #selector(resetAll))
+        tableView.alwaysBounceVertical = true
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.sectionHeaderHeight = 18
+        tableView.sectionFooterHeight = 18
+        tableView.register(ConfigurationURLTableViewCell.self, forCellReuseIdentifier: ConfigurationURLTableViewCell.reuseIdentifier)
+    }
+
+    @objc private func resetAll() {
         viewModel?.resetAllCustomURLs()
         tableView.reloadData()
     }
@@ -60,7 +81,8 @@ final class ConfigurationURLDebugViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let item = configurationItems[indexPath.row]
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: ConfigurationURLTableViewCell.reuseIdentifier) as? ConfigurationURLTableViewCell else {
+        guard let cell = tableView.dequeueReusableCell(withIdentifier: ConfigurationURLTableViewCell.reuseIdentifier,
+                                                       for: indexPath) as? ConfigurationURLTableViewCell else {
             fatalError("Failed to dequeue cell")
         }
         
@@ -79,11 +101,11 @@ final class ConfigurationURLDebugViewController: UITableViewController {
             cell.ternary.text = "-"
         }
 
-        cell.refresh.addAction(UIAction { [weak self] _ in
+        cell.refresh.addAction(UIAction(identifier: UIAction.Identifier("refreshConfiguration")) { [weak self] _ in
             self?.fetchConfiguration(for: item, at: indexPath)
         }, for: .primaryActionTriggered)
 
-        cell.trash.addAction(UIAction { [weak self] _ in
+        cell.trash.addAction(UIAction(identifier: UIAction.Identifier("resetCustomURL")) { [weak self] _ in
             self?.resetCustomURL(for: item, at: indexPath)
         }, for: .primaryActionTriggered)
     }
@@ -102,6 +124,20 @@ final class ConfigurationURLDebugViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let item = configurationItems[indexPath.row]
         presentCustomURLAlert(for: item)
+    }
+
+    override func tableView(_ tableView: UITableView,
+                            contextMenuConfigurationForRowAt indexPath: IndexPath,
+                            point: CGPoint) -> UIContextMenuConfiguration? {
+        let item = configurationItems[indexPath.row]
+        guard let customURL = viewModel?.getCustomURL(for: item.configuration) else { return nil }
+
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+            let copy = UIAction(title: UserText.actionCopy, image: DesignSystemImages.Glyphs.Size24.copy) { _ in
+                UIPasteboard.general.string = customURL
+            }
+            return UIMenu(children: [copy])
+        }
     }
 
     private func presentCustomURLAlert(for item: DebugScreensViewModel.ConfigurationItem) {
@@ -141,18 +177,59 @@ final class ConfigurationURLDebugViewController: UITableViewController {
     }
 }
 
-final class ConfigurationURLTableViewCell: UITableViewCell {
+private final class ConfigurationURLTableViewCell: UITableViewCell {
 
     static let reuseIdentifier = "ConfigurationURLTableViewCell"
 
-    @IBOutlet weak var title: UILabel!
-    @IBOutlet weak var subtitle: UILabel!
-    @IBOutlet weak var refresh: UIButton!
-    @IBOutlet weak var trash: UIButton!
-    @IBOutlet weak var ternary: UILabel!
+    let title = UILabel()
+    let subtitle = UILabel()
+    let refresh = UIButton(type: .system)
+    let trash = UIButton(type: .system)
+    let ternary = UILabel()
 
-    override func awakeFromNib() {
-        super.awakeFromNib()
-        subtitle.textColor = UIColor(designSystemColor: .accentPrimary)
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+
+        clipsToBounds = true
+        preservesSuperviewLayoutMargins = true
+        contentView.preservesSuperviewLayoutMargins = true
+        contentView.insetsLayoutMarginsFromSafeArea = false
+
+        title.font = .systemFont(ofSize: 17)
+        title.numberOfLines = 0
+        title.lineBreakMode = .byWordWrapping
+        subtitle.font = .systemFont(ofSize: 12)
+        subtitle.numberOfLines = 0
+        subtitle.lineBreakMode = .byCharWrapping
+        ternary.font = .systemFont(ofSize: 12)
+
+        refresh.setImage(DesignSystemImages.Glyphs.Size24.reload, for: .normal)
+        refresh.setContentCompressionResistancePriority(.required, for: .horizontal)
+        var trashConfiguration = UIButton.Configuration.plain()
+        trashConfiguration.image = DesignSystemImages.Glyphs.Size16.trash
+        trash.configuration = trashConfiguration
+        trash.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let labels = UIStackView(arrangedSubviews: [title, subtitle, ternary])
+        labels.axis = .vertical
+        labels.spacing = 4
+
+        let buttons = UIStackView(arrangedSubviews: [refresh, trash])
+        let stack = UIStackView(arrangedSubviews: [labels, buttons])
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(stack)
+
+        let margins = contentView.layoutMarginsGuide
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: margins.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: margins.bottomAnchor)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("Not implemented")
     }
 }

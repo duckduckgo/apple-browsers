@@ -308,10 +308,174 @@ public extension NewTabPageDataModel {
         /// The web echoes it back in `omnibar_setConfig`, where native ignores it.
         var requiresAiTermsAcceptance: Bool?
         var launcherPromo: OmnibarLauncherPromo?
+        /// Shows the Duck.ai suggested-prompt chips below the Duck.ai input. Driven by the
+        /// `aiChatNtpSuggestedPrompts` feature flag; false once the user sent enough Duck.ai prompts,
+        /// which native counts from `omnibar_submitChat`. The web echoes it back in `omnibar_setConfig`,
+        /// where native ignores it.
+        var showSuggestedPrompts: Bool?
+        /// Add Screenshot modes in display order (`dragToSelect`, `selectWindowOrDisplay`). Absent hides
+        /// the screenshot UI; choosing a mode sends `omnibar_captureScreenshot`.
+        var screenshotModes: [String]?
+        /// Lets the page attach pasted images and copied files; absent or `false` keeps a normal paste.
+        var enablePastedAttachments: Bool?
+        /// Lets the page turn long text pastes into pasted-text attachments; absent or `false` keeps a normal paste.
+        var enablePastedText: Bool?
+        /// The paste length that becomes a chip and the cap on typed text plus pastes; absent makes the page use its built-in defaults.
+        var pastedTextLimits: OmnibarPastedTextLimits?
+        /// When true, each tab keeps its own model and effort pick, and `selectedModelId` and `selectedReasoningEffort` are the new-chat default.
+        var enablePerTabModelPick: Bool?
+        /// With per-tab picks, the model a tab uses for Create Image when its own model can't create images.
+        var imageGenerationModelId: String?
+        /// Native-localized chip sets for the row shown under the Duck.ai input. Absent when chips may not show.
+        var promptSuggestions: OmnibarPromptSuggestions?
+    }
+
+    enum OmnibarPromptSuggestionSet: String, Codable, Equatable, CaseIterable {
+        case image, file, createImage
+    }
+
+    /// The chip the sent text came from, even when the user edited it afterwards. Decoding never throws, so a
+    /// malformed reference can't fail the chat that carries it; `chipSet` and `id` are nil then.
+    struct OmnibarPromptSuggestionRef: Codable, Equatable {
+        public let set: String?
+        public let id: String?
+
+        public init(set: String?, id: String?) {
+            self.set = set
+            self.id = id
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            set = try? container?.decode(String.self, forKey: .set)
+            id = try? container?.decode(String.self, forKey: .id)
+        }
+
+        var chipSet: OmnibarPromptSuggestionSet? { self.set.flatMap(OmnibarPromptSuggestionSet.init(rawValue:)) }
+    }
+
+    /// Params of `omnibar_promptSuggestionsShown`.
+    struct OmnibarPromptSuggestionsShownAction: Codable, Equatable {
+        let set: OmnibarPromptSuggestionSet
+    }
+
+    struct OmnibarPromptSuggestions: Codable, Equatable {
+        public let image: [OmnibarPromptSuggestion]
+        public let file: [OmnibarPromptSuggestion]
+        public let createImage: [OmnibarPromptSuggestion]
+
+        public func chips(for set: OmnibarPromptSuggestionSet) -> [OmnibarPromptSuggestion] {
+            switch set {
+            case .image: image
+            case .file: file
+            case .createImage: createImage
+            }
+        }
+
+        public init(image: [OmnibarPromptSuggestion], file: [OmnibarPromptSuggestion], createImage: [OmnibarPromptSuggestion]) {
+            self.image = image
+            self.file = file
+            self.createImage = createImage
+        }
+    }
+
+    struct OmnibarPromptSuggestion: Codable, Equatable {
+        public let id: String
+        public let label: String
+        public let text: String
+        public let selection: Selection?
+
+        public init(id: String, label: String, text: String, selection: Selection? = nil) {
+            self.id = id
+            self.label = label
+            self.text = text
+            self.selection = selection
+        }
+
+        /// A UTF-16 range in `text`.
+        public struct Selection: Codable, Equatable {
+            public let start: Int
+            public let length: Int
+
+            public init(start: Int, length: Int) {
+                self.start = start
+                self.length = length
+            }
+        }
+    }
+
+    /// Mirrors `AIChatPromptLimits`: lengths are UTF-16 units, and the cap covers typed text plus every paste.
+    struct OmnibarPastedTextLimits: Codable, Equatable {
+        public let pasteConversionThreshold: Int
+        public let maxCharacters: Int
+
+        public init(pasteConversionThreshold: Int, maxCharacters: Int) {
+            self.pasteConversionThreshold = pasteConversionThreshold
+            self.maxCharacters = maxCharacters
+        }
     }
 
     struct OmnibarSetImageGenerationActive: Codable, Equatable {
         let active: Bool
+        /// With per-tab picks, the model the tab was on when Create Image turned on.
+        var modelId: String?
+    }
+
+    // MARK: - omnibar_selectModel
+
+    struct OmnibarSelectModelAction: Codable, Equatable {
+        let modelId: String
+        let previousModelId: String?
+
+        public init(modelId: String, previousModelId: String?) {
+            self.modelId = modelId
+            self.previousModelId = previousModelId
+        }
+    }
+
+    // MARK: - omnibar_selectReasoningEffort
+
+    struct OmnibarSelectReasoningEffortAction: Codable, Equatable {
+        let reasoningEffort: String
+
+        public init(reasoningEffort: String) {
+            self.reasoningEffort = reasoningEffort
+        }
+    }
+
+    // MARK: - omnibar_captureScreenshot
+
+    struct OmnibarCaptureScreenshotRequest: Codable, Equatable {
+        let mode: String
+    }
+
+    /// `image` when a capture was taken, `error` when it failed; neither means the user cancelled,
+    /// and the page shows nothing.
+    struct OmnibarCaptureScreenshotResponse: Codable, Equatable {
+
+        public struct Image: Codable, Equatable {
+            /// Base64 without a data-URL prefix, at most 1024 px on the long side.
+            public let data: String
+            public let format: String
+            public let kind: String
+
+            public init(data: String, format: String, kind: String) {
+                self.data = data
+                self.format = format
+                self.kind = kind
+            }
+        }
+
+        public let image: Image?
+        public let error: String?
+
+        public init(image: Image? = nil, error: String? = nil) {
+            self.image = image
+            self.error = error
+        }
+
+        public static let cancelled = OmnibarCaptureScreenshotResponse()
+        public static let failed = OmnibarCaptureScreenshotResponse(error: "screenshotFailed")
     }
 
     // MARK: - Attachment privacy
@@ -542,6 +706,13 @@ public extension NewTabPageDataModel {
         /// Enter, voice and the "Ask Duck.ai" suggestion never send it, because legal requires a click.
         var aiTermsAccepted: Bool?
         var launcherPromoVisible: Bool?
+        /// Fixed catalog ID of the suggested-prompt chip the user picked (e.g. `jobapplication`).
+        /// Omitted for typed prompts.
+        var suggestedPromptId: String?
+        /// Long pastes the page turned into attachments. Omitted when there are none.
+        var textPasted: [OmnibarPromptPastedText]?
+        /// Set when the sent text came from a prompt suggestion chip.
+        var promptSuggestion: OmnibarPromptSuggestionRef?
     }
 
     // MARK: - omnibar_getOpenTabs / omnibar_getTabContent (attach tabs)
@@ -606,6 +777,15 @@ public extension NewTabPageDataModel {
             self.data = data
             self.fileName = fileName
             self.mimeType = mimeType
+        }
+    }
+
+    /// Mirrors Duck.ai's `NativePromptTextPasted`: the paste, verbatim.
+    struct OmnibarPromptPastedText: Codable, Equatable {
+        public let content: String
+
+        public init(content: String) {
+            self.content = content
         }
     }
 

@@ -32,6 +32,10 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
     private(set) var aiChatAttachments: [AIChatImageAttachment] = []
     private(set) var aiChatTabAttachments: [AIChatTabAttachment] = []
     private(set) var aiChatFileAttachments: [AIChatFileAttachment] = []
+    private(set) var aiChatPastedTexts: [AIChatPastedText] = []
+    private(set) var resetCount = 0
+    private(set) var aiChatModelPick: DuckAIModelPick = .empty
+    var filledPromptSuggestion: PromptSuggestionRef?
 
     var textPublisher: AnyPublisher<String, Never> {
         $text.eraseToAnyPublisher()
@@ -45,6 +49,7 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
         if markInteraction && !newText.isEmpty {
             hasUserInteractedWithText = true
         }
+        if newText.isEmpty { filledPromptSuggestion = nil }
         text = newText
         selectionRange = selectionRange.clamped(toTextLength: newText.count)
     }
@@ -76,15 +81,28 @@ final class EphemeralPromptDraftStore: DuckAIPromptDraftStoring {
         aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingFilesWith: attachments)
     }
 
+    func setAIChatPastedTexts(_ pastedTexts: [AIChatPastedText]) {
+        guard pastedTexts != aiChatPastedTexts else { return }
+        aiChatPastedTexts = pastedTexts
+        aiChatPanelAttachments = DuckAIPanelAttachmentReconciler.reconciled(aiChatPanelAttachments, replacingPastedTextsWith: pastedTexts)
+    }
+
+    func setAIChatModelPick(_ pick: DuckAIModelPick) {
+        aiChatModelPick = pick
+    }
+
     /// Emits only when something actually changed, so resetting an empty store doesn't churn the
     /// carousel.
     func reset() {
+        resetCount += 1
         hasUserInteractedWithText = false
+        filledPromptSuggestion = nil
         selectionRange = NSRange(location: 0, length: 0)
         aiChatToolMode = nil
         aiChatAttachments = []
         aiChatTabAttachments = []
         aiChatFileAttachments = []
+        aiChatPastedTexts = []
         if !text.isEmpty {
             text = ""
         }

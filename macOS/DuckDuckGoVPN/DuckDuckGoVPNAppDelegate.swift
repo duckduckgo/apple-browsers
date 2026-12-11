@@ -129,13 +129,11 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
             actionHandler: featureFlagOverridesPublishingHandler
         ),
         experimentManager: nil,
-        for: FeatureFlag.self)
+        for: FeatureFlag.self,
+        clearOverridesForNonInternalUser: false)
     private let wideEventVPNAppStorageSuiteName: String = "com.duckduckgo.vpn.wideEvent"
     private lazy var wideEvent = WideEvent(
-        useMockRequests: {
-            let buildType = StandardApplicationBuildType()
-            return buildType.isDebugBuild || buildType.isReviewBuild || buildType.isAlphaBuild
-        }(),
+        isDevMode: !BuildFlags.isProductionBuild,
         storage: WideEventUserDefaultsStorage(userDefaults: UserDefaults(suiteName: wideEventVPNAppStorageSuiteName) ?? .standard),
         featureFlagProvider: WideEventFeatureFlagAdapter(featureFlagger: featureFlagger)
     )
@@ -489,11 +487,6 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
-    private func setupAppRebrand() {
-        let isAppRebranded = true
-        DesignSystemRebrand.isAppRebranded = { [isAppRebranded] in isAppRebranded }
-    }
-
     func applicationDidFinishLaunching(_ aNotification: Notification) {
 
         APIRequest.Headers.setUserAgent(UserAgent.duckDuckGoUserAgent())
@@ -505,9 +498,6 @@ final class DuckDuckGoVPNAppDelegate: NSObject, NSApplicationDelegate {
         configurationManager.start()
         // Load cached config (if any)
         privacyConfigurationManager.reload(etag: configurationStore.loadEtag(for: .privacyConfiguration), data: configurationStore.loadData(for: .privacyConfiguration))
-
-        // After privacy config load: `.appRebranding` is a remote flag.
-        setupAppRebrand()
 
         // It's important for this to be set-up after the privacy configuration is loaded
         // as it relies on it for the remote feature flag.

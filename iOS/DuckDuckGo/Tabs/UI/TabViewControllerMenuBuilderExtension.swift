@@ -33,7 +33,9 @@ import DuckPlayer
 import UIComponents
 import FeatureFlags_iOS
 import PixelKit
+import Subscription
 import AIChat
+import WebPageTranslation
 
 extension TabViewController {
 
@@ -74,13 +76,12 @@ extension TabViewController {
         return entries
     }
 
-    func buildShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsEntries(state: .newTab)
+    func buildShortcutsMenu(clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
+        buildShortcutsEntries(state: .newTab) + [.separator, buildClearDataEntry(clearTabsAndData: clearTabsAndData)]
     }
 
     func buildSheetBrowsingMenu(context: BrowsingMenuContext,
                                 with bookmarksInterface: MenuBookmarksInteracting,
-                                mobileCustomization: MobileCustomization,
                                 browsingMenuSheetCapability: BrowsingMenuSheetCapable,
                                 clearTabsAndData: @escaping () -> Void) -> BrowsingMenuModel? {
         
@@ -90,16 +91,19 @@ extension TabViewController {
         return builder.buildMenu(
             context: context,
             bookmarksInterface: bookmarksInterface,
-            mobileCustomization: mobileCustomization,
             clearTabsAndData: clearTabsAndData
         )
     }
 
     func buildBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                           mobileCustomization: MobileCustomization,
                            clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         
         var entries = [BrowsingMenuEntry]()
+
+        if let translateEntry = buildTranslateEntry(useSmallIcon: true) {
+            entries.append(translateEntry)
+            entries.append(.separator)
+        }
 
         let linkEntries = buildLinkEntries(with: bookmarksInterface)
         entries.append(contentsOf: linkEntries)
@@ -117,11 +121,13 @@ extension TabViewController {
             entries.append(buildReportBrokenSiteEntry())
         }
 
+        if let hideToolbarEntry = buildHideToolbarEntry(useSmallIcon: true) {
+            entries.append(hideToolbarEntry)
+        }
+
         if link != nil {
-            if mobileCustomization.isEnabled && !mobileCustomization.hasFireButton {
-                entries.append(.separator)
-                entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
-            }
+            entries.append(.separator)
+            entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
         }
 
         // Do not add separator if there are no entries so far
@@ -177,6 +183,11 @@ extension TabViewController {
 
             entries.append(buildDownloadsEntry(useSmallIcon: useSmallIcon))
 
+            if let vpnEntry = makeVPNEntry(useSmallIcon: useSmallIcon, origin: .aiChatMenu) {
+                entries.append(.separator)
+                entries.append(vpnEntry)
+            }
+
             return entries
         }
 
@@ -199,6 +210,11 @@ extension TabViewController {
         if separateUtilityItems {
             entries.append(.separator)
             entries.append(buildPrintEntry(withSmallIcon: useSmallIcon))
+        }
+
+        if let vpnEntry = makeVPNEntry(useSmallIcon: useSmallIcon, origin: .aiChatMenu) {
+            entries.append(.separator)
+            entries.append(vpnEntry)
         }
 
         entries.append(.separator)
@@ -230,6 +246,7 @@ extension TabViewController {
         return .regular(name: UserText.actionNewTab,
                         accessibilityLabel: UserText.keyCommandNewTab,
                         image: DesignSystemImages.Glyphs.Size24.add,
+                        tag: .newTab,
                         action: { [weak self] in
             self?.onNewTabAction()
         })
@@ -239,6 +256,7 @@ extension TabViewController {
         return .regular(name: UserText.actionNewFireTab,
                         accessibilityLabel: UserText.actionNewFireTab,
                         image: DesignSystemImages.Glyphs.Size24.add,
+                        tag: .newTab,
                         action: { [weak self] in
             self?.onNewFireTabAction()
         })
@@ -246,10 +264,13 @@ extension TabViewController {
 
     private func buildDownloadsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         let downloadManager = AppDependencyProvider.shared.downloadManager
+        let unseenDownloadsCount = featureFlagger.isFeatureOn(.downloadsCountBadge) ? downloadManager.unseenDownloadsCount : 0
 
         return .regular(name: UserText.actionDownloads,
                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.downloads : DesignSystemImages.Glyphs.Size24.downloads,
                         showNotificationDot: downloadManager.hasDownloadsNeedingAttention,
+                        detailCount: unseenDownloadsCount > 0 ? unseenDownloadsCount : nil,
+                        accessibilityIdentifier: "Browser.Menu.Downloads",
                         action: { [weak self] in
             self?.onOpenDownloadsAction()
         })
@@ -286,6 +307,7 @@ extension TabViewController {
         if state == .newTab {
             entries.append(BrowsingMenuEntry.regular(name: UserText.actionTabNew,
                                                      image: DesignSystemImages.Glyphs.Size16.add,
+                                                     tag: .newTab,
                                                      action: { [weak self] in
                 self?.onNewTabAction()
             }))
@@ -310,8 +332,8 @@ extension TabViewController {
 
         entries.append(buildDownloadsEntry())
 
-        if state == .newTab, featureFlagger.isFeatureOn(.vpnMenuItem), AppDependencyProvider.shared.subscriptionManager.hasAppStoreProductsAvailable {
-            entries.append(buildVPNEntry(showPromoBadge: false))
+        if state == .newTab, let vpnEntry = makeVPNEntry(useSmallIcon: true) {
+            entries.append(vpnEntry)
         }
 
         entries.append(buildSettingsEntry())
@@ -528,6 +550,15 @@ extension TabViewController {
             self?.onReportBrokenSiteAction()
         })
     }
+
+    private func buildHideToolbarEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        guard canRequestHideToolbar else { return nil }
+        return .regular(name: UserText.actionHideToolbar,
+                        image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.expand : DesignSystemImages.Glyphs.Size24.expand,
+                        accessibilityIdentifier: "BrowsingMenu.HideToolbar") { [weak self] in
+            self?.requestHideToolbar()
+        }
+    }
     
     private func buildClearDataEntry(clearTabsAndData: @escaping () -> Void, useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         let title = UserText.settingsDeleteTabsAndData
@@ -570,6 +601,7 @@ extension TabViewController {
 
         return BrowsingMenuEntry.regular(name: UserText.actionSaveBookmark,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.bookmark : DesignSystemImages.Glyphs.Size24.bookmark,
+                                         accessibilityIdentifier: "Browser.Menu.AddBookmark",
                                          action: { [weak self] in
                                            self?.performSaveBookmarkAction(for: link,
                                                                            with: bookmarksInterface)
@@ -579,6 +611,7 @@ extension TabViewController {
     private func buildOpenBookmarksEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         BrowsingMenuEntry.regular(name: UserText.actionOpenBookmarks,
                                   image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.bookmarks : DesignSystemImages.Glyphs.Size24.bookmarks,
+                                  accessibilityIdentifier: "Browser.Menu.Bookmarks",
                                   action: { [weak self] in
             self?.onOpenBookmarksAction()
         })
@@ -633,7 +666,9 @@ extension TabViewController {
                  image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.voice : DesignSystemImages.Glyphs.Size24.voice,
                  action: { [weak self] in
             guard let self else { return }
-            self.delegate?.tabDidRequestNewVoiceChat(self)
+            let source: AIChatEntryPointSource = self.tabModel.isAITab ? .browsingMenuDuckAI
+                : self.tabModel.link == nil ? .browsingMenuNTP : .browsingMenuWebpage
+            self.delegate?.tabDidRequestNewVoiceChat(self, source: source)
         })
     }
 
@@ -728,6 +763,7 @@ extension TabViewController {
 
             let entry = BrowsingMenuEntry.regular(name: UserText.actionRemoveFavorite,
                                                   image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.favoriteSolid : DesignSystemImages.Glyphs.Size24.favoriteSolid,
+                                                  accessibilityIdentifier: "Browser.Menu.RemoveFavorite",
                                                   action: action)
             return entry
 
@@ -739,6 +775,7 @@ extension TabViewController {
         let entry = BrowsingMenuEntry.regular(name: UserText.actionSaveFavorite,
                                               image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.favorite : DesignSystemImages.Glyphs.Size24.favorite,
                                               tag: .favorite,
+                                              accessibilityIdentifier: "Browser.Menu.AddFavorite",
                                               action: { [weak self] in
             PixelKit.fire(addToFavoriteFlow ? Pixel.Event.browsingMenuAddToFavoritesAddFavoriteFlow : .browsingMenuAddToFavorites)
             PixelKit.fire(Pixel.Event.addFavoriteDaily, frequency: .legacyDailyNoSuffix)
@@ -988,8 +1025,9 @@ extension TabViewController {
     /// Only the sheet menu can render badges; the legacy popover cell falls back to the notification dot.
     private func buildVPNEntry(useSmallIcon: Bool = true,
                                showStatusStringInDetail: Bool = false,
-                               showPromoBadge: Bool) -> BrowsingMenuEntry {
-        let vpnPromoHelper = VPNSubscriptionPromotionHelper()
+                               showPromoBadge: Bool,
+                               origin: SubscriptionFunnelOrigin) -> BrowsingMenuEntry {
+        let vpnPromoHelper = VPNSubscriptionPromotionHelper(origin: origin)
         let promoStatus = vpnPromoHelper.subscriptionPromoStatus
         var image: UIImage = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOff : DesignSystemImages.Glyphs.Size24.vpnUnlocked
         var showNotificationDot: Bool = true
@@ -1006,10 +1044,12 @@ extension TabViewController {
                 detailBadge = UserText.actionVPNFreeTrialBadge
                 accessibilityLabel = "\(UserText.actionVPN), \(UserText.actionVPNFreeTrialBadge)"
             }
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .noPromo:
             showNotificationDot = false
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .subscribed:
             if case .connected = AppDependencyProvider.shared.connectionObserver.recentValue {
                 image = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOn : DesignSystemImages.Glyphs.Size24.vpn
@@ -1029,12 +1069,13 @@ extension TabViewController {
                                          showNotificationDot: showNotificationDot,
                                          customDotColor: customDotColor,
                                          detailText: showStatusStringInDetail ? detailText : nil,
-                                         detailBadge: detailBadge) { [weak self] in
+                                         detailBadge: detailBadge) { [weak self, pixelFiring] in
             self?.onOpenVPNAction(with: vpnPromoHelper)
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
-                PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick)
+                pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                  options: .parameters([AttributionParameter.origin: origin.rawValue]))
             case .subscribed:
                 break
             }
@@ -1068,10 +1109,6 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         return link
     }
     
-    func makeShortcutsMenu() -> [BrowsingMenuEntry] {
-        buildShortcutsMenu()
-    }
-    
     func makeAITabMenu() -> [BrowsingMenuEntry] {
         buildAITabMenu(useSmallIcon: false,
                        includeSettings: unifiedToggleInputFeature.isAvailable,
@@ -1089,10 +1126,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
     
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                          mobileCustomization: MobileCustomization,
                           clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] {
         buildBrowsingMenu(with: bookmarksInterface,
-                         mobileCustomization: mobileCustomization,
                          clearTabsAndData: clearTabsAndData)
     }
     
@@ -1173,9 +1208,8 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         buildOpenBookmarksEntry(useSmallIcon: false)
     }
 
-    func makeClearDataEntry(mobileCustomization: MobileCustomization, clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry? {
-        guard mobileCustomization.isEnabled && !mobileCustomization.hasFireButton else { return nil }
-        return buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
+    func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry {
+        buildClearDataEntry(clearTabsAndData: clearTabsAndData, useSmallIcon: false)
     }
     
     
@@ -1185,11 +1219,18 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
     
     func makeVPNEntry() -> BrowsingMenuEntry? {
+        makeVPNEntry(useSmallIcon: false)
+    }
+
+    private func makeVPNEntry(useSmallIcon: Bool, origin: SubscriptionFunnelOrigin = .newTabMenu) -> BrowsingMenuEntry? {
         guard featureFlagger.isFeatureOn(.vpnMenuItem),
               AppDependencyProvider.shared.subscriptionManager.hasAppStoreProductsAvailable else {
             return nil
         }
-        return buildVPNEntry(useSmallIcon: false, showStatusStringInDetail: true, showPromoBadge: true)
+        return buildVPNEntry(useSmallIcon: useSmallIcon,
+                             showStatusStringInDetail: !useSmallIcon,
+                             showPromoBadge: !useSmallIcon,
+                             origin: origin)
     }
     
     func makeBookmarkEntries(with bookmarksInterface: MenuBookmarksInteracting) -> (bookmark: BrowsingMenuEntry, favorite: BrowsingMenuEntry)? {
@@ -1234,6 +1275,10 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         guard shouldShowReportBrokenSite else { return nil }
         return buildReportBrokenSiteEntry(useSmallIcon: false)
     }
+
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? {
+        buildHideToolbarEntry(useSmallIcon: false)
+    }
     
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? {
         return buildUseNewDuckAddressEntry(useSmallIcon: false)
@@ -1242,6 +1287,34 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     func makeKeepSignInEntry() -> BrowsingMenuEntry? {
         guard let link = validLink else { return nil }
         return buildKeepSignInEntry(forLink: link, useSmallIcon: false)
+    }
+
+    func makeTranslateEntry() -> BrowsingMenuEntry? {
+        buildTranslateEntry(useSmallIcon: false)
+    }
+
+    private func buildTranslateEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        guard pageTranslationOfferProvider?.isEnabled == true, let offer = pageTranslationOffer?.offer else { return nil }
+        let state = pageTranslationState
+        // The small-icon entry is for the popup menu, which shows no detail text.
+        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current, languageInDetail: !useSmallIcon)
+        return BrowsingMenuEntry.regular(name: content.name,
+                                         accessibilityLabel: content.accessibilityLabel,
+                                         image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
+                                         showNotificationDot: showsTranslationMenuDot,
+                                         detailText: content.detail,
+                                         isEnabled: content.isEnabled) { [weak self] in
+            // The open menu can show an older page or state than the tab's; act on the tab's.
+            guard let self, let offer = pageTranslationOffer?.offer else { return }
+            switch pageTranslationState {
+            case .idle:
+                translatePageFromMenu(offer)
+            case .translating:
+                break
+            case .partiallyTranslated, .fullyTranslated:
+                showOriginalPage()
+            }
+        }
     }
 
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry? {

@@ -21,11 +21,7 @@ import UIKit
 import Core
 
 class BrowsingMenuEntryViewCell: UITableViewCell {
-
-    private enum Constants {
-        static let disabledAlpha: CGFloat = 0.4
-    }
-
+    
     let entryImage = UIImageView()
     let entryLabel = UILabel()
     let notificationDot = UIView()
@@ -50,12 +46,17 @@ class BrowsingMenuEntryViewCell: UITableViewCell {
         decorate(with: theme)
         entryImage.tintColor = theme.browsingMenuIconsColor
         entryLabel.textColor = theme.browsingMenuTextColor
-        entryImage.alpha = isEnabled ? 1 : Constants.disabledAlpha
-        entryLabel.alpha = isEnabled ? 1 : Constants.disabledAlpha
-        accessibilityTraits = isEnabled ? .button : [.button, .notEnabled]
         backgroundColor = theme.browsingMenuBackgroundColor
         setHighlightedStateBackgroundColor(theme.browsingMenuHighlightColor)
         
+        entryLabel.isEnabled = isEnabled
+        entryImage.tintAdjustmentMode = isEnabled ? .automatic : .dimmed
+        if isEnabled {
+            accessibilityTraits.remove(.notEnabled)
+        } else {
+            accessibilityTraits.insert(.notEnabled)
+        }
+
         notificationDot.isHidden = !showNotificationDot
         notificationDot.layer.cornerRadius = 4
         if let customDotColor {

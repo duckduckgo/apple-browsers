@@ -124,21 +124,6 @@ final class BrowserToolbarViewTests: XCTestCase {
 
     private let omnibarHeight: CGFloat = 60
 
-    func testWhenCollapsedOmnibarIsRefreshedThenExpandedButtonsBecomeVisibleAgain() throws {
-        let sut = makeSUT(embeddedOmnibar: true)
-        let button = UIView()
-        sut.setToolbarButtons([button])
-        let stack = try XCTUnwrap(button.superview as? UIStackView)
-        sut.setButtonRowCollapseProgress(1, reduceMotion: false)
-        XCTAssertEqual(stack.alpha, 0)
-
-        sut.setOmnibarView(UIView(), height: omnibarHeight)
-        sut.setButtonRowCollapseProgress(0, reduceMotion: false)
-
-        XCTAssertEqual(stack.alpha, 1)
-        XCTAssertEqual(stack.transform, .identity)
-    }
-
     private final class SuperviewTrackingView: UIView {
         private(set) var superviewChangeCount = 0
 
@@ -146,6 +131,11 @@ final class BrowserToolbarViewTests: XCTestCase {
             super.didMoveToSuperview()
             superviewChangeCount += 1
         }
+    }
+
+    override func tearDown() {
+        BrowserToolbarView.usesCompactBottomSpacing = true
+        super.tearDown()
     }
 
     func testWhenToolbarButtonsAreUnchangedThenTheyStayAttached() throws {
@@ -233,7 +223,6 @@ final class BrowserToolbarViewTests: XCTestCase {
         let container = try XCTUnwrap(omnibar.superview)
         let attachmentConstraints = container.constraints.filter { $0.firstItem as? UIView === omnibar }
         XCTAssertEqual(attachmentConstraints.count, 4)
-        sut.setButtonRowCollapseProgress(1, reduceMotion: false)
         let updatedHeight = omnibarHeight + 10
 
         for _ in 0..<10 {
@@ -270,7 +259,7 @@ final class BrowserToolbarViewTests: XCTestCase {
 
         XCTAssertNil(replacement.superview)
         XCTAssertFalse(sut.isHostingOmnibarView(replacement))
-        XCTAssertEqual(sut.setButtonRowCollapseProgress(0, reduceMotion: false), BrowserToolbarView.floatingButtonsHeight)
+        XCTAssertEqual(sut.panelHeight, BrowserToolbarView.floatingButtonsHeight)
     }
 
     private func makeSUT(floating: Bool = true, embeddedOmnibar: Bool = true) -> BrowserToolbarView {
@@ -283,50 +272,63 @@ final class BrowserToolbarViewTests: XCTestCase {
         return toolbar
     }
 
-    func testWhenProgressIsZeroThenButtonRowIsFullyShownAtFullHeight() {
+    func testWhenOmnibarIsEmbeddedThenPanelHeightCoversBothRows() {
         let sut = makeSUT()
-        let fullHeight = BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: true)
 
-        let height = sut.setButtonRowCollapseProgress(0, reduceMotion: false)
-
-        XCTAssertEqual(height, fullHeight, accuracy: 0.01)
+        XCTAssertEqual(sut.panelHeight, BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: true), accuracy: 0.01)
     }
 
-    func testWhenProgressIsOneThenButtonRowIsGoneAtSingleRowHeight() {
-        let sut = makeSUT()
-        let singleRowHeight = BrowserToolbarView.singleRowHeight(withOmnibarHeight: omnibarHeight)
-
-        let height = sut.setButtonRowCollapseProgress(1, reduceMotion: false)
-
-        XCTAssertEqual(height, singleRowHeight, accuracy: 0.01)
-    }
-
-    func testWhenProgressIsHalfThenHeightIsBetweenFullAndSingleRow() {
-        let sut = makeSUT()
-        let fullHeight = BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: true)
-        let singleRowHeight = BrowserToolbarView.singleRowHeight(withOmnibarHeight: omnibarHeight)
-
-        let height = sut.setButtonRowCollapseProgress(0.5, reduceMotion: false)
-
-        XCTAssertEqual(height, (fullHeight + singleRowHeight) / 2, accuracy: 0.01)
-    }
-
-    func testWhenReduceMotionThenProgressIsIgnoredAndButtonRowStaysFullyShown() {
-        let sut = makeSUT()
-        let fullHeight = BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: true)
-
-        let height = sut.setButtonRowCollapseProgress(1, reduceMotion: true)
-
-        XCTAssertEqual(height, fullHeight, accuracy: 0.01)
-    }
-
-    func testWhenNoEmbeddedOmnibarThenProgressIsANoOp() {
+    func testWhenNoEmbeddedOmnibarThenPanelHeightIsTheButtonsOnlyHeight() {
         let sut = makeSUT(embeddedOmnibar: false)
-        let buttonsOnlyHeight = BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: true)
 
-        let height = sut.setButtonRowCollapseProgress(1, reduceMotion: false)
+        XCTAssertEqual(sut.panelHeight, BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: true), accuracy: 0.01)
+    }
 
-        XCTAssertEqual(height, buttonsOnlyHeight, accuracy: 0.01)
+    func testWhenNotFloatingThenPanelHeightKeepsLegacyPadding() {
+        let sut = makeSUT(floating: false)
+
+        XCTAssertEqual(sut.panelHeight, BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: false), accuracy: 0.01)
+    }
+
+    // Liquid Glass draws its own shadow; handing the glass to the pill and back must not add a layer one.
+    func testWhenGlassIsHandedBackThenItsLayerShadowMatchesTheRestingBar() throws {
+        let sut = makeSUT()
+        let glassView = try XCTUnwrap(firstVisualEffectView(in: sut))
+        let restingOpacity = glassView.layer.shadowOpacity
+
+        sut.setGlassHandedOff(true)
+        XCTAssertEqual(glassView.layer.shadowOpacity, 0)
+        XCTAssertNil(glassView.effect)
+        sut.setGlassHandedOff(false)
+
+        XCTAssertEqual(glassView.layer.shadowOpacity, restingOpacity)
+        XCTAssertEqual(glassView.layer.shadowOpacity, Float(BrowserToolbarView.floatingShadowOpacity))
+        XCTAssertNotNil(glassView.effect)
+        if #available(iOS 26.0, *) {
+            XCTAssertEqual(glassView.layer.shadowOpacity, 0)
+        }
+    }
+
+    // The morph must not touch layout: the panel is scaled as a whole, glass and content together.
+    func testWhenMorphTransformIsAppliedThenPanelIsScaledWithoutChangingItsLayout() throws {
+        let sut = makeSUT()
+        let glassView = try XCTUnwrap(firstVisualEffectView(in: sut))
+        let panel = try XCTUnwrap(glassView.superview)
+        let boundsBefore = panel.bounds
+        let transform = CGAffineTransform(scaleX: 0.8, y: 0.7).concatenating(CGAffineTransform(translationX: 0, y: 20))
+
+        sut.setMorphTransform(transform)
+        sut.layoutIfNeeded()
+
+        XCTAssertEqual(panel.bounds, boundsBefore)
+        XCTAssertEqual(panel.transform.a, 0.8, accuracy: 0.001)
+        XCTAssertEqual(panel.transform.d, 0.7, accuracy: 0.001)
+        XCTAssertEqual(glassView.transform, .identity)
+
+        sut.setMorphTransform(.identity)
+
+        XCTAssertEqual(panel.transform.a, 1, accuracy: 0.001)
+        XCTAssertEqual(panel.transform.d, 1, accuracy: 0.001)
     }
 
     func testWhenStandaloneCollapseProgressIsAppliedThenGlassScaleStaysIdentity() {
@@ -393,35 +395,24 @@ final class BrowserToolbarViewTests: XCTestCase {
         XCTAssertEqual(glassView.overrideUserInterfaceStyle, .unspecified)
     }
 
-    func testWhenNotFloatingThenProgressIsANoOp() {
-        let sut = makeSUT(floating: false)
-        let legacyFullHeight = BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: false)
-
-        let height = sut.setButtonRowCollapseProgress(1, reduceMotion: false)
-
-        XCTAssertEqual(height, legacyFullHeight, accuracy: 0.01)
-    }
-
     private func firstVisualEffectView(in view: UIView) -> UIVisualEffectView? {
         if let view = view as? UIVisualEffectView { return view }
         return view.subviews.lazy.compactMap { self.firstVisualEffectView(in: $0) }.first
     }
 
-    func testWhenButtonRowIsMidCollapseThenRestingCapsuleFrameStillReportsSingleRowHeight() {
+    func testWhenOmnibarIsEmbeddedThenRestingCapsuleFrameIsTheWholePanelEvenWhileMorphing() {
         let sut = makeSUT()
         let container = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
         container.addSubview(sut)
-        let singleRowHeight = BrowserToolbarView.singleRowHeight(withOmnibarHeight: omnibarHeight)
+        let fullHeight = BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: true)
 
-        _ = sut.setButtonRowCollapseProgress(0, reduceMotion: false)
-        let heightAtStart = sut.restingCapsuleFrame(in: container).height
+        let heightAtRest = sut.restingCapsuleFrame(in: container).height
+        sut.setMorphTransform(CGAffineTransform(scaleX: 0.5, y: 0.5))
+        let heightMidMorph = sut.restingCapsuleFrame(in: container).height
 
-        _ = sut.setButtonRowCollapseProgress(0.3, reduceMotion: false)
-        let heightMidCollapse = sut.restingCapsuleFrame(in: container).height
-
-        XCTAssertEqual(heightAtStart, singleRowHeight, accuracy: 0.01)
-        XCTAssertEqual(heightMidCollapse, singleRowHeight, accuracy: 0.01,
-                       "restingCapsuleFrame must not track the live, mid-animation panel height")
+        XCTAssertEqual(heightAtRest, fullHeight, accuracy: 0.01)
+        XCTAssertEqual(heightMidMorph, fullHeight, accuracy: 0.01,
+                       "restingCapsuleFrame must not track the live, mid-morph panel")
     }
 
     func testWhenNoEmbeddedOmnibarThenRestingCapsuleFrameUsesTheLiveButtonsOnlyHeight() {
@@ -435,18 +426,28 @@ final class BrowserToolbarViewTests: XCTestCase {
     }
 
     func testWhenFloatingThenCombinedChromeHeightMatchesTheSpacingSpec() {
-        // 14 top + 48 field + 12 gap + 44 buttons + 16 bottom.
+        // 14 top + 48 field + 6 gap + 44 buttons + 12 bottom.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedButtonsHeight, 44)
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedTopContentPadding, 14)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 12)
+        XCTAssertEqual(
+            BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
+            124,
+            accuracy: 0.01)
+    }
+
+    func testWhenCompactSpacingIsKilledThenCombinedChromeUsesThePreviousSpacing() {
+        BrowserToolbarView.usesCompactBottomSpacing = false
+
+        // 14 top + 48 field + 12 gap + 44 buttons + 16 bottom.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 16)
         XCTAssertEqual(
             BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
             134,
             accuracy: 0.01)
-        XCTAssertEqual(
-            BrowserToolbarView.singleRowHeight(withOmnibarHeight: 48),
-            78,
-            accuracy: 0.01)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 0), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedAddressBarIconInset,
+                       BrowserToolbarView.floatingStandaloneButtonIconInset)
     }
 
     func testWhenFloatingWithoutEmbeddedOmnibarThenStandaloneButtonHeightIsUnchanged() {
@@ -491,14 +492,13 @@ final class BrowserToolbarViewTests: XCTestCase {
 
         let frame = sut.restingCapsuleFrame(in: container)
 
+        // The inset depends on the display's corners (16pt rounded, 8pt square), so compare against
+        // the inset picked for this host rather than a fixed value.
+        let expectedInset = BrowserToolbarView.floatingEmbeddedOuterInset(in: container)
+        XCTAssertEqual(frame.minX, expectedInset, accuracy: 0.01)
+        XCTAssertEqual(container.bounds.width - frame.maxX, expectedInset, accuracy: 0.01)
         if #available(iOS 26.0, *) {
-            XCTAssertEqual(frame.minX, BrowserToolbarView.floatingEmbeddedHorizontalInset, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.width - frame.maxX, BrowserToolbarView.floatingEmbeddedHorizontalInset, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.maxY - frame.maxY, BrowserToolbarView.floatingEmbeddedBottomMargin, accuracy: 0.01)
-        } else {
-            XCTAssertEqual(BrowserToolbarView.floatingEmbeddedHorizontalInset, 16)
-            XCTAssertEqual(frame.minX, 16, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.width - frame.maxX, 16, accuracy: 0.01)
+            XCTAssertEqual(container.bounds.maxY - frame.maxY, expectedInset, accuracy: 0.01)
         }
     }
 
@@ -631,20 +631,32 @@ final class BrowserToolbarViewTests: XCTestCase {
     func testWhenEmbeddedFloatingThenBottomMarginMatchesPlatformGeometry() {
         let sut = makeSUT(embeddedOmnibar: true)
 
-        // Even on every edge: the bottom margin matches the horizontal inset.
+        // Even on every edge: the bottom margin matches the horizontal inset. The live inset also
+        // depends on the display's corners, so compare against the one picked for this bar.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomMargin, 16)
+        let expectedInset = BrowserToolbarView.floatingEmbeddedOuterInset(in: nil)
         if #available(iOS 26.0, *) {
-            XCTAssertEqual(sut.floatingBottomMargin, 16, accuracy: 0.01)
+            XCTAssertEqual(sut.floatingBottomMargin, expectedInset, accuracy: 0.01)
             XCTAssertEqual(BrowserToolbarView.floatingOuterHorizontalInset(for: .bottom), 16)
             XCTAssertEqual(BrowserToolbarView.floatingBottomMargin(for: .bottom), 16)
         } else {
-            XCTAssertEqual(sut.floatingBottomMargin, 16, accuracy: 0.01)
+            XCTAssertEqual(sut.floatingBottomMargin, expectedInset, accuracy: 0.01)
             XCTAssertEqual(BrowserToolbarView.floatingOuterHorizontalInset(for: .bottom), 16)
             XCTAssertEqual(BrowserToolbarView.floatingBottomMargin(for: .bottom), 16)
         }
     }
 
-    func testWhenEmbeddedFloatingThenToolbarIconsAlignWithTheAddressBarIcons() {
+    func testWhenDisplayHasSquareCornersThenEmbeddedOuterInsetIsTighter() {
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 0), 8)
+    }
+
+    func testWhenDisplayHasRoundedCornersThenEmbeddedOuterInsetIsUnchanged() {
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 34), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 21), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: nil), 16)
+    }
+
+    func testWhenEmbeddedFloatingThenToolbarIconsAlignWithTheAddressBarIcons() throws {
         let sut = makeSUT(embeddedOmnibar: true)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
         sut.translatesAutoresizingMaskIntoConstraints = false
@@ -672,11 +684,16 @@ final class BrowserToolbarViewTests: XCTestCase {
         // the capsule's edges rather than the toolbar view's.
         let capsule = sut.restingCapsuleFrame(in: window)
 
-        // Both rows carry 44pt controls, so aligned centres mean the same distance from the glass
-        // edge as the address field's icons: its 16pt text-area padding plus half a control.
+        // Aligned centres mean the same distance from the glass edge as the address field's outer
+        // icons: its 16pt text-area padding, 2pt content inset and half a 44pt control.
         let expectedInset = BrowserToolbarView.floatingEmbeddedAddressBarIconInset
+        XCTAssertEqual(expectedInset, 40)
         XCTAssertEqual(first - capsule.minX, expectedInset, accuracy: 0.5)
         XCTAssertEqual(capsule.maxX - last, expectedInset, accuracy: 0.5)
+
+        let fire = try XCTUnwrap(sut.arrangedToolbarButtonViews.first { $0.accessibilityIdentifier == "Browser.Toolbar.Button.Fire" })
+        let fireCenter = window.convert(fire.center, from: fire.superview).x
+        XCTAssertEqual(fireCenter, capsule.midX, accuracy: 0.5)
     }
 
     func testWhenStandaloneFloatingThenOuterButtonsSitWhereTheCombinedChromeIconsDo() throws {
@@ -709,8 +726,8 @@ final class BrowserToolbarViewTests: XCTestCase {
         let last = try XCTUnwrap(centers.last)
         let capsule = sut.restingCapsuleFrame(in: window)
 
-        // Outer buttons land where the combined chrome's icons do.
-        let expectedInset = BrowserToolbarView.floatingEmbeddedAddressBarIconInset
+        // The buttons-only pill keeps its own inset; only the combined chrome follows the field's icons.
+        let expectedInset = BrowserToolbarView.floatingStandaloneButtonIconInset
         XCTAssertEqual(first - capsule.minX, expectedInset, accuracy: 0.5)
         XCTAssertEqual(capsule.maxX - last, expectedInset, accuracy: 0.5)
     }
@@ -755,20 +772,6 @@ final class BrowserToolbarViewTests: XCTestCase {
         view.widthAnchor.constraint(equalToConstant: width).isActive = true
         view.heightAnchor.constraint(equalToConstant: 44).isActive = true
         return view
-    }
-
-    func testWhenButtonRowCollapsesThenEmbeddedOmnibarKeepsItsHeight() {
-        let fieldHeight: CGFloat = 48
-        let omnibar = UIView()
-        let toolbar = BrowserToolbarView(frame: .zero)
-        toolbar.setFloatingStyleEnabled(true)
-        toolbar.setOmnibarView(omnibar, height: fieldHeight)
-
-        let collapsedHeight = toolbar.setButtonRowCollapseProgress(1, reduceMotion: false)
-        toolbar.frame = CGRect(x: 0, y: 0, width: 390, height: collapsedHeight)
-        toolbar.layoutIfNeeded()
-
-        XCTAssertEqual(omnibar.bounds.height, fieldHeight, accuracy: 0.5)
     }
 
     func testWhenNotFloatingThenCombinedChromeHeightKeepsLegacyPadding() {

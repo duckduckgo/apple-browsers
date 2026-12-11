@@ -245,11 +245,7 @@ extension URL {
     // MARK: ATB
 
     static var devMode: String {
-#if DEBUG
-        return "?test=1"
-#else
-        return ""
-#endif
+        BuildFlags.isProductionBuild ? "" : "?test=1"
     }
 
     static let atb = "\(Self.duckDuckGo)atb.js\(devMode)"
@@ -931,7 +927,20 @@ extension URL {
 
     static var fullDiskAccess = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
 
+    static var screenRecordingSystemSettings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
+
     static var touchIDAndPassword = URL(string: "x-apple.systempreferences:com.apple.preferences.password")!
+
+    static let systemNotificationSettings = URL(string: "x-apple.systempreferences:com.apple.preference.notifications")!
+
+    static func systemNotificationSettings(for bundleIdentifier: String?) -> URL {
+        guard #available(macOS 13, *), let bundleIdentifier, !bundleIdentifier.isEmpty,
+              var components = URLComponents(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") else {
+            return systemNotificationSettings
+        }
+        components.queryItems = [URLQueryItem(name: "id", value: bundleIdentifier)]
+        return components.url ?? systemNotificationSettings
+    }
 
     // MARK: - Blob URLs
 

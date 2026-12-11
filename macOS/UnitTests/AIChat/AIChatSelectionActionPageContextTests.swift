@@ -19,7 +19,9 @@
 import AIChat
 import AppKit
 import Combine
+import Common
 import DDGNavigation
+@_spi(Testing) import PixelKit
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
@@ -32,20 +34,29 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
     private var config: DummyAIChatConfig!
     private var coordinator: SelectionActionAIChatCoordinatorMock!
     private var pageContext: PageContextMock!
+    private var pixelFiring: PixelKitMock!
+    /// Made on first use: making a tab reads the Autofill keychain, which can ask for the keychain password outside CI.
+    private lazy var currentTab: Tab? = Tab(content: .url(URL(string: "https://example.es/")!, credential: nil, source: .ui))
+    private var onExtract: (() -> Void)?
 
     override func setUp() {
         super.setUp()
         config = DummyAIChatConfig()
         config.shouldDisplaySummarizationMenuItem = true
         config.shouldDisplayTranslationMenuItem = true
+        config.shouldDisplaySelectionContextMenuItem = true
         coordinator = SelectionActionAIChatCoordinatorMock()
         pageContext = PageContextMock()
+        pixelFiring = PixelKitMock()
     }
 
     override func tearDown() {
         config = nil
         coordinator = nil
         pageContext = nil
+        pixelFiring = nil
+        currentTab = nil
+        onExtract = nil
         super.tearDown()
     }
 
@@ -57,7 +68,7 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
     }
 
     func testTranslateSuppressesAutoPageContext() {
-        makeTranslator().translate(.init(text: "selected", websiteURL: URL(string: "https://example.com"), websiteTitle: "Example", websiteTLD: "example.com", sourceLanguage: "en"))
+        makeTranslator().translate(.init(text: "selected", websiteURL: URL(string: "https://example.com"), websiteTitle: "Example", websiteTLD: "example.com", sourceLanguage: "en", source: .contextMenu))
 
         XCTAssertEqual(pageContext.suppressCallCount, 1)
         XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 1)
@@ -80,24 +91,287 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
     }
 
+    // MARK: - Pixels
+
+    /// The `source` values are a contract with the pixel definitions.
+    func testTranslateFiresPixelWithSource() {
+        for source in AIChatSelectionActionSource.allCases {
+            makeTranslator().translate(.init(text: "selected", websiteURL: nil, websiteTitle: nil, websiteTLD: nil, sourceLanguage: nil, source: source))
+        }
+
+        XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "context-menu"], ["source": "keyboard-shortcut"], ["source": "selection-toolbar"]])
+    }
+
+    func testAttachSelectionFiresPixelWithSource() {
+        for source in AIChatSelectionActionSource.allCases {
+            makeAttacher().attach(text: "selected", url: nil, source: source)
+        }
+
+        XCTAssertEqual(firedParameters(named: "aichat_attach_selection"), [["source": "context-menu"], ["source": "keyboard-shortcut"], ["source": "selection-toolbar"]])
+        XCTAssertEqual(pageContext.appendSelectionContextCallCount, 3)
+    }
+
+    func testTranslateDoesNothingWhenMenuItemDisabled() {
+        config.shouldDisplayTranslationMenuItem = false
+        makeTranslator().translate(.init(text: "selected", websiteURL: nil, websiteTitle: nil, websiteTLD: nil, sourceLanguage: nil, source: .keyboardShortcut))
+
+        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+    }
+
+    // MARK: - Page translation
+
+    func testTranslateCurrentPageRevealsAutoSubmittedQueryWithPage() async throws {
+        let page = AIChatPageContextData(title: "Página", favicon: [], url: "https://example.es/", content: "Hola", truncated: false, fullContentLength: 4)
+
+        await makeTranslator(pageContent: page).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealedPrompts.count, 1)
+        let prompt = try XCTUnwrap(coordinator.revealedPrompts.first)
+        guard case .query(let query) = prompt.tool else { return XCTFail("Expected a query prompt, got \(String(describing: prompt.tool))") }
+        XCTAssertTrue(query.autoSubmit)
+        XCTAssertEqual(query.prompt, AIChatTranslator.pageTranslationQuery(targetLanguage: Locale.preferredLanguages.first ?? ""))
+        XCTAssertEqual(prompt.pageContext, .single(page))
+        XCTAssertEqual(firedParameters(named: "aichat_translate_text"), [["source": "translate-offer"]])
+        XCTAssertEqual(firedParameters(named: "aichat_sidebar_opened").map { $0?["source"] }, ["translate-offer"])
+        XCTAssertEqual(pageContext.suppressCallCount, 1)
+    }
+
+    func testTranslateCurrentPageDoesNothingWithoutPageContent() async {
+        await makeTranslator(pageContent: nil).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertTrue(firedParameters(named: "aichat_translate_text").isEmpty)
+        XCTAssertEqual(pageContext.suppressCallCount, 0)
+    }
+
+    func testTranslateCurrentPageDoesNothingWhenPageHasNoContent() async {
+        let page = AIChatPageContextData(title: "Empty", favicon: [], url: "https://example.es/", content: "", truncated: false, fullContentLength: 0)
+
+        await makeTranslator(pageContent: page).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertTrue(firedParameters(named: "aichat_translate_text").isEmpty)
+    }
+
+    func testTranslateCurrentPageDoesNothingWhenPageIsNotAttachable() async {
+        pageContext.notAttachableURLs = [URL(string: "https://example.es/")!]
+        var didExtract = false
+        onExtract = { didExtract = true }
+
+        await makeTranslator(pageContent: .translatablePage).translateCurrentPage()
+
+        XCTAssertFalse(didExtract)
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertTrue(firedParameters(named: "aichat_translate_text").isEmpty)
+    }
+
+    func testTranslateCurrentPageDropsPageReadFromAnotherDocument() async {
+        let photo = AIChatPageContextData(title: "Photo", favicon: [], url: "https://example.es/photo.png", content: "x", truncated: false, fullContentLength: 1)
+        pageContext.notAttachableURLs = [URL(string: photo.url)!]
+
+        await makeTranslator(pageContent: photo).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertTrue(firedParameters(named: "aichat_translate_text").isEmpty)
+    }
+
+    func testTranslateCurrentPageDoesNothingOnNonWebTab() async {
+        currentTab = Tab(content: .newtab)
+
+        await makeTranslator(pageContent: .translatablePage).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+    }
+
+    func testTranslateCurrentPageDoesNothingWithoutCurrentTab() async {
+        currentTab = nil
+
+        await makeTranslator(pageContent: .translatablePage).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+    }
+
+    func testTranslateCurrentPageDropsPageWhenTabChangesDuringExtraction() async {
+        onExtract = { [unowned self] in
+            currentTab = Tab(content: .url(URL(string: "https://other.example/")!, credential: nil, source: .ui))
+        }
+
+        await makeTranslator(pageContent: .translatablePage).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertTrue(firedParameters(named: "aichat_translate_text").isEmpty)
+    }
+
+    func testTranslateCurrentPageDropsPageWhenTabNavigatesDuringExtraction() async {
+        let tab = currentTab
+        onExtract = {
+            _ = tab?.setContent(.url(URL(string: "https://example.es/otra")!, credential: nil, source: .ui))
+        }
+
+        await makeTranslator(pageContent: .translatablePage).translateCurrentPage()
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertTrue(firedParameters(named: "aichat_translate_text").isEmpty)
+    }
+
+    func testTranslateCurrentPageDoesNothingWhenMenuItemDisabled() async {
+        config.shouldDisplayTranslationMenuItem = false
+        let page = AIChatPageContextData(title: "T", favicon: [], url: "https://example.com/", content: "c", truncated: false, fullContentLength: 1)
+
+        await makeTranslator(pageContent: page).translateCurrentPage()
+
+        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+    }
+
+    func testPageTranslationQueryNamesLanguageWithoutRegionAndKeepsScript() {
+        let cases: [(code: String, name: String)] = [
+            ("en-UY", "English"), ("es-ES", "Spanish"), ("pt-BR", "Portuguese"), ("es-419", "Spanish"), ("en", "English"),
+            ("zh-Hant-TW", "Chinese, Traditional"), ("zh-Hans-CN", "Chinese, Simplified"), ("sr-Latn-RS", "Serbian (Latin)")
+        ]
+        for (code, name) in cases {
+            XCTAssertEqual(AIChatTranslator.pageTranslationQuery(targetLanguage: code),
+                           "Translate this page into \(name) and summarize it.", code)
+        }
+    }
+
+    func testPageTranslationQueryFallsBackToRawIdentifierForUnknownCode() {
+        XCTAssertEqual(AIChatTranslator.pageTranslationQuery(targetLanguage: "zz-ZZ"),
+                       "Translate this page into zz-ZZ and summarize it.")
+    }
+
+    func testAttachSelectionDoesNothingWhenMenuItemDisabled() {
+        config.shouldDisplaySelectionContextMenuItem = false
+        makeAttacher().attach(text: "selected", url: nil, source: .keyboardShortcut)
+
+        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
+        XCTAssertEqual(pageContext.appendSelectionContextCallCount, 0)
+        XCTAssertEqual(coordinator.revealChatCallCount, 0)
+    }
+
+    private func firedParameters(named name: String) -> [[String: String]?] {
+        pixelFiring.actualFireCalls.filter { $0.pixel.name == name }.map(\.pixel.parameters)
+    }
+
+    // MARK: - Selection tools
+
+    /// The toolbar's request reaches the action that owns it, with what the user picked.
+    func testSelectionSkillExecutorRoutesEachRequest() throws {
+        config.shouldDisplayAnyAIChatFeature = true
+        let executor = SelectionSkillExecutor(summarizer: makeSummarizer(),
+                                              translator: makeTranslator(),
+                                              selectionContextAttacher: makeAttacher(),
+                                              skillRunner: makeSkillRunner(),
+                                              tld: TLD())
+        let page = URL(string: "https://example.com/article")
+
+        executor.perform(.translate(targetLanguage: "fr", sourceLanguage: "es"), text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.summarize, text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.skill(name: "explain-selection", prompt: "Explain the selected text."), text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+        executor.perform(.ask, text: "selected", websiteURL: page, websiteTitle: "Example", source: .contextMenu)
+
+        XCTAssertEqual(coordinator.revealedPrompts.count, 3)
+        guard case .translation(let translation) = coordinator.revealedPrompts[0].tool else { return XCTFail("Expected a translation") }
+        XCTAssertEqual(translation.targetLanguage, "fr")
+        XCTAssertEqual(translation.sourceLanguage, "es")
+        XCTAssertEqual(translation.sourceTLD, ".com")
+        guard case .summary(let summary) = coordinator.revealedPrompts[1].tool else { return XCTFail("Expected a summary") }
+        XCTAssertEqual(summary.text, "selected")
+        guard case .query(let query) = coordinator.revealedPrompts[2].tool else { return XCTFail("Expected a query") }
+        XCTAssertEqual(query.prompt, "Explain the selected text.")
+        XCTAssertTrue(query.autoSubmit)
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.content), ["selected"])
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.map(\.url), ["https://example.com/article"])
+        // Same favicon as Ask's chip.
+        XCTAssertEqual(coordinator.revealedPrompts[2].selections?.first?.favicon.map(\.href), [PageContextMock.favicon.href])
+        XCTAssertEqual(pageContext.appendSelectionContextCallCount, 1)
+        XCTAssertEqual(pageContext.suppressCallCount, 3)
+    }
+
+    /// Duck.ai reports where a new chat came from; a skill run from a selection has its own source.
+    func testSelectionSkillExecutorAttributesASkillsChatToTheSelectionSkill() {
+        config.shouldDisplayAnyAIChatFeature = true
+        let sourceHandler = AIChatConversationSourceHandler()
+        let executor = SelectionSkillExecutor(summarizer: makeSummarizer(),
+                                              translator: makeTranslator(),
+                                              selectionContextAttacher: makeAttacher(),
+                                              skillRunner: makeSkillRunner(sourceHandler: sourceHandler),
+                                              tld: TLD())
+
+        executor.perform(.skill(name: "explain-selection", prompt: "Explain the selected text."), text: "selected",
+                         websiteURL: URL(string: "https://example.com/article"), websiteTitle: "Example", source: .contextMenu)
+
+        XCTAssertEqual(sourceHandler.consumeData(), .contextualSelectionSkill)
+    }
+
+    /// Skills open the sidebar under their own source, so they aren't counted as another surface's.
+    func testSelectionSkillRunnerReportsTheSidebarItOpens() {
+        config.shouldDisplayAnyAIChatFeature = true
+
+        makeSkillRunner().run(prompt: "Explain the selected text.", text: "selected", url: nil, source: .selectionToolbar)
+        coordinator.isChatPresented = true
+        makeSkillRunner().run(prompt: "Explain the selected text.", text: "selected", url: nil, source: .selectionToolbar)
+
+        XCTAssertEqual(firedParameters(named: "aichat_sidebar_opened").compactMap { $0?["source"] }, ["selection-skill"])
+    }
+
+    func testSummarizeFiresPixelWithSource() {
+        for source in AIChatSelectionActionSource.allCases {
+            makeSummarizer(pixelFiring: pixelFiring).summarize(.init(text: "selected", websiteURL: nil, websiteTitle: nil, source: source))
+        }
+
+        XCTAssertEqual(firedParameters(named: "aichat_summarize_text"), [["source": "context-menu"], ["source": "keyboard-shortcut"], ["source": "selection-toolbar"]])
+    }
+
+    func testSelectionSkillRunnerDoesNothingWithDuckAIOff() {
+        config.shouldDisplayAnyAIChatFeature = false
+
+        makeSkillRunner().run(prompt: "Explain the selected text.", text: "selected", url: nil, source: .contextMenu)
+
+        XCTAssertEqual(coordinator.revealChatWithPromptCallCount, 0)
+        XCTAssertEqual(pageContext.suppressCallCount, 0)
+    }
+
     // MARK: - Factories
 
-    private func makeSummarizer() -> AIChatSummarizer {
+    private func makeSummarizer(pixelFiring: PixelFiring? = nil) -> AIChatSummarizer {
         AIChatSummarizer(aiChatMenuConfig: config,
                          aiChatCoordinator: coordinator,
                          aiChatTabOpener: SelectionActionAIChatTabOpenerMock(),
-                         pixelFiring: nil,
+                         pixelFiring: pixelFiring,
                          currentPageContextProvider: { [pageContext] in pageContext },
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
     }
 
-    private func makeTranslator() -> AIChatTranslator {
+    private func makeTranslator(pageContent: AIChatPageContextData? = nil) -> AIChatTranslator {
         AIChatTranslator(aiChatMenuConfig: config,
                          aiChatCoordinator: coordinator,
                          aiChatTabOpener: SelectionActionAIChatTabOpenerMock(),
-                         pixelFiring: nil,
+                         pixelFiring: pixelFiring,
                          currentPageContextProvider: { [pageContext] in pageContext },
+                         currentTabProvider: { [unowned self] in currentTab },
+                         pageContentExtractor: { [unowned self] _ in
+                             onExtract?()
+                             return pageContent
+                         },
                          aiChatConversationSourceHandler: AIChatConversationSourceHandler())
+    }
+
+    private func makeSkillRunner(sourceHandler: AIChatConversationSourceHandler = AIChatConversationSourceHandler()) -> AIChatSelectionSkillRunner {
+        AIChatSelectionSkillRunner(aiChatMenuConfig: config,
+                                   aiChatCoordinator: coordinator,
+                                   pixelFiring: pixelFiring,
+                                   currentPageContextProvider: { [pageContext] in pageContext },
+                                   aiChatConversationSourceHandler: sourceHandler)
+    }
+
+    private func makeAttacher() -> AIChatSelectionContextAttacher {
+        AIChatSelectionContextAttacher(aiChatMenuConfig: config,
+                                       aiChatCoordinator: coordinator,
+                                       pixelFiring: pixelFiring,
+                                       currentPageContextProvider: { [pageContext] in pageContext },
+                                       aiChatConversationSourceHandler: AIChatConversationSourceHandler())
     }
 
 }
@@ -109,9 +383,22 @@ private final class PageContextMock: PageContextProtocol {
     var appendSelectionContextCallCount = 0
     var suppressCallCount = 0
     var requestPageContextAttachmentCallCount = 0
+    var notAttachableURLs: Set<URL> = []
+
+    func isPageAttachable(at url: URL) -> Bool {
+        !notAttachableURLs.contains(url)
+    }
 
     func appendSelectionContext(_ selection: AIChatSelectionContextData) {
         appendSelectionContextCallCount += 1
+    }
+
+    static let favicon = AIChatPageContextData.PageContextFavicon(href: "data:image/png;base64,ZmF2aWNvbg==", rel: "icon")
+
+    func selectionWithEncodedFavicon(_ selection: AIChatSelectionContextData) -> AIChatSelectionContextData {
+        AIChatSelectionContextData(id: selection.id, title: selection.title, favicon: [Self.favicon], url: selection.url,
+                                   content: selection.content, truncated: selection.truncated,
+                                   fullContentLength: selection.fullContentLength, wordCount: selection.wordCount)
     }
 
     func suppressAutoPageContextForSelectionAction() {
@@ -121,11 +408,18 @@ private final class PageContextMock: PageContextProtocol {
     func requestPageContextAttachment() {
         requestPageContextAttachmentCallCount += 1
     }
+
+    func attachLinkedPage(_ url: URL) -> Task<LinkedPageContextLoadResult?, Never> {
+        Task { nil }
+    }
+
+    var linkedPageDomains = Set<String>()
 }
 
 private final class SelectionActionAIChatCoordinatorMock: AIChatCoordinating {
     var isChatPresented = false
-    var revealChatWithPromptCallCount = 0
+    var revealedPrompts: [AIChatNativePrompt] = []
+    var revealChatWithPromptCallCount: Int { revealedPrompts.count }
     var revealChatCallCount = 0
 
     func toggleSidebar() {}
@@ -135,13 +429,14 @@ private final class SelectionActionAIChatCoordinatorMock: AIChatCoordinating {
     func isChatPresentedForCurrentTab() -> Bool { isChatPresented }
     func sidebarHiddenAt(for tabID: TabIdentifier) -> Date? { nil }
     func sidebarHiddenAtForCurrentTab() -> Date? { nil }
+    func hasHiddenChat(for tabID: TabIdentifier) -> Bool { false }
     var sidebarPresenceDidChangePublisher: AnyPublisher<AIChatPresenceChange, Never> { Empty().eraseToAnyPublisher() }
     func isChatFloating(for tabID: TabIdentifier) -> Bool { false }
     var chatFloatingStateDidChangePublisher: AnyPublisher<TabIdentifier, Never> { Empty().eraseToAnyPublisher() }
     func focusFloatingWindow(for tabID: TabIdentifier) {}
     func closeFloatingWindow(for tabID: TabIdentifier) {}
     func closeChat(for tabID: TabIdentifier, withAnimation: Bool) {}
-    func revealChat(for prompt: AIChatNativePrompt) { revealChatWithPromptCallCount += 1 }
+    func revealChat(for prompt: AIChatNativePrompt) { revealedPrompts.append(prompt) }
     func revealChat() { revealChatCallCount += 1 }
 }
 
@@ -151,4 +446,8 @@ private struct SelectionActionAIChatTabOpenerMock: AIChatTabOpening {
     func openVoiceSession(inSourceCollection sourceCollection: TabCollectionViewModel?, behavior: LinkOpenBehavior) {}
     func openAIChatTab(withQuery query: String, inNewTabOf windowController: MainWindowController) {}
     func openAIChatTab(withQuery query: String, inNewWindowAt droppingPoint: NSPoint) {}
+}
+
+private extension AIChatPageContextData {
+    static let translatablePage = AIChatPageContextData(title: "Página", favicon: [], url: "https://example.es/", content: "Hola", truncated: false, fullContentLength: 4)
 }

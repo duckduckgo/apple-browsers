@@ -36,6 +36,7 @@ import PrivacyConfig
 import Subscription
 import SwiftUI
 import VPN
+import WebExtensions
 
 protocol OptionsButtonMenuDelegate: AnyObject {
 
@@ -54,6 +55,7 @@ protocol OptionsButtonMenuDelegate: AnyObject {
     func optionsButtonMenuRequestedPreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedAppearancePreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedAccessibilityPreferences(_ menu: NSMenu)
+    func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedDataBrokerProtection(_ menu: NSMenu)
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu)
     func optionsButtonMenuRequestedWinBackOfferPurchasePage(_ menu: NSMenu)
@@ -80,6 +82,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     private let emailManager: EmailManager
     private let fireproofDomains: FireproofDomains
     private let passwordManagerCoordinator: PasswordManagerCoordinating
+    private let webExtensionAvailability: WebExtensionAvailabilityProviding
     private let internalUserDecider: InternalUserDecider
     @MainActor
     private lazy var sharingMenu: NSMenu = SharingMenu(title: UserText.shareMenuItem, location: .moreOptionsMenu, delegate: self)
@@ -89,6 +92,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     private let freemiumDBPPresenter: FreemiumDBPPresenter
     private let appearancePreferences: AppearancePreferences
     private let dockCustomizer: DockCustomization
+    private let addToDockMenuAction: AddToDockMenuAction
     private let defaultBrowserPreferences: DefaultBrowserPreferences
     private let featureFlagger: FeatureFlagger
     private let freeTrialBadgePersistor: FreeTrialBadgePersisting
@@ -144,7 +148,11 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
          isFireWindowDefault: Bool = NSApp.delegateTyped.visualizeFireSettingsDecider.isOpenFireWindowByDefaultEnabled,
          syncDeviceButtonModel: SyncDeviceButtonModel = SyncDeviceButtonModel(),
          freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
-         winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager) {
+         winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager,
+         webExtensionAvailability: WebExtensionAvailabilityProviding = NSApp.delegateTyped.webExtensionAvailability,
+         addToDockMenuAction: AddToDockMenuAction) {
+
+        self.addToDockMenuAction = addToDockMenuAction
 
         self.tabCollectionViewModel = tabCollectionViewModel
         self.bookmarkManager = bookmarkManager
@@ -173,6 +181,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         self.isFireWindowDefault = isFireWindowDefault
         self.syncDeviceButtonModel = syncDeviceButtonModel
         self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
+        self.webExtensionAvailability = webExtensionAvailability
 
         super.init(title: "")
 
@@ -190,7 +199,9 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
     @MainActor
     private func setupMenuItems() {
-        addUpdateItem()
+        if !addUpdatePromptItem() {
+            addUpdateItem()
+        }
 
         let feedbackString: String = {
             guard internalUserDecider.isInternalUser else {
@@ -208,8 +219,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
                                                    featureFlagger: featureFlagger)
         addItem(feedbackMenuItem)
 
-        if dockCustomizer.supportsAddingToDock,
-           dockCustomizer.isAddedToDock == false {
+        if addToDockMenuAction.canShowMenuItem {
 
             if dockCustomizer.shouldShowNotification {
                 let addToDockMenuItem = NSMenuItem(action: #selector(addToDock(_:)))
@@ -295,8 +305,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
     @MainActor
     @objc func addToDock(_ sender: NSMenuItem) {
-        guard dockCustomizer.supportsAddingToDock, dockCustomizer.addToDock() else { return }
-        PixelKit.fire(GeneralPixel.userAddedToDockFromMoreOptionsMenu, frequency: .dailyAndStandard)
+        addToDockMenuAction.perform(from: .moreOptionsMenu)
     }
 
     @MainActor
@@ -420,6 +429,10 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         actionDelegate?.optionsButtonMenuRequestedAccessibilityPreferences(self)
     }
 
+    @objc func openExtensionsPreferences(_ sender: NSMenuItem) {
+        actionDelegate?.optionsButtonMenuRequestedExtensionsPreferences(self)
+    }
+
     @objc func openSubscriptionPurchasePage(_ sender: NSMenuItem) {
         PixelKit.fire(MoreOptionsMenuPixel.subscriptionActionClicked, frequency: .daily)
         if let status = subscriptionAppMenuStatus {
@@ -508,13 +521,56 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         updateMenuItem = menuItem
         addItem(menuItem)
 
-        if StandardApplicationBuildType().isSparkleBuild,
-           let releaseNotes = NSApp.mainMenuTyped.releaseNotesMenuItem.copy() as? NSMenuItem {
-            releaseNotes.withImage(DesignSystemImages.Glyphs.Size12.note, visibleOnMacOS27: true)
-            addItem(releaseNotes)
+        addReleaseNotesItemIfNeeded()
+        addItem(NSMenuItem.separator())
+    }
+
+    private func addReleaseNotesItemIfNeeded() {
+        guard StandardApplicationBuildType().isSparkleBuild,
+              let releaseNotes = NSApp.mainMenuTyped.releaseNotesMenuItem.copy() as? NSMenuItem else {
+            return
+        }
+        releaseNotes.withImage(DesignSystemImages.Glyphs.Size12.note, visibleOnMacOS27: true)
+        addItem(releaseNotes)
+    }
+
+    /// Adds the prominent update row or card in place of the regular update item at the stages that call for it.
+    /// - Returns: Whether a prompt was added.
+    @MainActor
+    private func addUpdatePromptItem() -> Bool {
+        guard AppVersion.runType != .uiTests,
+              let updateController = Application.appDelegate.updateController,
+              let update = updateController.latestUpdate,
+              let menuPrompt = updateController.pendingUpdatePromptStage.prominentMenuPrompt else {
+            return false
         }
 
+        let style: UpdateBannerView.Style
+        let surface: UpdatePromptSurface
+        switch menuPrompt {
+        case .row:
+            style = .row(title: updateController.updateBannerRowTitle)
+            surface = .menuRow
+        case .card:
+            style = .card
+            surface = .menuCard
+        }
+
+        let banner = UpdateBannerView(style: style,
+                                      version: update.version,
+                                      buttonTitle: updateController.updateBannerButtonTitle) { [weak self] in
+            self?.cancelTracking()
+            UpdateClickReporter().reportClick(on: surface)
+            updateController.runUpdateFromPrompt()
+        }
+
+        let item = NSMenuItem()
+        item.view = banner.embeddedInMenuItemView()
+        addItem(item)
+
+        addReleaseNotesItemIfNeeded()
         addItem(NSMenuItem.separator())
+        return true
     }
 
     private func addWindowItems() {
@@ -624,6 +680,13 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
             .withImage(moreOptionsMenuIconsProvider.passwordsIcon, visibleOnMacOS27: true)
             .withSubmenu(loginsSubMenu)
             .withAccessibilityIdentifier("MoreOptionsMenu.autofill")
+
+        if webExtensionAvailability.isExtensionManagementAvailable {
+            addItem(withTitle: UserText.extensionsSettingsTitle, action: #selector(openExtensionsPreferences), keyEquivalent: "")
+                .targetting(self)
+                .withImage(moreOptionsMenuIconsProvider.passwordManagerExtensionsIcon, visibleOnMacOS27: true)
+                .withAccessibilityIdentifier("MoreOptionsMenu.extensions")
+        }
 
         if syncDeviceButtonModel.shouldShowSyncButton {
             addItem(withTitle: UserText.sync, action: #selector(startSync), keyEquivalent: "")
@@ -814,7 +877,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
     override func performActionForItem(at index: Int) {
         if let item = item(at: index), item == updateMenuItem {
-            PixelKit.fire(MoreOptionsMenuPixel.updateActionClicked, frequency: .daily)
+            UpdateClickReporter().reportClick(on: .menuItem)
         }
         super.performActionForItem(at: index)
     }
@@ -1465,7 +1528,7 @@ final class SubscriptionSubMenu: NSMenu, NSMenuDelegate {
         if features.contains(.dataBrokerProtection) {
             addItem(dataBrokerProtectionItem)
         }
-        if features.contains(.paidAIChat) && featureFlagger.isFeatureOn(.paidAIChat) {
+        if features.contains(.paidAIChat) {
             addItem(paidAIChatItem)
         }
         if features.contains(.identityTheftRestoration) || features.contains(.identityTheftRestorationGlobal) {

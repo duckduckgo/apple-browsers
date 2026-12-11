@@ -40,9 +40,9 @@ class TabViewCell: UICollectionViewCell {
 
         static let swipeToDeleteAlpha: CGFloat = 0.5
 
-        static var borderRadius: CGFloat { AppRebrand.isAppRebranded() ? 28.0 : 14.0 }
+        static let borderRadius: CGFloat = 28.0
 
-        static var cellCornerRadius: CGFloat { AppRebrand.isAppRebranded() ? 26.0 : 12.0 }
+        static let cellCornerRadius: CGFloat = 26.0
         static let cellHeaderHeight: CGFloat = 36.0 + 4.0 // height + top padding
         static let cellLogoSize: CGFloat = 68.0
 
@@ -247,27 +247,11 @@ class TabViewCell: UICollectionViewCell {
         return asset
     }
 
-    private static let legacyLogoImage: UIImage = {
-        let renderFormat = UIGraphicsImageRendererFormat.default()
-        renderFormat.opaque = false
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: Constants.cellLogoSize,
-                                                            height: Constants.cellLogoSize),
-                                               format: renderFormat)
-        return renderer.image { _ in
-            UIImage(rebrandable: "duckduckgo-favicon-128x128")?.draw(in: CGRect(x: 0,
-                                                     y: 0,
-                                                     width: Constants.cellLogoSize,
-                                                     height: Constants.cellLogoSize))
-        }
-    }()
-
     static func logoImage(for tab: Tab?) -> UIImage {
         if let tab, tab.fireTab {
             return DesignSystemImages.Color.Size96.fireTab
-        } else if AppRebrand.isAppRebranded() {
-            return DesignSystemImages.Color.Size96.duckDuckGo
         } else {
-            return legacyLogoImage
+            return DesignSystemImages.Color.Size96.duckDuckGo
         }
     }
 
@@ -501,10 +485,14 @@ class TabViewCell: UICollectionViewCell {
                 preview: UIImage?,
                 isFireModeEnabled: Bool,
                 duckAIGridItem: DuckAIGridItem? = nil,
+                showsTypeChip: Bool = true,
                 thumbnailLoader: DuckAIThumbnailLoading? = nil) {
         self.tab = tab
         self.isSelectionModeEnabled = isSelectionModeEnabled
         self.isFireModeEnabled = isFireModeEnabled
+        accessibilityIdentifier = "TabSwitcher.Tab.\(tab.uid)"
+        title.accessibilityIdentifier = "TabSwitcher.Tab.Open"
+        removeButton.accessibilityIdentifier = "TabSwitcher.Tab.Close"
 
         if !isDeleting {
             isHidden = false
@@ -551,6 +539,7 @@ class TabViewCell: UICollectionViewCell {
             }
 
             configureAIContent(duckAIGridItem: duckAIGridItem,
+                               showsTypeChip: showsTypeChip,
                                screenshotPreview: preview,
                                thumbnailLoader: thumbnailLoader)
 
@@ -564,7 +553,7 @@ class TabViewCell: UICollectionViewCell {
             updateEmptyTabLabel(for: tab)
             link?.isHidden = false
             link?.text = UserText.homeTabSearchAndFavorites
-            favicon.image = UIImage(rebrandable: "duckduckgo-favicon-128x128")
+            favicon.image = UIImage(resource: .duckduckgoFavicon128X128)
             unread.isHidden = true
             self.preview?.isHidden = !tab.viewed
             title.isHidden = !tab.viewed
@@ -632,6 +621,7 @@ class TabViewCell: UICollectionViewCell {
     /// Chooses what fills an AI tab's preview slot: the bare-empty new-tab logo, the rich card,
     /// or the screenshot fallback.
     private func configureAIContent(duckAIGridItem: DuckAIGridItem?,
+                                    showsTypeChip: Bool,
                                     screenshotPreview: UIImage?,
                                     thumbnailLoader: DuckAIThumbnailLoading?) {
         if case .empty(nil, nil) = duckAIGridItem {
@@ -641,7 +631,7 @@ class TabViewCell: UICollectionViewCell {
             preview?.image = DesignSystemImages.Color.Size96.duckAI
             preview?.contentMode = .center
         } else if let item = duckAIGridItem {
-            richCardContainer?.configure(with: item)
+            richCardContainer?.configure(with: item, showsTypeChip: showsTypeChip)
             richCardContainer?.isHidden = false
             preview?.isHidden = true
             startThumbnailLoadIfNeeded(for: item, loader: thumbnailLoader)

@@ -32,8 +32,16 @@ struct PageContextCollectionPayload: Codable {
     let error: String?
 }
 
-struct PageContextResponse: Codable {
+/// With `pageContextError` set, `pageContext` is nil and Duck.ai shows its "No page content available" error.
+struct PageContextResponse: Codable, Equatable {
+    enum PageContextError: String, Codable {
+        case unavailable
+    }
+
     let pageContext: AIChatPageContextData?
+    var pageContextError: PageContextError?
+
+    static let unavailable = PageContextResponse(pageContext: nil, pageContextError: .unavailable)
 }
 
 struct SelectionContextResponse: Codable {
@@ -49,6 +57,8 @@ final class PageContextUserScript: NSObject, Subfeature {
     weak var broker: UserScriptMessageBroker?
     weak var webView: WKWebView?
     let messageOriginPolicy: MessageOriginPolicy = .all
+    /// Page context describes the tab's document, so an iframe must not be able to supply it.
+    let messageFramePolicy: MessageFramePolicy = .mainFrame
 
     private let collectionResultSubject = PassthroughSubject<PageContextCollectionResult, Never>()
     private var cancellables: Set<AnyCancellable> = []
@@ -88,20 +98,19 @@ final class PageContextUserScript: NSObject, Subfeature {
     /// then `cancelAll()` cancels the loser. No shared mutable state is needed.
     ///
     /// - Parameter timeout: Maximum time in seconds to wait for the page script to respond. Defaults to 5 seconds.
-    /// - Returns: The collected page context data, or `nil` if the timeout expires or collection fails.
+    /// - Returns: The collection result, or `nil` if the timeout expires first.
     @MainActor
-    func collectAndWait(timeout: TimeInterval = 5) async -> AIChatPageContextData? {
+    func collectResultAndWait(timeout: TimeInterval = 5) async -> PageContextCollectionResult? {
         collect()
 
         // Bridge the Combine subject into an AsyncStream so we can use it in a task group.
         // Takes only the first value, then finishes. Cancellation tears down the subscription.
-        let stream = AsyncStream<AIChatPageContextData?> { continuation in
+        let stream = AsyncStream<PageContextCollectionResult> { continuation in
             var cancellable: AnyCancellable?
             cancellable = collectionResultSubject
                 .first()
                 .sink { result in
-                    // A failed collection yields nil, same as the timeout branch below.
-                    continuation.yield(result.pageContext)
+                    continuation.yield(result)
                     continuation.finish()
                     cancellable?.cancel()
                 }
@@ -112,7 +121,7 @@ final class PageContextUserScript: NSObject, Subfeature {
 
         // Race the collection result against the timeout.
         // The first task to complete provides the return value; the other is cancelled.
-        return await withTaskGroup(of: AIChatPageContextData?.self) { group in
+        return await withTaskGroup(of: PageContextCollectionResult?.self) { group in
             group.addTask {
                 for await result in stream { return result }
                 return nil
@@ -125,6 +134,12 @@ final class PageContextUserScript: NSObject, Subfeature {
             group.cancelAll()
             return result ?? nil
         }
+    }
+
+    /// `collectResultAndWait` with a failed collection and a timeout both reported as `nil`.
+    @MainActor
+    func collectAndWait(timeout: TimeInterval = 5) async -> AIChatPageContextData? {
+        await collectResultAndWait(timeout: timeout)?.pageContext
     }
 
     func handler(forMethodNamed methodName: String) -> Subfeature.Handler? {

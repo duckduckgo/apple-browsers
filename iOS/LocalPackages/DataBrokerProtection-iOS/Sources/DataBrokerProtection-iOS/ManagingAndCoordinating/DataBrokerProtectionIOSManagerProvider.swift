@@ -54,11 +54,11 @@ public class DataBrokerProtectionIOSManagerProvider {
                                   quickLinkOpenURLHandler: @escaping (URL) -> Void,
                                   feedbackViewCreator: @escaping () -> (any View),
                                   eventsHandler: EventMapping<JobEvent>,
-                                  applicationNameForUserAgentProvider: @escaping () -> String?,
                                   freemiumDBPUserStateManager: FreemiumDBPUserStateManaging,
                                   profileStateManager: DBPProfileStateManaging,
                                   isWebViewInspectable: Bool = false,
                                   freeTrialConversionService: FreeTrialConversionInstrumentationService? = nil,
+                                  vpnBypassService: VPNBypassFeatureProvider?,
                                   contentBlocking: DBPWebViewContentBlocking) -> DataBrokerProtectionIOSManager? {
         let sharedPixelsHandler = DataBrokerProtectionSharedPixelsHandler(pixelKit: pixelKit, platform: .iOS)
         let iOSPixelsHandler = IOSPixelsHandler(pixelKit: pixelKit)
@@ -92,10 +92,10 @@ public class DataBrokerProtectionIOSManagerProvider {
                 sharedPixelsHandler: sharedPixelsHandler,
                 wideEvent: wideEvent,
                 eventsHandler: eventsHandler,
-                applicationNameForUserAgentProvider: applicationNameForUserAgentProvider,
                 contentBlocking: contentBlocking,
                 dbpSettings: dbpSettings,
-                contentScopeProperties: contentScopeProperties
+                contentScopeProperties: contentScopeProperties,
+                vpnBypassService: vpnBypassService
             )
         }
 
@@ -127,10 +127,10 @@ public class DataBrokerProtectionIOSManagerProvider {
                                            sharedPixelsHandler: EventMapping<DataBrokerProtectionSharedPixels>,
                                            wideEvent: WideEventManaging,
                                            eventsHandler: EventMapping<JobEvent>,
-                                           applicationNameForUserAgentProvider: @escaping () -> String?,
                                            contentBlocking: DBPWebViewContentBlocking,
                                            dbpSettings: DataBrokerProtectionSettings,
-                                           contentScopeProperties: ContentScopeProperties) throws -> DBPVaultResources {
+                                           contentScopeProperties: ContentScopeProperties,
+                                           vpnBypassService: VPNBypassFeatureProvider?) throws -> DBPVaultResources {
         let fakeBroker = DataBrokerDebugFlagFakeBroker()
         let databaseURL = DefaultDataBrokerProtectionDatabaseProvider.databaseFilePath(directoryName: DatabaseConstants.directoryName, fileName: DatabaseConstants.fileName)
         let vaultFactory = createDataBrokerProtectionSecureVaultFactory(appGroupName: nil, databaseFileURL: databaseURL)
@@ -150,7 +150,8 @@ public class DataBrokerProtectionIOSManagerProvider {
         let operationQueue = OperationQueue()
         let jobProvider = BrokerProfileJobProvider()
         let mismatchCalculator = DefaultMismatchCalculator(database: database,
-                                                           pixelHandler: sharedPixelsHandler)
+                                                           pixelHandler: sharedPixelsHandler,
+                                                           settings: dbpSettings)
 
         let queueManager = JobQueueManager(jobQueue: operationQueue,
                                            jobProvider: jobProvider,
@@ -185,8 +186,7 @@ public class DataBrokerProtectionIOSManagerProvider {
             emailConfirmationDataService: emailConfirmationDataService,
             captchaService: captchaService,
             featureFlagger: featureFlagger,
-            applicationNameForUserAgentProvider: applicationNameForUserAgentProvider,
-            vpnBypassService: nil,
+            vpnBypassService: vpnBypassService,
             jobSortPredicate: BrokerJobDataComparators.byPriorityForBackgroundTask,
             wideEvent: wideEvent,
             contentBlocking: contentBlocking,
@@ -203,7 +203,9 @@ public class DataBrokerProtectionIOSManagerProvider {
                                         settings: dbpSettings,
                                         vault: vault,
                                         authenticationManager: authenticationManager,
-                                        localBrokerProvider: localBrokerService)
+                                        pixelHandler: sharedPixelsHandler,
+                                        localBrokerProvider: localBrokerService,
+                                        privacyConfigurationManager: privacyConfigurationManager)
             },
             engagementPixelsRepository: DataBrokerProtectionEngagementPixelsUserDefaults(userDefaults: .dbp)
         )

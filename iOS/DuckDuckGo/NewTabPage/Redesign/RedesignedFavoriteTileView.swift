@@ -43,4 +43,22 @@ struct RedesignedFavoriteTileView<Icon: View>: View {
 enum RedesignedFavoriteTileMetrics {
     static let iconToTitleSpacing: CGFloat = 8
     static let titleLineLimit = 2
+    static let tileSize: CGFloat = 56
+    static let cornerRadius: CGFloat = 16
+
+    static var tileShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    }
+}
+
+private struct FavoriteTileSizeKey: EnvironmentKey {
+    static let defaultValue = RedesignedFavoriteTileMetrics.tileSize
+}
+
+extension EnvironmentValues {
+    /// Favorite tile side length, smaller than `RedesignedFavoriteTileMetrics.tileSize` when grid columns are narrower.
+    var favoriteTileSize: CGFloat {
+        get { self[FavoriteTileSizeKey.self] }
+        set { self[FavoriteTileSizeKey.self] = newValue }
+    }
 }

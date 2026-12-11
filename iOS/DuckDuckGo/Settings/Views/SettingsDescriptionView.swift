@@ -29,7 +29,7 @@ struct SettingsDescription {
     let explanation: String?
 
     init(imageName: String, title: String, status: StatusIndicator?, explanation: String?) {
-        self.image = Image(rebrandable: imageName)
+        self.image = Image(imageName)
         self.title = title
         self.status = status
         self.explanation = explanation
@@ -53,6 +53,7 @@ struct SettingsDescriptionView: View {
         VStack(spacing: 8) {
             content.image
                 .resizable()
+                .scaledToFit()
                 .frame(width: 128, height: 96)
 
             Text(content.title)

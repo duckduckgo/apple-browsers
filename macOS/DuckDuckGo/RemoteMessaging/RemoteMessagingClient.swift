@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import AppKit
 import Combine
 import Common
@@ -117,7 +118,9 @@ final class RemoteMessagingClient: RemoteMessagingProcessing {
         configurationURLProvider: ConfigurationURLProviding,
         themeManager: ThemeManaging,
         dbpDataManagerProvider: (() -> DataBrokerProtectionDataManaging?)? = nil,
-        isReturningUser: @escaping () -> Bool?
+        isReturningUser: @escaping () -> Bool?,
+        aiChatBonusStateProvider: AIChatBonusStateProviding,
+        isWebExtensionsInstalled: @escaping @MainActor () -> Bool = { false }
     ) {
         let provider = RemoteMessagingConfigMatcherProvider(
             database: database,
@@ -130,7 +133,9 @@ final class RemoteMessagingClient: RemoteMessagingProcessing {
             featureFlagger: featureFlagger,
             themeManager: themeManager,
             dbpDataManagerProvider: dbpDataManagerProvider,
-            isReturningUser: isReturningUser
+            isReturningUser: isReturningUser,
+            aiChatBonusStateProvider: aiChatBonusStateProvider,
+            isWebExtensionsInstalled: isWebExtensionsInstalled
         )
         self.init(
             remoteMessagingDatabase: remoteMessagingDatabase,

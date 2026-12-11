@@ -27,9 +27,18 @@ protocol WhatsNewDisplayModelMapping {
         onMessageAppear: @escaping () -> Void,
         onItemAppear: @escaping (_ itemId: String) -> Void,
         onItemAction: @escaping (_ action: RemoteAction, _ itemId: String) async -> Void,
-        onPrimaryAction: @escaping (RemoteAction) async -> Void,
-        onDismiss: @escaping () -> Void
+        onPrimaryAction: @escaping (RemoteAction) async -> Void
     ) -> RemoteMessagingUI.CardsListDisplayModel?
+}
+
+extension RemotePlaceholder {
+    /// The What's New header uses its own artwork for some placeholders, so New Tab Page messages keep theirs.
+    var whatsNewHeaderIcon: String {
+        switch self {
+        case .ddgAnnounce: "WhatsNewDDGAnnouncement"
+        default: rawValue
+        }
+    }
 }
 
 struct WhatsNewDisplayModelMapper: WhatsNewDisplayModelMapping {
@@ -48,15 +57,13 @@ struct WhatsNewDisplayModelMapper: WhatsNewDisplayModelMapping {
     ///   - message: The remote message to map
     ///   - onItemAction: Closure called when an item action is tapped
     ///   - onPrimaryAction: Closure called when the primary action is tapped
-    ///   - onDismiss: Closure called after primary action completes
     /// - Returns: CardsListDisplayModel if message is cardsList, nil otherwise
     func makeDisplayModel(
         from message: RemoteMessageModel,
         onMessageAppear: @escaping () -> Void,
         onItemAppear: @escaping (_ itemId: String) -> Void,
         onItemAction: @escaping (_ action: RemoteAction, _ itemId: String) async -> Void,
-        onPrimaryAction: @escaping (RemoteAction) async -> Void,
-        onDismiss: @escaping () -> Void
+        onPrimaryAction: @escaping (RemoteAction) async -> Void
     ) -> RemoteMessagingUI.CardsListDisplayModel? {
 
         func mapRemoteListItems(_ remoteListItems: [RemoteMessageModelType.ListItem]) -> [RemoteMessagingUI.CardsListDisplayModel.Item] {
@@ -138,7 +145,7 @@ struct WhatsNewDisplayModelMapper: WhatsNewDisplayModelMapping {
 
         return RemoteMessagingUI.CardsListDisplayModel(
             screenTitle: mainTitleText,
-            icon: placeholder?.rawValue,
+            icon: placeholder?.whatsNewHeaderIcon,
             preloadedHeaderImage: preloadedHeaderImage,
             headerImageUrl: imageUrl,
             loadHeaderImage: loadHeaderImage,
@@ -152,7 +159,7 @@ struct WhatsNewDisplayModelMapper: WhatsNewDisplayModelMapping {
             onAppear: onMessageAppear,
             primaryAction: (
                 title: primaryActionText,
-                action: makeAction(for: primaryAction, handler: onPrimaryAction, andDismiss: onDismiss)
+                action: makeAction(for: primaryAction, handler: onPrimaryAction)
             )
         )
     }
@@ -206,13 +213,11 @@ struct WhatsNewDisplayModelMapper: WhatsNewDisplayModelMapping {
     // For actions without ID (primary action)
     private func makeAction(
         for remoteAction: RemoteAction,
-        handler: @escaping (RemoteAction) async -> Void,
-        andDismiss dismissAction: (() -> Void)? = nil
+        handler: @escaping (RemoteAction) async -> Void
     ) -> () -> Void {
         return {
             Task { @MainActor in
                 await handler(remoteAction)
-                dismissAction?()
             }
         }
     }

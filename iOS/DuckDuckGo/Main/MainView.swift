@@ -75,7 +75,8 @@ class MainViewFactory {
                                     daxEasterEggLogoStore: DaxEasterEggLogoStoring = DaxEasterEggLogoStore(),
                                     daxEasterEggPresenter: DaxEasterEggPresenting? = nil,
                                     mobileCustomization: MobileCustomization,
-                                    duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil) -> MainViewCoordinator {
+                                    duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
+                                    duckAiFireModeStorageHandler: DuckAiNativeStorageHandling? = nil) -> MainViewCoordinator {
 
         let presenter = daxEasterEggPresenter ?? DaxEasterEggPresenter(logoStore: daxEasterEggLogoStore, featureFlagger: featureFlagger)
         let omnibarDependencies = OmnibarDependencies(voiceSearchHelper: voiceSearchHelper,
@@ -87,7 +88,8 @@ class MainViewFactory {
                                                       appSettings: appSettings,
                                                       daxEasterEggPresenter: presenter,
                                                       mobileCustomization: mobileCustomization,
-                                                      duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+                                                      duckAiNativeStorageHandler: duckAiNativeStorageHandler,
+                                                      duckAiFireModeStorageHandler: duckAiFireModeStorageHandler)
 
         let factory = MainViewFactory(parentController: parentController,
                                       omnibarDependencies: omnibarDependencies,
@@ -150,6 +152,7 @@ extension MainViewFactory {
     private func createViews() {
         createLogoBackground()
         createContentContainer()
+        createContextualSidebarContainer()
         createSuggestionTrayContainer()
         createFocusedStateBackground()
         createUnifiedInputContentContainer()
@@ -373,11 +376,33 @@ extension MainViewFactory {
         superview.addSubview(coordinator.contentContainer)
     }
 
-    final class StatusBackgroundView: UIVisualEffectView { }
+    /// Stacked right above the page and below every chrome overlay, so whatever covers the page covers it too.
+    final class ContextualSidebarContainer: UIView { }
+    private func createContextualSidebarContainer() {
+        guard isPad else { return }
+        let container = ContextualSidebarContainer()
+        container.isHidden = true
+        coordinator.contextualSidebarContainer = container
+        superview.addSubview(container)
+    }
+
+    final class StatusBackgroundView: UIVisualEffectView {
+        func addScrollEdgeRegion() {
+            // Transparent image supplies scroll-edge bounds.
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }
+            let region = UIImageView(image: image)
+            region.frame = contentView.bounds
+            region.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            region.isUserInteractionEnabled = false
+            region.isAccessibilityElement = false
+            contentView.addSubview(region)
+        }
+    }
     private func createStatusBackground() {
         let view = StatusBackgroundView(effect: nil)
         if floatingUIManager.isFloatingUIEnabled {
             view.backgroundColor = .clear
+            view.addScrollEdgeRegion()
         } else {
             view.backgroundColor = UIColor(designSystemColor: .background)
         }
@@ -410,8 +435,10 @@ extension MainViewFactory {
     }
 
     final class UnifiedInputContentContainer: UIView {
+        var passesTouchThrough: ((CGPoint) -> Bool)?
+
         override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-            guard !isHidden, isUserInteractionEnabled, alpha > 0.01 else { return nil }
+            guard !isHidden, isUserInteractionEnabled, alpha > 0.01, passesTouchThrough?(point) != true else { return nil }
             return super.hitTest(point, with: event)
         }
     }
@@ -433,12 +460,14 @@ extension MainViewFactory {
     }
 
     private func createToolbar() {
+        let isFloating = floatingUIManager.isFloatingUIEnabled
         coordinator.toolbar = BrowserToolbarView()
-        coordinator.toolbar.setFloatingStyleEnabled(floatingUIManager.isFloatingUIEnabled)
+        coordinator.toolbar.setFloatingStyleEnabled(isFloating)
         coordinator.toolbar.backgroundColor = .clear
         superview.addSubview(coordinator.toolbar)
         coordinator.toolbarHandler = ToolbarHandler(toolbar: coordinator.toolbar)
         coordinator.updateToolbarWithState(.newTab)
+        coordinator.toolbar.accessibilityIdentifier = isFloating ? "Browser.Toolbar.Floating" : "Browser.Toolbar.Regular"
     }
 
     final class LogoBackgroundView: UIView { }
@@ -503,6 +532,7 @@ extension MainViewFactory {
         constrainTopSlideContainer()
         constrainWindowControlsRowBackground()
         constrainContentContainer()
+        constrainContextualSidebarContainer()
         constrainSuggestionTrayContainer()
         constrainFocusedStateBackground()
         constrainUnifiedInputContentContainer()
@@ -621,11 +651,36 @@ extension MainViewFactory {
         coordinator.constraints.contentContainerBottomToSafeArea = contentContainer.constrainView(superview, by: .bottom)
         coordinator.constraints.contentContainerBottomToUnifiedToggleInputTop = contentContainer.bottomAnchor.constraint(equalTo: coordinator.unifiedToggleInputContainer.topAnchor)
 
+        // The page ends where the sidebar begins; with the sidebar off screen that is the window's edge.
+        let trailing = coordinator.contextualSidebarContainer.map { contentContainer.trailingAnchor.constraint(equalTo: $0.leadingAnchor) }
+            ?? contentContainer.constrainView(superview, by: .trailing)
+
         NSLayoutConstraint.activate([
             contentContainer.constrainView(superview, by: .leading),
-            contentContainer.constrainView(superview, by: .trailing),
+            trailing,
             coordinator.constraints.contentContainerBottomToToolbarTop,
             coordinator.constraints.contentContainerTop,
+        ])
+    }
+
+    private func constrainContextualSidebarContainer() {
+        guard let sidebar = coordinator.contextualSidebarContainer else { return }
+        let contentContainer = coordinator.contentContainer!
+        typealias Constants = MainViewCoordinator.Constants
+
+        let proportionalWidth = sidebar.widthAnchor.constraint(equalTo: superview.widthAnchor, multiplier: Constants.contextualSidebarWidthFraction)
+        proportionalWidth.priority = .defaultHigh
+        let hidden = sidebar.leadingAnchor.constraint(equalTo: superview.trailingAnchor)
+        coordinator.constraints.contextualSidebarHidden = hidden
+        coordinator.constraints.contextualSidebarShown = sidebar.trailingAnchor.constraint(equalTo: superview.trailingAnchor)
+
+        NSLayoutConstraint.activate([
+            sidebar.topAnchor.constraint(equalTo: contentContainer.topAnchor),
+            sidebar.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor),
+            proportionalWidth,
+            sidebar.widthAnchor.constraint(greaterThanOrEqualToConstant: Constants.contextualSidebarMinWidth),
+            sidebar.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.contextualSidebarMaxWidth),
+            hidden,
         ])
     }
 
@@ -711,12 +766,21 @@ extension MainViewFactory {
     private func constrainUnifiedInputContentContainer() {
         let container = coordinator.unifiedInputContentContainer!
         let toolbar = coordinator.toolbar!
+        let bottomToToolbar = container.bottomAnchor.constraint(equalTo: toolbar.topAnchor)
+        let bottomToSuperview = container.bottomAnchor.constraint(equalTo: superview.bottomAnchor)
+        coordinator.constraints.unifiedInputContentBottomToToolbar = bottomToToolbar
+        coordinator.constraints.unifiedInputContentBottomToSuperview = bottomToSuperview
+        let extendsUnderToolbar = if #available(iOS 26, *) {
+            floatingUIManager.isDuckAIAndInputLiquidGlassEnabled
+        } else {
+            false
+        }
         let topAnchor: NSLayoutYAxisAnchor = floatingUIManager.isFloatingUIEnabled
             ? superview.topAnchor
             : superview.safeAreaLayoutGuide.topAnchor
         NSLayoutConstraint.activate([
             container.topAnchor.constraint(equalTo: topAnchor),
-            container.bottomAnchor.constraint(equalTo: toolbar.topAnchor),
+            extendsUnderToolbar ? bottomToSuperview : bottomToToolbar,
             container.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
             container.trailingAnchor.constraint(equalTo: superview.trailingAnchor),
         ])

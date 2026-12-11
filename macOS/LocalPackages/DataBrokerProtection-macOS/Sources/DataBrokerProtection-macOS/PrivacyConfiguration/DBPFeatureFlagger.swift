@@ -35,20 +35,28 @@ public final class DBPFeatureFlagger: DBPMacOSFeatureFlagging {
         false
     }
 
-    public var isWebViewUserAgentOn: Bool {
-        featureFlagger.isFeatureOn(.dbpWebViewUserAgent)
+    public var isCustomWebViewUserAgentOn: Bool {
+        featureFlagger.isFeatureOn(.dbpCustomWebViewUserAgent)
     }
 
     public var isOptOutRetryErrorFrequencyExperimentOn: Bool {
         featureFlagger.isFeatureOn(.dbpOptOutRetryError96Hours)
     }
 
-    public var isPerformanceMetricsOn: Bool {
-        featureFlagger.isFeatureOn(.dbpPerformanceMetrics)
-    }
-
     public var isExtractedProfileRefreshOn: Bool {
         featureFlagger.isFeatureOn(.dbpExtractedProfileRefresh)
+    }
+
+    public var isUserAssistanceOn: Bool {
+        featureFlagger.isFeatureOn(.dbpUserAssistance)
+    }
+
+    public var isChallengeSolverOn: Bool {
+        featureFlagger.isFeatureOn(.dbpChallengeSolver)
+    }
+
+    public var isEmailOptOutEnabled: Bool {
+        false
     }
 
     public var isSchedulerDeferralHandlingEnabled: Bool {
@@ -69,7 +77,8 @@ public final class DBPFeatureFlagger: DBPMacOSFeatureFlagging {
                 actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
             ),
             experimentManager: nil,
-            for: FeatureFlag.self
+            for: FeatureFlag.self,
+            clearOverridesForNonInternalUser: false
         )
         self.featureFlagger = featureFlagger
     }

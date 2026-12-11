@@ -29,6 +29,9 @@ struct ScopedFireConfirmationView: View {
     
     @ObservedObject var viewModel: ScopedFireConfirmationViewModel
     @State private var isAnimating = false
+    @AppStorage(SlideToDeleteVariant.preferenceKey) private var slideVariant = SlideToDeleteVariant.defaultValue
+    @AppStorage(SlideToDeleteStyle.preferenceKey) private var slideStyle = SlideToDeleteStyle.defaultValue
+
     /// Presenting context's size class; the built-in one reports `.compact` inside a popover even on a wide iPad.
     @Environment(\.presentationHorizontalSizeClass) private var presentationSizeClass
 
@@ -37,7 +40,11 @@ struct ScopedFireConfirmationView: View {
     }
 
     private var contentPadding: EdgeInsets {
-        presentationSizeClass == .compact ? Constants.sheetViewPadding : Constants.popoverViewPadding
+        var padding = presentationSizeClass == .compact ? Constants.sheetViewPadding : Constants.popoverViewPadding
+        if viewModel.buttons.contains(where: { $0.style == .slide }) {
+            padding.bottom = 48
+        }
+        return padding
     }
     
     var body: some View {
@@ -47,8 +54,13 @@ struct ScopedFireConfirmationView: View {
                     .padding(contentPadding)
             }
             .modifier(ScrollBounceBehaviorModifier())
-            closeButton
-                .padding(16)
+            HStack(spacing: Constants.toolbarButtonSpacing) {
+                if let onOpenSettings = viewModel.onOpenSettings {
+                    settingsButton(action: onOpenSettings)
+                }
+                closeButton
+            }
+            .padding(16)
         }
         .background(Color(designSystemColor: .backgroundTertiary))
     }
@@ -64,10 +76,45 @@ struct ScopedFireConfirmationView: View {
         Button(action: viewModel.cancel) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(CloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityIdentifier("Fire.Confirmation.Button.Close")
     }
     
+    /// Draws the settings button's icon inline where the chats notice has its `%@` placeholder.
+    private func subtitleText(_ subtitle: String) -> Text {
+        // Only the chats notice: other subtitles can hold user text, such as a chat title, with a literal `%@`.
+        guard subtitle == UserText.scopedFireConfirmationChatsNotDeletedHint else { return Text(subtitle) }
+        let parts = subtitle.components(separatedBy: "%@")
+        guard parts.count == 2 else { return Text(subtitle) }
+        let icon = Text(Image(uiImage: DesignSystemImages.Glyphs.Size16.options).renderingMode(.template))
+            .foregroundColor(Color(designSystemColor: .textSecondary))
+            .baselineOffset(-3)
+        // Non-breaking spaces keep the icon on the same line as the words next to it.
+        let prefix = parts[0].hasSuffix(" ") ? String(parts[0].dropLast()) + "\u{00A0}" : parts[0]
+        let suffix = parts[1].hasPrefix(" ") ? "\u{00A0}" + String(parts[1].dropFirst()) : parts[1]
+        return Text(prefix) + icon + Text(suffix)
+    }
+
+    private func settingsButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(uiImage: DesignSystemImages.Glyphs.Size24.options)
+        }
+        .buttonStyle(SettingsButtonStyle())
+        .accessibilityLabel(UserText.scopedFireConfirmationSettingsButton)
+        .accessibilityIdentifier("Fire.Confirmation.Button.Settings")
+    }
+
+    /// The close button's 44pt circle, with no resting background so close stays first in the hierarchy.
+    private struct SettingsButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .foregroundColor(Color(designSystemColor: .iconsSecondary))
+                .frame(width: Constants.toolbarButtonSize, height: Constants.toolbarButtonSize)
+                .background(configuration.isPressed ? Color(designSystemColor: .controlsFillTertiary) : .clear, in: Circle())
+                .contentShape(Circle())
+        }
+    }
+
     private var headerSection: some View {
         VStack(spacing: SheetMetrics.contentSpacing) {
             if viewModel.showAnimation {
@@ -81,11 +128,12 @@ struct ScopedFireConfirmationView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle = viewModel.subtitle {
-                    Text(subtitle)
+                    subtitleText(subtitle)
                         .daxSubheadRegular()
                         .foregroundColor(Color(designSystemColor: .textSecondary))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(viewModel.subtitleAccessibilityLabel ?? subtitle)
                 }
             }
         }
@@ -94,14 +142,19 @@ struct ScopedFireConfirmationView: View {
     
     /// Scope selection buttons
     private var scopeButtons: some View {
-        VStack(spacing: ButtonStackMetrics.interButtonSpacing) {
+        VStack(spacing: Constants.buttonSpacing) {
             ForEach(viewModel.buttons.indices, id: \.self) { index in
                 let button = viewModel.buttons[index]
-                Button(action: button.action) {
-                    Text(button.title)
+                if button.style == .slide {
+                    SlideToDeleteControl(title: button.title, variant: slideVariant, style: slideStyle, action: button.action)
+                        .accessibilityIdentifier(button.accessibilityIdentifier)
+                } else {
+                    Button(action: button.action) {
+                        Text(button.title)
+                    }
+                    .modifier(DestructiveButtonModifier(style: button.style))
+                    .accessibilityIdentifier(button.accessibilityIdentifier)
                 }
-                .modifier(DestructiveButtonModifier(style: button.style))
-                .accessibilityIdentifier(button.accessibilityIdentifier)
             }
         }
     }
@@ -132,6 +185,8 @@ private struct DestructiveButtonModifier: ViewModifier {
             content.buttonStyle(SecondaryDestructiveButtonStyle())
         case .secondaryNeutral:
             content.buttonStyle(SecondaryFillButtonStyle())
+        case .slide:
+            content
         }
     }
 }
@@ -154,13 +209,16 @@ extension EnvironmentValues {
 
 private extension ScopedFireConfirmationView {
     enum Constants {
-        static let sheetViewPadding: EdgeInsets = .init(top: 24, leading: 24, bottom: 64, trailing: 24)
+        static let sheetViewPadding: EdgeInsets = .init(top: 24, leading: 24, bottom: 24, trailing: 24)
         static let popoverViewPadding: EdgeInsets = .init(top: 24, leading: 24, bottom: 24, trailing: 24)
         static let mainSectionSpacing: CGFloat = 16
+        static let buttonSpacing: CGFloat = 16
         static let headerSectionPadding: EdgeInsets = .init(top: 24, leading: 0, bottom: 16, trailing: 0)
-        static let headerSectionPaddingNoAnimation: EdgeInsets = .init(top: 36, leading: 0, bottom: 16, trailing: 0)
+        static let headerSectionPaddingNoAnimation: EdgeInsets = .init(top: 52, leading: 0, bottom: 16, trailing: 0)
         static let headerIconSize: CGFloat = 96
         static let closeButtonPadding: CGFloat = 8
+        static let toolbarButtonSize: CGFloat = 44
+        static let toolbarButtonSpacing: CGFloat = 10
         static let animationDelay: Double = 0.5
     }
 }

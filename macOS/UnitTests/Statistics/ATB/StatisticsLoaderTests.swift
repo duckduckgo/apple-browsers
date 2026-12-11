@@ -33,6 +33,7 @@ class StatisticsLoaderTests: XCTestCase {
     private var fireSearchExperimentPixelsCalled = false
     private var fireDuckAISearchExperimentPixelsCalled = false
     private var fireNewAIPromptExperimentPixelsCalled = false
+    private var appUseDaysExperimentMetric: AppUseDaysExperimentMetricMock!
     var pixelKit: PixelKit! = PixelKit(dryRun: true,
                                        appVersion: "1.0.0",
                                        defaultHeaders: [:],
@@ -44,13 +45,15 @@ class StatisticsLoaderTests: XCTestCase {
 
         mockAttributionsPixelHandler = MockAttributionsPixelHandler()
         mockStatisticsStore = MockStatisticsStore()
+        appUseDaysExperimentMetric = AppUseDaysExperimentMetricMock()
         testee = StatisticsLoader(statisticsStore: mockStatisticsStore,
                                   attributionPixelHandler: mockAttributionsPixelHandler,
                                   dockCustomization: DockCustomizerMock(),
                                   fireAppRetentionExperimentPixels: { self.fireAppRetentionExperimentPixelsCalled = true },
                                   fireSearchExperimentPixels: { self.fireSearchExperimentPixelsCalled = true },
                                   fireDuckAISearchExperimentPixels: { self.fireDuckAISearchExperimentPixelsCalled = true },
-                                  fireNewAIPromptExperimentPixels: { self.fireNewAIPromptExperimentPixelsCalled = true })
+                                  fireNewAIPromptExperimentPixels: { self.fireNewAIPromptExperimentPixelsCalled = true },
+                                  appUseDaysExperimentMetric: appUseDaysExperimentMetric)
     }
 
     override func tearDown() {
@@ -58,6 +61,7 @@ class StatisticsLoaderTests: XCTestCase {
         HTTPStubs.removeAllStubs()
         mockStatisticsStore = nil
         mockAttributionsPixelHandler = nil
+        appUseDaysExperimentMetric = nil
         testee = nil
         fireAppRetentionExperimentPixelsCalled = false
         fireSearchExperimentPixelsCalled = false
@@ -436,6 +440,7 @@ class StatisticsLoaderTests: XCTestCase {
             XCTAssertEqual(self.mockStatisticsStore.searchRetentionAtb, "searchRetentionAtb")
             XCTAssertTrue(self.mockStatisticsStore.isAppRetentionFiredToday)
             XCTAssertTrue(self.fireAppRetentionExperimentPixelsCalled)
+            XCTAssertEqual(self.appUseDaysExperimentMetric.recordAppUseCallCount, 1)
             XCTAssertFalse(self.fireSearchExperimentPixelsCalled)
             expect.fulfill()
         }
@@ -457,6 +462,7 @@ class StatisticsLoaderTests: XCTestCase {
             XCTAssertEqual(self.mockStatisticsStore.searchRetentionAtb, "searchRetentionAtb")
             XCTAssertTrue(self.mockStatisticsStore.isAppRetentionFiredToday)
             XCTAssertTrue(self.fireAppRetentionExperimentPixelsCalled)
+            XCTAssertEqual(self.appUseDaysExperimentMetric.recordAppUseCallCount, 1)
             XCTAssertFalse(self.fireSearchExperimentPixelsCalled)
             expect.fulfill()
         }
@@ -656,15 +662,13 @@ class StatisticsLoaderTests: XCTestCase {
         waitForExpectations(timeout: 1, handler: nil)
     }
 
-    func testFireSearchExperimentPixelsForDuckAIEligibleExperiments_ExcludesGrandfatheredExperiments() {
-        // GIVEN a grandfathered experiment and a newer one, both freshly enrolled (day 0 fires the 0...0 window)
+    func testFireSearchExperimentPixelsForDuckAIEligibleExperiments_FiresForAllActiveExperiments() {
+        // GIVEN two freshly enrolled experiments (day 0 fires the 0...0 window)
         var firedEventNames = [String]()
-        let grandfatheredID = StatisticsLoader.experimentsExcludedFromDuckAISearchMetric.first!
-        let newExperimentID = "someNewDuckAIEligibleExperiment"
         let flagger = MockFeatureFlagger()
         flagger.allActiveExperiments = [
-            grandfatheredID: ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date()),
-            newExperimentID: ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date())
+            "experimentA": ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date()),
+            "experimentB": ExperimentData(parentID: "parent", cohortID: "control", enrollmentDate: Date())
         ]
         PixelKit.configureExperimentKit(
             featureFlagger: flagger,
@@ -675,9 +679,9 @@ class StatisticsLoaderTests: XCTestCase {
         // WHEN
         StatisticsLoader.fireSearchExperimentPixelsForDuckAIEligibleExperiments(featureFlagger: flagger)
 
-        // THEN the newer experiment counts the Duck.ai prompt as search; the grandfathered one does not
-        XCTAssertTrue(firedEventNames.contains { $0.contains(newExperimentID) })
-        XCTAssertFalse(firedEventNames.contains { $0.contains(grandfatheredID) })
+        // THEN both experiments count the Duck.ai prompt as search
+        XCTAssertTrue(firedEventNames.contains { $0.contains("experimentA") })
+        XCTAssertTrue(firedEventNames.contains { $0.contains("experimentB") })
     }
 
     func testWhenDuckAIRefreshCalledWhileAnotherIsInProgressThenSecondCallIsIgnored() {
@@ -714,5 +718,13 @@ class StatisticsLoaderTests: XCTestCase {
         }
 
         waitForExpectations(timeout: 1, handler: nil)
+    }
+}
+
+private final class AppUseDaysExperimentMetricMock: AppUseDaysExperimentMetricProtocol {
+    private(set) var recordAppUseCallCount = 0
+
+    func recordAppUse() {
+        recordAppUseCallCount += 1
     }
 }

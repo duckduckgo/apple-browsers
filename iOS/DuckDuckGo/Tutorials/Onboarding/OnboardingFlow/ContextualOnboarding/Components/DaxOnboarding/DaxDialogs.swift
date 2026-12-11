@@ -28,6 +28,7 @@ import Combine
 import AIChat
 import os.log
 import Onboarding
+import Persistence
 
 protocol EntityProviding {
     
@@ -55,6 +56,9 @@ protocol ContextualDaxDialogStatusProvider {
 protocol ContextualOnboardingLogic {
     var shouldShowPrivacyButtonPulse: Bool { get }
     var shouldShowFireButtonPulse: Bool { get }
+    /// Ends contextual onboarding when its time limit is reached. Returns whether it has ended by the time limit.
+    @discardableResult
+    func checkTimeLimit() -> Bool
 
     var isShowingFireDialog: Bool { get }
     var isShowingSearchSuggestions: Bool { get }
@@ -293,6 +297,10 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
     private var entityProviding: EntityProviding
     private let variantManager: VariantManager
     private let launchOptionsHandler: LaunchOptionsHandler
+    let timeLimit: ContextualOnboardingTimeLimit
+    private let timeLimitReporter: OnboardingTimeLimitReporting
+    private let onboardingResumeStepStore: any KeyedStoring<OnboardingStoringKeys>
+    private let tutorialSettings: TutorialSettings
 
     private var nextHomeScreenMessageOverride: HomeScreenSpec?
     
@@ -307,19 +315,26 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
 
     public let isDismissedPublisher: PassthroughSubject<Bool, Never>
 
-    /// Use singleton accessor, this is only accessible for tests
     init(settings: DaxDialogsSettings = DefaultDaxDialogsSettings(),
          entityProviding: EntityProviding,
          variantManager: VariantManager = DefaultVariantManager(),
          launchOptionsHandler: LaunchOptionsHandler = LaunchOptionsHandler(),
          onboardingSubscriptionPromotionHelper: OnboardingSubscriptionPromotionHelping = OnboardingSubscriptionPromotionHelper(),
          aiChatSettings: AIChatSettingsProvider = AIChatSettings(),
-         onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider = OnboardingSearchExperience()
+         onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider = OnboardingSearchExperience(),
+         timeLimit: ContextualOnboardingTimeLimit,
+         timeLimitReporter: OnboardingTimeLimitReporting,
+         onboardingResumeStepStore: any KeyedStoring<OnboardingStoringKeys> = KeyedStorage<OnboardingStoringKeys>(storage: UserDefaults.app),
+         tutorialSettings: TutorialSettings = DefaultTutorialSettings()
     ) {
         self.settings = settings
         self.entityProviding = entityProviding
         self.variantManager = variantManager
         self.launchOptionsHandler = launchOptionsHandler
+        self.timeLimit = timeLimit
+        self.timeLimitReporter = timeLimitReporter
+        self.onboardingResumeStepStore = onboardingResumeStepStore
+        self.tutorialSettings = tutorialSettings
         self.onboardingSubscriptionPromotionHelper = onboardingSubscriptionPromotionHelper
         self.aiChatSettings = aiChatSettings
         self.onboardingSearchExperienceProvider = onboardingSearchExperienceProvider
@@ -358,6 +373,17 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
     private var shouldDisplayFinalContextualBrowsingDialog: Bool {
         !finalDaxDialogSeen &&
         visitedSiteAndFireButtonSeen
+    }
+
+    /// `true` when onboarding continues with a Duck.ai chat: the Duck.ai CPP flow, the "Chat with AI" download reason,
+    /// or a user who picked Duck.ai on the Search / Duck.ai screen.
+    /// These users don't see the search dialogs. They only see the Fire dialog, the end of journey and the Subscription promotion.
+    /// Not used for the trackers demo path, or when Duck.ai is off: those users see the search dialogs.
+    private var isAIFirstOnboarding: Bool {
+        guard !settings.isChatFirstPath, isAIChatEnabled else { return false }
+        return tutorialSettings.onboardingFlowType == .duckAI
+            || tutorialSettings.onboardingDownloadReason == .privateAIChat
+            || onboardingSearchExperienceProvider.didStartAIChatDuringOnboarding
     }
 
     var hasSeenOnboarding: Bool {
@@ -419,6 +445,10 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         if settings.isChatFirstPath && !finalDaxDialogSeen {
             return true
         }
+        // AI-first users have no NTP dialog before the Fire step, so they are still onboarding until the end of journey is shown.
+        if isEnabled && isAIFirstOnboarding && !finalDaxDialogSeen {
+            return true
+        }
         return false
     }
 
@@ -437,8 +467,30 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
     }
     
     func primeForUse() {
+        guard !timeLimit.endedByTimeLimit else { return }
         settings.isDismissed = false
         isDismissedPublisher.send(false)
+    }
+
+    func recordForegroundOpen() {
+        guard isEnabled else { return }
+        timeLimit.recordAppOpen()
+        checkTimeLimit()
+    }
+
+    @discardableResult
+    func checkTimeLimit() -> Bool {
+        guard tutorialSettings.hasSeenOnboarding || onboardingResumeStepStore.resumeStep == .duckAIAnswerStep,
+              isEnabled, let reason = timeLimit.reachedLimit() else { return timeLimit.endedByTimeLimit }
+        // Set before `dismiss()`: MainCoordinator's synchronous `isDismissedPublisher` sink reads it to tell a time-limit end from a regular dismissal.
+        timeLimit.endedByTimeLimit = true
+        if onboardingResumeStepStore.resumeStep == .duckAIAnswerStep {
+            tutorialSettings.hasSeenOnboarding = true
+            OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
+        }
+        dismiss()
+        timeLimitReporter.measureTimeLimitReached(reason)
+        return true
     }
 
     func enableAddFavoriteFlow() {
@@ -601,8 +653,19 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
     }
 
     func nextBrowsingMessageIfShouldShow(for privacyInfo: PrivacyInfo) -> BrowsingSpec? {
+        // Check the time limit first so it can still end onboarding for AI-first users.
+        let timeLimitReached = checkTimeLimit()
 
-        let message = nextBrowsingMessageExperiment(privacyInfo: privacyInfo)
+        // AI-first users don't see browsing dialogs. The tab shows their Fire dialog directly.
+        guard !isAIFirstOnboarding else {
+            // Reset the dialog state on page load, as it happens for other users.
+            clearOnboardingBrowsingData()
+            return nil
+        }
+
+        let message = timeLimitReached
+            ? nextBrowsingMessageAfterTimeLimit(privacyInfo: privacyInfo)
+            : nextBrowsingMessageExperiment(privacyInfo: privacyInfo)
         if message != nil {
             lastURLDaxDialogReturnedFor = privacyInfo.url
         }
@@ -666,7 +729,30 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         return spec
     }
 
+    private func nextBrowsingMessageAfterTimeLimit(privacyInfo: PrivacyInfo) -> BrowsingSpec? {
+        currentHomeSpec = nil
+        guard !tutorialSettings.hasSkippedOnboarding else { return nil }
+
+        if let lastVisitedOnboardingWebsiteURL,
+           compareUrls(url1: lastVisitedOnboardingWebsiteURL, url2: privacyInfo.url),
+           lastShownDaxDialogType == .withOneTracker || lastShownDaxDialogType == .withMultipleTrackers {
+            return lastShownDaxDialog(privacyInfo: privacyInfo)
+        }
+
+        guard shouldShowNetworkTrackerDialog,
+              !privacyInfo.url.isDuckDuckGoSearch,
+              let entityNames = blockedEntityNames(privacyInfo.trackerInfo),
+              let spec = trackersBlockedMessage(entityNames, isReloadingDialog: false) else {
+            clearOnboardingBrowsingData()
+            return nil
+        }
+        lastShownDaxDialogType = spec.type
+        lastVisitedOnboardingWebsiteURL = privacyInfo.url
+        return spec
+    }
+
     func nextHomeScreenMessageNew() -> HomeScreenSpec? {
+        checkTimeLimit()
         // Reset the last browsing information when opening a new tab so loading the previous website won't show again the Dax dialog
         clearedBrowserData()
 
@@ -679,6 +765,10 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         return homeScreenSpec
     }
 
+    private var subscriptionPromotionIfEligible: HomeScreenSpec? {
+        onboardingSubscriptionPromotionHelper.shouldDisplay && !subscriptionPromotionDialogSeen ? .subscriptionPromotion : nil
+    }
+
     private func peekNextHomeScreenMessageExperiment() -> HomeScreenSpec? {
         if nextHomeScreenMessageOverride != nil {
             return nextHomeScreenMessageOverride
@@ -687,14 +777,7 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         guard isEnabled else { return nil }
 
         // If the user has already seen the end of journey dialog we want to check if the user is eligible to purchase Subscription and if so, display an additional Subscription promotion dialog.
-        guard !finalDaxDialogSeen else {
-
-            if onboardingSubscriptionPromotionHelper.shouldDisplay && !subscriptionPromotionDialogSeen {
-                return .subscriptionPromotion
-            }
-
-            return nil
-        }
+        guard !finalDaxDialogSeen else { return subscriptionPromotionIfEligible }
 
         // Chat-first path: visit-site and trackers-blocked steps come after fire, so EOJ is
         // delivered via presentChatPathOnboardingCompletionIfNeeded — suppress .final here.
@@ -707,6 +790,11 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
             // When AI Chat is enabled the EOJ is driven by presentChatPathOnboardingCompletionIfNeeded.
             // When disabled, fall through to .final so users still see an end-of-journey dialog.
             return isAIChatEnabled ? nil : .final
+        }
+
+        // AI-first users skip "Try a search" and "Try visiting a site": nothing until the Fire step, then the end of journey.
+        if isAIFirstOnboarding {
+            return settings.fireMessageExperimentShown ? .final : nil
         }
 
         // Check final first as if we skip anonymous searches we don't want to show this.

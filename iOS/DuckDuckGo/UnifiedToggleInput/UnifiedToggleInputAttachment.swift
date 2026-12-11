@@ -75,15 +75,17 @@ struct UnifiedToggleInputTabAttachment: Identifiable, Equatable {
     let url: URL
     let favicon: UIImage?
     let source: TabAttachmentOrigin
+    let isFromTabSwitcher: Bool
 
     init(id: UUID = UUID(), tabId: TabUID, title: String, url: URL, favicon: UIImage? = nil,
-         source: TabAttachmentOrigin) {
+         source: TabAttachmentOrigin, isFromTabSwitcher: Bool = false) {
         self.id = id
         self.tabId = tabId
         self.title = title
         self.url = url
         self.favicon = favicon
         self.source = source
+        self.isFromTabSwitcher = isFromTabSwitcher
     }
 }
 
@@ -208,4 +210,12 @@ enum UnifiedToggleInputAttachment: Identifiable {
         return attachment.image
     }
 
+}
+
+extension Sequence where Element == UnifiedToggleInputAttachment {
+
+    /// The prompt wide event's `attachments_selected` on iPhone and iPad. A paste is prompt text, so it doesn't count.
+    var hasAttachmentsSelected: Bool {
+        contains { $0.pastedText == nil }
+    }
 }

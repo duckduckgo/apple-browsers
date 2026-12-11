@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import Bookmarks
 import BrowserServicesKitTestsUtils
 import Foundation
@@ -25,10 +26,9 @@ import PrivacyConfig
 import PrivacyConfigTestsUtils
 import RemoteMessaging
 import RemoteMessagingTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 struct MockRemoteMessagingStoreProvider: RemoteMessagingStoreProviding {
     func makeRemoteMessagingStore(database: CoreDataDatabase, availabilityProvider: RemoteMessagingAvailabilityProviding) -> RemoteMessagingStoring {
@@ -144,7 +144,8 @@ final class RemoteMessagingClientTests: XCTestCase {
                 subscriptionManager: subscriptionManager,
                 featureFlagger: MockFeatureFlagger(),
                 themeManager: MockThemeManager(),
-                isReturningUser: { nil }
+                isReturningUser: { nil },
+                aiChatBonusStateProvider: AIChatBonusService()
             ),
             remoteMessagingAvailabilityProvider: availabilityProvider,
             remoteMessagingSurfacesProvider: surfacesProvider
@@ -191,7 +192,8 @@ final class RemoteMessagingClientTests: XCTestCase {
             activeOffers: [],
             tier: nil,
             availableChanges: nil,
-            pendingPlans: nil
+            pendingPlans: nil,
+            planCountry: nil
         )
         subscriptionManager.resultSubscription = .success(subscription)
         availabilityProvider.isRemoteMessagingAvailable = true

@@ -80,6 +80,7 @@ final class MockMoreOpationsMenuIconProvider: MoreOptionsMenuIconsProviding {
     var downloadsIcon: NSImage = NSImage(resource: .logo)
     var historyIcon: NSImage = NSImage(resource: .logo)
     var passwordsIcon: NSImage = NSImage(resource: .logo)
+    var passwordManagerExtensionsIcon: NSImage = NSImage(resource: .logo)
     var deleteBrowsingDataIcon: NSImage = NSImage(resource: .logo)
     var syncIcon: NSImage = NSImage(resource: .logo)
     var emailProtectionIcon: NSImage = NSImage(resource: .logo)

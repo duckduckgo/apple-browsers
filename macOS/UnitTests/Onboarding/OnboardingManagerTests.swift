@@ -21,8 +21,7 @@ import Combine
 import FeatureFlags_macOS
 import Onboarding
 @_spi(Testing) import Persistence
-import PixelExperimentKit
-import PixelKit
+@_spi(Testing) import PixelKit
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -36,6 +35,7 @@ class OnboardingManagerTests: XCTestCase {
     private var originalOnboardingFinished: Bool!
     var manager: OnboardingActionsManaging!
     var navigationDelegate: CapturingOnboardingNavigation!
+    var pathStarter: CapturingPathStarter!
     var dockCustomization: CapturingDockCustomizer!
     var defaultBrowserProvider: CapturingDefaultBrowserProvider!
     var appearancePreferences: AppearancePreferences!
@@ -47,14 +47,14 @@ class OnboardingManagerTests: XCTestCase {
     var importProvider: CapturingDataImportProvider!
     private var onboardingSharedPixelHandler: MockOnboardingSharedPixelHandler!
     private var chromeExtensionInstaller: MockThirdPartyBrowserExtensionInstalling!
-    /// Held strongly here: the manager's reference to it is weak.
-    private var contextualOnboardingState: MockContextualOnboardingState!
+    private var featureFlagger: MockFeatureFlagger!
+    private var personalizationManager: MockOnboardingPersonalizationManager!
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
         OnboardingActionsManager.isOnboardingFinished = false
         navigationDelegate = CapturingOnboardingNavigation()
-        navigationDelegate.onboardingSourceTab = Tab(content: .onboarding)
+        pathStarter = CapturingPathStarter()
         dockCustomization = CapturingDockCustomizer()
         defaultBrowserProvider = CapturingDefaultBrowserProvider()
         appearancePersistor = MockAppearancePreferencesPersistor()
@@ -76,30 +76,34 @@ class OnboardingManagerTests: XCTestCase {
         importProvider = CapturingDataImportProvider()
         onboardingSharedPixelHandler = MockOnboardingSharedPixelHandler()
         chromeExtensionInstaller = MockThirdPartyBrowserExtensionInstalling()
-        contextualOnboardingState = MockContextualOnboardingState()
+        featureFlagger = MockFeatureFlagger()
+        personalizationManager = MockOnboardingPersonalizationManager()
         manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
             dockCustomization: dockCustomization,
             defaultBrowserProvider: defaultBrowserProvider,
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
-            featureFlagger: MockFeatureFlagger(),
+            bookmarkManager: MockBookmarkManager(),
+            aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
+            featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
-            onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
 
     override func tearDown() {
         UserDefaults.standard.set(originalOnboardingFinished, forKey: UserDefaultsWrapper<Bool>.Key.onboardingFinished.rawValue)
 
-        PixelKit.configureExperimentKit(featureFlagger: MockFeatureFlagger(),
-                                        eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-                                        fire: { _, _, _ in })
         manager = nil
-        contextualOnboardingState = nil
         navigationDelegate = nil
+        pathStarter = nil
         dockCustomization = nil
         defaultBrowserProvider = nil
         appearancePreferences = nil
@@ -110,9 +114,11 @@ class OnboardingManagerTests: XCTestCase {
         importProvider = nil
         onboardingSharedPixelHandler = nil
         chromeExtensionInstaller = nil
+        featureFlagger = nil
+        personalizationManager = nil
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenNoFlagsAreOn_ExcludesAddressBarMode() {
+    func testReturnsExpectedOnboardingConfig_WhenSearchOrChatFlagOff() {
         // Given
         let systemSettings = SystemSettings(rows: ["dock", "import"])
         let stepDefinitions = StepDefinitions(
@@ -121,10 +127,12 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: [OnboardingExcludedStep.duckPlayerSingle.rawValue, OnboardingExcludedStep.addressBarMode.rawValue],
+            exclude: ["duckPlayerSingle", "topSitesPicker"],
+            steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
             locale: "en",
+            region: "GB",
             platform: .init(name: "macos")
         )
 
@@ -132,30 +140,58 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(manager.configuration, expectedConfig)
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndTreatmentCohortAssigned_IncludesChromeExtensionInstallOption() {
+    @MainActor
+    func testConfigurationSteps_WhenSearchOrChatFlagOn_AppendsSearchOrChatAndKeepsExclude() {
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode", "searchOrChat"])
+        XCTAssertEqual(manager.configuration.exclude, ["duckPlayerSingle", "topSitesPicker"])
+        XCTAssertEqual(manager.configuration.order, "v4")
+    }
+
+    func testConfiguration_EnrolsInSegmentedExperiment() {
+        _ = manager.configuration
+
+        XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
+    }
+
+    func testConfiguration_WhenSegmentedControl_SendsDefaultSteps() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.control
+
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+    }
+
+    func testConfiguration_WhenSegmentedTreatment_SendsDefaultSteps() {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+
+        XCTAssertEqual(manager.configuration.steps, ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"])
+    }
+
+    func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCanBeInstalled_AndFlagOn_IncludesChromeExtensionInstallOption() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithFlagOn = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // Then
         XCTAssertEqual(managerWithFlagOn.configuration.stepDefinitions.getStarted.options, ["chrome-extension-install"])
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenNotEnrolledInExperiment_DoesNotIncludeChromeExtensionInstallOption() {
+    func testReturnsExpectedOnboardingConfig_WhenFlagOff_DoesNotIncludeChromeExtensionInstallOption() {
         // Given
-        chromeExtensionInstaller.canInstallDDGExtension = true
+        let managerWithFlagOff = makeChromeEligibleManager(featureFlagger: makeFeatureFlagger(flagOn: false))
 
         // Then
-        XCTAssertTrue(manager.configuration.stepDefinitions.getStarted.options.isEmpty)
+        XCTAssertTrue(managerWithFlagOff.configuration.stepDefinitions.getStarted.options.isEmpty)
     }
 
     func testReturnsExpectedOnboardingConfig_WhenChromeExtensionCannotBeInstalled_DoesNotIncludeChromeExtensionInstallOption() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger, canInstall: false)
 
         // Then
-        XCTAssertTrue(managerWithTreatment.configuration.stepDefinitions.getStarted.options.isEmpty)
+        XCTAssertTrue(managerWithFlagOn.configuration.stepDefinitions.getStarted.options.isEmpty)
     }
 
     func testReturnsExpectedOnboardingConfig_WhenDockCustomization_DoesNotSupportAddingToDock() {
@@ -163,15 +199,20 @@ class OnboardingManagerTests: XCTestCase {
         dockCustomization.supportsAddingToDock = false
         let appStoreManager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
             dockCustomization: dockCustomization,
             defaultBrowserProvider: defaultBrowserProvider,
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: MockFeatureFlagger(),
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            regionCode: { "GB" },
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
-            onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
         let stepDefinitions = StepDefinitions(
             systemSettings: SystemSettings(rows: ["dock-instructions", "import"]),
@@ -179,10 +220,12 @@ class OnboardingManagerTests: XCTestCase {
         )
         let expectedConfig = OnboardingConfiguration(
             stepDefinitions: stepDefinitions,
-            exclude: [OnboardingExcludedStep.duckPlayerSingle.rawValue, OnboardingExcludedStep.addressBarMode.rawValue],
+            exclude: ["duckPlayerSingle", "topSitesPicker"],
+            steps: ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "customize", "addressBarMode"],
             order: "v4",
             env: "development",
             locale: "en",
+            region: "GB",
             platform: .init(name: "macos")
         )
 
@@ -190,47 +233,12 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(appStoreManager.configuration, expectedConfig)
     }
 
-    func testReturnsExpectedOnboardingConfig_WhenOmnibarOnboardingIsOn_DoesNotExcludeAddressBarMode() {
-        // Given
-        let featureFlagger = MockFeatureFlagger()
-        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarOnboarding]
-        let managerWithFlagsOn = OnboardingActionsManager(
-            navigationDelegate: navigationDelegate,
-            dockCustomization: dockCustomization,
-            defaultBrowserProvider: defaultBrowserProvider,
-            appearancePreferences: appearancePreferences,
-            startupPreferences: startupPreferences,
-            dataImportProvider: importProvider,
-            featureFlagger: featureFlagger,
-            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
-            chromeExtensionInstaller: chromeExtensionInstaller,
-            onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
-        )
-
-        let systemSettings = SystemSettings(rows: ["dock", "import"])
-        let stepDefinitions = StepDefinitions(
-            systemSettings: systemSettings,
-            getStarted: GetStarted(options: [])
-        )
-        let expectedConfig = OnboardingConfiguration(
-            stepDefinitions: stepDefinitions,
-            exclude: [OnboardingExcludedStep.duckPlayerSingle.rawValue],
-            order: "v4",
-            env: "development",
-            locale: "en",
-            platform: .init(name: "macos")
-        )
-
-        // Then
-        XCTAssertEqual(managerWithFlagsOn.configuration, expectedConfig)
-    }
-
     func testOnOnboardingStarted_UserInteractionIsPrevented() {
         // Given
         navigationDelegate.preventUserInteraction = false
 
         // When
-        manager.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.onboardingStarted()
 
         // Then
         XCTAssertTrue(navigationDelegate.updatePreventUserInteractionCalled)
@@ -243,7 +251,7 @@ class OnboardingManagerTests: XCTestCase {
         isOnboardingFinished.wrappedValue = false
 
         // When
-        manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.goToAddressBar()
 
         // Then
         XCTAssertTrue(navigationDelegate.replaceTabCalled)
@@ -251,6 +259,69 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertTrue(navigationDelegate.updatePreventUserInteractionCalled)
         XCTAssertFalse(navigationDelegate.preventUserInteraction ?? true)
         XCTAssertTrue(isOnboardingFinished.wrappedValue)
+        // Without the junction no path is saved, so contextual onboarding runs as before.
+        XCTAssertTrue(pathStarter.startedPaths.isEmpty)
+    }
+
+    func testSubmitQuery_Search_StartsSearchPathAndOpensResults() {
+        // Given
+        let isOnboardingFinished = UserDefaultsWrapper(key: .onboardingFinished, defaultValue: true)
+        isOnboardingFinished.wrappedValue = false
+        var tabReplacedWhenPathStarted: Bool?
+        pathStarter.onStart = { [navigationDelegate] _ in tabReplacedWhenPathStarted = navigationDelegate?.replaceTabCalled }
+
+        // When
+        manager.submitQuery(.init(mode: .search, query: "best pizza", source: .typed))
+
+        // Then
+        XCTAssertEqual(pathStarter.startedPaths, [.search])
+        XCTAssertEqual(pathStarter.startedQueries, ["best pizza"])
+        XCTAssertEqual(tabReplacedWhenPathStarted, false)
+        XCTAssertEqual(navigationDelegate.tab?.url, URL.makeSearchUrl(from: "best pizza"))
+        XCTAssertFalse(navigationDelegate.preventUserInteraction ?? true)
+        XCTAssertTrue(isOnboardingFinished.wrappedValue)
+    }
+
+    func testSubmitQuery_DuckAI_OpensDuckAIInOnboardingModeThenStartsDuckAIPath() throws {
+        // Given
+        let isOnboardingFinished = UserDefaultsWrapper(key: .onboardingFinished, defaultValue: true)
+        isOnboardingFinished.wrappedValue = false
+        var tabReplacedWhenPathStarted: Bool?
+        pathStarter.onStart = { [navigationDelegate] _ in tabReplacedWhenPathStarted = navigationDelegate?.replaceTabCalled }
+
+        // When
+        manager.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .suggestion))
+
+        // Then
+        guard case .aiChat(let url, _) = navigationDelegate.tab?.content else {
+            return XCTFail("Expected a Duck.ai tab")
+        }
+        let queryItems = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertTrue(queryItems.contains(URLQueryItem(name: "q", value: "Plan a day in London")))
+        XCTAssertTrue(queryItems.contains(URLQueryItem(name: "flow", value: "desktop-app-onboarding")))
+        XCTAssertEqual(pathStarter.startedPaths, [.duckAI])
+        XCTAssertEqual(pathStarter.startedQueries, ["Plan a day in London"])
+        XCTAssertEqual(tabReplacedWhenPathStarted, true)
+        XCTAssertFalse(navigationDelegate.preventUserInteraction ?? true)
+        XCTAssertTrue(isOnboardingFinished.wrappedValue)
+    }
+
+    func testSubmitQuery_EmptyQuery_LeavesOnboardingWithoutStartingAPath() {
+        // When
+        manager.submitQuery(.init(mode: .duckAi, query: "   ", source: .typed))
+
+        // Then
+        XCTAssertTrue(pathStarter.startedPaths.isEmpty)
+        XCTAssertEqual(navigationDelegate.tab?.url, URL.duckDuckGo)
+    }
+
+    func testSubmitQuery_Search_DoesNotFocusAddressBar() {
+        // When
+        manager.submitQuery(.init(mode: .search, query: "best pizza", source: .typed))
+        navigationDelegate.fireNavigationDidEnd()
+
+        // Then
+        XCTAssertFalse(navigationDelegate.focusOnAddressBarCalled)
     }
 
     func testGoToAddressBar_NavigatesToSearch_AndFocusOnBar() {
@@ -259,7 +330,7 @@ class OnboardingManagerTests: XCTestCase {
         isOnboardingFinished.wrappedValue = false
 
         // When
-        manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.goToAddressBar()
 
         // Then
         XCTAssertTrue(navigationDelegate.replaceTabCalled)
@@ -279,7 +350,7 @@ class OnboardingManagerTests: XCTestCase {
         // Given
         let isOnboardingFinished = UserDefaultsWrapper(key: .onboardingFinished, defaultValue: true)
         isOnboardingFinished.wrappedValue = false
-        manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.goToAddressBar()
         navigationDelegate.fireNavigationDidEnd()
         XCTAssertTrue(navigationDelegate.focusOnAddressBarCalled)
         navigationDelegate.focusOnAddressBarCalled = false
@@ -293,7 +364,7 @@ class OnboardingManagerTests: XCTestCase {
 
     func testGoToAddressBar_NavigatesToSettings() {
         // When
-        manager.goToSettings(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.goToSettings()
 
         // Then
         XCTAssertTrue(navigationDelegate.replaceTabCalled)
@@ -390,7 +461,7 @@ class OnboardingManagerTests: XCTestCase {
 
     func testWelcomeShownPixelFired_WhenOnboardingStarted() {
         // When
-        manager.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.onboardingStarted()
 
         // Then
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.welcome(.shown)])
@@ -418,145 +489,80 @@ class OnboardingManagerTests: XCTestCase {
 
     func testExpectedShownPixelsFired_WhenGetStartedStepShown_AndChromeOptionCanBeShown() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let managerWithFlagOn = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // When
-        managerWithTreatment.stepShown(step: .getStarted)
+        managerWithFlagOn.stepShown(step: .getStarted)
 
         // Then
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.chromeExtensionInstall(.shown)])
     }
 
-    func testChromeExtensionInstallShownPixelNotFired_WhenGetStartedStepShown_AndControlCohort() {
+    func testChromeExtensionInstallShownPixelNotFired_WhenGetStartedStepShown_AndFlagOff() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let managerWithControl = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: false)
+        let managerWithFlagOff = makeChromeEligibleManager(featureFlagger: featureFlagger)
 
         // When
-        managerWithControl.stepShown(step: .getStarted)
+        managerWithFlagOff.stepShown(step: .getStarted)
 
         // Then
         XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
-    func testWhenEligibleAndTreatmentCohortThenConfigIncludesChromeExtensionInstallOption() {
+    func testWhenFlagTurnsOffWhileRunningThenChromeExtensionInstallOptionDisappears() {
         // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger)
+        let featureFlagger = makeFeatureFlagger(flagOn: true)
+        let chromeEligibleManager = makeChromeEligibleManager(featureFlagger: featureFlagger)
+        chromeEligibleManager.onboardingStarted()
+        XCTAssertEqual(chromeEligibleManager.configuration.stepDefinitions.getStarted.options, [OnboardingOption.chromeExtensionInstall.rawValue])
 
         // When
-        managerWithTreatment.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
+        featureFlagger.enabledFeatureFlags = []
 
         // Then
-        XCTAssertEqual(
-            managerWithTreatment.configuration.stepDefinitions.getStarted.options,
-            [OnboardingOption.chromeExtensionInstall.rawValue]
-        )
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
+        XCTAssertTrue(chromeEligibleManager.configuration.stepDefinitions.getStarted.options.isEmpty)
+        chromeEligibleManager.stepShown(step: .getStarted)
+        XCTAssertFalse(onboardingSharedPixelHandler.eventsReceived.contains(.chromeExtensionInstall(.shown)))
+        XCTAssertFalse(featureFlagger.resolveCohortFlagRawValues.contains(FeatureFlag.onboardingChromeExtension.rawValue))
     }
 
-    func testWhenEligibleAndControlCohortThenConfigDoesNotIncludeChromeExtensionInstallOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let managerWithControl = makeExperimentManager(featureFlagger: featureFlagger)
+    func testSearchOrChatStep_FiresShownPixel_AndNothingOnCompletion() {
+        manager.stepShown(step: .searchOrChat)
+        manager.stepCompleted(step: .searchOrChat)
 
-        // When
-        managerWithControl.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-
-        // Then
-        XCTAssertTrue(managerWithControl.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchChatToggle(.shown)])
     }
 
-    func testWhenChromeCannotBeInstalledThenDoesNotResolveCohortOrIncludeOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let managerWithTreatment = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
-
-        // When
-        managerWithTreatment.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-
-        // Then
-        XCTAssertTrue(managerWithTreatment.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertFalse(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenCohortResolutionReturnsNilThenDoesNotEnrollOrIncludeOption() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: nil)
-        chromeExtensionInstaller.canInstallDDGExtension = true
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger)
-
-        // When
-        experimentManager.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-
-        // Then
-        XCTAssertTrue(experimentManager.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testWhenEligibilityBecomesTrueOnSecondOnboardingStartThenResolvesCohort() {
-        // Given
-        let featureFlagger = makeFeatureFlagger(cohort: .treatment)
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger, canInstall: false)
-
-        // First access: not install-eligible → must not enroll
-        experimentManager.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-        XCTAssertTrue(experimentManager.configuration.stepDefinitions.getStarted.options.isEmpty)
-        XCTAssertFalse(featureFlagger.didCallResolveCohort)
-
-        // Later access: now install-eligible → must enroll and show treatment option
-        chromeExtensionInstaller.canInstallDDGExtension = true
-        experimentManager.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-        XCTAssertEqual(
-            experimentManager.configuration.stepDefinitions.getStarted.options,
-            [OnboardingOption.chromeExtensionInstall.rawValue]
-        )
-        XCTAssertTrue(featureFlagger.didCallResolveCohort)
-    }
-
-    func testSetDefaultCompletedExperimentMetricFiredWhenEnrolled() {
-        // Given
-        var firedEvents: [PixelKit.Event] = []
-        let featureFlagger = makeFeatureFlagger(cohort: .control)
-        let subfeatureID = MacOSBrowserConfigSubfeature.onboardingChromeExtension.rawValue
-        featureFlagger.allActiveExperiments = [
-            subfeatureID: ExperimentData(
-                parentID: PrivacyFeature.macOSBrowserConfig.rawValue,
-                cohortID: FeatureFlag.OnboardingChromeExtensionCohort.control.rawValue,
-                enrollmentDate: Date()
-            )
+    @MainActor
+    func testSubmitQuery_FiresSearchChatToggleClick_FromModeAndSource() {
+        // A submit only happens when the search or chat step is shown, so the flag is on.
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+        let cases: [(OnboardingUserScript.SubmitQuery, OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value)] = [
+            (.init(mode: .search, query: "best pizza", source: .typed), .customSearch),
+            (.init(mode: .search, query: "best pizza", source: .suggestion), .suggestedSearch),
+            (.init(mode: .duckAi, query: "Plan a day in London", source: .typed), .customChat),
+            (.init(mode: .duckAi, query: "Plan a day in London", source: .suggestion), .suggestedChat)
         ]
-        PixelKit.configureExperimentKit(
-            featureFlagger: featureFlagger,
-            eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-            fire: { event, _, _ in firedEvents.append(event) }
-        )
-        let experimentManager = makeExperimentManager(featureFlagger: featureFlagger)
-        experimentManager.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
+        for (query, value) in cases {
+            onboardingSharedPixelHandler.reset()
 
-        // When
-        experimentManager.setAsDefault()
+            manager.submitQuery(query)
 
-        // Then
-        XCTAssertTrue(firedEvents.contains(where: { $0.parameters?["metric"] == "setAsDefault" }))
+            XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchChatToggle(.clicked(value))], "\(query)")
+        }
     }
 
-    func testSetDefaultCompletedExperimentMetricNotFiredWhenNotEnrolled() {
-        // Given
-        var firedEvents: [PixelKit.Event] = []
-        PixelKit.configureExperimentKit(
-            featureFlagger: MockFeatureFlagger(),
-            eventTracker: ExperimentEventTracker(store: MockExperimentActionPixelStore()),
-            fire: { event, _, _ in firedEvents.append(event) }
-        )
+    @MainActor
+    func testSubmitQuery_EmptyQuery_FiresNoPixel() {
+        // A submit only happens when the search or chat step is shown, so the flag is on.
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+        manager.submitQuery(.init(mode: .duckAi, query: "   ", source: .typed))
 
-        // When
-        manager.setAsDefault()
-
-        // Then
-        XCTAssertTrue(firedEvents.isEmpty)
+        XCTAssertTrue(onboardingSharedPixelHandler.eventsReceived.isEmpty)
     }
 
     func testExpectedShownPixelsFired_WhenRowShownTelemetryEventReported() {
@@ -680,54 +686,42 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testCustomizationSharedPixelFired_WhenCustomizeIsFinalStep() {
-        // Given
-        let featureFlagger = MockFeatureFlagger()
-        featureFlagger.enabledFeatureFlags = []
-        let manager = OnboardingActionsManager(
-            navigationDelegate: navigationDelegate,
-            dockCustomization: dockCustomization,
-            defaultBrowserProvider: defaultBrowserProvider,
-            appearancePreferences: appearancePreferences,
-            startupPreferences: startupPreferences,
-            dataImportProvider: importProvider,
-            featureFlagger: featureFlagger,
-            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
-            chromeExtensionInstaller: chromeExtensionInstaller,
-            onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
-        )
+    func testSearchExperienceClickedPixelNotFiredAgainOnFinish_WhenSearchOrChatStepFollows() {
+        let manager = makeManager(enabledFlags: [.onboardingSearchOrChat], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
 
-        // When
-        manager.setBookmarkBar(enabled: true)
-        manager.setSessionRestore(enabled: true)
-        manager.setHomeButtonPosition(enabled: true)
-        manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.stepCompleted(step: .addressBarMode)
+        manager.goToAddressBar()
 
-        // Then
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.customization(.clicked([.bookmarksBar, .restoreSession, .homeButton]))])
+        let addressBarClicks = onboardingSharedPixelHandler.eventsReceived.filter { if case .searchExperience(.clicked) = $0 { true } else { false } }
+        XCTAssertEqual(addressBarClicks.count, 1)
+        XCTAssertTrue(OnboardingActionsManager.isOnboardingFinished)
     }
 
     @MainActor
     func testSearchExperienceClickedPixelFired_WithAddressBarSetting_WhenAddressBarModeIsFinalStep() {
         // Given
         let featureFlagger = MockFeatureFlagger()
-        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarOnboarding]
         let manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
             dockCustomization: dockCustomization,
             defaultBrowserProvider: defaultBrowserProvider,
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
-            onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
 
         // When
         manager.setDuckAiInAddressBar(enabled: false)
-        manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.goToAddressBar()
 
         // Then
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchExperience(.clicked(.searchOnly))])
@@ -783,357 +777,415 @@ class OnboardingManagerTests: XCTestCase {
         featureFlagger.enabledFeatureFlags = enabledFlags
         return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
             dockCustomization: dockCustomization,
             defaultBrowserProvider: defaultBrowserProvider,
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             aiChatPreferencesStorage: aiChatPreferencesStorage,
             homepageSearchModeSeedPersistor: homepageSearchModeSeedPersistor,
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
-            onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
 
-    // MARK: Non-blocking onboarding
-
-    func testOnboardingStarted_NonBlockingEnabled_TakesNonBlockingBranch() {
-        // Given
-        let featureFlagger = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-        let managerWithTreatment = makeNonBlockingManager(featureFlagger: featureFlagger)
-
-        // When
-        managerWithTreatment.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-
-        // Then
-        XCTAssertFalse(navigationDelegate.updatePreventUserInteractionCalled)
-        XCTAssertNil(navigationDelegate.onboardingOnClose, "Page initialization must not replace native handlers")
-    }
-
-    func testOnboardingStarted_NonBlockingDisabled_TakesLockingBranch() {
-        // Given
-        let featureFlagger = MockFeatureFlagger()
-        let managerWithControl = makeNonBlockingManager(featureFlagger: featureFlagger)
-
-        // When
-        managerWithControl.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-
-        // Then
-        XCTAssertTrue(navigationDelegate.updatePreventUserInteractionCalled)
-        XCTAssertTrue(navigationDelegate.preventUserInteraction ?? false)
-        XCTAssertNil(navigationDelegate.onboardingOnClose)
-    }
-
-    // MARK: - Contextual highlights
+    // MARK: - Personalization
 
     @MainActor
-    func testSkipOnboarding_SuppressesContextualHighlights() {
-        // Given — the non-blocking flag is off.
-        let managerUnderTest = makeNonBlockingManager(featureFlagger: MockFeatureFlagger())
-        contextualOnboardingState.state = .notStarted
+    func testSetPersonalization_WritesTheMatchingSetting() {
+        let manager = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
 
-        // When
-        managerUnderTest.skipOnboarding(from: navigationDelegate.onboardingSourceTab?.webView)
+        for setting in OnboardingPersonalizationSetting.allCases {
+            for enabled in [true, false] {
+                manager.setPersonalization(setting, enabled: enabled)
 
-        // Then
-        XCTAssertEqual(contextualOnboardingState.state, .onboardingCompleted)
-    }
-
-    @MainActor
-    func testNonBlockingOnboarding_PreservesContextualStateForEitherOutcome() {
-        for state in [ContextualOnboardingState.ongoing, .onboardingCompleted] {
-            for outcome in [NonBlockingOnboardingPersistor.Outcome.completed, .skipped] {
-                OnboardingActionsManager.isOnboardingFinished = false
-                navigationDelegate.onboardingSourceTab = Tab(content: .onboarding)
-                let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-                let manager = makeNonBlockingManager(featureFlagger: flags)
-                contextualOnboardingState.state = state
-
-                switch outcome {
-                case .completed: manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
-                case .skipped: manager.skipOnboarding(from: navigationDelegate.onboardingSourceTab?.webView)
-                }
-
-                XCTAssertEqual(contextualOnboardingState.state, state, "Outcome: \(outcome)")
+                XCTAssertEqual(personalizationValue(for: setting), enabled, "\(setting)")
             }
         }
     }
 
     @MainActor
-    func testLateCallbacksCannotReplaceBrowsingAfterEitherOutcome() {
-        for outcome in [NonBlockingOnboardingPersistor.Outcome.completed, .skipped] {
+    func testAISearchSettings_ReturnsTheCurrentValues() {
+        personalizationManager.isSearchAssistEnabled = false
+        personalizationManager.areAIGeneratedImagesHidden = true
+
+        XCTAssertEqual(manager.aiSearchSettings(), .init(searchAssist: false, hideAIImages: true))
+    }
+
+    @MainActor
+    func testAdBlockingSettings_ReturnsTheCurrentValues() {
+        personalizationManager.isYouTubeAdBlockingEnabled = true
+        personalizationManager.isCookiePopUpProtectionEnabled = true
+        personalizationManager.isPopUpsWithoutOptOutsEnabled = false
+
+        XCTAssertEqual(manager.adBlockingSettings(), .init(youTubeAdBlocking: true, cookiePopUpProtection: true, acceptSomeCookies: false))
+    }
+
+    @MainActor
+    func testSearchOrChatMode_WhenDuckAIAndAddressBarToggleOn_IsBoth() {
+        let storage = MockAIChatPreferencesStorage()
+        storage.showSearchAndDuckAIToggle = true
+        personalizationManager.isDuckAIEnabled = true
+
+        XCTAssertEqual(makeManager(aiChatPreferencesStorage: storage).searchOrChatMode().mode, .both)
+    }
+
+    @MainActor
+    func testSearchOrChatMode_WhenAddressBarToggleOff_IsSearch() {
+        let storage = MockAIChatPreferencesStorage()
+        storage.showSearchAndDuckAIToggle = false
+        personalizationManager.isDuckAIEnabled = true
+
+        XCTAssertEqual(makeManager(aiChatPreferencesStorage: storage).searchOrChatMode().mode, .search)
+    }
+
+    @MainActor
+    func testSearchOrChatMode_WhenDuckAIOff_IsSearch() {
+        let storage = MockAIChatPreferencesStorage()
+        storage.showSearchAndDuckAIToggle = true
+        personalizationManager.isDuckAIEnabled = false
+
+        XCTAssertEqual(makeManager(aiChatPreferencesStorage: storage).searchOrChatMode().mode, .search)
+    }
+
+    @MainActor
+    func testSetDownloadReason_AppliesThatReasonsDefaults() {
+        let manager = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
+
+        for reason in OnboardingDownloadReason.allCases {
+            manager.setDownloadReason(reason)
+
+            XCTAssertEqual(personalizationManager.appliedDefaults.last, reason)
+        }
+    }
+
+    @MainActor
+    func testSetDownloadReason_PrivateAIChat_TurnsOnTheAddressBarToggleAndOffersDuckAI() {
+        let storage = MockAIChatPreferencesStorage()
+        storage.showSearchAndDuckAIToggle = false
+        let manager = makeManager(aiChatPreferencesStorage: storage)
+
+        manager.setDownloadReason(.privateAIChat)
+
+        XCTAssertTrue(storage.showSearchAndDuckAIToggle)
+        XCTAssertEqual(manager.searchOrChatMode().mode, .duckAi)
+    }
+
+    @MainActor
+    func testSetDownloadReason_NoAI_LeavesTheAddressBarToggleAlone() {
+        let storage = MockAIChatPreferencesStorage()
+        storage.showSearchAndDuckAIToggle = true
+        let manager = makeManager(aiChatPreferencesStorage: storage)
+
+        manager.setDownloadReason(.noAI)
+
+        XCTAssertTrue(storage.showSearchAndDuckAIToggle)
+    }
+
+    @MainActor
+    func testSetDuckAI_AlsoSetsTheAddressBarToggle() {
+        for enabled in [true, false] {
+            let storage = MockAIChatPreferencesStorage()
+            storage.showSearchAndDuckAIToggle = !enabled
+            let manager = makeManager(aiChatPreferencesStorage: storage)
+
+            manager.setPersonalization(.duckAI, enabled: enabled)
+
+            XCTAssertEqual(personalizationManager.isDuckAIEnabled, enabled)
+            XCTAssertEqual(storage.showSearchAndDuckAIToggle, enabled)
+        }
+    }
+
+    @MainActor
+    private func makeManager(aiChatPreferencesStorage: AIChatPreferencesStorage) -> OnboardingActionsManager {
+        makeManager(enabledFlags: [], aiChatPreferencesStorage: aiChatPreferencesStorage,
+                    homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()))
+    }
+
+    private func personalizationValue(for setting: OnboardingPersonalizationSetting) -> Bool {
+        switch setting {
+        case .searchAssist: personalizationManager.isSearchAssistEnabled
+        case .hideAIImages: personalizationManager.areAIGeneratedImagesHidden
+        case .duckAI: personalizationManager.isDuckAIEnabled
+        case .newTabOpensDuckAI: personalizationManager.doesNewTabOpenWithAIChat
+        case .youTubeAdBlocking: personalizationManager.isYouTubeAdBlockingEnabled
+        case .cookiePopUpProtection: personalizationManager.isCookiePopUpProtectionEnabled
+        case .acceptSomeCookies: personalizationManager.isPopUpsWithoutOptOutsEnabled
+        }
+    }
+
+    // MARK: - Retired non-blocking onboarding
+
+    func testMigrateRetiredNonBlockingOnboarding_WhenOldKeysExist_FinishesOnboardingAndClearsKeys() throws {
+        for key in OnboardingActionsManager.retiredNonBlockingOnboardingKeys {
             OnboardingActionsManager.isOnboardingFinished = false
-            navigationDelegate.onboardingSourceTab = Tab(content: .onboarding)
-            let source = navigationDelegate.onboardingSourceTab!.webView
-            let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-            let store = MockKeyValueFileStore()
-            let early = makeNonBlockingManager(featureFlagger: flags,
-                                                onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: store))
-            let full = makeNonBlockingManager(featureFlagger: flags,
-                                               onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: store))
-            switch outcome {
-            case .completed: early.goToAddressBar(from: source)
-            case .skipped:
-                early.skipOnboarding(from: source)
-                XCTAssertFalse(navigationDelegate.replaceTabCalled)
-                navigationDelegate.onboardingSourceTab = nil
-            }
-            navigationDelegate.replaceTabCalled = false
-            navigationDelegate.updatePreventUserInteractionCalled = false
+            let store = InMemoryThrowingKeyValueStore()
+            try store.set(true, forKey: key)
 
-            for manager in [early, full] {
-                manager.goToAddressBar(from: source)
-                manager.goToSettings(from: source)
-                manager.skipOnboarding(from: source)
-            }
+            OnboardingActionsManager.migrateRetiredNonBlockingOnboarding(keyValueStore: store)
 
-            XCTAssertFalse(navigationDelegate.replaceTabCalled)
-            XCTAssertFalse(navigationDelegate.updatePreventUserInteractionCalled)
-            XCTAssertEqual(NonBlockingOnboardingPersistor(keyValueStore: store).outcome, outcome)
-        }
-    }
-
-    @MainActor
-    func testFailedOutcomeWriteStillFinishesOnceAcrossManagers() {
-        for outcome in [NonBlockingOnboardingPersistor.Outcome.completed, .skipped] {
-            OnboardingActionsManager.isOnboardingFinished = false
-            let sourceTab = Tab(content: .onboarding)
-            navigationDelegate.onboardingSourceTab = sourceTab
-            let source = sourceTab.webView
-            navigationDelegate.replaceTabCalled = false
-            navigationDelegate.updatePreventUserInteractionCalled = false
-            let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-            let store = MockKeyValueFileStore()
-            store.shouldThrowOnSet = true
-            let early = makeNonBlockingManager(featureFlagger: flags,
-                                                onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: store))
-            let full = makeNonBlockingManager(featureFlagger: flags,
-                                               onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: store))
-            switch outcome {
-            case .completed: early.goToAddressBar(from: source)
-            case .skipped:
-                early.skipOnboarding(from: source)
-                XCTAssertFalse(navigationDelegate.replaceTabCalled)
-            }
-            XCTAssertEqual(navigationDelegate.replaceTabCalled, outcome == .completed)
-            XCTAssertTrue(navigationDelegate.updatePreventUserInteractionCalled)
-            XCTAssertEqual(navigationDelegate.preventUserInteraction, false)
-            XCTAssertTrue(OnboardingActionsManager.isOnboardingFinished)
-            XCTAssertNil(NonBlockingOnboardingPersistor(keyValueStore: store).outcome)
-
-            // Make any repeated outcome write observable, independently of pixel deduplication.
-            store.shouldThrowOnSet = false
-            navigationDelegate.updatePreventUserInteractionCalled = false
-            for manager in [early, full] {
-                for action in ["browse", "settings", "skip"] {
-                    // Each callback must pass source validation, even after a prior replacement.
-                    navigationDelegate.onboardingSourceTab = sourceTab
-                    navigationDelegate.replaceTabCalled = false
-                    switch action {
-                    case "browse": manager.goToAddressBar(from: source)
-                    case "settings": manager.goToSettings(from: source)
-                    default: manager.skipOnboarding(from: source)
-                    }
-                    XCTAssertEqual(navigationDelegate.replaceTabCalled, action != "skip", action)
-                    XCTAssertFalse(navigationDelegate.updatePreventUserInteractionCalled, action)
-                    XCTAssertNil(NonBlockingOnboardingPersistor(keyValueStore: store).outcome, action)
-                }
+            XCTAssertTrue(OnboardingActionsManager.isOnboardingFinished, key)
+            for oldKey in OnboardingActionsManager.retiredNonBlockingOnboardingKeys {
+                XCTAssertNil(try store.object(forKey: oldKey), oldKey)
             }
         }
     }
 
-    @MainActor
-    func testBlockingOnboardingCanExitAfterAnOutcomeRecorded() {
-        for action in ["browse", "settings"] {
-            OnboardingActionsManager.isOnboardingFinished = false
-            let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.control)
-            let persistor = NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
-            let manager = makeNonBlockingManager(featureFlagger: flags, onboardingPersistor: persistor)
-            navigationDelegate.onboardingSourceTab = Tab(content: .onboarding)
-            let source = navigationDelegate.onboardingSourceTab!.webView
-            manager.skipOnboarding(from: source)
-
-            manager.onboardingStarted(from: source)
-            XCTAssertEqual(navigationDelegate.preventUserInteraction, true)
-            navigationDelegate.replaceTabCalled = false
-
-            switch action {
-            case "settings": manager.goToSettings(from: source)
-            default: manager.goToAddressBar(from: source)
-            }
-
-            XCTAssertTrue(navigationDelegate.replaceTabCalled, action)
-            XCTAssertEqual(navigationDelegate.preventUserInteraction, false, action)
-            // Only the experiment persists an outcome.
-            XCTAssertNil(persistor.outcome)
-        }
-    }
-
-    @MainActor
-    func testLiveOnboardingCanExitWithAnAlreadyRecordedOutcome() {
-        for outcome in [NonBlockingOnboardingPersistor.Outcome.skipped, .completed] {
-            for action in ["browse", "settings"] {
-                let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-                let store = MockKeyValueFileStore()
-                let persistor = NonBlockingOnboardingPersistor(keyValueStore: store)
-                persistor.record(outcome)
-                OnboardingActionsManager.isOnboardingFinished = true
-                navigationDelegate.onboardingSourceTab = Tab(content: .onboarding)
-                navigationDelegate.replaceTabCalled = false
-                let manager = makeNonBlockingManager(featureFlagger: flags, onboardingPersistor: persistor)
-                let source = navigationDelegate.onboardingSourceTab!.webView
-
-                switch action {
-                case "settings": manager.goToSettings(from: source)
-                default: manager.goToAddressBar(from: source)
-                }
-
-                XCTAssertTrue(navigationDelegate.replaceTabCalled, action)
-                XCTAssertEqual(persistor.outcome, outcome)
-            }
-        }
-    }
-
-    @MainActor
-    func testBlockingOnboardingRestartsAfterResetWithoutQuittingAndPersistsNoOutcome() {
-        let flags = MockFeatureFlagger()
-        let persistor = NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
-        let manager = makeNonBlockingManager(featureFlagger: flags, onboardingPersistor: persistor)
-        manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
-        XCTAssertNil(persistor.outcome)
-
-        persistor.reset()
+    func testMigrateRetiredNonBlockingOnboarding_WhenNoOldKeys_KeepsOnboardingUnfinished() {
         OnboardingActionsManager.isOnboardingFinished = false
-        navigationDelegate.onboardingSourceTab = Tab(content: .onboarding)
-        let source = navigationDelegate.onboardingSourceTab!.webView
-        manager.onboardingStarted(from: source)
-        manager.goToAddressBar(from: source)
 
-        XCTAssertTrue(OnboardingActionsManager.isOnboardingFinished)
-        XCTAssertNil(persistor.outcome)
-        XCTAssertEqual(navigationDelegate.preventUserInteraction, false)
+        OnboardingActionsManager.migrateRetiredNonBlockingOnboarding(keyValueStore: InMemoryThrowingKeyValueStore())
 
-        manager.onboardingStarted(from: source)
-        manager.goToAddressBar(from: source)
-        XCTAssertEqual(navigationDelegate.preventUserInteraction, false)
-    }
-
-    @MainActor
-    func testSameManagerCanFinishNewOnboardingAfterResetWithoutQuitting() {
-        let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-        let persistor = NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
-        let manager = makeNonBlockingManager(featureFlagger: flags, onboardingPersistor: persistor)
-        let oldSource = navigationDelegate.onboardingSourceTab!.webView
-        manager.skipOnboarding(from: oldSource)
-
-        persistor.reset()
-        OnboardingActionsManager.isOnboardingFinished = false
-        navigationDelegate.onboardingSourceTab = Tab(content: .onboarding)
-        navigationDelegate.replaceTabCalled = false
-        manager.goToAddressBar(from: oldSource)
-        XCTAssertFalse(navigationDelegate.replaceTabCalled)
-        XCTAssertNil(persistor.outcome)
-        XCTAssertFalse(OnboardingActionsManager.isOnboardingFinished)
-
-        manager.goToAddressBar(from: navigationDelegate.onboardingSourceTab!.webView)
-        XCTAssertTrue(navigationDelegate.replaceTabCalled)
-        XCTAssertEqual(persistor.outcome, .completed)
-    }
-
-    @MainActor
-    func testMessageFromBrowsingTabCannotRecordAnOutcomeOrReplaceTabs() {
-        let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-        let persistor = NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
-        let manager = makeNonBlockingManager(featureFlagger: flags, onboardingPersistor: persistor)
-        let browsingTab = Tab(content: .newtab)
-        manager.goToAddressBar(from: browsingTab.webView)
-        manager.goToSettings(from: nil)
-        XCTAssertFalse(navigationDelegate.replaceTabCalled)
-        XCTAssertNil(persistor.outcome)
         XCTAssertFalse(OnboardingActionsManager.isOnboardingFinished)
     }
 
+    // MARK: - Reset
+
     @MainActor
-    func testNonBlockingHandlersAreAvailableBeforeThePageInitializes() {
-        let flags = MockFeatureFlagger(resolveCohortStub: FeatureFlag.OnboardingNonBlockingCohort.treatment)
-        let managerUnderTest = makeNonBlockingManager(featureFlagger: flags)
-        contextualOnboardingState.state = .notStarted
+    func testOnboardingCanFinishAgainAfterResetWithoutQuitting() {
+        manager.goToAddressBar()
+        OnboardingActionsManager.isOnboardingFinished = false
 
-        managerUnderTest.installNonBlockingHandlers()
-        XCTAssertNotNil(navigationDelegate.onboardingOnClose)
-        navigationDelegate.onboardingOnClose?()
-        managerUnderTest.onboardingStarted(from: navigationDelegate.onboardingSourceTab?.webView)
-        managerUnderTest.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
+        manager.onboardingStarted()
+        XCTAssertEqual(navigationDelegate.preventUserInteraction, true)
+        manager.goToAddressBar()
 
-        XCTAssertEqual(contextualOnboardingState.state, .notStarted)
         XCTAssertTrue(OnboardingActionsManager.isOnboardingFinished)
+        XCTAssertEqual(navigationDelegate.preventUserInteraction, false)
+    }
+
+    // MARK: - Top sites picker
+
+    @MainActor
+    func testTopSitesPickerAnswer_WhenFewerThanFiveFavoritesAndTreatment_ShowsStep() {
+        let manager = makeTopSitesPickerManager(favoriteURLs: ["https://www.youtube.com/", "https://mail.google.com/"])
+
+        let answer = manager.topSitesPickerAnswer()
+
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: true))
     }
 
     @MainActor
-    func testBlockingOnboarding_DoesNotReArmHighlightsOnCompletion() {
-        // Given — the blocking flow arms the highlights at the start, so completion must leave the
-        // state where `Tab.startOnboarding()` put it rather than resetting it.
-        let managerUnderTest = makeNonBlockingManager(featureFlagger: MockFeatureFlagger())
-        contextualOnboardingState.state = .ongoing
+    func testTopSitesPickerAnswer_WhenFiveFavorites_HidesStep() {
+        let manager = makeTopSitesPickerManager(favoriteURLs: (1...5).map { "https://site\($0).com/" })
 
-        // When
-        managerUnderTest.goToAddressBar(from: navigationDelegate.onboardingSourceTab?.webView)
+        let answer = manager.topSitesPickerAnswer()
 
-        // Then
-        XCTAssertEqual(contextualOnboardingState.state, .ongoing)
+        XCTAssertEqual(answer, TopSitesPickerAnswer(show: false))
     }
 
+    @MainActor
+    func testAddFavorites_WhenSiteIsBookmarkedWithTrailingSlash_MarksThatBookmarkAsFavorite() {
+        let bookmark = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: false)
+        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager.bookmarkForVariantUrl = bookmark
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+
+        manager.addFavorites([pickedSite("youtube")])
+
+        XCTAssertIdentical(bookmarkManager.updateBookmarkCalled, bookmark)
+        XCTAssertTrue(bookmark.isFavorite)
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
+    }
+
+    @MainActor
+    func testAddFavorites_TurnsOnBookmarksBar() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+        appearancePreferences.showBookmarksBar = false
+
+        manager.addFavorites([pickedSite("youtube")])
+
+        XCTAssertTrue(appearancePreferences.showBookmarksBar)
+    }
+
+    @MainActor
+    func testAddFavorites_SeedsFaviconsForThePickedSites() {
+        let faviconSeeder = MockTopSitesPickerFaviconSeeder()
+        let seeded = expectSeededSites(by: faviconSeeder)
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), faviconSeeder: faviconSeeder)
+        let sites = [pickedSite("youtube"), pickedSite("reddit")]
+
+        manager.addFavorites(sites)
+
+        wait(for: [seeded.expectation], timeout: 1)
+        XCTAssertEqual(seeded.sites(), sites)
+    }
+
+    @MainActor
+    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfAllPickedSites() {
+        let pixelFiring = PixelKitMock()
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), pixelFiring: pixelFiring)
+
+        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
+        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
+    }
+
+    @MainActor
+    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerSiteWithUnknownIdsAsOther() {
+        let pixelFiring = PixelKitMock()
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), sitePixelsOn: true, pixelFiring: pixelFiring)
+
+        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
+        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("other"), sitePickedFireCall("reddit")])
+    }
+
+    @MainActor
+    func testStepShown_TopSitesPicker_FiresShown() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepShown(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.shown)])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerWithoutPickedSites_FiresDismissed() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.dismissed)])
+    }
+
+    @MainActor
+    func testStepCompleted_TopSitesPickerAfterPickingSites_FiresOnlyThePickedSites() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
+        manager.addFavorites([pickedSite("youtube")])
+
+        manager.stepCompleted(step: .topSitesPicker)
+
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
+    }
+
+    @MainActor
+    func testAddFavorites_WhenASiteIsAlreadyAFavorite_KeepsItAndStillReportsIt() {
+        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager.bookmarkForVariantUrl = Bookmark(id: UUID().uuidString, url: "https://www.youtube.com/", title: "YouTube", isFavorite: true)
+        let manager = makeTopSitesPickerManager(bookmarkManager: bookmarkManager)
+
+        manager.addFavorites([pickedSite("youtube")])
+
+        XCTAssertNil(bookmarkManager.updateBookmarkCalled)
+        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
+    }
 }
 
-// MARK: - Chrome extension experiment test helpers
+// MARK: - Chrome extension install test helpers
 
 private extension OnboardingManagerTests {
 
-    func makeExperimentManager(
+    func makeChromeEligibleManager(
         featureFlagger: MockFeatureFlagger,
         canInstall: Bool = true
     ) -> OnboardingActionsManager {
         chromeExtensionInstaller.canInstallDDGExtension = canInstall
         return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
             dockCustomization: dockCustomization,
             defaultBrowserProvider: defaultBrowserProvider,
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
-            onboardingPersistor: NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
 
-    func makeFeatureFlagger(cohort: FeatureFlag.OnboardingChromeExtensionCohort?) -> MockFeatureFlagger {
-        MockFeatureFlagger(resolveCohortStub: cohort)
+    func makeFeatureFlagger(flagOn: Bool) -> MockFeatureFlagger {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.enabledFeatureFlags = flagOn ? [.onboardingChromeExtension] : []
+        return featureFlagger
     }
 }
 
-// MARK: - Non-blocking onboarding test helpers
+// MARK: - Top sites picker test helpers
 
 private extension OnboardingManagerTests {
 
-    func makeNonBlockingManager(featureFlagger: MockFeatureFlagger,
-                                onboardingPersistor: NonBlockingOnboardingPersistor? = nil) -> OnboardingActionsManager {
-        OnboardingActionsManager(
+    @MainActor
+    func makeTopSitesPickerManager(favoriteURLs: [String]) -> OnboardingActionsManager {
+        let favorites = favoriteURLs.map { Bookmark(id: UUID().uuidString, url: $0, title: $0, isFavorite: true) }
+        return makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(list: BookmarkList(entities: favorites, favorites: favorites)))
+    }
+
+    @MainActor
+    func makeTopSitesPickerManager(
+        bookmarkManager: MockBookmarkManager,
+        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder(),
+        sitePixelsOn: Bool = false,
+        pixelFiring: PixelFiring? = nil
+    ) -> OnboardingActionsManager {
+        let featureFlagger = MockFeatureFlagger(
+            featuresStub: [
+                FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true,
+                FeatureFlag.onboardingFavoritesStepSitePixels.rawValue: sitePixelsOn
+            ],
+            resolveCohortStub: FeatureFlag.OnboardingFavoritesStepCohort.treatment,
+            isAlreadyAssigned: false
+        )
+        return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
             dockCustomization: dockCustomization,
             defaultBrowserProvider: defaultBrowserProvider,
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: importProvider,
+            bookmarkManager: bookmarkManager,
             featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
+            topSitesPickerFaviconSeeder: faviconSeeder,
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
+            pixelFiring: pixelFiring,
             chromeExtensionInstaller: chromeExtensionInstaller,
-            contextualOnboardingStateUpdater: contextualOnboardingState,
-            onboardingPersistor: onboardingPersistor ?? NonBlockingOnboardingPersistor(keyValueStore: MockKeyValueFileStore())
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
 
+    func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
+        OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
+    }
+
+    /// The per-site pixel carries only the site and the PETAL tag: no count or onboarding parameters.
+    func sitePickedFireCall(_ site: String) -> ExpectedFireCall {
+        let pixel = OnboardingManagerTestPixel(
+            name: "onboarding_top-sites-picker_site-picked_macos",
+            parameters: ["site": site, "petal": "randomize"]
+        )
+        return ExpectedFireCall(pixel: pixel, frequency: .uniqueByNameAndParameters)
+    }
+
+    func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {
+        let expectation = expectation(description: "Favicons seeded")
+        var seededSites: [OnboardingUserScript.FavoriteSite] = []
+        faviconSeeder.onSeedFavicons = { sites in
+            seededSites = sites
+            expectation.fulfill()
+        }
+        return (expectation, { seededSites })
+    }
+}
+
+/// Stands in for the expected pixel: `ExpectedFireCall` compares name, parameters, error and prefix.
+private struct OnboardingManagerTestPixel: PixelKit.Event {
+    let name: String
+    let parameters: [String: String]?
+    var standardParameters: [PixelKitStandardParameter]? { [] }
+    var namePrefix: PixelKitNamePrefix { .none }
 }

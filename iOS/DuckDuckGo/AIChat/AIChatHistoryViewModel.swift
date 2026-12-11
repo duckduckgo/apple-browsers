@@ -60,15 +60,23 @@ final class AIChatHistoryViewModel: ObservableObject {
     /// currently shown in `pinned`/`recent`.
     private(set) var totalChatCount: Int = 0
 
+    /// Every stored chat, unfiltered by search; nil until the first read and after a failed one, when nothing is known.
+    @Published private(set) var storedChatIds: Set<String>?
+
     private let reader: ChatHistoryReading
     private let fireExecutor: FireExecuting?
     private let downloader: ChatHistoryDownloading?
+    /// Read when an export starts, not when the list is built: a long-lived list would otherwise keep an empty catalog.
+    private let modelDisplays: () -> [String: ModelDisplay]
     private let pinner: ChatPinning?
     private let mutationQueue: DispatchQueue
     private let instrumentation: AIChatHistoryInstrumentation
     private let source: AIChatHistorySource
     private let featureFlagger: FeatureFlagger
     private let isFireMode: Bool
+    /// Read when New Chat is tapped in the empty state, so it reflects the tab under the sheet at that moment.
+    private let isOnBlankDuckAIChat: () -> Bool
+    private let isOnDuckAITab: () -> Bool
     private var cancellables: Set<AnyCancellable> = []
 
     /// Gates the redesigned Chats UI (overflow menu + multi-select); off keeps the original layout.
@@ -83,9 +91,12 @@ final class AIChatHistoryViewModel: ObservableObject {
         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
         fireExecutor: FireExecuting? = nil,
         downloader: ChatHistoryDownloading? = nil,
+        modelDisplays: @escaping () -> [String: ModelDisplay] = { [:] },
         pinner: ChatPinning? = nil,
         source: AIChatHistorySource = .browserMenu,
         isFireMode: Bool = false,
+        isOnBlankDuckAIChat: @escaping () -> Bool = { false },
+        isOnDuckAITab: @escaping () -> Bool = { false },
         mutationQueue: DispatchQueue = DispatchQueue(label: "chat-history.mutation", qos: .userInitiated),
         instrumentation: AIChatHistoryInstrumentation = DefaultAIChatHistoryInstrumentation()
     ) {
@@ -93,9 +104,12 @@ final class AIChatHistoryViewModel: ObservableObject {
         self.featureFlagger = featureFlagger
         self.fireExecutor = fireExecutor
         self.downloader = downloader
+        self.modelDisplays = modelDisplays
         self.pinner = pinner
         self.source = source
         self.isFireMode = isFireMode
+        self.isOnBlankDuckAIChat = isOnBlankDuckAIChat
+        self.isOnDuckAITab = isOnDuckAITab
         self.mutationQueue = mutationQueue
         self.instrumentation = instrumentation
 
@@ -129,6 +143,7 @@ final class AIChatHistoryViewModel: ObservableObject {
                 : allChats.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
             loadFailed = false
             totalChatCount = allChats.count
+            storedChatIds = Set(allChats.map(\.chatId))
             pinned = filtered.filter(\.pinned)
             recent = filtered.filter { !$0.pinned }
         case .failure(let error):
@@ -137,6 +152,7 @@ final class AIChatHistoryViewModel: ObservableObject {
             }
             loadFailed = true
             totalChatCount = 0
+            storedChatIds = nil
             pinned = []
             recent = []
         }
@@ -166,7 +182,8 @@ final class AIChatHistoryViewModel: ObservableObject {
     }
 
     func icon(forRowAt indexPath: IndexPath) -> UIImage? {
-        guard let chat = chat(at: indexPath) else { return nil }
+        guard let chat = chat(at: indexPath),
+              chat.pinned || !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat) else { return nil }
         return Self.icon(for: chat)
     }
 
@@ -198,14 +215,33 @@ final class AIChatHistoryViewModel: ObservableObject {
         instrumentation.fireAllTapped()
     }
 
+    func screenWillClose() {
+        delegate?.viewModelWillClose()
+    }
+
     func newChatTapped() {
         instrumentation.newChatTapped()
         delegate?.viewModelDidRequestOpenNewChat()
     }
 
+    /// The original layout's Open Duck.ai button; the redesign shows New Chat in the toolbar instead.
     func emptyStateCTATapped() {
         instrumentation.emptyCTATapped()
         delegate?.viewModelDidRequestOpenNewChat()
+    }
+
+    /// Over a blank Duck.ai chat there is nothing newer to open, so New Chat returns to it, the way X does.
+    func emptyStateNewChatTapped() {
+        instrumentation.newChatTapped()
+        if isOnBlankDuckAIChat() {
+            delegate?.viewModelDidRequestReturnToCurrentChat()
+        } else {
+            delegate?.viewModelDidRequestOpenNewChat()
+        }
+    }
+
+    func openDuckAISettings() {
+        delegate?.viewModelDidRequestDuckAISettings()
     }
 
     func openChat(chatId: String) {
@@ -218,12 +254,24 @@ final class AIChatHistoryViewModel: ObservableObject {
         delegate?.viewModelDidRequestChatProtection()
     }
 
-    func deleteChat(chatId: String) {
-        guard let fireExecutor else { return }
+    func openDataClearingSettings() {
+        delegate?.viewModelDidRequestDataClearingSettings()
+    }
+
+    /// `onFinished` runs on the main actor once the burn ends, whether it succeeded or not.
+    func deleteChat(chatId: String, onFinished: (@MainActor () -> Void)? = nil) {
+        guard let fireExecutor else {
+            onFinished?()
+            return
+        }
         instrumentation.chatDeleted()
         Task { @MainActor in
             let result = await fireExecutor.burnChat(chatID: chatId, isFireMode: isFireMode)
+            onFinished?()
             guard case .success = result else { return }
+            if isOnDuckAITab() {
+                delegate?.viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: [chatId])
+            }
             guard !isFireMode else { return }
             // Flush the deletion to sync now so the FE doesn't re-pull the chat.
             fireExecutor.scheduleSync()
@@ -250,6 +298,9 @@ final class AIChatHistoryViewModel: ObservableObject {
         instrumentation.fireAllConfirmed()
         let result = await fireExecutor.burnAllChats(isFireMode: isFireMode)
         guard case .success = result else { return }
+        if isOnDuckAITab() {
+            delegate?.viewModelDidDeleteAllChatsOverDuckAI()
+        }
         guard !isFireMode else { return }
         // Flush the clear to sync now so the FE doesn't re-pull the chats.
         fireExecutor.scheduleSync()
@@ -258,10 +309,19 @@ final class AIChatHistoryViewModel: ObservableObject {
     /// One batch burn. Persistent deletes flush sync once; Fire-mode deletes stay local.
     func burnSelectedChats(chatIds: [String]) async {
         guard let fireExecutor, !chatIds.isEmpty else { return }
+        let selectedChatIds = Set(chatIds)
+        let selectedAllChats = storedChatIds == selectedChatIds
         // Reached only after the user confirms the multi-select delete action.
         instrumentation.selectionDeleteConfirmed()
         let result = await fireExecutor.burnChats(chatIDs: chatIds, isFireMode: isFireMode)
         guard case .success = result else { return }
+        if isOnDuckAITab() {
+            if selectedAllChats, storedChatIds?.isSubset(of: selectedChatIds) == true {
+                delegate?.viewModelDidDeleteAllChatsOverDuckAI()
+            } else {
+                delegate?.viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: selectedChatIds)
+            }
+        }
         guard !isFireMode else { return }
         fireExecutor.scheduleSync()
     }
@@ -286,11 +346,13 @@ final class AIChatHistoryViewModel: ObservableObject {
     private func exportChats(_ chatIds: [String], onExported: @escaping ([URL]) -> Void) {
         guard let downloader, !chatIds.isEmpty else { return }
         let instrumentation = instrumentation
+        // The catalog lives on the main actor, so it's read here before the export moves off it.
+        let modelDisplays = modelDisplays()
         mutationQueue.async {
             var urls: [URL] = []
             for chatId in chatIds {
                 do {
-                    urls.append(try downloader.downloadChat(chatId: chatId))
+                    urls.append(try downloader.downloadChat(chatId: chatId, modelDisplays: modelDisplays))
                 } catch {
                     Logger.aiChat.debug("Chat export failed: \(error.localizedDescription)")
                     instrumentation.downloadFailed(error: error)
@@ -407,11 +469,26 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
     /// Dismiss the sheet and open Duck.ai on a fresh chat.
     func viewModelDidRequestOpenNewChat()
 
+    /// Dismiss the sheet and stay on the blank Duck.ai chat it was opened over.
+    func viewModelDidRequestReturnToCurrentChat()
+
+    /// Dismiss the sheet and open Duck.ai settings.
+    func viewModelDidRequestDuckAISettings()
+
+    /// Every chat was deleted while the sheet was open over Duck.ai. Dismiss the sheet,
+    /// restart Duck.ai on a blank chat in the same tab and confirm the deletion.
+    func viewModelDidDeleteAllChatsOverDuckAI()
+
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>)
+
     /// Dismiss the sheet and open `chatId` in Duck.ai.
     func viewModelDidRequestOpenChat(chatId: String)
 
     /// Dismiss the sheet and open the Duck.ai chat protection page.
     func viewModelDidRequestChatProtection()
+
+    /// Dismiss the sheet and open Settings → Data Clearing.
+    func viewModelDidRequestDataClearingSettings()
 
     /// A chat export finished writing to disk. Present the "Download complete" toast for
     /// `filename` with a "Show" action that dismisses the sheet and opens the in-app
@@ -426,4 +503,11 @@ protocol AIChatHistoryViewModelDelegate: AnyObject {
     /// An export produced no files — a single download failed, or every selected chat failed.
     /// Present a "download failed" error toast. (Not called when nothing was selected.)
     func viewModelDidFailExport()
+
+    /// The sheet is closing, whether or not it opened anything.
+    func viewModelWillClose()
+}
+
+extension AIChatHistoryViewModelDelegate {
+    func viewModelDidDeleteSelectedChatsOverDuckAI(chatIds: Set<String>) {}
 }

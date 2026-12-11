@@ -73,7 +73,9 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let toolbarForward = "Browser.Toolbar.Button.Forward"
         static let toolbarFire = "Browser.Toolbar.Button.Fire"
         static let toolbarMenu = "Browser.Toolbar.Button.Menu"
+        static let omnibarMenu = "Browser.OmniBar.Button.BrowsingMenu"
         static let domainCapsule = "Browser.FloatingDomainCapsule"
+        static let chromeMorphTrace = "Browser.ChromeMorphTrace"
         static let aiChat = "Browser.OmniBar.Button.AIChat"
         static let customizable = "Browser.OmniBar.Button.Customizable"
     }
@@ -82,7 +84,11 @@ class FloatingUIXCUITestCase: XCTestCase {
         static let oneHeading = "Floating UI Test Page One"
         static let twoHeading = "Floating UI Test Page Two"
         static let longHeading = "Floating UI Long Page"
+        static let findKeyboardHeading = "Find Keyboard Test Page"
+        static let fixedFooterHeading = "Floating UI Fixed Footer"
+        static let scrollEdgeHeading = "Floating UI Scroll Edge"
         static let edgeHeading = "Floating UI Edge Controls"
+        static let viewportHeightHeading = "Floating UI Viewport Height"
         static let slowHeading = "Floating UI Slow Page"
         static let swipeOneHeading = "Floating UI Swipe Page One"
         static let swipeTwoHeading = "Floating UI Swipe Page Two"
@@ -128,6 +134,32 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertTrue(element(withIdentifier: AccessibilityID.utiDismiss).waitForNotHittable(timeout: timeout))
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
         assertConfiguredBarPosition()
+    }
+
+    func verifyCustomAIChatPageScrolling() {
+        for usesLiquidGlass in [false, true] {
+            app.terminate()
+            launchApp(additionalArguments: [
+                "-ff.duckAIAndInputLiquidGlass", String(usesLiquidGlass),
+                "-aichat.debug.customURL", "\(serverBaseURL)/long-page",
+            ])
+            openPage(path: "/long-page", heading: Page.longHeading)
+            XCTAssertTrue(app.buttons["Recent chats"].waitForHittable(timeout: timeout))
+            let heading = app.staticTexts[Page.longHeading]
+            XCTAssertTrue(heading.waitForHittable(timeout: timeout))
+            heading.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNotHittable(timeout: timeout))
+
+            webView.swipeUp()
+
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "Custom chat after scrolling — Liquid Glass \(usesLiquidGlass)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTAssertTrue(heading.waitForNotHittable(timeout: timeout), "Custom chat page did not scroll.")
+            webView.swipeDown()
+            XCTAssertTrue(heading.waitForHittable(timeout: timeout), "Custom chat page could not return to the top.")
+        }
     }
 
     func verifyExistingSearchReplacement(toggleEnabled: Bool) {
@@ -196,7 +228,6 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-ff.aiChatNativeChatHistory", "true",
             "-ff.aiChatAddressBarRecentChats", "true",
             "-ff.customizeNTPIcons", "true",
-            "-aichat.settings.isEnabled", "true",
         ])
 
         let aiChatButton = element(withIdentifier: AccessibilityID.aiChat)
@@ -232,9 +263,46 @@ class FloatingUIXCUITestCase: XCTestCase {
         XCTAssertGreaterThan(searchField.frame.width, 100)
         XCTAssertTrue(searchField.frame.intersects(app.frame))
 
+        searchField.press(forDuration: 0.8)
+        XCTAssertTrue(app.buttons[barPosition.oppositeMoveAction].waitForExistence(timeout: timeout))
+        dismissMenu(containing: barPosition.oppositeMoveAction)
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        assertConfiguredBarPosition()
+
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(waitUntil(timeout: timeout) { self.app.frame.height > self.app.frame.width })
         assertConfiguredBarPosition()
+    }
+
+    func verifyAddressBarButtonSpacingAfterRotation() {
+        launchApp(additionalArguments: ["-ff.duckAIAndInputLiquidGlass", "true"])
+        openPage(path: "/page-one", heading: Page.oneHeading)
+        openNewTab()
+        openPage(path: "/page-two", heading: Page.twoHeading)
+
+        for (index, orientation) in [UIDeviceOrientation.landscapeLeft, .portrait, .landscapeRight, .portrait].enumerated() {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(waitUntil(timeout: timeout) {
+                (self.app.frame.width > self.app.frame.height) == orientation.isLandscape
+            })
+            tabSwitcherButton.tap()
+            let title = index.isMultiple(of: 2) ? "Page One" : "Page Two"
+            let tab = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open \"\(title)\"")).firstMatch
+            XCTAssertTrue(tab.waitForHittable(timeout: timeout))
+            tab.tap()
+            let share = element(withIdentifier: AccessibilityID.customizable)
+            XCTAssertTrue(share.waitForHittable(timeout: timeout))
+            let refresh = ["Browser.OmniBar.Button.Refresh", "Browser.OmniBar.Button.RefreshExternal"]
+                .map { element(withIdentifier: $0) }.first { $0.isHittable }
+            guard let refresh else { return XCTFail("Refresh button missing after rotation") }
+            XCTAssertGreaterThanOrEqual(refresh.frame.width, 40)
+            XCTAssertGreaterThanOrEqual(share.frame.width, 40)
+            XCTAssertFalse(refresh.frame.intersects(share.frame))
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "\(barPosition.rawValue) address bar, rotation \(index + 1)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+        }
     }
 
     func verifyDomainCapsuleAppears() {
@@ -307,6 +375,30 @@ class FloatingUIXCUITestCase: XCTestCase {
         assertConfiguredBarPosition()
     }
 
+    func verifyNewTabPageAddressBarRelocation() {
+        moveAddressBar(to: barPosition.opposite)
+        assertChromeButtonsAreUsable()
+        moveAddressBar(to: barPosition)
+        assertChromeButtonsAreUsable()
+    }
+
+    func verifyStatusBarScrollEdgeInBothBarPositions() {
+        for position in [FloatingUIBarPosition.top, .bottom] {
+            openPage(path: "/scroll-edge", heading: Page.scrollEdgeHeading)
+            if position == .bottom {
+                moveAddressBar(to: position)
+            }
+            collapseChrome()
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "scroll-edge-\(position.rawValue)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            domainCapsule.tap()
+            XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+            assertBarPosition(position)
+        }
+    }
+
     func verifyFloatingContentInsets() {
         openPage(path: "/edge-controls", heading: Page.edgeHeading)
 
@@ -346,6 +438,82 @@ class FloatingUIXCUITestCase: XCTestCase {
         assertChromeButtonsAreUsable()
     }
 
+    func verifyBottomPinnedInputSurvivesKeyboardDismissal() {
+        openPage(path: "/bottom-pinned-chat", heading: "Bottom pinned chat")
+
+        let input = app.webViews.textViews["Message"]
+        let keyboard = app.keyboards.firstMatch
+        for cycle in 1...5 {
+            XCTAssertTrue(input.waitForHittable(timeout: timeout))
+            input.tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: timeout))
+            XCTAssertTrue(waitUntil(timeout: timeout) {
+                keyboard.frame.intersects(self.app.frame) && input.frame.maxY <= keyboard.frame.minY + 1
+            }, "Message hidden by keyboard on cycle \(cycle)")
+            input.typeText("Message \(cycle)\nAnother line ")
+            app.webViews.buttons["Dismiss keyboard"].tap()
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: timeout))
+            XCTAssertTrue(input.waitForHittable(timeout: timeout))
+            assertClearsBottomChrome(input)
+        }
+        verifyUnifiedToggleInputKeyboardGeometry()
+    }
+
+    func verifyWebInputChromeAfterAddressBarRelocation() {
+        openPage(path: "/bottom-pinned-chat", heading: "Bottom pinned chat")
+        let input = app.webViews.textViews["Message"]
+        var currentPosition = barPosition
+
+        for position in [barPosition, barPosition.opposite, barPosition] {
+            if currentPosition != position {
+                moveAddressBar(to: position)
+                currentPosition = position
+            }
+            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+                XCUIDevice.shared.orientation = orientation
+                XCTAssertTrue(waitUntil(timeout: timeout) {
+                    (self.app.frame.width > self.app.frame.height) == (orientation == .landscapeLeft)
+                })
+                XCTAssertTrue(input.waitForHittable(timeout: timeout))
+                input.tap()
+                input.typeText("Editing ")
+                XCTAssertTrue(input.frame.intersects(app.frame))
+
+                XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarFire).waitForNonExistence(timeout: timeout))
+                if position == .bottom {
+                    XCTAssertTrue(searchField.waitForNonExistence(timeout: timeout))
+                    XCTAssertFalse(domainCapsule.exists)
+                }
+
+                let keyboardControls = app.toolbars["Toolbar"]
+                XCTAssertTrue(keyboardControls.waitForExistence(timeout: timeout))
+                let typedText = input.staticTexts.firstMatch
+                XCTAssertTrue(typedText.waitForExistence(timeout: timeout))
+                XCTAssertTrue(typedText.label.contains("Editing"))
+
+                let screenshot = XCTAttachment(screenshot: app.screenshot())
+                screenshot.name = "Web input \(position.rawValue) \(orientation.rawValue)"
+                screenshot.lifetime = .keepAlways
+                add(screenshot)
+
+                let pageDismissButton = app.webViews.buttons["Dismiss keyboard"]
+                if pageDismissButton.isHittable {
+                    pageDismissButton.tap()
+                } else {
+                    keyboardControls.buttons.element(boundBy: 2).tap()
+                }
+                XCTAssertTrue(keyboardControls.waitForNonExistence(timeout: timeout))
+                XCTAssertTrue(input.waitForHittable(timeout: timeout))
+                XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+                assertBarPosition(position)
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(waitUntil(timeout: timeout) { self.app.frame.height > self.app.frame.width })
+        assertChromeButtonsAreUsable()
+        verifyUnifiedToggleInputTransitions()
+    }
+
     func verifyScrollingPerformance() {
         let environment = ProcessInfo.processInfo.environment
         if let url = environment["FLOATING_UI_PERFORMANCE_URL"],
@@ -369,6 +537,229 @@ class FloatingUIXCUITestCase: XCTestCase {
         }
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
         assertConfiguredBarPosition()
+    }
+
+    /// The chrome hide/show must be paced over several frames and never jump. With the address bar at
+    /// the bottom it must also be a single motion: the shape keeps changing on every frame, and the
+    /// glass is never dimmed by a cross-fade.
+    func verifyChromeMorphIsOneContinuousMotion() {
+        openPage(path: "/long-page", heading: Page.longHeading)
+        XCTAssertTrue(webView.waitForExistence(timeout: timeout))
+
+        webView.swipeUp(velocity: .fast)
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        assertMorphIsContinuous(try? chromeMorphTrace(endingAt: 0), named: "collapse")
+
+        webView.swipeDown(velocity: .fast)
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        assertMorphIsContinuous(try? chromeMorphTrace(endingAt: 1), named: "expand")
+    }
+
+    /// A page's fixed footer must end up just above the bar or the pill, never left behind with a gap
+    /// or hidden under the glass, and the page must not get a `resize` for every frame of the motion.
+    func verifyFixedFooterFollowsTheChrome() {
+        openPage(path: "/fixed-footer", heading: Page.fixedFooterHeading)
+        let footer = app.staticTexts["Fixed footer"]
+        let resizeCount = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Resizes'")).firstMatch
+        XCTAssertTrue(footer.waitForExistence(timeout: timeout))
+        XCTAssertTrue(resizeCount.waitForExistence(timeout: timeout))
+        func resizes() -> Int { Int(resizeCount.label.split(separator: " ").last ?? "") ?? 0 }
+        // Well clear of the top, so the expand below isn't held back by a top bounce.
+        webView.swipeUp(velocity: .fast)
+        webView.swipeUp(velocity: .fast)
+        webView.swipeDown(velocity: .slow)
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        let resizesBeforeCollapse = resizes()
+        webView.swipeUp(velocity: .fast)
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        let footerRestsOnPill = waitUntil(timeout: 5) {
+            let gap = self.domainCapsule.frame.minY - self.footer(footer).maxY
+            return gap >= -1 && gap < 40
+        }
+        XCTAssertTrue(footerRestsOnPill,
+                      "Footer should sit just above the pill: footer \(footer.frame), pill \(domainCapsule.frame).")
+        XCTAssertLessThanOrEqual(resizes() - resizesBeforeCollapse, 3, "The page got a resize for every frame of the collapse.")
+
+        let collapsedScreenshot = XCTAttachment(screenshot: app.screenshot())
+        collapsedScreenshot.name = "Fixed footer above collapsed glass"
+        collapsedScreenshot.lifetime = .keepAlways
+        add(collapsedScreenshot)
+
+        let resizesBeforeExpand = resizes()
+        webView.swipeDown(velocity: .fast)
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        let footerRestsOnBar = waitUntil(timeout: 5) {
+            let gap = self.searchField.frame.minY - self.footer(footer).maxY
+            return gap >= -1 && gap < 60
+        }
+        XCTAssertTrue(footerRestsOnBar,
+                      "Footer should sit just above the bar: footer \(footer.frame), field \(searchField.frame).")
+        XCTAssertLessThanOrEqual(resizes() - resizesBeforeExpand, 3, "The page got a resize for every frame of the expand.")
+
+        guard let trace = try? chromeMorphTrace(endingAt: 1), let expanded = trace.last else {
+            return XCTFail("No expanded glass frame was recorded.")
+        }
+        let glassTop = expanded.midY - expanded.height / 2
+        XCTAssertLessThanOrEqual(Double(self.footer(footer).maxY), glassTop + 1,
+                                 "The whole footer must clear the glass, including on devices without a bottom safe area.")
+        for sample in trace where (0...1).contains(sample.percent) {
+            let glassObscuredHeight = Double(app.frame.height) - sample.midY + sample.height / 2
+            XCTAssertGreaterThanOrEqual(sample.bottomObscuredHeight + 1, glassObscuredHeight,
+                                       "The website inset must clear the glass throughout the morph (p=\(sample.percent)).")
+        }
+        let expandedScreenshot = XCTAttachment(screenshot: app.screenshot())
+        expandedScreenshot.name = "Fixed footer above expanded glass"
+        expandedScreenshot.lifetime = .keepAlways
+        add(expandedScreenshot)
+    }
+
+    func verifyViewportHeightUnitClearsTheChrome() {
+        openPage(path: "/viewport-height", heading: Page.viewportHeightHeading)
+        let units = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '100vh'")).firstMatch
+        let unitsMatch = app.staticTexts["100vh matches 100lvh"]
+        let bottomControl = app.buttons["Viewport bottom control"]
+        XCTAssertTrue(units.waitForExistence(timeout: timeout))
+        XCTAssertTrue(bottomControl.waitForExistence(timeout: timeout))
+
+        XCTAssertTrue(unitsMatch.waitForExistence(timeout: 5), "With the chrome shown: \(units.label).")
+
+        collapseChrome()
+        XCTAssertTrue(unitsMatch.waitForExistence(timeout: 5), "With the chrome collapsed: \(units.label).")
+        XCTAssertLessThanOrEqual(bottomControl.frame.maxY, app.frame.maxY, "The bottom control is off screen.")
+        if domainCapsule.frame.midY > app.frame.midY {
+            XCTAssertLessThanOrEqual(bottomControl.frame.maxY, domainCapsule.frame.minY + 1,
+                                     "The bottom control should clear the pill: \(bottomControl.frame), pill \(domainCapsule.frame).")
+        }
+    }
+
+    func verifyScrollLockedViewportHeightUnitClearsTheChrome() {
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        let bottomControl = app.buttons["Viewport bottom control"]
+        XCTAssertTrue(app.staticTexts["100vh matches 100lvh"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["100vh fits the visible viewport"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(bottomControl.waitForHittable(timeout: timeout))
+        assertClearsBottomChrome(bottomControl)
+
+        bottomControl.tap()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["100vh exceeds the visible viewport"].waitForExistence(timeout: timeout))
+        collapseChrome()
+    }
+
+    /// The footer's frame from its label, which is vertically centred in the 56pt footer.
+    private func footer(_ label: XCUIElement) -> CGRect {
+        let frame = label.frame
+        return CGRect(x: 0, y: frame.midY - 28, width: app.frame.width, height: 56)
+    }
+
+    /// Reversing direction before the chrome has settled must turn the motion round, not restart it.
+    func verifyChromeMorphReversesWithoutJumping() {
+        openPage(path: "/long-page", heading: Page.longHeading)
+        XCTAssertTrue(webView.waitForExistence(timeout: timeout))
+
+        let start = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let turn = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        let end = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        start.press(forDuration: 0.05, thenDragTo: turn, withVelocity: .fast, thenHoldForDuration: 0)
+        turn.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        guard let trace = try? chromeMorphTrace(endingAt: 1) else {
+            return XCTFail("No chrome morph was recorded for the reversal.")
+        }
+        assertNoJump(in: trace, named: "reversal")
+    }
+
+    private struct MorphSample {
+        let percent: Double
+        let width: Double
+        let height: Double
+        let midY: Double
+        let pillAlpha: Double
+        let barAlpha: Double
+        let bottomObscuredHeight: Double
+        let seconds: Double
+    }
+
+    private struct MorphTraceError: Error {}
+
+    /// Waits for the chrome to settle at `percent` and returns the frames recorded on the way there.
+    private func chromeMorphTrace(endingAt percent: Double) throws -> [MorphSample] {
+        let probe = element(withIdentifier: AccessibilityID.chromeMorphTrace)
+        var samples: [MorphSample] = []
+        let settled = waitUntil(timeout: timeout) {
+            samples = Self.morphSamples(from: probe.value as? String ?? "")
+            return samples.count > 1 && samples.last?.percent == percent
+        }
+        guard settled else { throw MorphTraceError() }
+        return samples
+    }
+
+    private static func morphSamples(from encoded: String) -> [MorphSample] {
+        encoded.split(separator: ";").compactMap { entry in
+            let values = entry.split(separator: ",").compactMap { Double($0) }.map { $0 / 10 }
+            guard values.count == 8 else { return nil }
+            return MorphSample(percent: values[0] / 1000, width: values[1], height: values[2], midY: values[3],
+                               pillAlpha: values[4] / 1000, barAlpha: values[5] / 1000,
+                               bottomObscuredHeight: values[6], seconds: values[7] / 1000)
+        }
+    }
+
+    private func assertMorphIsContinuous(_ trace: [MorphSample]?, named name: String,
+                                         file: StaticString = #filePath, line: UInt = #line) {
+        guard let trace else {
+            return XCTFail("No chrome morph was recorded for the \(name).", file: file, line: line)
+        }
+        let attachment = XCTAttachment(string: trace.map {
+            String(format: "p=%.3f w=%.1f h=%.1f y=%.1f pill=%.2f bar=%.2f inset=%.1f t=%.3f",
+                   $0.percent, $0.width, $0.height, $0.midY, $0.pillAlpha, $0.barAlpha, $0.bottomObscuredHeight, $0.seconds)
+        }.joined(separator: "\n"))
+        attachment.name = "chrome-morph-\(name)-\(barPosition.rawValue)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        assertNoJump(in: trace, named: name, file: file, line: line)
+        guard barPosition == .bottom else { return }
+
+        // Frames where the chrome moved on but its shape did not: the "locks, then shrinks" stagger.
+        let moving = Array(zip(trace, trace.dropFirst())).filter { abs($0.percent - $1.percent) > 0.01 }
+        let stalled = moving.filter { previous, next in
+            abs(previous.width - next.width) < 0.5 && abs(previous.height - next.height) < 0.5 && abs(previous.midY - next.midY) < 0.5
+        }
+        XCTAssertLessThanOrEqual(stalled.count, 1,
+                                 "The \(name) held its shape for \(stalled.count) frames while the chrome kept moving.",
+                                 file: file, line: line)
+
+        // The pill is the glass for the whole morph; a part-faded pill dims the chrome mid-collapse.
+        for sample in trace where sample.percent > 0 && sample.percent < 0.99 {
+            XCTAssertEqual(sample.pillAlpha, 1, accuracy: 0.01,
+                           "The glass dimmed during the \(name) (p=\(sample.percent)).", file: file, line: line)
+        }
+
+        // Skip the first sample: it is the previous resting state, taken before the bar was laid out.
+        let insets = trace.dropFirst().map(\.bottomObscuredHeight)
+        let isShrinking = (insets.first ?? 0) > (insets.last ?? 0)
+        for (previous, next) in zip(insets, insets.dropFirst()) {
+            XCTAssertTrue(isShrinking ? next <= previous + 0.5 : next >= previous - 0.5,
+                          "The web view's bottom inset must follow the \(name) in one direction.", file: file, line: line)
+        }
+        let largestInsetStep = zip(insets, insets.dropFirst()).map { abs($0 - $1) }.max() ?? 0
+        XCTAssertLessThan(largestInsetStep, abs((insets.first ?? 0) - (insets.last ?? 0)) / 2,
+                          "The web view's bottom inset jumped during the \(name).", file: file, line: line)
+    }
+
+    /// The motion is spread over several frames and no single frame covers most of the travel.
+    private func assertNoJump(in trace: [MorphSample], named name: String,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertGreaterThanOrEqual(trace.count, 8, "The \(name) was not paced over enough frames.", file: file, line: line)
+        // The first sample is the previous resting state, recorded long before the motion started.
+        let duration = (trace.last?.seconds ?? 0) - (trace.dropFirst().first?.seconds ?? 0)
+        XCTAssertGreaterThan(duration, 0.15, "The \(name) finished too quickly to read as motion.", file: file, line: line)
+        XCTAssertLessThan(duration, 1.5, "The \(name) took too long to settle.", file: file, line: line)
+
+        let largestStep = zip(trace, trace.dropFirst()).map { abs($0.percent - $1.percent) }.max() ?? 1
+        XCTAssertLessThan(largestStep, 0.5, "The \(name) covered most of its travel in one frame.", file: file, line: line)
     }
 
     func verifyCollapsedChromeTransitions() {
@@ -491,11 +882,642 @@ class FloatingUIXCUITestCase: XCTestCase {
         assertConfiguredBarPosition()
     }
 
+    func verifyToolbarTipDismissal() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/long-page", heading: Page.longHeading)
+
+        let tip = app.staticTexts["Tap the address to show toolbars"]
+        let closeButton = app.buttons["xmark.circle.fill"]
+
+        hideToolbarFromMenu()
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        hideToolbarFromMenu()
+        XCTAssertFalse(tip.waitForExistence(timeout: 2))
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+
+        webView.swipeUp(velocity: .fast)
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout))
+        XCTAssertTrue(closeButton.waitForHittable(timeout: timeout))
+        closeButton.tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        XCTAssertFalse(searchField.isHittable)
+    }
+
+    func verifyScrollLockToolbarTip() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        let menuTip = app.staticTexts["Hide the toolbars"]
+        let menuTipMessage = app.staticTexts["Give this site the whole screen with Hide Toolbars in the menu. Tap the address to bring them back."]
+        let capsuleTip = app.staticTexts["Tap the address to show toolbars"]
+        openPage(path: "/long-page", heading: Page.longHeading)
+        XCTAssertFalse(menuTip.waitForExistence(timeout: 2))
+
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+        XCTAssertTrue(menuTipMessage.exists)
+        hideToolbarFromMenu()
+        XCTAssertFalse(menuTip.exists)
+        XCTAssertFalse(capsuleTip.waitForExistence(timeout: 2))
+
+        domainCapsule.tap()
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        XCTAssertFalse(menuTip.exists)
+
+        app.buttons["Viewport bottom control"].tap()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        webView.swipeUp(velocity: .fast)
+        XCTAssertTrue(capsuleTip.waitForExistence(timeout: timeout))
+    }
+
+    func verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: Bool) {
+        let unlockPage = DispatchSemaphore(value: 0)
+        server["/toolbar-tip-unlock"] = { _ in
+            let result = unlockPage.wait(timeout: .now() + 60)
+            return .ok(.text(result == .success ? "unlock" : ""))
+        }
+        defer { unlockPage.signal() }
+
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        let menuTip = app.staticTexts["Hide the toolbars"]
+        openPage(path: "/viewport-height?locked&unlock=server", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
+
+        unlockPage.signal()
+        XCTAssertTrue(app.staticTexts["Page unlocked"].waitForExistence(timeout: timeout))
+        XCTAssertFalse(menuTip.waitForNonExistence(timeout: 2))
+
+        if closeButton {
+            app.buttons["xmark.circle.fill"].tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
+        }
+        XCTAssertTrue(menuTip.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
+    }
+
+    func verifyHideToolbarsIsUnavailableOnIPad() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.hideToolbarsMenuItem", "true",
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertFalse(app.staticTexts["Hide the toolbars"].waitForExistence(timeout: 2))
+
+        element(withIdentifier: AccessibilityID.omnibarMenu).tap()
+        let menuList = element(withIdentifier: "Browser.Menu.List")
+        XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
+        for _ in 0..<4 {
+            XCTAssertFalse(element(withIdentifier: "BrowsingMenu.HideToolbar").exists)
+            menuList.swipeUp()
+        }
+        XCTAssertFalse(element(withIdentifier: "BrowsingMenu.HideToolbar").exists)
+        XCTAssertFalse(app.buttons["Hide Toolbars"].exists)
+    }
+
+    func verifyScrollLockedToolbarHideDuringRotation() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "Requires iPhone landscape chrome")
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
+            "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
+        ])
+        openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
+        XCTAssertTrue(app.staticTexts["Hide the toolbars"].waitForExistence(timeout: timeout))
+
+        hideToolbarFromMenu()
+        rotateToolbarTest(to: .landscapeLeft)
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.omnibarMenu).waitForHittable(timeout: timeout))
+
+        hideToolbarFromMenu(menuID: AccessibilityID.omnibarMenu)
+        assertHiddenToolbarCapsule()
+        rotateToolbarTest(to: .portrait)
+        assertHiddenToolbarCapsule()
+        domainCapsule.tap()
+        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).waitForHittable(timeout: timeout))
+    }
+
+    private func rotateToolbarTest(to orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let window = app.windows.firstMatch
+        guard waitUntil(timeout: timeout, condition: {
+            let frame = window.frame
+            return (frame.width > frame.height) == orientation.isLandscape
+        }) else {
+            add(XCTAttachment(screenshot: app.screenshot()))
+            return XCTFail("Browser window did not rotate to \(orientation.rawValue).")
+        }
+    }
+
+    private func assertHiddenToolbarCapsule() {
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+        XCTAssertFalse(searchField.isHittable)
+        XCTAssertEqual(domainCapsule.frame.midX, app.frame.midX, accuracy: 4)
+        XCTAssertEqual(domainCapsule.frame.midY < app.frame.midY, barPosition == .top)
+    }
+
+    private func hideToolbarFromMenu(menuID: String = AccessibilityID.toolbarMenu) {
+        let hideToolbar = app.buttons["BrowsingMenu.HideToolbar"]
+        let menuList = element(withIdentifier: "Browser.Menu.List")
+
+        element(withIdentifier: menuID).tap()
+        XCTAssertTrue(menuList.waitForExistence(timeout: timeout))
+        for _ in 0..<4 where !hideToolbar.isHittable {
+            menuList.swipeUp()
+        }
+        XCTAssertTrue(hideToolbar.waitForHittable(timeout: timeout))
+        XCTAssertEqual(hideToolbar.label, "Hide Toolbars")
+        hideToolbar.tap()
+        XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
+    }
+
     func verifyBrowsingMenuOpens() {
         element(withIdentifier: AccessibilityID.toolbarMenu).tap()
 
         XCTAssertTrue(app.descendants(matching: .any)["Settings"].waitForExistence(timeout: timeout))
         XCTAssertTrue(app.descendants(matching: .any)["New Tab"].exists)
+    }
+
+    func verifyFindInPageGlass() {
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true"])
+        openPage(path: "/page-one", heading: Page.oneHeading)
+
+        element(withIdentifier: AccessibilityID.toolbarMenu).tap()
+        let findAction = app.buttons["Find in Page"]
+        XCTAssertTrue(findAction.waitForHittable(timeout: timeout))
+        findAction.tap()
+
+        let findField = app.searchFields["Find in Page"]
+        XCTAssertTrue(findField.waitForHittable(timeout: timeout))
+        findField.typeText("Floating")
+        XCTAssertTrue(app.staticTexts["1 of 1"].waitForExistence(timeout: timeout))
+        let doneButton = app.buttons["Done"]
+        XCTAssertTrue(doneButton.waitForHittable(timeout: timeout))
+        XCTAssertLessThan(doneButton.frame.maxX, findField.frame.minX)
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Find in Page - Floating UI"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        doneButton.tap()
+        XCTAssertTrue(findField.waitForNonExistence(timeout: timeout))
+    }
+
+    func verifyDelegateSessionLifecycle() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("Experiment targets iOS 27") }
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true", "-ff.legacyFindInPageUIWithSystemFindEngine", "true"])
+        openPage(path: "/delegate-find", heading: "Delegate Find Fixture")
+        webView.buttons["Expand all sections"].tap()
+        XCTAssertTrue(webView.staticTexts["Expanded content stays open"].waitForExistence(timeout: timeout))
+        openFindFromMenu()
+        let field = app.searchFields["FindInPage.Query"]
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        expectDelegateCount(nil)
+        field.typeText("needle")
+        expectDelegateCount("1 of 3")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+        }
+        captureFind("Delegate session - engine highlights including iframe")
+
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.typeKey("g", modifierFlags: .command)
+        } else {
+            app.buttons["Find Next"].tap()
+        }
+        expectDelegateCount("2 of 3")
+        app.buttons["Find Next"].tap()
+        expectDelegateCount("3 of 3")
+        captureFind("Delegate session - iframe result")
+        app.buttons["Find Next"].tap()
+        expectDelegateCount("1 of 3")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.typeKey("g", modifierFlags: [.command, .shift])
+        } else {
+            app.buttons["Find Previous"].tap()
+        }
+        expectDelegateCount("3 of 3")
+
+        app.buttons["FindInPage.Clear"].tap()
+        field.typeText("absent-result")
+        expectDelegateCount("0 of 0")
+        app.buttons["FindInPage.Clear"].tap()
+        field.typeText("needlezz" + String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+        expectDelegateCount("1 of 3")
+
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(field.exists)
+        XCTAssertFalse(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        expectDelegateCount("1 of 3")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil(timeout: timeout) { self.app.frame.width > self.app.frame.height })
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        XCTAssertLessThanOrEqual(field.frame.maxX, app.frame.maxX)
+        app.buttons["Find Next"].tap()
+        expectDelegateCount("2 of 3")
+        let secondMatch = webView.staticTexts["needle second match"]
+        XCTAssertTrue(waitUntil(timeout: timeout) { secondMatch.exists && secondMatch.frame.maxY < field.frame.minY - 24 })
+        captureFind("Delegate session - compact landscape")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(waitUntil(timeout: timeout) { self.app.frame.height > self.app.frame.width })
+        app.buttons["Done"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        captureFind("Delegate session - ended without overlay")
+
+        openFindFromMenu()
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        XCTAssertEqual(field.value as? String, "needle")
+        expectDelegateCount("1 of 3")
+        app.buttons["FindInPage.Clear"].tap()
+        expectDelegateCount(nil)
+        app.buttons["Done"].tap()
+        openFindFromMenu()
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        XCTAssertEqual(field.value as? String, "")
+        expectDelegateCount(nil)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.typeKey("f", modifierFlags: .command)
+            expectDelegateCount(nil)
+        }
+        app.buttons["Done"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        captureFind("Delegate session - cleared and ended")
+        XCTAssertTrue(webView.staticTexts["Expanded content stays open"].exists)
+    }
+
+    func verifyDelegateSessionBottomEdgeWithClassicUI() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("Experiment targets iOS 27") }
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true", "-ff.legacyFindInPageUIWithSystemFindEngine", "true",
+                                        "-ff.floatingUIiOS26", "false", "-ff.floatingUIiOS27", "false"])
+        openPage(path: "/find-bottom-edge", heading: "Bottom edge Find fixture")
+        openFindFromMenu()
+        let field = app.searchFields["Find in Page"]
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        field.typeText("edgeword")
+        XCTAssertTrue(app.staticTexts["1 of 2"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+        app.buttons["Find Next"].tap()
+        XCTAssertTrue(app.staticTexts["2 of 2"].waitForExistence(timeout: timeout))
+        let finalMatch = webView.staticTexts["edgeword final"]
+        XCTAssertTrue(waitUntil(timeout: timeout) { finalMatch.frame.maxY < field.frame.minY - 24 })
+        XCTAssertFalse(app.searchFields["find.searchField"].firstMatch.exists)
+        captureFind("Classic Find - bottom match above keyboard")
+
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: timeout))
+        app.buttons["Find Previous"].tap()
+        app.buttons["Find Next"].tap()
+        XCTAssertTrue(app.staticTexts["2 of 2"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(waitUntil(timeout: timeout) { finalMatch.frame.maxY < field.frame.minY - 24 })
+        captureFind("Classic Find - bottom match above controls")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        captureFind("Classic Find - dismissed")
+    }
+
+    func verifyLegacyFindDoesNotUndoKeyboardDismissalScroll() {
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true"])
+        openPage(path: "/find-bottom-edge", heading: "Bottom edge Find fixture")
+        openFindFromMenu()
+        let field = app.searchFields["Find in Page"]
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        field.typeText("edgeword")
+        XCTAssertTrue(app.staticTexts["1 of 2"].waitForExistence(timeout: timeout))
+        app.buttons["Find Next"].tap()
+        XCTAssertTrue(app.staticTexts["2 of 2"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+
+        let finalMatch = webView.staticTexts["edgeword final"]
+        let initialY = finalMatch.frame.minY
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(waitUntil(timeout: timeout) { finalMatch.frame.minY > initialY + 30 })
+        let afterDragY = finalMatch.frame.minY
+        Thread.sleep(forTimeInterval: 0.7)
+        XCTAssertGreaterThanOrEqual(finalMatch.frame.minY, afterDragY - 10)
+        XCTAssertFalse(element(withIdentifier: AccessibilityID.toolbarMenu).isHittable)
+        captureFind("Legacy Find - user scroll preserved after keyboard dismissal")
+        app.buttons["Done"].tap()
+    }
+
+    func verifyCustomFindAddressShortcut(usesSystemEngine: Bool) {
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true",
+                                        "-ff.legacyFindInPageUIWithSystemFindEngine", String(usesSystemEngine)])
+        openPage(path: "/find-bottom-edge", heading: "Bottom edge Find fixture")
+        openFindFromMenu()
+        let field = app.searchFields["Find in Page"]
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        field.typeText("edgeword")
+        XCTAssertTrue(app.staticTexts["1 of 2"].waitForExistence(timeout: timeout))
+        app.typeKey("l", modifierFlags: .command)
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        searchField.typeText(serverBaseURL + "/page-two")
+        captureFind("Command-L - visible address input")
+        searchField.typeText(XCUIKeyboardKey.return.rawValue)
+        XCTAssertTrue(webView.staticTexts[Page.twoHeading].waitForExistence(timeout: timeout))
+    }
+
+    func verifyDelegateSessionTabAndNavigation() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("Experiment targets iOS 27") }
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "true", "-ff.legacyFindInPageUIWithSystemFindEngine", "true"])
+        openPage(path: "/delegate-find", heading: "Delegate Find Fixture")
+        webView.buttons["Expand all sections"].tap()
+        openFindFromMenu()
+        let field = app.searchFields["FindInPage.Query"]
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        field.typeText("needle")
+        expectDelegateCount("1 of 3")
+        app.typeKey("t", modifierFlags: .command)
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        openPage(path: "/page-one", heading: Page.oneHeading)
+        openFindFromMenu()
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        XCTAssertEqual(field.value as? String, "")
+        field.typeText("Floating")
+        expectDelegateCount("1 of 1")
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        openFindFromMenu()
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        XCTAssertEqual(field.value as? String, "needle")
+        expectDelegateCount("1 of 3")
+        app.typeKey("r", modifierFlags: .command)
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(webView.staticTexts["Delegate Find Fixture"].waitForExistence(timeout: timeout))
+        captureFind("Delegate session - reloaded without overlay")
+        webView.buttons["Expand all sections"].tap()
+        openFindFromMenu()
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        XCTAssertEqual(field.value as? String, "needle")
+        expectDelegateCount("1 of 3")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        webView.links["Navigate away"].tap()
+        XCTAssertTrue(webView.staticTexts[Page.twoHeading].waitForExistence(timeout: timeout))
+        XCTAssertFalse(field.exists)
+    }
+
+    func verifyNativeFindWithoutExperiment() {
+        app.terminate()
+        launchApp(additionalArguments: ["-ff.legacyFindInPage", "false", "-ff.legacyFindInPageUIWithSystemFindEngine", "true"])
+        openPage(path: "/delegate-find", heading: "Delegate Find Fixture")
+        webView.buttons["Expand all sections"].tap()
+        openFindFromMenu()
+        let nativeField = app.searchFields["find.searchField"].firstMatch
+        XCTAssertTrue(nativeField.waitForHittable(timeout: timeout))
+        nativeField.typeText("needle")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'of 3'")).firstMatch.waitForExistence(timeout: timeout))
+        XCTAssertFalse(app.searchFields["FindInPage.Query"].exists)
+        captureFind("Native Find - experiment disabled")
+        app.buttons["find.doneButton"].tap()
+        XCTAssertTrue(nativeField.waitForNonExistence(timeout: timeout))
+    }
+
+    func verifyLiveFindInvestigation(delegateSession: Bool) throws {
+        guard ProcessInfo.processInfo.environment["FIND_ENGINE_LIVE_TEST"] == "1" else {
+            throw XCTSkip("Opt-in live device investigation")
+        }
+        guard #available(iOS 27.0, *) else { throw XCTSkip("Experiment targets iOS 27") }
+        app.terminate()
+        let arguments = [
+            "-ff.legacyFindInPage", String(delegateSession),
+            "-ff.legacyFindInPageUIWithSystemFindEngine", String(delegateSession)
+        ]
+        launchApp(additionalArguments: arguments)
+        app.typeKey("t", modifierFlags: .command)
+        XCTAssertTrue(searchField.waitForHittable(timeout: timeout))
+        searchField.tap()
+        searchField.typeText("https://duckduckgo.com/whatsnew\r")
+        let quarter = webView.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Q3 2026'")).firstMatch
+        XCTAssertTrue(quarter.waitForExistence(timeout: 60))
+
+        searchField.tap()
+        let url = searchField.value as? String ?? "unknown"
+        let evidence = XCTAttachment(string: "Requested: https://duckduckgo.com/whatsnew\nAddress field after load: \(url)\nOS: \(UIDevice.current.systemVersion)")
+        evidence.name = "Live Find - URL and runtime"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        for section in ["Q2 2026", "Q1 2026", "Q4 2025", "Q3 2025", "Q2 2025", "Q1 2025"] {
+            let button = webView.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", section)).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: timeout), section)
+            button.tap()
+        }
+        for year in ["2024", "2023", "2022"] {
+            let yearButton = webView.buttons.matching(NSPredicate(format: "label == %@", year)).firstMatch
+            XCTAssertTrue(yearButton.waitForExistence(timeout: timeout))
+            yearButton.tap()
+            let firstQuarter = webView.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Q4 \(year)")).firstMatch
+            XCTAssertTrue(firstQuarter.waitForExistence(timeout: timeout))
+            for quarter in [3, 2, 1] {
+                let button = webView.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Q\(quarter) \(year)")).firstMatch
+                if button.exists { button.tap() }
+            }
+        }
+        let expanded = XCTAttachment(string: webView.debugDescription)
+        expanded.name = "Live Find - expansion accessibility state"
+        expanded.lifetime = .keepAlways
+        add(expanded)
+        captureFind("Live Find - all quarterly sections expanded")
+
+        openFindFromMenu()
+        let identifier = delegateSession ? "FindInPage.Query" : "find.searchField"
+        let field = app.searchFields[identifier].firstMatch
+        let doneButton = app.buttons[delegateSession ? "Done" : "find.doneButton"].firstMatch
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        field.typeText("privacy")
+        if delegateSession {
+            let count = app.staticTexts["FindInPage.ResultCount"]
+            XCTAssertTrue(waitUntil(timeout: 30) { count.label.hasPrefix("1 of ") })
+            XCTAssertFalse(app.searchFields["find.searchField"].firstMatch.exists)
+        } else {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'of '")).firstMatch.waitForExistence(timeout: 30))
+        }
+        captureFind(delegateSession ? "Live delegate session - highlights" : "Live native Find - highlights")
+        doneButton.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        captureFind(delegateSession ? "Live delegate session - ended" : "Live native Find - ended")
+        openFindFromMenu()
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        XCTAssertEqual(field.value as? String, "privacy")
+        let clear = delegateSession ? app.buttons["FindInPage.Clear"] : field.buttons["Clear text"]
+        XCTAssertTrue(clear.waitForHittable(timeout: timeout))
+        clear.tap()
+        captureFind(delegateSession ? "Live delegate session - cleared" : "Live native Find - cleared")
+        doneButton.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+        openFindFromMenu()
+        XCTAssertTrue(field.waitForHittable(timeout: timeout))
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.isEmpty || value == field.placeholderValue)
+        captureFind(delegateSession ? "Live delegate session - reopened empty" : "Live native Find - reopened empty")
+        doneButton.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout))
+    }
+
+    private func openFindFromMenu() {
+        let menuID = UIDevice.current.userInterfaceIdiom == .pad ? "Browser.OmniBar.Button.BrowsingMenu" : AccessibilityID.toolbarMenu
+        let menu = element(withIdentifier: menuID)
+        if !menu.isHittable { webView.swipeDown() }
+        XCTAssertTrue(menu.waitForHittable(timeout: timeout))
+        menu.tap()
+        let action = app.buttons["Find in Page"]
+        XCTAssertTrue(action.waitForHittable(timeout: timeout))
+        action.tap()
+    }
+
+    private func expectDelegateCount(_ count: String?, file: StaticString = #filePath, line: UInt = #line) {
+        let counter = app.staticTexts["FindInPage.ResultCount"]
+        if let count {
+            XCTAssertTrue(waitUntil(timeout: timeout) { counter.exists && counter.label == count }, counter.label, file: file, line: line)
+        } else {
+            XCTAssertTrue(counter.waitForNonExistence(timeout: timeout), file: file, line: line)
+        }
+        XCTAssertFalse(app.searchFields["find.searchField"].firstMatch.exists, file: file, line: line)
+        XCTAssertTrue(app.staticTexts["FindInPage.ExperimentStatus"].label.contains("nativeUI=false"), file: file, line: line)
+    }
+
+    private func captureFind(_ name: String) {
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func verifyFindResultClearsKeyboard(floatingUIEnabled: Bool) {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.floatingUIiOS26", String(floatingUIEnabled),
+            "-ff.floatingUIiOS27", String(floatingUIEnabled),
+            "-ff.legacyFindInPage", "true",
+        ])
+        openPage(path: "/find-keyboard", heading: Page.findKeyboardHeading)
+
+        element(withIdentifier: AccessibilityID.toolbarMenu).tap()
+        let findAction = app.buttons["Find in Page"]
+        XCTAssertTrue(findAction.waitForHittable(timeout: timeout))
+        findAction.tap()
+
+        let findField = app.searchFields["Find in Page"]
+        XCTAssertTrue(findField.waitForHittable(timeout: timeout))
+        let browserMenu = element(withIdentifier: AccessibilityID.toolbarMenu)
+        XCTAssertTrue(browserMenu.waitForNotHittable(timeout: timeout))
+        findField.typeText("hackers")
+        XCTAssertTrue(app.staticTexts["1 of 3"].waitForExistence(timeout: timeout))
+        let nextButton = app.buttons["Find Next"]
+        XCTAssertTrue(nextButton.waitForHittable(timeout: timeout))
+        nextButton.tap()
+        nextButton.tap()
+        let resultCount = app.staticTexts["3 of 3"]
+        XCTAssertTrue(resultCount.waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+
+        if floatingUIEnabled {
+            let clearButton = app.buttons["FindInPage.Clear"]
+            XCTAssertTrue(clearButton.waitForHittable(timeout: timeout))
+            XCTAssertLessThan(resultCount.frame.maxX, clearButton.frame.minX)
+        }
+
+        let matches = webView.staticTexts.matching(identifier: "hackers")
+        XCTAssertEqual(matches.count, 3)
+        let selectedMatch = matches.element(boundBy: 2)
+        XCTAssertTrue(waitUntil(timeout: timeout) { selectedMatch.frame.maxY < findField.frame.minY - 8 })
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Find in Page - Keyboard Clearance"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        let initialMatchY = selectedMatch.frame.minY
+        let dragStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
+        let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3))
+        dragStart.press(forDuration: 0.1, thenDragTo: dragEnd)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(findField.exists)
+        XCTAssertTrue(waitUntil(timeout: timeout) { selectedMatch.frame.minY < initialMatchY - 10 })
+        XCTAssertTrue(browserMenu.waitForNotHittable(timeout: timeout))
+        if floatingUIEnabled {
+            XCTAssertTrue(element(withIdentifier: AccessibilityID.domainCapsule).waitForNotHittable(timeout: timeout))
+        }
+
+        let dismissedScreenshot = XCTAttachment(screenshot: app.screenshot())
+        dismissedScreenshot.name = "Find in Page - Keyboard Dismissed"
+        dismissedScreenshot.lifetime = .keepAlways
+        add(dismissedScreenshot)
+
+        if floatingUIEnabled {
+            app.buttons["FindInPage.Clear"].tap()
+            XCTAssertEqual(findField.value as? String, "")
+            XCTAssertFalse(resultCount.exists)
+        }
+
+        app.buttons["Done"].tap()
+        XCTAssertTrue(browserMenu.waitForHittable(timeout: timeout))
+    }
+
+    func verifyIPadFindInPageUsesGlassWithFloatingFlagOff() {
+        app.terminate()
+        launchApp(additionalArguments: [
+            "-ff.floatingUIiOS26", "false",
+            "-ff.floatingUIiOS27", "false",
+            "-ff.legacyFindInPage", "true",
+        ])
+        openPage(path: "/page-one", heading: Page.oneHeading)
+
+        element(withIdentifier: "Browser.OmniBar.Button.BrowsingMenu").tap()
+        let findAction = app.buttons["Find in Page"]
+        XCTAssertTrue(findAction.waitForHittable(timeout: timeout))
+        findAction.tap()
+
+        let findField = app.searchFields["Find in Page"]
+        XCTAssertTrue(findField.waitForHittable(timeout: timeout))
+        findField.typeText("Floating")
+        XCTAssertTrue(app.staticTexts["1 of 1"].waitForExistence(timeout: timeout))
+        let clearButton = app.buttons["FindInPage.Clear"]
+        XCTAssertTrue(clearButton.waitForHittable(timeout: timeout))
+        XCTAssertLessThan(app.staticTexts["1 of 1"].frame.maxX, clearButton.frame.minX)
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Find in Page - iPad Glass With Floating Flag Off"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     func verifyDefaultCustomizableFireButton() {
@@ -588,7 +1610,9 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-isInternalUser", "true",
             "-ff.floatingUIiOS26", "true",
             "-ff.floatingUIiOS27", "true",
+            "-ff.floatingUIWebViewportInset", "true",
             "-ff.omniBarLongPressMenu", "true",
+            "-ff.newTabPageRedesign", "false",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_GB",
         ]
@@ -597,6 +1621,9 @@ class FloatingUIXCUITestCase: XCTestCase {
                 "-aichat.settings.isEnabled", "true",
                 "-aichat.settings.showAIChatExperimentalSearchInput", String(toggleEnabled),
             ]
+        }
+        for flag in ["-ff.legacyFindInPage", "-ff.legacyFindInPageUIWithSystemFindEngine"] where !additionalArguments.contains(flag) {
+            app.launchArguments += [flag, "false"]
         }
         app.launchArguments += additionalArguments
         app.launchEnvironment = [
@@ -607,9 +1634,21 @@ class FloatingUIXCUITestCase: XCTestCase {
         app.launch()
 
         XCTAssertTrue(searchField.waitForHittable(timeout: timeout), "Browser chrome did not become ready.")
-        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarFire).exists)
-        XCTAssertTrue(tabSwitcherButton.exists)
-        XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).exists)
+        if UIDevice.current.userInterfaceIdiom != .pad {
+            XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarFire).exists)
+            XCTAssertTrue(tabSwitcherButton.exists)
+            XCTAssertTrue(element(withIdentifier: AccessibilityID.toolbarMenu).exists)
+        }
+        // The New Tab page raises the keyboard a moment after launch. Wait for it so it can't cover the toolbar
+        // after this check, then close whichever input it focused.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        for identifier in [AccessibilityID.utiDismiss, "Browser.OmniBar.Button.Dismiss"] {
+            let dismissButton = element(withIdentifier: identifier)
+            if dismissButton.exists, dismissButton.isHittable {
+                dismissButton.tap()
+                XCTAssertTrue(dismissButton.waitForNotHittable(timeout: timeout))
+            }
+        }
         if barPosition == .bottom {
             moveAddressBar(to: .bottom)
         }
@@ -781,7 +1820,9 @@ class FloatingUIXCUITestCase: XCTestCase {
 
     private func openPage(path: String, heading: String, file: StaticString = #filePath, line: UInt = #line) {
         searchField.tap()
-        XCTAssertTrue(element(withIdentifier: AccessibilityID.utiDismiss).waitForHittable(timeout: timeout), file: file, line: line)
+        if UIDevice.current.userInterfaceIdiom != .pad {
+            XCTAssertTrue(element(withIdentifier: AccessibilityID.utiDismiss).waitForHittable(timeout: timeout), file: file, line: line)
+        }
         let activeSearchField = searchField
         XCTAssertTrue(activeSearchField.waitForHittable(timeout: timeout), file: file, line: line)
         activeSearchField.typeText("\(serverBaseURL)\(path)\r")
@@ -798,6 +1839,9 @@ class FloatingUIXCUITestCase: XCTestCase {
     }
 
     private func startServer() throws {
+        server["/toolbar-tip-config"] = { _ in
+            .ok(.text(#"{"version":1,"features":{"browserUiLock":{"state":"disabled","exceptions":[]}},"unprotectedTemporary":[]}"#))
+        }
         server["/page-one"] = { _ in
             .ok(.html(Self.pageOneHTML))
         }
@@ -807,8 +1851,46 @@ class FloatingUIXCUITestCase: XCTestCase {
         server["/long-page"] = { _ in
             .ok(.html(Self.longPageHTML))
         }
+        server["/find-keyboard"] = { _ in
+            .ok(.html(Self.findKeyboardHTML))
+        }
+        server["/delegate-find"] = { _ in
+            .ok(.html("""
+                <meta name="viewport" content="width=device-width,initial-scale=1">
+                <style>body { font: 22px/1.5 -apple-system; padding: 12px; } iframe { height: 130px; width: 95%; }</style>
+                <h1>Delegate Find Fixture</h1>
+                <button onclick="document.querySelectorAll('details').forEach(section => section.open = true)">Expand all sections</button>
+                <details><summary>Article section</summary><p>Expanded content stays open</p>
+                <p>needle first match</p><p>needle second match</p>
+                <iframe title="Same-origin frame" src="/delegate-find-frame"></iframe></details>
+                <p><a href="/page-two">Navigate away</a></p><div style="height:1200px"></div>
+                """))
+        }
+        server["/find-bottom-edge"] = { _ in
+            .ok(.html("""
+                <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+                <style>html,body { margin:0; padding:0 } body { font:24px/30px -apple-system; padding-bottom:48px } p { margin:0 }</style>
+                <h1>Bottom edge Find fixture</h1><p>edgeword first</p><div style="height:2200px"></div>
+                <p style="margin-left:240px">edgeword final</p>
+                """))
+        }
+        server["/delegate-find-frame"] = { _ in
+            .ok(.html("<style>body { font: 22px -apple-system; }</style><p>needle third match inside iframe</p>"))
+        }
+        server["/fixed-footer"] = { _ in
+            .ok(.html(Self.fixedFooterHTML))
+        }
+        server["/scroll-edge"] = { _ in
+            .ok(.html(Self.scrollEdgeHTML))
+        }
         server["/edge-controls"] = { _ in
             .ok(.html(Self.edgeControlsHTML))
+        }
+        server["/viewport-height"] = { _ in
+            .ok(.html(Self.viewportHeightHTML))
+        }
+        server["/bottom-pinned-chat"] = { _ in
+            .ok(.html(Self.bottomPinnedChatHTML))
         }
         server["/slow-page"] = { _ in
             Thread.sleep(forTimeInterval: 2)
@@ -853,6 +1935,42 @@ class FloatingUIXCUITestCase: XCTestCase {
     </html>
     """
 
+    private static let findKeyboardHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Find Keyboard Test</title>
+        <style>body { font: 24px/1.5 -apple-system; } p { margin: 320px 0; }</style>
+      </head>
+      <body>
+        <h1>\(Page.findKeyboardHeading)</h1>
+        <p>hackers</p><p>hackers</p><p>hackers</p>
+        <div style="height: 1200px"></div>
+      </body>
+    </html>
+    """
+
+    private static let scrollEdgeHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>Scroll Edge</title>
+        <style>
+          body { margin: 0; color: #111; background: white; font: 24px/1.3 -apple-system; }
+          h1 { font-size: 28px; padding: 16px; }
+          p { margin: 0; padding: 12px 6px; border-bottom: 1px solid #aaa; }
+          p:nth-child(even) { background: #ffe282; }
+        </style>
+      </head>
+      <body>
+        <h1>\(Page.scrollEdgeHeading)</h1>
+        \((1...80).map { "<p>Line \($0): Content scrolling behind the status bar.</p>" }.joined())
+      </body>
+    </html>
+    """
+
     private static let longPageHTML = """
     <!doctype html>
     <html lang="en">
@@ -872,6 +1990,30 @@ class FloatingUIXCUITestCase: XCTestCase {
           <a href="http://127.0.0.1:65534/floating-ui-error">Load error page</a>
         </nav>
         <p class="bottom">End of page</p>
+      </body>
+    </html>
+    """
+
+    private static let fixedFooterHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>Fixed Footer</title>
+        <style>
+          body { margin: 0; min-height: 6000px; font: 16px system-ui; }
+          h1 { margin: 16px; }
+          footer { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: #e0245e; color: white;
+                   display: flex; justify-content: space-around; align-items: center; }
+        </style>
+      </head>
+      <body>
+        <h1>\(Page.fixedFooterHeading)</h1>
+        <footer><span>Fixed footer</span><span id="resizes">Resizes 0</span></footer>
+        <script>
+          let resizes = 0;
+          addEventListener('resize', () => { document.getElementById('resizes').textContent = 'Resizes ' + (++resizes); });
+        </script>
       </body>
     </html>
     """
@@ -902,6 +2044,88 @@ class FloatingUIXCUITestCase: XCTestCase {
             document.getElementById('status').textContent = edge + ' edge activated' + (counts[edge] > 1 ? ' again' : '');
           }
         </script>
+      </body>
+    </html>
+    """
+
+    private static let viewportHeightHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>Viewport Height</title>
+        <script>
+          const params = new URLSearchParams(location.search);
+          if (params.has('locked')) document.documentElement.classList.add('locked');
+        </script>
+        <style>
+          body { min-height: 5000px; margin: 0; }
+          html.locked, html.locked body { height: 100vh; min-height: 0; overflow: hidden; }
+          #overlay { position: fixed; top: 0; left: 0; right: 0; height: 100vh; display: flex; flex-direction: column;
+                     justify-content: space-between; background: #eef3ff; }
+          #overlay button { min-height: 44px; }
+          .probe { position: absolute; top: 0; left: -10px; width: 1px; }
+        </style>
+      </head>
+      <body>
+        <div id="overlay">
+          <div><h1>\(Page.viewportHeightHeading)</h1><p id="units">100vh</p><p id="fit"></p><p id="status"></p></div>
+          <button aria-label="Viewport bottom control" onclick="unlockPage()">Bottom</button>
+        </div>
+        <div id="vh" class="probe" style="height: 100vh"></div>
+        <div id="lvh" class="probe" style="height: 100lvh"></div>
+        <script>
+          function unlockPage() {
+            document.documentElement.classList.remove('locked');
+            document.getElementById('status').textContent = 'Page unlocked';
+          }
+          if (params.get('unlock') === 'server') {
+            fetch('/toolbar-tip-unlock').then(response => response.text()).then(result => {
+              if (result === 'unlock') unlockPage();
+            });
+          }
+          const height = id => Math.round(document.getElementById(id).getBoundingClientRect().height);
+          const update = () => {
+            const viewportHeight = height('vh');
+            const largeViewportHeight = height('lvh');
+            document.getElementById('units').textContent = viewportHeight === largeViewportHeight
+              ? '100vh matches 100lvh'
+              : '100vh is ' + viewportHeight + ', 100lvh is ' + largeViewportHeight;
+            document.getElementById('fit').textContent = viewportHeight <= innerHeight + 1
+              ? '100vh fits the visible viewport'
+              : '100vh exceeds the visible viewport';
+          };
+          addEventListener('resize', update);
+          const observer = new ResizeObserver(update);
+          observer.observe(document.getElementById('vh'));
+          observer.observe(document.getElementById('lvh'));
+          update();
+        </script>
+      </body>
+    </html>
+    """
+
+    private static let bottomPinnedChatHTML = """
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>Bottom pinned chat</title>
+        <style>
+          body { margin: 0; font: 16px system-ui; background: #eef4ff; }
+          h1 { font-size: 24px; }
+          main { padding: 16px; }
+          footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); background: white; }
+          textarea { box-sizing: border-box; width: 100%; min-height: 44px; font-size: 16px; }
+          button { min-height: 44px; font-size: 16px; }
+        </style>
+      </head>
+      <body>
+        <main>
+          <h1>Bottom pinned chat</h1>
+          <button onclick="document.activeElement.blur()">Dismiss keyboard</button>
+        </main>
+        <footer><textarea aria-label="Message" rows="2" placeholder="Type a message"></textarea></footer>
       </body>
     </html>
     """
@@ -955,6 +2179,20 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 
     override var barPosition: FloatingUIBarPosition { .top }
 
+    func testToolbarTipDismissal() { verifyToolbarTipDismissal() }
+    func testScrollLockToolbarTip() { verifyScrollLockToolbarTip() }
+    func testHideToolbarsIsUnavailableOnIPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires iPad")
+        verifyHideToolbarsIsUnavailableOnIPad()
+    }
+    func testMenuTipStaysVisibleUntilClosed() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: true) }
+    func testMenuTipStaysVisibleUntilTappedOutside() { verifyMenuTipStaysVisibleWhenPageUnlocks(closeButton: false) }
+    func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
+    func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
+    func testDelegateSessionAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: true) }
+    func testLegacyFindAddressShortcut() { verifyCustomFindAddressShortcut(usesSystemEngine: false) }
+    func testLegacyFindDoesNotUndoKeyboardDismissalScroll() { verifyLegacyFindDoesNotUndoKeyboardDismissalScroll() }
+
     func testExistingSearchReplacementWithToggleEnabled() { verifyExistingSearchReplacement(toggleEnabled: true) }
     func testExistingSearchReplacementWithToggleDisabled() { verifyExistingSearchReplacement(toggleEnabled: false) }
 
@@ -963,15 +2201,29 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
     func testBrowserChromeLongPressMenus() { verifyBrowserChromeLongPressMenus() }
     func testAddressBarButtonMenus() { verifyAddressBarButtonMenus() }
     func testBrowserChromeInLandscape() { verifyBrowserChromeInLandscape() }
+    func testAddressBarButtonSpacingAfterRotation() { verifyAddressBarButtonSpacingAfterRotation() }
     func testDomainCapsuleAppears() { verifyDomainCapsuleAppears() }
     func testBrowsingMenuOpens() { verifyBrowsingMenuOpens() }
+    func testFindInPageGlass() { verifyFindInPageGlass() }
+    func testDelegateSessionLifecycle() throws { try verifyDelegateSessionLifecycle() }
+    func testDelegateSessionTabAndNavigation() throws { try verifyDelegateSessionTabAndNavigation() }
+    func testNativeFindWithoutExperiment() { verifyNativeFindWithoutExperiment() }
+    func testLiveDelegateFindInvestigation() throws { try verifyLiveFindInvestigation(delegateSession: true) }
+    func testLiveNativeFindInvestigation() throws { try verifyLiveFindInvestigation(delegateSession: false) }
+    func testFindResultClearsKeyboardWithFloatingUI() { verifyFindResultClearsKeyboard(floatingUIEnabled: true) }
     func testDefaultCustomizableFireButton() { verifyDefaultCustomizableFireButton() }
     func testNewTabPageScenarios() { verifyNewTabPageScenarios() }
     func testBrowsingScenarios() { verifyBrowsingScenarios() }
     func testRuntimeAddressBarRelocation() { verifyRuntimeAddressBarRelocation() }
     func testConsecutiveAddressBarRelocation() { verifyConsecutiveAddressBarRelocation() }
+    func testNewTabPageAddressBarRelocation() { verifyNewTabPageAddressBarRelocation() }
+    func testStatusBarScrollEdgeInBothBarPositions() { verifyStatusBarScrollEdgeInBothBarPositions() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
+    func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
+    func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
+    func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
+    func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
     func testCollapsedChromeTransitions() { verifyCollapsedChromeTransitions() }
     func testScrollingPerformance() { verifyScrollingPerformance() }
     func testUnifiedToggleInputRotation() { verifyUnifiedToggleInputRotation() }
@@ -985,6 +2237,7 @@ final class FloatingUITopBarTests: FloatingUIXCUITestCase {
 }
 
 final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
+    func testScrollLockedToolbarHideDuringRotation() throws { try verifyScrollLockedToolbarHideDuringRotation() }
 
     override var barPosition: FloatingUIBarPosition { .bottom }
 
@@ -992,24 +2245,50 @@ final class FloatingUIBottomBarTests: FloatingUIXCUITestCase {
     func testExistingSearchReplacementWithToggleDisabled() { verifyExistingSearchReplacement(toggleEnabled: false) }
 
     func testUnifiedToggleInputTransitions() { verifyUnifiedToggleInputTransitions() }
+    func testCustomAIChatPageScrolling() { verifyCustomAIChatPageScrolling() }
     func testTabSwitcherTransitions() { verifyTabSwitcherTransitions() }
     func testBrowserChromeLongPressMenus() { verifyBrowserChromeLongPressMenus() }
     func testAddressBarButtonMenus() { verifyAddressBarButtonMenus() }
     func testBrowserChromeInLandscape() { verifyBrowserChromeInLandscape() }
+    func testAddressBarButtonSpacingAfterRotation() { verifyAddressBarButtonSpacingAfterRotation() }
     func testDomainCapsuleAppears() { verifyDomainCapsuleAppears() }
     func testBrowsingMenuOpens() { verifyBrowsingMenuOpens() }
+    func testFindInPageGlass() { verifyFindInPageGlass() }
+    func testDelegateSessionLifecycle() throws { try verifyDelegateSessionLifecycle() }
+    func testFindResultClearsKeyboardWithLegacyUI() { verifyFindResultClearsKeyboard(floatingUIEnabled: false) }
     func testDefaultCustomizableFireButton() { verifyDefaultCustomizableFireButton() }
     func testNewTabPageScenarios() { verifyNewTabPageScenarios() }
     func testBrowsingScenarios() { verifyBrowsingScenarios() }
     func testRuntimeAddressBarRelocation() { verifyRuntimeAddressBarRelocation() }
     func testConsecutiveAddressBarRelocation() { verifyConsecutiveAddressBarRelocation() }
+    func testNewTabPageAddressBarRelocation() { verifyNewTabPageAddressBarRelocation() }
     func testFloatingContentInsets() { verifyFloatingContentInsets() }
+    func testViewportHeightUnitClearsTheChrome() { verifyViewportHeightUnitClearsTheChrome() }
+    func testScrollLockedViewportHeightUnitClearsTheChrome() { verifyScrollLockedViewportHeightUnitClearsTheChrome() }
     func testUnifiedToggleInputKeyboardGeometry() { verifyUnifiedToggleInputKeyboardGeometry() }
+    func testBottomPinnedInputSurvivesKeyboardDismissal() { verifyBottomPinnedInputSurvivesKeyboardDismissal() }
+    func testWebInputChromeAfterAddressBarRelocation() { verifyWebInputChromeAfterAddressBarRelocation() }
     func testCollapsedChromeTransitions() { verifyCollapsedChromeTransitions() }
+    func testChromeMorphIsOneContinuousMotion() { verifyChromeMorphIsOneContinuousMotion() }
+    func testChromeMorphReversesWithoutJumping() { verifyChromeMorphReversesWithoutJumping() }
+    func testFixedFooterFollowsTheChrome() { verifyFixedFooterFollowsTheChrome() }
     func testScrollingPerformance() { verifyScrollingPerformance() }
     func testUnifiedToggleInputRotation() { verifyUnifiedToggleInputRotation() }
     func testTabSwitcherRotation() { verifyTabSwitcherRotation() }
     func testChromeDuringSlowLoading() { verifyChromeDuringSlowLoading() }
     func testChromeOnErrorPage() { verifyChromeOnErrorPage() }
     func testFloatingSwipeTabs() { verifyFloatingSwipeTabs() }
+}
+
+final class FindInPagePadTests: FloatingUIXCUITestCase {
+
+    override var barPosition: FloatingUIBarPosition { .top }
+
+    override func setUpWithError() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires iPad")
+        try super.setUpWithError()
+    }
+
+    func testGlassWithFloatingFlagOff() { verifyIPadFindInPageUsesGlassWithFloatingFlagOff() }
+    func testDelegateSessionBottomEdgeWithClassicUI() throws { try verifyDelegateSessionBottomEdgeWithClassicUI() }
 }

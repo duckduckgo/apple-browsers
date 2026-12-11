@@ -22,6 +22,7 @@ import DDGNavigation
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
+import WebExtensions
 import WebKit
 import XCTest
 
@@ -93,6 +94,570 @@ final class TabTests: XCTestCase {
         for tab in tabs {
             XCTAssertTrue(tab.canBePinned)
         }
+    }
+
+    // MARK: - Web Extension Navigation
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionOriginCaseChangesThenRegisteredOriginIsUsed() async throws {
+        let webExtension = try await makeWebExtension(name: "Navigation Test", pages: [
+            "intro.html": "<html><body>Intro</body></html>",
+            "tutorial.html": "<html><body>Tutorial</body></html>"
+        ])
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let foreignContext = WKWebExtensionContext(for: webExtension)
+        foreignContext.baseURL = URL(string: "webkit-extension://foreign-extension/")!
+        try controller.load(foreignContext)
+        defer { try? controller.unload(foreignContext) }
+
+        for host in ["owner-lower", "OWNER-UPPER"] {
+            let context = WKWebExtensionContext(for: webExtension)
+            context.baseURL = URL(string: "webkit-extension://\(host)/")!
+            try controller.load(context)
+            defer { try? controller.unload(context) }
+            let configuration = try XCTUnwrap(context.webViewConfiguration)
+            let webView = WebView(frame: .zero, configuration: configuration, featureFlagger: MockFeatureFlagger())
+            let delegate = WebExtensionInternalSiteNavigationDelegate()
+            webView.navigationDelegate = delegate
+            var components = try XCTUnwrap(URLComponents(url: context.baseURL.appendingPathComponent("intro.html"), resolvingAgainstBaseURL: false))
+            components.scheme = "WEBKIT-EXTENSION"
+            components.host = host == host.lowercased() ? host.uppercased() : host.lowercased()
+            let ownerURL = try XCTUnwrap(components.url)
+            tab = Tab(content: .webExtensionUrl(ownerURL), webViewConfiguration: schemeHandler.webViewConfiguration())
+            webView.uiDelegate = tab
+            let frame = WKFrameInfo.mock(for: webView)
+            XCTAssertNil(webView.url)
+
+            let initialAction = MockWKNavigationAction(request: URLRequest(url: ownerURL), targetFrame: frame, sourceFrame: frame)
+            let initialPolicy = await delegate.webView(webView, decidePolicyFor: initialAction)
+            let introLoaded = keyValueObservingExpectation(for: webView, keyPath: "loading", expectedValue: false)
+            await fulfillment(of: [introLoaded], timeout: 5)
+            XCTAssertEqual(initialPolicy, .cancel)
+            XCTAssertEqual(webView.url, context.baseURL.appendingPathComponent("intro.html"))
+
+            components.percentEncodedPath = "/tutorial.html"
+            components.percentEncodedQuery = "type=practice%2Ftest&value=a+b"
+            components.percentEncodedFragment = "step%2F1"
+            let action = MockWKNavigationAction(request: URLRequest(url: try XCTUnwrap(components.url)), targetFrame: frame, sourceFrame: frame)
+            let policy = await delegate.webView(webView, decidePolicyFor: action)
+            let tutorialLoaded = keyValueObservingExpectation(for: webView, keyPath: "loading", expectedValue: false)
+            await fulfillment(of: [tutorialLoaded], timeout: 5)
+
+            components.scheme = context.baseURL.scheme
+            components.host = context.baseURL.host
+            XCTAssertEqual(policy, .cancel)
+            XCTAssertEqual(webView.url?.absoluteString, components.url?.absoluteString)
+            let body: String? = try await webView.evaluateJavaScript("document.body.textContent")
+            XCTAssertEqual(body, "Tutorial")
+
+            let allowedURLs = [
+                try XCTUnwrap(components.url),
+                URL(string: "webkit-extension://FOREIGN-EXTENSION/tutorial.html")!,
+                URL(string: "webkit-extension://\(host):1234/tutorial.html")!,
+                URL(string: "webkit-extension://\(host).foreign-extension/tutorial.html")!,
+                URL(string: "webkit-extension://\(host)@FOREIGN-EXTENSION/tutorial.html")!
+            ]
+            for allowedURL in allowedURLs {
+                let allowedAction = MockWKNavigationAction(request: URLRequest(url: allowedURL), targetFrame: frame, sourceFrame: frame)
+                let allowedPolicy = await delegate.webView(webView, decidePolicyFor: allowedAction)
+                XCTAssertEqual(allowedPolicy, .allow, allowedURL.absoluteString)
+                XCTAssertEqual(webView.url?.absoluteString, components.url?.absoluteString)
+            }
+            webView.uiDelegate = nil
+            let ownerlessPolicy = await delegate.webView(webView, decidePolicyFor: action)
+            XCTAssertEqual(ownerlessPolicy, .allow)
+            XCTAssertEqual(webView.url?.absoluteString, components.url?.absoluteString)
+        }
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageSubmitsToCurrentURLThenOriginalRequestIsLoaded() async throws {
+        var requests: [URLRequest] = []
+        schemeHandler.middleware = [{ request in
+            requests.append(request)
+            return .ok(.html("<html><body>Submitted</body></html>"))
+        }]
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration(), privacyFeatures: privacyFeaturesMock)
+        let extensionView = WebView(frame: .zero, configuration: schemeHandler.webViewConfiguration(), featureFlagger: MockFeatureFlagger())
+        extensionView.uiDelegate = tab
+        let frame = WKFrameInfo.mock(for: extensionView)
+        let delegate = WebExtensionInternalSiteNavigationDelegate()
+
+        let initialNavigation = expectation(description: "initial GET finished")
+        let initialCancellable = tab.webViewDidFinishNavigationPublisher.first().sink { initialNavigation.fulfill() }
+        tab.setContent(.url(urls.url1, source: .ui))
+        await fulfillment(of: [initialNavigation], timeout: 5)
+        initialCancellable.cancel()
+
+        for submission in 1...2 {
+            var request = URLRequest(url: urls.url1, cachePolicy: .reloadIgnoringLocalCacheData)
+            request.httpMethod = "POST"
+            request.httpBody = Data("submission=\(submission)".utf8)
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.setValue("extension-form", forHTTPHeaderField: "X-Test-Source")
+            let action = MockWKNavigationAction(request: request, targetFrame: frame, sourceFrame: frame)
+            let finished = expectation(description: "POST \(submission) finished")
+            let cancellable = tab.webViewDidFinishNavigationPublisher.first().sink { finished.fulfill() }
+
+            let policy = await delegate.webView(extensionView, decidePolicyFor: action)
+            await fulfillment(of: [finished], timeout: 5)
+            cancellable.cancel()
+
+            XCTAssertEqual(policy, .cancel)
+            XCTAssertEqual(requests.count, submission + 1)
+            let received = try XCTUnwrap(requests.last)
+            XCTAssertEqual(received.httpMethod, "POST")
+            XCTAssertEqual(received.httpBody, request.httpBody)
+            XCTAssertEqual(received.value(forHTTPHeaderField: "Content-Type"), request.value(forHTTPHeaderField: "Content-Type"))
+            XCTAssertEqual(received.value(forHTTPHeaderField: "X-Test-Source"), "extension-form")
+            XCTAssertEqual(received.cachePolicy, request.cachePolicy)
+            XCTAssertEqual(tab.content, .url(urls.url1, source: .ui))
+        }
+    }
+
+    @MainActor
+    func testWhenRequestDoesNotMatchContentThenTabStaysUnchanged() {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        tab.title = "Original title"
+
+        let navigation = tab.setContent(.url(urls.url1, source: .ui), request: URLRequest(url: urls.url2))
+
+        XCTAssertNil(navigation)
+        XCTAssertEqual(tab.content, .none)
+        XCTAssertEqual(tab.title, "Original title")
+        XCTAssertNil(tab.webView.url)
+        XCTAssertFalse(tab.webView.isLoading)
+    }
+
+    @MainActor
+    func testWhenContentChangesAreDisabledThenExplicitRequestIsNotLoaded() {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        tab.contentChangeEnabled = false
+
+        let navigation = tab.setContent(.url(urls.url1, source: .ui), request: URLRequest(url: urls.url1))
+
+        XCTAssertNil(navigation)
+        XCTAssertEqual(tab.content, .none)
+        XCTAssertNil(tab.webView.url)
+        XCTAssertFalse(tab.webView.isLoading)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPagesNavigateThenEachOwningTabChanges() async {
+        let firstTab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let secondTab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let firstExtensionView = WebView(frame: .zero, configuration: schemeHandler.webViewConfiguration(), featureFlagger: MockFeatureFlagger())
+        let secondExtensionView = WebView(frame: .zero, configuration: schemeHandler.webViewConfiguration(), featureFlagger: MockFeatureFlagger())
+        firstExtensionView.uiDelegate = firstTab
+        secondExtensionView.uiDelegate = secondTab
+        firstTab.webExtensionPageWebView = firstExtensionView
+        secondTab.webExtensionPageWebView = secondExtensionView
+        let firstWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 64, height: 48),
+                                   styleMask: .borderless, backing: .buffered, defer: false)
+        let secondWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 64, height: 48),
+                                    styleMask: .borderless, backing: .buffered, defer: false)
+        firstWindow.contentView = firstExtensionView
+        secondWindow.contentView = secondExtensionView
+        let delegate = WebExtensionInternalSiteNavigationDelegate()
+        let firstFrame = WKFrameInfo.mock(for: firstExtensionView)
+        let firstAction = MockWKNavigationAction(request: URLRequest(url: urls.url1),
+                                                 targetFrame: firstFrame, sourceFrame: firstFrame)
+
+        let firstPolicy = await delegate.webView(firstExtensionView, decidePolicyFor: firstAction)
+
+        XCTAssertEqual(firstPolicy, .cancel)
+        XCTAssertEqual(firstTab.content, .url(urls.url1, source: .ui))
+        XCTAssertEqual(secondTab.content, .none)
+
+        let secondFrame = WKFrameInfo.mock(for: secondExtensionView)
+        let secondAction = MockWKNavigationAction(request: URLRequest(url: urls.url2),
+                                                  targetFrame: secondFrame, sourceFrame: secondFrame)
+        let secondPolicy = await delegate.webView(secondExtensionView, decidePolicyFor: secondAction)
+
+        XCTAssertEqual(secondPolicy, .cancel)
+        XCTAssertEqual(firstTab.content, .url(urls.url1, source: .ui))
+        XCTAssertEqual(secondTab.content, .url(urls.url2, source: .ui))
+        withExtendedLifetime((firstTab, secondTab, firstWindow, secondWindow)) {}
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageNavigatesToNonWebURLThenOwningTabStaysUnchanged() async throws {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let extensionView = WebView(frame: .zero, configuration: schemeHandler.webViewConfiguration(), featureFlagger: MockFeatureFlagger())
+        extensionView.uiDelegate = tab
+        let frame = WKFrameInfo.mock(for: extensionView)
+        let delegate = WebExtensionInternalSiteNavigationDelegate()
+
+        for value in [
+            "data:text/html,<h1>Blocked</h1>",
+            "DaTa:text/html,<h1>Blocked</h1>",
+            "blob:https://example.com/0D6A3D0E-6E0B-4E9B-9C8D-1F2A3B4C5D6E",
+            "file:///tmp/extension-navigation.html",
+            "javascript:alert(1)",
+            "about:blank",
+            "mailto:test@example.com",
+            "custom-scheme://example/page"
+        ] {
+            let url = try XCTUnwrap(URL(string: value))
+            let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame)
+
+            let policy = await delegate.webView(extensionView, decidePolicyFor: action)
+
+            XCTAssertEqual(policy, .cancel, value)
+            XCTAssertEqual(tab.content, .none, value)
+            XCTAssertNil(tab.webView.url, value)
+            XCTAssertFalse(tab.webView.isLoading, value)
+        }
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageNavigatesToWebURLWithUppercaseSchemeThenOwningTabChanges() async throws {
+        for value in ["HTTP://example.com/", "HTTPS://example.com/", "hTtPs://example.com/"] {
+            tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+            let frame = WKFrameInfo.mock(for: tab.webView)
+            let url = try XCTUnwrap(URL(string: value))
+            let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame)
+
+            let policy = await WebExtensionInternalSiteNavigationDelegate().webView(tab.webView, decidePolicyFor: action)
+
+            XCTAssertEqual(policy, .cancel, value)
+            XCTAssertEqual(tab.content, .url(url, source: .ui), value)
+        }
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageHasNoOwnerThenExternalNavigationIsCancelled() async {
+        let webView = WebView(frame: .zero, configuration: schemeHandler.webViewConfiguration(), featureFlagger: MockFeatureFlagger())
+        let frame = WKFrameInfo.mock(for: webView)
+        let action = MockWKNavigationAction(request: URLRequest(url: urls.url1), targetFrame: frame, sourceFrame: frame)
+
+        let policy = await WebExtensionInternalSiteNavigationDelegate().webView(webView, decidePolicyFor: action)
+
+        XCTAssertEqual(policy, .cancel)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageClicksADownloadLinkThenTheLinkIsDownloadedRatherThanOpened() async {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let frame = WKFrameInfo.mock(for: tab.webView)
+        let url = URL(string: "blob:webkit-extension://example/0D6A3D0E-6E0B-4E9B-9C8D-1F2A3B4C5D6E")!
+        let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame, shouldPerformDownload: true)
+
+        let policy = await WebExtensionInternalSiteNavigationDelegate().webView(tab.webView, decidePolicyFor: action)
+
+        XCTAssertEqual(policy, .download)
+        XCTAssertEqual(tab.content, .none)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageNavigatesInternallyThenNavigationIsAllowed() async {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let frame = WKFrameInfo.mock(for: tab.webView)
+        let url = URL(string: "webkit-extension://example/app.html")!
+        let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame)
+
+        let policy = await WebExtensionInternalSiteNavigationDelegate().webView(tab.webView, decidePolicyFor: action)
+
+        XCTAssertEqual(policy, .allow)
+        XCTAssertEqual(tab.content, .none)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionUpdatesTabURLThenContentMatchesURLType() async throws {
+        let context = WKWebExtensionContext(for: try await makeWebExtension(name: "Tab Update Test"))
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+
+        let extensionURL = URL(string: "webkit-extension://example/app/app.html#/page/ready")!
+        try await tab.loadURL(extensionURL, for: context)
+        XCTAssertEqual(tab.content, .webExtensionUrl(extensionURL))
+
+        try await tab.loadURL(urls.url1, for: context)
+        XCTAssertEqual(tab.content, .url(urls.url1, source: .ui))
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenContentIsExtensionPageThenTabWebViewLoadsStandInWithoutError() async throws {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let context = WKWebExtensionContext(for: try await makeWebExtension(name: "Tab Load Test", pages: [
+            "app.html": "<html><body>App</body></html>"
+        ]))
+        context.baseURL = URL(string: "webkit-extension://example/")!
+        try controller.load(context)
+        defer { try? controller.unload(context) }
+        let manager = StubWebExtensionManager(context: context)
+        tab = Tab(content: .none,
+                  webViewConfiguration: try XCTUnwrap(context.webViewConfiguration),
+                  webExtensionManagerProvider: { manager })
+
+        let extensionURL = URL(string: "webkit-extension://example/app.html")!
+
+        try await tab.setContent(.webExtensionUrl(extensionURL))?.result.get()
+
+        XCTAssertEqual(tab.webView.url, extensionURL)
+        XCTAssertNil(tab.error)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenNoLoadedExtensionServesPageThenTabWebViewLoadsIt() async throws {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let context = WKWebExtensionContext(for: try await makeWebExtension(name: "Tab Load Test"))
+        context.baseURL = URL(string: "webkit-extension://example/")!
+        try controller.load(context)
+        defer { try? controller.unload(context) }
+        let manager = StubWebExtensionManager(context: nil)
+        tab = Tab(content: .none,
+                  webViewConfiguration: try XCTUnwrap(context.webViewConfiguration),
+                  webExtensionManagerProvider: { manager })
+        let extensionURL = URL(string: "webkit-extension://missing/app.html")!
+
+        tab.setContent(.webExtensionUrl(extensionURL))
+
+        XCTAssertEqual(tab.webView.url, extensionURL)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageReplacesPendingNavigationThenContentStaysOnExtensionPage() async throws {
+        let extensionURL = URL(string: "webkit-extension://example/app.html")!
+        tab = try await makeTabWithLoadedWebExtension()
+
+        tab.setContent(.url(urls.url1, source: .link))
+        try await tab.setContent(.webExtensionUrl(extensionURL))?.result.get()
+
+        XCTAssertEqual(tab.content, .webExtensionUrl(extensionURL))
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenGoingBackAndForwardAroundExtensionPageThenContentFollowsHistory() async throws {
+        let extensionURL = URL(string: "webkit-extension://example/app.html")!
+        tab = try await makeTabWithLoadedWebExtension()
+        try await tab.setContent(.url(urls.url, source: .link))?.result.get()
+        try await tab.setContent(.url(urls.url1, source: .link))?.result.get()
+        try await tab.setContent(.webExtensionUrl(extensionURL))?.result.get()
+
+        try await tab.goBack()?.result.get()
+        XCTAssertEqual(tab.content, .url(urls.url1, source: .historyEntry))
+
+        try await tab.goForward()?.result.get()
+        XCTAssertEqual(tab.content, .webExtensionUrl(extensionURL))
+        XCTAssertNil(tab.error)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionPageIsReloadedThenTabShowsNoError() async throws {
+        let extensionURL = URL(string: "webkit-extension://example/app.html")!
+        tab = try await makeTabWithLoadedWebExtension()
+        try await tab.setContent(.webExtensionUrl(extensionURL))?.result.get()
+
+        _ = await tab.reload()?.result
+        await waitForNavigationToEnd()
+
+        XCTAssertEqual(tab.content, .webExtensionUrl(extensionURL))
+        XCTAssertNil(tab.error)
+    }
+
+    /// A tab whose web view serves websites, with `webkit-extension://example/` pages served by a loaded extension.
+    @available(macOS 15.4, *)
+    @MainActor
+    private func makeTabWithLoadedWebExtension() async throws -> Tab {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let context = WKWebExtensionContext(for: try await makeWebExtension(name: "Loaded Extension"))
+        context.baseURL = URL(string: "webkit-extension://example/")!
+        try controller.load(context)
+        addTeardownBlock { @MainActor in try? controller.unload(context) }
+        let manager = StubWebExtensionManager(context: context)
+        schemeHandler.middleware = [{ _ in .ok(.html("")) }]
+
+        return Tab(content: .none,
+                   webViewConfiguration: schemeHandler.webViewConfiguration(),
+                   webExtensionManagerProvider: { manager })
+    }
+
+    /// The stand-in that replaces a failed load finishes in a navigation of its own.
+    @MainActor
+    private func waitForNavigationToEnd() async {
+        let eNavigationEnded = expectation(description: "navigation ended")
+        let cancellable = tab.navigationDidEndPublisher.first().sink { _ in eNavigationEnded.fulfill() }
+        await fulfillment(of: [eNavigationEnded], timeout: 5)
+        cancellable.cancel()
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionSubframeNavigatesThenOwningTabStaysUnchanged() async {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let frame = WKFrameInfo.mock(for: tab.webView, isMain: false)
+        let delegate = WebExtensionInternalSiteNavigationDelegate()
+        for url in [urls.url1, URL(string: "about:blank")!, URL(string: "webkit-extension://example/frame.html")!] {
+            let action = MockWKNavigationAction(request: URLRequest(url: url), targetFrame: frame, sourceFrame: frame)
+
+            let policy = await delegate.webView(tab.webView, decidePolicyFor: action)
+
+            XCTAssertEqual(policy, .allow)
+            XCTAssertEqual(tab.content, .none)
+        }
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionNavigationHasNoTargetFrameThenOwningTabStaysUnchanged() async {
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let frame = WKFrameInfo.mock(for: tab.webView)
+        let action = MockWKNavigationAction(request: URLRequest(url: urls.url1), targetFrame: nil, sourceFrame: frame)
+
+        let policy = await WebExtensionInternalSiteNavigationDelegate().webView(tab.webView, decidePolicyFor: action)
+
+        XCTAssertEqual(policy, .allow)
+        XCTAssertEqual(tab.content, .none)
+    }
+
+    // MARK: - Web Extension APIs
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testUnsupportedExtensionAPIsReturnErrorsWithoutTrapping() async throws {
+        let context = WKWebExtensionContext(for: try await makeWebExtension(name: "Unsupported API Test"))
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let calls: [String: () async throws -> Void] = [
+            "tabs.setZoom": { try await self.tab.setZoomFactor(2, for: context) },
+            "tabs.toggleReaderMode": { try await self.tab.setReaderModeActive(true, for: context) },
+            "tabs.update.openerTabId": { try await self.tab.setParentTab(nil, for: context) },
+            "tabs.update.highlighted": { try await self.tab.setSelected(false, for: context) }
+        ]
+        for (api, call) in calls {
+            do {
+                try await call()
+                XCTFail("Unsupported API succeeded: \(api)")
+            } catch {
+                XCTAssertEqual((error as NSError).domain, "WebExtensionUnsupportedAPI")
+                XCTAssertTrue(error.localizedDescription.contains(api))
+            }
+        }
+
+        let missingTabCalls: [String: () async throws -> Void] = [
+            "pin": { try await self.tab.setPinned(true, for: context) },
+            "unpin": { try await self.tab.setPinned(false, for: context) },
+            "close": { try await self.tab.close(for: context) }
+        ]
+        for (operation, call) in missingTabCalls {
+            do {
+                try await call()
+                XCTFail("Missing tab operation succeeded: \(operation)")
+            } catch Tab.WebExtensionTabError.tabNotFound {
+                // The missing tab is an extension error, not a browser assertion.
+            } catch {
+                XCTFail("Unexpected error for \(operation): \(error)")
+            }
+        }
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenExtensionRequestsSnapshotThenExtensionPageIsCaptured() async throws {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let context = try await loadWebExtensionContext(named: "Snapshot Test", host: "snapshot", into: controller)
+        defer { try? controller.unload(context) }
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let pageWebView = try await loadExtensionPage(of: context, into: tab)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 64, height: 48),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = pageWebView
+        pageWebView.frame = NSRect(x: 0, y: 0, width: 64, height: 48)
+
+        let configuration = WKSnapshotConfiguration()
+        configuration.afterScreenUpdates = false
+        configuration.snapshotWidth = 32
+        let snapshot = try await tab.snapshot(using: configuration, for: context)
+        let image = try XCTUnwrap(snapshot)
+
+        XCTAssertEqual(image.size.width, 32)
+        XCTAssertEqual(image.size.height, 24)
+        withExtendedLifetime(window) {}
+    }
+
+    /// Another extension with access to all URLs must not get the page's web view: WebKit injects scripts through it,
+    /// so the script would run as the extension that owns the page.
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenTabShowsExtensionPageThenOnlyTheOwningExtensionGetsItsWebView() async throws {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let owner = try await loadWebExtensionContext(named: "Owner", host: "owner", into: controller)
+        defer { try? controller.unload(owner) }
+        let other = try await loadWebExtensionContext(named: "Other", host: "other", into: controller)
+        defer { try? controller.unload(other) }
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+        let pageWebView = try await loadExtensionPage(of: owner, into: tab)
+
+        XCTAssertTrue(tab.webView(for: owner) === pageWebView)
+        XCTAssertNil(tab.webView(for: other))
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    func testWhenTabShowsWebsiteThenEveryExtensionGetsItsWebView() async throws {
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        let context = try await loadWebExtensionContext(named: "Website Test", host: "website", into: controller)
+        defer { try? controller.unload(context) }
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration())
+
+        XCTAssertTrue(tab.webView(for: context) === tab.webView)
+    }
+
+    @available(macOS 15.4, *)
+    @MainActor
+    private func loadWebExtensionContext(named name: String, host: String,
+                                         into controller: WKWebExtensionController) async throws -> WKWebExtensionContext {
+        let context = WKWebExtensionContext(for: try await makeWebExtension(name: name, pages: [
+            "page.html": "<html><body style='background: red'>\(name)</body></html>"
+        ]))
+        context.baseURL = URL(string: "webkit-extension://\(host)/")!
+        try controller.load(context)
+        return context
+    }
+
+    /// Shows the context's page in the tab's extension page web view, as `BrowserTabViewController` does.
+    @available(macOS 15.4, *)
+    @MainActor
+    private func loadExtensionPage(of context: WKWebExtensionContext, into tab: Tab) async throws -> DuckDuckGo_Privacy_Browser.WebView {
+        let pageWebView = DuckDuckGo_Privacy_Browser.WebView(frame: .zero, configuration: try XCTUnwrap(context.webViewConfiguration),
+                                                             featureFlagger: MockFeatureFlagger())
+        tab.webExtensionPageWebView = pageWebView
+        pageWebView.load(URLRequest(url: context.baseURL.appendingPathComponent("page.html")))
+        let loaded = keyValueObservingExpectation(for: pageWebView, keyPath: "loading", expectedValue: false)
+        await fulfillment(of: [loaded], timeout: 5)
+        XCTAssertEqual(pageWebView.url, context.baseURL.appendingPathComponent("page.html"))
+        return pageWebView
+    }
+
+    /// Pages stay on disk until teardown, so tests can load them.
+    @available(macOS 15.4, *)
+    @MainActor
+    private func makeWebExtension(name: String, pages: [String: String] = [:]) async throws -> WKWebExtension {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        try #"{"manifest_version":3,"name":"\#(name)","version":"1.0"}"#
+            .write(to: directory.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        for (page, html) in pages {
+            try html.write(to: directory.appendingPathComponent(page), atomically: true, encoding: .utf8)
+        }
+        return try await WKWebExtension(resourceBaseURL: directory)
     }
 
     // MARK: - Equality
@@ -347,7 +912,7 @@ final class TabTests: XCTestCase {
         XCTAssertTrue(tab.canGoBack)
         XCTAssertFalse(tab.canGoForward)
         XCTAssertEqual(tab.webView.url, urls.url3)
-        XCTAssertEqual(tab.webView.backForwardList.currentItem?.url, urls.url3)
+        XCTAssertEqual(tab.webView.backForwardList.currentItem?.safeURL, urls.url3)
         XCTAssertEqual(tab.backHistoryItems.map(\.url), [urls.url])
         XCTAssertEqual(tab.forwardHistoryItems, [])
 
@@ -470,6 +1035,12 @@ final class TabTests: XCTestCase {
         XCTAssertFalse(tab.canReportBrokenSite)
     }
 
+    @MainActor func testOpeningSettingsAgainClearsSyncSourceAndPreservesPane() {
+        tab = Tab(content: .settings(pane: .sync, syncSource: SyncSettingsLaunch(source: .typedURLDuckCom)))
+        tab.setContent(.settings(pane: nil))
+        XCTAssertEqual(tab.content, .settings(pane: .sync))
+    }
+
     @MainActor func testCanReportBrokenSiteIsFalseForSettingsContent() {
         tab = Tab(content: .settings(pane: nil))
         XCTAssertFalse(tab.canReportBrokenSite)
@@ -513,6 +1084,24 @@ final class TabTests: XCTestCase {
         XCTAssertEqual(tab.content, .aiChat(otherURL, source: .bookmark(isFavorite: false)))
     }
 
+    // MARK: - Transparent web view until first paint
+
+    @MainActor func testWhenTransparentWebViewFlagIsOnThenNewTabWebViewDoesNotDrawItsBackground() {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.transparentWebViewUntilFirstPaint.rawValue: true])
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration(), featureFlagger: featureFlagger)
+
+        XCTAssertEqual(tab.webView.value(forKey: "drawsBackground") as? Bool, false)
+    }
+
+    @MainActor func testWhenTransparentWebViewFlagIsOffThenNewTabWebViewDrawsItsBackground() {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.transparentWebViewUntilFirstPaint.rawValue: false])
+
+        tab = Tab(content: .none, webViewConfiguration: schemeHandler.webViewConfiguration(), featureFlagger: featureFlagger)
+
+        XCTAssertEqual(tab.webView.value(forKey: "drawsBackground") as? Bool, true)
+    }
+
 }
 
 private extension Tab {
@@ -525,4 +1114,59 @@ private extension Tab {
             setContent(newValue.map { TabContent.url($0, source: .link) } ?? .newtab)
         }
     }
+}
+
+/// A web extension manager that only resolves extension pages to `context`, which is all these tests ask for.
+@available(macOS 15.4, *)
+private final class StubWebExtensionManager: WebExtensionManaging {
+
+    let context: WKWebExtensionContext?
+    let cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring = NoOpCPMMessagingHealthMonitor()
+    let badgeColors = WebExtensionBadgeColorStore()
+    let eventsListener: WebExtensionEventsListening = WebExtensionEventsListener()
+    let extensionsDirectory = FileManager.default.temporaryDirectory
+    let loadedExtensions: Set<WKWebExtensionContext> = []
+    let webExtensionIdentifiers: [String] = []
+    let extensionUpdates = AsyncStream<Void>.makeStream().stream
+    let lifecycleEvents = AsyncStream<WebExtensionLifecycleEvent>.makeStream().stream
+
+    init(context: WKWebExtensionContext?) {
+        self.context = context
+    }
+
+    func attachExtensions(to configuration: WKWebViewConfiguration) {}
+    func loadInstalledExtensions() async {}
+    func reloadInstalledExtensions() async {}
+    func installExtension(from sourceURL: URL) async throws {}
+    func installExtension(from sourceURL: URL, storeIdentity: WebExtensionStoreIdentity?, replacing oldIdentifier: String?) async throws {}
+    func uninstallExtension(identifier: String) throws {}
+    func uninstallAllExtensions() -> [Result<Void, Error>] { [] }
+    func syncEmbeddedExtensions(enabledTypes: Set<DuckDuckGoWebExtensionType>) async {}
+    func uninstallEmbeddedExtension(type: DuckDuckGoWebExtensionType) {}
+    func installedEmbeddedExtension(for type: DuckDuckGoWebExtensionType) -> InstalledWebExtension? { nil }
+    func installedExtensionPath(for type: DuckDuckGoWebExtensionType) -> URL? { nil }
+    func unloadAllExtensions() {}
+    func reloadExtension(identifier: String) async throws {}
+    func disableExtension(identifier: String) async throws {}
+    func enableExtension(identifier: String) async throws {}
+    func installedExtension(identifier: String) -> InstalledWebExtension? { nil }
+    var updateDisabledExtensions: [String: WKWebExtension] { [:] }
+    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { [:] }
+    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest? { nil }
+    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws {}
+    func isRemotelyDisabled(identifier: String) -> Bool { false }
+    func extensionName(for identifier: String) -> String? { nil }
+    func extensionVersion(for identifier: String) -> String? { nil }
+    func extensionPermissions(for identifier: String) -> [String] { [] }
+    func extensionMatchPatterns(for identifier: String) -> [String] { [] }
+    func hasAccessToPrivateData(for identifier: String) -> Bool? { nil }
+    @MainActor func hasHitNativeMessagingLimitation(identifier: String) -> Bool { false }
+    @MainActor func isNativeMessagingAlertSuppressed(identifier: String) -> Bool { false }
+    @MainActor func suppressNativeMessagingAlert(identifier: String) {}
+    @MainActor func pixelExtension(identifier: String) -> WebExtensionPixelExtension { .other }
+    func setHasAccessToPrivateData(_ allowed: Bool, for identifier: String) throws {}
+    func extensionContext(for url: URL) -> WKWebExtensionContext? { context }
+    func context(for identifier: String) -> WKWebExtensionContext? { nil }
+    func clearCachedScriptlets() {}
+    func scriptletDebugInfo() -> [ScriptletDebugInfo] { [] }
 }

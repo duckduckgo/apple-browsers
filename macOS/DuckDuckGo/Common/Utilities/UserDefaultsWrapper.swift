@@ -116,7 +116,6 @@ extension UserDefaults {
         case onboardingFinished = "onboarding.finished"
         case contextualOnboardingState = "contextual.onboarding.state"
         case contextualOnboardingSeenDialogs = "contextual.onboarding.seen.dialogs"
-        case contextualOnboardingBlockedTrackers = "contextual.onboarding.blocked.trackers"
         case contextualOnboardingFireButtonUsed = "contextual.onboarding.fire.button.used"
 
         // Home Page
@@ -212,6 +211,8 @@ extension UserDefaults {
         case syncCreditCardsPausedErrorDisplayed = "sync.credit-cards-paused-error-displayed"
         case syncIdentitiesPausedErrorDisplayed = "sync.identities-paused-error-displayed"
         case syncInvalidLoginPausedErrorDisplayed = "sync.invalid-login-paused-error-displayed"
+        case syncLoginNotificationsEnabled = "sync.login-notifications-enabled"
+        case syncLoginNotificationPermissionCardDismissed = "sync.login-notification-permission-card-dismissed"
         case syncIsFaviconsFetcherEnabled = "sync.is-favicons-fetcher-enabled"
         case syncIsEligibleForFaviconsFetcherOnboarding = "sync.is-eligible-for-favicons-fetcher-onboarding"
         case syncDidPresentFaviconsFetcherOnboarding = "sync.did-present-favicons-fetcher-onboarding"

@@ -18,13 +18,16 @@
 //
 
 import Core
+import DesignResourcesKit
 import UIKit
 import SwiftUI
 import SyncUI_iOS
 import DDGSync
 import os.log
 import FeatureFlags_iOS
+import LocalAuthentication
 import PixelKit
+import PrivacyConfig
 
 extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
@@ -121,20 +124,32 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         !(userSession.isSessionValid && userAuthenticator.state == .loggedIn)
     }
 
+    func syncSetupDeviceAuthWillAppear() {
+        guard canShowDeviceAuthPrompt else { return }
+        syncSetupAttemptTracker.recordDeviceAuthShown()
+    }
+
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool) {
+        syncSetupAttemptTracker.recordDeviceAuthPassed(withinGracePeriod: withinGracePeriod)
+    }
+
     func authenticateUser() async throws {
-        return try await withCheckedThrowingContinuation { continuation in
+        syncSetupDeviceAuthSystemError = nil
+        let error: UserAuthenticator.AuthError? = await withCheckedContinuation { continuation in
             authenticateUser { error in
-                if let error {
-                    switch error {
-                    case .failedToAuthenticate:
-                        continuation.resume(throwing: SyncSettingsViewModel.UserAuthenticationError.authFailed)
-                    case .noAuthAvailable:
-                        continuation.resume(throwing: SyncSettingsViewModel.UserAuthenticationError.authUnavailable)
-                    }
-                } else {
-                    continuation.resume()
-                }
+                continuation.resume(returning: error)
             }
+        }
+        switch error {
+        case nil:
+            return
+        case .failedToAuthenticate:
+            throw SyncSettingsViewModel.UserAuthenticationError.authFailed
+        case .noAuthAvailable:
+            throw SyncSettingsViewModel.UserAuthenticationError.authUnavailable
+        case .systemError(let systemError):
+            syncSetupDeviceAuthSystemError = systemError
+            throw SyncSettingsViewModel.UserAuthenticationError.authFailed
         }
     }
 
@@ -172,28 +187,50 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         }
     }
 
+    func dismissPendingLoginEventsOnActivityOpen() {
+        do {
+            // The notification can open Device Activity before the UI receives its first pending-login update.
+            let ids = Set(try syncService.pendingLoginEvents().map(\.id))
+            if !ids.isEmpty { dismissPendingLoginEvents(withIDs: ids) }
+        } catch {
+            Logger.sync.error("Failed to read pending Sync logins: \(String(reflecting: error), privacy: .private)")
+        }
+    }
+
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {
+        do {
+            try syncService.dismissPendingLoginEvents(withIDs: ids)
+        } catch {
+            Logger.sync.error("Failed to dismiss pending Sync logins: \(String(reflecting: error), privacy: .private)")
+        }
+    }
+
     func simplifiedCreateAccountAndStartSyncing(optionsViewModel: SyncSettingsViewModel) {
         Task { @MainActor in
             defer { optionsViewModel.isBusy = false }
             do {
                 guard await self.performDeferredPreservedAccountCleanupIfNeeded() else {
-                    optionsViewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+                    optionsViewModel.connectingSheetPhase = nil
                     return
                 }
+                syncSetupAttemptTracker.recordStep(.preparingSync)
                 try await self.syncService.createAccount(deviceName: self.deviceName, deviceType: self.deviceType)
+                syncSetupAttemptTracker.recordStep(.accountCreated)
                 var additionalParameters = self.uiVersionParameters
-                additionalParameters[PixelParameters.source] = self.source
-                try await pixelFiring?.fireAsync(Pixel.Event.syncSignupDirect, options: .parameters(additionalParameters))
-                var setupEndedParameters = self.uiVersionParameters
-                setupEndedParameters[PixelParameters.source] = "signup"
-                pixelFiring?.fire(Pixel.Event.syncSetupEndedSuccessful, options: .parameters(setupEndedParameters))
+                additionalParameters[PixelParameters.source] = self.classicPixelSource
+                pixelFiring?.fire(Pixel.Event.syncSignupDirect, options: .parameters(additionalParameters))
                 optionsViewModel.syncEnabled(recoveryCode: self.recoveryCode)
                 self.enableAutoRestoreByDefaultIfNeeded()
                 await self.refreshDevicesAfterSimplifiedSyncEnable()
 
                 optionsViewModel.showSuccess(recoveryCode: self.recoveryCode, destination: .newlySyncing)
             } catch {
-                optionsViewModel.connectingSheetPhase = .syncAnotherDevice(isConnecting: false)
+                if (error as? SyncError) == .accountAlreadyExists {
+                    syncSetupAttemptTracker.end(.alreadySignedIn, underlyingError: error)
+                } else {
+                    syncSetupAttemptTracker.end(with: .accountCreationFailed, underlyingError: error)
+                }
+                optionsViewModel.connectingSheetPhase = nil
                 self.firePixelIfNeededFor(event: .syncSignupError, error: error)
                 ActionMessageView.present(message: UserText.simplifiedSyncSetupFailedToast)
             }
@@ -259,23 +296,28 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             message: UserText.syncAlertSwitchAccountMessage,
             preferredStyle: .alert)
         alertController.addAction(title: UserText.syncAlertSwitchAccountButton, style: .default) { [weak self] in
+            self?.syncSetupAttemptTracker.recordStep(.syncConfirmation)
             Task {
                 self?.pixelFiring?.fire(Pixel.Event.syncUserAcceptedSwitchingAccount)
                 await self?.switchAccounts(recoveryKey: recoveryKey)
             }
         }
         alertController.addAction(title: UserText.actionCancel, style: .cancel) { [weak self] in
+            self?.syncSetupAttemptTracker.end(.accountSwitchDeclined)
             self?.pixelFiring?.fire(Pixel.Event.syncUserCancelledSwitchingAccount)
             self?.navigationController?.presentedViewController?.dismiss(animated: true)
         }
 
         let viewControllerToPresentFrom = navigationController?.presentedViewController ?? self
         viewControllerToPresentFrom.present(alertController, animated: true, completion: nil)
+        syncSetupAttemptTracker.recordStep(.confirmationScreen)
         pixelFiring?.fire(Pixel.Event.syncAskUserToSwitchAccount)
     }
 
     @discardableResult
-    func switchAccounts(recoveryKey: SyncCode.RecoveryKey) async -> Bool {
+    func switchAccounts(recoveryKey: SyncCode.RecoveryKey, loginFailureFallback: SyncConnectionError = .failedToLogIn) async -> Bool {
+        syncSetupAttemptTracker.recordAccountSwitch()
+        syncSetupAttemptTracker.recordStep(.preparingSync)
         defer {
             pixelFiring?.fire(Pixel.Event.syncUserSwitchedAccount)
         }
@@ -289,6 +331,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         do {
             try await loginAndShowDeviceConnected(recoveryKey: recoveryKey)
         } catch {
+            syncSetupAttemptTracker.end(with: SyncConnectionError(loginError: error, fallback: loginFailureFallback), underlyingError: error)
             pixelFiring?.fire(Pixel.Event.syncUserSwitchedLoginError)
             return false
         }
@@ -322,6 +365,8 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
     @MainActor
     func showAutoRestoreReady(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
+        syncSetupAttemptTracker.recordStep(.restoreOffer)
+        isRestoreOfferVisible = true
         let promptSource = autoRestorePromptSource(for: continuation)
         autoRestorePromptSource = promptSource
         needsPreservedAccountCleanupBeforeServerOperation = false
@@ -337,8 +382,10 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             let controller = DismissibleHostingController(rootView: readyView, onDismiss: { [weak self] in
                 self?.viewModel.clearPendingPreservedAccountContinuation()
                 self?.viewModel.isBusy = false
+                self?.isRestoreOfferVisible = false
                 if self?.needsPreservedAccountCleanupBeforeServerOperation == false {
                     self?.autoRestorePromptSource = nil
+                    self?.restoreOfferClosed()
                 }
             })
             self.navigationController?.present(controller, animated: true) {
@@ -349,6 +396,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
     @MainActor
     func continueAfterPreservedAccountRemoval(_ continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
+        syncSetupDeviceAuthFailure = nil
         autoRestorePromptSource = autoRestorePromptSource(for: continuation)
         needsPreservedAccountCleanupBeforeServerOperation = true
         dismissPresentedViewController { [weak self] in
@@ -363,6 +411,8 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func showRecoveringDataAutoRestore() {
+        syncSetupAttemptTracker.switchMode(to: .recovery)
+        syncSetupAttemptTracker.recordStep(.preparingSync)
         autoRestorePromptSource = nil
         needsPreservedAccountCleanupBeforeServerOperation = false
         dismissPresentedViewController { [weak self] in
@@ -392,7 +442,12 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
 
     @MainActor
     func showSyncWithAnotherDevice() {
+        syncSetupAttemptTracker.switchMode(to: .multiDevice)
         collectCode(intent: .syncAnotherDevice)
+    }
+
+    func recoverSyncedDataSheetClosed() {
+        endSyncSetupAttemptAsSetupSheetClosed()
     }
 
     func showRecoveryCodeEntry() {
@@ -407,16 +462,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func fireOtherPlatformLinksPixel(event: SyncSettingsViewModel.PlatformLinksPixelEvent, with source: SyncSettingsViewModel.PlatformLinksPixelSource) {
-        let params = ["source": source.rawValue]
-
-        switch event {
-        case .appear:
-            pixelFiring?.fire(Pixel.Event.syncGetOtherDevices, options: .parameters(params))
-        case .copy:
-            pixelFiring?.fire(Pixel.Event.syncGetOtherDevicesCopy, options: .parameters(params))
-        case .share:
-            pixelFiring?.fire(Pixel.Event.syncGetOtherDevicesShare, options: .parameters(params))
-        }
+        PlatformLinksActions(presenter: self, pixelFiring: pixelFiring).fireOtherPlatformLinksPixel(for: event, source: source)
     }
 
     func fireAutoRestorePixel(event: SyncSettingsViewModel.AutoRestorePixelEvent) {
@@ -446,11 +492,6 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         case .signupConfirmedTapped:
             pixelFiring?.fire(Pixel.Event.settingsSyncSignupConfirmedTapped,
                               options: .parameters(uiVersionParameters))
-        case .signupAbandoned:
-            var parameters = uiVersionParameters
-            parameters[PixelParameters.source] = "signup"
-            pixelFiring?.fire(Pixel.Event.syncSetupEndedAbandoned,
-                              options: .parameters(parameters))
         case .recoverSyncedDataTapped:
             pixelFiring?.fire(Pixel.Event.settingsSyncRecoverSyncedDataTapped,
                               options: .parameters(uiVersionParameters))
@@ -458,17 +499,25 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             pixelFiring?.fire(Pixel.Event.settingsSyncRecoveryConfirmedTapped,
                               options: .parameters(uiVersionParameters))
         case .anotherDevicePromptShown:
+            syncSetupAttemptTracker.recordStep(.choiceScreen)
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptShown,
                               options: .parameters(uiVersionParameters))
+        case .anotherDevicePromptOptionAccepted(let option):
+            switch option {
+            case .syncAnotherDevice: syncSetupAttemptTracker.switchMode(to: .multiDevice)
+            case .thisDeviceOnly: syncSetupAttemptTracker.switchMode(to: .singleDevice)
+            }
         case .anotherDevicePromptOptionTapped(let option):
             var parameters = uiVersionParameters
             parameters[PixelParameters.syncPromptOption] = option.rawValue
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptOptionTapped,
                               options: .parameters(parameters))
         case .anotherDevicePromptDismissed:
+            endSyncSetupAttemptAsSetupSheetClosed()
             pixelFiring?.fire(Pixel.Event.settingsSyncAnotherDevicePromptDismissed,
                               options: .parameters(uiVersionParameters))
         case .authenticationResult(let result, let source):
+            endSyncSetupAttemptIfDeviceAuthDidNotPass(result)
             pixelFiring?.fire(SyncSetupAuthenticationPixel.result(result, source: source))
         }
     }
@@ -500,6 +549,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         guard needsPreservedAccountCleanupBeforeServerOperation else {
             return true
         }
+        let attemptID = syncSetupAttemptTracker.currentAttemptID
 
         if let preservedDeviceId = syncService.account?.deviceId {
             do {
@@ -515,6 +565,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         } catch {
             pixelFiring?.fire(Pixel.Event.syncAutoRestorePreservedAccountClearFailed.withError(error), options: .parameters(autoRestorePromptSourceParameters))
             Logger.sync.error("Failed to clear preserved sync account before server operation: \(error.localizedDescription, privacy: .public)")
+            syncSetupAttemptTracker.end(with: .localStorageFailed, underlyingError: error, ifCurrentAttemptIs: attemptID)
             presentPreservedAccountCleanupFailureAlert()
             return false
         }
@@ -582,6 +633,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                     pairingInfo = try await connectionController.startExchangeMode()
                     source = .exchange
                 } catch {
+                    endSyncSetupAttempt(afterCodePreparationError: error)
                     sendPairingV2PresenterStartFailurePixelIfNeeded(error, setupSource: .exchange)
                     await handleError(SyncErrorMessage.unableToSyncWithDevice, error: error, event: .syncLoginError)
                     return
@@ -591,6 +643,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                     pairingInfo = try await connectionController.startConnectMode()
                     source = .connect
                 } catch {
+                    endSyncSetupAttempt(afterCodePreparationError: error)
                     sendPairingV2PresenterStartFailurePixelIfNeeded(error, setupSource: .connect)
                     await handleError(SyncErrorMessage.unableToSyncToServer, error: error, event: .syncLoginError)
                     return
@@ -624,6 +677,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                     codeForDisplayOrPasting = pairingInfo.base64Code
                     source = intent == .syncAnotherDevice ? .connect : .recovery
                 } catch {
+                    endSyncSetupAttempt(afterCodePreparationError: error)
                     sendPairingV2PresenterStartFailurePixelIfNeeded(error, setupSource: .connect)
                     await handleError(SyncErrorMessage.unableToSyncToServer, error: error, event: .syncLoginError)
                     return
@@ -645,7 +699,8 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             codeForDisplayOrPasting: codeForDisplayOrPasting,
             qrCodeString: stringForQRCode,
             source: CodeCollectionSource(syncSetupSource: source),
-            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow))
+            isImprovedPairingFlowEnabled: featureFlagger.isFeatureOn(.syncImprovedPairingFlow),
+            isSyncPairingUrlEnabled: featureFlagger.isFeatureOn(.syncPairingUrl))
         model.delegate = self
         scanCodeViewModel = model
 
@@ -657,7 +712,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         : UINavigationController(rootViewController: controller)
 
         navController.overrideUserInterfaceStyle = .dark
-        navController.view.backgroundColor = UIColor(baseColor: .gray90)
+        navController.view.backgroundColor = UIColor(singleUseColor: .syncScreenBackground)
         let transparentAppearance = UINavigationBarAppearance()
         transparentAppearance.configureWithTransparentBackground()
         navController.navigationBar.standardAppearance = transparentAppearance
@@ -668,6 +723,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         } else {
             navController.modalPresentationStyle = .fullScreen
         }
+        navController.presentationController?.delegate = self
         scanCodeNavigationController = navController
         navigationController?.present(navController, animated: true)
     }
@@ -690,6 +746,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             pixelFiring?.fire(SyncCameraPermissionPixel.promptResult(granted: granted))
             model.videoPermission = granted ? .authorised : .denied
         }
+        recordSyncSetupCameraPermission()
     }
 
     func controllerShouldAllowPairingV2PeerToJoin(peerName: String?, peerKind: PairingV2DeviceKind) async -> Bool {
@@ -725,6 +782,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             return false
         }
         if !isConfirmed, !wasDismissedByController {
+            syncSetupAttemptTracker.end(.syncConfirmationDenied)
             sendSyncConfirmationDeniedSetupEndedAbandonedPixel(setupRole: setupRole)
             await dismissPairingV2Setup()
         } else if isConfirmed {
@@ -904,6 +962,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func codeEntryScreenShown() {
+        syncSetupAttemptTracker.recordStep(.codeEntry)
         pixelFiring?.fire(Pixel.Event.syncSetupManualCodeEntryScreenShown,
                           options: .parameters([
                             SyncSetupPixelInfo.Parameter.myKind: SyncSetupPixelInfo.Value.ddg,
@@ -913,10 +972,17 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
     }
 
     func barcodeScreenShown() {
+        syncSetupAttemptTracker.recordStep(.codeScreen)
         fireScanFlowScreenShownPixel(.syncSetupBarcodeScreenShown)
     }
 
+    func syncCodeSheetDismissed() {
+        syncSetupAttemptTracker.closeCodeScreen()
+    }
+
     func scanQRCodeScreenShown() {
+        syncSetupAttemptTracker.recordStep(.codeEntry)
+        recordSyncSetupCameraPermission()
         let cameraPermission = SyncCameraPermissionPixelValue(cameraAuthorization.authorizationStatus)
         if scanScreenCameraPermission == nil {
             scanScreenCameraPermission = cameraPermission
@@ -931,7 +997,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
             SyncSetupPixelInfo.Parameter.flowVersion: syncSetupPixelFlowVersion,
             PixelParameters.uiVersion: syncUIVersion
         ]
-        parameters[PixelParameters.source] = source ?? scanSetupSource?.rawValue
+        parameters[PixelParameters.source] = classicPixelSource ?? scanSetupSource?.rawValue
         parameters.merge(additionalParameters) { _, new in new }
         pixelFiring?.fire(pixel, options: .parameters(parameters))
     }
@@ -969,6 +1035,14 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
         case .recover:
             return .syncRecover
         }
+    }
+}
+
+extension SyncSettingsViewController: UIAdaptivePresentationControllerDelegate {
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard presentationController.presentedViewController === scanCodeNavigationController, let scanSetupSource else { return }
+        endCodeCollection(source: CodeCollectionSource(syncSetupSource: scanSetupSource))
     }
 }
 
@@ -1046,16 +1120,141 @@ private enum SyncSetupPixelInfo {
 
     enum Value {
         static let ddg = "ddg"
-        static let v1 = "v1"
-        static let v2 = "v2"
-        static let v2Point1 = "v2.1"
     }
 }
 
 extension SyncSettingsViewController {
 
+    var syncSetupFlowVersion: SyncSetupWideEventData.FlowVersion {
+        featureFlagger.syncSetupFlowVersion
+    }
+
     var syncSetupPixelFlowVersion: String {
-        guard featureFlagger.isFeatureOn(.syncCanUseV2ConnectFlow) else { return SyncSetupPixelInfo.Value.v1 }
-        return featureFlagger.isFeatureOn(.syncCanUseExchangeV2Point1) ? SyncSetupPixelInfo.Value.v2Point1 : SyncSetupPixelInfo.Value.v2
+        syncSetupFlowVersion.rawValue
+    }
+
+    func startSyncSetupAttempt(for continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
+        syncSetupDeviceAuthFailure = nil
+        syncSetupAttemptTracker.start(entryPoint: syncSetupContextName,
+                                      setupMode: SyncSetupWideEventData.SetupMode(continuation),
+                                      existingAccount: syncService.authState != .inactive,
+                                      flowVersion: syncSetupFlowVersion,
+                                      uiVersion: syncSetupUIVersion)
+    }
+
+    func startDeepLinkSyncSetupAttempt(flowVersion: SyncSetupWideEventData.FlowVersion) {
+        syncSetupDeviceAuthFailure = nil
+        syncSetupAttemptTracker.start(entryPoint: SourceConstants.deepLink,
+                                      setupMode: .multiDevice,
+                                      existingAccount: syncService.authState != .inactive,
+                                      flowVersion: flowVersion,
+                                      uiVersion: syncSetupUIVersion)
+    }
+
+    func syncSetupSuccessScreenShown(_ destination: SyncSettingsViewModel.SuccessDestination) {
+        syncSetupAttemptTracker.succeed(destination == .newlySyncing ? .recoveryCodeShown : .successScreenShown)
+    }
+
+    fileprivate func endSyncSetupAttemptIfDeviceAuthDidNotPass(_ result: SyncSettingsViewModel.SetupAuthenticationResult) {
+        let failure: SyncSetupDeviceAuthFailure
+        switch result {
+        case .succeeded:
+            syncSetupDeviceAuthFailure = nil
+            return
+        case .failed:
+            failure = syncSetupDeviceAuthSystemError.map(SyncSetupDeviceAuthFailure.init(systemError:)) ?? .cancelled
+        case .unconfigured:
+            failure = .unavailable
+        }
+        if isSetupSheetOfferingRetry {
+            syncSetupDeviceAuthFailure = failure
+        } else {
+            syncSetupAttemptTracker.end(failure.outcome, underlyingError: failure.error)
+        }
+    }
+
+    private var isSetupSheetOfferingRetry: Bool {
+        viewModel.connectingSheetPhase == .syncAnotherDevice(isConnecting: false)
+            || viewModel.isRecoverSyncedDataSheetVisible
+            || isRestoreOfferVisible
+    }
+
+    func restoreOfferClosed() {
+        syncSetupAttemptTracker.closeRestoreOffer(outcome: syncSetupDeviceAuthFailure?.outcome ?? .userClosed,
+                                                  underlyingError: syncSetupDeviceAuthFailure?.error)
+    }
+
+    fileprivate func endSyncSetupAttemptAsSetupSheetClosed() {
+        syncSetupAttemptTracker.end(syncSetupDeviceAuthFailure?.outcome ?? .userClosed,
+                                    underlyingError: syncSetupDeviceAuthFailure?.error)
+    }
+
+    fileprivate func recordSyncSetupCameraPermission() {
+        let permission = SyncCameraPermissionPixelValue(cameraAuthorization.authorizationStatus)
+        syncSetupAttemptTracker.recordCameraPermission(SyncSetupWideEventData.CameraPermission(permission))
+    }
+
+    fileprivate func endSyncSetupAttempt(afterCodePreparationError error: Error) {
+        guard let operationFailure = error as? PairingV2OperationFailure else {
+            syncSetupAttemptTracker.end(with: .unexpectedFailure, underlyingError: error)
+            return
+        }
+        syncSetupAttemptTracker.end(with: .pairingV2OperationFailure(operationFailure.context), underlyingError: operationFailure.underlyingError)
+    }
+}
+
+extension FeatureFlagger {
+
+    var syncSetupFlowVersion: SyncSetupWideEventData.FlowVersion {
+        guard isFeatureOn(.syncCanUseV2ConnectFlow) else { return .v1 }
+        return isFeatureOn(.syncCanUseExchangeV2Point1) ? .v21 : .v2
+    }
+}
+
+private extension SyncSetupWideEventData.CameraPermission {
+    init(_ permission: SyncCameraPermissionPixelValue) {
+        switch permission {
+        case .authorized: self = .granted
+        case .denied: self = .denied
+        case .notDetermined: self = .notDetermined
+        }
+    }
+}
+
+private extension SyncSetupWideEventData.SetupMode {
+    init(_ continuation: SyncSettingsViewModel.PreservedAccountContinuation) {
+        switch continuation {
+        case .setup(.pairing): self = .multiDevice
+        case .setup(.simplifiedToggle): self = .singleDevice
+        case .recover: self = .recovery
+        }
+    }
+}
+
+struct SyncSetupDeviceAuthFailure {
+    let outcome: SyncSetupWideEventData.Outcome
+    let error: Error?
+
+    static var cancelled: SyncSetupDeviceAuthFailure {
+        SyncSetupDeviceAuthFailure(outcome: .deviceAuthCancelled, error: nil)
+    }
+
+    static var unavailable: SyncSetupDeviceAuthFailure {
+        SyncSetupDeviceAuthFailure(outcome: .deviceAuthUnavailable, error: nil)
+    }
+
+    init(outcome: SyncSetupWideEventData.Outcome, error: Error?) {
+        self.outcome = outcome
+        self.error = error
+    }
+
+    init(systemError: NSError) {
+        let code = systemError.domain == LAErrorDomain ? LAError.Code(rawValue: systemError.code) : nil
+        switch code {
+        case .biometryLockout?, .biometryNotAvailable?, .biometryNotEnrolled?, .passcodeNotSet?:
+            self.init(outcome: .deviceAuthUnavailable, error: nil)
+        default:
+            self.init(outcome: .deviceAuthError, error: systemError)
+        }
     }
 }

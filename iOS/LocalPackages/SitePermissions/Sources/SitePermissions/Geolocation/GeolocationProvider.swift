@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Combine
 import CoreLocation
 import Foundation
 
@@ -26,7 +27,7 @@ import Foundation
 public final class GeolocationProvider {
 
     public typealias ContextProvider = (GeolocationFrame) -> SitePermissionRequestContext?
-    public typealias PermissionRequestHandler = (SitePermissionRequestContext, @escaping (SitePermissionResolution) -> Void) -> Void
+    public typealias PermissionRequestHandler = (SitePermissionRequestContext, _ isMainFrame: Bool, @escaping (SitePermissionResolution) -> Void) -> Void
     public typealias PermissionQueryHandler = (SitePermissionRequestContext) -> SitePermissionQueryState
 
     /// Keeps the original permission context and WebKit frame so later callbacks can detect a changed page or frame.
@@ -34,14 +35,17 @@ public final class GeolocationProvider {
     private final class RetainedFrame {
         let context: SitePermissionRequestContext
         let frame: GeolocationFrame?
+        let isMainFrame: Bool
 
         init(context: SitePermissionRequestContext, frame: GeolocationFrame) {
             self.context = context
             self.frame = frame
+            isMainFrame = frame.isMainFrame
         }
 
-        init(context: SitePermissionRequestContext) {
+        init(context: SitePermissionRequestContext, isMainFrame: Bool) {
             self.context = context
+            self.isMainFrame = isMainFrame
             frame = nil
         }
     }
@@ -160,6 +164,7 @@ public final class GeolocationProvider {
     private var watches = [String: LocationSubscription]()
     private var permissionStatuses = [String: PermissionStatus]()
     private var locationUpdateHandlerID: UUID?
+    private var locationAuthorizationCancellable: AnyCancellable?
     // Cache the request's accuracy option, which can differ from the shared location manager's setting.
     private var latestLocation: (location: CLLocation, requestedHighAccuracy: Bool)?
     private var isActive = true
@@ -178,6 +183,10 @@ public final class GeolocationProvider {
         self.contextProvider = contextProvider
         self.requestPermission = requestPermission
         self.queryPermission = queryPermission
+        locationAuthorizationCancellable = systemPermissionClient.locationAuthorizationChanges
+            .sink { [weak self] in
+                self?.locationAuthorizationDidChange()
+            }
     }
 
     /// Returns the active native context for coordinator validation.
@@ -198,7 +207,6 @@ public final class GeolocationProvider {
         self.isActive = isActive
         if isActive {
             resumedAt = Date()
-            systemPermissionClient.refreshAuthorizationStates()
             Array(oneShotRequests.keys).forEach(resumeOneShot)
             Array(watches.keys).forEach(resumeWatch)
         } else {
@@ -313,8 +321,10 @@ public final class GeolocationProvider {
     private func resumeOneShot(_ identifier: UUID) {
         guard isActive, let request = oneShotRequests[identifier] else { return }
         if !request.hasRequestedPermission {
+            // Core Location's first report resumes the request, so the decision never uses the placeholder state.
+            guard systemPermissionClient.isLocationAuthorizationReported else { return }
             request.hasRequestedPermission = true
-            requestPermission(request.retainedFrame.context) { [weak self, weak request] resolution in
+            requestPermission(request.retainedFrame.context, request.retainedFrame.isMainFrame) { [weak self, weak request] resolution in
                 request?.resolution = resolution
                 self?.refreshPermissionStatuses()
                 self?.resumeOneShot(identifier)
@@ -359,8 +369,9 @@ public final class GeolocationProvider {
     private func resumeWatch(_ requestID: String) {
         guard isActive, let watch = watches[requestID] else { return }
         if !watch.hasRequestedPermission {
+            guard systemPermissionClient.isLocationAuthorizationReported else { return }
             watch.hasRequestedPermission = true
-            requestPermission(watch.retainedFrame.context) { [weak self, weak watch] resolution in
+            requestPermission(watch.retainedFrame.context, watch.retainedFrame.isMainFrame) { [weak self, weak watch] resolution in
                 watch?.resolution = resolution
                 self?.refreshPermissionStatuses()
                 self?.resumeWatch(requestID)
@@ -483,14 +494,7 @@ public final class GeolocationProvider {
             }
             updateLocationSubscription()
         case .failure(let error) where isPermissionDenied(error):
-            let permissionDenied = GeolocationPositionResult.failure(
-                .init(code: .permissionDenied, message: Message.denied)
-            )
-            let oneShotIDs = oneShotRequests.filter { $0.value.isAuthorized }.map(\.key)
-            oneShotIDs.forEach { finishOneShot($0, with: permissionDenied) }
-            Array(watches.filter { $0.value.isAuthorized }.keys).forEach {
-                send(permissionDenied, toWatch: $0, thenRemove: true)
-            }
+            denyAuthorizedRequests()
         case .failure(let error) where isLocationUnknown(error):
             break
         case .failure:
@@ -502,6 +506,29 @@ public final class GeolocationProvider {
                 send(.failure(.init(code: .positionUnavailable, message: Message.unavailable)), toWatch: $0)
             }
         }
+    }
+
+    private func denyAuthorizedRequests() {
+        let permissionDenied = GeolocationPositionResult.failure(
+            .init(code: .permissionDenied, message: Message.denied)
+        )
+        let oneShotIDs = oneShotRequests.filter { $0.value.isAuthorized }.map(\.key)
+        oneShotIDs.forEach { finishOneShot($0, with: permissionDenied) }
+        Array(watches.filter { $0.value.isAuthorized }.keys).forEach {
+            send(permissionDenied, toWatch: $0, thenRemove: true)
+        }
+    }
+
+    /// Ends granted use that iOS no longer allows, starts requests that waited for Core Location's first report,
+    /// and refreshes query state. The report can arrive after the tab returns, so resuming alone isn't enough.
+    private func locationAuthorizationDidChange() {
+        guard !isClosed else { return }
+        if systemPermissionClient.authorizationState(for: .location) != .authorized {
+            denyAuthorizedRequests()
+        }
+        oneShotRequests.filter { !$0.value.hasRequestedPermission }.keys.forEach(resumeOneShot)
+        watches.filter { !$0.value.hasRequestedPermission }.keys.forEach(resumeWatch)
+        refreshPermissionStatuses()
     }
 
     private func reusableLocation(for options: GeolocationRequestOptions) -> CLLocation? {
@@ -552,16 +579,18 @@ public final class GeolocationProvider {
 
     // These frame-free entry points keep the location lifecycle independently testable from WebKit.
     func requestCurrentPosition(context: SitePermissionRequestContext,
+                                isMainFrame: Bool = true,
                                 options: GeolocationRequestOptions = .init()) async -> GeolocationPositionResult {
-        await requestCurrentPosition(in: RetainedFrame(context: context), options: options)
+        await requestCurrentPosition(in: RetainedFrame(context: context, isMainFrame: isMainFrame), options: options)
     }
 
     func startWatch(withID requestID: String,
                     context: SitePermissionRequestContext,
+                    isMainFrame: Bool = true,
                     options: GeolocationRequestOptions = .init(),
                     deliver: @escaping @MainActor (GeolocationPositionResult) -> Bool) {
         guard !isClosed, watches[requestID] == nil else { return }
-        let retainedFrame = RetainedFrame(context: context)
+        let retainedFrame = RetainedFrame(context: context, isMainFrame: isMainFrame)
         watches[requestID] = LocationSubscription(retainedFrame: retainedFrame, options: options, deliver: deliver)
         resumeWatch(requestID)
     }
@@ -576,7 +605,7 @@ public final class GeolocationProvider {
                          context: SitePermissionRequestContext,
                          deliver: @escaping @MainActor (GeolocationPermissionState) -> Bool) -> GeolocationPermissionState {
         guard !isClosed, permissionStatuses[statusID] == nil else { return .denied }
-        let retainedFrame = RetainedFrame(context: context)
+        let retainedFrame = RetainedFrame(context: context, isMainFrame: true)
         let status = PermissionStatus(retainedFrame: retainedFrame,
                                       initialState: .denied,
                                       deliver: deliver)

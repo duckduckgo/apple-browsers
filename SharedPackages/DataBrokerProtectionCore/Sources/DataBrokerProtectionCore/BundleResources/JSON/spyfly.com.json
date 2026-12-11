@@ -1,7 +1,8 @@
 {
   "name": "SpyFly",
   "url": "spyfly.com",
-  "version": "0.8.0",
+  "version": "0.11.0",
+  "parent": "kidslivesafe.com",
   "addedDatetime": 1775214750818,
   "optOutUrl": "https://www.spyfly.com/help-center/privacy-requests",
   "steps": [
@@ -47,15 +48,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "97679943-0b17-41e7-9916-6774a8163bc3"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "d00c3ab4-609f-42d0-88c0-4aa4cd7b5dfa"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "5faccc5b-f26d-4cb4-8926-f80b9b82ee16"
         },
         {
           "actionType": "expectation",
@@ -185,9 +194,13 @@
           "id": "386c4ff6-c057-4d8e-a587-f7de9832882c"
         },
         {
-          "_comment": "Wait for the results page to load",
+          "_comment": "Wait for the results page to load. The element check makes this retry for up to 30 seconds, because a text-only check runs once and fails on Windows before the page loads",
           "actionType": "expectation",
           "expectations": [
+            {
+              "type": "element",
+              "selector": ".section__head h1"
+            },
             {
               "type": "text",
               "selector": ".section__head h1",
@@ -235,10 +248,11 @@
         },
         {
           "actionType": "expectation",
+          "_comment": "Opt-outs are off on purpose: the correct selector is `.main`. Set it back to re-enable opt-outs, see https://app.asana.com/1/137249556945/project/1206873150423133/task/1220296008414083",
           "expectations": [
             {
               "type": "element",
-              "selector": ".main"
+              "selector": "#pir-opt-out-off-on-purpose"
             }
           ],
           "id": "928fdd3b-69c8-48f2-9d52-6f30a82a0bbc"
@@ -265,15 +279,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "098032c0-d8c0-40b3-b9f1-d9a4883fc338"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "05b6303d-c1bd-453c-ba93-d192c1af79c3"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "6648fa6a-bd66-414f-bbd5-c44cacc80d55"
         },
         {
           "actionType": "expectation",

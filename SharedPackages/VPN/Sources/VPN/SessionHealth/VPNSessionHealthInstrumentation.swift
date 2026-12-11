@@ -85,11 +85,12 @@ public final class DefaultVPNSessionHealthInstrumentation: VPNSessionHealthInstr
     private let wideEvent: WideEventManaging
     private let extensionType: VPNConnectionWideEventData.ExtensionType
 
-    private let isTelemetryEnabled: @Sendable () -> Bool
     private let now: @Sendable () -> Date
     private let processStartedAt: Date
     private let processIdentifier: @Sendable () -> Int32
     private let appVersion: @Sendable () -> String
+    private let osVersion: @Sendable () -> String
+    private let bootTime: @Sendable () -> Date?
 
     private let lock = NSLock()
 
@@ -107,17 +108,19 @@ public final class DefaultVPNSessionHealthInstrumentation: VPNSessionHealthInstr
     public init(wideEvent: WideEventManaging,
                 extensionType: VPNConnectionWideEventData.ExtensionType,
                 processStartedAt: Date,
-                isTelemetryEnabled: @escaping @Sendable () -> Bool,
                 now: @escaping @Sendable () -> Date = { Date() },
                 processIdentifier: @escaping @Sendable () -> Int32 = { ProcessInfo.processInfo.processIdentifier },
-                appVersion: @escaping @Sendable () -> String = { AppVersion.shared.versionNumber }) {
+                appVersion: @escaping @Sendable () -> String = { AppVersion.shared.versionNumber },
+                osVersion: @escaping @Sendable () -> String = { SystemStatusProvider.osVersion },
+                bootTime: @escaping @Sendable () -> Date? = { SystemStatusProvider.bootTime }) {
         self.wideEvent = wideEvent
         self.extensionType = extensionType
-        self.isTelemetryEnabled = isTelemetryEnabled
         self.now = now
         self.processStartedAt = processStartedAt
         self.processIdentifier = processIdentifier
         self.appVersion = appVersion
+        self.osVersion = osVersion
+        self.bootTime = bootTime
         Logger.networkProtectionSessionHealth.debug("Initialized session health instrumentation")
     }
 
@@ -254,7 +257,9 @@ private extension DefaultVPNSessionHealthInstrumentation {
                                                   at: timestamp,
                                                   processStartDate: processStartedAt,
                                                   processIdentifier: processIdentifier(),
-                                                  appVersion: appVersion())
+                                                  appVersion: appVersion(),
+                                                  osVersion: osVersion(),
+                                                  bootTime: bootTime())
         event.lastObservedAt = timestamp
 
         completeEvent(event: event, outcome: outcome)
@@ -273,14 +278,12 @@ private extension DefaultVPNSessionHealthInstrumentation {
 
         completeOrphanedEvents(reason: reason)
 
-        guard isTelemetryEnabled() else {
-            return
-        }
-
         let nextEvent = VPNSessionHealthWideEventData(startReason: reason,
                                                       startedAt: now(),
                                                       extensionType: extensionType,
                                                       sessionStartPID: processIdentifier(),
+                                                      sessionStartOSVersion: osVersion(),
+                                                      sessionStartBootTime: bootTime(),
                                                       appData: WideEventAppData(version: appVersion()),
                                                       globalData: WideEventGlobalData())
         beginEventInLock(nextEvent)
@@ -306,7 +309,9 @@ private extension DefaultVPNSessionHealthInstrumentation {
                                            at: now(),
                                            processStartDate: processStartedAt,
                                            processIdentifier: processIdentifier(),
-                                           appVersion: appVersion())
+                                           appVersion: appVersion(),
+                                           osVersion: osVersion(),
+                                           bootTime: bootTime())
         completeEvent(event: completed.event, outcome: completed.outcome)
     }
 
@@ -321,23 +326,20 @@ private extension DefaultVPNSessionHealthInstrumentation {
                                                                 processStartDate: processStartedAt,
                                                                 processStartReason: reason,
                                                                 processIdentifier: processIdentifier(),
-                                                                appVersion: appVersion())
+                                                                appVersion: appVersion(),
+                                                                osVersion: osVersion(),
+                                                                bootTime: bootTime())
             completeEvent(event: completed.event, outcome: completed.outcome)
         }
     }
 
     @discardableResult
     func completeEvent(event: VPNSessionHealthWideEventData, outcome: VPNSessionHealthWideEventData.EventOutcome) -> Bool {
-        guard isTelemetryEnabled() else {
-            wideEvent.discardFlow(event)
-            return true
-        }
-
         let status = outcome.status
         Logger.networkProtectionSessionHealth.log("Completing vpn_session_health pixel: status=\(status.description, privacy: .public)")
         logPixelDetails(event)
 
-        wideEvent.completeFlow(event, status: status) { success, error in
+        wideEvent.completeFlow(event, status: status, options: .withRetry) { success, error in
             if success {
                 Logger.networkProtectionSessionHealth.log("vpn_session_health pixel completion succeeded")
             } else {

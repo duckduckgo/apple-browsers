@@ -41,10 +41,14 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
     /// The input's bottom while it follows the keyboard, and the fixed pin that replaces it once frozen.
     private var keyboardBottomConstraint: NSLayoutConstraint?
     private var frozenBottomConstraint: NSLayoutConstraint?
+    /// With Liquid Glass, what holds the resting input clear of the bottom edge while no keyboard is up.
+    private var restingBottomConstraints: [NSLayoutConstraint] = []
     private let startsPreSubmit: Bool
     private var hasKeyboardAppeared = false
+    private var isTransitioningSize = false
     /// Launch-time snapshot: re-reading the feature costs a privacy-config evaluation each time.
     private let usesFloatingInput: Bool
+    private let usesLiquidGlass: Bool
     private var cancellables = Set<AnyCancellable>()
     private let duckAIWideEventInstrumentation: DuckAIWideEventInstrumentation
     private let duckAIWideEventFlowScope = DuckAIWideEventFlowScope.contextual(UUID())
@@ -61,6 +65,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
     var onDuckAIPromptSubmitted: ((AIChatEntryPointSource?) -> Void)?
     var onAIVoiceChatRequested: (() -> Void)?
     var onEditModeChange: ((Bool) -> Void)?
+    var onFireRequested: (() -> Void)?
 
     var attachedTabContextsProvider: (() -> MultiTabAttachmentRequest?)?
 
@@ -88,6 +93,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         attachMoreTabsFeature: AIChatContextualAttachMoreTabsFeatureProviding = AIChatContextualAttachMoreTabsFeature(),
         start: ContextualInputStart = .expandedOnExistingChat,
         usageLimitsStore: DuckAiUsageLimitsStore? = nil,
+        userDefaultModelStorage: @escaping (_ isFireTab: Bool) -> DuckAiNativeStorageHandling? = { _ in nil },
         floatingUIManager: FloatingUIManaging = FloatingUIManager(isFloatingUIFeatureEnabled: false),
         tabAttachmentSource: MultiTabAttachmentSource? = nil,
         duckAIWideEventInstrumentation: DuckAIWideEventInstrumentation? = nil,
@@ -98,6 +104,11 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         self.attachMoreTabsFeature = attachMoreTabsFeature
         self.startsPreSubmit = start.isPreSubmit
         self.usesFloatingInput = isFloatingInputAvailable
+        if #available(iOS 26, *) {
+            self.usesLiquidGlass = floatingUIManager.isDuckAIAndInputLiquidGlassEnabled
+        } else {
+            self.usesLiquidGlass = false
+        }
         self.hasDeliveredFirstPrompt = !start.isPreSubmit
         let wideEventInstrumentation = duckAIWideEventInstrumentation ?? DefaultDuckAIWideEventInstrumentation(
             wideEvent: AppDependencyProvider.shared.wideEvent
@@ -114,6 +125,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
             attachmentPasteEnabled: unifiedToggleInputFeature.isAttachmentPasteEnabled,
             placesAttachmentsAboveInput: isFloatingInputAvailable,
             usageLimitsStore: usageLimitsStore,
+            userDefaultModelStorage: userDefaultModelStorage,
             floatingUIManager: floatingUIManager
         )
         self.chipViewModel = UnifiedToggleInputPageContextChipViewModel(
@@ -174,12 +186,22 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
             .store(in: &cancellables)
     }
 
+    /// A rotation or window resize hides the keyboard and shows it again at the new size, which is not the user
+    /// dismissing it: resigning on that hide drops the keyboard mid-rotation.
+    func willTransitionSize(with transitionCoordinator: UIViewControllerTransitionCoordinator) {
+        isTransitioningSize = true
+        transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.isTransitioningSize = false
+        }
+    }
+
     /// Only a keyboard that was really shown can be lost: a hardware keyboard hides on every keystroke.
     private func collapseForKeyboardDismissal() {
         guard hasKeyboardAppeared else { return }
         hasKeyboardAppeared = false
         // Backgrounding takes the keyboard too, and offscreen hosts were never above one.
         guard UIApplication.shared.applicationState == .active,
+              !isTransitioningSize,
               !coordinator.isPresentingAttachmentModal,
               coordinator.isInputOnScreen,
               !coordinator.isContextualChatCollapsed else { return }
@@ -278,6 +300,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.observeChatUpdates(publisher)
     }
 
+    var textChangePublisher: AnyPublisher<String, Never> {
+        coordinator.textChangePublisher
+    }
+
     /// Called when a prompt carrying page context is delivered; routes to the session state via `onPromptDelivered`.
     func notifyPromptDelivered() {
         onPromptDelivered?()
@@ -303,9 +329,13 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
             NSLayoutConstraint.activate([
                 viewController.view.leadingAnchor.constraint(equalTo: contextualChatViewController.view.leadingAnchor),
                 viewController.view.trailingAnchor.constraint(equalTo: contextualChatViewController.view.trailingAnchor),
-                viewController.view.bottomAnchor.constraint(equalTo: contextualChatViewController.view.keyboardLayoutGuide.topAnchor),
+                keyboardBottomPin(in: contextualChatViewController.view),
             ])
-            contextualChatViewController.anchorWebViewBottom(to: viewController.view.topAnchor)
+            if usesLiquidGlass {
+                contextualChatViewController.setFloatingInputView(viewController.view)
+            } else {
+                contextualChatViewController.anchorWebViewBottom(to: viewController.view.topAnchor)
+            }
             viewController.didMove(toParent: contextualChatViewController)
             applyHostedExpansion(activatesInput: true)
             applyCurrentRenderState()
@@ -317,6 +347,8 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
     @discardableResult
     func mount(in parent: UIViewController) -> UIView {
         coordinator.attachmentPresentingViewController = parent
+        // Accessories belong to the surface that set them; a new mount starts with none.
+        coordinator.setContextualCollapsedAccessories([], animated: false)
 
         let viewController = coordinator.viewController
         guard viewController.parent !== parent else {
@@ -335,7 +367,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
             viewController.view.translatesAutoresizingMaskIntoConstraints = false
             let bottom: NSLayoutConstraint
             if #available(iOS 16.0, *) {
-                bottom = viewController.view.bottomAnchor.constraint(equalTo: parent.view.keyboardLayoutGuide.topAnchor)
+                bottom = keyboardBottomPin(in: parent.view)
             } else {
                 // iOS 15 never drives the keyboard guide, so Auto Layout moves the guide to the input
                 // instead of the input to the keyboard. Pin to the bottom and follow the keyboard by hand.
@@ -355,6 +387,28 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         }
         Logger.contextualUTI.info("Mounted above the keyboard")
         return viewController.view
+    }
+
+    /// The input's bottom on the keyboard. With Liquid Glass the input also nests into the display corners while no
+    /// keyboard is up, at the floating browser toolbar's gaps; with the keyboard up it sits exactly where it did.
+    private func keyboardBottomPin(in parentView: UIView) -> NSLayoutConstraint {
+        let viewController = coordinator.viewController
+        let inputView: UIView = viewController.view
+        guard #available(iOS 26, *), usesLiquidGlass else {
+            return inputView.bottomAnchor.constraint(equalTo: parentView.keyboardLayoutGuide.topAnchor)
+        }
+        // A hidden keyboard then leaves the guide at the bottom edge, so it no longer holds the input at the safe area.
+        parentView.keyboardLayoutGuide.usesBottomSafeArea = false
+        let aboveKeyboard = inputView.bottomAnchor.constraint(lessThanOrEqualTo: parentView.keyboardLayoutGuide.topAnchor)
+        let clearOfEdge = inputView.bottomAnchor.constraint(lessThanOrEqualTo: parentView.bottomAnchor)
+        let asLowAsAllowed = inputView.bottomAnchor.constraint(equalTo: parentView.bottomAnchor)
+        asLowAsAllowed.priority = .defaultLow
+        restingBottomConstraints.forEach { $0.isActive = false }
+        restingBottomConstraints = [clearOfEdge, asLowAsAllowed]
+        NSLayoutConstraint.activate(restingBottomConstraints)
+        viewController.concentricBottomConstraint = clearOfEdge
+        viewController.concentricHost = parentView
+        return aboveKeyboard
     }
 
     private var legacyKeyboardPinCancellables = Set<AnyCancellable>()
@@ -405,6 +459,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         // From `center` and `bounds` rather than `frame`, which carries any transform the animation applies.
         let restingBottom = view.center.y + view.bounds.height / 2
         keyboardBottomConstraint?.isActive = false
+        NSLayoutConstraint.deactivate(restingBottomConstraints)
         let frozen = view.bottomAnchor.constraint(equalTo: parentView.bottomAnchor,
                                                  constant: restingBottom - parentView.bounds.maxY)
         frozen.isActive = true
@@ -431,6 +486,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         frozenBottomConstraint?.isActive = false
         frozenBottomConstraint = nil
         keyboardBottomConstraint = nil
+        NSLayoutConstraint.deactivate(restingBottomConstraints)
+        restingBottomConstraints = []
+        coordinator.viewController.concentricBottomConstraint = nil
+        coordinator.viewController.concentricHost = nil
 
         let viewController = coordinator.viewController
         guard viewController.parent != nil else { return }
@@ -447,6 +506,14 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
 
     func endPresentation() {
         coordinator.endContextualInputPresentation()
+    }
+
+    /// Without the floating input, the sheet's input never collapses to the pill.
+    var collapsesToPill: Bool { usesFloatingInput }
+
+    /// Shows Fire beside the collapsed pill.
+    func setFireAccessoryVisible(_ visible: Bool) {
+        coordinator.setContextualCollapsedAccessories(visible ? .fire : [])
     }
 
     func activateInput() {
@@ -551,6 +618,8 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         // Back on the start state, so the next prompt is a first prompt again and reports itself.
         hasDeliveredFirstPrompt = false
         clearAttachedContext()
+        currentUserScript?.isAIChatPromoVisible = nil
+        currentUserScript?.aiChatStatusOnPage = nil
         if startsPreSubmit, let currentUserScript {
             coordinator.unbind()
             isBoundToUserScript = false
@@ -639,7 +708,9 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
     func unifiedToggleInputDidRequestAIChat(prefilledText: String) {}
     func unifiedToggleInputDidChangeHeight() {}
     func unifiedToggleInputDidCommitMode(_ mode: TextEntryMode) {}
-    func unifiedToggleInputDidRequestFire() {}
+    func unifiedToggleInputDidRequestFire() {
+        onFireRequested?()
+    }
     func unifiedToggleInputDidRequestAppMenu() {}
     func unifiedToggleInputDidRequestAppMenuLongPress() {}
     func unifiedToggleInputDidChangeEditMode(_ isEditing: Bool) {

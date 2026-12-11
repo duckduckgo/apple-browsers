@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Core
 import Persistence
+import PrivacyConfig
 import SwiftUI
 import FeatureFlags_iOS
 
@@ -35,9 +37,14 @@ struct AdBlockingDebugView: View {
     @State private var youTubeAnalyticsEnabled: TriState = .unset
     @State private var shouldHideDisclosure: TriState = .unset
     @State private var unavailableNoticeShown: Bool?
+    @State private var segmentSkipAnalyticsEnabled: TriState = .unset
+    @State private var segmentSkipShouldHideDisclosure: TriState = .unset
+
+    private let segmentSkipPreferences: SegmentSkipPreferences
 
     init(keyValueStore: ThrowingKeyValueStoring) {
         self.storage = keyValueStore.throwingKeyedStoring()
+        self.segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
         self.appGroupDefaults = UserDefaults(suiteName: "group.com.duckduckgo.app")
     }
 
@@ -79,6 +86,21 @@ struct AdBlockingDebugView: View {
                 Text(verbatim: "Override the `adBlockingExtension` feature flag from the Feature Flags debug screen to simulate the YouTube Ad Blocking remote-disable contingency state.")
             }
 
+            Section {
+                triStatePicker(title: "segmentSkipAnalyticsEnabled", selection: $segmentSkipAnalyticsEnabled) {
+                    segmentSkipPreferences.analyticsEnabled = $0.value
+                    refresh()
+                }
+                triStatePicker(title: "shouldHideDisclosure", selection: $segmentSkipShouldHideDisclosure) {
+                    segmentSkipPreferences.shouldHideDisclosure = $0.value
+                    refresh()
+                }
+            } header: {
+                Text(verbatim: "Segment Skip")
+            } footer: {
+                Text(verbatim: "Raw stored analytics consent and disclaimer pin. Settings re-pins `nil`, and any pin while no mode is stored, when it opens.")
+            }
+
         }
         .navigationTitle(Text(verbatim: "Ad Blocking"))
         .onAppear(perform: refresh)
@@ -88,11 +110,18 @@ struct AdBlockingDebugView: View {
                                 selection: Binding<TriState>,
                                 key: KeyPath<YouTubeAdBlockingKeys, StorageKey<Bool>>,
                                 defaultLabel: String? = nil) -> some View {
+        triStatePicker(title: title, selection: selection, defaultLabel: defaultLabel) { apply($0, to: key) }
+    }
+
+    private func triStatePicker(title: String,
+                                selection: Binding<TriState>,
+                                defaultLabel: String? = nil,
+                                onChange: @escaping (TriState) -> Void) -> some View {
         Picker(selection: Binding(
             get: { selection.wrappedValue },
             set: { newValue in
                 selection.wrappedValue = newValue
-                apply(newValue, to: key)
+                onChange(newValue)
             }
         )) {
             ForEach(TriState.allCases) { state in
@@ -224,6 +253,8 @@ struct AdBlockingDebugView: View {
         youTubeAnalyticsEnabled = TriState.from(try? storage.value(for: \YouTubeAdBlockingKeys.youTubeAnalyticsEnabled))
         shouldHideDisclosure = TriState.from(try? storage.value(for: \YouTubeAdBlockingKeys.shouldHideYouTubeAdBlockingDisclosure))
         unavailableNoticeShown = try? storage.value(for: \YouTubeAdBlockingKeys.youTubeAdBlockUnavailableNoticeShown)
+        segmentSkipAnalyticsEnabled = TriState.from(segmentSkipPreferences.analyticsEnabled)
+        segmentSkipShouldHideDisclosure = TriState.from(segmentSkipPreferences.shouldHideDisclosure)
     }
 }
 

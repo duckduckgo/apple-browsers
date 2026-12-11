@@ -22,8 +22,10 @@ import Core
 import Combine
 import BrowserServicesKit
 import PrivacyConfig
+import AIChat
 import DDGSync
 import enum UserScript.UserScriptError
+import SegmentSkipPrefixList
 import WebExtensions
 
 public protocol ScriptSourceProviding {
@@ -40,6 +42,11 @@ public protocol ScriptSourceProviding {
     var syncErrorHandler: SyncErrorHandling { get }
     var webExtensionAvailability: WebExtensionAvailabilityProviding? { get }
     var trackerProtectionDataSource: TrackerProtectionDataSource? { get }
+    var aiChatBonusOffer: AIChatBonusOfferDependencies { get }
+    var aiChatLocalModel: AIChatLocalModelDependencies? { get }
+    var segmentSkipPrefixList: SegmentSkipPrefixListManager { get }
+    /// Read once at launch, so a change applies after an app restart.
+    var isBlankFrameOptimizationEnabled: Bool { get }
 
 }
 
@@ -55,6 +62,10 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         let internalUserDecider: InternalUserDecider
         let syncErrorHandler: SyncErrorHandling
         let webExtensionAvailability: WebExtensionAvailabilityProviding?
+        let aiChatBonusOffer: AIChatBonusOfferDependencies
+        var aiChatLocalModel: AIChatLocalModelDependencies?
+        let segmentSkipPrefixList: SegmentSkipPrefixListManager
+        var isBlankFrameOptimizationEnabled: Bool = false
     }
 
     var loginDetectionEnabled: Bool { fireproofing.loginDetectionEnabled }
@@ -75,6 +86,10 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
     let syncErrorHandler: SyncErrorHandling
     let webExtensionAvailability: WebExtensionAvailabilityProviding?
     let trackerProtectionDataSource: TrackerProtectionDataSource?
+    let aiChatBonusOffer: AIChatBonusOfferDependencies
+    let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
+    let isBlankFrameOptimizationEnabled: Bool
 
     init(dependencies: Dependencies) {
 
@@ -91,6 +106,10 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         currentCohorts = Self.generateCurrentCohorts(experimentManager: contentScopeExperimentsManager)
         syncErrorHandler = dependencies.syncErrorHandler
         webExtensionAvailability = dependencies.webExtensionAvailability
+        aiChatBonusOffer = dependencies.aiChatBonusOffer
+        segmentSkipPrefixList = dependencies.segmentSkipPrefixList
+        aiChatLocalModel = dependencies.aiChatLocalModel
+        isBlankFrameOptimizationEnabled = dependencies.isBlankFrameOptimizationEnabled
         trackerProtectionDataSource = DefaultTrackerProtectionDataSource(
             contentBlockingManager: contentBlockingManager
         )
@@ -103,18 +122,21 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
                                                         featureToggles: ContentScopeFeatureToggles.supportedFeaturesOniOS,
                                                         currentCohorts: currentCohorts)
         autofillSourceProvider = Self.makeAutofillSource(privacyConfigurationManager: privacyConfigurationManager,
-                                                         properties: contentScopeProperties)
+                                                         properties: contentScopeProperties,
+                                                         isBlankFrameOptimizationEnabled: dependencies.isBlankFrameOptimizationEnabled)
     }
 
     private static func generateSessionKey() -> String { UUID().uuidString }
     
     private static func makeAutofillSource(privacyConfigurationManager: PrivacyConfigurationManaging,
-                                           properties: ContentScopeProperties) -> AutofillUserScriptSourceProvider {
+                                           properties: ContentScopeProperties,
+                                           isBlankFrameOptimizationEnabled: Bool) -> AutofillUserScriptSourceProvider {
         do {
             return try DefaultAutofillSourceProvider.Builder(privacyConfigurationManager: privacyConfigurationManager,
                                                              properties: properties,
                                                              isDebug: AppUserDefaults().autofillDebugScriptEnabled)
             .withJSLoading()
+            .withBlankFrameOptimization(isBlankFrameOptimizationEnabled)
             .build()
         } catch {
             if let error = error as? UserScriptError {

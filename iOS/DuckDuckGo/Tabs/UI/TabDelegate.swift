@@ -34,13 +34,9 @@ protocol TabDelegate: AnyObject {
 
     func tabWillRequestNewTab(_ tab: TabViewController) -> UIKeyModifierFlags?
 
-    /// The current cached search token, or nil if none is live. Used by the SERP interceptor
-    /// to attach the `X-DDG-Search-Token` header for the treatment cohort of the Search Token experiment.
-    func searchToken(for tab: TabViewController) -> String?
-
     func tabDidRequestNewTab(_ tab: TabViewController)
 
-    func tabDidRequestNewVoiceChat(_ tab: TabViewController)
+    func tabDidRequestNewVoiceChat(_ tab: TabViewController, source: AIChatEntryPointSource)
 
     func newTab(reuseExisting: Bool)
 
@@ -68,10 +64,18 @@ protocol TabDelegate: AnyObject {
              openedByPage: Bool,
              inheritingAttribution: AdClickAttributionLogic.State?)
 
+    /// A screen this tab presented is still up; the new tab closes it as it opens.
+    /// Returns false when the new tab can't, so the caller closes the screen as usual.
+    func tab(_ tab: TabViewController, didRequestNewTabClosingPresentedScreenForUrl url: URL) -> Bool
+
     /// Prompts in the new tab are attributed to `entrySource`; nil leaves them unattributed.
     func tab(_ tab: TabViewController,
              didRequestNewDuckAITabForUrl url: URL,
-             entrySource: AIChatEntryPointSource?)
+             entrySource: AIChatEntryPointSource?,
+             newChatInputRequest: DuckAINewChatInputRequest?)
+
+    /// An entry into Duck.ai that the tab itself detected, reported like every other entry point.
+    func tab(_ tab: TabViewController, didReportDuckAIEntry source: AIChatEntryPointSource, opensNewTab: Bool, hasPrompt: Bool)
 
     /// A navigation the page started into Duck.ai from a page native attributes, today the DuckDuckGo homepage.
     /// Opens a page-owned tab when `opensNewTab`; either way the tab hosting the chat is stamped with `entrySource`.
@@ -94,6 +98,7 @@ protocol TabDelegate: AnyObject {
              inheritingAttribution: AdClickAttributionLogic.State?)
 
     func tabLoadingStateDidChange(tab: TabViewController)
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController)
 
     /// Called once per settled navigation: WKNavigationDelegate didFinish or didFail.
     /// Fired regardless of whether the tab is current. Use this to persist tab state
@@ -113,6 +118,7 @@ protocol TabDelegate: AnyObject {
     func tab(_ tab: TabViewController, didExtractDaxEasterEggLogoURL logoURL: String?)
 
     func tabDidRequestReportBrokenSite(tab: TabViewController, entryPoint: PrivacyDashboardEntryPoint)
+    func tabDidRequestHideToolbar(_ tab: TabViewController) -> Bool
 
     func tab(_ tab: TabViewController, didRequestToggleReportWithCompletionHandler completionHandler: @escaping (Bool) -> Void)
 
@@ -127,6 +133,12 @@ protocol TabDelegate: AnyObject {
     /// Called for the browsing menu's new-chat entries, which load a duck.ai URL in a new tab.
     /// Routed through the delegate so the entry pixel is reported alongside the interceptor state.
     func tabDidRequestNewAIChatTab(tab: TabViewController)
+
+    /// What the chrome knows that pulling up past the bottom of a Duck.ai chat gates on; nil when `tab` isn't the current tab.
+    func duckAISwipeNewChatChromeState(for tab: TabViewController) -> DuckAISwipeNewChatChromeState?
+
+    /// The user pulled up past the bottom of the Duck.ai chat in `tab` to open a new chat in a new tab.
+    func tabDidRequestNewChatBySwipe(_ tab: TabViewController)
 
     /// Called when the user picks Ask Duck.ai from the web view's text-selection edit menu.
     func tab(_ tab: TabViewController, didRequestAIChatForSelectedText text: String)
@@ -163,7 +175,13 @@ protocol TabDelegate: AnyObject {
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController)
 
+    /// Returns false when the caller should fall back to AI Features settings.
+    @MainActor
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool
+
     func tabDidRequestSettingsToSync(_ tab: TabViewController)
+
+    func tabDidRequestSettingsToDataClearing(_ tab: TabViewController)
 
     func tabDidRequestFindInPage(tab: TabViewController)
     func closeFindInPage(tab: TabViewController)
@@ -233,10 +251,22 @@ protocol TabDelegate: AnyObject {
 
     func tab(_ tab: TabViewController, didSubmitDuckAIPromptWithOrigin origin: AIChatEntryPointSource?)
 
+    /// The tab's contextual sheet or floating input left the screen; `chatDeleted` when its chat was deleted.
+    func tabDidCloseContextualDuckAI(_ tab: TabViewController, chatDeleted: Bool)
+
     func tab(_ tab: TabViewController, didCommitDuckAINavigationChangingChat didChangeChat: Bool)
+
+    /// Whether a prompt such as a notification banner, find in page, the Duck Player pill or a Dax dialog is already on screen,
+    /// so the tab skips its own.
+    func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool
+
+    /// The page became translated, or stopped being translated.
+    func tabDidChangePageTranslationState(_ tab: TabViewController)
 }
 
 extension TabDelegate {
+
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController) {}
 
     func tab(_ tab: TabViewController, didGrantSitePermissions permissionTypes: Set<SitePermissionType>) {}
 
@@ -258,14 +288,18 @@ extension TabDelegate {
 
     func tabDidFinishNavigation(_ tab: TabViewController) {}
 
-    func tabDidRequestNewVoiceChat(_ tab: TabViewController) {}
+    func tabDidRequestNewVoiceChat(_ tab: TabViewController, source: AIChatEntryPointSource) {}
 
     func tab(_ tab: TabViewController, didFailDuckAINavigationFor url: URL, error: Error) {}
 
     func tab(_ tab: TabViewController, didSubmitDuckAIPromptWithOrigin origin: AIChatEntryPointSource?) {}
 
+    func tabDidCloseContextualDuckAI(_ tab: TabViewController, chatDeleted: Bool) {}
+
     func tab(_ tab: TabViewController, didCommitDuckAINavigationChangingChat didChangeChat: Bool) {}
 
-    func searchToken(for tab: TabViewController) -> String? { nil }
+    func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool { false }
+
+    func tabDidChangePageTranslationState(_ tab: TabViewController) {}
 
 }

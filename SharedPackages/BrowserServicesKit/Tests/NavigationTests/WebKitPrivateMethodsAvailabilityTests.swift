@@ -32,8 +32,6 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
         static let backgroundWebView = NSSelectorFromString("_backgroundWebView")
         static let killWebContentProcessAndResetState = NSSelectorFromString("_killWebContentProcessAndResetState")
         static let webProcessIdentifier = NSSelectorFromString("_webProcessIdentifier")
-        static let webProcessIsResponsive = NSSelectorFromString("_webProcessIsResponsive")
-        static let contentWorld = NSSelectorFromString("_contentWorld")
         static let resourceLoadDelegate = NSSelectorFromString("_resourceLoadDelegate")
         static let setResourceLoadDelegate = NSSelectorFromString("_setResourceLoadDelegate:")
         static let originalURL = NSSelectorFromString("originalURL")
@@ -61,14 +59,6 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
 
     func testWebViewRespondsTo_webProcessIdentifier() {
         XCTAssertTrue(WKWebView.instancesRespond(to: Selector.webProcessIdentifier))
-    }
-
-    func testWebViewRespondsTo_webProcessIsResponsive() {
-        XCTAssertTrue(WKWebView.instancesRespond(to: Selector.webProcessIsResponsive))
-    }
-
-    func testUserScriptRespondsTo_contentWorld() {
-        XCTAssertTrue(WKUserScript.instancesRespond(to: Selector.contentWorld))
     }
 
 #if PRIVATE_PAGE_SIGNALS_ENABLED
@@ -152,9 +142,9 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
         }
 
         withWebView { webView in
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             XCTAssertNotNil(currentURL)
             XCTAssertEqual(backURLs, [urls.local1])
@@ -194,9 +184,9 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
 
         withWebView { webView in
             // Verify we have the expected navigation history
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             XCTAssertEqual(backURLs, [dataURL1, dataURL2])
             XCTAssertEqual(forwardURLs, [])
@@ -204,7 +194,7 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
 
             // Test with a filter that excludes page two (dataURL2)
             let sessionStateFiltered = webView.sessionState(withFilter: { item in
-                return item.url != dataURL2
+                return item.safeURL != dataURL2
             })
             XCTAssertNotNil(sessionStateFiltered)
 
@@ -215,9 +205,9 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
             cleanWebView.restoreSessionState(from: sessionStateFiltered!, andNavigate: false)
 
             // Verify the filter worked - should only have dataURL1 and dataURL3
-            let restoredBackURLs = cleanWebView.backForwardList.backList.map(\.url)
-            let restoredForwardURLs = cleanWebView.backForwardList.forwardList.map(\.url)
-            let restoredCurrentURL = cleanWebView.backForwardList.currentItem?.url
+            let restoredBackURLs = cleanWebView.backForwardList.backList.compactMap(\.safeURL)
+            let restoredForwardURLs = cleanWebView.backForwardList.forwardList.compactMap(\.safeURL)
+            let restoredCurrentURL = cleanWebView.backForwardList.currentItem?.safeURL
 
             XCTAssertEqual(restoredBackURLs, [dataURL1])
             XCTAssertEqual(restoredForwardURLs, [])
@@ -281,9 +271,9 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
 
         withWebView { webView in
             // Verify we restored to the original multi-page session state
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             XCTAssertEqual(currentURL, dataURL3)
             XCTAssertEqual(backURLs, [dataURL1, dataURL2])
@@ -337,9 +327,9 @@ class WebKitPrivateMethodsAvailabilityTests: DistributedNavigationDelegateTestsB
             XCTAssertFalse(webView.isLoading)
 
             // Check URLs after restore
-            let backURLs = webView.backForwardList.backList.map(\.url)
-            let forwardURLs = webView.backForwardList.forwardList.map(\.url)
-            let currentURL = webView.backForwardList.currentItem?.url
+            let backURLs = webView.backForwardList.backList.compactMap(\.safeURL)
+            let forwardURLs = webView.backForwardList.forwardList.compactMap(\.safeURL)
+            let currentURL = webView.backForwardList.currentItem?.safeURL
 
             XCTAssertEqual(webView.url, dataURL3)
             XCTAssertEqual(currentURL, dataURL2)

@@ -924,6 +924,10 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221291923595743
     case subscriptionUndoCancellation
 
+    /// Kill switch for retrying "Keep Subscription" once when renewal is still off after a successful re-purchase.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221390971820150
+    case subscriptionUndoCancellationRetry
+
     /// Gates "Withdraw from Contract" in Subscription Settings, letting international Stripe subscribers withdraw for a full refund.
     case stripeInternationalSubscriptionWithdrawal
 

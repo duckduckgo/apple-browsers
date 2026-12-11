@@ -203,9 +203,20 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         defer { state.isKeepingSubscription = false }
 
         let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
+        await repurchase(productID: productID, retryRepurchase: true)
+    }
+
+    @MainActor
+    private func repurchase(productID: String, retryRepurchase: Bool) async {
         switch await appStorePurchaseFlow.keepSubscription(productID: productID) {
         case .success:
             _ = await fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+            // The App Store can return success without showing the purchase sheet or turning renewal back on, while a second attempt works.
+            if retryRepurchase,
+               featureFlagger.isFeatureOn(.subscriptionUndoCancellationRetry),
+               state.subscriptionInfo?.status == .notAutoRenewable {
+                await repurchase(productID: productID, retryRepurchase: false)
+            }
         case .failure(.cancelledByUser), .failure(.transactionPendingAuthentication):
             break
         case .failure(.confirmationFailed):

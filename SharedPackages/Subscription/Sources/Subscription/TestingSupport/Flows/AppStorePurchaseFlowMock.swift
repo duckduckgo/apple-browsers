@@ -29,6 +29,7 @@ public final class AppStorePurchaseFlowMock: AppStorePurchaseFlow {
     public var changeTierCalled = false
     public var changeTierSubscriptionIdentifier: String?
     public var keepSubscriptionCalled = false
+    public var keepSubscriptionCallCount = 0
     public var keepSubscriptionProductID: String?
     public var completeSubscriptionExperimentAttribution: PurchaseExperimentAttribution?
 
@@ -56,6 +57,7 @@ public final class AppStorePurchaseFlowMock: AppStorePurchaseFlow {
 
     public func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
         keepSubscriptionCalled = true
+        keepSubscriptionCallCount += 1
         keepSubscriptionProductID = productID
         return keepSubscriptionResult!
     }

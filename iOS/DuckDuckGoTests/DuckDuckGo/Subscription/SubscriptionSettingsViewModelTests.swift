@@ -1064,6 +1064,45 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionProductID, subscription.productId)
     }
 
+    func testKeepSubscription_WhenRenewalStillOffAfterSuccess_RetriesOnce() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellationRetry]
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, 2)
+    }
+
+    func testKeepSubscription_WhenRenewalStillOffAfterSuccessAndRetryFlagOff_DoesNotRetry() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, 1)
+    }
+
+    func testKeepSubscription_WhenRenewalOnAfterSuccess_DoesNotRetry() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellationRetry]
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        sut = makeSUT()
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, 1)
+    }
+
     func testKeepSubscription_WhenConfirmationFails_ReloadsStatus() async {
         mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
         mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()

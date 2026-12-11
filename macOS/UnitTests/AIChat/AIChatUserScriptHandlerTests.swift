@@ -2256,9 +2256,9 @@ struct AIChatUserScriptHandlerTests {
         encoder.outputFormatting = .sortedKeys
 
         #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil, pageContextError: .tooLarge)), encoding: .utf8)
-                == #"{"pageContextError":"tooLarge"}"#)
+                == #"{"pageContext":null,"pageContextError":"tooLarge"}"#)
         #expect(String(data: try encoder.encode(AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)), encoding: .utf8)
-                == #"{"pageContext":null,"pageContextError":"unavailable"}"#)
+                == #"{"pageContextError":"unavailable"}"#)
         #expect(String(data: try encoder.encode(PageContextResponse(pageContext: nil)), encoding: .utf8) == "{}")
     }
 

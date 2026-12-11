@@ -785,6 +785,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+    /// Shows tabs in a full-height sidebar instead of the horizontal tab bar.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221229560294658
+    case verticalTabs
 
     /// Offers the bundled games on the no-connection error page, and at duck://games.
     /// https://app.asana.com/1/137249556945/task/1221253538627320
@@ -1272,6 +1275,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
+        case .verticalTabs:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.verticalTabs))
         case .offlineGames:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
         }

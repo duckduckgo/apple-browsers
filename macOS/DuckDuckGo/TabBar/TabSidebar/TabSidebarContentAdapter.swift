@@ -18,6 +18,8 @@
 
 import AppKit
 import Combine
+import FeatureFlags_macOS
+import PrivacyConfig
 
 /// Mirrors a window's `TabCollectionViewModel` into `TabSidebarContent` and applies the sidebar's actions back to it.
 @MainActor
@@ -53,6 +55,7 @@ final class TabSidebarContentAdapter {
     private var needsRebuild = false
     private var changedTabIDs = Set<TabIdentifier>()
     private var isUpdateScheduled = false
+    private let featureFlagger: FeatureFlagger
 
     /// - Parameters:
     ///   - closeTab: Closes a tab the way the tab bar does, e.g. also closing its floating Duck.ai chat.
@@ -61,11 +64,13 @@ final class TabSidebarContentAdapter {
          closeTab: @escaping (TabIndex) -> Void,
          moveToNewWindow: @escaping (_ unpinnedIndex: Int, _ droppingPoint: NSPoint) -> Void = { _, _ in },
          dragAndDropManager: TabDragAndDropManager = NSApp.delegateTyped.tabDragAndDropManager,
+         featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger,
          schedule: @escaping (@escaping @MainActor () -> Void) -> Void = { work in DispatchQueue.main.async { MainActor.assumeMainThread(work) } }) {
         self.tabCollectionViewModel = tabCollectionViewModel
         self.closeTab = closeTab
         self.moveToNewWindow = moveToNewWindow
         self.dragAndDropManager = dragAndDropManager
+        self.featureFlagger = featureFlagger
         self.schedule = schedule
 
         rebuild()
@@ -309,7 +314,8 @@ final class TabSidebarContentAdapter {
                               isLoading: Self.showsLoading(viewModel),
                               hasRendered: renderedTabIDs.contains(viewModel.uuid),
                               audio: audio,
-                              showsCrashIndicator: viewModel.crashIndicatorModel.isShowingIndicator)
+                              showsCrashIndicator: viewModel.crashIndicatorModel.isShowingIndicator,
+                              showsSuspended: viewModel.isSuspended && featureFlagger.isFeatureOn(.tabSuspensionDebugging))
     }
 
     /// Same rule as the tab bar's spinner: web pages only, and not once loading has failed.

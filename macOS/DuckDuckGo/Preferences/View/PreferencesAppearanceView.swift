@@ -227,6 +227,13 @@ extension Preferences {
                     ToggleMenuItem(UserText.showFullWebsiteAddress, isOn: $model.showFullURL)
                 }
 
+                if model.isTabSidebarAvailable {
+                    PreferencePaneSection(UserText.tabs) {
+                        ToggleMenuItem(UserText.showTabsInSidebar, isOn: $model.showTabsInSidebar)
+                            .accessibilityIdentifier("Preferences.AppearanceView.showTabsInSidebarToggle")
+                    }
+                }
+
                 // SECTION 3: New Tab Page
                 PreferencePaneSection(UserText.newTabBottomPopoverTitle) {
 

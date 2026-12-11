@@ -107,6 +107,9 @@ final class TabSidebarItemView: NSCollectionViewItem {
         cell.titleView.displayTitleIfNeeded(title: displayTitle, url: item.url, isLoading: item.isLoading, animated: animated)
         cell.showAudioState(audioState)
         cell.crashIndicatorButton.isHidden = !item.showsCrashIndicator
+        let alpha: CGFloat = item.showsSuspended ? 0.5 : 1
+        cell.faviconView.alphaValue = alpha
+        cell.titleView.alphaValue = alpha
         cell.toolTip = displayTitle
         cell.setAccessibilityLabel(displayTitle)
         cell.setAccessibilityIdentifier(state.isPinned ? "TabSidebar.pinnedTab" : "TabSidebar.tab")

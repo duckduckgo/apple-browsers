@@ -1466,6 +1466,11 @@ extension MainViewController {
         aiChatCoordinator.toggleSidebar()
     }
 
+    /// The toolbar button unfurls the sidebar; the View menu and ⌘⇧L switch it at once.
+    @objc func toggleTabSidebar(_ sender: Any?) {
+        tabSidebarViewController?.handle(.toggle, animated: !(sender is NSMenuItem))
+    }
+
     /// Duck.ai → Ask About Page / Close Sidebar (⌥⌘L in menu-button layout): toggles the Duck.ai chat —
     /// closes it if presented (sidebar or floating), otherwise opens the sidebar with the current page
     /// attached. Routed through the responder chain so it targets the key window reliably.
@@ -2019,6 +2024,11 @@ extension MainViewController: NSMenuItemValidation {
             return false
         }
         switch menuItem.action {
+        case #selector(MainViewController.toggleTabSidebar(_:)):
+            guard let tabSidebarViewController else { return false }
+            menuItem.title = tabSidebarViewController.presentation == .expanded ? UserText.collapseTabSidebar : UserText.expandTabSidebar
+            return true
+
         // Back/Forward
         case #selector(MainViewController.back(_:)):
             return activeTabViewModel?.canGoBack == true

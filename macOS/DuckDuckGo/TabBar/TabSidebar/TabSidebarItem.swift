@@ -39,6 +39,8 @@ struct TabSidebarItem: Hashable {
     var audio: AudioState?
     /// The tab's page crashed and reloaded; as the tab bar's crash indicator.
     var showsCrashIndicator = false
+    /// Suspended while suspension debugging is on; faded, as on the tab bar.
+    var showsSuspended = false
 }
 
 struct TabSidebarContent: Equatable {

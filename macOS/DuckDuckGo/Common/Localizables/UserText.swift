@@ -495,6 +495,7 @@ struct UserText {
     static let closeTabsToTheLeft = NSLocalizedString("close.tabs.to.the.left", value: "Close Tabs to the Left", comment: "Menu item")
     static let closeTabsAbove = NSLocalizedString("tab.sidebar.close.tabs.above", value: "Close Tabs Above", comment: "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed above it")
     static let closeTabsBelow = NSLocalizedString("tab.sidebar.close.tabs.below", value: "Close Tabs Below", comment: "Context menu item for a tab in the vertical tab sidebar. Closes every tab listed below it")
+    static let newTabBelow = NSLocalizedString("tab.sidebar.new.tab.below", value: "New Tab Below", comment: "Context menu item for a tab in the vertical tab sidebar. Opens a new tab listed just below it")
     static let collapseTabSidebar = NSLocalizedString("tab.sidebar.collapse", value: "Collapse Tab Sidebar", comment: "View menu item and button label that narrows the vertical list of tabs at the side of the window to an icon rail")
     static let expandTabSidebar = NSLocalizedString("tab.sidebar.expand", value: "Expand Tab Sidebar", comment: "View menu item and button label that widens the icon rail at the side of the window to the full vertical list of tabs")
     static let tabSidebarOptions = NSLocalizedString("tab.sidebar.options", value: "Sidebar Options", comment: "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options")

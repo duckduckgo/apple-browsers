@@ -6,12 +6,15 @@ point is incomplete when the change touches others.
 
 The map holds only features someone keeps current: a file here was filled from source and from proofs that pass. Add
 a file only when you will maintain it, with a worked proof in `examples/`. An area with no file has no map yet: read
-the source for its entry points, and write down what you learn in a new file if you'll keep it current.
+the source for its entry points, and write down what you learn in a new file if you'll keep it current. A feature
+this skill can't drive yet is under Not verifiable yet instead, with why.
 `tests/test_features.py` fails when a file listed here is missing, a file isn't listed, or a file breaks the contract.
 
 ## Baseline preconditions
 
 - The build is current: `prove` runs `doctor` and refuses a stale build.
+- The build is the CI configuration, unless the map's Preconditions name `CONFIGURATION = "Debug"`: then the proof
+  sets it (SKILL.md, Signing).
 - The app runs in English (`-AppleLanguages (en) -AppleLocale en_US`) as an internal user; `prove` passes both.
 - Every flag the behavior depends on is pinned in the proof's `FLAGS`, on or off. Never rely on the live privacy
   configuration.
@@ -63,7 +66,8 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - `Sub-features`: one line each, starting with a stable id in backticks (`duckai-tab-new-chat`) the report can cite.
 - `How to get to it (user POV)`: every entry point, per sub-feature, with the AX ids and the flags or settings it
   needs.
-- `Driving it`: starts with `Preconditions:` (flags, state, network), then per sub-feature how to act, what
+- `Driving it`: starts with `Preconditions:` (flags, state, network, `CONFIGURATION = "Debug"` if CI can't run
+  it), then per sub-feature how to act, what
   observable end state proves it, and which states are blocked and why. Names the worked proof and the XCUITests
   that already cover it.
 - `Gotchas`: what made a check fail or mislead, and environment issues that aren't product bugs.
@@ -77,3 +81,33 @@ Keep implementation details out; name user paths, stable handles, required state
     Duck.ai mode (example `t6_duckai_tab`).
   - [Sidebar](./duck-ai-sidebar.md): Duck.ai beside the page, with the page or selected text attached, its floating
     window, and browser tools (example `t7_duckai_sidebar`).
+- [App state restoration](./session-restoration.md): windows and tabs back after a relaunch, the On Startup setting,
+  History's reopen items and Shift+Cmd+T, the unexpected-exit prompt (example `t8_reopen_closed_tab`).
+- [VPN](./vpn.md): the toolbar popover's switch, location, exclusions, Settings → VPN and the menu bar app; Debug
+  builds in a VM set up once for it (example `t12_vpn_toggle`).
+- Web extensions
+  - [Bundled](./web-extensions-bundled.md): extensions the app ships and installs itself: YouTube ad blocking and
+    the Embedded extension (Cookie Pop-Up Protection) (example `t9_ad_blocking`).
+  - [Chrome Web Store](./web-extensions-chrome-web-store.md): extensions the user adds from the store page or
+    Settings → Password Manager Extensions, the Internal override, toolbar buttons, removal and updates (examples
+    `t10_cws_install`, `t11_cws_update`).
+
+## Not verifiable yet
+
+Features this skill can't drive today. When a claim is about one, don't build or reserve a VM for it: report it
+Unverified with the reason its file gives, and verify the rest of the change as usual. SKILL.md names the same list,
+so an agent stops before it starts. A file here moves to Features once a worked proof passes.
+
+Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s in order:
+
+- `Why it can't be verified`: what fails in a verify build or VM, with the source of each fact, and what would
+  unblock it.
+- `How to recognize it`: the entry points and source folders, so a change that touches the feature is caught.
+- `What to do instead`: the report's `unverified` line.
+
+- [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the
+  background agent (broker runs: the `ddg-check-pir` skill).
+- [Subscriptions](./subscriptions.md): buying, signing in, restoring and managing the subscription, and everything
+  it unlocks.
+- [Touch ID and password prompts](./device-authentication.md): the prompt before passwords, cards, export and some
+  Sync settings.

@@ -136,6 +136,8 @@ public func assertImageSnapshot<Value: SwiftUI.View>(
 
     for configuration in configurations {
         let rootView = view.environment(\.colorScheme, configuration.appearance.colorScheme)
+        let dedicatedKeyWindow = drawHierarchyInKeyWindow ? DedicatedSnapshotKeyWindow() : nil
+        defer { dedicatedKeyWindow?.tearDown() }
         assertSwiftUIImageSnapshot(
             of: rootView,
             configuration: configuration,
@@ -459,17 +461,42 @@ private func assertKeyWindowAvailable(
 }
 
 @MainActor
-private var hasKeyWindow: Bool {
+private var sharedApplication: UIApplication? {
     let sharedApplication = NSSelectorFromString("sharedApplication")
-    guard UIApplication.responds(to: sharedApplication),
-          let application = UIApplication.perform(sharedApplication)?.takeUnretainedValue() as? UIApplication else {
-        return false
-    }
+    guard UIApplication.responds(to: sharedApplication) else { return nil }
+    return UIApplication.perform(sharedApplication)?.takeUnretainedValue() as? UIApplication
+}
+
+@MainActor
+private var hasKeyWindow: Bool {
+    guard let application = sharedApplication else { return false }
 
     return application.connectedScenes
         .compactMap { $0 as? UIWindowScene }
         .flatMap(\.windows)
         .contains(where: \.isKeyWindow)
+}
+
+/// An empty key window for one `drawHierarchyInKeyWindow` snapshot.
+///
+/// SnapshotTesting draws into whatever window is key. In an app-hosted test run, that can be a window that an earlier
+/// test left behind, with its view controllers and views, and the snapshot then renders that state. A new window
+/// gives every snapshot the same empty starting point.
+@MainActor
+private final class DedicatedSnapshotKeyWindow {
+    private let window: UIWindow
+
+    init?() {
+        guard let scene = sharedApplication?.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return nil }
+        window = UIWindow(windowScene: scene)
+        window.makeKeyAndVisible()
+    }
+
+    func tearDown() {
+        window.rootViewController = nil
+        window.isHidden = true
+        window.windowScene = nil
+    }
 }
 
 private extension SnapshotAppearance {

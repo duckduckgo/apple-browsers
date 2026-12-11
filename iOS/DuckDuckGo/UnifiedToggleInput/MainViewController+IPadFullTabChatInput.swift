@@ -39,16 +39,25 @@ extension MainViewController {
         subscribeToSystemEvents()
         subscribeToToggleSettings()
         // With a hardware keyboard nothing hides when the input loses focus, so the bar follows the focus instead.
-        NotificationCenter.default.publisher(for: UITextView.textDidEndEditingNotification)
-            .filter { [weak coordinator] notification in
-                guard let coordinator, let textView = notification.object as? UIView else { return false }
-                return textView.isDescendant(of: coordinator.viewController.view)
-            }
+        inputTextViewNotifications(UITextView.textDidEndEditingNotification, in: coordinator)
             .sink { [weak self] _ in self?.collapseUnfocusedIPadFullTabChatInput() }
+            .store(in: &unifiedToggleInputCancellables)
+        inputTextViewNotifications(UITextView.textDidBeginEditingNotification, in: coordinator)
+            .sink { [weak self] _ in self?.closeIPadChatListSidebarForInputFocus() }
             .store(in: &unifiedToggleInputCancellables)
         if let currentTab {
             refreshUnifiedToggleInput(for: currentTab)
         }
+    }
+
+    private func inputTextViewNotifications(_ name: Notification.Name,
+                                            in coordinator: UnifiedToggleInputCoordinator) -> AnyPublisher<Notification, Never> {
+        NotificationCenter.default.publisher(for: name)
+            .filter { [weak coordinator] notification in
+                guard let coordinator, let textView = notification.object as? UIView else { return false }
+                return textView.isDescendant(of: coordinator.viewController.view)
+            }
+            .eraseToAnyPublisher()
     }
 
     private func collapseUnfocusedIPadFullTabChatInput() {

@@ -53,7 +53,18 @@ extension PixelDataStore {
     }
 }
 
+extension PixelData {
+    fileprivate static let sharedPixelDataStore = LocalPixelDataStore<PixelData>(database: Application.appDelegate.database.db)
+}
+
 extension LocalPixelDataStore where T == PixelData {
+
+    /// The store for the app's database. Use it for the app's database in place of a new store.
+    ///
+    /// Each store keeps its own cache and loads it one time. Thus two stores on one database do not see each other's
+    /// changes, and a store that is made in the same main-thread step as a change does not see that change.
+    static var shared: LocalPixelDataStore<PixelData> { PixelData.sharedPixelDataStore }
+
     convenience init(database: CoreDataDatabase) {
         self.init(context: database.makeContext(concurrencyType: .mainQueueConcurrencyType, name: "PixelData"),
                   updateModel: PixelData.update,
@@ -68,13 +79,44 @@ final class LocalPixelDataStore<T: NSManagedObject>: PixelDataStore {
 
     private let context: NSManagedObjectContext
     private let entityName: String
-    private(set) lazy var cache: [String: NSObject] = loadAll()
     private let updateModel: (T) -> (PixelDataRecord) throws -> Void
+
+    /// Guards `cache` and `isCacheLoaded`. The app shares one store (see `shared`), and not all callers are on the
+    /// main thread.
+    private let cacheLock = NSLock()
+    private var cache = [String: NSObject]()
+    private var isCacheLoaded = false
 
     init(context: NSManagedObjectContext, updateModel: @escaping (T) -> (PixelDataRecord) throws -> Void, entityName: String = T.className()) {
         self.updateModel = updateModel
         self.context = context
         self.entityName = entityName
+    }
+
+    /// Reads or changes the cache. The cache loads from the database at the first use.
+    private func withCache<Value>(_ body: (inout [String: NSObject]) -> Value) -> Value {
+        // Load before the lock is taken. `loadAll()` waits for the main thread when the caller is on a different
+        // thread, and the main thread must not wait for the lock at that time.
+        let loadedCache = needsCacheLoad ? loadAll() : nil
+
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+
+        if !isCacheLoaded, let loadedCache {
+            cache = loadedCache
+            isCacheLoaded = true
+        }
+        return body(&cache)
+    }
+
+    private var needsCacheLoad: Bool {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        return !isCacheLoaded
+    }
+
+    private func cachedValue(forKey key: String) -> NSObject? {
+        withCache { $0[key] }
     }
 
     private func loadAll() -> [String: NSObject] {
@@ -103,7 +145,7 @@ final class LocalPixelDataStore<T: NSManagedObject>: PixelDataStore {
     }
 
     private func update(record: PixelDataRecord, completionHandler: ((Error?) -> Void)?) {
-        cache[record.key] = record.value
+        withCache { $0[record.key] = record.value }
         let predicate = self.predicate(forKey: record.key)
 
         func mainQueueCompletion(_ error: Error?) {
@@ -140,15 +182,15 @@ final class LocalPixelDataStore<T: NSManagedObject>: PixelDataStore {
     }
 
     func value(forKey key: String) -> Double? {
-        return (cache[key] as? NSNumber)?.doubleValue
+        return (cachedValue(forKey: key) as? NSNumber)?.doubleValue
     }
 
     func value(forKey key: String) -> Int? {
-        return (cache[key] as? NSNumber)?.intValue
+        return (cachedValue(forKey: key) as? NSNumber)?.intValue
     }
 
     func value(forKey key: String) -> String? {
-        return cache[key] as? String
+        return cachedValue(forKey: key) as? String
     }
 
     func set(_ value: Double, forKey key: String, completionHandler: ((Error?) -> Void)?) {
@@ -164,7 +206,7 @@ final class LocalPixelDataStore<T: NSManagedObject>: PixelDataStore {
     }
 
     func removeValue(forKey key: String, completionHandler: ((Error?) -> Void)?) {
-        self.cache.removeValue(forKey: key)
+        withCache { $0[key] = nil }
         let predicate = self.predicate(forKey: key)
 
         func mainQueueCompletion(_ error: Error?) {

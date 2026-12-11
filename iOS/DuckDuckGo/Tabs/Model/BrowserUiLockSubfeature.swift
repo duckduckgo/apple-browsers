@@ -17,7 +17,11 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
+import Common
+import FeatureFlags_iOS
 import Foundation
+import PrivacyConfig
 import UserScript
 import WebKit
 
@@ -31,7 +35,7 @@ protocol BrowserUiLockSubfeatureDelegate: AnyObject {
 /// such as pull-to-refresh don't fight them.
 final class BrowserUiLockSubfeature: NSObject, Subfeature {
 
-    static let featureNameValue = "browserUiLock"
+    static let featureNameValue = PrivacyFeature.browserUiLock.rawValue
 
     let messageOriginPolicy: MessageOriginPolicy = .all
     let featureName: String = BrowserUiLockSubfeature.featureNameValue
@@ -59,5 +63,44 @@ final class BrowserUiLockSubfeature: NSObject, Subfeature {
               let isLocked = payload["locked"] as? Bool else { return nil }
         delegate?.browserUiLockSubfeature(self, didChangeLocked: isLocked)
         return nil
+    }
+}
+
+struct BrowserUiLockConfigPatch: CustomisedPrivacyConfigurationJSONGenerating {
+    let base: CustomisedPrivacyConfigurationJSONGenerating
+    let featureFlagger: FeatureFlagger
+    private let devicePlatform: DevicePlatformProviding.Type
+
+    init(base: CustomisedPrivacyConfigurationJSONGenerating,
+         featureFlagger: FeatureFlagger,
+         devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self) {
+        self.base = base
+        self.featureFlagger = featureFlagger
+        self.devicePlatform = devicePlatform
+    }
+
+    private static let cache: NSCache<NSData, NSData> = {
+        let cache = NSCache<NSData, NSData>()
+        cache.countLimit = 1
+        return cache
+    }()
+
+    var privacyConfiguration: Data? {
+        guard let config = base.privacyConfiguration else { return nil }
+        guard devicePlatform.isIphone, featureFlagger.isFeatureOn(.hideToolbarsMenuItem) else { return config }
+        if let cached = Self.cache.object(forKey: config as NSData) {
+            return cached as Data
+        }
+        let featuresKey = PrivacyConfigurationData.CodingKeys.features.rawValue
+        guard var json = (try? JSONSerialization.jsonObject(with: config)) as? [String: Any],
+              var features = json[featuresKey] as? [String: Any] else { return config }
+        let lockKey = BrowserUiLockSubfeature.featureNameValue
+        var lock = features[lockKey] as? [String: Any] ?? [:]
+        lock["state"] = PrivacyConfigurationData.State.enabled
+        features[lockKey] = lock
+        json[featuresKey] = features
+        guard let patched = try? JSONSerialization.data(withJSONObject: json) else { return config }
+        Self.cache.setObject(patched as NSData, forKey: config as NSData)
+        return patched
     }
 }

@@ -268,7 +268,24 @@ final class AIChatUsageWarningCardView: NSView {
     }
 
     private var shownDisclosure: Disclosure?
-    private var isAttachmentPrivacyStacked = false
+    private var isRowStacked = false
+    private var stackedError: String?
+
+    /// The row under the Terms of Service disclaimer. Both attachment notices are required reading and
+    /// an error is the newest news, so each takes the one row.
+    enum StackedLine: Equatable {
+        case attachmentPrivacy
+        case error(String)
+
+        /// With the flag on, a temporary error is the newest news and takes the row. The privacy check is a
+        /// closure because asking the attachment privacy gate to show claims its one display.
+        static func underTermsOfService(pageContextErrorsEnabled: Bool,
+                                        temporaryError: String?,
+                                        showsAttachmentPrivacy: () -> Bool) -> StackedLine? {
+            if pageContextErrorsEnabled, let temporaryError { return .error(temporaryError) }
+            return showsAttachmentPrivacy() ? .attachmentPrivacy : nil
+        }
+    }
 
     /// Whether the card's message is the Terms of Service disclaimer, which an Ask click accepts.
     var isShowingTermsOfService: Bool { shownDisclosure == .termsOfService }
@@ -277,7 +294,7 @@ final class AIChatUsageWarningCardView: NSView {
 
     /// The exposed band a host reserves: one row per message.
     var bandHeight: CGFloat {
-        Constants.contentHeight * (isAttachmentPrivacyStacked ? 2 : 1)
+        Constants.contentHeight * (isRowStacked ? 2 : 1)
     }
 
     /// The `>`, so a menu opens against the control the user actually clicked.
@@ -439,15 +456,15 @@ final class AIChatUsageWarningCardView: NSView {
     func updateForAttachmentPrivacy() {
         applyGlyph(DesignSystemImages.Glyphs.Size16.info)
         showDisclosure(.attachmentPrivacy, text: Self.attributedAttachmentPrivacyDisclosure())
-        applyStackedAttachmentPrivacy(false)
+        applyStackedLine(nil)
     }
 
     /// Names the button that accepts, which reads "Create" while Create Image is selected. The
     /// attachment notice is required too, so it stacks underneath rather than waiting its turn.
-    func updateForTermsOfService(sendButton: DuckAiTermsOfServiceSendButton, stackingAttachmentPrivacy: Bool) {
+    func updateForTermsOfService(sendButton: DuckAiTermsOfServiceSendButton, stacking line: StackedLine?) {
         applyGlyph(DesignSystemImages.Glyphs.Size16.shieldCheck)
         showDisclosure(.termsOfService, text: Self.attributedTermsOfServiceDisclaimer(sendButton: sendButton))
-        applyStackedAttachmentPrivacy(stackingAttachmentPrivacy)
+        applyStackedLine(line)
     }
 
     func updateForLauncherIntroduction(shortcut: String) {
@@ -458,7 +475,7 @@ final class AIChatUsageWarningCardView: NSView {
         showDisclosure(.launcherIntroduction, text: Self.attributedDisclosure(format: format,
                                                                              linkText: UserText.duckAiLauncherIntroductionSettings,
                                                                              url: URL.settings))
-        applyStackedAttachmentPrivacy(false)
+        applyStackedLine(nil)
         applyCloseButton(isVisible: true)
     }
 
@@ -468,7 +485,7 @@ final class AIChatUsageWarningCardView: NSView {
         showDisclosure(.defaultModelNudge, text: Self.attributedDisclosure(format: UserText.aiChatDefaultModelNudgeFormat,
                                                                           linkText: UserText.aiChatDefaultModelNudgeSettingsLink,
                                                                           url: URL.duckAi))
-        applyStackedAttachmentPrivacy(false)
+        applyStackedLine(nil)
         applyCloseButton(isVisible: true)
     }
 
@@ -478,17 +495,36 @@ final class AIChatUsageWarningCardView: NSView {
         showDisclosure(.termsOfService, text: Self.attributedTermsOfServiceDisclaimer(sendButton: sendButton))
     }
 
-    private func applyStackedAttachmentPrivacy(_ isStacked: Bool) {
-        isAttachmentPrivacyStacked = isStacked
+    private func applyStackedLine(_ line: StackedLine?) {
+        let isStacked = line != nil
+        isRowStacked = isStacked
         stackedIconImageView.isHidden = !isStacked
         stackedDisclosureTextView.isHidden = !isStacked
         contentGuideBottomConstraint?.constant = isStacked ? -Constants.contentHeight : 0
-        guard isStacked else { return }
-
-        NSAppearance.withAppearance(appearance) {
-            stackedIconImageView.contentTintColor = NSColor(designSystemColor: .iconsPrimary)
+        guard let line else {
+            stackedError = nil
+            return
         }
-        let text = Self.attributedAttachmentPrivacyDisclosure()
+
+        let text: NSAttributedString
+        let glyph: NSImage
+        let tint: DesignSystemColor
+        switch line {
+        case .attachmentPrivacy:
+            stackedError = nil
+            glyph = DesignSystemImages.Glyphs.Size16.info
+            tint = .iconsPrimary
+            text = Self.attributedAttachmentPrivacyDisclosure()
+        case .error(let message):
+            stackedError = message
+            glyph = DesignSystemImages.Glyphs.Size16.alertRecolorable
+            tint = .destructivePrimary
+            text = NSAttributedString(string: message, attributes: Self.textAttributes(weight: .regular, color: .destructivePrimary))
+        }
+        stackedIconImageView.image = glyph
+        NSAppearance.withAppearance(appearance) {
+            stackedIconImageView.contentTintColor = NSColor(designSystemColor: tint)
+        }
         stackedDisclosureTextView.textStorage?.setAttributedString(text)
         stackedDisclosureTextView.setAccessibilityLabel(text.string)
     }
@@ -713,7 +749,7 @@ final class AIChatUsageWarningCardView: NSView {
         shownDisclosure = nil
         shownError = nil
         titleLabel.lineBreakMode = .byTruncatingTail
-        applyStackedAttachmentPrivacy(false)
+        applyStackedLine(nil)
         disclosureTextView.isHidden = true
         titleLabel.isHidden = false
     }
@@ -759,6 +795,9 @@ final class AIChatUsageWarningCardView: NSView {
         }
         if let shownError {
             updateForError(shownError)
+        }
+        if let stackedError {
+            applyStackedLine(.error(stackedError))
         }
         // Re-assert last, or an appearance change repaints a fill the style had hidden.
         apply(backgroundStyle)

@@ -54,7 +54,7 @@ final class TabSidebarItemView: NSCollectionViewItem {
     private(set) var state = TabSidebarRowState()
     private(set) var isHovered = false
     /// A grid tile's resting plate, under the cell's selected plate and hover overlay.
-    let tileFillView = TabSidebarColorView()
+    private let tileFillView = TabSidebarColorView()
 
     var cell: TabBarItemCellView {
         view as! TabBarItemCellView // swiftlint:disable:this force_cast
@@ -162,13 +162,8 @@ final class TabSidebarItemView: NSCollectionViewItem {
         }
         let alpha: CGFloat = fill == nil ? 0 : 1
         guard tileFillView.alphaValue != alpha else { return }
-        // Fades in once tiles settle; drops at once, so a fill never moves with a tile, even inside the morph's animation.
-        guard animated, fill != nil else {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0
-                context.allowsImplicitAnimation = false
-                tileFillView.alphaValue = alpha
-            }
+        guard animated else {
+            tileFillView.alphaValue = alpha
             return
         }
         NSAnimationContext.runAnimationGroup { context in

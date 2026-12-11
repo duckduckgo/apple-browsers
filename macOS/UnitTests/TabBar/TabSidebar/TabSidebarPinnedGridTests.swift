@@ -99,7 +99,7 @@ struct TabSidebarPinnedGridTests {
     }
 
     @available(macOS 13, *)
-    @Test("Tiles take their fill only once the grid has settled, so moving tiles don't stack it", .timeLimit(.minutes(1)))
+    @Test("Tiles take their fill only once the grid has settled and drop it as soon as it moves, so moving tiles never stack it", .timeLimit(.minutes(1)))
     func tileFillWaitsForSettle() throws {
         let host = TabSidebarListHost(pinned: Self.pinned, pinnedTabsGrid: true)
         defer { host.close() }
@@ -116,6 +116,11 @@ struct TabSidebarPinnedGridTests {
 
         RunLoop.main.run(until: Date().addingTimeInterval(TabSidebarMetrics.Unfurl.expand.duration + 0.3))
         #expect(try #require(host.row("p1")).state.tileFill != nil)
+
+        // Collapsing drops the fill at once rather than fading it while tiles move.
+        configuration.layout = .compact
+        host.list.setConfiguration(configuration, animated: true)
+        #expect(try #require(host.row("p1")).tileFillView.alphaValue == 0)
     }
 
     @available(macOS 13, *)

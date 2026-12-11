@@ -119,6 +119,21 @@ struct TabSidebarListDropTests {
     }
 
     @available(macOS 13, *)
+    @Test("A tab dropped on New Tab or the space below its list moves to the end", .timeLimit(.minutes(1)))
+    func dropBelowTabsMovesToEnd() {
+        let host = TabSidebarListHost()
+        defer { host.close() }
+        host.list.draggingID = "t1"
+
+        // t4 ends at 285; New Tab follows it, then empty space to the foot.
+        for y: CGFloat in [300, 500] {
+            #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: y), source: host.list)) == .reorder("t1", section: .tabs, gap: 4))
+        }
+        // Pinned tabs still don't take an unpinned one.
+        #expect(host.list.drop(for: tabDrag(at: host.windowPoint(y: 50), source: host.list)) == nil)
+    }
+
+    @available(macOS 13, *)
     @Test("A tab dragged from elsewhere is received, not reordered", .timeLimit(.minutes(1)))
     func foreignDragIsReceived() {
         let host = TabSidebarListHost()
@@ -236,8 +251,7 @@ struct TabSidebarListRowTests {
         defer { host.close() }
 
         func pixels(_ id: TabIdentifier) throws -> NSBitmapImageRep {
-            let image = try #require(host.row(id)?.view.dragImage())
-            return try #require(image.representations.first as? NSBitmapImageRep)
+            try bitmap(of: #require(host.row(id)).view)
         }
         // Points to bitmap pixels, so 1x CI runners sample the same spot as Retina Macs.
         func at(_ rep: NSBitmapImageRep, _ x: Int, _ y: Int) -> NSColor? {
@@ -263,4 +277,13 @@ struct TabSidebarListRowTests {
             }
         }
     }
+}
+
+/// The view's drag image as a bitmap measured in points.
+@MainActor
+func bitmap(of view: NSView) throws -> NSBitmapImageRep {
+    let image = view.imageRepresentation()
+    let rep = NSBitmapImageRep(cgImage: try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil)))
+    rep.size = image.size
+    return rep
 }

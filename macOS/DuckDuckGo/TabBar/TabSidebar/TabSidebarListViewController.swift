@@ -416,11 +416,14 @@ final class TabSidebarListViewController: NSViewController {
         case .tab:
             // This list is the session's source; the row only starts it.
             if (info.draggingSource as AnyObject?) === self, let draggingID {
-                // Pinned and unpinned tabs don't trade places; each section takes drops over its own rows.
+                // Pinned and unpinned tabs don't trade places; each section takes drops over its own rows, tabs also below them, New Tab included.
                 guard let (_, section) = itemsByID[draggingID] else { return nil }
                 let location = location(of: info, in: section)
-                let zone = rowFrames(section).values.reduce(CGRect.null) { $0.union($1) }
-                guard zone.contains(location) else { return nil }
+                var zone = rowFrames(section).values.reduce(CGRect.null) { $0.union($1) }
+                if section == .tabs, !zone.isNull {
+                    zone.size.height = .greatestFiniteMagnitude
+                }
+                guard zone.minX <= location.x, location.x <= zone.maxX, zone.minY <= location.y, location.y <= zone.maxY else { return nil }
                 return .reorder(draggingID, section: section, gap: gap(in: section, at: location))
             }
             return .tab(gap: gap(in: .tabs, at: location(of: info, in: .tabs)))
@@ -556,7 +559,7 @@ extension TabSidebarListViewController: TabSidebarRowDelegate {
         draggingID = row.item.id
         onAction(.beginDrag(row.item.id))
         let item = NSDraggingItem(pasteboardWriter: TabBarViewItemPasteboardWriter())
-        item.setDraggingFrame(row.view.bounds, contents: row.view.dragImage())
+        item.setDraggingFrame(row.view.bounds, contents: row.view.imageRepresentation())
         let session = row.view.beginDraggingSession(with: [item], event: event, source: self)
         // As the tab bar: a tab dropped away opens a window, so its image doesn't slide back.
         session.animatesToStartingPositionsOnCancelOrFail = false
@@ -578,18 +581,6 @@ extension TabSidebarListViewController: NSDraggingSource {
         guard let id = draggingID else { return }
         let isAccepted = operation.contains(.private)
         onAction(.endDrag(id, isAccepted: isAccepted, openInNewWindowAt: !isAccepted && isAway(screenPoint) ? screenPoint : nil))
-    }
-}
-
-extension NSView {
-    /// The row as drawn, layers included, for its drag.
-    func dragImage() -> NSImage {
-        let image = NSImage(size: bounds.size)
-        if let rep = bitmapImageRepForCachingDisplay(in: bounds) {
-            cacheDisplay(in: bounds, to: rep)
-            image.addRepresentation(rep)
-        }
-        return image
     }
 }
 

@@ -66,7 +66,12 @@ extension Preferences {
         var body: some View {
             PreferencePane(UserText.passwordManagementTitle) {
 
-                if model.isManagedByExtension {
+                if let offer = model.extensionsPromoOffer {
+                    ExtensionsPasswordSettingsPromoView(offer: offer,
+                                                        onViewExtensions: showExtensions,
+                                                        onAddExtension: model.addPromotedExtension,
+                                                        onDismiss: model.dismissExtensionsPromo)
+                } else if model.isManagedByExtension {
                     ManagedByExtensionNotice(onManageExtensions: showExtensions)
                 } else if model.showSyncPromo {
                     SyncPromoView(viewModel: model.syncPromoViewModel, layout: .horizontal)

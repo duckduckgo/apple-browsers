@@ -136599,6 +136599,78 @@
         }
       }
     },
+    "webExtensions.promo.discover.button" : {
+      "comment" : "Button in the extensions promo that opens the Extensions settings pane",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View Extensions"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.message" : {
+      "comment" : "Body of the promo that points to the password manager extensions DuckDuckGo supports. 1Password is a product name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extensions like 1Password now work in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "webExtensions.promo.discover.title" : {
+      "comment" : "Title of the promo that points to the password manager extensions DuckDuckGo supports",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add your password manager"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.button" : {
+      "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add Extension"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.message" : {
+      "comment" : "Body of the promo that offers to add the password manager extension the user had in another browser",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Want to install it here too?"
+          }
+        }
+      }
+    },
+    "webExtensions.promo.install.title" : {
+      "comment" : "Title of the promo shown after importing from a browser that had a password manager extension. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You used %1$@ in %2$@"
+          }
+        }
+      }
+    },
     "webExtensions.remove.button" : {
       "comment" : "Confirm removing an extension from its toolbar button",
       "extractionState" : "extracted_with_value",

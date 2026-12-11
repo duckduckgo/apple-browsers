@@ -1,0 +1,104 @@
+//
+//  ExtensionsPromoDelegate.swift
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import Combine
+import Foundation
+
+/// Runs a surface's extensions promo through the promo queue. It offers to add the password manager detected
+/// in another browser, and points to the catalog when none was detected.
+///
+/// One instance per promo: it tracks a single showing, which stays pending while the user is elsewhere.
+final class ExtensionsPromoDelegate: InternalPromoDelegate {
+
+    private let decider: PasswordManagerPromoOfferDeciding
+    // The decider is main-actor bound, while the promo queue reads eligibility on its own queue.
+    private let offerSubject = CurrentValueSubject<PasswordManagerPromoOffer?, Never>(nil)
+    private let isPromoActiveSubject = CurrentValueSubject<Bool, Never>(false)
+    private var resultContinuation: CheckedContinuation<PromoResult, Never>?
+    private var offerChangesCancellable: AnyCancellable?
+
+    @MainActor
+    init(decider: PasswordManagerPromoOfferDeciding, offerChanges: AnyPublisher<Void, Never>) {
+        self.decider = decider
+        refreshOffer()
+
+        offerChangesCancellable = offerChanges
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                MainActor.assumeMainThread {
+                    self?.refreshOffer()
+                }
+            }
+    }
+
+    // MARK: - Promo queue eligibility
+
+    var isEligible: Bool {
+        offerSubject.value != nil
+    }
+
+    var isEligiblePublisher: AnyPublisher<Bool, Never> {
+        offerSubject
+            .map { $0 != nil }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
+
+    @MainActor
+    func refreshOffer() {
+        offerSubject.send(decider.decideOffer())
+    }
+
+    // MARK: - Promo queue display
+
+    @MainActor
+    func show(history: PromoHistoryRecord, force: Bool) async -> PromoResult {
+        finishShowing(with: .noChange)
+        return await withCheckedContinuation { continuation in
+            resultContinuation = continuation
+            isPromoActiveSubject.send(true)
+        }
+    }
+
+    @MainActor
+    func hide() {
+        finishShowing(with: .noChange)
+    }
+
+    /// The offer to render while the promo queue is showing the promo. Replays, so a surface that comes back gets it at once.
+    var visibleOfferPublisher: AnyPublisher<PasswordManagerPromoOffer?, Never> {
+        offerSubject
+            .combineLatest(isPromoActiveSubject) { offer, isPromoActive in isPromoActive ? offer : nil }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
+
+    @MainActor
+    func dismiss() {
+        finishShowing(with: .ignored())
+    }
+
+    /// Ends the current showing, if any, and hands its result to the promo queue.
+    @MainActor
+    private func finishShowing(with result: PromoResult) {
+        guard let continuation = resultContinuation else { return }
+        resultContinuation = nil
+        isPromoActiveSubject.send(false)
+        continuation.resume(returning: result)
+    }
+}

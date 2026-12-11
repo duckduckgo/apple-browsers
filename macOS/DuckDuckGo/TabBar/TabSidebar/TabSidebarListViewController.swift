@@ -220,11 +220,13 @@ final class TabSidebarListViewController: NSViewController {
             context.allowsImplicitAnimation = true
             applyConfiguration(animated: true)
         }
-        // Timed rather than on completion, which a window that isn't drawn never reaches.
-        DispatchQueue.main.asyncAfter(deadline: .now() + unfurl.duration) { [weak self] in
-            guard let self, self.morphGeneration == generation else { return }
-            self.morphGeneration = 0
-            self.reconfigureVisibleRows(animated: true)
+        // A run loop timer rather than the group's completion, which a window that isn't drawn never reaches.
+        Timer.scheduledTimer(withTimeInterval: unfurl.duration, repeats: false) { [weak self] _ in
+            MainActor.assumeMainThread {
+                guard let self, self.morphGeneration == generation else { return }
+                self.morphGeneration = 0
+                self.reconfigureVisibleRows(animated: true)
+            }
         }
     }
 

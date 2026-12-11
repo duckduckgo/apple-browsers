@@ -30,6 +30,8 @@ public extension NewTabPageDataModel {
         case subscription
         case personalizeBrowser
         case sync
+        case passwordManagerDiscover
+        case passwordManagerInstall
     }
 }
 
@@ -37,6 +39,10 @@ extension NewTabPageDataModel {
 
     struct Card: Codable, Equatable {
         let id: CardID
+        /// Values for the placeholders in the card's copy.
+        var replacements: [String: String]?
+        /// An image to show in place of the card's own illustration.
+        var iconUri: String?
     }
 
     struct NextStepsData: Codable, Equatable {

@@ -15,7 +15,8 @@ no proof can start signed in yet.
 - `subscription-purchase-from-menu`: More options → "DuckDuckGo Subscription" opens the purchase page in a new tab.
 - `subscription-purchase-from-address`: typing `duckduckgo.com/pro` in the address bar lands on the purchase page.
 - `subscription-purchase-page`: the purchase page loads against the staging backend and shows its offer.
-- `subscription-activation`: "I Have a Subscription" opens the activation page in a new tab.
+- `subscription-activation`: "I Have a Subscription" opens the activation page in the open subscription tab, or in a
+  new tab when none is open.
 - `subscription-help-links`: the pane's "FAQs and Support" and "Privacy Policy and Terms of Service" open their pages.
 - `subscription-duckai-upsell`: a paid model in Duck.ai's model picker in the address bar offers a subscription
   dialog, which opens the purchase or activation page.
@@ -155,8 +156,9 @@ Per sub-feature:
   front, `prove` on this Mac stops with "NOT FRONTMOST: UserNotificationCenter".
 - The pane's primary button changes title with trial eligibility and campaigns. Press it by the title the pane shows,
   and pin `winBackOffer` and `blackFridayCampaign` off.
-- The subscription pages share one tab. The purchase page opens a new tab; "I Have a Subscription" and "FAQs and
-  Support" then load in that same tab, so the tab count doesn't grow.
+- The subscription pages share one tab: a subscription page opens in the open subscription tab, or in a new tab when
+  none is open. After the purchase page, "I Have a Subscription" and "FAQs and Support" load in its tab, so the tab
+  count doesn't grow.
 - Menu items stay in the accessibility tree while closed. "I Have a Subscription" also matches Debug → Subscription's
   item and others, and "VPN" matches menu items: pick the `AXButton` match, and read the page's own heading.
 - The page's price and currency follow the network's region (GBP from a UK connection), while the pane's services

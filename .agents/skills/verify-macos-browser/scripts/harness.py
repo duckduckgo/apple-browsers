@@ -883,6 +883,28 @@ def undo_conditions(mac, rec):
             rec.problems.append(f"{what} not undone (exit {code}): {_line(out[-300:])}")
 
 
+def turn_vpn_off(mac, rec, timeout=30):
+    """A VM run that ends with the VPN on (a VPN proof stopped halfway) turns it off in the popover before cleanup quits
+    the app. Only the app can: with on demand set, the VPN stays connected after `scutil --nc stop`, and every later
+    run in the VM would start with it on."""
+    if "vpn=connect" not in mac._sh("vpn")[1]:
+        return
+    shown = lambda target: mac._sh("ax", "find", target)[1].strip()
+    button, switch, sheet = "NavigationBarViewController.vpnButton", "TunnelControllerView.vpnToggle", "Turn off VPN"
+    pressed = []
+    for target in ([] if shown(switch) else [button]) + ([] if shown(sheet) else [switch]) + [sheet]:
+        code, out = mac._sh("ax", "press", target)
+        pressed.append(f"{target}: {'ok' if not code else _line(out[-200:])}")
+    end = time.time() + timeout
+    while "vpn=connect" in (state := mac._sh("vpn")[1]) and time.time() < end:
+        time.sleep(1)
+    if "vpn=connect" in state:
+        rec.problems.append(f"the VPN was on at the end of the proof, and the popover didn't turn it off ({state}; "
+                            f"{', '.join(pressed)})")
+    else:
+        rec.warnings.append("the VPN was on at the end of the proof: the harness turned it off in the popover")
+
+
 def _record(mac, rec, step):
     """Start or stop the screen recording. A recording that fails is a Problem, never a failed check."""
     code, out = mac._sh("record", step)
@@ -918,6 +940,8 @@ def _finish(mac, rec, evidence):
         code, out = mac._sh("logs")
         if code:
             rec.problems.append(f"log.txt not written: {out[-300:]}")
+        if rec.app_running and os.path.exists(os.path.join(evidence, "vm")):
+            turn_vpn_off(mac, rec)
     undo_conditions(mac, rec)   # after the final screenshot and recording; before cleanup quits the app and frees the VM
     if mac._fixture:   # before cleanup releases the VM
         rec.problems += mac._fixture.stop()

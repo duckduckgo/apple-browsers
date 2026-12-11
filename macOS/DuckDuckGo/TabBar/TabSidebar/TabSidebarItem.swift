@@ -122,6 +122,59 @@ enum TabSidebarReorder {
         }
         return nil
     }
+
+    /// Insertion gap (0...tileCount) for a drop at `point` on a grid: before the nearest tile on the nearest row from its left half,
+    /// after it from its right half, so the empty end of the last row drops last.
+    static func insertionGap(at point: CGPoint, tileFrames: [Int: CGRect], tileCount: Int) -> Int {
+        let known = tileFrames.filter { $0.key >= 0 && $0.key < tileCount }
+        guard let nearest = known.min(by: { distance(point, $0.value) < distance(point, $1.value) }) else { return tileCount }
+        return point.x < nearest.value.midX ? nearest.key : nearest.key + 1
+    }
+
+    /// Centre line of the vertical insertion indicator for `gap` on a grid: before tile `gap`, or after the one before it,
+    /// whichever shares a row with `point`, as a gap at a row's end is also the next row's start.
+    static func indicatorX(forGap gap: Int, tileFrames: [Int: CGRect], near point: CGPoint, spacing: CGFloat) -> (x: CGFloat, tile: CGRect)? {
+        let candidates = [
+            tileFrames[gap].map { (x: $0.minX - spacing / 2, tile: $0) },
+            tileFrames[gap - 1].map { (x: $0.maxX + spacing / 2, tile: $0) },
+        ].compactMap { $0 }
+        return candidates.min { abs(point.y - $0.tile.midY) < abs(point.y - $1.tile.midY) }
+    }
+
+    /// Rows first: vertical distance to the tile, then horizontal.
+    private static func distance(_ point: CGPoint, _ rect: CGRect) -> (CGFloat, CGFloat) {
+        (max(rect.minY - point.y, 0, point.y - rect.maxY), max(rect.minX - point.x, 0, point.x - rect.maxX))
+    }
+}
+
+/// Pinned tabs as icon tiles in the expanded sidebar: as many columns of at least `minTileWidth` as fit, from 2 to 4.
+struct TabSidebarPinnedGrid: Equatable {
+    static let minTileWidth: CGFloat = 80
+    static let spacing: CGFloat = 6
+    static let columnRange = 2...4
+
+    let columns: Int
+    let tileWidth: CGFloat
+
+    /// `width`: the rows' width, between the list's side paddings.
+    init(width: CGFloat) {
+        let fitting = Int(max(0, (width + Self.spacing) / (Self.minTileWidth + Self.spacing)))
+        columns = min(max(fitting, Self.columnRange.lowerBound), Self.columnRange.upperBound)
+        tileWidth = max(0, (width - CGFloat(columns - 1) * Self.spacing) / CGFloat(columns))
+    }
+
+    /// Tile `index`'s frame, from the grid's top-left; tiles fill rows left to right.
+    func frame(at index: Int) -> CGRect {
+        let row = index / columns, column = index % columns
+        return CGRect(x: CGFloat(column) * (tileWidth + Self.spacing), y: CGFloat(row) * (TabSidebarMetrics.rowHeight + Self.spacing),
+                      width: tileWidth, height: TabSidebarMetrics.rowHeight)
+    }
+
+    func height(tileCount: Int) -> CGFloat {
+        guard tileCount > 0 else { return 0 }
+        let rows = (tileCount + columns - 1) / columns
+        return CGFloat(rows) * TabSidebarMetrics.rowHeight + CGFloat(rows - 1) * Self.spacing
+    }
 }
 
 enum TabSidebarMetrics {

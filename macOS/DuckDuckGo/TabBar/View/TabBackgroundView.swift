@@ -78,6 +78,9 @@ final class TabBackgroundView: NSView {
         }
         set {
             backgroundShapeView.displaysRamps = newValue
+            // Rampless plates get a hover overlay of the same size and shape
+            overlayView.cornerRadius = newValue ? Metrics.overlayCornerRadius : Metrics.tabCornerRadius
+            needsLayout = true
         }
     }
 
@@ -145,7 +148,7 @@ private extension TabBackgroundView {
     }
 
     func layoutOverlay() {
-        let overlayFrame = bounds.inset(by: Metrics.overlayInsets)
+        let overlayFrame = displaysRamps ? bounds.inset(by: Metrics.overlayInsets) : bounds
         if overlayView.frame != overlayFrame {
             overlayView.frame = overlayFrame
         }

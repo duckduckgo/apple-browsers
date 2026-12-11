@@ -47,6 +47,7 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
     var isTabSidebarCompact: Bool
     var tabSidebarWidth: Double?
     var tabSidebarExpandsOnHover: Bool
+    var tabSidebarPinnedTabsGrid: Bool
 
     init(
         showFullURL: Bool = false,
@@ -73,7 +74,8 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
         showTabsInSidebar: Bool = false,
         isTabSidebarCompact: Bool = false,
         tabSidebarWidth: Double? = nil,
-        tabSidebarExpandsOnHover: Bool = false
+        tabSidebarExpandsOnHover: Bool = false,
+        tabSidebarPinnedTabsGrid: Bool = false
     ) {
         self.showFullURL = showFullURL
         self.themeAppearance = themeAppearance
@@ -100,6 +102,7 @@ final class AppearancePreferencesPersistorMock: AppearancePreferencesPersistor {
         self.isTabSidebarCompact = isTabSidebarCompact
         self.tabSidebarWidth = tabSidebarWidth
         self.tabSidebarExpandsOnHover = tabSidebarExpandsOnHover
+        self.tabSidebarPinnedTabsGrid = tabSidebarPinnedTabsGrid
     }
 }
 #endif

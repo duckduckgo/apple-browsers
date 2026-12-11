@@ -37,6 +37,12 @@ extension TabBarViewController {
         items.append(BlockMenuItem(title: UserText.showTabsVertically, isChecked: true) {
             NSApp.delegateTyped.appearancePreferences.setShowTabsInSidebar(false, source: .tabMenu)
         })
+        if index.isPinnedTab {
+            let preferences = NSApp.delegateTyped.appearancePreferences
+            items.append(BlockMenuItem(title: UserText.tabSidebarPinnedTabsGrid, isChecked: preferences.tabSidebarPinnedTabsGrid) {
+                preferences.tabSidebarPinnedTabsGrid.toggle()
+            })
+        }
         items.append(.separator())
         items += closeItems(for: index, action: action)
         items += suspensionDebugItems(for: viewModel, at: index, action: action)

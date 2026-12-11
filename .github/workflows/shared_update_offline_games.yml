@@ -82,7 +82,8 @@ jobs:
           commit-message: Update offline games to ${{ steps.update.outputs.version }}
           title: Update offline games to ${{ steps.update.outputs.version }}
           body: ${{ steps.update.outputs.body }}
-          reviewers: ${{ env.OWNER }}
+          # The task URL check skips drafts, so a new PR waits as one until its task link is in.
+          draft: true
 
       - name: Find the owner's Asana user
         id: assignee
@@ -110,7 +111,7 @@ jobs:
       - name: Add the Asana task to the PR
         if: steps.create-asana-task.outputs.taskId != '' && steps.create-asana-task.outputs.taskId != '0'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
           PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
           TASK_URL: https://app.asana.com/0/0/${{ steps.create-asana-task.outputs.taskId }}/f
         run: |
@@ -118,3 +119,13 @@ jobs:
             | sed "s|^Task/Issue URL:.*|Task/Issue URL: ${TASK_URL}|" \
             | gh pr edit -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --body-file -
 
+      # Even if Asana failed, so the owner still gets the review. With the elevated token, so
+      # ready_for_review and review_requested run the task URL check.
+      - name: Mark the PR ready for review
+        if: ${{ !cancelled() && steps.create-pr.outputs.pull-request-operation == 'created' }}
+        env:
+          GH_TOKEN: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+        run: |
+          gh pr ready -R "$GITHUB_REPOSITORY" "$PR_NUMBER"
+          gh pr edit -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --add-reviewer "$OWNER"

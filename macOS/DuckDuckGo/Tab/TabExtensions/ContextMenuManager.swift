@@ -43,6 +43,8 @@ final class ContextMenuManager: NSObject {
     private let internalUserDecider: InternalUserDecider
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     private let aiChatLinkContextAttacher: AIChatLinkContextAttaching?
+    private let aiChatSummarizer: AIChatSummarizing?
+    private let aiChatTranslator: AIChatTranslating?
     private let tld: TLD
 
     private let selectionSkillActions: SelectionSkillActions
@@ -90,6 +92,8 @@ final class ContextMenuManager: NSObject {
          internalUserDecider: InternalUserDecider,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          aiChatLinkContextAttacher: AIChatLinkContextAttaching? = nil,
+         aiChatSummarizer: AIChatSummarizing? = nil,
+         aiChatTranslator: AIChatTranslating? = nil,
          tld: TLD,
          selectionToolsAvailabilityPublisher: AnyPublisher<SelectionToolsAvailability, Never> = Just(.unavailable).eraseToAnyPublisher(),
          selectionToolsEventPublisher: AnyPublisher<SelectionToolsEvent, Never> = Empty().eraseToAnyPublisher(),
@@ -102,6 +106,8 @@ final class ContextMenuManager: NSObject {
         self.internalUserDecider = internalUserDecider
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.aiChatLinkContextAttacher = aiChatLinkContextAttacher
+        self.aiChatSummarizer = aiChatSummarizer
+        self.aiChatTranslator = aiChatTranslator
         self.tld = tld
         self.selectionSkillActions = selectionSkillActions ?? NSApp.delegateTyped.selectionSkillActions
         self.selectionSkillPerformer = selectionSkillPerformer
@@ -741,9 +747,8 @@ private extension ContextMenuManager {
             return
         }
 
-        let request = AIChatTextSummarizationRequest(text: selectedText, websiteURL: webView?.url, websiteTitle: webView?.title, source: .contextMenu,
-                                                     prompt: selectionSkillActions.summarizePrompt())
-        mainViewController?.aiChatSummarizer.summarize(request)
+        let request = AIChatTextSummarizationRequest(text: selectedText, websiteURL: webView?.url, websiteTitle: webView?.title, source: .contextMenu)
+        (aiChatSummarizer ?? mainViewController?.aiChatSummarizer)?.summarize(request)
     }
 
     func attachToDuckAI(_ sender: NSMenuItem) {
@@ -772,7 +777,7 @@ private extension ContextMenuManager {
 
         Task { @MainActor in
             let request = await AIChatTextTranslationRequest.make(text: selectedText, in: webView, tld: tld, source: .contextMenu)
-            mainViewController?.aiChatTranslator.translate(request)
+            (aiChatTranslator ?? mainViewController?.aiChatTranslator)?.translate(request)
         }
     }
 

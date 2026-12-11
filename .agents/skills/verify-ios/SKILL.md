@@ -39,7 +39,8 @@ pass `tests/must_fail.py` before it is used.
 ## Check it works here
 
 ```bash
-$V selftest                    # both devices; --devices iphone for a quicker check
+$V selftest                    # iPhone and iPad
+$V selftest --devices matrix   # opt in to the five-target matrix
 ```
 
 Sets up the simulators, builds the app and runner if the build isn't current (a first build takes 3–20 minutes), runs
@@ -47,11 +48,33 @@ the tool's tests, the "must fail" trust checks and one worked proof on each devi
 running. Ends with `"ok": true` and the report paths, or names the step that failed and why. Run it on a new Mac, a
 new checkout, or after an Xcode update.
 
+## Simulator targets
+
+| Target | Simulator | Runtime |
+|---|---|---|
+| `iphone` | iPhone 17 Pro | Newest compatible iOS |
+| `ipad` | iPad Pro 11-inch (M5) | Newest compatible iOS |
+| `iphone-ios26` | iPhone 17 Pro | iOS 26 |
+| `ipad-ios26` | iPad Pro 11-inch (M5) | iOS 26 |
+| `iphone-ios18` | iPhone 16 Pro | iOS 18 |
+| `ipad-ios18` | iPad Pro 11-inch (M4) | iOS 18 |
+| `iphone-duo` | iPhone Duo | An iOS runtime that lists iPhone Duo support |
+
+Proofs and selftest default to `iphone,ipad`. Each target uses the newest compatible installed runtime in its
+row. Set a proof's `DEVICES` list or pass a comma-separated `--devices` override to choose targets.
+Use `--devices matrix` for the five iOS 18, iOS 26, and Duo targets, or `--devices all` to include the two
+default targets as well.
+
+If a compatible runtime is missing, the report marks the target SKIPPED and explains what to install in
+Xcode Settings > Components. The remaining targets still run. If every target is skipped, the command
+can exit successfully with no device checks. iPhone Duo screenshots and recordings use the primary display.
+For an exploration command or a build, use `--device <target>` before the command.
+
 ## First time in a worktree
 
 ```bash
-$V --device iphone setup && $V --device ipad setup   # this worktree's own simulators
-$V build                                              # app (3–20 min) + runner (~20 s); rebuild the app after app changes
+$V --device iphone setup   # provision and boot a target for exploration
+$V build                  # app (3–20 min) + runner (~20 s); rebuild the app after app changes
 ```
 
 A proof deletes its simulator when it ends; `setup`, `launch`, exploring and `--keep` leave it booted. `prove`,
@@ -59,7 +82,7 @@ A proof deletes its simulator when it ends; `setup`, `launch`, exploring and `--
 (`cleanup --builds`). Each command first reaps orphaned or idle (2 h) simulators: see `reap.py`.
 
 `build` targets a concrete simulator: a `generic/platform=iOS Simulator` build fails in the WebKit-workaround phase.
-One app build serves both devices. `build` records a fingerprint of the source it built from (HEAD plus every
+One app build and one runner build serve every target. `build` records a fingerprint of the source it built from (HEAD plus every
 uncommitted change outside `.claude/` and `.agents/`); `prove` refuses to run (exit 2) when the source has changed
 since, so a proof can't pass against a stale build. It records the runner's source the same way. After changing app code,
 `build --app-only`; after pulling runner changes, `build --runner-only`. The error names which one.
@@ -70,7 +93,8 @@ since, so a proof can't pass against a stale build. It records the runner's sour
 proof=$($V --json new-proof fire-clears-tabs | python3 -c 'import json,sys; print(json.load(sys.stdin)["proof"])')
 # edit "$proof", then:
 $V check "$proof"                      # compile + import + shape; touches no device (fast)
-$V prove "$proof"                      # every device in its DEVICES; or --devices iphone
+$V prove "$proof"                      # iPhone and iPad unless the proof selects other targets
+$V prove "$proof" --devices matrix      # five-target matrix
 ```
 
 A proof file:
@@ -79,7 +103,7 @@ A proof file:
 """The Fire button closes all tabs and clears site data."""   # required: what it proves, user-visible
 from verify_ios import steps
 
-DEVICES = ["iphone", "ipad"]   # default: both
+DEVICES = ["iphone", "ipad"]
 LIVE = []                      # live services it depends on, e.g. ["duck.ai"]; empty = local fixture / app only
 FLAGS = {}                     # remote feature flags to pin for this proof
 # PROFILE = {"tabs": [url]}     # launch profile keys for fresh_start
@@ -109,6 +133,8 @@ you caught still fails the run), and the app was still in the foreground at the 
 own steps (stale build, launch, identity check, telemetry capture) is an error (exit 2), not a product failure.
 
 What `ios` gives you (`lib/verify_ios/harness.py`):
+- **Target:** `ios.target` is the exact target key. `ios.device` stays `"iphone"` or `"ipad"` for layout checks.
+  `ios.form_factor` stays `"phone"` or `"tablet"` for pixel names.
 - **Act:** `tap`, `long_press`, `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
   `alert("accept", button=)` (an alert with more than two buttons needs `button=`).
 - **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
@@ -171,7 +197,8 @@ plus `nth=<n>` when several match (otherwise the action fails with AMBIGUOUS; it
 binary's sha256 per device as verified at launch, pinned flags, capture conditions including language and locale,
 each device's `app.log`, skill sha256, Xcode, simulators, live services and live hosts seen, video per device, rerun
 command), `report.md`, and per device `recording.mp4`, `transcript.jsonl`, your screenshots, `final.png`,
-`final-snapshot.txt`, `app.log`, `pixels.json`, `pixels.ndjson` (raw), `wide-events.json`, `result.json`.
+`final-snapshot.txt`, `app.log`, `pixels.json`, `pixels.ndjson` (raw), `wide-events.json`, `result.json`,
+`trace.jsonl` (step timings; `python3 .agents/apple-verify-trace/vtrace.py <trace>` sums them).
 Then PR-ready images: per device `key-frames.png` and `poster.png` (the video's last frame), `devices.png` (final
 screens side by side), with `--base` `before-after-<device>.png`; and `index.html`, the entry page (inline videos,
 key frames, checks with failures first, telemetry, details). An image not drawn is a Problem (exit 2).
@@ -194,7 +221,7 @@ Either one inside the checkout is refused, so evidence never lands in the repo.
 **Publishing it in a PR.** Pass `new-proof` and `prove` a fresh `--evidence-dir` per attempt from the evidence store
 your PR tooling uploads, and upload the whole attempt folder (its pages use relative links). In the PR tooling's
 scenario format: one sentence of what was proved; per device the `poster.png` thumbnail linking `recording.mp4` and
-the `key-frames.png` thumbnail (`devices.png` for both; `before-after-<device>.png` with `--base`); the outcome;
+the `key-frames.png` thumbnail (`devices.png` for a multi-target run; `before-after-<device>.png` with `--base`); the outcome;
 `index.html` as the full check.
 
 **Video.** `prove` records each device's screen to `<device>/recording.mp4` (h264) from launch until the final
@@ -271,11 +298,11 @@ and fails if the running binary is not this worktree's build.
 - Every action reports what changed (`after`); actions that changed nothing are listed in the report.
 - A pass needs a passing check, no failing check, and the app in the foreground at the end.
 - Telemetry counts only after `mark()`, from a stream that is checked to be alive.
-- Isolation: per-worktree simulators (`verify-ios-<key>-iphone|ipad`, iPhone 17 Pro / iPad Pro 11-inch (M5),
-  iOS 27.0), found by name and deleted by the proof that used them; builds in the worktree's gitignored
-  `DerivedData/verify-ios/`; ports, state and evidence under `~/.ddg-verify-ios/<worktree>-<hash>/`
-  (`VERIFY_IOS_HOME` overrides the root), since evidence must outlive the worktree. The runner answers only to this worktree's token. Every command that changes a device holds its lock for its
-  whole duration; `build` and the shared fixture server need both locks.
+- Isolation: each target has its own worktree simulator (`verify-ios-<key>-<target>`), ports and lock. Reuse
+  requires the matching name, device type and runtime. Proofs delete the simulator at the end unless you pass
+  `--keep`. Builds live in the worktree's gitignored `DerivedData/verify-ios/`. State and evidence live in
+  `~/.ddg-verify-ios/<worktree>-<hash>/` (`VERIFY_IOS_HOME` overrides the root). The runner and app answer only to the
+  token for their worktree and simulator. Builds and commands that stop the shared fixture server hold every target lock.
 - Cleanup signals only processes whose recorded identity (pid + start time + command) still matches, checked again
   right before each signal; survivors stay recorded and are reported. It deletes only this worktree's simulators,
   never evidence. Simulator runtimes are never deleted.
@@ -284,12 +311,14 @@ After changing the runner, the driver or the library, run both test suites:
 
 ```bash
 python3 -m unittest discover -s .agents/skills/verify-ios/tests -p 'test_*.py'   # no simulator
-$V prove .agents/skills/verify-ios/tests/must_fail.py                                # every refusal, both devices
+$V prove .agents/skills/verify-ios/tests/must_fail.py                                # every refusal on the default targets
 $V prove .agents/skills/verify-ios/examples/*.py                                     # the worked proofs still pass
 ```
 
 ## Known environment issues (not product bugs)
 
+- On iOS 18.4 and 18.5, the verifier finds the Swift WebKit library in the runtime's cryptex at launch, even when
+  the build used a different target.
 - The iOS 27.0 simulator may never deliver a location fix (geolocation error 3). Location proofs cover the
   permission sheet and the deny path; record the allow path as unverified.
 - A heavily loaded Mac (load average far above the core count) makes launches and actions take minutes and can fail

@@ -423,6 +423,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isFeatureEnabled: isUpdatedCreateImageEnabled,
         pixelFiring: createImagePixelFiring
     )
+    /// Create Image asked for before `/models` loaded, as after a launch onto a chat whose input never expanded.
+    private var pendingImageGeneration: PendingImageGeneration?
 
     private let intentSubject = PassthroughSubject<UnifiedToggleInputIntent, Never>()
     var intentPublisher: AnyPublisher<UnifiedToggleInputIntent, Never> {
@@ -434,6 +436,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private let modeChangeSubject = PassthroughSubject<TextEntryMode, Never>()
     var modeChangePublisher: AnyPublisher<TextEntryMode, Never> {
         modeChangeSubject.eraseToAnyPublisher()
+    }
+
+    /// Mode changes the user made with the toggle or a swipe; excludes programmatic syncs such as per-tab state restore.
+    private let userModeChangeSubject = PassthroughSubject<TextEntryMode, Never>()
+    var userModeChangePublisher: AnyPublisher<TextEntryMode, Never> {
+        userModeChangeSubject.eraseToAnyPublisher()
     }
 
     private let featureFlagger: FeatureFlagger
@@ -947,6 +955,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             Logger.unifiedInputState.debug("activateForTab [\(uid)]: first activation, no flush")
         }
         endMultiTabPromotionOpening()
+        pendingImageGeneration = nil
         currentTabUID = uid
         lastActivatedTabUID = uid
         if isTabAttachmentFeatureAvailable,
@@ -1045,6 +1054,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             if didChangeChat {
                 if !currentText.isEmpty { setText("") }
                 clearAttachments()
+                pendingImageGeneration = nil
                 if toolsController.selectedTool != nil { resetToolsSelection() }
                 resetModelSelectionForNewChat()
             }
@@ -1990,6 +2000,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             }
             if didModeChange {
                 modeChangeSubject.send(effectiveMode)
+                userModeChangeSubject.send(effectiveMode)
             }
         }
 
@@ -2536,6 +2547,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if tool == .imageGeneration {
             selectImageGeneration(entryPoint: createImageEntryPoint)
         } else {
+            pendingImageGeneration = nil
             toolsController.select(tool, for: modelStore)
         }
         refreshToolsPresentation()
@@ -2783,6 +2795,7 @@ extension UnifiedToggleInputCoordinator {
             return
         }
 
+        pendingImageGeneration = nil
         let previousTool = toolsController.selectedTool
         switch identifier {
         case .webSearch:
@@ -2799,6 +2812,7 @@ extension UnifiedToggleInputCoordinator {
     }
 
     func handleAttachMenuToolSelection(_ identifier: UTIToolsMenu.Item.Identifier) {
+        pendingImageGeneration = nil
         let previousTool = toolsController.selectedTool
         switch identifier {
         case .webSearch:
@@ -2829,6 +2843,13 @@ extension UnifiedToggleInputCoordinator {
     }
 
     private func selectImageGeneration(entryPoint: CreateImageEntryPoint?) {
+        // Without the model list neither the selected model's tools nor a fallback model is known.
+        guard !modelStore.models.isEmpty else {
+            pendingImageGeneration = PendingImageGeneration(entryPoint: entryPoint)
+            fetchModels()
+            return
+        }
+        pendingImageGeneration = nil
         let notice = createImageModelSwitcher.select(
             toolsController: toolsController,
             modelStore: modelStore,
@@ -3473,6 +3494,7 @@ private extension UnifiedToggleInputCoordinator {
 
     func handleModelsUpdated() {
         onSubscriptionUpsellAvailabilityChanged?()
+        applyPendingImageGenerationIfPossible()
         toolsController.clearSelectionIfUnsupported(for: modelStore)
         attachmentController.removeUnsupportedAttachmentsForSelectedModel()
         promptLengthGate.refresh()
@@ -3530,8 +3552,15 @@ private extension UnifiedToggleInputCoordinator {
     }
 
     func resetToolsSelection() {
+        pendingImageGeneration = nil
         toolsController.clearSelection()
         refreshToolsPresentation()
+    }
+
+    private func applyPendingImageGenerationIfPossible() {
+        guard let pending = pendingImageGeneration, !modelStore.models.isEmpty else { return }
+        selectImageGeneration(entryPoint: pending.entryPoint)
+        recordUserChoiceToStore()
     }
 
     private var toolsPresentation: UTIToolsController.Presentation {
@@ -3837,4 +3866,8 @@ extension AIChatVoiceInChatAvailability.Reason {
         case .unavailable: return nil
         }
     }
+}
+
+private struct PendingImageGeneration {
+    let entryPoint: CreateImageEntryPoint?
 }

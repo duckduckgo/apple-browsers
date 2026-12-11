@@ -240,6 +240,24 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func keyboardOnNewTabUpdatesKeyboardSettings() throws {
+        let outcome = try apply(#"{"settings.keyboard.onNewTab": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!KeyboardSettings(defaults: defaults).onNewTab)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func disableAnimationsIsALaunchArgumentForOneLaunch() throws {
+        let outcome = try apply(#"{"debug.disableAnimations": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(launchArguments == [LaunchOptionsHandler.disableAnimations: "true"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""
         {"duckAI": {"enabled": true, "addressBar": false, "searchInput": true, "tabSwitcher": false, "defaultOmnibarMode": "duckAI",
@@ -297,6 +315,31 @@ final class IOSLaunchSettingsTests {
         let installDate = try #require(StatisticsUserDefaults(groupName: Self.suiteName).installDate)
         #expect(Calendar.current.dateComponents([.day], from: installDate, to: Date()).day == 8)
         #expect(CustomConfigurationURLStorage(defaults: appConfigurationDefaults).customRemoteMessagingConfigURL == URL(string: "http://localhost:8080/rmf.json"))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func atRiskSegmentFakes() throws {
+        let outcome = try apply(#"""
+        {"debug": {"atRiskSegments": {"installAgeDays": 30, "defaultBrowser": "notDefault", "activeDays": [0, 3, 14, 15]}}}
+        """#)
+
+        #expect(outcome.isSuccess)
+        let overrides: some KeyedStoring<AtRiskSegmentDebugOverridesKeys> = defaults.keyedStoring()
+        #expect(overrides.installAgeDays == 30)
+        #expect(overrides.isDefaultBrowser == false)
+        #expect(overrides.activeDayOffsets == [0, 3, 14, 15])
+
+        _ = try apply(#"{"debug": {"atRiskSegments": {"installAgeDays": "actual", "defaultBrowser": "actual", "activeDays": "actual"}}}"#)
+        #expect(overrides.installAgeDays == nil)
+        #expect(overrides.isDefaultBrowser == nil)
+        #expect(overrides.activeDayOffsets == nil)
+
+        let outOfRange = try apply(#"{"debug": {"atRiskSegments": {"activeDays": [0, 28]}}}"#)
+        #expect(!outOfRange.isSuccess)
+
+        let negativeInstallAge = try apply(#"{"debug": {"atRiskSegments": {"installAgeDays": -1}}}"#)
+        #expect(!negativeInstallAge.isSuccess)
     }
 
     @available(iOS 16, macOS 13, *)

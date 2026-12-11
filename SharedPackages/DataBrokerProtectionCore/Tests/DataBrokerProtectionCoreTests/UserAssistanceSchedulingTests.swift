@@ -157,4 +157,5 @@ private final class SchedulingAssistanceObserver: OptOutAssistanceObserving {
     func attemptDidCreate(webView: WKWebView) {}
     func attemptWillRun(_ action: Action) {}
     func attemptNeedsUser(actionID: String) {}
+    func attemptUserTurnEnded(actionID: String) {}
 }

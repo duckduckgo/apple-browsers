@@ -72,6 +72,7 @@ final class WebExtensionPageStubUserScript: NSObject, UserScript, WKScriptMessag
                                   WebExtensionAPIStubScript.downloadMessageHandlerName,
                                   WebExtensionAPIStubScript.idleMessageHandlerName,
                                   WebExtensionAPIStubScript.clipboardReadMessageHandlerName,
+                                  WebExtensionAPIStubScript.passkeyMessageHandlerName,
                                   WebExtensionAPIStubScript.privacyMessageHandlerName,
                                   WebExtensionAPIStubScript.permissionsMessageHandlerName,
                                   WebExtensionExternallyConnectableScript.messageHandlerName]
@@ -95,6 +96,8 @@ final class WebExtensionPageStubUserScript: NSObject, UserScript, WKScriptMessag
             manager.handleIdleMessage(message, replyHandler: replyHandler)
         } else if message.name == WebExtensionAPIStubScript.clipboardReadMessageHandlerName {
             manager.handleClipboardReadMessage(message, replyHandler: replyHandler)
+        } else if message.name == WebExtensionAPIStubScript.passkeyMessageHandlerName {
+            manager.handlePasskeyMessage(message, replyHandler: replyHandler)
         } else if message.name == WebExtensionAPIStubScript.privacyMessageHandlerName {
             manager.handlePrivacyMessage(message, replyHandler: replyHandler)
         } else if message.name == WebExtensionAPIStubScript.permissionsMessageHandlerName {

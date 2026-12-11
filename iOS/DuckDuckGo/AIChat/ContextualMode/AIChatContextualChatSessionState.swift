@@ -85,7 +85,7 @@ struct SheetViewState {
 }
 
 enum SheetEffect {
-    case submitPrompt(prompt: String, context: AIChatPageContextData?, termsAccepted: Bool, localTask: AIChatLocalModelTask?)
+    case submitPrompt(prompt: String, context: AIChatPageContextData?, termsAccepted: Bool, suggestionId: String?)
     case reloadWebView
     case deliverPageContext(AIChatPageContextData?, targets: PageContextDeliveryTargets)
     case clearPrompt
@@ -275,7 +275,7 @@ final class AIChatContextualChatSessionState {
     // MARK: - Frontend Chat State Transitions
 
     /// Call when user submits a prompt from native input
-    func handlePromptSubmission(_ prompt: String, url: URL? = nil, termsAccepted: Bool = false, localTask: AIChatLocalModelTask? = nil) {
+    func handlePromptSubmission(_ prompt: String, url: URL? = nil, termsAccepted: Bool = false, suggestionId: String? = nil) {
         guard frontendState != .restoredChat else {
             Logger.aiChat.debug("[SessionState] Chat start request ignored - preserving .restoredChat state")
             return
@@ -303,7 +303,7 @@ final class AIChatContextualChatSessionState {
         }
 
         rebuildViewState()
-        emit(.submitPrompt(prompt: prompt, context: contextData, termsAccepted: termsAccepted, localTask: localTask))
+        emit(.submitPrompt(prompt: prompt, context: contextData, termsAccepted: termsAccepted, suggestionId: suggestionId))
     }
 
     /// Call when the first prompt is submitted through contextual UTI. The UTI coordinator

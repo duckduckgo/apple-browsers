@@ -452,14 +452,17 @@ struct WebExtensionBackgroundPagePatcher {
     /// starts the file, after at most a license comment and a `"use strict"` directive.
     private static let webpackChunkPrefixLength = 4096
 
-    /// The start of a webpack chunk file: `(self.webpackChunk_x = self.webpackChunk_x || []).push([`,
-    /// with `globalThis`, `window` or `this` for `self`, `self["webpackChunk_x"]` for the property, and
-    /// any comments, whitespace and `"use strict"` directive before it. A webpack runtime or entry file
-    /// starts with its own code instead, even when it mentions the same global.
+    /// The start of a webpack chunk file: a parenthesized expression naming a `webpackChunk…` global,
+    /// then `.push([`, after any comments, whitespace and `"use strict"` directive. The expression's form
+    /// depends on the build: `(self.webpackChunk_x = self.webpackChunk_x || [])`, or, from Proton Pass
+    /// 1.45.0, `(Array.isArray(globalThis.webpackChunk_x) ? globalThis.webpackChunk_x : globalThis.webpackChunk_x = [])`.
+    /// The global is `self`, `globalThis`, `window` or `this` with `.webpackChunk_x` or `["webpackChunk_x"]`.
+    /// A webpack runtime or entry file starts with its own code instead, such as `(()=>{`, even when it
+    /// mentions the same global, so the expression may hold no `;`, `{` or `}`.
     private static let webpackChunkStart: NSRegularExpression = {
         let prologue = #"(?:\s|/\*[\s\S]*?\*/|//[^\n]*|(["'])use strict\1;?)*"#
         let global = #"(?:self|globalThis|window|this)\s*(?:\.\s*webpackChunk[\w$]*|\[\s*["']webpackChunk[^"']*["']\s*\])"#
-        let push = #"\(\s*\#(global)\s*=\s*\#(global)\s*\|\|\s*\[\s*\]\s*\)\s*\.\s*push\s*\(\s*\["#
+        let push = #"\([^;{}]*?\#(global)[^;{}]*?\)\s*\.\s*push\s*\(\s*\["#
         // swiftlint:disable:next force_try
         return try! NSRegularExpression(pattern: #"\A"# + prologue + push)
     }()

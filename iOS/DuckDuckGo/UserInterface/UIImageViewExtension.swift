@@ -19,6 +19,7 @@
 
 import UIKit
 import Core
+import FaviconCache
 import Kingfisher
 
 private final class FaviconLoadRequest {

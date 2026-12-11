@@ -22,6 +22,7 @@ import Core
 import Kingfisher
 import SitePermissions
 import UIKit
+import FaviconCache
 import XCTest
 @testable import DuckDuckGo
 

@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Prijeđi na proizvodnju";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Nemaš nedavnih aktivnosti";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Nedavno sinkronizirani ili uklonjeni uređaji:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Upravo sada";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Aktivnost uređaja privremeno nije dostupna";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Još nije pregledano";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Sinkroniziran je samo ovaj uređaj";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Uklonjeno";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Sinkronizirano";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Aktivnost uređaja";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Podijeli poveznicu za preuzimanje";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Instaliraj preglednik DuckDuckGo na svoje uređaje i možeš započeti sigurnu sinkronizaciju oznaka i podataka za automatsko popunjavanje:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ je dodan u Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "još %d";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ su dodani u Sync & Backup.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Novi sinkronizirani uređaji";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Pregledaj aktivnost";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Novi sinkronizirani uređaj";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Primi obavijest svaki put kada se novi uređaj doda u Sync & Backup.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Omogući obavijesti";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Obavijesti o novim povezivanjima";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Uključi obavijesti za DuckDuckGo u postavkama sustava da uključiš obavijesti o novom uređaju.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Idi na Postavke…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Za DuckDuckGo je potrebno dopuštenje za obavijesti";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Obavijesti o novim povezivanjima";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "idi na %@ i kopiraj tekstni kôd.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Unesi kôd za sinkronizaciju";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Otvori drugi %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Za sinkronizaciju skeniraj QR kôd";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "idi na %@ da dobiješ QR kôd.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Otvori %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Skeniraj s drugog uređaja";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "idi na %@ i skeniraj ovaj kôd:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QR kôd";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Idi na Postavke";

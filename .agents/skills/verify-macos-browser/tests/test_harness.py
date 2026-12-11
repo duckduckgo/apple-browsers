@@ -63,7 +63,7 @@ class ReportTests(unittest.TestCase):
     MANIFEST = dict(revision="0123456789abcdef", dirty=False, macos="26.0", flags=["someFlag=on"],
                     launch=dict(language="en", locale="en_US", automation_port=None),
                     conditions=dict(appearance="light (system)", language="en", locale="en_US"),
-                    vm=dict(host="vm-1", macos="27.2.1"), rerun="cd /x && prove p.py --target vm-1",
+                    vm=dict(host="vm-1", macos="27.2.1"), rerun="cd /x && prove p.py --target vm-1", configuration="Debug",
                     build_hashes={"App": "a" * 64, "App.debug.dylib": "b" * 64},
                     running_hashes={"App": "a" * 64, "App.debug.dylib": "b" * 64})
 
@@ -78,6 +78,13 @@ class ReportTests(unittest.TestCase):
         positions = [text.index(f"## {s}\n") for s in ("Verified", "Evidence", "Outcome", "Details", "Unverified")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("## Verified\n\nCmd+T opens a new tab.", text)
+
+    def test_a_claim_that_did_not_pass_is_not_under_verified(self):
+        for rec, verdict in ((record([("2 tab(s) open", False, "1 tab(s) open")]), "FAIL"),
+                             (record(error="launch: NOT READY"), "INCONCLUSIVE")):
+            text = self.write(rec)
+            self.assertNotIn("## Verified", text)
+            self.assertIn(f"## Not verified ({verdict})\n\nCmd+T opens a new tab.", text)
 
     def test_outcome_lists_only_the_checks_that_ran(self):
         rec = record([("2 tab(s) open", True, None), ("pixel nope fired", False, "FAIL pixel nope not fired")],
@@ -106,7 +113,7 @@ class ReportTests(unittest.TestCase):
 
     def test_details_name_revision_target_flags_and_binary(self):
         details = self.write(record([("t", True, None)])).split("## Details")[1]
-        for want in ("`0123456789ab` (clean)", "VM vm-1 (macOS 27.2.1)", "someFlag=on", "locale en_US",
+        for want in ("`0123456789ab` (clean)", "App build: Debug configuration", "VM vm-1 (macOS 27.2.1)", "someFlag=on", "locale en_US",
                      "`bbbbbbbbbbbbbbbb…`", "same binary", "--target vm-1"):
             self.assertIn(want, details)
 
@@ -157,6 +164,13 @@ class CheckTests(unittest.TestCase):
         problems = self.problems(f'"""x"""\nFLAGS = {{"{self.FIXED}": False}}\ndef run(mac):\n    pass\n')
         self.assertEqual(len(problems), 1)
         self.assertIn("supportsLocalOverriding: false", problems[0])
+
+    def test_a_debug_proof_passes(self):
+        self.assertEqual(self.problems('"""x"""\nCONFIGURATION = "Debug"\ndef run(mac):\n    pass\n'), [])
+
+    def test_refuses_a_configuration_other_than_ci_or_debug(self):
+        self.assertEqual(self.problems('"""x"""\nCONFIGURATION = "Release"\ndef run(mac):\n    pass\n'),
+                         ['CONFIGURATION must be "CI" or "Debug"'])
 
     def test_reports_a_syntax_error_without_running(self):
         self.assertTrue(self.problems('"""x"""\ndef run(mac)\n')[0].startswith("does not compile"))
@@ -336,6 +350,38 @@ class TabCountTests(unittest.TestCase):
         mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
         mac._sh = lambda *a: (0, "") if a == ("ax", "findmain", "TabBarViewItem") else self.fail(f"read {a}")
         self.assertEqual(mac.tab_count(), 0)
+
+
+class VPNStateTests(unittest.TestCase):
+    """expect_vpn reads the system's VPN state and default route, independent of what the app shows."""
+    def mac(self, *reads):
+        mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
+        reads = list(reads)
+        mac._sh = lambda *a: (0, reads.pop(0) if len(reads) > 1 else reads[0]) if a == ("vpn",) else self.fail(f"ran {a}")
+        return mac
+
+    def test_connected_needs_the_system_state_and_the_route_through_the_tunnel(self):
+        mac = self.mac("vpn=connecting route=en0", "vpn=connected route=en0", "vpn=connected route=utun4")
+        mac.expect_vpn(True, timeout=5)
+        self.assertEqual(mac.rec.checks[-1][:2], ("DuckDuckGo VPN connected, traffic through utun", True))
+
+    def test_off_means_disconnected_or_never_set_up(self):
+        for read in ("vpn=disconnected route=en0", "vpn=none route=en0"):
+            with self.subTest(read=read):
+                self.assertTrue(self.mac(read).expect_vpn(False, timeout=1))
+
+    def test_a_vpn_never_set_up_says_where_to_set_it_up(self):
+        mac = self.mac("vpn=none route=en0")
+        with self.assertRaises(harness.CheckFailed):
+            mac.expect_vpn(True, timeout=1)
+        self.assertIn("vpn=none route=en0", mac.rec.checks[-1][2])
+        self.assertIn("VM-SETUP.md step 7", mac.rec.checks[-1][2])
+
+    def test_a_vpn_still_on_fails_the_check(self):
+        mac = self.mac("vpn=connected route=utun4")
+        with self.assertRaises(harness.CheckFailed):
+            mac.expect_vpn(False, timeout=1)
+        self.assertIn("vpn=connected route=utun4", mac.rec.checks[-1][2])
 
 
 class TelemetryNeedsMarkTests(unittest.TestCase):
@@ -620,15 +666,16 @@ if __name__ == "__main__":
 
 
 class MacGrantTests(unittest.TestCase):
-    def run_on_mac(self, grants):
+    def run_on_mac(self, grants, **proof):
         evidence, ran = tempfile.mkdtemp(), []
+        self.ran = ran
 
         def sh(mac, command, *args):
             ran.append((command, *args))
             if (command, *args) == ("ax", "grants"):
                 return 0, grants
             return (0, "appearance=unset (app setting)") if command == "appearance" else (0, "")
-        mod = types.SimpleNamespace(__doc__="Claim.", run=lambda mac: None)
+        mod = types.SimpleNamespace(__doc__="Claim.", run=lambda mac: None, **proof)
         real = harness.Mac._sh
         harness.Mac._sh = sh
         try:
@@ -649,6 +696,13 @@ class MacGrantTests(unittest.TestCase):
     def test_both_grants_let_the_build_start(self):
         _, ran = self.run_on_mac("accessibility=true screen-recording=true")
         self.assertIn("build", ran)
+
+    def test_the_build_uses_the_proofs_configuration(self):
+        for proof, want in (({}, "CI"), (dict(CONFIGURATION="Debug"), "Debug")):
+            with self.subTest(want=want):
+                self.run_on_mac("accessibility=true screen-recording=true", **proof)
+                build = next(c for c in self.ran if c[0] == "build")
+                self.assertEqual(build[build.index("--configuration") + 1], want)
 
 
 class DefaultsTests(unittest.TestCase):

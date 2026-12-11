@@ -7,6 +7,7 @@ import glob
 import hashlib
 import json
 import os
+import plistlib
 import re
 import shutil
 import subprocess
@@ -125,6 +126,27 @@ def cmd_hash(*paths):
         except OSError:
             out[os.path.basename(p)] = None
     print(json.dumps(out))
+
+
+def cmd_profiles(app, udid):
+    """Exit 1, naming them, when profiles embedded in the app don't list the device: macOS won't run those targets."""
+    if not udid:
+        die("profiles: no Provisioning UDID")
+    missing, found = [], 0
+    for top, _, files in os.walk(app):
+        if "embedded.provisionprofile" in files:
+            found += 1
+            out = subprocess.run(["security", "cms", "-D", "-i", os.path.join(top, "embedded.provisionprofile")],
+                                 capture_output=True, check=True).stdout
+            p = plistlib.loads(out)
+            if not p.get("ProvisionsAllDevices") and udid.lower() not in map(str.lower, p.get("ProvisionedDevices", [])):
+                created = p.get("CreationDate")
+                missing.append(p.get("Name", top) + (f" (created {created:%Y-%m-%d})" if created else ""))
+    if not found:
+        die(f"profiles: no embedded profile in {app}")
+    if missing:
+        die(f"{udid} isn't in {', '.join(sorted(missing))}", 1)
+    print("ok")
 
 
 def cmd_flag(root, name):
@@ -335,6 +357,7 @@ def cmd_manifest(run_dir, skill_dir, topic):
     manifest = dict(
         topic=topic,
         worktree=build.get("worktree"),
+        configuration=build.get("configuration"),
         revision=build.get("source", {}).get("head"),
         dirty=build.get("source", {}).get("dirty"),
         source_fingerprint=build.get("source", {}).get("stamp"),
@@ -378,7 +401,8 @@ def write_reset(run_dir, where, checks, kept=()):
 
 def cmd_reset_record(run_dir, where):
     """reset.json for a VM, from the reset's output on stdin."""
-    write_reset(run_dir, where, parse_checks(sys.stdin.read()))
+    text = sys.stdin.read()
+    write_reset(run_dir, where, parse_checks(text), kept=[l.split("\t", 1)[1] for l in text.splitlines() if l.startswith("kept\t")])
 
 
 # The Debug app's own app groups (DeveloperID.xcconfig gives Debug `.debug` ones): the downloaded privacy config and its
@@ -561,7 +585,7 @@ COMMANDS = {
     "fingerprint": cmd_fingerprint, "hash": cmd_hash, "flag": cmd_flag, "mark": cmd_mark,
     "expect-pixel": cmd_expect_pixel, "expect-no-pixel": cmd_expect_no_pixel,
     "expect-wide-event": cmd_expect_wide_event, "ready": cmd_ready, "web": cmd_web, "manifest": cmd_manifest,
-    "reset": cmd_reset, "reset-record": cmd_reset_record,
+    "reset": cmd_reset, "reset-record": cmd_reset_record, "profiles": cmd_profiles,
 }
 
 if __name__ == "__main__":

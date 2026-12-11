@@ -4,31 +4,63 @@ DuckDuckGo VPN comes with the subscription. The user turns it on and off from th
 DuckDuckGo VPN menu bar app, picks a server location, and excludes apps and sites. While it's on, the Mac's traffic
 goes through a DuckDuckGo server.
 
-## Why it can't be verified
+## Sub-features
 
-- It needs a signed-in subscription with the VPN entitlement. Debug builds use the staging subscription backend, this
-  skill has no staging account, and it never signs in (SKILL.md, Stop and ask the user).
-- The tunnel runs in a system extension, and the CI configuration that `prove` builds embeds it with an ad-hoc
-  signature, no team and no entitlements. `macOS/Configuration/Extensions/NetworkProtection/DuckDuckGoVPNSysex.xcconfig`
-  leaves `CODE_SIGN_IDENTITY`, `CODE_SIGN_ENTITLEMENTS` and `PROVISIONING_PROFILE_SPECIFIER` empty for CI, and
-  `sync_signing_ci` in `macOS/fastlane/Matchfile` has no profile for `com.duckduckgo.macos.vpn.network-extension.debug`.
-  macOS doesn't run a Network Extension provider without its entitlement.
-- macOS activates a system extension only from an app in `/Applications`. verify runs the app from `~/verify/<topic>/`
-  in a VM and from DerivedData on this Mac.
-- The first activation asks the user to allow the extension in System Settings and to allow the VPN configuration.
-  Nobody answers either in an unattended run.
-- What would unblock it: a Developer ID profile for the debug extension in `sync_signing_ci`, an app in `/Applications`
-  in the VM (or SIP off and `systemextensionsctl developer on` there), both approvals given once in the VM image, and a
-  staging subscription account the skill may use. Whether the extension also has to be notarized is untested.
+- `vpn-popover-toggle`: the switch in the toolbar's VPN popover turns the VPN on and off.
+- `vpn-location`: the popover and Settings → VPN pick a server location.
+- `vpn-exclusions`: the popover and Settings → VPN exclude apps and websites from the VPN.
+- `vpn-settings`: Settings → VPN (pane `vpn`) holds the VPN's options.
+- `vpn-menu-bar-app`: the DuckDuckGo VPN menu bar app shows the same status and switch outside the browser.
 
-## How to recognize it
+## How to get to it (user POV)
 
-- The toolbar's VPN button (`NavigationBarViewController.vpnButton`) and its status popover.
-- Settings → VPN (pane `vpn`).
-- The DuckDuckGo VPN menu bar app, a login item inside the browser bundle.
-- Source: `SharedPackages/VPN`, `macOS/DuckDuckGo/NetworkProtection`, `macOS/DuckDuckGoVPN`,
-  `macOS/NetworkProtectionSystemExtension`, `macOS/NetworkProtectionAppExtension`, `macOS/VPNProxyExtension`.
+The VPN shows only with a signed-in subscription that has the VPN entitlement. Source: `SharedPackages/VPN`,
+`macOS/DuckDuckGo/NetworkProtection`, `macOS/DuckDuckGoVPN`, `macOS/NetworkProtectionSystemExtension`,
+`macOS/LocalPackages/NetworkProtectionMac`.
 
-## What to do instead
+- `vpn-popover-toggle`: the toolbar's VPN button (`NavigationBarViewController.vpnButton`) opens the popover; its
+  switch is `TunnelControllerView.vpnToggle` (value 0 or 1). More options (⋯) → VPN opens the same popover. Turning
+  it off first asks "Is the VPN causing problems with a website or app?": "Turn off VPN" goes on.
+- `vpn-location`: the popover's Selected Location row, or the Location section of Settings → VPN.
+- `vpn-exclusions`: the popover's Excluded Apps and Excluded Websites rows, or the Exclusions section of Settings →
+  VPN.
+- `vpn-settings`: the popover's VPN Settings row, or Settings (cmd+,) → VPN.
+- `vpn-menu-bar-app`: the DuckDuckGo VPN icon in the menu bar, from the login item inside the browser bundle.
 
-- In the report: `unverified("VPN: <claim>", "this skill can't run the VPN yet (features/vpn.md)")`.
+## Driving it
+
+Preconditions: `CONFIGURATION = "Debug"` (the CI configuration embeds the system extension without its entitlement:
+`macOS/Configuration/Extensions/NetworkProtection/DuckDuckGoVPNSysex.xcconfig`); a VM set up once for the VPN
+(VM-SETUP.md, step 7: registered with the team, a staging subscription signed in, the system extension and the VPN
+configuration allowed; `selftest --target <vm> --vpn` checks it); the VPN off at the start,
+which the VM reset checks; `LIVE` naming `duckduckgo.com` for the staging subscription backend and VPN servers. A VM
+only: on this Mac the app runs from DerivedData, and macOS activates a system extension only from an app in
+`/Applications`.
+
+- `vpn-popover-toggle`: press `NavigationBarViewController.vpnButton`, then `TunnelControllerView.vpnToggle`. Prove
+  it with `mac.expect_vpn(True)`: the system reports the VPN Connected and the default route goes through a `utun`
+  interface, a read independent of the popover. Turn it off the same way, press "Turn off VPN", and
+  `mac.expect_vpn(False)`. The popover shows "DuckDuckGo VPN is ON" and the IP address while on. Worked proof:
+  `examples/t12_vpn_toggle.py`.
+- `vpn-location`, `vpn-exclusions`, `vpn-settings`: no worked proof yet. The popover rows are reachable as above; an
+  excluded app or site needs a check that its traffic leaves outside the tunnel, which `expect_vpn` doesn't read.
+- `vpn-menu-bar-app`: blocked. `ax` drives only the browser process, and the menu bar app is a separate one.
+
+A proof that turns the VPN on turns it off before it ends: `cleanup` fails with `VPN LEFT ON`, and the next run's
+reset fails its "DuckDuckGo VPN off" check. No XCUITest covers the VPN.
+
+## Gotchas
+
+- The popover shows a yellow banner in Debug: "VPN staging environment selected…". Expected: Debug uses the staging
+  subscription and VPN backends.
+- The system extension stays installed across runs, and the reset keeps the VPN's group containers because the
+  extension keeps using them. A build whose extension changed replaces it when its VPN agent starts, without a
+  prompt.
+- macOS launches the VPN agent (a login item) from the path it was registered at, so every VM run installs its app at
+  `/Applications/DuckDuckGo - verify.app`. A CI run's app re-registers the agent, and its login item keeps the CI
+  agent's launch constraint: launchd refuses a Debug build's agent (VM log: `Launch Constraint Violation` for
+  `com.duckduckgo.macos.vpn.debug`) and the popover stays at "Connecting…". launchd drops the item after the second
+  failed start; `build` waits for that after a Debug launch, boots the job out and prints `VPN agent booted out`. The
+  VPN's next start then registers this build's agent.
+- The switch's AX value isn't the VPN's state: it read 1 before a press that turned the VPN on. Target it by its id,
+  not by "0" or "1" (they match many elements), and read the state with `expect_vpn`.

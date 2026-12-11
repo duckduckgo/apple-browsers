@@ -85,18 +85,6 @@
         }
       }
     },
-    "tab.sidebar.pinned.tabs.grid" : {
-      "comment" : "Menu item and setting that, when checked, shows pinned tabs in the vertical tab sidebar as a grid of icons instead of full-width rows",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Pinned Tab Grid"
-          }
-        }
-      }
-    },
     "tab.sidebar.options" : {
       "comment" : "Label and tooltip of the ⋯ button at the top of the vertical tab sidebar, which opens a menu of sidebar options",
       "extractionState" : "extracted_with_value",

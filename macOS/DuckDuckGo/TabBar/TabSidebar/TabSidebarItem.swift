@@ -187,8 +187,6 @@ enum TabSidebarMetrics {
     static let rowHorizontalPadding: CGFloat = 14
     static let rowSpacing: CGFloat = 2
     static let cornerRadius: CGFloat = 12
-    /// Inset of the line under pinned tabs, from the sidebar's edges.
-    static let separatorInset: CGFloat = 16
     /// Gap above New Tab, and below it once it sticks to the foot.
     static let newTabPadding: CGFloat = 8
     static let listTopPadding: CGFloat = 8

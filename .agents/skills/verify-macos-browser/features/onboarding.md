@@ -29,6 +29,7 @@ default.
 - `onboarding-exit-start-browsing`: without the junction, "Start Browsing" leaves for duckduckgo.com.
 - `onboarding-skip`: Debug → Skip Onboarding ends the flow at once, with no contextual onboarding after it.
 - `onboarding-pixels`: each step fires its shown, clicked and completed pixels.
+- `onboarding-relaunch`: quitting in the middle of the flow and opening the app again starts it over.
 
 ## How to get to it (user POV)
 
@@ -70,6 +71,7 @@ from the browser.
   suggestion ("Plan a perfect day in London", "Explain the stock market like I’m 10").
 - `onboarding-exit-start-browsing`: with `onboardingSearchOrChat` off, step 4's button is "Start Browsing".
 - `onboarding-skip`: Debug → "Skip Onboarding" (`MainMenu.skipOnboarding`), at any step.
+- `onboarding-relaunch`: quit (DuckDuckGo → Quit, or the app is killed) while a step shows, then open the app.
 - `onboarding-pixels`: names as they fire, all with the `m_mac_` prefix.
   - Each step's completion, daily and count (`_daily`, `_count`): `onboarding_step-complete-welcome`,
     `…-get-started`, `…-private-by-default`, `…-system-settings`, `…-customize`; then
@@ -143,10 +145,14 @@ Per sub-feature:
   `onboarding_final-step-complete_daily` doesn't fire, and a search shows no contextual dialog. Verified in a VM.
 - `onboarding-pixels`: `mark()` before Cmd+N, then `expect_pixel` by name after the action that fires it. The
   values above come from `pixels.json` of these runs.
-- Blocked: a relaunch in the middle of the flow (the harness doesn't relaunch), macOS 12 (Settings exit,
-  `dismissToSettings`), the App Store Dock instructions row, and the Chrome extension option on "Hi there." (needs
-  Chrome installed and `onboardingChromeExtension`). The page can send `requestAddToDock`, `setBlockCookiePopups`
-  and `setDuckPlayer`, which the app doesn't handle; this flow doesn't send them.
+- `onboarding-relaunch`: quit after two steps ("Let’s get you set up!" showing), then `relaunch()`. Proof: the
+  relaunched app opens one Welcome tab at `duck://onboarding` on "Hi there." (the flow starts over, not where it was),
+  the passive address bar reads Welcome and Cmd+T still opens no tab. The same after `relaunch(force=True)`. Observed
+  once in a VM, both quits; not in an example.
+- Blocked: macOS 12 (Settings exit, `dismissToSettings`), the App Store Dock instructions row, and the Chrome
+  extension option on "Hi there." (needs Chrome installed and `onboardingChromeExtension`). The page can send
+  `requestAddToDock`, `setBlockCookiePopups` and `setDuckPlayer`, which the app doesn't handle; this flow doesn't
+  send them.
 
 ## Gotchas
 

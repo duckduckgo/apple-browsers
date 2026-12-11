@@ -346,6 +346,17 @@ class Mac:
             raise self._error(f"key({combo!r}): unknown key or modifier (keys: {sorted(KEYS)}, modifiers: {MODIFIERS})")
         return self._act(f"key({combo!r})", "key", KEYS[key], *mods)
 
+    def relaunch(self, force=False):
+        """Quit the app (DuckDuckGo > Quit; force=True kills it, as a crash) and open the same build with the same
+        launch settings and its data kept. The pixel stream follows the new process: mark() again before the next action
+        under test. Returns the new pid."""
+        out = self._do("relaunch", *(["--force"] if force else []))
+        m = re.search(r"^relaunched pid=(\d+) old=(\d+) quit=(.*)$", out, re.M)
+        if not m:
+            raise self._error(f"relaunch: unexpected output: {out[-600:]}")
+        self.rec.notes.append(f"relaunched: {m[3]} quit pid {m[2]}, new pid {m[1]}")
+        return int(m[1])
+
     # read -------------------------------------------------------------------
     def find(self, target):
         """Every element matching `target` (id, title, description or value), one description per line."""

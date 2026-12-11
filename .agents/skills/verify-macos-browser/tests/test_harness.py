@@ -296,6 +296,15 @@ class ConditionsRunTests(unittest.TestCase):
         with self.assertRaises(harness.ProofError):
             harness.set_conditions(mac, dict(appearance="dark"), "vm-1", launched=False)
 
+    def test_relaunch_returns_the_new_pid_and_unexpected_output_is_setup_trouble(self):
+        mac, rec, _, _ = self.fake()
+        mac._sh = lambda command, *a: (0, "READY\nrelaunched pid=42 old=41 quit=SIGKILL")
+        self.assertEqual(mac.relaunch(force=True), 42)
+        mac._sh = lambda command, *a: (0, "READY")
+        with self.assertRaises(harness.ProofError):
+            mac.relaunch()
+        self.assertEqual(len(rec.action_errors), 1)
+
     def test_a_condition_that_does_not_take_is_setup_trouble(self):
         mac, rec, ran, _ = self.fake(fail=("window",))
         with self.assertRaises(harness.ProofError):

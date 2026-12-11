@@ -668,7 +668,9 @@ private func dataImporter(for source: DataImport.Source, fileDataType: DataImpor
     case .brave, .chrome, .chromium, .coccoc, .edge, .opera, .operaGX, .vivaldi:
         ChromiumDataImporter(profile: profile,
                              loginImporter: SecureVaultLoginImporter(loginImportState: AutofillLoginImportState()),
-                             bookmarkImporter: CoreDataBookmarkImporter(bookmarkManager: NSApp.delegateTyped.bookmarkManager))
+                             bookmarkImporter: CoreDataBookmarkImporter(bookmarkManager: NSApp.delegateTyped.bookmarkManager),
+                             detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: NSApp.delegateTyped.keyValueStore,
+                                                                                                       featureFlagger: Application.appDelegate.featureFlagger))
     case .yandex:
         YandexDataImporter(profile: profile,
                            bookmarkImporter: CoreDataBookmarkImporter(bookmarkManager: NSApp.delegateTyped.bookmarkManager),
@@ -677,7 +679,9 @@ private func dataImporter(for source: DataImport.Source, fileDataType: DataImpor
         FirefoxDataImporter(profile: profile,
                             primaryPassword: primaryPassword,
                             loginImporter: SecureVaultLoginImporter(loginImportState: AutofillLoginImportState()),
-                            bookmarkImporter: CoreDataBookmarkImporter(bookmarkManager: NSApp.delegateTyped.bookmarkManager))
+                            bookmarkImporter: CoreDataBookmarkImporter(bookmarkManager: NSApp.delegateTyped.bookmarkManager),
+                            detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore(keyValueStore: NSApp.delegateTyped.keyValueStore,
+                                                                                                      featureFlagger: Application.appDelegate.featureFlagger))
     case .safari, .safariTechnologyPreview:
         if #available(macOS 15.2, *), !source.archiveImportSupportedFiles.isEmpty {
             SafariArchiveImporter(archiveURL: url,

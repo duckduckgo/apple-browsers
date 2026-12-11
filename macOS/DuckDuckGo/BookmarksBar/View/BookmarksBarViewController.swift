@@ -643,7 +643,8 @@ final class BookmarksBarViewController: NSViewController {
     private(set) var syncButtonZeroWidthConstraint: NSLayoutConstraint!
 
     @objc func syncClicked(_ sender: Any) {
-        syncButtonModel.syncButtonAction()
+        let isBarEmpty = bookmarkManager.list?.topLevelEntities.isEmpty ?? true
+        syncButtonModel.syncButtonAction(entryPoint: isBarEmpty ? .bookmarksBarEmpty : .bookmarksBarNonEmpty)
     }
 
     @objc private func dismissSyncClicked(_ sender: Any) {

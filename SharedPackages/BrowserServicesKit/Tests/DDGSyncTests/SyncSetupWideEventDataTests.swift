@@ -148,7 +148,8 @@ struct SyncSetupWideEventDataTests {
         let parameters = params(makeData())
 
         for key in ["setup_mode", "initial_setup_mode", "connect_method", "role", "peer_kind", "peer_outcome",
-                    "camera_permission", "status_reason", "timeout_stage", "preparing_sync_latency_ms_bucketed",
+                    "camera_permission", "device_auth_grace_period", "status_reason", "timeout_stage",
+                    "preparing_sync_latency_ms_bucketed",
                     "total_latency_ms_bucketed", "last_step_latency_ms_bucketed"] {
             #expect(parameters["feature.data.ext.\(key)"] == nil, "\(key) should be absent")
         }
@@ -181,6 +182,16 @@ struct SyncSetupWideEventDataTests {
 #else
         #expect(json["feature.data.ext.sync_this_device_fallback"] == nil)
 #endif
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("device_auth_grace_period is sent as a boolean once set", .timeLimit(.minutes(1)), arguments: [true, false])
+    func deviceAuthGracePeriod(_ withinGracePeriod: Bool) {
+        let data = makeData()
+        data.deviceAuthGracePeriod = withinGracePeriod
+
+        #expect(params(data)["feature.data.ext.device_auth_grace_period"] == String(withinGracePeriod))
+        #expect(data.jsonParameters()["feature.data.ext.device_auth_grace_period"] as? Bool == withinGracePeriod)
     }
 
     @available(iOS 16, macOS 13, *)

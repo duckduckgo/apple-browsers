@@ -22,7 +22,7 @@ import ZIPFoundation
 
 /// Writes a chat export to the app's Downloads directory as
 /// `duck.ai_yyyy-MM-dd_HH-mm-ss.<txt|zip>`. The Downloads list view reads files straight
-/// from this directory — no separate registration needed.
+/// from this directory. Chat exports are omitted from searchDownloads.
 protocol ChatExportWriting {
     func write(_ payload: ChatExportPayload) throws -> URL
 }
@@ -41,13 +41,16 @@ struct ChatExportWriter: ChatExportWriting {
 
     private let directoryHandler: DownloadsDirectoryHandling
     private let clock: () -> Date
+    private let downloadMetadataStore: DownloadMetadataStore?
 
     init(
         directoryHandler: DownloadsDirectoryHandling = DownloadsDirectoryHandler(),
-        clock: @escaping () -> Date = Date.init
+        clock: @escaping () -> Date = Date.init,
+        downloadMetadataStore: DownloadMetadataStore? = nil
     ) {
         self.directoryHandler = directoryHandler
         self.clock = clock
+        self.downloadMetadataStore = downloadMetadataStore
     }
 
     func write(_ payload: ChatExportPayload) throws -> URL {
@@ -64,6 +67,8 @@ struct ChatExportWriter: ChatExportWriting {
 
     private func writeText(_ content: String) throws -> URL {
         let url = resolveAvailableFile(extension: Constants.txtExtension)
+        let write = downloadMetadataStore?.beginUnindexedWrite(fileName: url.lastPathComponent)
+        defer { write?.cancel() }
         // `Data(content.utf8)` is infallible; `data(using:)?.write` could silently no-op.
         try Data(content.utf8).write(to: url, options: .atomic)
         return url
@@ -73,6 +78,8 @@ struct ChatExportWriter: ChatExportWriting {
 
     private func writeZip(content: String, images: [ChatExportPayload.Image]) throws -> URL {
         let url = resolveAvailableFile(extension: Constants.zipExtension)
+        let write = downloadMetadataStore?.beginUnindexedWrite(fileName: url.lastPathComponent)
+        defer { write?.cancel() }
         let archive = try Archive(url: url, accessMode: .create)
 
         // UTF-8 BOM prefix so `chat.txt` opens cleanly in Windows Notepad.

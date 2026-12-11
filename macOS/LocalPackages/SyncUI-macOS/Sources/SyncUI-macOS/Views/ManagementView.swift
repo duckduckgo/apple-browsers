@@ -57,6 +57,11 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
             DeviceActivityView(model: viewModel, isSingleDevice: model.isOnlyCurrentDevice)
         }
         .onChange(of: model.deviceActivityAccountID) { _ in deviceActivityViewModel = nil }
+        .onChange(of: model.deviceActivityNavigationRequest) { request in
+            guard request != nil, deviceActivityViewModel == nil else { return }
+            let eventIDs = Set(model.pendingDeviceActivity.map(\.id))
+            deviceActivityViewModel = model.makeDeviceActivityViewModel(dismissing: eventIDs)
+        }
         .onAppear {
             model.settingsScreenDidAppear()
         }
@@ -67,7 +72,7 @@ public struct ManagementView<ViewModel>: View where ViewModel: ManagementViewMod
         StatusIndicatorView(status: syncStatus, isLarge: true)
 
         if model.isSyncEnabled {
-            SyncEnabledView<ViewModel> { displayedEventIDs in
+            SyncEnabledView<ViewModel>(notificationSettings: model.notificationSettings) { displayedEventIDs in
                 deviceActivityViewModel = model.makeDeviceActivityViewModel(dismissing: displayedEventIDs)
             }
             .environmentObject(model)

@@ -20,6 +20,7 @@
 import Bookmarks
 import BrowserServicesKit
 import Core
+import FaviconCache
 import CoreData
 import os.log
 import Persistence

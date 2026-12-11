@@ -2670,7 +2670,7 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedStartSync(_ menu: NSMenu) {
         pixelFiring?.fire(SyncPromoPixelKitEvent.syncPromoConfirmed, options: .parameters(["source": SyncDeviceButtonTouchpoint.moreMenu.rawValue]))
-        DeviceSyncCoordinator()?.startDeviceSyncFlow(source: .moreMenu, completion: nil)
+        DeviceSyncCoordinator()?.startSyncSetupFlow(source: .moreMenu)
     }
 
     func optionsButtonMenuRequestedNetworkProtectionPopover(_ menu: NSMenu) {
@@ -2695,6 +2695,10 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedAccessibilityPreferences(_ menu: NSMenu) {
         Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .accessibility)
+    }
+
+    func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu) {
+        Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
     }
 
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu) {

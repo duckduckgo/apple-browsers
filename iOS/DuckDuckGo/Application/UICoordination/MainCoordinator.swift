@@ -516,6 +516,7 @@ final class MainCoordinator {
         )
         self.webExtensionManager = webExtensionManager
         webExtensionManager.installUserAllowlistNotifier(privacyConfigurationManager: privacyConfigurationManager)
+        webExtensionManager.installAdBlockingSiteAccess(privacyConfigurationManager: privacyConfigurationManager)
 
         let lifecycleCoordinator = WebExtensionLifecycleCoordinator(
             manager: webExtensionManager,

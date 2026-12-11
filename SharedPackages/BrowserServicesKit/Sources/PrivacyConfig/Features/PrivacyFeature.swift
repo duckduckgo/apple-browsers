@@ -1113,6 +1113,8 @@ public enum AdBlockingExtensionSubfeature: String, PrivacySubfeature {
 
     case featureEnabled
     case featureEnabledByDefault
+    /// Sites besides YouTube the extension runs on, listed in the `domains` setting.
+    case videoSites
 }
 
 public enum ForceDarkModeOnWebsitesSubfeature: String, PrivacySubfeature {

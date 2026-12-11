@@ -2514,6 +2514,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         webExtensionManager.installUserAllowlistNotifier(
             privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager
         )
+        webExtensionManager.installAdBlockingSiteAccess(
+            privacyConfigurationManager: privacyFeatures.contentBlocking.privacyConfigurationManager
+        )
         let nativeBitwardenRetirement = NativeBitwardenRetirement(
             isBitwardenExtensionInstalled: { [weak webExtensionManager] in
                 webExtensionManager?.isBitwardenExtensionInstalled ?? false

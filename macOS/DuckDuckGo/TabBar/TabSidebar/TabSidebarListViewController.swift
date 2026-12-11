@@ -221,9 +221,9 @@ final class TabSidebarListViewController: NSViewController {
             applyConfiguration(animated: true)
         }, completionHandler: { [weak self] in
             MainActor.assumeMainThread {
-                guard let self, morphGeneration == generation else { return }
-                morphGeneration = 0
-                reconfigureVisibleRows(animated: true)
+                guard let self, self.morphGeneration == generation else { return }
+                self.morphGeneration = 0
+                self.reconfigureVisibleRows(animated: true)
             }
         })
     }
@@ -784,8 +784,10 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         switch section {
         case .pinned:
             guard counts.pinned > 0 else { return 0 }
-            let rows = pinnedGrid(width: width)?.height(tileCount: counts.pinned) ?? rowsHeight(counts.pinned)
-            return 2 * metrics.listTopPadding + rows + 1
+            if let grid = pinnedGrid(width: width) {
+                return metrics.listTopPadding + grid.height(tileCount: counts.pinned)
+            }
+            return 2 * metrics.listTopPadding + rowsHeight(counts.pinned) + 1
         case .tabs:
             return metrics.listTopPadding + metrics.listBottomPadding + (counts.tabs > 0 ? rowsHeight(counts.tabs) : 0)
         }
@@ -846,7 +848,8 @@ final class TabSidebarListLayout: NSCollectionViewLayout {
         } else {
             addRows(count: counts.pinned, section: 0, spacing: metrics.rowSpacing)
         }
-        if counts.pinned > 0 {
+        // The grid stands apart without a line; pinned rows keep one.
+        if counts.pinned > 0, !showsPinnedGrid {
             let separator = NSCollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.separatorKind, with: IndexPath(item: 0, section: 0))
             separator.frame = CGRect(x: metrics.separatorInset, y: y + metrics.listTopPadding, width: max(0, width - 2 * metrics.separatorInset), height: 1)
             attributes.append(separator)

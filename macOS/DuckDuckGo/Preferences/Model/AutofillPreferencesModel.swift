@@ -185,7 +185,7 @@ final class AutofillPreferencesModel: ObservableObject {
         self.bitwardenManager = bitwardenManager
         self.neverPromptWebsitesManager = neverPromptWebsitesManager
         self.syncPromoManager = syncPromoManager
-        self.extensionsPromo = extensionsPromo ?? Application.appDelegate.extensionsAutofillSettingsPromoDelegate
+        self.extensionsPromo = extensionsPromo ?? Application.appDelegate.extensionsPasswordSettingsPromoDelegate
         self.windowControllersManager = windowControllersManager
 
         isAutoLockEnabled = persistor.isAutoLockEnabled

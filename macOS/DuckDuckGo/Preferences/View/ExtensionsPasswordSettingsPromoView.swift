@@ -1,5 +1,5 @@
 //
-//  ExtensionsAutofillSettingsPromoView.swift
+//  ExtensionsPasswordSettingsPromoView.swift
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -25,7 +25,7 @@ import SwiftUIExtensions
 import WebExtensions
 
 /// Card in Passwords & Autofill settings that offers to add a password manager extension, or points to the ones the catalog has.
-struct ExtensionsAutofillSettingsPromoView: View {
+struct ExtensionsPasswordSettingsPromoView: View {
 
     let offer: PasswordManagerPromoOffer
     let onViewExtensions: () -> Void

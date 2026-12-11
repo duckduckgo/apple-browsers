@@ -88,7 +88,7 @@ struct PromoServiceFactory {
             autofillImport(observer: dependencies.autofillImportPromoObserver),
             syncSetupBookmarks(dependencies: dependencies),
             syncSetupAutofill(dependencies: dependencies),
-            extensionsAutofillSettings(dependencies: dependencies),
+            extensionsPasswordSettings(dependencies: dependencies),
             bookmarksBarSync(dependencies: dependencies),
             bookmarkAddedSync(dependencies: dependencies),
             bookmarksEmptyStateImportSync(dependencies: dependencies),

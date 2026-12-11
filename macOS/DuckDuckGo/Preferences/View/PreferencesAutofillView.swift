@@ -67,7 +67,7 @@ extension Preferences {
             PreferencePane(UserText.passwordManagementTitle) {
 
                 if let offer = model.extensionsPromoOffer {
-                    ExtensionsAutofillSettingsPromoView(offer: offer,
+                    ExtensionsPasswordSettingsPromoView(offer: offer,
                                                         onViewExtensions: showExtensions,
                                                         onAddExtension: model.addPromotedExtension,
                                                         onDismiss: model.dismissExtensionsPromo)

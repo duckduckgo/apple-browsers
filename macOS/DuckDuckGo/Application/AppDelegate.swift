@@ -564,7 +564,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
 
     @MainActor
-    private(set) lazy var extensionsAutofillSettingsPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
+    private(set) lazy var extensionsPasswordSettingsPromoDelegate = makeExtensionsPromoDelegate() // swiftlint:disable:this weak_delegate
 
     /// Each extensions promo needs its own: an instance tracks a single showing.
     @MainActor
@@ -1868,7 +1868,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bookmarkAddedSyncPromoDelegate: bookmarkAddedSyncPromoDelegate,
             bookmarksEmptyStatePromoDelegate: bookmarksEmptyStatePromoDelegate,
             autofillEmptyStatePromoDelegate: autofillEmptyStatePromoDelegate,
-            extensionsAutofillSettingsPromoDelegate: extensionsAutofillSettingsPromoDelegate
+            extensionsPasswordSettingsPromoDelegate: extensionsPasswordSettingsPromoDelegate
         )
         promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)
         NotificationCenter.default.post(name: .promoServiceAppLaunched, object: nil)

@@ -131,7 +131,7 @@ final class PromoRegistryTests: XCTestCase {
                 syncService: nil,
                 recordResult: { _, _ in }
             ),
-            extensionsAutofillSettingsPromoDelegate: ExtensionsPromoDelegate(
+            extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
                 offerChanges: Empty().eraseToAnyPublisher()
             )

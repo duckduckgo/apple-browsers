@@ -134,19 +134,18 @@ struct AssistedOptOutAddress: View {
 
     var body: some View {
         let url = page.url ?? session.broker.homeURL
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
             if url?.scheme == "https" {
-                Image(nsImage: DesignSystemImages.Glyphs.Size16.lock)
+                Image(nsImage: DesignSystemImages.Glyphs.Size12.lock)
                     .renderingMode(.template)
                     .foregroundColor(Color(designSystemColor: .iconsSecondary, palette: palette))
                     .accessibilityHidden(true)
             }
             Text(url.flatMap(Self.addressBarHost(of:)) ?? session.broker.url)
-                .fontWeight(.medium)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .lineLimit(1)
         }
-        .font(.system(size: 13))
+        .font(.system(size: 12))
         .padding(.horizontal, 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AssistedOptOutText.pageAddress(url?.absoluteString ?? session.broker.url))

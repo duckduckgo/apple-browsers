@@ -268,13 +268,13 @@ private struct AssistedOptOutRecordCard: View {
                 Text(AssistedOptOutText.userInstruction)
                     .font(.system(size: 12))
                     .lineSpacing(2)
-                    .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+                    .foregroundColor(Color(designSystemColor: colorScheme == .dark ? .textSecondary : .statusWarningContentPrimary, palette: palette))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 8)
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(designSystemColor: .statusYellowTertiary, palette: palette), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(designSystemColor: colorScheme == .dark ? .statusWarningFillPrimary : .statusYellowTertiary, palette: palette), lineWidth: 1))
                     .assistedOptOutEntrance(offsetY: 6, hasEntered: $turnHasEntered)
                     .padding(.top, 12)
             }
@@ -496,28 +496,17 @@ private struct AssistedOptOutRunningIndicator: View {
     @Environment(\.designSystemPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isSpinning = false
-    @State private var isPulsing = false
 
     var body: some View {
-        let accent = Color(designSystemColor: .accentPrimary, palette: palette)
-        let dotIsFull = isPulsing || reduceMotion
-        ZStack {
-            Circle()
-                .trim(from: 0, to: 0.25)
-                .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .padding(1)
-                .rotationEffect(.degrees(isSpinning ? 360 : 0))
-            Circle()
-                .fill(accent.opacity(0.9))
-                .frame(width: 5, height: 5)
-                .scaleEffect(dotIsFull ? 1 : 0.6)
-                .opacity(dotIsFull ? 1 : 0.45)
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.timingCurve(0.55, 0.15, 0.45, 0.85, duration: 1).repeatForever(autoreverses: false)) { isSpinning = true }
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { isPulsing = true }
-        }
+        Circle()
+            .trim(from: 0, to: 0.25)
+            .stroke(Color(designSystemColor: .accentPrimary, palette: palette), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .padding(1)
+            .rotationEffect(.degrees(isSpinning ? 360 : 0))
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.timingCurve(0.55, 0.15, 0.45, 0.85, duration: 1).repeatForever(autoreverses: false)) { isSpinning = true }
+            }
     }
 }
 

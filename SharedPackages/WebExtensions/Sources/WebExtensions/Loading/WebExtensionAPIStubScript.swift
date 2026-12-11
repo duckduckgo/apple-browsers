@@ -1791,17 +1791,23 @@ public enum WebExtensionAPIStubScript {
             }
         }
 
-        function isBackgroundPage() {
+        function isBackgroundPage(frame) {
             try {
+                var location = (frame || globalThis).location;
                 var background = api.runtime.getManifest().background;
                 var page = background && background.page;
-                if (typeof page !== "string" || globalThis.location === undefined) {
+                if (typeof page !== "string" || location === undefined) {
                     return false;
                 }
-                return globalThis.location.pathname === (page.charAt(0) === "/" ? page : "/" + page);
+                return location.pathname === (page.charAt(0) === "/" ? page : "/" + page);
             } catch (error) {
                 return false;
             }
+        }
+
+        // The offscreen document is a frame of the background page (see `makeOffscreen`).
+        function isOffscreenDocument() {
+            return globalThis.parent !== undefined && globalThis.parent !== globalThis && isBackgroundPage(globalThis.parent);
         }
 
         function makeRelayedOpenPopup() {
@@ -2021,6 +2027,11 @@ public enum WebExtensionAPIStubScript {
                 } else if (typeof api.runtime.connect === "function" && typeof api.runtime.sendMessage === "function"
                     && typeof setInterval === "function") {
                     keepBackgroundLoadedWhileConnected();
+                    // Chrome keeps the extension running while its offscreen document is open, and NordPass holds
+                    // its unlocked vault there. This frame goes away with the background page, so ping until closed.
+                    if (isOffscreenDocument()) {
+                        setInterval(sendBackgroundKeepAlive, backgroundKeepAliveIntervalInMilliseconds);
+                    }
                 }
             }
         } catch (error) {

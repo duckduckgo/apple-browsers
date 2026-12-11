@@ -32,9 +32,9 @@ private struct ToolbarRevealTip: Tip {
     var title: Text {
         switch kind {
         case .scroll, .menu:
-            Text(verbatim: NotLocalizedString("toolbar.reveal.tip", value: "Tap to show toolbar(s)", comment: "Collapsed toolbar capsule tip"))
+            Text(verbatim: NotLocalizedString("toolbar.reveal.tip", value: "Tap the address to show toolbars", comment: "Collapsed toolbar capsule tip"))
         case .menuButton:
-            Text(verbatim: NotLocalizedString("toolbar.menu.tip", value: "Hide and show toolbars here", comment: "Browsing menu button tip"))
+            Text(verbatim: NotLocalizedString("toolbar.menu.tip", value: "Want more room? Hide toolbars from the menu", comment: "Browsing menu button tip"))
         }
     }
 

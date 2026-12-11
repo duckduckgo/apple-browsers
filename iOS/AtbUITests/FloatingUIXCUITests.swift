@@ -890,7 +890,7 @@ class FloatingUIXCUITestCase: XCTestCase {
         ])
         openPage(path: "/long-page", heading: Page.longHeading)
 
-        let tip = app.staticTexts["Tap to show toolbar(s)"]
+        let tip = app.staticTexts["Tap the address to show toolbars"]
         let closeButton = app.buttons["xmark.circle.fill"]
 
         hideToolbarFromMenu()
@@ -920,8 +920,8 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
-        let menuTip = app.staticTexts["Hide and show toolbars here"]
-        let capsuleTip = app.staticTexts["Tap to show toolbar(s)"]
+        let menuTip = app.staticTexts["Want more room? Hide toolbars from the menu"]
+        let capsuleTip = app.staticTexts["Tap the address to show toolbars"]
         openPage(path: "/long-page", heading: Page.longHeading)
         XCTAssertFalse(menuTip.waitForExistence(timeout: 2))
 
@@ -955,7 +955,7 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-privacyConfigURL", "\(serverBaseURL)/toolbar-tip-config",
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
-        let menuTip = app.staticTexts["Hide and show toolbars here"]
+        let menuTip = app.staticTexts["Want more room? Hide toolbars from the menu"]
         openPage(path: "/viewport-height?locked&unlock=server", heading: Page.viewportHeightHeading)
         XCTAssertTrue(menuTip.waitForExistence(timeout: timeout))
 
@@ -980,7 +980,7 @@ class FloatingUIXCUITestCase: XCTestCase {
             "-launchProfile", #"{"debug.resetToolbarRevealTip":true}"#
         ])
         openPage(path: "/viewport-height?locked", heading: Page.viewportHeightHeading)
-        XCTAssertTrue(app.staticTexts["Hide and show toolbars here"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Want more room? Hide toolbars from the menu"].waitForExistence(timeout: timeout))
 
         hideToolbarFromMenu()
         rotateToolbarTest(to: .landscapeLeft)
@@ -1025,6 +1025,7 @@ class FloatingUIXCUITestCase: XCTestCase {
             menuList.swipeUp()
         }
         XCTAssertTrue(hideToolbar.waitForHittable(timeout: timeout))
+        XCTAssertEqual(hideToolbar.label, "Hide Toolbars")
         hideToolbar.tap()
         XCTAssertTrue(domainCapsule.waitForHittable(timeout: timeout))
     }

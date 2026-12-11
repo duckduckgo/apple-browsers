@@ -118,8 +118,8 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "Tabs and data cleared";
 
-/* Browsing menu action to hide the browser toolbar */
-"action.title.hideToolbar" = "Hide Toolbar";
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "Hide Toolbars";
 
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "Open in Background";

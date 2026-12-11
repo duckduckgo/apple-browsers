@@ -588,23 +588,23 @@ final class BrowsingMenuBuilderTests: XCTestCase {
             )?.sections.flatMap(\.items) ?? []
         }
 
-        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbar" })
-        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbar" })
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
 
         featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
         featureFlagger.triggerUpdate()
 
         let legacyNames = legacyEntries().compactMap(\.name)
         let legacyReportIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Report Broken Site"))
-        let legacyHideIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Hide Toolbar"))
+        let legacyHideIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Hide Toolbars"))
         XCTAssertEqual(legacyHideIndex, legacyReportIndex + 1)
 
         let sheet = sheetEntries()
         let sheetReportIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Report Broken Site" })
-        let sheetHideIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Hide Toolbar" })
+        let sheetHideIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Hide Toolbars" })
         XCTAssertEqual(sheetHideIndex, sheetReportIndex + 1)
-        XCTAssertFalse(sheetEntries(context: .newTabPage).contains { $0.name == "Hide Toolbar" })
-        XCTAssertFalse(sheetEntries(context: .aiChatTab).contains { $0.name == "Hide Toolbar" })
+        XCTAssertFalse(sheetEntries(context: .newTabPage).contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries(context: .aiChatTab).contains { $0.name == "Hide Toolbars" })
 
         let action = sheet[sheetHideIndex].action
         let pixelName = "browsing_menu_hide_toolbar"
@@ -624,8 +624,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         action()
         XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
         XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
-        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbar" })
-        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbar" })
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
     }
 
     // MARK: - Privacy Protection toggle SERP gating

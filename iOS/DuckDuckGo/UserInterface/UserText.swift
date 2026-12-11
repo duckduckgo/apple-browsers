@@ -192,7 +192,7 @@ public struct UserText {
     public static let actionSaveFavorite = NSLocalizedString("action.title.save.favorite", value: "Add Favorite", comment: "Add to Favorites action")
     public static let actionReportBrokenSite = NSLocalizedString("action.title.reportBrokenSite", value: "Report Broken Site", comment: "Report broken site action")
 
-    public static let actionHideToolbar = NSLocalizedString("action.title.hideToolbar", value: "Hide Toolbar", comment: "Browsing menu action to hide the browser toolbar")
+    public static let actionHideToolbar = NSLocalizedString("action.title.hideToolbar", value: "Hide Toolbars", comment: "Browsing menu action to hide the browser toolbars")
     public static let actionSendInternalFeedback = NotLocalizedString("action.title.sendInternalFeedback", value: "Send Internal Feedback", comment: "Internal only — not localized")
     public static let actionSettings = NSLocalizedString("action.title.settings", value: "Settings", comment: "Settings action")
     public static let actionGenericEdit = NSLocalizedString("action.generic.edit", value: "Edit", comment: "Buton label for Edit action")

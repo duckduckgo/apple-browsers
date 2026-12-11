@@ -27,7 +27,7 @@ struct SubscriptionTransactionErrorAlertTests {
     @Test(
         "Backend errors close with OK from onboarding and point back to Settings elsewhere",
         .timeLimit(.minutes(1)),
-        arguments: [SubscriptionPurchaseError.failedToGetSubscriptionOptions, .generalError]
+        arguments: [SubscriptionPurchaseError.failedToGetSubscriptionOptions, .generalError, .missingEntitlements]
     )
     func backendError(error: SubscriptionPurchaseError) throws {
         let messageType = try #require(SubscriptionTransactionErrorAlert.displayContent(for: error))

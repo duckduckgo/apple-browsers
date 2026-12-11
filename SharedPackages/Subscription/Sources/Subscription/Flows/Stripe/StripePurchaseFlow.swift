@@ -32,6 +32,7 @@ public enum StripePurchaseFlowError: DDGError {
     case tieredProductsEmptyProductsFromAPI
     case tieredProductsEmptyAfterFiltering
     case tieredProductsTierCreationFailed
+    case missingEntitlements
 
     public var description: String {
         switch self {
@@ -41,6 +42,7 @@ public enum StripePurchaseFlowError: DDGError {
         case .tieredProductsEmptyProductsFromAPI: "API returned empty products."
         case .tieredProductsEmptyAfterFiltering: "No products after filtering."
         case .tieredProductsTierCreationFailed: "Failed to create tiers."
+        case .missingEntitlements: "Subscription completed but it isn't active or entitlements are missing"
         }
     }
 
@@ -54,6 +56,7 @@ public enum StripePurchaseFlowError: DDGError {
         case .tieredProductsEmptyProductsFromAPI: 12703
         case .tieredProductsEmptyAfterFiltering: 12704
         case .tieredProductsTierCreationFailed: 12705
+        case .missingEntitlements: 12706
         }
     }
 
@@ -79,6 +82,8 @@ public enum StripePurchaseFlowError: DDGError {
             return true
         case (.tieredProductsTierCreationFailed, .tieredProductsTierCreationFailed):
             return true
+        case (.missingEntitlements, .missingEntitlements):
+            return true
         default:
             return false
         }
@@ -89,14 +94,28 @@ public protocol StripePurchaseFlow {
     typealias PrepareResult = (purchaseUpdate: PurchaseUpdate, accountCreationDuration: WideEvent.MeasuredInterval?)
 
     func prepareSubscriptionPurchase(emailAccessToken: String?) async -> Result<PrepareResult, StripePurchaseFlowError>
-    func completeSubscriptionPurchase() async
+
+    /// Activates the subscription after Stripe reports the payment as complete, by refreshing the token and fetching the subscription.
+    /// Retries for about 10 seconds while the subscription isn't active or the token carries no entitlements.
+    /// - Returns: The active subscription, or `StripePurchaseFlowError.missingEntitlements` when it isn't active with entitlements by then.
+    func completeSubscriptionPurchase() async -> Result<DuckDuckGoSubscription, StripePurchaseFlowError>
 }
 
 final class DefaultStripePurchaseFlow: StripePurchaseFlow {
-    private let subscriptionManager: any SubscriptionManager
+    /// The waits between attempts to activate the subscription, in seconds.
+    static let activationRetryDelays: [TimeInterval] = [1, 2, 3, 4]
 
-    init(subscriptionManager: any SubscriptionManager) {
+    private let subscriptionManager: any SubscriptionManager
+    private let wait: (TimeInterval) async -> Void
+
+    /// Creates the flow.
+    /// - Parameters:
+    ///   - subscriptionManager: The manager that refreshes the token and fetches the subscription.
+    ///   - wait: Waits the given number of seconds between activation attempts.
+    init(subscriptionManager: any SubscriptionManager,
+         wait: @escaping (TimeInterval) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }) {
         self.subscriptionManager = subscriptionManager
+        self.wait = wait
     }
 
     public func prepareSubscriptionPurchase(emailAccessToken: String?) async -> Result<PrepareResult, StripePurchaseFlowError> {
@@ -134,10 +153,38 @@ final class DefaultStripePurchaseFlow: StripePurchaseFlow {
         return !subscription.isActive
     }
 
-    public func completeSubscriptionPurchase() async {
+    public func completeSubscriptionPurchase() async -> Result<DuckDuckGoSubscription, StripePurchaseFlowError> {
         Logger.subscriptionStripePurchaseFlow.log("Completing subscription purchase")
-        _ = try? await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
-        _ = try? await subscriptionManager.getSubscription(forceRefresh: true)
-        NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
+        var delays = Self.activationRetryDelays[...]
+        while true {
+            if let subscription = await activeSubscriptionWithEntitlements() {
+                NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
+                return .success(subscription)
+            }
+            guard let delay = delays.popFirst() else { break }
+            await wait(delay)
+        }
+        Logger.subscriptionStripePurchaseFlow.error("Subscription not active or entitlements missing after the purchase")
+        return .failure(.missingEntitlements)
+    }
+
+    /// Refreshes the token and fetches the subscription.
+    /// - Returns: The subscription when it's active and the token carries entitlements, otherwise nil.
+    private func activeSubscriptionWithEntitlements() async -> DuckDuckGoSubscription? {
+        do {
+            let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localForceRefresh)
+            guard let subscription = try await subscriptionManager.getSubscription(forceRefresh: true) else {
+                Logger.subscriptionStripePurchaseFlow.log("No subscription yet")
+                return nil
+            }
+            guard subscription.isActive, !tokenContainer.decodedAccessToken.subscriptionEntitlements.isEmpty else {
+                Logger.subscriptionStripePurchaseFlow.log("Not activated yet. Subscription active: \(subscription.isActive, privacy: .public), has entitlements: \(!tokenContainer.decodedAccessToken.subscriptionEntitlements.isEmpty, privacy: .public)")
+                return nil
+            }
+            return subscription
+        } catch {
+            Logger.subscriptionStripePurchaseFlow.error("Failed to activate the subscription: \(String(describing: error), privacy: .public)")
+            return nil
+        }
     }
 }

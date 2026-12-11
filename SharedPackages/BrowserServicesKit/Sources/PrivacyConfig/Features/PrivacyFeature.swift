@@ -952,6 +952,8 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// including from a background task, so a session isn't lost when the app isn't opened for a long time.
     /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932925742163
     case authBackgroundTokenRefresh
+
+    case subscriptionWebViewAllowedDomains
 }
 
 public enum DuckPlayerSubfeature: String, PrivacySubfeature {

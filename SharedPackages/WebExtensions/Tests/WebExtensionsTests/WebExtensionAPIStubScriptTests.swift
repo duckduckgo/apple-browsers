@@ -309,6 +309,48 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("new URL('webkit-extension://abc/').protocol === 'webkit-extension:'")
     }
 
+    // MARK: - RoboForm Navigation Transitions
+
+    func testWhenRoboFormGetsACommittedNavigation_ThenItReportsALinkTransitionUnlessWebKitGaveOne() throws {
+        try installFakeOnCommitted()
+        try declareManifest(Self.roboFormManifest)
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        fireCommits("{ tabId: 1, frameId: 0, url: 'https://example.com/' }",
+                    "{ tabId: 1, frameId: 0, url: 'https://example.com/', transitionType: 'typed', transitionQualifiers: ['from_address_bar'] }")
+
+        try assertTrue("committed[0].transitionType === 'link' && committed[0].transitionQualifiers.length === 0")
+        try assertTrue("committed[0].url === 'https://example.com/'")
+        try assertTrue("committed[1].transitionType === 'typed' && committed[1].transitionQualifiers[0] === 'from_address_bar'")
+        try assertTrue("chrome.webNavigation.onCommitted.hasListener(recordCommit) === true")
+        try assertTrue("commitFilters[0].url[0].hostEquals === 'example.com'")
+    }
+
+    func testWhenRoboFormRemovesItsCommitListener_ThenItNoLongerHearsNavigations() throws {
+        try installFakeOnCommitted()
+        try declareManifest(Self.roboFormManifest)
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        context.evaluateScript("chrome.webNavigation.onCommitted.removeListener(recordCommit);")
+
+        try assertTrue("chrome.webNavigation.onCommitted.hasListener(recordCommit) === false")
+        try assertTrue("commitListeners.length === 0")
+    }
+
+    func testWhenTheExtensionIsNotRoboForm_ThenCommittedNavigationsAreLeftAlone() throws {
+        try installFakeOnCommitted()
+        try declareManifest("{ homepage_url: 'https://example.com' }")
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        fireCommits("{ tabId: 1, frameId: 0, url: 'https://example.com/' }")
+
+        try assertTrue("committed[0].transitionType === undefined")
+        try assertTrue("commitListeners[0] === recordCommit")
+    }
+
     // MARK: - Proton Pass Feature Flags
 
     func testWhenProtonPassRequestsFeatureFlags_ThenTheRequestCarriesItsChromeIdentifier() throws {
@@ -2623,6 +2665,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
     private static let featureFlagsURL = "https://pass.proton.me/api/feature/v2/frontend"
 
+    private static let roboFormManifest = "{ externally_connectable: { matches: ['https://*.roboform.com/*', 'https://*.roboform.eu/*'] } }"
+
     /// The Chrome Web Store identifier of Proton Pass, derived from the key below.
     private static let protonPassIdentifier = "ghmbeldphafepmbegfdlkpapadhbakde"
 
@@ -2735,6 +2779,42 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         globalThis.fetch = fakeFetch;
         """)
         try assertNoExceptions()
+    }
+
+    /// A `webNavigation.onCommitted` that keeps its listeners in `commitListeners`, like WebKit's.
+    private func installFakeOnCommitted() throws {
+        context.evaluateScript("""
+        var commitListeners = [];
+        var commitFilters = [];
+        chrome.webNavigation.onCommitted = {
+            addListener: function(listener, filter) {
+                commitListeners.push(listener);
+                commitFilters.push(filter);
+            },
+            removeListener: function(listener) {
+                commitListeners = commitListeners.filter(function(item) { return item !== listener; });
+            },
+            hasListener: function(listener) { return commitListeners.indexOf(listener) !== -1; }
+        };
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Registers `recordCommit` for `example.com`, which collects the details it gets in `committed`.
+    private func addRecordingCommitListener() throws {
+        context.evaluateScript("""
+        var committed = [];
+        function recordCommit(details) { committed.push(details); }
+        chrome.webNavigation.onCommitted.addListener(recordCommit, { url: [{ hostEquals: 'example.com' }] });
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Calls every `onCommitted` listener with each of `details`, JavaScript object literals, as WebKit does.
+    private func fireCommits(_ details: String...) {
+        for literal in details {
+            context.evaluateScript("commitListeners.forEach(function(listener) { listener(\(literal)); });")
+        }
     }
 
     /// Gives the page the manifest `literal`, a JavaScript object literal.

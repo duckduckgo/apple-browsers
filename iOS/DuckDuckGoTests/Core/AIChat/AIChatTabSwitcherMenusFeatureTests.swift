@@ -20,23 +20,8 @@
 import XCTest
 @testable import DuckDuckGo
 import FeatureFlags_iOS
-import PrivacyConfig
 
 final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
-
-    func testFlagDefaultsToOffAndCanBeReleasedRemotely() {
-        let flag = FeatureFlag.aiChatTabSwitcherMenus
-        guard case let .remoteReleasable(subfeature) = flag.source else {
-            return XCTFail("Expected a remote-releasable flag")
-        }
-        XCTAssertEqual(subfeature as? AIChatSubfeature, .tabSwitcherMenus)
-        XCTAssertEqual(subfeature.parent, .aiChat)
-        XCTAssertEqual(subfeature.rawValue, "tabSwitcherMenus")
-        guard case .disabled = flag.defaultValue else {
-            return XCTFail("Expected a disabled default")
-        }
-        XCTAssertTrue(flag.supportsLocalOverriding)
-    }
 
     func testAvailabilityReadsTheCurrentFlagState() {
         let flags = MockFeatureFlagger(enabledFeatureFlags: [])

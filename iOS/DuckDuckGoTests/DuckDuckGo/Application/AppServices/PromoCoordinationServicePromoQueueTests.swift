@@ -95,6 +95,28 @@ final class PromoCoordinationServicePromoQueueTests {
         #expect(manager.didCallPresentModalPromptIfNeeded)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(
+        "An admitted modal is no longer wanted after an intent mark or the end of its foreground",
+        .timeLimit(.minutes(1)),
+        arguments: [true, false]
+    )
+    func admittedModalIsRecheckedBeforePresentation(foregroundEnds: Bool) throws {
+        let launchSourceManager = LaunchSourceManager()
+        let service = makeService(launchSourceManager: launchSourceManager)
+
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
+        let stillWanted = try #require(manager.capturedStillWanted)
+        #expect(stillWanted())
+
+        if foregroundEnds {
+            launchSourceManager.endForeground()
+        } else {
+            launchSourceManager.markOpenedWithIntent()
+        }
+        #expect(!stillWanted())
+    }
+
     @available(iOS 16, *)
     @Test("Remote-message ownership blocks modal evaluation", .timeLimit(.minutes(1)))
     func remoteMessageBlocksModalEvaluation() throws {

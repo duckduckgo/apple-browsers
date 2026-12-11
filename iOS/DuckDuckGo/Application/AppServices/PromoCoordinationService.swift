@@ -146,7 +146,12 @@ final class PromoCoordinationService {
                 return
             }
 
-            modalPromptCoordinationManager.presentModalPromptIfNeeded(from: viewController, with: lease)
+            // A notification response or the end of the foreground can still arrive before the scheduled presentation.
+            modalPromptCoordinationManager.presentModalPromptIfNeeded(from: viewController, with: lease) { [launchSourceManager] in
+                launchSourceManager.source == .standard
+                    && foreground == launchSourceManager.currentForeground
+                    && !launchSourceManager.isOpenedWithIntent
+            }
         case .blockedByModal:
             Logger.modalPrompt.debug("[Modal Prompt Coordination] - Skipping modal prompt - A coordinated modal attempt already owns the slot.")
         case .blockedByRemoteMessage:

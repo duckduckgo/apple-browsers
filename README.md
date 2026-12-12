@@ -29,7 +29,7 @@ If you're not part of the DuckDuckGo team, you should provide your Apple develop
 
 ### Preview an iOS pull request
 
-To run the app built by iOS UI Tests, install Xcode with an iPhone 17 simulator runtime and sign in with `gh auth login`. The launcher uses macOS Bash and `jq`. Only run builds from PRs you trust.
+To run the app built by iOS UI Tests, install Xcode with a simulator runtime that supports iPhone 18 Pro and sign in with `gh auth login`. The launcher uses macOS Bash and `jq`. Only run builds from PRs you trust.
 
 Run the following command from the repository root. Replace `1234` with a PR number or URL.
 

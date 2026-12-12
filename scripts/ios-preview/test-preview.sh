@@ -102,7 +102,7 @@ case "$2" in
         elif [[ "$3" == devices ]]; then
             echo '{"devices":{"iOS":[{"udid":"OLD","name":"DDG PR #41"},{"udid":"OTHER","name":"DDG PR #43"}]}}'
         else
-            echo '{"runtimes":[{"isAvailable":true,"version":"27.2","identifier":"iOS-27-2","supportedDeviceTypes":[{"name":"iPhone 17"},{"name":"iPad (A16)"}]}]}'
+            echo '{"runtimes":[{"isAvailable":true,"version":"27.2","identifier":"iOS-27-2","supportedDeviceTypes":[{"name":"iPhone 18 Pro"},{"name":"iPad (A16)"}]}]}'
         fi ;;
     create) echo NEW ;;
     install) [[ -f "$4/Info.plist" && -z "${FAIL_INSTALL:-}" ]] ;;
@@ -209,6 +209,7 @@ expect eof
 exit [lindex [wait] 3]
 EXPECT
 grep -q '100%' output
+grep -q 'simctl create .* iPhone 18 Pro iOS-27-2$' calls
 grep -q 'simctl delete OLD' calls
 grep -q 'simctl shutdown NEW' calls
 grep -q 'simctl delete NEW' calls

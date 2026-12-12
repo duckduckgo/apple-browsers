@@ -7,7 +7,7 @@ BUNDLE=com.duckduckgo.mobile.ios
 SESSIONS="$HOME/Library/Caches/duckduckgo-ios-previews"
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
-device="iPhone 17"
+device="iPhone 18 Pro"
 profile='{"onboardingCompleted":true}'
 work=
 udid=
@@ -17,7 +17,7 @@ usage() {
     cat <<'HELP'
 Usage: preview-ios-pr <PR number or URL> [--ipad] [--internal]
 
-Run a trusted PR on a fresh iPhone 17 simulator. Requires Xcode and authenticated gh.
+Run a trusted PR on a fresh iPhone 18 Pro simulator. Requires Xcode and authenticated gh.
   --ipad       Use an iPad (A16).
   --internal   Enable internal user mode.
 

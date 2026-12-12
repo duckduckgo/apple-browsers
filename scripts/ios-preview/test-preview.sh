@@ -33,7 +33,8 @@ fi
 case "$4" in
     repos/duckduckgo/apple-browsers/pulls/42)
         echo '{"head":{"repo":{"full_name":"duckduckgo/apple-browsers","id":1},"sha":"abc"},"state":"open","draft":true}' |
-            jq --arg repo "${REPO_NAME:-duckduckgo/apple-browsers}" '.head.repo.full_name=$repo' ;;
+            jq --arg repo "${REPO_NAME:-duckduckgo/apple-browsers}" --arg body "${PR_BODY:-}" \
+                '.head.repo.full_name=$repo | .body=$body' ;;
     *'/ios_ui_tests.yml/runs?event=pull_request&head_sha=abc')
         jq -n --arg sha "${HEAD_SHA:-abc}" --argjson pr "${PR_NUMBER:-42}" --arg status "${RUN_STATUS:-in_progress}" '
           {workflow_runs:[{id:90,run_attempt:2,head_repository:{id:1},head_sha:$sha,pull_requests:[{number:$pr}],status:$status}]}' ;;
@@ -63,7 +64,7 @@ if [[ "$*" == *'https://api.github.com/repos/duckduckgo/apple-browsers/actions/a
     exit 0
 fi
 
-[[ "$*" == *'--parallel '* && "$*" == *'--config -'* ]]
+[[ "$*" == *'--parallel '* && "$*" == *'--parallel-max 8 '* && "$*" == *'--config -'* ]]
 zip="$FIXTURE/${ZIP:-preview.zip}"
 total=$(stat -f %z "$zip")
 while read -r option _ value; do
@@ -106,7 +107,11 @@ case "$2" in
         fi ;;
     create) echo NEW ;;
     install) [[ -f "$4/Info.plist" && -z "${FAIL_INSTALL:-}" ]] ;;
-    bootstatus|launch|shutdown|delete) ;;
+    launch) [[ $# == 6 && "$5" == -launchProfile ]] ;;
+    spawn)
+        [[ "$3 $4 $5" == 'NEW log show' && "$*" == *LaunchProfile* ]]
+        echo "DuckDuckGo [LaunchProfile] ${PROFILE_RESULT:-LAUNCH_PROFILE_APPLIED keys=onboardingCompleted,internalUser,tabs}" ;;
+    bootstatus|shutdown|delete) ;;
     *) exit 1 ;;
 esac
 MOCK
@@ -137,7 +142,7 @@ echo "PASS PR validation, CI status and checksum errors"
 
 : > transfers
 "$preview" --ipad https://github.com/duckduckgo/apple-browsers/pull/42/files --internal </dev/null > output
-[[ $(grep -c '^redirect$' transfers) == 1 && $(grep -c '^[0-9]*-[0-9]*$' transfers) == 4 ]]
+[[ $(grep -c '^redirect$' transfers) == 1 && $(grep -c '^[0-9]*-[0-9]*$' transfers) == 8 ]]
 if grep -q fallback transfers; then exit 1; fi
 grep -q 'simctl create .*iPad (A16)' calls
 grep -q 'simctl launch NEW .*"internalUser":true' calls
@@ -240,3 +245,100 @@ expect eof
 EXPECT
 grep -q 'simctl delete NEW' calls
 echo "PASS download meter, cleanup on Return and Ctrl+C, and interrupted-session recovery"
+
+preview_with_profile() {
+    : > calls
+    PREVIEW="$preview" ANSWER="$1" OPTIONS="${2:-}" /usr/bin/expect <<'EXPECT' > output
+set timeout 10
+spawn $env(PREVIEW) 42 {*}$env(OPTIONS)
+expect_before timeout {exit 1}
+expect {
+    -exact "Apply this PR's launch profile?" {send "$env(ANSWER)\r"; exp_continue}
+    -exact "Press Return" {send "\r"}
+    eof {exit [lindex [wait] 3]}
+}
+expect eof
+exit [lindex [wait] 3]
+EXPECT
+}
+
+export PR_BODY
+PR_BODY=$(cat <<'BODY'
+### Testing Steps
+<details><summary>Launch profile</summary>
+
+```json
+{
+  "settings": { "theme": "dark", "addressBarPosition": "bottom" },
+  "tabs": ["https://duckduckgo.com/", "https://duckduckgo.com/?q=swift+lang"]
+}
+```
+
+</details>
+BODY
+)
+preview_with_profile y
+grep -qF 'LAUNCH_PROFILE_APPLIED' output
+sed -n 's/^simctl launch .* -launchProfile //p' calls | jq -e '
+    .onboardingCompleted == true and .settings.theme == "dark"
+    and .tabs[-1] == "https://duckduckgo.com/?q=swift+lang"
+' >/dev/null
+PR_BODY="$PR_BODY$PR_BODY" preview_with_profile y
+grep -qF 'Skipping PR launch profile' output
+grep -qF -- '-launchProfile {"onboardingCompleted":true}' calls
+
+# Only the named block counts. GitHub descriptions can use CRLF line endings.
+PR_BODY=$(awk '{printf "%s\r\n", $0}' <<'BODY'
+### Testing Steps
+<!-- <details><summary>Launch profile</summary>example</details> -->
+<details><summary>Other JSON</summary>
+```json
+{"other":true}
+```
+</details>
+<details>
+<summary>Launch profile</summary>
+
+```json
+{
+  "onboardingCompleted": false,
+  "internalUser": false,
+  "tabs": ["https://example.com/?q=one+two&ia=images"]
+}
+```
+</details>
+BODY
+)
+preview_with_profile y --internal
+grep -qF 'Apply this PR' output
+grep -qF 'LAUNCH_PROFILE_APPLIED' output
+grep -qF -- '-launchProfile {"onboardingCompleted":false,"internalUser":true,"tabs":["https://example.com/?q=one+two&ia=images"]}' calls
+preview_with_profile "" --internal
+grep -qF 'Apply this PR' output
+grep -qF -- '-launchProfile {"onboardingCompleted":true,"internalUser":true}' calls
+if grep -q 'simctl spawn' calls; then exit 1; fi
+: > calls
+"$preview" 42 </dev/null > output
+grep -qF 'no terminal' output
+grep -qF -- '-launchProfile {"onboardingCompleted":true}' calls
+if PROFILE_RESULT='LAUNCH_PROFILE_FAILED Unknown key' preview_with_profile yes; then exit 1; fi
+grep -qF 'LAUNCH_PROFILE_FAILED Unknown key' output
+grep -qF 'simctl delete NEW' calls
+if grep -q 'is ready' output; then exit 1; fi
+echo "PASS launch profile confirmation, CLI override, opt-out and app rejection"
+
+for invalid in '"/some/path.json"' '{invalid}' '[]'; do
+    PR_BODY=$(cat <<'BODY'
+<details><summary>Launch profile</summary>
+```json
+INVALID_JSON
+```
+</details>
+BODY
+)
+    PR_BODY=${PR_BODY/INVALID_JSON/$invalid}
+    preview_with_profile y --internal
+    grep -qF 'Skipping PR launch profile' output
+    grep -qF -- '-launchProfile {"onboardingCompleted":true,"internalUser":true}' calls
+done
+echo "PASS invalid PR profiles use the usual preview"

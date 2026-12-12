@@ -37,7 +37,9 @@ Run the following command from the repository root. Replace `1234` with a PR num
 ./scripts/preview-ios-pr 1234
 ```
 
-Add `--ipad` for an iPad (A16) or `--internal` for internal user mode.
+If the PR includes a [Launch profile under Testing Steps](.claude/skills/ddg-ios-launch-profile/SKILL.md#in-a-pr), review the settings and URLs in Terminal. Type `y` to apply them or press Return to use the usual preview. Without a terminal, the launcher skips the PR profile.
+
+Add `--ipad` for an iPad (A16) or `--internal` to enable internal user mode even if the profile turns it off.
 
 Each preview creates a temporary simulator. Press Return or Ctrl+C to shut it down and delete it.
 

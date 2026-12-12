@@ -1,26 +1,39 @@
 #!/bin/bash
-# Launch the app built by iOS UI Tests without building or switching branches.
+# Preview the app built by iOS UI Tests without building or switching branches.
+# Keep this compatible with macOS /bin/bash (3.2).
 set -euo pipefail
 
 REPO=duckduckgo/apple-browsers
 BUNDLE=com.duckduckgo.mobile.ios
 SESSIONS="$HOME/Library/Caches/duckduckgo-ios-previews"
+DOWNLOAD_STREAMS=8
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
+# Options and metadata for this preview.
+pr=
 device="iPhone 18 Pro"
 profile='{"onboardingCompleted":true}'
+profile_from_pr=false
+pr_info=
+artifact=
+app_path=
+
+# The exit handler needs these even if a step fails halfway through.
 work=
 udid=
 download_pid=
+
+# --- Command line ---
 
 usage() {
     cat <<'HELP'
 Usage: preview-ios-pr <PR number or URL> [--ipad] [--internal]
 
-Run a trusted PR on a fresh iPhone 18 Pro simulator. Requires Xcode and authenticated gh.
+Run a trusted PR on a fresh iPhone 18 Pro simulator. Requires Xcode, jq and authenticated gh.
   --ipad       Use an iPad (A16).
-  --internal   Enable internal user mode.
+  --internal   Enable internal user mode, overriding the PR's launch profile.
 
+If the PR includes a launch profile, review it and type y to apply it.
 Press Return or Ctrl+C to shut down and delete the preview's simulator.
 Without a terminal, stop the script or shut down the simulator.
 HELP
@@ -31,123 +44,278 @@ die() {
     exit 1
 }
 
-api() {
-    gh api --hostname github.com "repos/$REPO/$1"
+confirm() {
+    local answer
+    read -r -p "$1 [y/N] " answer || return 1
+    case "$answer" in
+        y|Y|yes|Yes|YES) return 0 ;;
+        *) return 1 ;;
+    esac
 }
+
+parse_arguments() {
+    local value="" argument
+    for argument in "$@"; do
+        case "$argument" in
+            --help|-h)
+                usage
+                exit 0
+                ;;
+            --ipad)
+                device="iPad (A16)"
+                ;;
+            --internal)
+                profile='{"onboardingCompleted":true,"internalUser":true}'
+                ;;
+            -*)
+                die "Unknown option $argument. See --help."
+                ;;
+            *)
+                [[ -z "$value" ]] || die "Expected one PR."
+                value=$argument
+                ;;
+        esac
+    done
+
+    # Accept 123, #123 or a link to this repo's PR, including /files and fragments.
+    value=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<< "$value")
+    local number='^#?([1-9][0-9]*)$'
+    local link='^https://github\.com/duckduckgo/apple-browsers/pull/([1-9][0-9]*)([/?#][^[:space:]]*)?$'
+    if [[ "$value" =~ $number || "$value" =~ $link ]]; then
+        pr=${BASH_REMATCH[1]}
+    else
+        die "Expected a PR number or https://github.com/$REPO/pull/…"
+    fi
+
+    command -v gh >/dev/null || die "Install the GitHub CLI and run gh auth login."
+    command -v jq >/dev/null || die "Install jq to read GitHub and simulator metadata."
+}
+
+# --- Session cleanup ---
 
 simctl() {
     xcrun simctl "$@"
 }
 
 remove_device() {
-    simctl shutdown "$1" 2>/dev/null || true
-    simctl delete "$1"
-    echo "Removed preview simulator $1."
+    local id=$1
+    # The user may have already shut down the simulator.
+    simctl shutdown "$id" 2>/dev/null || true
+    simctl delete "$id"
+    echo "Removed preview simulator $id."
 }
 
 cleanup() {
+    # Let cleanup finish even if the user presses Ctrl+C again.
     trap - EXIT
     trap '' INT TERM HUP
     if [[ -n "$download_pid" ]]; then
         kill "$download_pid" 2>/dev/null || true
         wait "$download_pid" 2>/dev/null || true
     fi
-    if [[ -n "$work" ]]; then rm -rf -- "$work"; fi
+    if [[ -n "$work" ]]; then
+        rm -rf -- "$work"
+    fi
     if [[ -n "$udid" ]]; then
         remove_device "$udid"
         rm -f -- "$SESSIONS/$udid.session"
     fi
 }
 
-# A force quit can bypass the exit trap. Only offer devices recorded by this tool.
+# A force quit can bypass cleanup. Only offer devices recorded by this tool.
 recover_sessions() {
-    local marker pid id name answer
+    local marker pid id name
     for marker in "$SESSIONS"/*.session; do
         [[ -f "$marker" ]] || continue
-        pid=$(<"$marker")
+        pid=$(cat "$marker")
         [[ "$pid" =~ ^[1-9][0-9]*$ ]] || continue
-        if kill -0 "$pid" 2>/dev/null; then continue; fi
-        id=${marker##*/}
-        id=${id%.session}
+
+        # A running launcher still owns this device.
+        if kill -0 "$pid" 2>/dev/null; then
+            continue
+        fi
+
+        id=$(basename "$marker" .session)
         name=$(simctl list devices --json | jq -r --arg id "$id" '
-            .devices[][] | select(.udid == $id and (.name | startswith("DDG PR #"))) | .name')
+            .devices[][]
+            | select(.udid == $id and (.name | startswith("DDG PR #")))
+            | .name')
         if [[ -n "$name" ]]; then
-            read -r -p "Remove interrupted preview $name? [y/N] " answer
-            [[ "$answer" == [yY] ]] || continue
+            confirm "Remove interrupted preview $name?" || continue
             remove_device "$id"
         fi
         rm -f -- "$marker"
     done
 }
 
+# --- Find the build for the current PR commit ---
+
+api() {
+    gh api --hostname github.com "repos/$REPO/$1"
+}
+
 find_artifact() {
-    api "$run_path/artifacts?name=$1" | jq -c --arg name "$1" '.artifacts[] | select(.name == $name)'
+    local run_path=$1 name=$2
+    api "$run_path/artifacts?name=$name" |
+        jq -c --arg name "$name" '.artifacts[] | select(.name == $name)'
 }
 
 # UI tests can still be running after the app is ready. Only the build and packaging jobs matter.
 check_jobs() {
+    local run_path=$1 attempt=$2
     local jobs name status
     jobs=$(api "$run_path/attempts/$attempt/jobs?per_page=100")
     for name in "Build UI Tests" "Package iOS preview"; do
-        status=$(jq -r --arg name "$name" '.jobs[] | select(.name == $name) | .conclusion // .status' <<< "$jobs")
+        status=$(jq -r --arg name "$name" '
+            .jobs[] | select(.name == $name) | .conclusion // .status' <<< "$jobs")
         case "$status" in
             "") continue ;;
             queued|waiting|pending|in_progress|requested)
-                die "$name is ${status//_/ }. Retry when it finishes." ;;
+                die "$name is ${status//_/ }. Retry when it finishes."
+                ;;
             skipped)
-                if [[ "$draft" == true ]]; then
+                if [[ $(jq -r .draft <<< "$pr_info") == true ]]; then
                     die "CI skipped this draft. Mark it ready for review to run the iOS checks."
                 fi
-                die "$name was skipped. Check the run above." ;;
-            success) ;;
-            *) die "$name ended with status $status. Check the run above." ;;
+                die "$name was skipped. Check the run above."
+                ;;
+            success)
+                if [[ "$name" == "Package iOS preview" ]]; then
+                    die "The preview is missing or was deleted. Check the packaging step above."
+                fi
+                ;;
+            *)
+                die "$name ended with status $status. Check the run above."
+                ;;
         esac
-        if [[ "$name" == "Package iOS preview" ]]; then
-            die "The preview is missing or was deleted. Check the packaging step above."
-        fi
     done
 }
 
 find_build() {
-    local info repo_id sha run run_id run_status draft attempt run_path
-    info=$(api "pulls/$pr")
-    [[ $(jq -r '.head.repo.full_name' <<< "$info") == "$REPO" ]] || die "Only same-repository PRs are supported."
-    [[ $(jq -r .state <<< "$info") == open ]] || die "This PR is closed."
-    sha=$(jq -r .head.sha <<< "$info")
-    repo_id=$(jq -r .head.repo.id <<< "$info")
-    draft=$(jq -r .draft <<< "$info")
+    local repo_id sha run run_id run_path attempt
+    pr_info=$(api "pulls/$pr")
+    if [[ $(jq -r '.head.repo.full_name' <<< "$pr_info") != "$REPO" ]]; then
+        die "Only same-repository PRs are supported."
+    fi
+    [[ $(jq -r .state <<< "$pr_info") == open ]] || die "This PR is closed."
+
+    # A commit can appear in more than one PR. Match both the commit and the PR.
+    sha=$(jq -r .head.sha <<< "$pr_info")
+    repo_id=$(jq -r .head.repo.id <<< "$pr_info")
     run=$(api "actions/workflows/ios_ui_tests.yml/runs?event=pull_request&head_sha=$sha" |
-        jq -r --arg sha "$sha" --argjson repo "$repo_id" --argjson pr "$pr" '
-            first(.workflow_runs[] | select(.head_sha == $sha and .head_repository.id == $repo
-                and any(.pull_requests[]; .number == $pr))) | [.id, .run_attempt, .status] | @tsv')
+        jq -c --arg sha "$sha" --argjson repo "$repo_id" --argjson pr "$pr" '
+            first(.workflow_runs[]
+                | select(.head_sha == $sha and .head_repository.id == $repo)
+                | select(any(.pull_requests[]; .number == $pr)))')
     if [[ -z "$run" ]]; then
         die "No iOS UI test run yet for PR #$pr at ${sha:0:10}. CI may be starting or the changed files may not trigger iOS tests."
     fi
-    read -r run_id attempt run_status <<< "$run"
+
+    run_id=$(jq -r .id <<< "$run")
+    attempt=$(jq -r .run_attempt <<< "$run")
     run_path="actions/runs/$run_id"
     echo "PR #$pr · head ${sha:0:10} · https://github.com/$REPO/$run_path"
 
-    artifact=$(find_artifact "ios-preview-pr-$pr")
+    artifact=$(find_artifact "$run_path" "ios-preview-pr-$pr")
     if [[ -z "$artifact" ]]; then
-        check_jobs
-        [[ "$run_status" == completed ]] || die "The preview isn't ready yet. Check the run above and retry shortly."
+        check_jobs "$run_path" "$attempt"
+        if [[ $(jq -r .status <<< "$run") != completed ]]; then
+            die "The preview isn't ready yet. Check the run above and retry shortly."
+        fi
+
         # Older runs have no packaging job. Accept only this run's exact build attempt.
-        artifact=$(find_artifact "ios-ui-tests-build-$run_id-$attempt")
+        artifact=$(find_artifact "$run_path" "ios-ui-tests-build-$run_id-$attempt")
         [[ -n "$artifact" ]] || die "No preview available for this run. A new iOS UI build is needed."
     fi
     [[ $(jq -r .expired <<< "$artifact") == false ]] || die "This build has expired. A new iOS UI build is needed."
 }
 
+# --- Optional launch profile from the PR description ---
+
+# Follow the Testing Steps convention in .claude/skills/ddg-ios-launch-profile.
+# Ignore template comments and JSON examples outside the named details block.
+launch_profile_blocks() {
+    jq -c '
+        .body // ""
+        | gsub("<!--.*?-->"; ""; "m")
+        | [scan("<details>\\s*<summary>\\s*Launch profile\\s*</summary>(.*?)</details>"; "im") | .[0]]
+    ' <<< "$pr_info"
+}
+
+parse_launch_profile() {
+    # The app also accepts file paths. Only let a PR supply an inline JSON object.
+    jq -ce --argjson defaults "$profile" '
+        select(length == 1)
+        | .[0]
+        | split("\n")
+        | map(gsub("^\\s+|\\s+$"; "") | select(length > 0))
+        | select((.[0] | ascii_downcase) == "```json" and .[-1] == "```")
+        | .[1:-1] | join("\n")
+        | fromjson
+        | select(type == "object" and length > 0)
+
+        # An author can request onboarding. An explicit --internal always wins.
+        | $defaults + .
+        | if $defaults.internalUser then .internalUser = true else . end
+    '
+}
+
+offer_launch_profile() {
+    local blocks candidate
+    blocks=$(launch_profile_blocks)
+    if [[ "$blocks" == '[]' ]]; then
+        return
+    fi
+    if [[ ! -t 0 ]]; then
+        echo "Skipping the PR launch profile because there is no terminal."
+        return
+    fi
+    if ! candidate=$(parse_launch_profile <<< "$blocks" 2>/dev/null); then
+        echo "Skipping PR launch profile. Expected one Launch profile block with a fenced JSON object." >&2
+        return
+    fi
+
+    echo "Launch settings for PR #$pr"
+    jq -aM . <<< "$candidate"
+    if confirm "Apply this PR's launch profile?"; then
+        profile=$candidate
+        profile_from_pr=true
+    fi
+}
+
+# The app validates the profile. A successful simctl launch only means the process started.
+check_launch_profile() {
+    local result deadline=$((SECONDS + 60))
+    while (( SECONDS < deadline )); do
+        result=$(simctl spawn "$udid" log show --last 1m --style compact \
+            --predicate "subsystem == \"$BUNDLE\" AND category == \"LaunchProfile\"" 2>/dev/null |
+            grep -o 'LAUNCH_PROFILE_.*' | tail -n 1) || true
+        case "$result" in
+            LAUNCH_PROFILE_APPLIED*)
+                echo "$result"
+                return 0
+                ;;
+            LAUNCH_PROFILE_FAILED*) die "$result" ;;
+        esac
+        sleep 1
+    done
+    die "The app did not confirm the launch profile within 60 seconds. Try again without the profile."
+}
+
+# --- Artifact download and verification ---
+
+# Sum the files on disk so the progress bar covers all transfers, including a single retry.
 show_progress() {
     local total=$1 elapsed=$2
     shift 2
     stat -f %z "$@" | awk -v total="$total" -v elapsed="$elapsed" '
-    { bytes += $1 }
-    END {
-        ratio = bytes / total
-        printf "\r[%-24s] %4d%%  %.1f/%.1f MB  %.1f MB/s  ", substr("########################", 1, 24 * ratio),
-            ratio * 100, bytes / 1e6, total / 1e6, bytes / 1e6 / (elapsed > 0 ? elapsed : 1)
-    }' >&2
+        { bytes += $1 }
+        END {
+            ratio = bytes / total
+            bar = substr("########################", 1, 24 * ratio)
+            speed = bytes / 1e6 / (elapsed > 0 ? elapsed : 1)
+            printf "\r[%-24s] %4d%%  %.1f/%.1f MB  %.1f MB/s  ", bar, ratio * 100, bytes / 1e6, total / 1e6, speed
+        }' >&2
 }
 
 wait_for_download() {
@@ -166,134 +334,201 @@ wait_for_download() {
     return "$status"
 }
 
-download_parts() {
-    local path=$1 size=$2 zip=$3 url i first last
-    local parts
-    parts=("$work"/part.{0..3})
+# Request one signed URL for all ranges. Only api.github.com receives the GitHub token.
+# Pass the token and the signed URL on stdin to keep them out of process listings.
+artifact_url() {
+    local path=$1
+    gh auth token --hostname github.com |
+        sed 's/^/Authorization: Bearer /' |
+        curl -q --fail --silent --show-error --max-time 15 \
+            --header @- --output /dev/null --write-out '%{redirect_url}' \
+            "https://api.github.com/$path"
+}
 
-    # Request the redirect once. Only api.github.com receives the GitHub token.
-    # Pass both credentials and signed URLs through stdin, outside process arguments.
-    url=$(gh auth token --hostname github.com | sed 's/^/Authorization: Bearer /' |
-        curl -qfsS --max-time 15 --header @- --output /dev/null --write-out '%{redirect_url}' \
-            "https://api.github.com/$path") || return 1
+# A proxy may ignore a range or send the wrong bytes. Check each response before joining.
+verify_part() {
+    local index=$1 first=$2 last=$3 size=$4
+    local headers="$work/headers.$index"
+    local expected_size=$((last - first + 1))
+
+    grep -Eq '^HTTP/[^ ]+ 206([[:space:]]|$)' "$headers" || return 1
+    grep -Eiq "^content-range: bytes $first-$last/${size}[[:space:]]*$" "$headers" || return 1
+    [[ $(stat -f %z "$work/part.$index") == "$expected_size" ]]
+}
+
+download_parts() {
+    local path=$1 size=$2 zip=$3
+    local url i first last
+    local parts=() starts=() ends=()
+
+    url=$(artifact_url "$path") || return 1
     [[ "$url" == https://* && "$url" != *[[:space:]]* ]] || return 1
 
-    # One curl process owns all transfers so our exit trap can cancel them together.
+    # HTTP ranges include both ends. Divide the offsets before subtracting one
+    # so that even an uneven split covers every byte exactly once.
+    for ((i=0; i<DOWNLOAD_STREAMS; i++)); do
+        parts[i]="$work/part.$i"
+        starts[i]=$((size * i / DOWNLOAD_STREAMS))
+        ends[i]=$((size * (i + 1) / DOWNLOAD_STREAMS - 1))
+    done
     touch "${parts[@]}" || return 1
-    for i in 0 1 2 3; do
-        first=$((size * i / 4))
-        last=$((size * (i + 1) / 4 - 1))
-        if (( i > 0 )); then echo next; fi
-        printf '%s\n' "url = $url" "range = $first-$last" "output = part.$i" \
-            "max-filesize = $((last - first + 1))" "dump-header = headers.$i" \
-            'connect-timeout = 15' 'speed-limit = 1024' 'speed-time = 30' fail silent
+
+    # Each "next" starts a new request in curl's config. One curl process owns
+    # all transfers so the exit handler can cancel them together.
+    for ((i=0; i<DOWNLOAD_STREAMS; i++)); do
+        first=${starts[i]}
+        last=${ends[i]}
+        if (( i > 0 )); then
+            echo next
+        fi
+        printf '%s\n' \
+            "url = $url" \
+            "range = $first-$last" \
+            "output = part.$i" \
+            "max-filesize = $((last - first + 1))" \
+            "dump-header = headers.$i" \
+            'connect-timeout = 15' \
+            'speed-limit = 1024' \
+            'speed-time = 30' \
+            fail silent
     done | (
         cd "$work" || exit 1
-        exec curl -q --parallel --parallel-immediate --parallel-max 4 --fail-early --config -
+        exec curl -q --parallel --parallel-immediate --parallel-max "$DOWNLOAD_STREAMS" --fail-early --config -
     ) &
     download_pid=$!
     wait_for_download "$size" "${parts[@]}" || return 1
 
-    for i in 0 1 2 3; do
-        first=$((size * i / 4))
-        last=$((size * (i + 1) / 4 - 1))
-        grep -Eq '^HTTP/[^ ]+ 206([[:space:]]|$)' "$work/headers.$i" || return 1
-        grep -Eiq "^content-range: bytes $first-$last/${size}[[:space:]]*$" "$work/headers.$i" || return 1
-        [[ $(stat -f %z "${parts[$i]}") == "$((last - first + 1))" ]] || return 1
+    for ((i=0; i<DOWNLOAD_STREAMS; i++)); do
+        verify_part "$i" "${starts[i]}" "${ends[i]}" "$size" || return 1
     done
     cat "${parts[@]}" > "$zip"
 }
 
-download_app() {
-    local id size digest path zip="$work/artifact.zip" member=DuckDuckGo.tar.xz relative=DuckDuckGo.app
+download_artifact() {
+    local zip=$1
+    local id size digest path checksum
     id=$(jq -r .id <<< "$artifact")
     size=$(jq -r .size_in_bytes <<< "$artifact")
     digest=$(jq -r .digest <<< "$artifact")
-    [[ "$size" =~ ^[1-9][0-9]*$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || die "Missing artifact size or SHA-256."
+    if [[ ! "$size" =~ ^[1-9][0-9]*$ || ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        die "Missing artifact size or SHA-256."
+    fi
+
     echo "Downloading $(jq -r .name <<< "$artifact") ($(( (size + 500000) / 1000000 )) MB)…"
     path="repos/$REPO/actions/artifacts/$id/zip"
     if ! download_parts "$path" "$size" "$zip"; then
         echo "Parallel download unavailable. Retrying with one connection…" >&2
-        : > "$zip"
         gh api --hostname github.com "$path" > "$zip" &
         download_pid=$!
         wait_for_download "$size" "$zip" || die "GitHub download failed. Check your connection and gh authentication."
     fi
     rm -f -- "$work"/part.*
+
     [[ $(stat -f %z "$zip") == "$size" ]] || die "Incomplete download."
-    [[ "sha256:$(shasum -a 256 "$zip" | cut -d ' ' -f1)" == "$digest" ]] || die "Artifact SHA-256 differs from GitHub."
+    checksum=$(shasum -a 256 "$zip" | cut -d ' ' -f1)
+    [[ "sha256:$checksum" == "$digest" ]] || die "Artifact SHA-256 differs from GitHub."
+}
+
+extract_app() {
+    local zip=$1
+    local member relative
     echo "Verified SHA-256. Extracting DuckDuckGo.app…"
     if [[ $(jq -r .name <<< "$artifact") == ios-ui-tests-build-* ]]; then
         member=build-products.tar.gz
         relative=Build/Products/Debug-iphonesimulator/DuckDuckGo.app
+    else
+        member=DuckDuckGo.tar.xz
+        relative=DuckDuckGo.app
     fi
+
     unzip -p "$zip" "$member" | tar -xf - -C "$work" "$relative"
-    app="$work/$relative"
-    [[ $(plutil -extract CFBundleIdentifier raw "$app/Info.plist") == "$BUNDLE" &&
-       $(plutil -extract DTPlatformName raw "$app/Info.plist") == iphonesimulator ]] || die "Unexpected app or platform."
-    echo "CI build SDK: $(plutil -extract DTSDKName raw "$app/Info.plist")"
+    app_path="$work/$relative"
+    local plist="$app_path/Info.plist"
+    [[ $(plutil -extract CFBundleIdentifier raw "$plist") == "$BUNDLE" ]] || die "Unexpected app."
+    [[ $(plutil -extract DTPlatformName raw "$plist") == iphonesimulator ]] || die "Unexpected platform."
+    echo "CI build SDK: $(plutil -extract DTSDKName raw "$plist")"
 }
 
-launch() {
-    local runtime name developer hub app
-    runtime=$(simctl list runtimes --json | jq -r --arg device "$device" '
-        [.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]?; .name == $device))]
-        | max_by(.version | split(".") | map(tonumber)) | .identifier // empty')
-    [[ -n "$runtime" ]] || die "No installed simulator runtime supports $device."
-    work=$(mktemp -d "${TMPDIR:-/tmp}/preview-ios-pr.XXXXXXXX")
-    download_app
+# --- Temporary simulator ---
 
-    name="DDG PR #$pr · $device"
-    udid=$(simctl create "$name" "$device" "$runtime")
-    mkdir -p "$SESSIONS"
-    echo "$$" > "$SESSIONS/$udid.session"
-    echo "Booting $name on ${runtime##*.} ($udid)…"
-    simctl bootstatus "$udid" -b >/dev/null
+# Compare version numbers numerically so 27.10 sorts after 27.9.
+latest_runtime() {
+    simctl list runtimes --json | jq -r --arg device "$device" '
+        [.runtimes[]
+            | select(.isAvailable)
+            | select(any(.supportedDeviceTypes[]?; .name == $device))]
+        | max_by(.version | split(".") | map(tonumber))
+        | .identifier // empty'
+}
+
+open_simulator() {
+    local developer hub
     developer=${DEVELOPER_DIR:-$(xcode-select -p)}
-    hub="${developer%/*}/Applications/DeviceHub.app"
+    hub="$(dirname "$developer")/Applications/DeviceHub.app"
     if [[ -d "$hub" ]]; then
         open -a "$hub" "devices://device/open?id=$udid"
     else
         open -a Simulator --args -CurrentDeviceUDID "$udid"
     fi
-    simctl install "$udid" "$app"
+}
+
+launch_preview() {
+    local runtime=$1
+    local name="DDG PR #$pr · $device"
+    udid=$(simctl create "$name" "$device" "$runtime")
+    mkdir -p "$SESSIONS"
+    echo "$$" > "$SESSIONS/$udid.session"
+
+    echo "Booting $name on ${runtime##*.} ($udid)…"
+    simctl bootstatus "$udid" -b >/dev/null
+    open_simulator
+    simctl install "$udid" "$app_path"
     simctl launch "$udid" "$BUNDLE" -launchProfile "$profile"
-    rm -rf -- "$work"
-    work=
+    if [[ "$profile_from_pr" == true ]]; then
+        check_launch_profile
+    fi
     echo "$name is ready."
+}
+
+wait_for_exit() {
     if [[ -t 0 ]]; then
         read -r -p "Press Return to shut down and delete the preview's simulator" || true
-    else
-        echo "Stop this process or shut down the simulator to finish."
-        while simctl list devices --json | jq -e --arg id "$udid" \
-            'any(.devices[][]; .udid == $id and .state == "Booted")' >/dev/null; do
-            sleep 2
-        done
+        return
     fi
+
+    echo "Stop this process or shut down the simulator to finish."
+    while simctl list devices --json | jq -e --arg id "$udid" \
+        'any(.devices[][]; .udid == $id and .state == "Booted")' >/dev/null; do
+        sleep 2
+    done
 }
+
+# --- Run the preview ---
 
 main() {
-    local value='' pattern pr artifact
-    while (( $# )); do
-        case "$1" in
-            --help|-h) usage; exit 0 ;;
-            --ipad) device="iPad (A16)" ;;
-            --internal) profile='{"onboardingCompleted":true,"internalUser":true}' ;;
-            -*) die "Unknown option $1. See --help." ;;
-            *) [[ -z "$value" ]] || die "Expected one PR."; value=$1 ;;
-        esac
-        shift
-    done
-    pattern='^[[:space:]]*(https://github\.com/duckduckgo/apple-browsers/pull/|#)?([1-9][0-9]*)([/?#][^[:space:]]*)?[[:space:]]*$'
-    [[ "$value" =~ $pattern ]] || die "Expected a PR number or https://github.com/$REPO/pull/…"
-    pr=${BASH_REMATCH[2]}
-    command -v gh >/dev/null || die "Install the GitHub CLI and run gh auth login."
-    command -v jq >/dev/null || die "Install jq to read GitHub and simulator metadata."
-    if [[ -t 0 ]]; then recover_sessions; fi
+    local runtime
+    parse_arguments "$@"
+    if [[ -t 0 ]]; then
+        recover_sessions
+    fi
+
     find_build
-    launch
+    offer_launch_profile
+    runtime=$(latest_runtime)
+    [[ -n "$runtime" ]] || die "No installed simulator runtime supports $device."
+
+    work=$(mktemp -d "${TMPDIR:-/tmp}/preview-ios-pr.XXXXXXXX")
+    download_artifact "$work/artifact.zip"
+    extract_app "$work/artifact.zip"
+    launch_preview "$runtime"
+
+    # The simulator has its own copy now. Free the download while the reviewer tests.
+    rm -rf -- "$work"
+    work=
+    wait_for_exit
 }
 
+# All exits, including Ctrl+C, run the same cleanup.
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM

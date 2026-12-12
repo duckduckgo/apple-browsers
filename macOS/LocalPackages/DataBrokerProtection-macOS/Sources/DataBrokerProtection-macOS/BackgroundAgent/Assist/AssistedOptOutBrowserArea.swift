@@ -161,6 +161,7 @@ struct AssistedOptOutAddress: View {
 @MainActor
 struct AssistedOptOutStatus: View {
     @Environment(\.designSystemPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var session: AssistedOptOutSession
 
     var body: some View {
@@ -171,10 +172,10 @@ struct AssistedOptOutStatus: View {
             AssistedOptOutAgentPill(text: session.isOnLastStep ? AssistedOptOutText.waitingForBroker(session.broker.name)
                                                              : AssistedOptOutText.agentInControl)
         case .userTurn:
-            pill(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
+            pill(label(AssistedOptOutText.waitingForYou, dot: AssistedOptOutColor.waiting))
                 .opacity(0.8)
         case .submitted:
-            pill(label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette)))
+            pill(label(AssistedOptOutText.finished, dot: AssistedOptOutColor.done(colorScheme)))
                 .opacity(0.8)
         case .failed:
             pill(label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette)))

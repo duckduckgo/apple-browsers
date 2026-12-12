@@ -299,15 +299,23 @@ private struct AssistedOptOutRecordCard: View {
     }
 }
 
+enum AssistedOptOutColor {
+    static let waiting = RebrandingColor.Pollen.pollen60
+
+    static func done(_ colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? RebrandingColor.Green.green40 : RebrandingColor.Green.green50
+    }
+}
+
 /// The record once its removal request is sent.
 @MainActor
 private struct AssistedOptOutSentCard: View {
     @Environment(\.designSystemPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     let record: AssistedOptOut.Record?
     let brokerName: String
 
     var body: some View {
-        let green = Color(designSystemColor: .statusGreen, palette: palette)
         AssistedOptOutRecordRow(record: record, brokerName: brokerName, state: .done, showsDetails: false,
                                 markerReveal: .spring(response: 0.38, dampingFraction: 0.55).delay(0.3)) {
             Text(AssistedOptOutText.requestSent)
@@ -317,8 +325,10 @@ private struct AssistedOptOutSentCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(green.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(green.opacity(0.25), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16).fill(colorScheme == .dark ? Color(designSystemColor: .surfaceTertiary, palette: palette)
+                                                                                  : RebrandingColor.Lilypad.lilypad0))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(colorScheme == .dark ? RebrandingColor.Lilypad.lilypad70 : RebrandingColor.Lilypad.lilypad20,
+                                                                 lineWidth: 1))
     }
 }
 
@@ -358,6 +368,7 @@ private struct AssistedOptOutRecordRow<Status: View>: View {
 @MainActor
 private struct AssistedOptOutProgressBar: View {
     @Environment(\.designSystemPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     let count: Int
     let current: Int
     let state: AssistedOptOutRecordState
@@ -379,10 +390,10 @@ private struct AssistedOptOutProgressBar: View {
     }
 
     private func color(at index: Int) -> Color {
-        if index < current { return Color(designSystemColor: .statusGreen, palette: palette) }
+        if index < current { return AssistedOptOutColor.done(colorScheme) }
         guard index == current else { return Color(designSystemColor: .surfaceDecorationTertiary, palette: palette) }
         switch state {
-        case .userTurn: return Color(designSystemColor: .statusYellowPrimary, palette: palette)
+        case .userTurn: return AssistedOptOutColor.waiting
         case .running where isWaitingOnBroker: return Color(designSystemColor: .accentAltSecondary, palette: palette)
         case .running, .done, .failed: return Color(designSystemColor: .accentPrimary, palette: palette)
         }
@@ -459,6 +470,7 @@ private struct AssistedOptOutErrorCard: View {
 @MainActor
 private struct AssistedOptOutRecordMarker: View {
     @Environment(\.designSystemPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     let state: AssistedOptOutRecordState
 
     var body: some View {
@@ -483,7 +495,7 @@ private struct AssistedOptOutRecordMarker: View {
         let colors = NSImage.SymbolConfiguration(paletteColors: [
             NSColor(Color(designSystemColor: .accentContentPrimary, palette: palette)),
             .clear,
-            NSColor(Color(designSystemColor: .statusGreen, palette: palette)),
+            NSColor(AssistedOptOutColor.done(colorScheme)),
         ])
         return check.withSymbolConfiguration(colors) ?? check
     }

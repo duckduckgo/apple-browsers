@@ -20,6 +20,9 @@
         <key>com.duckduckgo.mobile.ios.OpenAction2</key>
         <string>match AdHoc com.duckduckgo.mobile.ios.OpenAction2</string>
 
+        <key>com.duckduckgo.mobile.ios.AskDuckAiShareExtension</key>
+        <string>match AdHoc com.duckduckgo.mobile.ios.AskDuckAiShareExtension</string>
+
         <key>com.duckduckgo.mobile.ios.Widgets</key>
         <string>match AdHoc com.duckduckgo.mobile.ios.Widgets</string>
 

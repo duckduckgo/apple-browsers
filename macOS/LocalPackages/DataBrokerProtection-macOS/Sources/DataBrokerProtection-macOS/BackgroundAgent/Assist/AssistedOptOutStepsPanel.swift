@@ -286,8 +286,7 @@ private struct AssistedOptOutRecordCard: View {
     }
 
     private var stepLineColor: DesignSystemColor {
-        guard state == .failed else { return .textPrimary }
-        return colorScheme == .dark ? .destructiveTextPrimary : .statusRed
+        state == .failed ? .statusRed : .textPrimary
     }
 
     private func stepLine(_ stepTitle: String) -> String {

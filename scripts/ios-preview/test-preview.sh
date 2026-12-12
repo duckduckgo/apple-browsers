@@ -25,6 +25,10 @@ cat > bin/gh <<'MOCK'
 #!/bin/bash
 set -eu
 cd "$FIXTURE"
+if [[ "$1 $2" == 'auth token' ]]; then
+    echo fixture-token
+    exit 0
+fi
 [[ "$1 $2 $3" == 'api --hostname github.com' ]]
 case "$4" in
     repos/duckduckgo/apple-browsers/pulls/42)
@@ -44,9 +48,47 @@ case "$4" in
         jq -n --arg name "${4##*=}" --arg digest "sha256:${DIGEST:-$digest}" \
             --argjson expired "${EXPIRED:-false}" --argjson size "$(stat -f %z "$zip")" '
           {artifacts:[{name:$name,id:7,digest:$digest,expired:$expired,size_in_bytes:$size}]}' ;;
-    *'/artifacts/7/zip') cat "${ZIP:-preview.zip}" ;;
+    *'/artifacts/7/zip') echo fallback >> transfers; cat "${ZIP:-preview.zip}" ;;
     *) echo "Unexpected gh call: $*" >&2; exit 1 ;;
 esac
+MOCK
+
+cat > bin/curl <<'MOCK'
+#!/bin/bash
+set -eu
+if [[ "$*" == *'https://api.github.com/repos/duckduckgo/apple-browsers/actions/artifacts/7/zip' ]]; then
+    grep -qx 'Authorization: Bearer fixture-token'
+    echo redirect >> "$FIXTURE/transfers"
+    echo 'https://storage.example.test/preview?signature=fixture'
+    exit 0
+fi
+
+[[ "$*" == *'--parallel '* && "$*" == *'--config -'* ]]
+zip="$FIXTURE/${ZIP:-preview.zip}"
+total=$(stat -f %z "$zip")
+while read -r option _ value; do
+    case "$option" in
+        url) [[ "$value" == 'https://storage.example.test/preview?signature=fixture' ]] ;;
+        output) part=$value ;;
+        range) range=$value ;;
+        dump-header)
+            echo "$range" >> "$FIXTURE/transfers"
+            first=${range%-*}
+            length=$(( ${range#*-} - first + 1 ))
+            status=206
+            if [[ "$part" == part.1 ]]; then
+                case "${RANGE_ERROR:-}" in
+                    ignored) status=200 ;;
+                    wrong) range=0-1 ;;
+                    truncated) length=$((length - 1)) ;;
+                    expired) exit 22 ;;
+                    stalled) echo "$$" > "$FIXTURE/curl.pid"; exec sleep 15 ;;
+                esac
+            fi
+            printf 'HTTP/2 %s\r\nContent-Range: bytes %s/%s\r\n\r\n' "$status" "$range" "$total" > "$value"
+            dd if="$zip" of="$part" bs=1 skip="$first" count="$length" 2>/dev/null ;;
+    esac
+done
 MOCK
 
 cat > bin/xcrun <<'MOCK'
@@ -93,7 +135,10 @@ DIGEST=$(printf '%064d' 0) reject "SHA-256" 42
 if grep -qs 'simctl create' calls; then exit 1; fi
 echo "PASS PR validation, CI status and checksum errors"
 
+: > transfers
 "$preview" --ipad https://github.com/duckduckgo/apple-browsers/pull/42/files --internal </dev/null > output
+[[ $(grep -c '^redirect$' transfers) == 1 && $(grep -c '^[0-9]*-[0-9]*$' transfers) == 4 ]]
+if grep -q fallback transfers; then exit 1; fi
 grep -q 'simctl create .*iPad (A16)' calls
 grep -q 'simctl launch NEW .*"internalUser":true' calls
 grep -q 'simctl delete NEW' calls
@@ -103,6 +148,31 @@ grep -q 'simctl install NEW .*/Build/Products/Debug-iphonesimulator/DuckDuckGo.a
 FAIL_INSTALL=1 reject "Booting" 42
 grep -q 'simctl delete NEW' calls
 echo "PASS current and legacy packages, launch options and failure cleanup"
+
+for error in ignored wrong truncated expired; do
+    : > transfers
+    RANGE_ERROR=$error "$preview" 42 </dev/null > output 2>&1
+    [[ $(grep -c '^fallback$' transfers) == 1 ]]
+    grep -q 'Verified SHA-256' output
+done
+RANGE_ERROR=expired DIGEST=$(printf '%064d' 0) reject "SHA-256" 42
+echo "PASS concurrent ranges, single-download fallback and integrity checks"
+
+: > calls
+: > transfers
+RANGE_ERROR=stalled "$preview" 42 </dev/null > output 2>&1 &
+pid=$!
+for ((i=0; i<100; i++)); do
+    if [[ -s curl.pid ]]; then break; fi
+    sleep 0.05
+done
+kill -TERM "$pid"
+status=0
+wait "$pid" || status=$?
+[[ "$status" == 143 && -s curl.pid ]]
+if kill -0 "$(cat curl.pid)" 2>/dev/null || grep -q fallback transfers; then exit 1; fi
+if grep -q 'simctl create' calls || compgen -G "$TMPDIR/preview-ios-pr.*" >/dev/null; then exit 1; fi
+echo "PASS interrupt cancels the transfer and cleans up partial files"
 
 # Background launches must stay up until stopped and ignore piped decisions.
 : > calls

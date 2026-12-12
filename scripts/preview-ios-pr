@@ -2,7 +2,7 @@
 # Launch the app built by iOS UI Tests without building or switching branches.
 set -euo pipefail
 
-VERSION=1.2
+VERSION=1.3
 REPO=duckduckgo/apple-browsers
 BUNDLE=com.duckduckgo.mobile.ios
 SESSIONS="$HOME/Library/Caches/duckduckgo-ios-previews"
@@ -141,37 +141,87 @@ find_build() {
 }
 
 show_progress() {
-    awk -v bytes="$1" -v total="$2" -v elapsed="$3" 'BEGIN {
+    local total=$1 elapsed=$2
+    shift 2
+    stat -f %z "$@" | awk -v total="$total" -v elapsed="$elapsed" '
+    { bytes += $1 }
+    END {
         ratio = bytes / total
-        printf "\r[%-24s] %4.0f%%  %.1f/%.1f MB  %.1f MB/s  ", substr("########################", 1, 24 * ratio),
+        printf "\r[%-24s] %4d%%  %.1f/%.1f MB  %.1f MB/s  ", substr("########################", 1, 24 * ratio),
             ratio * 100, bytes / 1e6, total / 1e6, bytes / 1e6 / (elapsed > 0 ? elapsed : 1)
     }' >&2
 }
 
+wait_for_download() {
+    local size=$1 start=$SECONDS status=0
+    shift
+    while [[ -t 2 ]] && kill -0 "$download_pid" 2>/dev/null; do
+        show_progress "$size" "$((SECONDS - start))" "$@"
+        sleep 0.3
+    done
+    wait "$download_pid" || status=$?
+    download_pid=
+    if [[ -t 2 ]]; then
+        show_progress "$size" "$((SECONDS - start))" "$@"
+        echo >&2
+    fi
+    return "$status"
+}
+
+download_parts() {
+    local path=$1 size=$2 zip=$3 url i first last
+    local parts
+    parts=("$work"/part.{0..3})
+
+    # Request the redirect once. Only api.github.com receives the GitHub token.
+    # Pass both credentials and signed URLs through stdin, outside process arguments.
+    url=$(gh auth token --hostname github.com | sed 's/^/Authorization: Bearer /' |
+        curl -qfsS --max-time 15 --header @- --output /dev/null --write-out '%{redirect_url}' \
+            "https://api.github.com/$path") || return 1
+    [[ "$url" == https://* && "$url" != *[[:space:]]* ]] || return 1
+
+    # One curl process owns all transfers so our exit trap can cancel them together.
+    touch "${parts[@]}" || return 1
+    for i in 0 1 2 3; do
+        first=$((size * i / 4))
+        last=$((size * (i + 1) / 4 - 1))
+        if (( i > 0 )); then echo next; fi
+        printf '%s\n' "url = $url" "range = $first-$last" "output = part.$i" \
+            "max-filesize = $((last - first + 1))" "dump-header = headers.$i" \
+            'connect-timeout = 15' 'speed-limit = 1024' 'speed-time = 30' fail silent
+    done | (
+        cd "$work" || exit 1
+        exec curl -q --parallel --parallel-immediate --parallel-max 4 --fail-early --config -
+    ) &
+    download_pid=$!
+    wait_for_download "$size" "${parts[@]}" || return 1
+
+    for i in 0 1 2 3; do
+        first=$((size * i / 4))
+        last=$((size * (i + 1) / 4 - 1))
+        grep -Eq '^HTTP/[^ ]+ 206([[:space:]]|$)' "$work/headers.$i" || return 1
+        grep -Eiq "^content-range: bytes $first-$last/${size}[[:space:]]*$" "$work/headers.$i" || return 1
+        [[ $(stat -f %z "${parts[$i]}") == "$((last - first + 1))" ]] || return 1
+    done
+    cat "${parts[@]}" > "$zip"
+}
+
 download_app() {
-    local id size digest start zip="$work/artifact.zip" member=DuckDuckGo.tar.xz relative=DuckDuckGo.app
+    local id size digest path zip="$work/artifact.zip" member=DuckDuckGo.tar.xz relative=DuckDuckGo.app
     id=$(jq -r .id <<< "$artifact")
     size=$(jq -r .size_in_bytes <<< "$artifact")
     digest=$(jq -r .digest <<< "$artifact")
     [[ "$size" =~ ^[1-9][0-9]*$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || die "Missing artifact size or SHA-256."
     echo "Downloading $(jq -r .name <<< "$artifact") ($(( (size + 500000) / 1000000 )) MB)…"
-    start=$SECONDS
-    : > "$zip"
-    gh api --hostname github.com "repos/$REPO/actions/artifacts/$id/zip" > "$zip" &
-    download_pid=$!
-    while [[ -t 2 ]] && kill -0 "$download_pid" 2>/dev/null; do
-        show_progress "$(stat -f %z "$zip")" "$size" "$((SECONDS - start))"
-        sleep 0.3
-    done
-    if ! wait "$download_pid"; then
-        download_pid=
-        die "GitHub download failed. Check your connection and gh authentication."
+    path="repos/$REPO/actions/artifacts/$id/zip"
+    if ! download_parts "$path" "$size" "$zip"; then
+        echo "Parallel download unavailable. Retrying with one connection…" >&2
+        : > "$zip"
+        gh api --hostname github.com "$path" > "$zip" &
+        download_pid=$!
+        wait_for_download "$size" "$zip" || die "GitHub download failed. Check your connection and gh authentication."
     fi
-    download_pid=
-    if [[ -t 2 ]]; then
-        show_progress "$(stat -f %z "$zip")" "$size" "$((SECONDS - start))"
-        echo >&2
-    fi
+    rm -f -- "$work"/part.*
     [[ $(stat -f %z "$zip") == "$size" ]] || die "Incomplete download."
     [[ "sha256:$(shasum -a 256 "$zip" | cut -d ' ' -f1)" == "$digest" ]] || die "Artifact SHA-256 differs from GitHub."
     echo "Verified SHA-256. Extracting DuckDuckGo.app…"

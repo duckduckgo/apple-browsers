@@ -72,6 +72,7 @@ struct UserAssistanceContractTests {
         #expect(steps.titles == ["Find record", "Review details", "Submit request"])
         #expect(steps.index(of: actions[1]) == 1)
         #expect(steps.index(of: actions[2]) == nil)
+        #expect(steps.userTurnTitle == "Submit request")
     }
 #endif
 

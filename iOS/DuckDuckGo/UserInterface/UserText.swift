@@ -2082,6 +2082,8 @@ public struct UserText {
     public static var subscriptionTitle = NSLocalizedString("subscription.settings.title", value: "DuckDuckGo Subscription", comment: "Navigation bar Title for subscriptions")
     public static let subscriptionSubscribed = NSLocalizedString("subscription.subscribed", value: "Subscribed", comment: "Subtitle in header when subscribed")
     public static let subscriptionExpiring = NSLocalizedString("subscription.expiring", value: "Expiring", comment: "Subtitle in header when the subscription has been cancelled but is still active until it expires")
+    public static let subscriptionKeepSubscription = NSLocalizedString("subscription.keep.subscription", value: "Keep Subscription", comment: "Button in the header of an expiring subscription that turns renewal back on")
+    public static let subscriptionKeepSubscriptionLoading = NSLocalizedString("subscription.keep.subscription.loading", value: "Loading", comment: "Accessibility label for the Keep Subscription button while turning renewal back on is in progress")
     public static let subscriptionCloseButton = NSLocalizedString("subscription.close", value: "Close", comment: "Navigation Button for closing subscription view")
     public static let trialSubscription = NSLocalizedString("subscription.trial", value: "Free Trial Active", comment: "Subtitle in header when on a free trial subscription")
     public static let aiChatSubscriptionTitle = NSLocalizedString("subscription.duck.ai.title", value: "Duck.ai", comment: "Title of the setting page of Duck.ai")

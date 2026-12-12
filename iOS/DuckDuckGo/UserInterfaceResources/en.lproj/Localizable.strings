@@ -5605,6 +5605,12 @@ Take back control of your personal information with the browser designed for dat
 /* Help and support Section header */
 "subscription.help" = "Help and support";
 
+/* Button in the header of an expiring subscription that turns renewal back on */
+"subscription.keep.subscription" = "Keep Subscription";
+
+/* Accessibility label for the Keep Subscription button while turning renewal back on is in progress */
+"subscription.keep.subscription.loading" = "Loading";
+
 /* Manage Payment or cancel action title */
 "subscription.manage.payment" = "Manage Payment or Cancel";
 

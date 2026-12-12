@@ -196,6 +196,12 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219907744895168
     case subscriptionCancellationFlow
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221291923595743
+    case subscriptionUndoCancellation
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221390971820150
+    case subscriptionUndoCancellationRetry
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220034712448602
     case stripeInternationalSubscriptionWithdrawal
 
@@ -997,6 +1003,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(PrivacyProSubfeature.subscriptionOnboardingPaidSubsNov2026), cohortType: SubscriptionOnboardingPaidSubsNov2026Cohort.self)
         case .subscriptionCancellationFlow:
             Config(source: .remoteReleasable(PrivacyProSubfeature.subscriptionCancellationFlow))
+        case .subscriptionUndoCancellation:
+            Config(source: .remoteReleasable(PrivacyProSubfeature.subscriptionUndoCancellation))
+        case .subscriptionUndoCancellationRetry:
+            Config(defaultValue: .enabled, source: .remoteReleasable(PrivacyProSubfeature.subscriptionUndoCancellationRetry))
         case .stripeInternationalSubscriptionWithdrawal:
             Config(source: .remoteReleasable(PrivacyProSubfeature.stripeInternationalSubscriptionWithdrawal))
         case .syncSetupBarcodeIsUrlBased:

@@ -1,6 +1,6 @@
 {
-  "source_commit": "3a18e3375a59a321cd6f56bcee21dafba0000476",
-  "built_at": "2026-12-09T19:30:17.397Z",
+  "source_commit": "d23b1f96541eddc20284054ef5fc9d239211f157",
+  "built_at": "2026-12-11T06:19:38.245Z",
   "games": [
     "dax_bricks",
     "dax_gobbler",
@@ -13,7 +13,7 @@
     "dax_racer",
     "dax_artillery"
   ],
-  "locales_version": "bd51f40b0bb8168c1a84b81f05a52ced4af15ae1",
+  "locales_version": "937f4784fb5e96e988333029a4a8a9d538e130c1",
   "locales": [
     "af_ZA",
     "be_BY",

@@ -306,7 +306,6 @@ offer_launch_profile() {
     echo "Launch settings for PR #$pr"
     jq -aM . <<< "$candidate"
     echo
-    echo "The download runs in the background. Launch waits for your choice."
     if confirm "Apply this PR's launch profile?" yes; then
         profile=$candidate
         profile_from_pr=true

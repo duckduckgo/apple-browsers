@@ -2,7 +2,7 @@
 # Launch the app built by iOS UI Tests without building or switching branches.
 set -euo pipefail
 
-VERSION=1.1
+VERSION=1.2
 REPO=duckduckgo/apple-browsers
 BUNDLE=com.duckduckgo.mobile.ios
 SESSIONS="$HOME/Library/Caches/duckduckgo-ios-previews"
@@ -10,8 +10,6 @@ export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
 device="iPhone 17"
 profile='{"onboardingCompleted":true}'
-session=false
-shortcut=false
 keep=false
 work=
 udid=
@@ -19,13 +17,14 @@ download_pid=
 
 usage() {
     cat <<'HELP'
-Usage: preview-ios-pr <PR number or URL> [--ipad] [--internal] [--session]
+Usage: preview-ios-pr <PR number or URL> [--ipad] [--internal]
 
 Run a trusted PR on a fresh iPhone 17 simulator. Requires Xcode and authenticated gh.
   --ipad       Use an iPad (A16).
   --internal   Enable internal user mode.
-  --session    Remove the simulator on Return, Ctrl+C or termination.
-               Type keep to leave it running. Without --session it stays installed.
+
+The simulator is temporary. Press Return or Ctrl+C to remove it, or type keep
+to leave it running. Without a terminal, stop the script or shut down the simulator.
 HELP
 }
 
@@ -58,7 +57,7 @@ cleanup() {
     if [[ -n "$work" ]]; then rm -rf -- "$work"; fi
     if [[ -n "$udid" ]]; then
         if ! "$keep"; then remove_device "$udid"; fi
-        if "$session"; then rm -f -- "$SESSIONS/$udid.session"; fi
+        rm -f -- "$SESSIONS/$udid.session"
     fi
 }
 
@@ -112,7 +111,7 @@ check_jobs() {
 }
 
 find_build() {
-    local info repo_id sha author run run_id run_status answer draft attempt run_path
+    local info repo_id sha run run_id run_status draft attempt run_path
     info=$(api "pulls/$pr")
     [[ $(jq -r '.head.repo.full_name' <<< "$info") == "$REPO" ]] || die "Only same-repository PRs are supported."
     [[ $(jq -r .state <<< "$info") == open ]] || die "This PR is closed."
@@ -139,12 +138,6 @@ find_build() {
         [[ -n "$artifact" ]] || die "No preview available for this run. A new iOS UI build is needed."
     fi
     [[ $(jq -r .expired <<< "$artifact") == false ]] || die "This build has expired. A new iOS UI build is needed."
-    if "$shortcut"; then
-        author=$(jq -r .user.login <<< "$info")
-        echo "https://github.com/$REPO/pull/$pr"
-        read -r -p "Run this build from @$author? [y/N] " answer
-        [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || exit 0
-    fi
 }
 
 show_progress() {
@@ -204,10 +197,8 @@ launch() {
 
     name="DDG PR #$pr · $device"
     udid=$(simctl create "$name" "$device" "$runtime")
-    if "$session"; then
-        mkdir -p "$SESSIONS"
-        echo "$$" > "$SESSIONS/$udid.session"
-    fi
+    mkdir -p "$SESSIONS"
+    echo "$$" > "$SESSIONS/$udid.session"
     echo "Booting $name on ${runtime##*.} ($udid)…"
     simctl bootstatus "$udid" -b >/dev/null
     developer=${DEVELOPER_DIR:-$(xcode-select -p)}
@@ -222,11 +213,16 @@ launch() {
     rm -rf -- "$work"
     work=
     echo "$name is ready."
-    if "$session"; then
-        read -r -p "Press Return to finish and delete this simulator, or type keep: " answer
-        if [[ "$answer" != keep ]]; then return; fi
+    if [[ -t 0 ]]; then
+        read -r -p "Press Return to remove this simulator, or type keep to leave it running: " answer
+        if [[ "$answer" == keep ]]; then keep=true; fi
+    else
+        echo "Stop this process or shut down the simulator to finish."
+        while simctl list devices --json | jq -e --arg id "$udid" \
+            'any(.devices[][]; .udid == $id and .state == "Booted")' >/dev/null; do
+            sleep 2
+        done
     fi
-    keep=true
 }
 
 main() {
@@ -237,27 +233,17 @@ main() {
             --version) echo "preview-ios-pr $VERSION"; exit 0 ;;
             --ipad) device="iPad (A16)" ;;
             --internal) profile='{"onboardingCompleted":true,"internalUser":true}' ;;
-            --session) session=true ;;
-            --shortcut) shortcut=true ;;
-            --) shift; [[ $# == 1 && -z "$value" ]] || die "Expected one PR."; value=$1; break ;;
             -*) die "Unknown option $1. See --help." ;;
             *) [[ -z "$value" ]] || die "Expected one PR."; value=$1 ;;
         esac
         shift
     done
-    if "$shortcut"; then
-        echo "DuckDuckGo · Preview iOS PR $VERSION"
-        if [[ -z "$value" ]]; then read -r -p "Enter a PR number or URL: " value; fi
-    fi
     pattern='^[[:space:]]*(https://github\.com/duckduckgo/apple-browsers/pull/|#)?([1-9][0-9]*)([/?#][^[:space:]]*)?[[:space:]]*$'
     [[ "$value" =~ $pattern ]] || die "Expected a PR number or https://github.com/$REPO/pull/…"
     pr=${BASH_REMATCH[2]}
     command -v gh >/dev/null || die "Install the GitHub CLI and run gh auth login."
     command -v jq >/dev/null || die "Install jq to read GitHub and simulator metadata."
-    if "$session"; then
-        [[ -t 0 ]] || die "Use --session from an interactive terminal."
-        recover_sessions
-    fi
+    if [[ -t 0 ]]; then recover_sessions; fi
     find_build
     launch
 }

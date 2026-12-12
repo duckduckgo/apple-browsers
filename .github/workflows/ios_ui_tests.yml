@@ -349,7 +349,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           echo "### Preview this build on your Mac" >> "$GITHUB_STEP_SUMMARY"
-          echo "Run the **Preview iOS PR** Shortcut with PR #$PR_NUMBER or run \`./scripts/preview-ios-pr $PR_NUMBER --session\`." >> "$GITHUB_STEP_SUMMARY"
+          echo "From the repository root, run \`./scripts/preview-ios-pr $PR_NUMBER\`." >> "$GITHUB_STEP_SUMMARY"
 
   remove-old-previews:
     needs: preview

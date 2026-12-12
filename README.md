@@ -27,6 +27,17 @@ If you're not part of the DuckDuckGo team, you should provide your Apple develop
 2. Edit `iOS/Configuration/ExternalDeveloper.xcconfig` and change the values of all fields
 3. Clean and rebuild the project
 
+### Preview an iOS pull request
+
+To run the app built by iOS UI Tests, install Xcode with an iPhone 17 simulator runtime and sign in with `gh auth login`. Only run builds from PRs you trust.
+
+- **Shortcut** — Open [Preview iOS PR.shortcut](scripts/ios-preview/Preview%20iOS%20PR.shortcut) from the repository in Finder. Add it to Shortcuts and enable **Allow Running Scripts** under **Settings → Advanced** if needed. Run the Shortcut and enter the PR number or URL in Terminal. You can also share a PR URL with it.
+- **Terminal** — Run `./scripts/preview-ios-pr 1234 --session`. Add `--ipad` for an iPad (A16) or `--internal` for internal user mode.
+
+Press Return or Ctrl+C to remove the new simulator. Type `keep` to keep it. Running the CLI without `--session` also keeps it.
+
+Wait for **Package iOS preview** to finish. You can start while UI tests are still running. CI publishes previews for same-repository PRs for up to 14 days and removes them when a newer preview replaces them or the PR closes.
+
 ### macOS developer details
 
 If you're not part of the DuckDuckGo team, go to Signing & Capabilities to select your team and custom bundle identifier.

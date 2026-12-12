@@ -1,0 +1,275 @@
+#!/usr/bin/python3
+"""Open a trusted Apple Browsers PR's iOS UI test build on a fresh simulator."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+
+VERSION = "1.0"
+REPO = "duckduckgo/apple-browsers"
+BUNDLE_ID = "com.duckduckgo.mobile.ios"
+PRODUCTS = Path("Build/Products/Debug-iphonesimulator")
+SESSIONS = Path.home() / "Library/Caches/duckduckgo-ios-previews"
+
+
+def pr_number(value):
+    match = re.fullmatch(
+        rf"(?:https://github\.com/{REPO}/pull/|#)?([1-9][0-9]*)(?:[/?#].*)?",
+        value.strip(),
+    )
+    if not match:
+        raise ValueError(f"Expected a PR number or https://github.com/{REPO}/pull/…")
+    return int(match[1])
+
+
+def run(*args):
+    result = subprocess.run(args, capture_output=True, check=True)
+    return result.stdout.decode().strip()
+
+
+def api(path):
+    return ["gh", "api", "--hostname", "github.com", f"repos/{REPO}/{path}"]
+
+
+def github(path):
+    return json.loads(run(*api(path)))
+
+
+def missing_build(workflow, jobs, draft):
+    # UI tests can keep running long after the app has been packaged.
+    by_name = {job["name"]: job for job in jobs}
+    for name in ["Build UI Tests", "Package iOS preview"]:
+        job = by_name.get(name)
+        if not job:
+            continue
+        if job["status"] != "completed":
+            return f"{name} is {job['status'].replace('_', ' ')}. Retry when it finishes."
+        if job["conclusion"] == "skipped" and draft:
+            return "CI skipped this draft. Mark it ready for review to run the iOS checks."
+        if job["conclusion"] != "success":
+            return f"{name} ended with status {job['conclusion']}. Check the run above."
+    if "Package iOS preview" in by_name:
+        return "The preview is missing or was deleted. Check the packaging step above."
+    if workflow["status"] != "completed":
+        return "The preview is not ready yet. Check the run above and retry shortly."
+    return f"No preview available for this run ({workflow['conclusion']})."
+
+
+def find_build(number, confirm=False):
+    pr = github(f"pulls/{number}")
+    head = pr["head"]
+    if (head["repo"] or {}).get("full_name") != REPO:
+        raise ValueError("Only pull requests from this repository are supported.")
+    if pr["state"] != "open":
+        raise ValueError("This PR is closed. Previews are available for open PRs only.")
+    sha = head["sha"]
+    runs = github(f"actions/workflows/ios_ui_tests.yml/runs?event=pull_request&head_sha={sha}")
+    workflow = next((r for r in runs["workflow_runs"]
+                     if r["head_sha"] == sha and (r["head_repository"] or {}).get("id") == head["repo"]["id"]
+                     and any(p["number"] == number for p in r["pull_requests"])), None)
+    if not workflow:
+        raise ValueError(f"No iOS UI test run yet for PR #{number} at {sha[:10]}. "
+                         "CI may be starting, or the changed files may not trigger iOS tests.")
+
+    run_id = workflow["id"]
+    print(f"PR #{number} · head {sha[:10]} · https://github.com/{REPO}/actions/runs/{run_id}", flush=True)
+    name = f"ios-preview-pr-{number}"
+    path = f"actions/runs/{run_id}"
+    artifacts = github(f"{path}/artifacts?name={name}")["artifacts"]
+    item = next((a for a in artifacts if a["name"] == name), None)
+    if not item:
+        jobs = github(f"{path}/attempts/{workflow['run_attempt']}/jobs?per_page=100")["jobs"]
+        # Older PRs were built before the preview job existed.
+        if not any(job["name"] == "Package iOS preview" for job in jobs) and workflow["status"] == "completed":
+            legacy = f"ios-ui-tests-build-{run_id}-{workflow['run_attempt']}"
+            builds = github(f"{path}/artifacts?name={legacy}")["artifacts"]
+            item = next((a for a in builds if a["name"] == legacy), None)
+        if not item:
+            raise ValueError(missing_build(workflow, jobs, pr["draft"]))
+    if item["expired"]:
+        raise ValueError("This build has expired. A new iOS UI build is needed.")
+    if confirm:
+        print(f"https://github.com/{REPO}/pull/{number}")
+        if input(f"Run this build from @{pr['user']['login']}? [y/N] ").lower() not in ("y", "yes"):
+            sys.exit("Preview cancelled.")
+    return item
+
+
+def download(artifact, destination):
+    size = artifact["size_in_bytes"]
+    digest = hashlib.sha256()
+    received = 0
+    started = time.monotonic()
+    last_update = None
+    print(f"Downloading {artifact['name']} ({size / 1e6:.0f} MB)…", flush=True)
+    command = api(f"actions/artifacts/{artifact['id']}/zip")
+    with destination.open("wb") as output, subprocess.Popen(command, stdout=subprocess.PIPE) as process:
+        for block in iter(lambda: process.stdout.read(256 * 1024), b""):
+            output.write(block)
+            digest.update(block)
+            received += len(block)
+            now = time.monotonic()
+            if sys.stderr.isatty() and (last_update is None or now - last_update >= 0.2 or received == size):
+                last_update = now
+                fraction = min(received / max(size, 1), 1)
+                bar = ("█" * int(fraction * 24)).ljust(24, "·")
+                speed = received / 1e6 / max(now - started, 0.001)
+                print(f"\r[{bar}] {fraction:4.0%}  {received / 1e6:.1f}/{size / 1e6:.1f} MB  "
+                      f"{speed:.1f} MB/s", end="", file=sys.stderr, flush=True)
+        if last_update is not None:
+            print(file=sys.stderr)
+        if process.wait():
+            raise ValueError("GitHub download failed. Check your connection and gh authentication.")
+    if received != size or artifact.get("digest") != f"sha256:{digest.hexdigest()}":
+        raise ValueError("Artifact size or SHA-256 differs from GitHub. Stopping before extraction.")
+    print("100% downloaded. Verified SHA-256. Extracting DuckDuckGo.app…", flush=True)
+
+
+def download_app(artifact, directory):
+    archive = directory / "artifact.zip"
+    download(artifact, archive)
+    legacy = artifact["name"].startswith("ios-ui-tests-build-")
+    member = "build-products.tar.gz" if legacy else "DuckDuckGo.tar.xz"
+    relative = PRODUCTS / "DuckDuckGo.app" if legacy else Path("DuckDuckGo.app")
+    with zipfile.ZipFile(archive) as products:
+        tar = products.extract(member, directory)
+    run("/usr/bin/tar", "-xf", tar, "-C", directory, str(relative))
+    app = directory / relative
+    with (app / "Info.plist").open("rb") as info:
+        metadata = plistlib.load(info)
+    if metadata["CFBundleIdentifier"] != BUNDLE_ID or metadata["DTPlatformName"] != "iphonesimulator":
+        raise ValueError("Unexpected app or platform in the UI test build.")
+    print(f"CI build SDK: {metadata['DTSDKName']}", flush=True)
+    return app
+
+
+def simctl(*args):
+    return run("xcrun", "simctl", *args)
+
+
+def latest_runtime(device):
+    runtimes = json.loads(simctl("list", "runtimes", "--json"))["runtimes"]
+    available = [r for r in runtimes if r["isAvailable"] and
+                 any(t["name"] == device for t in r.get("supportedDeviceTypes", []))]
+    if not available:
+        raise ValueError(f"No installed iOS simulator runtime supports {device}.")
+    return max(available, key=lambda r: tuple(map(int, r["version"].split("."))))
+
+
+def remove_device(udid):
+    # Shutdown can fail if the developer already stopped the simulator.
+    try:
+        simctl("shutdown", udid)
+    except subprocess.CalledProcessError:
+        pass
+    simctl("delete", udid)
+    print(f"Removed preview simulator {udid}.")
+
+
+def recover_sessions():
+    for marker in SESSIONS.glob("*.session"):
+        try:
+            os.kill(int(marker.read_text()), 0)
+        except ProcessLookupError:
+            devices = json.loads(simctl("list", "devices", "--json"))["devices"]
+            device = next((d for group in devices.values() for d in group if d["udid"] == marker.stem), None)
+            if device and device["name"].startswith("DDG PR #"):
+                if input(f"Remove interrupted preview {device['name']}? [y/N] ").lower() != "y":
+                    continue
+                remove_device(device["udid"])
+            marker.unlink(missing_ok=True)
+
+
+def launch(udid, app, internal):
+    simctl("bootstatus", udid, "-b")
+    developer = Path(os.environ.get("DEVELOPER_DIR") or run("xcode-select", "-p"))
+    hub = developer.parent / "Applications/DeviceHub.app"
+    if hub.exists():
+        run("open", "-a", hub, f"devices://device/open?id={udid}")
+    else:
+        run("open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", udid)
+    simctl("install", udid, app)
+    profile = {"onboardingCompleted": True}
+    if internal:
+        profile["internalUser"] = True
+    simctl("launch", udid, BUNDLE_ID, "-launchProfile", json.dumps(profile))
+
+
+def preview(number, artifact, device, runtime, args):
+    name = f"DDG PR #{number} · {device}"
+    udid = None
+    keep = False
+    try:
+        with tempfile.TemporaryDirectory(prefix="preview-ios-pr-") as directory:
+            app = download_app(artifact, Path(directory))
+            udid = simctl("create", name, device, runtime["identifier"])
+            if args.session:
+                SESSIONS.mkdir(parents=True, exist_ok=True)
+                (SESSIONS / f"{udid}.session").write_text(str(os.getpid()))
+            print(f"Booting {name} on {runtime['name']} ({udid})…", flush=True)
+            launch(udid, app, args.internal)
+        print(f"{name} is ready.", flush=True)
+        if args.session:
+            keep = input("Press Return to finish and delete this simulator, or type keep: ").strip() == "keep"
+        else:
+            keep = True
+    finally:
+        if udid:
+            if not keep:
+                remove_device(udid)
+            if args.session:
+                (SESSIONS / f"{udid}.session").unlink(missing_ok=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="preview-ios-pr", description=__doc__, epilog=(
+        "Requires Xcode and authenticated gh. Only preview PRs you trust. "
+        "Each run creates a new simulator. Use --session for automatic cleanup."
+    ))
+    parser.add_argument("pr", help="PR number or GitHub pull request URL")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
+    parser.add_argument("--ipad", action="store_true", help="use an iPad (A16) instead of iPhone 17")
+    parser.add_argument("--internal", action="store_true", help="enable internal user mode")
+    parser.add_argument("--session", action="store_true", help="delete the preview on Return, Ctrl+C or termination")
+    parser.add_argument("--shortcut", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    os.environ["PATH"] += ":/opt/homebrew/bin:/usr/local/bin"
+    if args.shortcut:
+        print(f"DuckDuckGo · Preview iOS PR {VERSION}")
+        args.pr = args.pr.strip() or input("Enter a PR number or URL: ")
+    number = pr_number(args.pr)
+    if args.session:
+        if not sys.stdin.isatty():
+            raise ValueError("Use --session from an interactive terminal.")
+        recover_sessions()
+    artifact = find_build(number, confirm=args.shortcut)
+    device = "iPad (A16)" if args.ipad else "iPhone 17"
+    preview(number, artifact, device, latest_runtime(device), args)
+
+
+def stop(signum, frame):
+    raise SystemExit(128 + signum)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGHUP, stop)
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("Preview stopped.")
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.stderr.decode(errors="replace").strip() or str(error))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
+        sys.exit(f"Preview failed: {error}")

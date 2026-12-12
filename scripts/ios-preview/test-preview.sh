@@ -174,10 +174,10 @@ if kill -0 "$(cat curl.pid)" 2>/dev/null || grep -q fallback transfers; then exi
 if grep -q 'simctl create' calls || compgen -G "$TMPDIR/preview-ios-pr.*" >/dev/null; then exit 1; fi
 echo "PASS interrupt cancels the transfer and cleans up partial files"
 
-# Background launches must stay up until stopped and ignore piped decisions.
+# Background previews stay up until stopped, even with no interactive input.
 : > calls
 touch booted
-"$preview" 42 <<< keep > output &
+"$preview" 42 </dev/null > output &
 pid=$!
 for ((i=0; i<100; i++)); do
     if grep -q 'simctl list devices' calls; then break; fi
@@ -204,7 +204,7 @@ set timeout 10
 spawn $env(PREVIEW) 42
 expect_before timeout {exit 1}
 expect "Remove interrupted preview" {send "y\r"}
-expect "Press Return" {send "\r"}
+expect -exact "Press Return to shut down and delete the preview's simulator" {send "\r"}
 expect eof
 exit [lindex [wait] 3]
 EXPECT
@@ -214,6 +214,8 @@ grep -q 'simctl shutdown NEW' calls
 grep -q 'simctl delete NEW' calls
 [[ ! -e "$sessions/NEW.session" && -e "$sessions/OTHER.session" ]]
 if grep -q 'simctl delete OTHER' calls; then exit 1; fi
+
+# The former keep command must no longer bypass cleanup.
 : > calls
 PREVIEW="$preview" /usr/bin/expect <<'EXPECT' > output
 set timeout 10
@@ -225,7 +227,8 @@ exit [lindex [wait] 3]
 EXPECT
 grep -q 'simctl launch NEW' calls
 [[ ! -e "$sessions/NEW.session" ]]
-if grep -q 'simctl delete' calls; then exit 1; fi
+grep -q 'simctl shutdown NEW' calls
+grep -q 'simctl delete NEW' calls
 : > calls
 PREVIEW="$preview" /usr/bin/expect <<'EXPECT' > output
 set timeout 10
@@ -235,4 +238,4 @@ expect "Press Return" {send "\003"}
 expect eof
 EXPECT
 grep -q 'simctl delete NEW' calls
-echo "PASS download meter, session cleanup, keep, Ctrl+C and interrupted-session recovery"
+echo "PASS download meter, cleanup on Return and Ctrl+C, and interrupted-session recovery"

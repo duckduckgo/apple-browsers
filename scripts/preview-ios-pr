@@ -2,7 +2,7 @@
 # Launch the app built by iOS UI Tests without building or switching branches.
 set -euo pipefail
 
-VERSION=1.3
+VERSION=1.4
 REPO=duckduckgo/apple-browsers
 BUNDLE=com.duckduckgo.mobile.ios
 SESSIONS="$HOME/Library/Caches/duckduckgo-ios-previews"
@@ -10,7 +10,6 @@ export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
 device="iPhone 17"
 profile='{"onboardingCompleted":true}'
-keep=false
 work=
 udid=
 download_pid=
@@ -23,8 +22,8 @@ Run a trusted PR on a fresh iPhone 17 simulator. Requires Xcode and authenticate
   --ipad       Use an iPad (A16).
   --internal   Enable internal user mode.
 
-The simulator is temporary. Press Return or Ctrl+C to remove it, or type keep
-to leave it running. Without a terminal, stop the script or shut down the simulator.
+Press Return or Ctrl+C to shut down and delete the preview's simulator.
+Without a terminal, stop the script or shut down the simulator.
 HELP
 }
 
@@ -56,7 +55,7 @@ cleanup() {
     fi
     if [[ -n "$work" ]]; then rm -rf -- "$work"; fi
     if [[ -n "$udid" ]]; then
-        if ! "$keep"; then remove_device "$udid"; fi
+        remove_device "$udid"
         rm -f -- "$SESSIONS/$udid.session"
     fi
 }
@@ -237,7 +236,7 @@ download_app() {
 }
 
 launch() {
-    local runtime name developer hub answer app
+    local runtime name developer hub app
     runtime=$(simctl list runtimes --json | jq -r --arg device "$device" '
         [.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]?; .name == $device))]
         | max_by(.version | split(".") | map(tonumber)) | .identifier // empty')
@@ -264,8 +263,7 @@ launch() {
     work=
     echo "$name is ready."
     if [[ -t 0 ]]; then
-        read -r -p "Press Return to remove this simulator, or type keep to leave it running: " answer
-        if [[ "$answer" == keep ]]; then keep=true; fi
+        read -r -p "Press Return to shut down and delete the preview's simulator" || true
     else
         echo "Stop this process or shut down the simulator to finish."
         while simctl list devices --json | jq -e --arg id "$udid" \

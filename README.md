@@ -39,7 +39,7 @@ Run the following command from the repository root. Replace `1234` with a PR num
 
 Add `--ipad` for an iPad (A16) or `--internal` for internal user mode.
 
-Each preview creates a temporary simulator. Press Return or Ctrl+C to remove it. Type `keep` and press Return to leave it running.
+Each preview creates a temporary simulator. Press Return or Ctrl+C to shut it down and delete it.
 
 Wait for **Package iOS preview** to finish. You can start while UI tests are still running. CI publishes previews for same-repository PRs for up to 14 days and removes them when a newer preview replaces them or the PR closes.
 

@@ -35,7 +35,7 @@ class ShareViewController: SLComposeServiceViewController {
         static let openURLSelector = "openURL:"
     }
 
-    /// Absent from Release builds' Info.plist.
+    /// Absent from Experimental builds' Info.plist.
     private static let sharesFilesToAIChatKey = "AIChatShareFiles"
 
     private var hasStarted = false

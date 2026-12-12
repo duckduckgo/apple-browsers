@@ -14,6 +14,7 @@ pr=
 device="iPhone 18 Pro"
 profile='{"onboardingCompleted":true}'
 profile_from_pr=false
+profile_offered=false
 pr_info=
 artifact=
 app_path=
@@ -33,8 +34,8 @@ Run a trusted PR on a fresh iPhone 18 Pro simulator. Requires Xcode, jq and auth
   --ipad       Use an iPad (A16).
   --internal   Enable internal user mode, overriding the PR's launch profile.
 
-If the PR includes a launch profile, review it and press Return to apply it or type n to skip it.
-After launch, press Return or Ctrl+C to shut down and delete the preview's simulator.
+Review the PR's launch profile while the app downloads. Press Return to apply it or type n to skip it.
+After launch, press any key to shut down and delete the simulator.
 Without a terminal, stop the script or shut down the simulator.
 HELP
 }
@@ -51,12 +52,17 @@ confirm() {
         choices="[Y/n]"
     fi
 
-    read -r -p "$question $choices " answer || return 1
-    case "$answer" in
-        "") [[ "$default" == yes ]] ;;
-        y|Y|yes|Yes|YES) return 0 ;;
-        *) return 1 ;;
-    esac
+    while true; do
+        read -r -p "$question $choices " answer || die "Input closed. Canceling preview."
+        if [[ -z "$answer" ]]; then
+            answer=$default
+        fi
+        case "$answer" in
+            y|Y|yes|Yes|YES) return 0 ;;
+            n|N|no|No|NO) return 1 ;;
+            *) echo "Please enter y or n, or press Return for the default." ;;
+        esac
+    done
 }
 
 parse_arguments() {
@@ -100,18 +106,29 @@ parse_arguments() {
 # --- Session cleanup ---
 
 simctl() {
-    xcrun simctl "$@"
+    local diagnostics="$work/simctl.stderr" status=0
+    xcrun simctl "$@" 2>"$diagnostics" || status=$?
+    if (( status != 0 )); then
+        cat "$diagnostics" >&2
+        return "$status"
+    fi
+
+    # An incomplete runtime can produce this warning on every successful command.
+    # Keep all other diagnostics, including malformed app bundles.
+    local warning='Malformed bundle does not contain an identifier at /Library/Developer/CoreSimulator/Profiles/Runtimes/[^/]+\.simruntime/?[[:space:]]*$'
+    grep -Ev "$warning" "$diagnostics" >&2 || true
 }
 
 remove_device() {
     local id=$1
     # The user may have already shut down the simulator.
     simctl shutdown "$id" 2>/dev/null || true
-    simctl delete "$id"
+    simctl delete "$id" || return 1
     echo "Removed preview simulator $id."
 }
 
 cleanup() {
+    local status=0
     # Let cleanup finish even if the user presses Ctrl+C again.
     trap - EXIT
     trap '' INT TERM HUP
@@ -119,13 +136,17 @@ cleanup() {
         kill "$download_pid" 2>/dev/null || true
         wait "$download_pid" 2>/dev/null || true
     fi
+    if [[ -n "$udid" ]]; then
+        if remove_device "$udid"; then
+            rm -f -- "$SESSIONS/$udid.session"
+        else
+            status=1
+        fi
+    fi
     if [[ -n "$work" ]]; then
         rm -rf -- "$work"
     fi
-    if [[ -n "$udid" ]]; then
-        remove_device "$udid"
-        rm -f -- "$SESSIONS/$udid.session"
-    fi
+    return "$status"
 }
 
 # A force quit can bypass cleanup. Only offer devices recorded by this tool.
@@ -281,11 +302,17 @@ offer_launch_profile() {
         return
     fi
 
+    echo
     echo "Launch settings for PR #$pr"
     jq -aM . <<< "$candidate"
+    echo
+    echo "The download runs in the background. Launch waits for your choice."
     if confirm "Apply this PR's launch profile?" yes; then
         profile=$candidate
         profile_from_pr=true
+        echo "Using the PR launch profile."
+    else
+        echo "Skipping the PR launch profile."
     fi
 }
 
@@ -327,6 +354,14 @@ show_progress() {
 wait_for_download() {
     local size=$1 start=$SECONDS status=0
     shift
+
+    # The transfer is already running. Keep the meter quiet until the reviewer
+    # answers, and never ask again if we retry with a single connection.
+    if [[ "$profile_offered" == false ]]; then
+        profile_offered=true
+        offer_launch_profile
+    fi
+
     while [[ -t 2 ]] && kill -0 "$download_pid" 2>/dev/null; do
         show_progress "$size" "$((SECONDS - start))" "$@"
         sleep 0.3
@@ -336,6 +371,9 @@ wait_for_download() {
     if [[ -t 2 ]]; then
         show_progress "$size" "$((SECONDS - start))" "$@"
         echo >&2
+    fi
+    if [[ -s "$work/download.stderr" ]]; then
+        cat "$work/download.stderr" >&2
     fi
     return "$status"
 }
@@ -400,7 +438,7 @@ download_parts() {
     done | (
         cd "$work" || exit 1
         exec curl -q --parallel --parallel-immediate --parallel-max "$DOWNLOAD_STREAMS" --fail-early --config -
-    ) &
+    ) 2>"$work/download.stderr" &
     download_pid=$!
     wait_for_download "$size" "${parts[@]}" || return 1
 
@@ -424,7 +462,7 @@ download_artifact() {
     path="repos/$REPO/actions/artifacts/$id/zip"
     if ! download_parts "$path" "$size" "$zip"; then
         echo "Parallel download unavailable. Retrying with one connection…" >&2
-        gh api --hostname github.com "$path" > "$zip" &
+        gh api --hostname github.com "$path" > "$zip" 2>"$work/download.stderr" &
         download_pid=$!
         wait_for_download "$size" "$zip" || die "GitHub download failed. Check your connection and gh authentication."
     fi
@@ -498,7 +536,8 @@ launch_preview() {
 
 wait_for_exit() {
     if [[ -t 0 ]]; then
-        read -r -p "Press Return to shut down and delete the preview's simulator" || true
+        read -r -s -n 1 -p "Press any key to shut down and delete the simulator" || true
+        echo
         return
     fi
 
@@ -514,23 +553,21 @@ wait_for_exit() {
 main() {
     local runtime
     parse_arguments "$@"
+    work=$(mktemp -d "${TMPDIR:-/tmp}/preview-ios-pr.XXXXXXXX")
     if [[ -t 0 ]]; then
         recover_sessions
     fi
 
     find_build
-    offer_launch_profile
     runtime=$(latest_runtime)
     [[ -n "$runtime" ]] || die "No installed simulator runtime supports $device."
 
-    work=$(mktemp -d "${TMPDIR:-/tmp}/preview-ios-pr.XXXXXXXX")
     download_artifact "$work/artifact.zip"
     extract_app "$work/artifact.zip"
     launch_preview "$runtime"
 
     # The simulator has its own copy now. Free the download while the reviewer tests.
-    rm -rf -- "$work"
-    work=
+    rm -rf -- "$app_path" "$work/artifact.zip"
     wait_for_exit
 }
 

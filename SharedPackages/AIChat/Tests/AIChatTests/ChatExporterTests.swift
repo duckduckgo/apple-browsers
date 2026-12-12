@@ -197,6 +197,122 @@ final class ChatExporterTests: XCTestCase {
 
     // MARK: - Image generation
 
+    func testImageGeneration_mixedChatKeepsTextAndPlacesImageUnderItsPrompt() throws {
+        let json = """
+            {
+              "chatId":"mixed", "model":"gpt-5-mini", "fileRefs":["duck"],
+              "messages":[
+                {"role":"user","content":[{"type":"text","text":"Tell me about ducks"}]},
+                {"role":"assistant","content":[{"type":"text","text":"Ducks are waterfowl."}]},
+                {"role":"user","createdAt":"2026-05-15T14:01:00.000Z","content":[{"type":"text","text":"Draw a duck"}]},
+                {"role":"assistant","content":[
+                  {"type":"ui-component","name":"generate-image","ref":{"id":"duck"}},
+                  {"type":"text","text":"Here is your duck."}
+                ]}
+              ]
+            }
+            """
+        let data = Data(json.utf8)
+        let chat = try DuckAiChat.decode(from: data).chat
+        let result = try exporter.export(rawJson: data, chatType: chat.chatType, fileRefs: chat.fileRefs, modelDisplay: gpt5MiniDisplay)
+
+        guard case .zip(let content, let refs) = result else { return XCTFail("Expected an image archive") }
+        XCTAssertEqual(refs, ["duck"])
+        XCTAssertTrue(content.hasSuffix("""
+            Tell me about ducks
+
+            GPT-5 mini:
+            Ducks are waterfowl.
+
+            --------------------
+
+            User prompt 2 of 2 - 5/15/2026, 4:01:00 PM:
+            Draw a duck
+
+            GPT-5 mini:
+            Here is your duck.
+
+            [Generated image: image-1.jpeg]
+            """))
+    }
+
+    func testImageGeneration_legacyPartsConsumeFilesOnlyForImageTurns() throws {
+        let json = """
+            {"messages":[
+              {"role":"user","content":"Hi"},
+              {"role":"assistant","content":"","parts":[{"type":"text","text":"Hello!"}]},
+              {"role":"user","content":"Draw a duck"},
+              {"role":"assistant","parts":[{"type":"ui-component","name":"generate-image"}]},
+              {"role":"user","content":"Bye"},
+              {"role":"assistant","content":"Goodbye!"}
+            ]}
+            """
+        let result = try exporter.export(rawJson: Data(json.utf8), chatType: .imageGeneration, fileRefs: ["duck"])
+
+        guard case .zip(let content, let refs) = result else { return XCTFail("Expected an image archive") }
+        XCTAssertEqual(refs, ["duck"])
+        XCTAssertTrue(content.contains("Hi\n\nAI:\nHello!"))
+        XCTAssertTrue(content.contains("Draw a duck\n\nAI:\n\n[Generated image: image-1.jpeg]"))
+        XCTAssertTrue(content.hasSuffix("Bye\n\nAI:\nGoodbye!"))
+    }
+
+    func testImageGeneration_usesOnlyReferencedImagesInMessageOrder() throws {
+        let json = """
+            {"messages":[
+              {"role":"user","content":"Draw two birds"},
+              {"role":"assistant","content":[
+                {"type":"ui-component","name":"generate-image","ref":{"id":"duck"}},
+                {"type":"ui-component","name":"generate-image","ref":{"id":"goose"}}
+              ]},
+              {"role":"user","content":"Draw a swan"},
+              {"role":"assistant","content":[{"type":"ui-component","name":"generate-image","ref":{"id":"missing"}}]}
+            ]}
+            """
+        let result = try exporter.export(rawJson: Data(json.utf8), chatType: .imageGeneration, fileRefs: ["upload", "goose", "duck"])
+
+        guard case .zip(let content, let refs) = result else { return XCTFail("Expected an image archive") }
+        XCTAssertEqual(refs, ["duck", "goose"])
+        XCTAssertTrue(content.contains("[Generated image: image-1.jpeg]\n\n[Generated image: image-2.jpeg]"))
+        XCTAssertTrue(content.hasSuffix("Draw a swan\n\nAI:"))
+    }
+
+    func testImageGeneration_reservesExplicitReferencesBeforeMatchingLegacyImages() throws {
+        let json = """
+            {"messages":[
+              {"role":"user","content":"Draw a duck"},
+              {"role":"assistant","parts":[{"type":"ui-component","name":"generate-image"}]},
+              {"role":"user","content":"Draw a swan"},
+              {"role":"assistant","content":[{"type":"ui-component","name":"generate-image","ref":{"id":"swan"}}]}
+            ]}
+            """
+        let data = Data(json.utf8)
+        let result = try exporter.export(rawJson: data, chatType: .imageGeneration, fileRefs: ["swan", "duck"])
+        guard case .zip(_, let refs) = result else { return XCTFail("Expected an image archive") }
+        XCTAssertEqual(refs, ["duck", "swan"])
+
+        let ambiguous = try exporter.export(rawJson: data, chatType: .imageGeneration, fileRefs: ["upload", "swan", "duck"])
+        guard case .zip(let content, let matched) = ambiguous else { return XCTFail("Expected an image archive") }
+        XCTAssertEqual(matched, ["swan"])
+        XCTAssertTrue(content.hasSuffix("Draw a swan\n\nAI:\n\n[Generated image: image-1.jpeg]"))
+    }
+
+    func testImageGeneration_failedAttemptDoesNotConsumeAnUpload() throws {
+        let json = """
+            {"messages":[
+              {"role":"user","content":"Draw a duck"},
+              {"role":"assistant","content":[
+                {"type":"ui-component","name":"generate-image","data":{"status":"error"}},
+                {"type":"text","text":"Try again."}
+              ]}
+            ]}
+            """
+        let result = try exporter.export(rawJson: Data(json.utf8), chatType: .imageGeneration, fileRefs: ["upload"])
+
+        guard case .zip(let content, let refs) = result else { return XCTFail("Expected an image archive") }
+        XCTAssertTrue(refs.isEmpty)
+        XCTAssertTrue(content.hasSuffix("Draw a duck\n\nAI:\nTry again."))
+    }
+
     func testImageGeneration_replacesAssistantTextWithPlaceholder_andConsumesFileRefsPositionally() throws {
         let result = try exporter.export(
             rawJson: Self.twoTurnJSON,

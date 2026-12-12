@@ -33,7 +33,7 @@ public struct ChatExporter {
     /// - Parameters:
     ///   - rawJson: The raw JSON data exactly as stored in the native data store.
     ///   - chatType: Determines the export shape (text for discussion/voice, zip for image).
-    ///   - fileRefs: UUIDs of files referenced by image-generation chats, in turn order.
+    ///   - fileRefs: Files belonging to the chat, in turn order for legacy images without IDs.
     ///   - modelDisplay: Resolved model display metadata. When `nil`, the model id is used
     ///     verbatim and no provider attribution is included.
     public func export(
@@ -74,14 +74,36 @@ public struct ChatExporter {
     }
 
     private func renderImage(display: ModelDisplay, turns: [Turn], fileRefs: [String]) -> ExportResult {
+        let images = turns.flatMap(\.images)
+        let available = Set(fileRefs)
+        // Reserve explicit references before assigning files to components without an ID.
+        let referenced = Set(images.compactMap(\.fileRef))
+        let remaining = fileRefs.filter { !referenced.contains($0) }
+        // A mismatch can mean an upload or a missing image. Don't guess which prompt it belongs to.
+        let positionalCount = images.filter(\.usesFileOrder).count
+        var positionalRefs = (remaining.count == positionalCount ? remaining : []).makeIterator()
         var consumed: [String] = []
-        let text = buildContent(display: display, turns: turns) { index, _ in
-            if index < fileRefs.count {
-                consumed.append(fileRefs[index])
-                return "\(display.shortName):\n\n[Generated image: image-\(consumed.count).jpeg]"
-            } else {
-                return "\(display.shortName):"
+        func placeholder(for ref: String) -> String {
+            consumed.append(ref)
+            return "\n\n[Generated image: image-\(consumed.count).jpeg]"
+        }
+
+        let text = buildContent(display: display, turns: turns) { index, turn in
+            var block = "\(display.shortName):"
+            if images.isEmpty {
+                // Preserve the original format for image-mode chats without components.
+                return index < fileRefs.count ? block + placeholder(for: fileRefs[index]) : block
             }
+            if !turn.assistantText.isBlankOrEmpty {
+                block += "\n\(turn.assistantText)"
+            }
+            for image in turn.images {
+                let ref = image.usesFileOrder ? positionalRefs.next() : image.fileRef
+                if let ref, available.contains(ref) {
+                    block += placeholder(for: ref)
+                }
+            }
+            return block
         }
         return .zip(content: text, imageFileRefs: consumed)
     }
@@ -136,14 +158,29 @@ public struct ChatExporter {
                 let userText = contentText(message: message)
                 let nextIsAssistant = index + 1 < messages.count
                     && (messages[index + 1]["role"] as? String) == "assistant"
-                let assistantText = nextIsAssistant ? extractAssistantText(message: messages[index + 1]) : ""
-                turns.append(Turn(createdAt: createdAt, userText: userText, assistantText: assistantText))
+                let assistant = nextIsAssistant ? messages[index + 1] : nil
+                turns.append(Turn(createdAt: createdAt,
+                                  userText: userText,
+                                  assistantText: assistant.map(extractAssistantText) ?? "",
+                                  images: assistant.map(extractImages) ?? []))
                 index += nextIsAssistant ? 2 : 1
             } else {
                 index += 1
             }
         }
         return turns
+    }
+
+    private static func extractImages(message: [String: Any]) -> [GeneratedImage] {
+        let legacy = message["parts"] as? [[String: Any]] ?? []
+        let canonical = message["content"] as? [[String: Any]] ?? []
+        return (legacy + canonical).compactMap { part in
+            guard part["type"] as? String == "ui-component", part["name"] as? String == "generate-image" else { return nil }
+            let ref = part["ref"] as? [String: Any]
+            let status = (part["data"] as? [String: Any])?["status"] as? String
+            return GeneratedImage(fileRef: ref?["id"] as? String,
+                                  usesFileOrder: part["ref"] == nil && (status == nil || status == "success"))
+        }
     }
 
     private static func extractAssistantText(message: [String: Any]) -> String {
@@ -243,6 +280,12 @@ public struct ChatExporter {
         let createdAt: String
         let userText: String
         let assistantText: String
+        let images: [GeneratedImage]
+    }
+
+    private struct GeneratedImage {
+        let fileRef: String?
+        let usesFileOrder: Bool
     }
 
     private enum Constants {

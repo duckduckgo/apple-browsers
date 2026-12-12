@@ -33,8 +33,8 @@ Run a trusted PR on a fresh iPhone 18 Pro simulator. Requires Xcode, jq and auth
   --ipad       Use an iPad (A16).
   --internal   Enable internal user mode, overriding the PR's launch profile.
 
-If the PR includes a launch profile, review it and type y to apply it.
-Press Return or Ctrl+C to shut down and delete the preview's simulator.
+If the PR includes a launch profile, review it and press Return to apply it or type n to skip it.
+After launch, press Return or Ctrl+C to shut down and delete the preview's simulator.
 Without a terminal, stop the script or shut down the simulator.
 HELP
 }
@@ -45,9 +45,15 @@ die() {
 }
 
 confirm() {
-    local answer
-    read -r -p "$1 [y/N] " answer || return 1
+    local question=$1 default=$2
+    local answer choices="[y/N]"
+    if [[ "$default" == yes ]]; then
+        choices="[Y/n]"
+    fi
+
+    read -r -p "$question $choices " answer || return 1
     case "$answer" in
+        "") [[ "$default" == yes ]] ;;
         y|Y|yes|Yes|YES) return 0 ;;
         *) return 1 ;;
     esac
@@ -141,7 +147,7 @@ recover_sessions() {
             | select(.udid == $id and (.name | startswith("DDG PR #")))
             | .name')
         if [[ -n "$name" ]]; then
-            confirm "Remove interrupted preview $name?" || continue
+            confirm "Remove interrupted preview $name?" no || continue
             remove_device "$id"
         fi
         rm -f -- "$marker"
@@ -277,7 +283,7 @@ offer_launch_profile() {
 
     echo "Launch settings for PR #$pr"
     jq -aM . <<< "$candidate"
-    if confirm "Apply this PR's launch profile?"; then
+    if confirm "Apply this PR's launch profile?" yes; then
         profile=$candidate
         profile_from_pr=true
     fi

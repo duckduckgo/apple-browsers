@@ -208,30 +208,33 @@ PREVIEW="$preview" /usr/bin/expect <<'EXPECT' > output
 set timeout 10
 spawn $env(PREVIEW) 42
 expect_before timeout {exit 1}
-expect "Remove interrupted preview" {send "y\r"}
+expect -exact {Remove interrupted preview DDG PR #41? [y/N]} {send "\r"}
 expect -exact "Press Return to shut down and delete the preview's simulator" {send "\r"}
 expect eof
 exit [lindex [wait] 3]
 EXPECT
 grep -q '100%' output
 grep -q 'simctl create .* iPhone 18 Pro iOS-27-2$' calls
-grep -q 'simctl delete OLD' calls
+[[ -e "$sessions/OLD.session" ]]
+if grep -q 'simctl delete OLD' calls; then exit 1; fi
 grep -q 'simctl shutdown NEW' calls
 grep -q 'simctl delete NEW' calls
 [[ ! -e "$sessions/NEW.session" && -e "$sessions/OTHER.session" ]]
 if grep -q 'simctl delete OTHER' calls; then exit 1; fi
 
-# The former keep command must no longer bypass cleanup.
+# Explicitly remove the old preview. The former keep command cannot bypass cleanup.
 : > calls
 PREVIEW="$preview" /usr/bin/expect <<'EXPECT' > output
 set timeout 10
 spawn $env(PREVIEW) 42
 expect_before timeout {exit 1}
+expect "Remove interrupted preview" {send "y\r"}
 expect "Press Return" {send "keep\r"}
 expect eof
 exit [lindex [wait] 3]
 EXPECT
 grep -q 'simctl launch NEW' calls
+grep -q 'simctl delete OLD' calls
 [[ ! -e "$sessions/NEW.session" ]]
 grep -q 'simctl shutdown NEW' calls
 grep -q 'simctl delete NEW' calls
@@ -277,7 +280,8 @@ PR_BODY=$(cat <<'BODY'
 </details>
 BODY
 )
-preview_with_profile y
+preview_with_profile ""
+grep -qF "Apply this PR's launch profile? [Y/n]" output
 grep -qF 'LAUNCH_PROFILE_APPLIED' output
 sed -n 's/^simctl launch .* -launchProfile //p' calls | jq -e '
     .onboardingCompleted == true and .settings.theme == "dark"
@@ -313,7 +317,7 @@ preview_with_profile y --internal
 grep -qF 'Apply this PR' output
 grep -qF 'LAUNCH_PROFILE_APPLIED' output
 grep -qF -- '-launchProfile {"onboardingCompleted":false,"internalUser":true,"tabs":["https://example.com/?q=one+two&ia=images"]}' calls
-preview_with_profile "" --internal
+preview_with_profile n --internal
 grep -qF 'Apply this PR' output
 grep -qF -- '-launchProfile {"onboardingCompleted":true,"internalUser":true}' calls
 if grep -q 'simctl spawn' calls; then exit 1; fi

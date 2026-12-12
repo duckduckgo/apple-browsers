@@ -2,7 +2,6 @@
 # Launch the app built by iOS UI Tests without building or switching branches.
 set -euo pipefail
 
-VERSION=1.4
 REPO=duckduckgo/apple-browsers
 BUNDLE=com.duckduckgo.mobile.ios
 SESSIONS="$HOME/Library/Caches/duckduckgo-ios-previews"
@@ -278,7 +277,6 @@ main() {
     while (( $# )); do
         case "$1" in
             --help|-h) usage; exit 0 ;;
-            --version) echo "preview-ios-pr $VERSION"; exit 0 ;;
             --ipad) device="iPad (A16)" ;;
             --internal) profile='{"onboardingCompleted":true,"internalUser":true}' ;;
             -*) die "Unknown option $1. See --help." ;;

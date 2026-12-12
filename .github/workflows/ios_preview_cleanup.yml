@@ -1,0 +1,39 @@
+name: iOS - Remove old PR previews
+
+on:
+  workflow_call:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    concurrency: ios-preview-cleanup-${{ github.event.pull_request.number }}
+    steps:
+      # This job only needs artifact metadata. Never check out or run PR code here.
+      - name: Keep only the newest preview for the open PR
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const pull_number = context.payload.pull_request.number
+            const name = `ios-preview-pr-${pull_number}`
+            const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
+              ...context.repo, name, per_page: 100
+            })
+            // Recheck after listing in case a build finished while the PR was closing.
+            const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number })
+            const previews = artifacts.filter(a => a.name === name && !a.expired &&
+              a.workflow_run?.head_repository_id === context.payload.repository.id)
+            const latest = previews.filter(a => a.workflow_run.head_sha === pr.head.sha)
+              .sort((a, b) => b.workflow_run.id - a.workflow_run.id)[0]
+            for (const preview of previews) {
+              if (pr.state === 'open' && (!latest || preview.id === latest.id)) continue
+              await github.rest.actions.deleteArtifact({ ...context.repo, artifact_id: preview.id })
+            }

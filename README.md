@@ -29,7 +29,7 @@ If you're not part of the DuckDuckGo team, you should provide your Apple develop
 
 ### Preview an iOS pull request
 
-To run the app built by iOS UI Tests, install Xcode with an iPhone 17 simulator runtime and sign in with `gh auth login`. Only run builds from PRs you trust.
+To run the app built by iOS UI Tests, install Xcode with an iPhone 17 simulator runtime and sign in with `gh auth login`. The launcher uses macOS Bash and `jq`. Only run builds from PRs you trust.
 
 - **Shortcut** — Open [Preview iOS PR.shortcut](scripts/ios-preview/Preview%20iOS%20PR.shortcut) from the repository in Finder. Add it to Shortcuts and enable **Allow Running Scripts** under **Settings → Advanced** if needed. Run the Shortcut and enter the PR number or URL in Terminal. You can also share a PR URL with it.
 - **Terminal** — Run `./scripts/preview-ios-pr 1234 --session`. Add `--ipad` for an iPad (A16) or `--internal` for internal user mode.

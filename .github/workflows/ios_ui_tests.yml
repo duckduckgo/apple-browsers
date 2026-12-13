@@ -138,6 +138,17 @@ jobs:
         run: |
           selection='.github/ios-ui-test-selection.json'
 
+          if ! jq -e '
+              all((.testTargets[0].selectedTests // [])[]; type == "string" and (split("/") | length) == 1)
+              ' 'iOS/UITests/UI Tests.xctestplan' > /dev/null \
+            || ! jq -e '
+              (.testTargets[0].selectedTests | type) == "array"
+              and all(.testTargets[0].selectedTests[]; type == "string" and (split("/") | length) == 1)
+              ' 'iOS/UITests/iPad UI Tests.xctestplan' > /dev/null; then
+            echo "::error::Test plans must select whole classes, and the iPad plan must select classes explicitly."
+            exit 1
+          fi
+
           # Enforce shared launch setup independently of compiled method selection.
           # KeyboardSettingsUITests and GlobalPrivacyControlUITests from main own launch setup outside UITestCase.
           invalid_classes=$(grep -r 'class.*:.*XCTestCase' iOS/UITests --include='*.swift' \
@@ -149,12 +160,17 @@ jobs:
             exit 1
           fi
           if [[ "$NIGHTLY_ONLY" == true ]]; then
-            if ! jq -e --slurpfile selection "$selection" '
+            if ! jq -e --slurpfile selection "$selection" --slurpfile ipad 'iOS/UITests/iPad UI Tests.xctestplan' '
                 [$selection[0].standard | to_entries[] | .key as $class | .value[] | $class + "/" + .] as $standard
+                | ($ipad[0].testTargets[0].selectedTests // [] | map(rtrimstr("()"))) as $ipad_selected
                 | .testTargets[0]
-                | .selectedTests == null and (((.skippedTests // []) | map(rtrimstr("()"))) - $standard | length == 0)
+                | .selectedTests == null
+                  and all((.skippedTests // [])[] | rtrimstr("()"); . as $skip
+                    | (any($standard[]; . == $skip or startswith($skip + "/")))
+                      or any($ipad_selected[]; . as $selected
+                        | $skip == $selected or ($skip | startswith($selected + "/"))))
                 ' 'iOS/UITests/UI Tests.xctestplan' > /dev/null; then
-              echo "::error::The migration nightly plan must include all classes and may skip only methods listed in standard."
+              echo "::error::The nightly phone plan may skip standard selectors or classes explicitly selected by the iPad plan."
               exit 1
             fi
             exit 0
@@ -163,23 +179,28 @@ jobs:
           tests=$(jq -ec '.standard | keys' "$selection")
           requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
 
-          # Resolve device eligibility from the test plans. iPad is explicitly opt-in.
+          # Resolve standard class eligibility from the test plans. iPad is explicitly opt-in.
           phone_tests=$(jq -c --argjson tests "$tests" '
-            .testTargets[0] | (.selectedTests // $tests) - (.skippedTests // [])
+            .testTargets[0]
+            | ((.selectedTests // $tests) | map(rtrimstr("()"))) as $selected
+            | ((.skippedTests // []) | map(rtrimstr("()") | select(index("/") == null))) as $skipped
+            | $selected - $skipped
             ' 'iOS/UITests/UI Tests.xctestplan')
           pad_tests=$(jq -c '
             .testTargets[0] |
             if (.selectedTests | type) != "array" then
               error("iPad requires an explicit selectedTests list")
-            else .selectedTests - (.skippedTests // []) end
+            else
+              (.selectedTests | map(rtrimstr("()"))) as $selected
+              | ((.skippedTests // []) | map(rtrimstr("()") | select(index("/") == null))) as $skipped
+              | $selected - $skipped
+            end
             ' 'iOS/UITests/iPad UI Tests.xctestplan')
 
           # Validate the plans before applying optional device/class filters.
           jq -en --argjson tests "$tests" --argjson phone "$phone_tests" --argjson ipad "$pad_tests" '
             ($phone + $ipad) as $eligible |
-            if ($eligible - $tests | length) > 0 then
-              error("Enabled test plan selections must be whole test classes listed under standard in .github/ios-ui-test-selection.json")
-            elif ($tests - $eligible | length) > 0 then
+            if ($tests - $eligible | length) > 0 then
               error("A standard UI test class is excluded from both device plans")
             else true end' > /dev/null
 
@@ -310,11 +331,14 @@ jobs:
           -test-enumeration-output-path discovered-tests.json
         selection='DerivedData/Build/Products/ios-ui-test-selection.json'
         python3 scripts/validate-ui-test-selection.py ../.github/ios-ui-test-selection.json discovered-tests.json \
+          'UITests/UI Tests.xctestplan' 'UITests/iPad UI Tests.xctestplan' \
           > "$selection"
         include=$STANDARD_MATRIX
         if [[ "$NIGHTLY_ONLY" == true ]]; then
-          include=$(jq -c --arg iphone_name "$IPHONE_DEVICE_NAME" '
-            [.nightly | keys[] | {test: ., device: "iphone", "device-name": $iphone_name}]
+          include=$(jq -c --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
+            [.nightlyByDevice as $nightly
+             | ([$nightly.iphone | keys[]? | {test: ., device: "iphone", "device-name": $iphone_name}]
+                + [$nightly.ipad | keys[]? | {test: ., device: "ipad", "device-name": $ipad_name}])[]]
             ' "$selection")
           echo "Resolved nightly matrix: $include"
         fi

@@ -182,8 +182,8 @@ jobs:
       run: |
         selection='DerivedData/Build/Products/ios-ui-test-selection.json'
         if [[ "$NIGHTLY_ONLY" == true ]]; then
-          selectors=$(jq -er --arg class "$TEST_CLASS" '
-            .nightly[$class][] | $class + "/" + .
+          selectors=$(jq -er --arg class "$TEST_CLASS" --arg device "$DEVICE" '
+            .nightlyByDevice[$device][$class][] | $class + "/" + .
             ' "$selection")
         else
           test_plan=$(<test-plan-name)

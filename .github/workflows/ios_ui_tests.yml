@@ -178,7 +178,7 @@ jobs:
           jq -en --argjson tests "$tests" --argjson phone "$phone_tests" --argjson ipad "$pad_tests" '
             ($phone + $ipad) as $eligible |
             if ($eligible - $tests | length) > 0 then
-              error("Test plans must reference known classes, not individual methods")
+              error("Enabled test plan selections must be whole test classes listed under standard in .github/ios-ui-test-selection.json")
             elif ($tests - $eligible | length) > 0 then
               error("A standard UI test class is excluded from both device plans")
             else true end' > /dev/null

@@ -66,8 +66,6 @@ final class BackgroundingUITests: UITestCase {
             XCTAssertTrue(
                 app.searchEntry.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.elementExistence),
                 "New tab did not become interactive after backgrounding.")
-            app.dismissAddressBarEditing()
-
             app.openSettings()
             let settingsList = app.descendants(matching: .any)["Settings.List.Main"]
             let defaultBrowser = settingsList.descendants(matching: .any)["Settings.ListItem.Field_DefaultBrowser"].firstMatch

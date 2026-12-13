@@ -38,19 +38,6 @@ final class ApplicationLockUITests: UITestCase {
                 activity.add(springboardHierarchy)
                 activity.add(XCTAttachment(screenshot: springboard.screenshot()))
 
-                if appState == .runningForeground {
-                    let appWindow = app.windows.firstMatch
-                    if appWindow.exists {
-                        let windowFrame = appWindow.frame
-                        if windowFrame.origin.x.isFinite, windowFrame.origin.y.isFinite,
-                           windowFrame.width.isFinite, windowFrame.height.isFinite,
-                           windowFrame.width > 0, windowFrame.height > 0 {
-                            let appHierarchy = XCTAttachment(string: app.debugDescription)
-                            appHierarchy.name = "App hierarchy"
-                            activity.add(appHierarchy)
-                        }
-                    }
-                }
             }
         }
 
@@ -109,7 +96,6 @@ final class ApplicationLockUITests: UITestCase {
 
     private func enableApplicationLock() {
         XCTContext.runActivity(named: "Enable Application Lock") { _ in
-            app.dismissAddressBarEditing()
             app.openSettings()
             app.openGeneralSettings()
 

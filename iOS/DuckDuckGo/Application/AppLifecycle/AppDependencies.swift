@@ -18,10 +18,12 @@
 //
 
 import HangMetrics
+import BrowserServicesKit
 import PrivacyConfig
 
 struct AppDependencies {
 
+    let startupFailureInstrumentation: any StartupFailureInstrumentation
     let mainCoordinator: MainCoordinator
     let services: AppServices
     let launchTaskManager: LaunchTaskManager
@@ -64,6 +66,7 @@ struct AppServices {
     let applicationShortcutItemsService: ApplicationShortcutItemsService
     let eventHubService: EventHubService
     let searchCountMonitor: SearchCountMonitor
+    let atRiskSegmentMonitor: AtRiskSegmentMonitor
 
 }
 

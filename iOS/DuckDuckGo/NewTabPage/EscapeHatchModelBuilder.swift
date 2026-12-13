@@ -23,6 +23,7 @@ import PrivacyConfig
 
 /// Builds the after-idle `EscapeHatchModel`, keeping the construction logic out of `MainViewController`.
 /// The owning view controller passes itself as the `EscapeHatchActionRouter`.
+@MainActor
 struct EscapeHatchModelBuilder {
 
     let previewsSource: TabPreviewsSource
@@ -32,6 +33,7 @@ struct EscapeHatchModelBuilder {
     let afterInactivityOptionAdapter: AfterInactivityOptionAdapter
     let lastTabShortcutAdapter: LastTabShortcutAdapter
     let instrumentation: NTPAfterIdleInstrumentation
+    var duckAIGridContentProvider: DuckAIGridContentProviding?
 
     /// A cold start loses the card model; warm returns must preserve the page's existing or consumed state.
     func makeAfterIdleHatchForKeptNewTabPage(isFirstForeground: Bool, router: EscapeHatchActionRouter) -> EscapeHatchModel? {
@@ -78,6 +80,11 @@ struct EscapeHatchModelBuilder {
         )
     }
 
+    /// Reads the card's chat content again, so a chat deleted after the card was built stops showing.
+    func refreshDuckAIGridItem(of model: EscapeHatchModel) {
+        model.updateDuckAIGridItem(duckAIGridItem(for: model.targetTab, tabType: model.tabType))
+    }
+
     private func makeCardModel(targetTab: Tab, router: EscapeHatchActionRouter) -> EscapeHatchModel? {
         if targetTab.fireTab {
             guard targetTab.link != nil || targetTab.isAITab else { return nil }
@@ -113,6 +120,8 @@ struct EscapeHatchModelBuilder {
             domain: domain,
             targetTab: targetTab,
             thumbnail: targetTab.fireTab ? nil : previewsSource.preview(for: targetTab),
+            duckAIGridItem: duckAIGridItem(for: targetTab, tabType: tabType),
+            duckAIThumbnailLoader: duckAIGridContentProvider,
             tabsSource: tabManager,
             router: router,
             afterInactivityOptionAdapter: afterInactivityOptionAdapter,
@@ -120,5 +129,9 @@ struct EscapeHatchModelBuilder {
             onShortcutHidden: { [instrumentation] in instrumentation.escapeHatchHiddenFromMenu() },
             instrumentation: instrumentation
         )
+    }
+
+    private func duckAIGridItem(for targetTab: Tab, tabType: EscapeHatchModel.TabType) -> DuckAIGridItem? {
+        tabType == .aiChat ? duckAIGridContentProvider?.gridItem(for: targetTab, liveVoiceActive: false) : nil
     }
 }

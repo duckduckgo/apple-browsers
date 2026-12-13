@@ -50,7 +50,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         isReturningUser: @escaping () -> Bool?,
         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
         triedAIChatDuringOnboarding: Bool = false,
-        aiChatBonusStateProvider: AIChatBonusStateProviding
+        aiChatBonusStateProvider: AIChatBonusStateProviding,
+        isWebExtensionsInstalled: @escaping @MainActor () -> Bool = { false }
     ) {
         self.init(
             bookmarksDatabase: bookmarksDatabase,
@@ -69,7 +70,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
             isReturningUser: isReturningUser,
             aiChatPreferencesStorage: aiChatPreferencesStorage,
             triedAIChatDuringOnboarding: triedAIChatDuringOnboarding,
-            aiChatBonusStateProvider: aiChatBonusStateProvider
+            aiChatBonusStateProvider: aiChatBonusStateProvider,
+            isWebExtensionsInstalled: isWebExtensionsInstalled
         )
     }
 
@@ -90,7 +92,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         isReturningUser: @escaping () -> Bool?,
         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
         triedAIChatDuringOnboarding: Bool = false, // macOS onboarding has no Duck.ai step yet
-        aiChatBonusStateProvider: AIChatBonusStateProviding
+        aiChatBonusStateProvider: AIChatBonusStateProviding,
+        isWebExtensionsInstalled: @escaping @MainActor () -> Bool = { false }
     ) {
         self.bookmarksDatabase = bookmarksDatabase
         self.appearancePreferences = appearancePreferences
@@ -109,6 +112,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
         self.triedAIChatDuringOnboarding = triedAIChatDuringOnboarding
         self.aiChatBonusStateProvider = aiChatBonusStateProvider
+        self.isWebExtensionsInstalled = isWebExtensionsInstalled
     }
 
     let bookmarksDatabase: CoreDataDatabase
@@ -128,6 +132,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
     let aiChatPreferencesStorage: AIChatPreferencesStorage
     let triedAIChatDuringOnboarding: Bool
     let aiChatBonusStateProvider: AIChatBonusStateProviding
+    let isWebExtensionsInstalled: @MainActor () -> Bool
 
     func refreshConfigMatcher(using store: RemoteMessagingStoring) async -> RemoteMessagingConfigMatcher {
 
@@ -231,6 +236,8 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
             pinnedTabsManagerProvider.currentPinnedTabManagers.map { $0.tabCollection.tabs.count }.reduce(0, +)
         }
 
+        let isWebExtensionsInstalled = await MainActor.run { self.isWebExtensionsInstalled() }
+
         let enabledFeatureFlags: [String] = FeatureFlag.allCases.filter { flag in
             flag.cohortType == nil && featureFlagger.isFeatureOn(for: flag)
         }.map(\.rawValue)
@@ -273,6 +280,7 @@ final class RemoteMessagingConfigMatcherProvider: RemoteMessagingConfigMatcherPr
                                                        isDuckPlayerEnabled: duckPlayerPreferencesPersistor.duckPlayerModeBool != false,
                                                        isCurrentFreemiumPIRUser: isCurrentFreemiumDBPUser,
                                                        isCurrentPIRUser: isCurrentPIRUser,
+                                                       isWebExtensionsInstalled: isWebExtensionsInstalled,
                                                        dismissedDeprecatedMacRemoteMessageIds: deprecatedRemoteMessageStorage.dismissedMessageIDs(),
                                                        enabledFeatureFlags: enabledFeatureFlags,
                                                        isReturningUser: isReturningUser(),

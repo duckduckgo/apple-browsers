@@ -197,6 +197,9 @@ final class UnifiedToggleInputView: UIView {
     var isAITab: Bool = false {
         didSet {
             textEntryView.usesFloatingAIStopButtonSpacing = hasFloatingInputGlass && isAITab
+            if isAITab != oldValue {
+                updateFooterSurface()
+            }
         }
     }
 
@@ -545,7 +548,7 @@ final class UnifiedToggleInputView: UIView {
                 let row = existingRow ?? makeFooterRow(with: item.message)
                 row.accessibilityIdentifier = "AIChat.Footer.Card.\(item.id)"
                 row.isBelowAnotherCard = index > 0
-                row.usesGlassSurface = usesFooterGlassSurface
+                row.surface = footerSurface
                 if !previousMessages.contains(item) {
                     existingRow?.configure(with: item.message, animateIcon: true)
                 }
@@ -912,13 +915,21 @@ final class UnifiedToggleInputView: UIView {
         didSet {
             guard oldValue != usesNewTabPageCardBackground else { return }
             applyFireModeAppearance(isFireTab: handler.isFireTab)
-            footerCard.arrangedSubviews.compactMap { $0 as? UTIFooterCardView }.forEach { $0.usesGlassSurface = usesFooterGlassSurface }
+            updateFooterSurface()
         }
     }
 
-    /// Over the redesigned New Tab Page, the glass card casts no shadow around the footer, so the footer takes the same glass.
-    private var usesFooterGlassSurface: Bool {
-        usesNewTabPageCardBackground && hasFloatingInputGlass
+    private var footerSurface: UTIFooterCardView.Surface {
+        guard hasFloatingInputGlass else { return .standard }
+        if isAITab { return .contrasting }
+        return usesNewTabPageCardBackground ? .glass : .standard
+    }
+
+    private func updateFooterSurface() {
+        let surface = footerSurface
+        for case let row as UTIFooterCardView in footerCard.arrangedSubviews {
+            row.surface = surface
+        }
     }
 
     private func cardBackgroundColor(isFireTab: Bool) -> UIColor {

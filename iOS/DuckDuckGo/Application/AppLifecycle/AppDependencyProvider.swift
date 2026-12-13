@@ -205,7 +205,8 @@ final class AppDependencyProvider: DependencyProvider {
                                                                   internalUserDecider.isInternalUser || isUITesting
                                                               },
                                                               experimentManager: experimentManager,
-                                                              for: FeatureFlag.self)
+                                                              for: FeatureFlag.self,
+                                                              clearOverridesForNonInternalUser: true)
             self.contentScopeExperimentsManager = defaultFeatureFlagger
 
             // Applied after DefaultFeatureFlagger.init, which clears local overrides for non-internal users.
@@ -359,6 +360,7 @@ final class AppDependencyProvider: DependencyProvider {
 
         vpnFeatureVisibility = DefaultNetworkProtectionVisibility(authenticationStateProvider: authenticationStateProvider)
         networkProtectionTunnelController = NetworkProtectionTunnelController(tokenHandler: tokenHandler,
+                                                                              localTokenState: { subscriptionManager.localTokenState() },
                                                                               featureFlagger: featureFlagger,
                                                                               settings: vpnSettings,
                                                                               wideEvent: wideEvent,

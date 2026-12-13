@@ -487,7 +487,7 @@ private struct BrowsingMenuHeaderView: View {
         Button(action: onDismiss) {
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
         }
-        .buttonStyle(MenuCloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle())
         .accessibilityLabel(UserText.keyCommandClose)
     }
 
@@ -539,26 +539,6 @@ private struct BrowsingMenuHeaderView: View {
                     .foregroundStyle(Color(designSystemColor: .textSecondary))
                     .lineLimit(1)
             }
-        }
-    }
-}
-
-/// Matches the system close-sheet button: a Liquid Glass circle on iOS 26 and later.
-/// Earlier versions, and Reduce Transparency, keep the filled circle from `CloseButtonStyle`.
-private struct MenuCloseButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    @ViewBuilder
-    func makeBody(configuration: Configuration) -> some View {
-        if #available(iOS 26, *), !reduceTransparency {
-            configuration.label
-                .foregroundColor(Color(designSystemColor: .icons))
-                .padding(CloseButtonStyle.Constant.padding)
-                .glassEffect(.regular.interactive(), in: Circle())
-                .padding(CloseButtonStyle.Constant.padding)
-                .contentShape(Circle())
-        } else {
-            CloseButtonStyle().makeBody(configuration: configuration)
         }
     }
 }

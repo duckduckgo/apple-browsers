@@ -28,6 +28,8 @@ public protocol PageTranslationBridging: AnyObject {
 }
 
 public protocol PageTranslating: Sendable {
+    /// Whether the pair's model is in memory, so translating it won't load it first.
+    func isLoaded(_ pairID: String) -> Bool
     func needsDownload(_ pairID: String) async -> Bool
     /// Makes the pair ready to translate, reporting download progress from 0 to 1; only 1 when it's installed.
     func prepare(_ pairID: String) -> AsyncThrowingStream<Double, Error>
@@ -88,10 +90,13 @@ public final class PageTranslationSession {
     private let bridge: PageTranslationBridging
     private let translator: PageTranslating
     private let batchCharacterLimit: () -> Int
+    private let report: PageTranslationEventReporter
     private weak var progress: PageTranslationProgress?
     private var task: Task<Void, Never>?
     /// How many translations the page has written, across batches.
     private var written = 0
+    /// Where a translation is, so a failure says which step failed.
+    private var stage = PageTranslationEvent.Stage.extract
 
     public enum State: Equatable {
         case idle
@@ -118,11 +123,13 @@ public final class PageTranslationSession {
     public init(bridge: PageTranslationBridging,
                 translator: PageTranslating,
                 batchCharacterLimit: @escaping () -> Int,
-                progress: PageTranslationProgress) {
+                progress: PageTranslationProgress,
+                report: @escaping PageTranslationEventReporter = { _ in }) {
         self.bridge = bridge
         self.translator = translator
         self.batchCharacterLimit = batchCharacterLimit
         self.progress = progress
+        self.report = report
     }
 
     /// Ignored while a translation is running.
@@ -146,13 +153,16 @@ public final class PageTranslationSession {
         var translatedAll = false
         var isPreparing = true
         var failure = PageTranslationFailure.translationFailed
+        stage = .extract
         do {
-            let downloaded = try await prepare(offer.pairID)
+            let downloaded = try await prepare(offer)
             isPreparing = false
             if downloaded {
                 // Reading and batching a big page takes a while; the download is done, so stop showing it.
                 progress?.translationDidProgress(.translating(0))
             }
+            let start = Self.now
+            let coldEngine = !translator.isLoaded(offer.pairID)
             let (units, documentID) = try await bridge.extract()
             var pageProgress = PageProgress(tracking: units)
             let limit = batchCharacterLimit()
@@ -162,10 +172,14 @@ public final class PageTranslationSession {
                 written += try await translateAndApply(batch, offer: offer, in: documentID)
                 advance(&pageProgress, past: batch)
                 if pageProgress.isVisiblePartDone && written > 0 && !Task.isCancelled {
-                    setState(.partiallyTranslated)
+                    visiblePartDidTranslate(offer, since: start, coldEngine: coldEngine, units: units.count)
                 }
             }
             translatedAll = true
+            if written > 0 && !Task.isCancelled {
+                report(.pageTranslated(pairID: offer.pairID, duration: Self.now - start, coldEngine: coldEngine, units: units.count,
+                                       written: written))
+            }
             Logger.webPageTranslation.info("Page translation: applied \(self.written, privacy: .public) of \(units.count, privacy: .public) units")
         } catch is CancellationError {
             Logger.webPageTranslation.info("Page translation cancelled")
@@ -175,6 +189,9 @@ public final class PageTranslationSession {
             logFailure(error)
             if isPreparing {
                 failure = PageTranslationFailure(downloadError: error)
+                report(.downloadFailed(pairID: offer.pairID, reason: .init(error), error: error))
+            } else {
+                report(.translationFailed(stage: stage, partial: written > 0, pairID: offer.pairID, error: error))
             }
         }
         if written == 0 || Task.isCancelled {
@@ -190,11 +207,19 @@ public final class PageTranslationSession {
         }
     }
 
+    /// The first time, the page turns partly translated and the viewport's time is reported.
+    private func visiblePartDidTranslate(_ offer: TranslationOffer, since start: TimeInterval, coldEngine: Bool, units: Int) {
+        guard state != .partiallyTranslated else { return }
+        setState(.partiallyTranslated)
+        report(.viewportTranslated(pairID: offer.pairID, duration: Self.now - start, coldEngine: coldEngine, units: units))
+    }
+
     /// Waits for the pair's model, reporting its download if it has one; an installed pair reports only 1.
     /// - Returns: whether it had to download.
-    private func prepare(_ pairID: String) async throws -> Bool {
+    private func prepare(_ offer: TranslationOffer) async throws -> Bool {
+        let start = Self.now
         var downloads = false
-        for try await fraction in translator.prepare(pairID) {
+        for try await fraction in translator.prepare(offer.pairID) {
             downloads = downloads || fraction < 1
             if downloads {
                 progress?.translationDidProgress(.downloading(fraction))
@@ -202,14 +227,19 @@ public final class PageTranslationSession {
         }
         // A cancel ends the stream rather than throwing; the download carries on for whoever asks next.
         try Task.checkCancellation()
+        if downloads {
+            report(.downloadCompleted(pairID: offer.pairID, duration: Self.now - start))
+        }
         return downloads
     }
 
     /// - Returns: how many of the batch's translations the page wrote.
     private func translateAndApply(_ batch: [PageTranslationUnit], offer: TranslationOffer, in documentID: UUID) async throws -> Int {
         try Task.checkCancellation()
+        stage = .translate
         let updates = try await translator.translate(batch, pairID: offer.pairID)
         try Task.checkCancellation()
+        stage = .apply
         return try await bridge.apply(updates, from: offer.source, to: offer.target, in: documentID)
     }
 
@@ -224,6 +254,9 @@ public final class PageTranslationSession {
         state = newState
         progress?.translationStateDidChange(newState)
     }
+
+    /// Seconds since boot: unlike the wall clock, it never jumps while a translation runs.
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     private func logFailure(_ error: Error) {
         // TranslateKit's errors aren't LocalizedError, so the reason is only in the description; it may quote the page.

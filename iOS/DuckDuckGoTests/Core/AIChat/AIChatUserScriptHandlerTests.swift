@@ -772,6 +772,30 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(response?.show, true)
     }
 
+    @MainActor
+    func testTabSwitcherDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
+        MockDevicePlatform.isIphone = true
+        mockUnifiedToggleInputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: true)
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+
+        func config() throws -> AIChatNativeConfigValues {
+            try XCTUnwrap(aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [:], message: message) as? AIChatNativeConfigValues)
+        }
+
+        XCTAssertFalse(try config().supportsPageContext)
+
+        aiChatUserScriptHandler.isTabSwitcherAttachmentChat = { true }
+        XCTAssertTrue(try config().supportsPageContext)
+        XCTAssertTrue(try config().supportsMultipleContexts)
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        XCTAssertFalse(try config().supportsPageContext)
+        XCTAssertFalse(try config().supportsMultipleContexts)
+    }
+
     func testWhenReturningUserThenInstallTypeIsReturning() {
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(installTypeProvider: { .returning })
 
@@ -2062,6 +2086,23 @@ class AIChatUserScriptHandlerTests: XCTestCase {
             JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String]
         )
         XCTAssertEqual(json, ["modelId": "claude-haiku-4-5"])
+    }
+
+    // MARK: - Push Message: submitOpenSettingsAction
+
+    func testOpenSettingsActionWithoutParamsPushesNoParams() {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(nil)
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertNil(message.params)
+    }
+
+    func testOpenSettingsActionAtDefaultModelPickerPushesSectionAndAction() throws {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(.defaultModelPicker)
+
+        let params = try XCTUnwrap(message.params as? AIChatOpenSettingsParams)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String])
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertEqual(json, ["section": "chats", "action": "openDefaultModelPicker"])
     }
 
     // MARK: - Push Message: submitNativeInputFocused (native input focus → FE closes its dialogs)

@@ -211,6 +211,8 @@ extension UserDefaults {
         case syncCreditCardsPausedErrorDisplayed = "sync.credit-cards-paused-error-displayed"
         case syncIdentitiesPausedErrorDisplayed = "sync.identities-paused-error-displayed"
         case syncInvalidLoginPausedErrorDisplayed = "sync.invalid-login-paused-error-displayed"
+        case syncLoginNotificationsEnabled = "sync.login-notifications-enabled"
+        case syncLoginNotificationPermissionCardDismissed = "sync.login-notification-permission-card-dismissed"
         case syncIsFaviconsFetcherEnabled = "sync.is-favicons-fetcher-enabled"
         case syncIsEligibleForFaviconsFetcherOnboarding = "sync.is-eligible-for-favicons-fetcher-onboarding"
         case syncDidPresentFaviconsFetcherOnboarding = "sync.did-present-favicons-fetcher-onboarding"

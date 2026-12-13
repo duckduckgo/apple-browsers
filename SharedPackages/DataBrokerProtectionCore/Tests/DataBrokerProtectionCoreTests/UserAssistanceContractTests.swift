@@ -242,6 +242,22 @@ struct UserAssistanceContractTests {
         #expect(userTurns == ["Prove you're human"])
     }
 
+    @MainActor
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func userAssistSuccessEndsTheUserTurnBeforeTheNextActionRuns() async {
+        let observer = AssistanceObserver()
+        let assist = UserAssistAction(id: "assist", json: Data("{}".utf8))
+        let next = ClickAction(id: "next", actionType: .click)
+        let runner = Self.makeRunner(actions: [assist, next], observer: observer)
+        runner.webViewHandler = WebViewHandlerMock()
+        await runner.runNextAction(assist)
+        await runner.success(actionId: "assist", actionType: .userAssist)
+        await runner.success(actionId: "next", actionType: .click)
+        #expect(observer.events.prefix(2) == ["run assist", "turn ended assist"])
+        #expect(observer.events.filter { $0.hasPrefix("turn ended") } == ["turn ended assist"])
+    }
+
     private static func makeRunner(actions: [Action], observer: OptOutAssistanceObserving? = nil) -> BrokerProfileOptOutSubJobWebRunner {
         BrokerProfileOptOutSubJobWebRunner(privacyConfig: PrivacyConfigurationManagingMock(), prefs: .mock,
                                           context: BrokerProfileQueryData.mock(with: [Step(type: .optOut, actions: actions)]),
@@ -274,8 +290,13 @@ private final class AssistanceObserver: OptOutAssistanceObserving {
     var webView: WKWebView?
     var actionIDs: [String] = []
     var userTurnIDs: [String] = []
+    var events: [String] = []
 
     func attemptDidCreate(webView: WKWebView) { self.webView = webView }
-    func attemptWillRun(_ action: Action) { actionIDs.append(action.id) }
+    func attemptWillRun(_ action: Action) {
+        actionIDs.append(action.id)
+        events.append("run \(action.id)")
+    }
     func attemptNeedsUser(actionID: String) { userTurnIDs.append(actionID) }
+    func attemptUserTurnEnded(actionID: String) { events.append("turn ended \(actionID)") }
 }

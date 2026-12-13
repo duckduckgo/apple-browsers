@@ -156,10 +156,6 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     private var updateDisabledExtensionCache: [String: WKWebExtension] = [:]
 
-    /// Extensions an update turned off during launch, whose prompt no window has shown yet.
-    @MainActor
-    private var pendingUpdatePermissionsPrompts: Set<String> = []
-
     /// Parsed extensions captured by `unloadAllExtensions()` so that `reloadInstalledExtensions()`
     /// can re-create their contexts without re-reading and re-parsing them from disk. Cleared once
     /// consumed by a reload.
@@ -229,6 +225,8 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Answers `chrome.idle.queryState` for extension pages.
     private let idleHandler = WebExtensionIdleMessageHandler()
     private let clipboardReadHandler: WebExtensionClipboardReadMessageHandler
+    /// Answers `navigator.credentials.get` for the extensions allowed to use their service's passkeys.
+    private let passkeyHandler: WebExtensionPasskeyMessageHandler
     private let downloadHandler: WebExtensionDownloadMessageHandler
 
     /// Answers `chrome.privacy.services` calls for extension pages.
@@ -350,6 +348,9 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         clipboardReadHandler = WebExtensionClipboardReadMessageHandler()
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             clipboardReadHandler, contentWorld: .page, name: WebExtensionAPIStubScript.clipboardReadMessageHandlerName)
+        passkeyHandler = WebExtensionPasskeyMessageHandler()
+        controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
+            passkeyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.passkeyMessageHandlerName)
         // `chrome.privacy.services` settings are kept by the app, which decides who controls each one.
         controllerConfiguration.webViewConfiguration.userContentController.addScriptMessageHandler(
             privacyHandler, contentWorld: .page, name: WebExtensionAPIStubScript.privacyMessageHandlerName)
@@ -379,7 +380,15 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                                                    isInspectable: configuration.isInspectable,
                                                    permissionController: permissionController,
                                                    isPermissionEnforcementEnabled: isPermissionEnforcementEnabled,
-                                                   baseURLProvider: baseURLPolicy.baseURL, installationStore: installationStore)
+                                                   baseURLProvider: { identifier, webExtension in
+                                                       // NordPass's server accepts sign-in only from Safari's origin.
+                                                       guard webExtension.chromeExtensionIdentifier == ChromeWebStoreID.nordPass.rawValue else {
+                                                           return baseURLPolicy.baseURL(for: identifier, webExtension: webExtension)
+                                                       }
+                                                       // `baseURL` rejects a scheme WebKit doesn't know.
+                                                       WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
+                                                       return URL(string: "\(URL.NavigationalScheme.safariWebExtension.separated())\(identifier.lowercased())/")
+                                                   }, installationStore: installationStore)
         self.lifecycleDelegate = lifecycleDelegate
         self.internalSiteHandler = internalSiteHandler
         self.pixelFiring = pixelFiring
@@ -447,6 +456,11 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         privacyHandler.store = privacySettings
         clipboardReadHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
         clipboardReadHandler.hasPermission = { [weak self] in self?.permissionController?.isGranted(.clipboardRead, to: $0.uniqueIdentifier) == true }
+        passkeyHandler.extensionContext = { [weak self] in self?.extensionContext(for: $0) }
+        passkeyHandler.chromeWebStoreIdentifier = { [weak self] context in
+            let storeIdentity = self?.installationStore.installedExtension(withUniqueIdentifier: context.uniqueIdentifier)?.storeIdentity
+            return storeIdentity?.store == .chromeWebStore ? storeIdentity?.id : nil
+        }
         privacyHandler.extensionIdentifier = { [weak self] url in
             self?.extensionContext(for: url)?.uniqueIdentifier
         }
@@ -881,6 +895,23 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     public func backdateStoreInstalls(by interval: TimeInterval) {
         storePixelsReporter?.backdateInstalls(by: interval)
+    }
+
+    /// Debug: turns the extension off as an update needing new permissions would, by forgetting what the user approved.
+    @MainActor
+    public func simulateUpdateDisabled(identifier: String) async throws {
+        try await disableExtension(identifier: identifier)
+
+        guard var installed = installationStore.installedExtension(withUniqueIdentifier: identifier) else {
+            throw WebExtensionError.extensionNotInstalled
+        }
+
+        try permissionController?.forget(identifier)
+        installed.isDisabledByUpdate = true
+        installationStore.update(installed)
+
+        await cacheUpdateDisabledExtensions()
+        notifyUpdate()
     }
 
     @MainActor
@@ -1539,11 +1570,6 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     }
 
     @MainActor
-    public func claimUpdatePermissionsPrompt(for identifier: String) -> Bool {
-        pendingUpdatePermissionsPrompts.remove(identifier) != nil
-    }
-
-    @MainActor
     public var updateDisabledExtensions: [String: WKWebExtension] {
         guard isUpdatePermissionsPromptEnabled() else {
             return [:]
@@ -1699,6 +1725,13 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     public func handleClipboardReadMessage(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         replyHandler(clipboardReadHandler.readText(for: message), nil)
+    }
+
+    /// Answers a passkey request from an extension page in a tab, where the controller's own message
+    /// handlers are not installed.
+    @MainActor
+    public func handlePasskeyMessage(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        passkeyHandler.reply(to: message, replyHandler: replyHandler)
     }
 
     /// Answers a `chrome.privacy.services` call from an extension page in a tab, where the
@@ -2059,7 +2092,6 @@ extension WebExtensionManager {
             if disabled, !installed.isDisabled {
                 reportEnabledStateChange(isEnabled: false, storeIdentity: installed.storeIdentity)
                 reportUpdateDisabled(replacement)
-                queueUpdatePermissionsPrompt(for: identifier, duringLaunch: application == .startup)
             }
             notifyUpdate()
             if let identity = replacement.storeIdentity {
@@ -2193,12 +2225,6 @@ extension WebExtensionManager {
         }
 
         reportUpdateDisabled(disabled)
-        queueUpdatePermissionsPrompt(for: current.uniqueIdentifier, duringLaunch: isLoadingInstalledExtensions)
-    }
-
-    /// Only an extension turned off before the browser opens shows its prompt unasked.
-    private func queueUpdatePermissionsPrompt(for identifier: String, duringLaunch: Bool) {
-        if duringLaunch { pendingUpdatePermissionsPrompts.insert(identifier) }
     }
 
     private func currentStoreInstallation(_ installed: InstalledWebExtension, generation: UUID?) throws -> InstalledWebExtension {

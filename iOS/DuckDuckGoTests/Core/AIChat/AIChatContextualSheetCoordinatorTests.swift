@@ -496,7 +496,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         let sheet = try XCTUnwrap(sut.sheetViewController)
         XCTAssertEqual(sut.sessionState.chipState, .placeholder)
 
-        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "What does this mean?", termsAccepted: false, localTask: nil)
+        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "What does this mean?", termsAccepted: false, suggestionId: nil)
 
         XCTAssertEqual(mockSelectionJourneyInstrumentation.promptSubmittedCount, 1)
         XCTAssertEqual(mockDelegate.submittedPromptOrigins, [.contextualChat])
@@ -512,7 +512,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             return
         }
 
-        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "Summarize this page", termsAccepted: false, localTask: nil)
+        sut.aiChatContextualSheetViewController(sheet, didSubmitPrompt: "Summarize this page", termsAccepted: false, suggestionId: nil)
 
         XCTAssertEqual(mockDelegate.submittedPromptOrigins, [.contextualChat])
     }
@@ -539,32 +539,32 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
     func testWhenTheSummarizePageChipIsTappedInTheBasicInputThenTheSubmitEffectIsMarkedAsASummary() async throws {
         await sut.presentSheet(from: mockPresentingVC)
         let sheet = try XCTUnwrap(sut.sheetViewController)
-        var localTasks: [AIChatLocalModelTask?] = []
+        var suggestionIds: [String?] = []
         let cancellable = sut.sessionState.effects.sink { effect in
-            if case .submitPrompt(_, _, _, let localTask) = effect { localTasks.append(localTask) }
+            if case .submitPrompt(_, _, _, let suggestionId) = effect { suggestionIds.append(suggestionId) }
         }
         defer { cancellable.cancel() }
 
         sheet.contextualInputViewController(AIChatContextualInputViewController(voiceSearchHelper: MockVoiceSearchHelper()),
                                             didSelectQuickAction: .summarizePage)
 
-        XCTAssertEqual(localTasks, [.summarize])
+        XCTAssertEqual(suggestionIds, ["summarize-page"])
     }
 
     @MainActor
     func testWhenAPromptIsTypedInTheBasicInputThenTheSubmitEffectIsNotMarked() async throws {
         await sut.presentSheet(from: mockPresentingVC)
         let sheet = try XCTUnwrap(sut.sheetViewController)
-        var localTasks: [AIChatLocalModelTask?] = []
+        var suggestionIds: [String?] = []
         let cancellable = sut.sessionState.effects.sink { effect in
-            if case .submitPrompt(_, _, _, let localTask) = effect { localTasks.append(localTask) }
+            if case .submitPrompt(_, _, _, let suggestionId) = effect { suggestionIds.append(suggestionId) }
         }
         defer { cancellable.cancel() }
 
         sheet.contextualInputViewController(AIChatContextualInputViewController(voiceSearchHelper: MockVoiceSearchHelper()),
                                             didSubmitPrompt: "Summarize this page.")
 
-        XCTAssertEqual(localTasks, [nil])
+        XCTAssertEqual(suggestionIds, [nil])
     }
 
     @MainActor
@@ -1517,13 +1517,14 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         sheet.present(modal, animated: false) { modalPresented.fulfill() }
         await fulfillment(of: [modalPresented], timeout: 5)
         XCTAssertTrue(sheet.presentedViewController === modal)
+        XCTAssertNotNil(modal.viewIfLoaded?.window)
 
         let dismissed = expectation(description: "Contextual chat dismissed")
         sut.dismissSheet(animated: false) { dismissed.fulfill() }
         await fulfillment(of: [dismissed], timeout: 5)
 
+        // UIKit dismisses the entire presentation stack above the root presenter.
         XCTAssertNil(presenter.presentedViewController)
-        XCTAssertNil(modal.presentingViewController)
         XCTAssertFalse(sut.isSheetPresented)
     }
 

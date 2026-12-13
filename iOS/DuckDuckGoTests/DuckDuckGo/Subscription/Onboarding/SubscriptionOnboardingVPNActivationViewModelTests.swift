@@ -18,6 +18,7 @@
 //
 
 import Combine
+import UserNotifications
 import XCTest
 import AIChat
 import VPN
@@ -692,6 +693,7 @@ final class SubscriptionOnboardingVPNActivationViewModelTests: XCTestCase {
                                spy: SectionOutputSpy = SectionOutputSpy()) -> SubscriptionOnboardingVPNActivationViewModel {
         SubscriptionOnboardingVPNActivationViewModel(prefetcher: SubscriptionOnboardingPrefetcher(connectionInfoService: service,
                                                                                                   modelProvider: StubAIModelProvider()),
+                                                     source: .subscriptionOnboarding,
                                                      vpnController: controller,
                                                      vpnLocationProvider: locationProvider,
                                                      serverInfoObserver: serverInfoObserver,
@@ -736,7 +738,71 @@ final class SubscriptionOnboardingVPNActivationViewModelTests: XCTestCase {
     }
 }
 
+// MARK: - Default VPN controller
+
+@MainActor
+final class DefaultSubscriptionOnboardingVPNControllerTests: XCTestCase {
+
+    func testWhenStartedFromSubscriptionOnboardingThenTunnelStartsWithSubscriptionOnboardingSource() async {
+        let tunnelController = MockOnboardingTunnelController()
+        let controller = makeController(source: .subscriptionOnboarding, tunnelController: tunnelController)
+
+        await controller.start()
+
+        XCTAssertEqual(tunnelController.startSources, [.subscriptionOnboarding])
+    }
+
+    func testWhenStartedFromAppOnboardingThenTunnelStartsWithAppOnboardingSource() async {
+        let tunnelController = MockOnboardingTunnelController()
+        let controller = makeController(source: .appOnboarding, tunnelController: tunnelController)
+
+        await controller.start()
+
+        XCTAssertEqual(tunnelController.startSources, [.appOnboarding])
+    }
+
+    func testWhenAlreadyConnectedThenTunnelIsNotStarted() async {
+        let tunnelController = MockOnboardingTunnelController()
+        let statusObserver = MockConnectionStatusObserver()
+        statusObserver.subject.send(.connected(connectedDate: Date()))
+        let controller = makeController(source: .appOnboarding,
+                                        tunnelController: tunnelController,
+                                        connectionObserver: statusObserver)
+
+        await controller.start()
+
+        XCTAssertTrue(tunnelController.startSources.isEmpty)
+    }
+
+    private func makeController(source: VPNConnectionWideEventData.ScreenSource,
+                                tunnelController: MockOnboardingTunnelController,
+                                connectionObserver: ConnectionStatusObserver = MockConnectionStatusObserver()) -> DefaultSubscriptionOnboardingVPNController {
+        DefaultSubscriptionOnboardingVPNController(source: source,
+                                                   tunnelController: tunnelController,
+                                                   connectionObserver: connectionObserver,
+                                                   notificationsAuthorization: MockNotificationsAuthorization())
+    }
+}
+
 // MARK: - Test doubles
+
+private final class MockOnboardingTunnelController: SubscriptionOnboardingTunnelControlling {
+    private(set) var startSources: [VPNConnectionWideEventData.ScreenSource] = []
+
+    var configurationDeniedPublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
+    var controllerErrorPublisher: AnyPublisher<String?, Never> { Empty().eraseToAnyPublisher() }
+
+    func start(source: VPNConnectionWideEventData.ScreenSource, suppressNotificationAuthorizationRequest: Bool) async {
+        startSources.append(source)
+    }
+}
+
+private final class MockNotificationsAuthorization: NotificationsAuthorizationControlling {
+    var authorizationStatus: UNAuthorizationStatus { .authorized }
+    weak var delegate: NotificationsPermissionsControllerDelegate?
+
+    func requestAlertAuthorization() {}
+}
 
 @MainActor
 private final class StubAIModelProvider: SubscriptionOnboardingAIModelProviding {

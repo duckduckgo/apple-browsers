@@ -60,6 +60,7 @@ final class IOSLaunchSettingsTests {
             isPad: false,
             appSettings: appSettings,
             keyValueStore: { [keyValueStore] in keyValueStore },
+            syncNotificationSettings: SyncNotificationSettings(storage: defaults.keyedStoring(), notificationCenter: MockUNUserNotificationCenter()),
             appDefaults: defaults,
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
@@ -163,6 +164,21 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func syncNotificationPreferencesCanBePresetIndependently() throws {
+        let settings = SyncNotificationSettings(storage: defaults.keyedStoring(), notificationCenter: MockUNUserNotificationCenter())
+        let optedOut = try apply(#"{"settings.syncNotifications.enabled": false}"#)
+        #expect(optedOut.isSuccess)
+        #expect(!settings.isEnabled)
+        #expect(!settings.isPermissionCardDismissed)
+
+        let dismissed = try apply(#"{"settings.syncNotifications.permissionCardDismissed": true}"#)
+        #expect(dismissed.isSuccess)
+        #expect(!settings.isEnabled)
+        #expect(settings.isPermissionCardDismissed)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func settingsScreenOptionsAreWrittenThroughAppSettings() throws {
         let outcome = try apply(#"""
         {"settings": {"addressBarPosition": "bottom", "theme": "dark", "textZoom": 120, "fireAnimation": "none",
@@ -204,11 +220,40 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func segmentSkipAnalyticsFlagsAreReadBackBySegmentSkipPreferences() throws {
+        let outcome = try apply(#"{"debug.segmentSkip.analyticsEnabled": true, "debug.segmentSkip.shouldHideDisclosure": true}"#)
+
+        #expect(outcome.isSuccess)
+        let preferences = SegmentSkipPreferences(store: keyValueStore)
+        #expect(preferences.analyticsEnabled == true)
+        #expect(!preferences.isDisclaimerVisible)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func askToTranslatePagesCanBeTurnedOff() throws {
         let outcome = try apply(#"{"settings.askToTranslatePages": false}"#)
 
         #expect(outcome.isSuccess)
         #expect(!appSettings.askToTranslatePages)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keyboardOnNewTabUpdatesKeyboardSettings() throws {
+        let outcome = try apply(#"{"settings.keyboard.onNewTab": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!KeyboardSettings(defaults: defaults).onNewTab)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func disableAnimationsIsALaunchArgumentForOneLaunch() throws {
+        let outcome = try apply(#"{"debug.disableAnimations": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(launchArguments == [LaunchOptionsHandler.disableAnimations: "true"])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -249,6 +294,17 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func canResetToolbarRevealTipFromLaunchProfile() throws {
+        #expect(!ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+
+        let outcome = try apply(#"{"debug.resetToolbarRevealTip": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func debugMenuOptionsAreReadBackByTheApp() throws {
         let outcome = try apply(#"""
         {"internalUser": true,
@@ -270,6 +326,31 @@ final class IOSLaunchSettingsTests {
         let installDate = try #require(StatisticsUserDefaults(groupName: Self.suiteName).installDate)
         #expect(Calendar.current.dateComponents([.day], from: installDate, to: Date()).day == 8)
         #expect(CustomConfigurationURLStorage(defaults: appConfigurationDefaults).customRemoteMessagingConfigURL == URL(string: "http://localhost:8080/rmf.json"))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func atRiskSegmentFakes() throws {
+        let outcome = try apply(#"""
+        {"debug": {"atRiskSegments": {"installAgeDays": 30, "defaultBrowser": "notDefault", "activeDays": [0, 3, 14, 15]}}}
+        """#)
+
+        #expect(outcome.isSuccess)
+        let overrides: some KeyedStoring<AtRiskSegmentDebugOverridesKeys> = defaults.keyedStoring()
+        #expect(overrides.installAgeDays == 30)
+        #expect(overrides.isDefaultBrowser == false)
+        #expect(overrides.activeDayOffsets == [0, 3, 14, 15])
+
+        _ = try apply(#"{"debug": {"atRiskSegments": {"installAgeDays": "actual", "defaultBrowser": "actual", "activeDays": "actual"}}}"#)
+        #expect(overrides.installAgeDays == nil)
+        #expect(overrides.isDefaultBrowser == nil)
+        #expect(overrides.activeDayOffsets == nil)
+
+        let outOfRange = try apply(#"{"debug": {"atRiskSegments": {"activeDays": [0, 28]}}}"#)
+        #expect(!outOfRange.isSuccess)
+
+        let negativeInstallAge = try apply(#"{"debug": {"atRiskSegments": {"installAgeDays": -1}}}"#)
+        #expect(!negativeInstallAge.isSuccess)
     }
 
     @available(iOS 16, macOS 13, *)

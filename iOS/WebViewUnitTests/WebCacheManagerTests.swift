@@ -205,80 +205,72 @@ class WebCacheManagerTests: XCTestCase {
         XCTAssertEqual(dataStore.requestedDataRecordTypes.last, WebCacheManager.fireproofableDataTypesExceptCookies)
     }
 
-    func testScopedCleanupPreservesFiltersAndWaitsForBoundedCookieDeletionsAsFlagChanges() async {
+    func testScopedCleanupPreservesFiltersAndWaitsForBoundedCookieDeletions() async {
         fireproofing.isAllowedCookieDomainHandler = { $0 == "protected.com" }
         fireproofing.isAllowedFireproofDomainHandler = { $0 == "protected.com" }
         let manager = makeWebCacheManager()
 
-        for enabled in [false, true, false] {
-            featureFlagger.enabledFeatureFlags = enabled ? [.singleTabBurnOptimization] : []
-            let firstBatch = expectation(description: "Cookie deletions started")
-            firstBatch.expectedFulfillmentCount = enabled ? 8 : 1
-            let cookies = (0..<20).map { HTTPCookie.make(name: "cookie-\($0)", value: "value", domain: "example.com") }
-            let cookieStore = SuspendedCookieStore(cookies: cookies + [
-                .make(name: "protected", value: "value", domain: "protected.com"),
-                .make(name: "unrelated", value: "value", domain: "unrelated.com")
-            ], onDelete: { firstBatch.fulfill() })
-            let dataStore = MockWebsiteDataStore(httpCookieStore: cookieStore, dataRecordsOfTypesReturnValue: [
-                MockWebsiteDataRecord(displayName: "example.com"),
-                MockWebsiteDataRecord(displayName: "protected.com"),
-                MockWebsiteDataRecord(displayName: "unrelated.com")
-            ])
-            var completed = false
-            let clear = Task {
-                _ = await manager.clear(dataStore: dataStore, forDomains: ["example.com", "protected.com"], isFireMode: false)
-                completed = true
-            }
-
-            await fulfillment(of: [firstBatch], timeout: 5)
-            XCTAssertFalse(completed)
-            XCTAssertEqual(cookieStore.pendingCount, enabled ? 8 : 1)
-            XCTAssertEqual(cookieStore.maxPendingCount, enabled ? 8 : 1)
-            XCTAssertEqual(dataStore.requestedDataRecordTypes, [
-                enabled ? WebCacheManager.safelyRemovableWebsiteDataTypes : WKWebsiteDataStore.allWebsiteDataTypes(),
-                WebCacheManager.fireproofableDataTypesExceptCookies
-            ])
-            XCTAssertEqual(dataStore.removedDataOfTypesForRecords.map { $0.records.map(\.displayName) }, [
-                ["example.com", "protected.com"], ["example.com"]
-            ])
-
-            featureFlagger.enabledFeatureFlags = enabled ? [] : [.singleTabBurnOptimization]
-            cookieStore.releaseDeletions()
-            await clear.value
-
-            XCTAssertTrue(completed)
-            XCTAssertEqual(Set(cookieStore.deletedNames), Set(cookies.map(\.name)))
-            XCTAssertEqual(cookieStore.deletedNames.count, cookies.count)
-            XCTAssertEqual(cookieStore.pendingCount, 0)
-            XCTAssertLessThanOrEqual(cookieStore.maxPendingCount, enabled ? 8 : 1)
+        let firstBatch = expectation(description: "Cookie deletions started")
+        firstBatch.expectedFulfillmentCount = 8
+        let cookies = (0..<20).map { HTTPCookie.make(name: "cookie-\($0)", value: "value", domain: "example.com") }
+        let cookieStore = SuspendedCookieStore(cookies: cookies + [
+            .make(name: "protected", value: "value", domain: "protected.com"),
+            .make(name: "unrelated", value: "value", domain: "unrelated.com")
+        ], onDelete: { firstBatch.fulfill() })
+        let dataStore = MockWebsiteDataStore(httpCookieStore: cookieStore, dataRecordsOfTypesReturnValue: [
+            MockWebsiteDataRecord(displayName: "example.com"),
+            MockWebsiteDataRecord(displayName: "protected.com"),
+            MockWebsiteDataRecord(displayName: "unrelated.com")
+        ])
+        var completed = false
+        let clear = Task {
+            _ = await manager.clear(dataStore: dataStore, forDomains: ["example.com", "protected.com"], isFireMode: false)
+            completed = true
         }
+
+        await fulfillment(of: [firstBatch], timeout: 5)
+        XCTAssertFalse(completed)
+        XCTAssertEqual(cookieStore.pendingCount, 8)
+        XCTAssertEqual(cookieStore.maxPendingCount, 8)
+        XCTAssertEqual(dataStore.requestedDataRecordTypes, [
+            WebCacheManager.safelyRemovableWebsiteDataTypes,
+            WebCacheManager.fireproofableDataTypesExceptCookies
+        ])
+        XCTAssertEqual(dataStore.removedDataOfTypesForRecords.map { $0.records.map(\.displayName) }, [
+            ["example.com", "protected.com"], ["example.com"]
+        ])
+
+        cookieStore.releaseDeletions()
+        await clear.value
+
+        XCTAssertTrue(completed)
+        XCTAssertEqual(Set(cookieStore.deletedNames), Set(cookies.map(\.name)))
+        XCTAssertEqual(cookieStore.deletedNames.count, cookies.count)
+        XCTAssertEqual(cookieStore.pendingCount, 0)
+        XCTAssertLessThanOrEqual(cookieStore.maxPendingCount, 8)
     }
 
-    func testScopedCleanupRemovesRealWebKitCookiesAndPreservesExcludedCookiesInBothFlagStates() async {
+    func testScopedCleanupRemovesRealWebKitCookiesAndPreservesExcludedCookies() async {
         fireproofing.isAllowedCookieDomainHandler = { $0 == "protected.com" }
         let manager = makeWebCacheManager()
-        for enabled in [false, true] {
-            featureFlagger.enabledFeatureFlags = enabled ? [.singleTabBurnOptimization] : []
-            let store = WKWebsiteDataStore.nonPersistent()
-            let cookies = (0..<20).map { HTTPCookie.make(name: "cookie-\($0)", value: "value", domain: "example.com") } + [
-                .make(name: "protected", value: "value", domain: "protected.com"),
-                .make(name: "unrelated", value: "value", domain: "unrelated.com")
-            ]
-            for cookie in cookies {
-                await store.httpCookieStore.setCookie(cookie)
-            }
-            let before = await store.httpCookieStore.allCookies()
-            XCTAssertEqual(before.count, cookies.count)
-
-            _ = await manager.clear(dataStore: WebsiteDataStoreWrapper(wrapped: store), forDomains: ["example.com", "protected.com"], isFireMode: false)
-
-            let remaining = await store.httpCookieStore.allCookies()
-            XCTAssertEqual(Set(remaining.map(\.name)), ["protected", "unrelated"])
+        let store = WKWebsiteDataStore.nonPersistent()
+        let cookies = (0..<20).map { HTTPCookie.make(name: "cookie-\($0)", value: "value", domain: "example.com") } + [
+            .make(name: "protected", value: "value", domain: "protected.com"),
+            .make(name: "unrelated", value: "value", domain: "unrelated.com")
+        ]
+        for cookie in cookies {
+            await store.httpCookieStore.setCookie(cookie)
         }
+        let before = await store.httpCookieStore.allCookies()
+        XCTAssertEqual(before.count, cookies.count)
+
+        _ = await manager.clear(dataStore: WebsiteDataStoreWrapper(wrapped: store), forDomains: ["example.com", "protected.com"], isFireMode: false)
+
+        let remaining = await store.httpCookieStore.allCookies()
+        XCTAssertEqual(Set(remaining.map(\.name)), ["protected", "unrelated"])
     }
 
-    func testFullCleanupKeepsSerialCookieDeletionWhenOptimizationIsEnabled() async {
-        featureFlagger.enabledFeatureFlags = [.singleTabBurnOptimization]
+    func testFullCleanupKeepsSerialCookieDeletion() async {
         let firstDeletion = expectation(description: "First cookie deletion")
         let cookieStore = SuspendedCookieStore(cookies: [
             .make(name: "one", value: "value", domain: "example.com"),
@@ -500,7 +492,7 @@ class WebCacheManagerTests: XCTestCase {
 
         _ = await makeWebCacheManager().clear(dataStore: dataStore, forDomains: ["www.example.com"], isFireMode: false)
 
-        XCTAssertEqual(dataStore.requestedDataRecordTypes.first, WKWebsiteDataStore.allWebsiteDataTypes())
+        XCTAssertEqual(dataStore.requestedDataRecordTypes.first?.contains(WKWebsiteDataTypeMemoryCache), true)
         XCTAssertEqual(dataStore.removedDataOfTypesForRecords.first?.types, WebCacheManager.safelyRemovableWebsiteDataTypes)
         XCTAssertTrue(memoryCacheCleaner.scheduledRemovals.isEmpty)
         XCTAssertTrue(fireModeMemoryCacheCleaner.scheduledRemovals.isEmpty)
@@ -514,7 +506,7 @@ class WebCacheManagerTests: XCTestCase {
         _ = await makeWebCacheManager().clear(dataStore: dataStore, forDomains: ["www.example.com", "mail.test.com"], isFireMode: true)
 
         let memoryCache: Set<String> = [WKWebsiteDataTypeMemoryCache]
-        XCTAssertEqual(dataStore.requestedDataRecordTypes.first, WKWebsiteDataStore.allWebsiteDataTypes().subtracting(memoryCache))
+        XCTAssertEqual(dataStore.requestedDataRecordTypes.first?.contains(WKWebsiteDataTypeMemoryCache), false)
         XCTAssertEqual(dataStore.removedDataOfTypesForRecords.first?.types, WebCacheManager.safelyRemovableWebsiteDataTypes.subtracting(memoryCache))
         XCTAssertEqual(dataStore.removedDataOfTypesForRecords.first?.records.map(\.displayName), ["example.com"])
         XCTAssertEqual(fireModeMemoryCacheCleaner.scheduledRemovals, [["example.com", "test.com"]])

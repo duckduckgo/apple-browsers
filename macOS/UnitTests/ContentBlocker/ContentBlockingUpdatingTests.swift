@@ -18,7 +18,9 @@
 
 import AIChat
 import BrowserServicesKit
+import Combine
 import Common
+import FeatureFlags_macOS
 import FoundationExtensions
 import History
 import HistoryView
@@ -38,6 +40,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     var preferences: WebTrackingProtectionPreferences! = WebTrackingProtectionPreferences(persistor: MockWebTrackingProtectionPreferencesPersistor(), windowControllersManager: WindowControllersManagerMock())
     var rulesManager: ContentBlockerRulesManagerMock! = ContentBlockerRulesManagerMock()
     var updating: UserContentUpdating!
+    var selectionToolsAvailability: CurrentValueSubject<SelectionToolsAvailability, Never>! = CurrentValueSubject(.unavailable)
 
     @MainActor
     override func setUp() async throws {
@@ -102,7 +105,8 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                        dockCustomization: DockCustomizerMock(),
                                        reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: MockKeyValueStore()),
                                        installDateProvider: { Date() },
-                                       topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder())
+                                       topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+                                       selectionToolsAvailability: selectionToolsAvailability.eraseToAnyPublisher())
         /// Set it to any value to trigger `didSet` that unblocks updates stream
         updating.userScriptDependenciesProvider = nil
     }
@@ -112,6 +116,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         preferences = nil
         rulesManager = nil
         updating = nil
+        selectionToolsAvailability = nil
     }
 
     override static func setUp() {
@@ -210,6 +215,97 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             waitForExpectations(timeout: 1, handler: nil)
         }
         c.cancel()
+    }
+
+    // Pages loaded after a change must get it in their injected config.
+    @MainActor
+    func testWhenSelectionToolsAvailabilityChangesThenUserScriptsAreRebuilt() {
+        let e = expectation(description: "should rebuild user scripts")
+        var publishCount = 0
+        let c = updating.userContentBlockingAssets.sink { _ in
+            publishCount += 1
+            if publishCount == 2 {
+                e.fulfill()
+            }
+        }
+
+        rulesManager.updatesSubject.send(Self.testUpdate())
+        selectionToolsAvailability.send(.toolbar)
+
+        withExtendedLifetime(c) {
+            waitForExpectations(timeout: 1, handler: nil)
+        }
+    }
+
+    // C-S-S runs selectionTools in the isolated script, so its config carries the user's availability. Every other
+    // script gets the feature off by default, the page-world one included, so nothing relies on that one.
+    @MainActor
+    func testIsolatedScriptIsInjectedWithTheSelectionToolsAvailability() throws {
+        let sourceProvider = try firstAssets().sourceProvider
+        let privacyConfigurationManager = try XCTUnwrap(sourceProvider.privacyConfigurationManager as? MockPrivacyConfigurationManaging)
+        privacyConfigurationManager.currentConfig = AppPrivacyConfigurationDataProvider().embeddedData
+        let featureFlagger = MockFeatureFlagger()
+        let aiChatConfig = MockAIChatConfig()
+        aiChatConfig.shouldDisplayAnyAIChatFeature = true
+        let preferences = MockAIChatPreferencesStorage()
+        let configs = SelectionToolsConfigs(featureFlagger: featureFlagger, aiChatMenuConfiguration: aiChatConfig, preferences: preferences,
+                                            privacyConfigurationManager: MockPrivacyConfigurationManager(),
+                                            skillActions: SelectionSkillActions(skills: [], aiChatMenuConfiguration: aiChatConfig))
+        let properties = ContentScopeProperties(gpcEnabled: false, sessionKey: "", messageSecret: "",
+                                                featureToggles: .allTogglesOn)
+
+        for (flag, showToolbar, state, injectedShowToolbar) in [(true, true, "enabled", true), (true, false, "enabled", false), (false, true, "disabled", false)] {
+            featureFlagger.featuresStub[FeatureFlag.aiChatSelectionTools.rawValue] = flag
+            preferences.showSelectionTools = showToolbar
+
+            let scripts = try UserScripts.makeContentScopeUserScripts(sourceProvider: sourceProvider, properties: properties,
+                                                                      selectionToolsConfigs: configs)
+
+            let isolated = try XCTUnwrap(Self.selectionToolsEntry(injectedInto: scripts.isolated.source))
+            XCTAssertEqual(isolated["state"] as? String, state)
+            XCTAssertEqual((isolated["settings"] as? [String: Any])?["showToolbar"] as? Bool, injectedShowToolbar)
+            let pageWorld = try XCTUnwrap(Self.selectionToolsEntry(injectedInto: scripts.pageWorld.source))
+            XCTAssertEqual(pageWorld["state"] as? String, "disabled")
+        }
+    }
+
+    @MainActor
+    private func firstAssets() throws -> UserContentUpdating.NewContent {
+        let e = expectation(description: "should publish assets")
+        var content: UserContentUpdating.NewContent?
+        let c = updating.userContentBlockingAssets.first().sink {
+            content = $0
+            e.fulfill()
+        }
+        rulesManager.updatesSubject.send(Self.testUpdate())
+        withExtendedLifetime(c) {
+            waitForExpectations(timeout: 5, handler: nil)
+        }
+        return try XCTUnwrap(content)
+    }
+
+    /// The `selectionTools` entry of the config a script's source hands to `JSON.parse`. Scanned by hand: a regular
+    /// expression gives up on a string literal the size of the config.
+    private static func selectionToolsEntry(injectedInto source: String) -> [String: Any]? {
+        let utf8 = source.utf8
+        var searchStart = source.startIndex
+        while let call = source.range(of: "JSON.parse(\"", options: .literal, range: searchStart..<source.endIndex) {
+            let opening = utf8.index(before: call.upperBound)
+            var cursor = call.upperBound
+            var isEscaped = false
+            while cursor < utf8.endIndex, isEscaped || utf8[cursor] != UInt8(ascii: "\"") {
+                isEscaped = !isEscaped && utf8[cursor] == UInt8(ascii: "\\")
+                cursor = utf8.index(after: cursor)
+            }
+            guard cursor < utf8.endIndex else { return nil }
+            if let json = try? JSONDecoder().decode(String.self, from: Data(source[opening...cursor].utf8)),
+               let config = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+               let features = config["features"] as? [String: Any] {
+                return features["selectionTools"] as? [String: Any]
+            }
+            searchStart = utf8.index(after: cursor)
+        }
+        return nil
     }
 
     // MARK: - Test data

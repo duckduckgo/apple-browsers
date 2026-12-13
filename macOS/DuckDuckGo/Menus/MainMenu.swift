@@ -1007,6 +1007,8 @@ final class MainMenu: NSMenu {
             NSMenuItem(title: "Segment Skip") {
                 NSMenuItem(title: "Prefix List Status")
                     .submenu(SegmentSkipPrefixListStatusMenu())
+                NSMenuItem(title: "Analytics Consent")
+                    .submenu(SegmentSkipConsentDebugMenu())
                 NSMenuItem(title: "Force Refresh Prefix List", action: #selector(AppDelegate.forceRefreshSegmentSkipPrefixList))
                 NSMenuItem(title: "Clear Stored Prefix List", action: #selector(AppDelegate.clearSegmentSkipPrefixList))
             }

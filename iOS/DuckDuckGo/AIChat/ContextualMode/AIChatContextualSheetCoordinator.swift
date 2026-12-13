@@ -128,6 +128,7 @@ final class AIChatContextualSheetCoordinator {
     private var sessionEffectCancellable: AnyCancellable?
     weak var browserToolsOwner: Tab?
     var browserToolsService: AIChatBrowserToolsService?
+    var downloadMetadataStore: DownloadMetadataStore?
     var browserToolsPermissionPresenter: (any AIChatNativePermissionPresenting)?
     var browserToolScopeFactory: (@MainActor () -> BrowserToolScope?)?
     private(set) weak var browserToolsWebViewController: AIChatContextualWebViewController?
@@ -1372,7 +1373,9 @@ private extension AIChatContextualSheetCoordinator {
     func makeWebViewController() -> AIChatContextualWebViewController {
         let downloadsDirectoryHandler = DownloadsDirectoryHandler()
         downloadsDirectoryHandler.createDownloadsDirectoryIfNeeded()
-        let downloadHandler = makeDownloadHandler(downloadsPath: downloadsDirectoryHandler.downloadsDirectory)
+        let downloadHandler = makeDownloadHandler(downloadsPath: downloadsDirectoryHandler.downloadsDirectory, onBeginWrite: { [weak downloadMetadataStore] fileName in
+            downloadMetadataStore?.beginUnindexedWrite(fileName: fileName)
+        })
 
         let contextualUTIFeature = ContextualUnifiedToggleInputFeature(
             isAvailable: isWebUTIEnabled,
@@ -1700,12 +1703,12 @@ extension AIChatContextualSheetCoordinator: AIChatContextualSheetViewControllerD
     func aiChatContextualSheetViewController(_ viewController: AIChatContextualSheetViewController,
                                              didSubmitPrompt prompt: String,
                                              termsAccepted: Bool,
-                                             localTask: AIChatLocalModelTask?) {
+                                             suggestionId: String?) {
         let hasPageContext: Bool
         if case .attached = sessionState.chipState { hasPageContext = true } else { hasPageContext = false }
         sheetViewController?.notifyInitialNativePromptSubmitted(hasPageContext: hasPageContext)
         selectionJourneyInstrumentation.promptSubmitted()
-        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, localTask: localTask)
+        sessionState.handlePromptSubmission(prompt, termsAccepted: termsAccepted, suggestionId: suggestionId)
         delegate?.aiChatContextualSheetCoordinator(self, didSubmitDuckAIPromptWithOrigin: .contextualChat)
     }
 

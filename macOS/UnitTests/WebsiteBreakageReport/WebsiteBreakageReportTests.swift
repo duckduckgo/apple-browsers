@@ -141,12 +141,8 @@ class WebsiteBreakageReportTests: XCTestCase {
                 consentReloadLoop: true,
                 consentRule: "test-cmp",
                 consentHeuristicEnabled: true,
-                cpmExtensionDroppedCallbacks: 3,
                 cpmExtensionLoaded: true,
-                cpmDashboardState: .applied,
                 cpmStage: .popupFound,
-                cpmErrors: "multiple_cmps,tab_refreshDashboardState",
-                cpmQueueSize: 2,
                 cpmConfigVersion: "123"),
             debugFlags: "",
             privacyExperiments: "",
@@ -182,12 +178,8 @@ class WebsiteBreakageReportTests: XCTestCase {
         XCTAssertEqual(queryItems[valueFor: "consentReloadLoop"], "1")
         XCTAssertEqual(queryItems[valueFor: "consentHeuristicEnabled"], "1")
         XCTAssertEqual(queryItems[valueFor: "consentRule"], "test-cmp")
-        XCTAssertEqual(queryItems[valueFor: "cpmExtensionDroppedCallbacks"], "3")
         XCTAssertEqual(queryItems[valueFor: "cpmExtensionLoaded"], "1")
-        XCTAssertEqual(queryItems[valueFor: "cpmDashboardState"], "applied")
         XCTAssertEqual(queryItems[valueFor: "cpmStage"], "popup_found")
-        XCTAssertEqual(queryItems[valueFor: "cpmErrors"], "multiple_cmps,tab_refreshDashboardState")
-        XCTAssertEqual(queryItems[valueFor: "cpmQueueSize"], "2")
         XCTAssertEqual(queryItems[valueFor: "cpmConfigVersion"], "123")
         XCTAssertEqual(queryItems[valueFor: "isPirEnabled"], "true")
         XCTAssertEqual(queryItems[valueFor: "reportFlow"], "error_page")

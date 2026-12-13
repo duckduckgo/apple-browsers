@@ -282,10 +282,6 @@ final class MockSecureVault<T: AutofillDatabaseProvider>: AutofillSecureVault {
         data
     }
 
-    func hasAccountFor(username: String?, domain: String?) throws -> Bool {
-        storedAccounts.contains(where: { $0.username == username && $0.domain == domain })
-    }
-
     func getHashingSalt() throws -> Data? {
         nil
     }
@@ -530,10 +526,6 @@ class MockDatabaseProvider: AutofillDatabaseProvider {
 
     func deleteCreditCardForCreditCardId(_ cardId: Int64) throws {
         _creditCards.removeValue(forKey: cardId)
-    }
-
-    func hasAccountFor(username: String?, domain: String?) throws -> Bool {
-        _accounts.contains(where: { $0.username == username && $0.domain == domain })
     }
 
     func inTransaction(_ block: @escaping (Database) throws -> Void) throws {

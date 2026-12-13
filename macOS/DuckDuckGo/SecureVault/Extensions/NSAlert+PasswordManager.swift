@@ -40,15 +40,6 @@ extension NSAlert {
         return alert
     }
 
-    static func passwordManagerDuplicateLogin() -> NSAlert {
-        let alert = NSAlert()
-        alert.messageText = UserText.passwordManagerAlertDuplicatePassword
-        alert.informativeText = UserText.passwordManagerAlertDuplicatePasswordDescription
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: UserText.ok)
-        return alert
-    }
-
     // Temporary alert to help track down a user issue
     static func passwordManagerSaveError(errorType: String) -> NSAlert {
         let alert = NSAlert()
@@ -76,14 +67,6 @@ extension NSAlert {
         alert.alertStyle = .warning
         alert.addButton(withTitle: UserText.passwordManagerAlertDeleteButton)
         alert.addButton(withTitle: UserText.cancel)
-        return alert
-    }
-
-    static func passwordManagerNoteRequiresDomain() -> NSAlert {
-        let alert = NSAlert()
-        alert.messageText = UserText.passwordManagerAlertNoteRequiresDomainTitle
-        alert.informativeText = UserText.passwordManagerAlertNoteRequiresDomainDescription
-        alert.addButton(withTitle: UserText.ok)
         return alert
     }
 

@@ -128,6 +128,11 @@ final class AIChatViewController: NSViewController {
         aiTab.aiChat?.submitAIChatPageContext(.unavailable)
     }
 
+    /// A collect the user asked for produced nothing to attach: Duck.ai shows the error for `error`.
+    func setPageContextCollectionFailed(_ error: AIChatPageContextError) {
+        aiTab.aiChat?.submitAIChatPageContext(.collectionFailed(error))
+    }
+
     public func submitSelectionContext(_ selection: AIChatSelectionContextData) {
         aiTab.aiChat?.submitAIChatSelectionContext(selection)
     }

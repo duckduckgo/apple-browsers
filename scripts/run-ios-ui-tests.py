@@ -193,7 +193,7 @@ def main():
             command += ["-only-testing:" + identifier for identifier in selected]
             if args.diagnostics_mode == "never":
                 command += ["-collect-test-diagnostics", "never"]
-            record = {"name": name, "selected": selected, "command": command, "cases": []}
+            record = {"name": name, "selected": selected, "cases": []}
             attempts.append(record)
             save(path / "command.json", command)
             started = time.monotonic()

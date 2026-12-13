@@ -1733,20 +1733,20 @@ class MainViewController: UIViewController {
 
     func presentNetworkProtectionStatusSettingsModal(entryPoint: VPNEntryPoint, scrollToStrictRouting: Bool = false) {
         Task {
-            // Gate on the entitlement, not on the plan's features: an expired subscription still lists the VPN
-            // as a feature, but the VPN cannot connect without the entitlement.
-            if let hasVPNEntitlement = try? await subscriptionManager.isFeatureEnabled(.networkProtection), hasVPNEntitlement {
+            // An expired plan can still list VPN even after the user loses the entitlement.
+            if (try? await subscriptionManager.isFeatureEnabled(.networkProtection)) == true {
                 segueToVPN(source: entryPoint.screenSource, scrollToStrictRouting: scrollToStrictRouting)
-            } else if subscriptionManager.isUserAuthenticated {
-                // Read after the entitlement check, which signs the user out if their token can't be refreshed.
+                return
+            }
+
+            // The entitlement check can sign the user out if token recovery fails.
+            if subscriptionManager.isUserAuthenticated {
                 presentSubscriptionSettings()
             } else {
-                if let subscriptionFunnelClickPixel = entryPoint.subscriptionFunnelClickPixel {
-                    let isSubscriptionActive = (try? await subscriptionManager.getSubscription())?.isActive
-                    PixelKit.fire(subscriptionFunnelClickPixel(isSubscriptionActive), frequency: .dailyAndCount)
-                }
                 segueToDuckDuckGoSubscription(origin: entryPoint.subscriptionFunnelOrigin.rawValue)
             }
+
+            await entryPoint.fireSubscriptionFunnelClick(using: pixelFiring, subscriptionManager: subscriptionManager)
         }
     }
 

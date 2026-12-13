@@ -818,6 +818,18 @@ struct PageContextCollectionResultDeliveryTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A collect the user asked for fails when it comes back without a page to attach", .timeLimit(.minutes(1)))
+    func failedCollectionIsOnlyAForcedEmptyResult() {
+        #expect(PageContextTabExtension.isFailedCollection(nil, wasForced: true))
+        #expect(PageContextTabExtension.isFailedCollection(context(content: ""), wasForced: true))
+        #expect(!PageContextTabExtension.isFailedCollection(context(content: "body"), wasForced: true))
+        #expect(!PageContextTabExtension.isFailedCollection(document, wasForced: true))
+        #expect(!PageContextTabExtension.isFailedCollection(nil, wasForced: false), "An unforced result has nobody waiting on it")
+        let nonAttachable = AIChatPageContextData(title: "NTP", favicon: [], url: "", content: "", truncated: false, fullContentLength: 0, attachable: false)
+        #expect(!PageContextTabExtension.isFailedCollection(nonAttachable, wasForced: true), "A non-attachable page says what the page is")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A document read that fails resolves the awaiting request, but never wipes an attached page", .timeLimit(.minutes(1)))
     func failedDocumentReadRespectsAttachedContent() {
         // The `.unavailable` branch asks this with a nil result: nothing came back to deliver.

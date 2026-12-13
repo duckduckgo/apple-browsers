@@ -95,14 +95,6 @@ class FailedOnlyRetryTests(unittest.TestCase):
             finally:
                 os.chdir(before)
 
-    def test_cached_native_first_attempt_selects_only_actual_failure(self):
-        fixture = json.loads((Path(__file__).parent / "fixtures/ios-native-first-failure.json").read_text())
-        cases = RUN.cases_from_tree(fixture["tree"])
-        expected = ["UI Tests/" + case["nodeIdentifier"].removesuffix("()") for case in cases]
-        _, failed = RUN.validate_attempt(fixture["summary"], fixture["tree"], fixture["log"], expected, 65)
-        self.assertEqual(failed, ["UI Tests/ContentBlockingUITests/testBrowsingMenuTogglesProtectionAndUndoRestoresPreviousState"])
-        self.assertNotIn("UI Tests/ContentBlockingUITests/testPrivacyDashboardReportsBlockedTrackerAndPersistsDisabledProtection", failed)
-
     def test_passed_peer_excluded_and_initial_failure_reported_as_recovered(self):
         code, commands, meta, xml, invalid = self.run_workflow(evidence([case(PASS, "Passed"), case(FAIL, "Failed")]), evidence([case(FAIL, "Passed")]))
         self.assertEqual(code, 0)

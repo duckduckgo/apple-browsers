@@ -23,7 +23,10 @@ import UITestingSupport
 final class FireButtonUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
-        ["featureFlags.slideToDelete": false]
+        [
+            "featureFlags.slideToDelete": false,
+            "settings.keyboard.onNewTab": false,
+        ]
     }
 
     private let fixtureURL = "https://privacy-test-pages.site/features/local-storage.html"
@@ -33,7 +36,6 @@ final class FireButtonUITests: UITestCase {
 
     func testWhenFireIsConfirmedFromEachEntryPointThenBrowsingDataIsCleared() {
         XCTContext.runActivity(named: "Seed the storage counters and reopen a closed tab from history") { _ in
-            app.dismissLaunchKeyboard()
             app.openURL(fixtureURL, expecting: fixtureTitle)
             // Launch resets preferences but may leave website data from a previous run.
             app.webViews.buttons["Cleanup data"].tapWhenHittable(in: app)
@@ -146,8 +148,6 @@ final class FireButtonUITests: UITestCase {
     }
 
     private func verifyOnlyOneBlankTab(file: StaticString = #filePath, line: UInt = #line) {
-        // Fire can focus the new tab's address bar shortly after the prompt becomes visible.
-        _ = app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.elementExistence)
         app.openTabSwitcher(file: file, line: line)
         assertOnePrivateTab(file: file, line: line)
         let tab = app.tabCell(at: 0).buttons["TabSwitcher.Tab.Open"]

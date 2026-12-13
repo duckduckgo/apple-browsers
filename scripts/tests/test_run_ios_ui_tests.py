@@ -6,8 +6,10 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -40,6 +42,15 @@ def evidence(cases):
 
 
 class FailedOnlyRetryTests(unittest.TestCase):
+    def render_summary(self, root):
+        summary = root / "summary.md"
+        env = dict(os.environ, MATRIX='[{"test":"ExampleUITests","device":"iphone"}]',
+                   RUN_PRODUCTION="true", RUN_INTERNAL="false", RUN_ID="42",
+                   GITHUB_STEP_SUMMARY=str(summary))
+        subprocess.run([sys.executable, str(Path(__file__).parents[1] / "render-ios-ui-test-attempts.py")],
+                       cwd=root, env=env, check=True)
+        return summary.read_text()
+
     def run_workflow(self, initial, retry=None, mutation=None, selected=(PASS, FAIL), report_error=False):
         commands = []
         original_writer = RUN.write_report
@@ -170,7 +181,8 @@ class FailedOnlyRetryTests(unittest.TestCase):
                 self.assertFalse(meta["complete"])
 
     def test_report_write_failure_retains_invalid_marker(self):
-        code, commands, meta, _, invalid = self.run_workflow(evidence([case(PASS, "Passed"), case(FAIL, "Passed")]), report_error=True)
+        code, commands, meta, _, invalid = self.run_workflow(
+            evidence([case(PASS, "Passed"), case(FAIL, "Failed")]), report_error=True)
         self.assertEqual((code, len(commands), invalid), (1, 1, True))
         self.assertFalse(meta["complete"])
         self.assertEqual(meta["exit_code"], 1)
@@ -194,6 +206,92 @@ class FailedOnlyRetryTests(unittest.TestCase):
             self.assertEqual((code, len(commands), invalid), (1, 2, True))
             self.assertFalse(meta["complete"])
 
+    def test_invalid_retry_cannot_turn_initial_failure_into_recovery(self):
+        code, commands, meta, xml, invalid = self.run_workflow(
+            evidence([case(PASS, "Passed"), case(FAIL, "Failed")]),
+            evidence([case(FAIL, "Passed")]),
+            mutation=lambda index, kind, data: ({**data, "result": "Failed"} if index == 1 and kind == "summary"
+                                                else data))
+        self.assertEqual((code, len(commands), invalid), (1, 2, True))
+        self.assertFalse(meta["attempts"][1].get("validated", False))
+        self.assertEqual([item.get("name") for item in xml.iter("testcase")], ["testPassed", "testFailed"])
+        self.assertEqual(len(list(xml.iter("failure"))), 1)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            reports = root / "reports"
+            reports.mkdir()
+            stem = reports / "ExampleUITests-iphone-production"
+            ET.ElementTree(xml).write(stem.with_suffix(".xml"))
+            stem.with_suffix(".meta.json").write_text(json.dumps(meta))
+            stem.with_suffix(".invalid").touch()
+            summary = self.render_summary(root)
+            self.assertIn("failed; no later attempt in report", summary)
+            self.assertNotIn("failed, then passed", summary)
+            self.assertIn("Jobs without a complete executed-test report", summary)
+
+    def test_sigterm_during_retry_keeps_first_failure_reports(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            module = Path(__file__).parents[1] / "run-ios-ui-tests.py"
+            test_module = Path(__file__).resolve()
+            script = """
+import importlib.util, os, sys, time
+from pathlib import Path
+spec = importlib.util.spec_from_file_location('run_ui', MODULE)
+run = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(run)
+spec = importlib.util.spec_from_file_location('test_ui', TEST_MODULE)
+tests = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tests)
+first = tests.evidence([tests.case(tests.PASS, 'Passed'), tests.case(tests.FAIL, 'Failed')])
+index = 0
+def capture(command, path):
+    global index
+    current = index
+    index += 1
+    path.write_text(first[2] if current == 0 else '')
+    if current == 1:
+        Path('retry-started').touch()
+        time.sleep(20)
+    return first[3]
+def native(kind, path):
+    data = first[0 if kind == 'summary' else 1]
+    run.save(path / f'{kind}.json', data)
+    return data
+run.capture, run.native = capture, native
+sys.argv = ['run', '--xctestrun', 'mock.xctestrun', '--destination', 'mock', '--test-class', 'ExampleUITests', '--selector', tests.PASS, '--selector', tests.FAIL]
+raise SystemExit(run.main())
+""".replace("TEST_MODULE", repr(str(test_module))).replace("MODULE", repr(str(module)))
+            env = dict(os.environ, DEVICE="iphone", DEVICE_NAME="mock", IOS_VERSION="27.0",
+                       USER_MODE="production", GITHUB_RUN_ATTEMPT="1", GITHUB_RUN_ID="42",
+                       CHECKOUT_SHA="tested-commit")
+            process = subprocess.Popen([sys.executable, "-c", script], cwd=root, env=env)
+            try:
+                deadline = time.monotonic() + 10
+                while not (root / "retry-started").exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(.05)
+                self.assertTrue((root / "retry-started").exists(), "retry did not start")
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                process.wait(timeout=5)
+            stem = "ExampleUITests-iphone-production"
+            reports = root / "reports"
+            xml_path, meta_path = reports / f"{stem}.xml", reports / f"{stem}.meta.json"
+            self.assertTrue(xml_path.is_file(), "JUnit report was not checkpointed before retry")
+            self.assertTrue(meta_path.is_file(), "attempt metadata was not checkpointed before retry")
+            xml = ET.parse(xml_path).getroot()
+            meta = json.loads(meta_path.read_text())
+            self.assertEqual(len(list(xml.iter("failure"))), 1)
+            self.assertEqual(meta["attempts"][0]["name"], "initial")
+            self.assertTrue(meta["attempts"][0].get("validated"))
+            self.assertFalse(meta["complete"])
+            self.assertTrue((reports / f"{stem}.invalid").exists())
+            summary = self.render_summary(root)
+            self.assertIn("failed; no later attempt in report", summary)
+            self.assertNotIn("failed, then passed", summary)
+            self.assertIn("Jobs without a complete executed-test report", summary)
+
     def test_bad_selection_fails_before_execution(self):
         for selected in ([], [PASS, PASS], ["UI Tests/Other/testOops"], [PASS + "()"], ["UI Tests/ExampleUITests"]):
             with self.subTest(selected=selected):
@@ -202,15 +300,12 @@ class FailedOnlyRetryTests(unittest.TestCase):
 
     def test_existing_attempt_summary_renderer_retains_recovered_failure(self):
         _, _, meta, xml, _ = self.run_workflow(evidence([case(PASS, "Passed"), case(FAIL, "Failed")]), evidence([case(FAIL, "Passed")]))
-        import subprocess
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "reports").mkdir()
             ET.ElementTree(xml).write(root / "reports/ExampleUITests-iphone-production.xml")
             (root / "reports/ExampleUITests-iphone-production.meta.json").write_text(json.dumps(meta))
-            env = dict(os.environ, MATRIX='[{"test":"ExampleUITests","device":"iphone"}]', RUN_PRODUCTION="true", RUN_INTERNAL="false", RUN_ID="42", GITHUB_STEP_SUMMARY=str(root / "summary.md"))
-            subprocess.run([sys.executable, str(Path(__file__).parents[1] / "render-ios-ui-test-attempts.py")], cwd=root, env=env, check=True)
-            text = (root / "summary.md").read_text()
+            text = self.render_summary(root)
             self.assertIn("failed, then passed", text)
             self.assertIn("Expected page missing", text)
             self.assertNotIn("Jobs without a complete", text)

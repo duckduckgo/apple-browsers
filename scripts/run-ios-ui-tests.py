@@ -28,6 +28,12 @@ def save(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
+def save_report_metadata(path, data):
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(data, indent=2) + "\n")
+    temporary.replace(path)
+
+
 def validate_selectors(selected, test_class):
     if not selected or len(set(selected)) != len(selected):
         raise ValueError("Selection contains zero or duplicate methods")
@@ -105,7 +111,9 @@ def validate_attempt(summary, tree, log, expected, exit_code):
 def write_report(path, test_id, attempts):
     """Keep native failures/skips even when xcbeautify omits a timed-out method."""
     root = ET.Element("testsuites")
-    cases = [case for attempt in attempts for case in attempt.get("cases", [])]
+    report_attempts = [attempt for index, attempt in enumerate(attempts)
+                       if index == 0 or attempt.get("validated")]
+    cases = [case for attempt in report_attempts for case in attempt.get("cases", [])]
     suite = ET.SubElement(root, "testsuite", name=test_id, tests=str(len(cases)),
                           failures=str(sum(c.get("result") == "Failed" for c in cases)),
                           errors=str(sum(c.get("result") not in ("Passed", "Failed", "Skipped") for c in cases)),
@@ -125,7 +133,9 @@ def write_report(path, test_id, attempts):
         elif case.get("result") != "Passed":
             ET.SubElement(item, "error", message="Unknown/incomplete native result; shard marked invalid")
     ET.indent(root)
-    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    ET.ElementTree(root).write(temporary, encoding="utf-8", xml_declaration=True)
+    temporary.replace(path)
 
 
 def capture(command, log_path):
@@ -209,6 +219,14 @@ def main():
                 status = 0
                 break
             selected = failed  # No class fallback; only first-attempt native failures.
+            if name == "initial":
+                # Checkpoint a known failure before a retry can be interrupted.
+                test_id = f"{args.test_class} ({os.environ['DEVICE_NAME']}, iOS {os.environ['IOS_VERSION']}, {os.environ['USER_MODE']})"
+                report_path = reports / f"{stem}.xml"
+                write_report(report_path, test_id, attempts)
+                ET.parse(report_path)
+                metadata["exit_code"] = status
+                save_report_metadata(reports / f"{stem}.meta.json", metadata)
         metadata["complete"] = True
         metadata["final_failed_selectors"] = selected if status else []
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
@@ -229,7 +247,7 @@ def main():
             status = 1
             print(f"::error::{metadata['error']}", file=sys.stderr)
         metadata["exit_code"] = status
-        save(reports / f"{stem}.meta.json", metadata)
+        save_report_metadata(reports / f"{stem}.meta.json", metadata)
         if metadata["complete"]:
             invalid.unlink()
     return status

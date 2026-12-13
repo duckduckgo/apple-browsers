@@ -1,0 +1,135 @@
+name: iOS - Update Browser Order File
+
+on:
+  workflow_dispatch:
+    inputs:
+      asana-task-url:
+        description: Asana task URL for the order file PR
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency: ios-update-order-file
+
+jobs:
+  generate:
+    runs-on: ["image:osx-27-edge", m4pro]
+    timeout-minutes: 45
+    steps:
+      - name: Check dispatch inputs
+        env:
+          TASK_URL: ${{ inputs.asana-task-url }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Run this workflow from $DEFAULT_BRANCH."
+            exit 1
+          fi
+          if [[ ! "$TASK_URL" =~ ^https://app\.asana\.com/(0/[0-9]+|1/[0-9]+(/[a-z0-9]+)*/task)/[0-9]+(/f?)?(\?focus=true)?$ ]]; then
+            echo "::error::Enter an Asana task URL."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/select-xcode-version
+
+      - name: Register the private font key
+        env:
+          FONT_KEY: ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
+        run: |
+          agent=$(env -u FONT_KEY ssh-agent -s)
+          eval "$agent"
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "FONT_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          ssh-add - <<< "$FONT_KEY"
+
+      - name: Create a clean simulator
+        run: |
+          echo "ORDER_FILE_WORK_DIR=$RUNNER_TEMP/order-file" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/order-file"
+          device=$(xcrun simctl create "Order File $GITHUB_RUN_ID" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
+          echo "SIMULATOR_ID=$device" >> "$GITHUB_ENV"
+
+      - name: Build the instrumented simulator app
+        run: iOS/scripts/order-file/build.sh simulator
+
+      - name: Profile launches after onboarding with a restored tab
+        run: python3 iOS/scripts/order-file/capture.py
+
+      - name: Delete the temporary simulator
+        if: always() && env.SIMULATOR_ID != ''
+        run: xcrun simctl delete "$SIMULATOR_ID"
+
+      - name: Build the unsigned iPhone app with the checked-in order
+        run: iOS/scripts/order-file/build.sh baseline
+
+      - name: Generate and verify the proposed order
+        run: |
+          python3 iOS/scripts/order-file/generate.py | tee "$ORDER_FILE_WORK_DIR/results.md"
+          cat "$ORDER_FILE_WORK_DIR/results.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the font key agent
+        if: always() && env.FONT_AGENT_PID != ''
+        run: SSH_AGENT_PID="$FONT_AGENT_PID" ssh-agent -k
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: browser-order
+          path: |
+            ${{ runner.temp }}/order-file/DuckDuckGo.order
+            ${{ runner.temp }}/order-file/results.md
+          if-no-files-found: error
+
+  pull-request:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Use a clean checkout so build outputs and package resolution changes cannot enter the PR.
+      - uses: actions/checkout@v6
+        with:
+          token: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: browser-order
+          path: ${{ runner.temp }}/order-file
+
+      - name: Open a draft PR
+        env:
+          GH_TOKEN: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
+          TASK_URL: ${{ inputs.asana-task-url }}
+        run: |
+          file=iOS/Configuration/DuckDuckGo.order
+          cp "$RUNNER_TEMP/order-file/DuckDuckGo.order" "$file"
+          if git diff --quiet -- "$file"; then
+            echo "The order file is unchanged." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          branch="automation/ios-order-file-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          title="Update the iOS browser launch order file"
+          git config user.name "Dax the Duck"
+          git config user.email "dax@duckduckgo.com"
+          git switch -c "$branch"
+          git commit -m "$title" -- "$file"
+          git push origin "$branch"
+
+          {
+            echo "Asana: $TASK_URL"
+            echo
+            echo "This run used three simulator launches at $GITHUB_SHA to generate the order and two more to compare layouts."
+            echo
+            cat "$RUNNER_TEMP/order-file/results.md"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --draft --base "$GITHUB_REF_NAME" --head "$branch" \
+            --title "$title" --body-file "$RUNNER_TEMP/body.md" | tee -a "$GITHUB_STEP_SUMMARY"

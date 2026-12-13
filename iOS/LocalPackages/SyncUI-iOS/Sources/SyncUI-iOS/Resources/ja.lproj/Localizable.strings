@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "本番環境に切り替え";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "最近のアクティビティはありません";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "最近同期または削除されたデバイス：";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "たった今";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "デバイスのアクティビティは一時的に利用できません";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "未確認";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "同期されているのはこのデバイスのみです";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "削除済み";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ - %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "同期済み";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "デバイスのアクティビティ";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "ダウンロードリンクを共有";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "お使いのデバイスにDuckDuckGoブラウザをインストールし、ブックマークと自動入力データの安全な同期を開始します。";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "Sync & Backupに%@が追加されました。";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "その他%d台";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "Sync & Backupに%@が追加されました。";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "新しく同期されたデバイス";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "アクティビティを確認";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "新しく同期されたデバイス";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Sync & Backupに新しいデバイスが追加されるたびに通知を受け取ります。";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "通知を有効にする";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "新しい接続時に通知";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "新しいデバイスの通知を有効にするには、システム設定でDuckDuckGoの通知を有効にしてください。";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "設定に移動…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "DuckDuckGoの通知権限が必要です";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "新しい接続時に通知";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "%@にアクセスして、テキストコードをコピーしてください。";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "同期コードを入力";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "別の%@を開く";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "QRコードをスキャンして同期";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "%@にアクセスして、QRコードを表示してください";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "%@を開いて、";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "別のデバイスからスキャン";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "%@にアクセスして、このコードをスキャンしてください：";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "QRコード";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "設定に移動";

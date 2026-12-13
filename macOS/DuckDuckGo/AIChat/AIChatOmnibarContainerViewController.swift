@@ -207,6 +207,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var promptSuggestionsCancellable: AnyCancellable?
     /// The set the row is showing, so each appearance is reported once.
     private var shownPromptSuggestionSet: AIChatPromptSuggestionsProvider.ChipSet?
+    /// Stays set while the trigger lasts, so clearing the text can't latch a set whose row comes back.
+    private var heldPromptSuggestionSet: AIChatPromptSuggestionsProvider.ChipSet?
 
     /// Marks the panel's bottom edge. Only needed where the host paints the surface, since
     /// elsewhere the panel's own border already draws it.
@@ -317,6 +319,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private var lastAttachmentError: String? {
         didSet { scheduleAttachmentErrorExpiry() }
     }
+
+    /// A picked PDF was over the size ceiling; stays until a later pick reads fine or the panel closes.
+    private var isPageTooLargeErrorShown = false
 
     /// With paste-text on, a pick-time rejection shows in the notice area and clears itself.
     var temporaryAttachmentErrorLifetime: TimeInterval = 6
@@ -501,8 +506,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     /// A sticky pick-time rejection names the precise reason the file just chosen wasn't added, so it wins.
+    /// The too-large error comes last: it leaves Send enabled, so it never hides a count error or a required disclosure.
     private var attachmentErrorText: String? {
-        lastAttachmentError ?? persistentAttachmentError
+        lastAttachmentError ?? persistentAttachmentError ?? (isPageTooLargeErrorShown
+            ? UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
+            : nil)
     }
 
     /// What the notice area shows for attachments; nil with the flag off, where the label above the chips does.
@@ -643,6 +651,10 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             .sink { [weak self] in
                 guard let self else { return }
                 self.applyChipRedesignFlag()
+                if self.isPageTooLargeErrorShown, !self.omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
+                    self.isPageTooLargeErrorShown = false
+                    self.updateAttachmentsLayout()
+                }
                 guard self.lastAttachmentError != nil else { return self.refreshPromptOverLimitIfChanged() }
                 // A shown rejection swaps between the label and the notice with the flag, so both repaint.
                 self.scheduleAttachmentErrorExpiry()
@@ -1552,7 +1564,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // is right, since it shows under the disclaimer.
         if omnibarController.termsOfServiceDisclaimer.isRequired {
             usageWarningCardView.updateForTermsOfService(sendButton: termsOfServiceSendButton,
-                                                         stackingAttachmentPrivacy: shouldShowAttachmentPrivacyDisclosure)
+                                                         stacking: termsOfServiceStackedLine)
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
@@ -1563,9 +1575,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
             return
         }
-        // After both required disclosures, so a rejection never hides one. Checked here because asking
-        // the attachment privacy gate to show claims its one display.
-        if omnibarController.isPasteTextEnabled, let rejection = lastAttachmentError {
+        // After both required disclosures, so a rejection or the too-large error never hides one. Checked
+        // here because asking the attachment privacy gate to show claims its one display.
+        if omnibarController.isPasteTextEnabled, let rejection = attachmentErrorText {
             usageWarningCardView.updateForError(rejection)
             currentUsageWarningExposure = nil
             setUsageWarningVisible(!isSuggestionsCollapsedByUnfocus)
@@ -1589,6 +1601,13 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     // MARK: - Terms of Service disclaimer
+
+    private var termsOfServiceStackedLine: AIChatUsageWarningCardView.StackedLine? {
+        .underTermsOfService(
+            pageContextErrorsEnabled: omnibarController.featureFlagger.isFeatureOn(.aiChatPageContextErrors) && omnibarController.isPasteTextEnabled,
+            temporaryError: lastAttachmentError,
+            showsAttachmentPrivacy: { shouldShowAttachmentPrivacyDisclosure })
+    }
 
     /// The controller decides whether an Ask click accepts, and the send button reads "Ask" only while it would.
     private func applyTermsOfServiceDisclaimerState() {
@@ -1806,13 +1825,21 @@ final class AIChatOmnibarContainerViewController: NSViewController {
               !omnibarController.isSubmitting else { return nil }
         return promptSuggestionsProvider.suggestions(attachments: attachmentsCarouselView.attachments,
                                                      isCreateImageOn: omnibarController.isImageGenerationMode,
-                                                     text: omnibarController.currentText)
+                                                     text: omnibarController.currentText,
+                                                     holding: heldPromptSuggestionSet)
     }
 
-    /// The host hid the panel without a cleanup: the next show is a new appearance of the row.
+    /// The host hid the panel without a cleanup: the next show is a new appearance of the row,
+    /// but the trigger is still in the draft, so the hold stays until the trigger ends.
     func promptSuggestionsPanelDidHide() {
         shownPromptSuggestionSet = nil
         promptSuggestionsRowView.setChips([])
+    }
+
+    private func releasePromptSuggestionHold() {
+        guard let set = heldPromptSuggestionSet else { return }
+        heldPromptSuggestionSet = nil
+        promptSuggestionsProvider?.reportRowEnded(set: set)
     }
 
     func refreshPromptSuggestions() {
@@ -1823,13 +1850,22 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private func updateSuggestionsHeight(_ newHeight: CGFloat) {
+        if let held = heldPromptSuggestionSet,
+           held != AIChatPromptSuggestionsProvider.triggerSet(attachments: attachmentsCarouselView.attachments,
+                                                              isCreateImageOn: omnibarController.isImageGenerationMode) {
+            releasePromptSuggestionHold()
+        }
         let suggestions = visiblePromptSuggestions
         let chips = suggestions?.chips ?? []
         // A row nobody can see is not an appearance: the host refreshes again once the panel is shown.
         if !view.isHiddenOrHasHiddenAncestor, suggestions?.set != shownPromptSuggestionSet {
             shownPromptSuggestionSet = suggestions?.set
             if let set = suggestions?.set {
-                promptSuggestionsProvider?.reportShown(set: set, surface: pixelSurface)
+                promptSuggestionsProvider?.reportShown(set: set, surface: pixelSurface, isBurner: burnerMode.isBurner)
+                if heldPromptSuggestionSet != set {
+                    heldPromptSuggestionSet = set
+                    promptSuggestionsProvider?.holdRow(set: set)
+                }
             }
         }
         promptSuggestionsRowView.setChips(chips)
@@ -1866,6 +1902,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         }
     }
 
+    /// Hides the input with the draft kept; the too-large error goes, as it does on close.
+    func inputHidden() {
+        isPageTooLargeErrorShown = false
+        omnibarController.inputHidden()
+    }
+
     /// Stops event monitoring. Call this when the view controller is about to be dismissed.
     func cleanup() {
         backgroundView.stopListening()
@@ -1882,6 +1924,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         // The pick-time rejection error is transient panel UI, so drop it on teardown rather than
         // letting it resurface when the panel is reopened.
         lastAttachmentError = nil
+        isPageTooLargeErrorShown = false
         // Teardown renders nothing, so a later update must not re-render the closed panel for it.
         renderedAttachmentNotice = attachmentNotice
         createImageModelSwitchNotice = nil
@@ -1904,6 +1947,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         promptSuggestionsRowView.setChips([])
         promptSuggestionsRowView.isHidden = true
         shownPromptSuggestionSet = nil
+        // The hold stays: cleanup leaves the draft's attachments intact, so the trigger can outlive it.
         // The reservation has to come off too, or the next open sizes the panel as if it were up.
         highUsageNoticeSource?.clear()
         isShowingLauncherPromo = false
@@ -2352,7 +2396,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private func appendRecentTabs(_ allCandidates: [AIChatTabAttachment], to menu: NSMenu) {
-        let attachedIds = Set(omnibarController.activeTabAttachments.map(\.id))
+        let attachedIds = Set(omnibarController.pickedTabAttachments.map(\.id))
         let currentTabId = omnibarController.currentTabUUID
         let candidates = allCandidates.prefix(Constants.recentTabsInMenu)
 
@@ -2394,7 +2438,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     @objc private func recentTabClicked(_ sender: NSMenuItem) {
         guard let candidate = sender.representedObject as? AIChatTabAttachment else { return }
-        let wasAttached = omnibarController.activeTabAttachments.contains { $0.id == candidate.id }
+        let wasAttached = omnibarController.pickedTabAttachments.contains { $0.id == candidate.id }
         // Only a toggle that took counts as a mutation; a rejected stale row changed nothing.
         guard omnibarController.togglePickedTabAttachment(candidate) else { return }
         didMutateDuringAttachMenuSession = true
@@ -2413,7 +2457,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         AIChatAttachTabsModal(
             tabs: candidates,
             currentTabId: omnibarController.currentTabUUID,
-            preselectedIds: Set(omnibarController.activeTabAttachments.map(\.id)),
+            preselectedIds: Set(omnibarController.pickedTabAttachments.map(\.id)),
             maxSelection: omnibarController.isTabAttachmentLimitEnabled ? AIChatOmnibarController.maxTabAttachments : .max,
             onAttach: { [weak self] selected in
                 self?.applyTabSelection(selected, offered: candidates)
@@ -2558,7 +2602,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private func applyTabSelection(_ selected: [AIChatTabAttachment], offered: [AIChatTabAttachment]) {
         // Confirming is a fresh pick action; a rejection from last time no longer applies.
         lastAttachmentError = nil
-        let diff = AIChatTabSelectionDiff.compute(current: omnibarController.activeTabAttachments,
+        let diff = AIChatTabSelectionDiff.compute(current: omnibarController.pickedTabAttachments,
                                                  selected: selected,
                                                  offered: offered)
         for id in diff.remove {
@@ -2692,6 +2736,24 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         omnibarController.onAttachmentValidationFailed = { [weak self] message in
             self?.lastAttachmentError = message
             self?.updateAttachmentsLayout()
+        }
+        omnibarController.onPendingTabPicksChanged = { [weak self] in
+            guard let self else { return }
+            self.updateSubmitButtonState(for: self.omnibarController.currentText)
+        }
+        omnibarController.onTabReadFinished = { [weak self] failure in
+            guard let self else { return }
+            switch failure {
+            case .unreadable:
+                self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
+            case .tooLarge:
+                // The newest failure shows, and the older temporary error would outrank this one.
+                self.lastAttachmentError = nil
+                self.isPageTooLargeErrorShown = true
+            case nil:
+                self.isPageTooLargeErrorShown = false
+            }
+            self.updateAttachmentsLayout()
         }
         // Block submit until in-flight resize tasks finish so the prompt carries the resized
         // image, not the placeholder.

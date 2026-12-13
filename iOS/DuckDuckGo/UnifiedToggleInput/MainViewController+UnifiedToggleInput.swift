@@ -645,6 +645,11 @@ extension MainViewController {
             }
             .store(in: &unifiedToggleInputCancellables)
 
+        coordinator.userModeChangePublisher
+            .sink { [weak self] mode in
+                self?.recordToggleUsed(mode)
+            }
+            .store(in: &unifiedToggleInputCancellables)
 
         coordinator.attachmentsChangePublisher
             .sink { [weak self] in
@@ -703,11 +708,6 @@ extension MainViewController {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
         updateDuckAIKeyboardEdgeSweep()
 
-        if let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
-            ntpAfterIdleInstrumentation.toggleUsedFromNTP(afterIdle: tab.openedAfterIdle)
-        }
-        postIdleSessionInstrumentation.toggleUsed()
-        recordNewTabPageSessionToggleSwitch(to: mode)
         if coordinator.isOmnibarSession, let page = redesignedNewTabPage {
             page.selectedInputMode = mode
         }
@@ -723,6 +723,14 @@ extension MainViewController {
             coordinator.showExpanded(inputMode: .aiChat)
         }
         updateFloatingReturnKeyVisibility()
+    }
+
+    func recordToggleUsed(_ mode: TextEntryMode) {
+        if let tab = tabManager.currentTabsModel.currentTab, tab.link == nil {
+            ntpAfterIdleInstrumentation.toggleUsedFromNTP(afterIdle: tab.openedAfterIdle)
+        }
+        postIdleSessionInstrumentation.toggleUsed()
+        recordNewTabPageSessionToggleSwitch(to: mode)
     }
 
     func handleOmnibarModeChange(_ mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
@@ -767,6 +775,7 @@ extension MainViewController {
         unifiedToggleInputCoordinator?.onSubscriptionUpsellAvailabilityChanged = { [weak self] in
             guard let self, let coordinator = self.unifiedToggleInputCoordinator else { return }
             self.aiChatTabChatHeaderView?.setAllowsSubscriptionUpsell(coordinator.modelStore.shouldShowHeaderUpsell)
+            self.updateIPadChatListSidebarUpgrade(allowsSubscriptionUpsell: coordinator.modelStore.shouldShowHeaderUpsell)
         }
 
         NotificationCenter.default.publisher(for: .speechRecognizerDidChangeAvailability)
@@ -1049,6 +1058,9 @@ extension MainViewController {
         if let tool = request.tool {
             coordinator.selectTool(tool, createImageEntryPoint: request.createImageEntryPoint)
         }
+        if let sharedContent = request.sharedContent {
+            attachSharedContent(sharedContent, to: coordinator, tabUID: tab.tabModel.uid)
+        }
     }
 
     func ensureStandardChromeVisibleForAITabRefresh() {
@@ -1162,7 +1174,7 @@ private extension MainViewController {
         self.aiChatEditHeaderView = editHeaderView
     }
 
-    func refreshAIChatTabChatHeaderSubscriptionState() {
+    internal func refreshAIChatTabChatHeaderSubscriptionState() {
         Task { @MainActor [weak self] in
             let isActive = (try? await AppDependencyProvider.shared.subscriptionManager.isFeatureEnabled(.paidAIChat)) ?? false
             self?.isPaidAIChatEnabledForSwipe = isActive
@@ -1170,6 +1182,8 @@ private extension MainViewController {
             self.aiChatTabChatHeaderView?.configure(
                 isSubscriptionActive: isActive,
                 allowsSubscriptionUpsell: coordinator.modelStore.shouldShowHeaderUpsell)
+            self.updateIPadChatListSidebarUpgrade(isSubscriptionActive: isActive,
+                                                  allowsSubscriptionUpsell: coordinator.modelStore.shouldShowHeaderUpsell)
         }
     }
 }
@@ -2091,6 +2105,11 @@ extension MainViewController {
             // Voice-mode documents assert hidden input natively before the FE can (`refreshAITab`).
             startsWithHiddenInput: tab.webView.url?.isDuckAIVoiceMode == true
         )
+        let attachments = tab.tabModel.pendingTabSwitcherDraft
+        if !attachments.isEmpty {
+            tab.tabModel.pendingTabSwitcherDraft = []
+            unifiedToggleInputCoordinator?.stageTabSwitcherDraft(attachments, for: tab.tabModel.uid)
+        }
     }
 }
 

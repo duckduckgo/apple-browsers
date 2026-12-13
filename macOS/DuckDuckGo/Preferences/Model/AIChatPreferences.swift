@@ -212,17 +212,17 @@ final class AIChatPreferences: ObservableObject {
 
     @MainActor
     func installDownloadableModel() {
-        localModelService?.installDownloadableModel()
+        localModelService?.installDownloadableModel(source: .settings)
     }
 
     @MainActor
     func cancelDownloadableModelInstall() {
-        localModelService?.cancelDownloadableModelInstall()
+        localModelService?.cancelDownloadableModelInstall(source: .settings)
     }
 
     @MainActor
     func uninstallDownloadableModel() {
-        localModelService?.uninstallDownloadableModel()
+        localModelService?.uninstallDownloadableModel(source: .settings)
     }
 
     var isLocalModelOn: Bool {

@@ -36,6 +36,7 @@ protocol MoreOptionsMenuIconsProviding {
     var downloadsIcon: NSImage { get }
     var historyIcon: NSImage { get }
     var passwordsIcon: NSImage { get }
+    var passwordManagerExtensionsIcon: NSImage { get }
     var syncIcon: NSImage { get }
     var deleteBrowsingDataIcon: NSImage { get }
     var emailProtectionIcon: NSImage { get }
@@ -91,6 +92,7 @@ final class LegacyMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let downloadsIcon: NSImage = NSImage(resource: .downloads)
     let historyIcon: NSImage = NSImage(resource: .history)
     let passwordsIcon: NSImage = NSImage(resource: .passwordManagement)
+    let passwordManagerExtensionsIcon: NSImage = DesignSystemImages.Glyphs.Size16.extensions
     let deleteBrowsingDataIcon: NSImage = NSImage(resource: .burn)
     let emailProtectionIcon: NSImage = NSImage(resource: .optionsButtonMenuEmail)
     let subscriptionIcon: NSImage = NSImage(resource: .subscriptionIcon)
@@ -136,6 +138,7 @@ final class CurrentMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let downloadsIcon: NSImage = DesignSystemImages.Glyphs.Size12.download
     let historyIcon: NSImage = DesignSystemImages.Glyphs.Size12.history
     let passwordsIcon: NSImage = DesignSystemImages.Glyphs.Size12.keyLogin
+    let passwordManagerExtensionsIcon: NSImage = DesignSystemImages.Glyphs.Size16.extensions
     var syncIcon: NSImage = DesignSystemImages.Glyphs.Size12.sync
     let deleteBrowsingDataIcon: NSImage = DesignSystemImages.Glyphs.Size12.fire
     let emailProtectionIcon: NSImage = DesignSystemImages.Glyphs.Size12.email

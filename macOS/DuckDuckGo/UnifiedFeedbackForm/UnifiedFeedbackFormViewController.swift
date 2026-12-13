@@ -45,13 +45,22 @@ final class UnifiedFeedbackFormViewController: NSViewController {
     private var cancellables = Set<AnyCancellable>()
 
     init(feedbackSender: UnifiedFeedbackSender = DefaultFeedbackSender(),
-         source: UnifiedFeedbackSource = .default) {
+         source: UnifiedFeedbackSource = .default,
+         reportType: UnifiedFeedbackReportType = .prompt,
+         subcategory: String? = nil) {
         self.feedbackSender = feedbackSender
         self.viewModel = UnifiedFeedbackFormViewModel(subscriptionManager: Application.appDelegate.subscriptionManager,
                                                       vpnMetadataCollector: DefaultVPNMetadataCollector(subscriptionManager: Application.appDelegate.subscriptionManager),
                                                       dbpMetadataCollector: DefaultDBPMetadataCollector(),
                                                       feedbackSender: feedbackSender,
                                                       source: source)
+
+        if reportType != .prompt {
+            self.viewModel.selectedReportType = reportType.rawValue
+        }
+        if let subcategory {
+            self.viewModel.selectedSubcategory = subcategory
+        }
 
         super.init(nibName: nil, bundle: nil)
         self.viewModel.delegate = self

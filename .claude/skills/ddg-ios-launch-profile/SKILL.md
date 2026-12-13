@@ -1,12 +1,13 @@
 ---
 name: ddg-ios-launch-profile
-description: Use when starting the iOS app on a simulator in a set state (flags, experiments, settings, Debug menu values, tabs), e.g. to follow PR testing steps or reproduce a bug; when writing iOS PR testing steps; or when adding a Settings or Debug menu option.
+description: Use when launching the iOS simulator app with preset flags, experiments, settings or tabs, writing iOS PR testing steps, or adding a Settings or Debug menu option that stores a value.
 ---
 
 # iOS launch profile
 
 Start the app in a known state with one JSON value instead of tapping through Settings and the Debug menu.
-Works in Debug and Alpha builds only.
+Works in Debug and Alpha builds only. To inspect or change settings while the app is running,
+use [`ddg-ios-debug-options`](../ddg-ios-debug-options/SKILL.md).
 
 ## Launch
 

@@ -83,13 +83,19 @@ enum IOSLaunchSettings {
         )
     }
 
+    static var flagOverridesNeedInternalUser: Bool { !LaunchOptionsHandler().isUITesting }
+
     static let requiresInternalUser: [String: LaunchProfileValue] = ["internalUser": .bool(true)]
 
     static func internalUser(store: InternalUserStoring) -> LaunchSetting {
-        LaunchSetting("internalUser", summary: "Makes the app treat this user as internal, which feature flag overrides need.") { (isInternal: Bool) in
+        internalUser { isInternal in
             var store = store
             store.isInternalUser = isInternal
         }
+    }
+
+    static func internalUser(write: @escaping (Bool) -> Void) -> LaunchSetting {
+        LaunchSetting("internalUser", summary: "Makes the app treat this user as internal, which feature flag overrides need.", write: write)
     }
 
     static func onboardingCompleted(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
@@ -108,30 +114,41 @@ enum IOSLaunchSettings {
 
     /// Saved, not one launch: `LaunchOptionsHandler.applyFlagOverrides` copies these arguments into the override store.
     static func featureFlags(setLaunchArgument: @escaping SetLaunchArgument, requires requirements: [String: LaunchProfileValue]) -> [LaunchSetting] {
-        FeatureFlag.allCases.filter(\.supportsLocalOverriding).map { flag in
-            LaunchSetting("featureFlags.\(flag.rawValue)",
-                          summary: "Overrides the \(flag.rawValue) feature flag. Same as -ff.\(flag.rawValue).",
-                          requires: requirements) { (isOn: Bool) in
+        FeatureFlag.locallyOverridable.map { flag in
+            featureFlag(flag, requires: requirements) { isOn in
                 setLaunchArgument(String(isOn), LaunchOptionsHandler.featureFlagArgumentKey(for: flag))
             }
         }
     }
 
+    static func featureFlag(_ flag: FeatureFlag, requires requirements: [String: LaunchProfileValue],
+                            write: @escaping (Bool) -> Void) -> LaunchSetting {
+        LaunchSetting("featureFlags.\(flag.rawValue)",
+                      summary: "Overrides the \(flag.rawValue) feature flag. Same as -ff.\(flag.rawValue).",
+                      requires: requirements,
+                      write: write)
+    }
+
     static func experiments(setLaunchArgument: @escaping SetLaunchArgument, requires requirements: [String: LaunchProfileValue]) -> [LaunchSetting] {
-        FeatureFlag.allCases.filter(\.supportsLocalOverriding).compactMap { flag in
+        FeatureFlag.locallyOverridable.compactMap { flag in
             guard let cohortType = flag.cohortType else { return nil }
-            let cohortIDs = cohortIDs(of: cohortType)
-            return LaunchSetting("experiments.\(flag.rawValue)",
-                                 summary: "Puts this user in a cohort of the \(flag.rawValue) experiment: \(cohortIDs.joined(separator: ", ")).",
-                                 requires: requirements,
-                                 validate: { (cohortID: String) in
-                guard cohortIDs.contains(cohortID) else {
-                    throw LaunchSettingInvalidValue("use one of \(cohortIDs.joined(separator: ", ")).")
-                }
-            }, write: { cohortID in
+            return experiment(flag, cohortIDs: cohortIDs(of: cohortType), requires: requirements) { cohortID in
                 setLaunchArgument(cohortID, LaunchOptionsHandler.experimentArgumentKey(for: flag))
-            })
+            }
         }
+    }
+
+    static func experiment(_ flag: FeatureFlag, cohortIDs: [String], requires requirements: [String: LaunchProfileValue],
+                           write: @escaping (String) -> Void) -> LaunchSetting {
+        let choices = cohortIDs.joined(separator: ", ")
+        return LaunchSetting("experiments.\(flag.rawValue)",
+                             summary: "Puts this user in a cohort of the \(flag.rawValue) experiment: \(choices).",
+                             requires: requirements,
+                             validate: { cohortID in
+            guard cohortIDs.contains(cohortID) else {
+                throw LaunchSettingInvalidValue("use one of \(choices).")
+            }
+        }, write: write)
     }
 
     static func privacyConfigURL(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
@@ -168,7 +185,7 @@ enum IOSLaunchSettings {
         }
     }
 
-    private static func cohortIDs<Cohort: FeatureFlagCohortDescribing>(of type: Cohort.Type) -> [String] {
+    static func cohortIDs<Cohort: FeatureFlagCohortDescribing>(of type: Cohort.Type) -> [String] {
         Cohort.allCases.map(\.rawValue)
     }
 }

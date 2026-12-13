@@ -66,37 +66,17 @@ public class ConfigurationURLProvider: CustomConfigurationURLProviding {
         guard isCustomURLEnabled else { return defaultURL }
         if let sessionURL = sessionURLs[configuration] { return sessionURL }
 
-        let customURL: URL?
-        switch configuration {
-        case .bloomFilterSpec: customURL = store.customBloomFilterSpecURL
-        case .bloomFilterBinary: customURL = store.customBloomFilterBinaryURL
-        case .bloomFilterExcludedDomains: customURL = store.customBloomFilterExcludedDomainsURL
-        case .privacyConfiguration: customURL = store.customPrivacyConfigurationURL
-        case .trackerDataSet: customURL = store.customTrackerDataSetURL
-        case .surrogates: customURL = store.customSurrogatesURL
-        case .remoteMessagingConfig: customURL = store.customRemoteMessagingConfigURL
-        }
-        return customURL ?? defaultURL
+        return savedURL(for: configuration) ?? defaultURL
+    }
+
+    /// Return the persisted override even when a temporary session URL takes precedence.
+    public func savedURL(for configuration: Configuration) -> URL? {
+        store[keyPath: configuration.customURLKeyPath]
     }
 
     public func setCustomURL(_ url: URL?, for configuration: Configuration) throws {
-        guard isCustomURLEnabled else { throw  URLSettingError.notInternalUser }
-        switch configuration {
-        case .bloomFilterSpec:
-            store.customBloomFilterSpecURL = url
-        case .bloomFilterBinary:
-            store.customBloomFilterBinaryURL = url
-        case .bloomFilterExcludedDomains:
-            store.customBloomFilterExcludedDomainsURL = url
-        case .privacyConfiguration:
-            store.customPrivacyConfigurationURL = url
-        case .surrogates:
-            store.customSurrogatesURL = url
-        case .trackerDataSet:
-            store.customTrackerDataSetURL = url
-        case .remoteMessagingConfig:
-            store.customRemoteMessagingConfigURL = url
-        }
+        guard isCustomURLEnabled else { throw URLSettingError.notInternalUser }
+        store[keyPath: configuration.customURLKeyPath] = url
     }
 
     public func setSessionURL(_ url: URL, for configuration: Configuration) {
@@ -104,22 +84,6 @@ public class ConfigurationURLProvider: CustomConfigurationURLProviding {
     }
 
     public func isURLOverridden(for configuration: Configuration) -> Bool {
-        if sessionURLs[configuration] != nil { return true }
-        switch configuration {
-        case .bloomFilterSpec:
-            return store.customBloomFilterSpecURL != nil
-        case .bloomFilterBinary:
-            return store.customBloomFilterBinaryURL != nil
-        case .bloomFilterExcludedDomains:
-            return store.customBloomFilterExcludedDomainsURL != nil
-        case .privacyConfiguration:
-            return store.customPrivacyConfigurationURL != nil
-        case .surrogates:
-            return store.customSurrogatesURL != nil
-        case .trackerDataSet:
-            return store.customTrackerDataSetURL != nil
-        case .remoteMessagingConfig:
-            return store.customRemoteMessagingConfigURL != nil
-        }
+        sessionURLs[configuration] != nil || savedURL(for: configuration) != nil
     }
 }

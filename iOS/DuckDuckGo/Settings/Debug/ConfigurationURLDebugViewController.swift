@@ -61,6 +61,13 @@ final class ConfigurationURLDebugViewController: UITableViewController {
         tableView.sectionHeaderHeight = 18
         tableView.sectionFooterHeight = 18
         tableView.register(ConfigurationURLTableViewCell.self, forCellReuseIdentifier: ConfigurationURLTableViewCell.reuseIdentifier)
+#if DEBUG
+        NotificationCenter.default.addObserver(self, selector: #selector(reloadURLs), name: LiveDebugSetting.didChange, object: nil)
+#endif
+    }
+
+    @objc private func reloadURLs() {
+        tableView.reloadData()
     }
 
     @objc private func resetAll() {

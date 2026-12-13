@@ -241,7 +241,8 @@ struct Launching: LaunchingHandling {
                                     freemiumPIRDebugSettings: freemiumPIRDebugSettings,
                                     onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(
                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore))
-        let configurationService = RemoteConfigurationService()
+        let appDependencies = AppDependencyProvider.shared
+        let configurationService = RemoteConfigurationService(urlProvider: appDependencies.configurationURLProvider)
         let crashCollectionService = CrashCollectionService()
         let launchTimeMetricsService = LaunchTimeMetricsService()
         let hangMetricsService = HangMetricsService()
@@ -312,7 +313,7 @@ struct Launching: LaunchingHandling {
                                                             internalUserDecider: AppDependencyProvider.shared.internalUserDecider,
                                                             configurationStore: AppDependencyProvider.shared.configurationStore,
                                                             privacyConfigurationManager: contentBlockingService.common.privacyConfigurationManager,
-                                                            configurationURLProvider: AppDependencyProvider.shared.configurationURLProvider,
+                                                            configurationURLProvider: appDependencies.configurationURLProvider,
                                                             winBackOfferService: winBackOfferService,
                                                             freemiumPIREligibilityChecker: freemiumPIREligibilityChecker,
                                                             freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
@@ -408,7 +409,6 @@ struct Launching: LaunchingHandling {
             )
         )
 
-        let appDependencies = AppDependencyProvider.shared
         let mobileCustomization = MobileCustomization(
             keyValueStore: appKeyValueFileStoreService.keyValueFilesStore,
             connectionStatusObserver: appDependencies.connectionObserver,

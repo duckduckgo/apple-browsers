@@ -30,7 +30,8 @@ public struct LaunchSetting {
 
     let valueType: String
     /// Decodes and validates the value without writing it, so a whole profile can be checked before anything changes.
-    let prepare: (LaunchProfileValue) throws -> () throws -> Void
+    /// Callers using a single setting outside a profile must check its requirements separately.
+    public let prepare: (LaunchProfileValue) throws -> () throws -> Void
 
     public init<Value: Decodable>(_ key: String,
                                   summary: String,

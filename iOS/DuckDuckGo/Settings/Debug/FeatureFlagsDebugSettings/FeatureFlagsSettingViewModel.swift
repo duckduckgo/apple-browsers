@@ -33,6 +33,9 @@ class FeatureFlagsSettingViewModel: ObservableObject {
     }
 
     private let featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger
+#if DEBUG
+    private var liveSettingUpdates: AnyCancellable?
+#endif
 
     @Published var featureFlags: [FeatureFlag] = []
     @Published var experiments: [FeatureFlag] = []
@@ -56,12 +59,21 @@ class FeatureFlagsSettingViewModel: ObservableObject {
 
     init() {
         self.isInternalUser = featureFlagger.internalUserDecider.isInternalUser
-        self.featureFlags = FeatureFlag.allCases.filter { $0.supportsLocalOverriding && $0.cohortType == nil }.sorted(by: { $0.rawValue < $1.rawValue })
-        self.experiments = FeatureFlag.allCases.filter { $0.supportsLocalOverriding && $0.cohortType != nil }.sorted(by: { $0.rawValue < $1.rawValue })
+        let flags = FeatureFlag.locallyOverridable.sorted { $0.rawValue < $1.rawValue }
+        self.featureFlags = flags.filter { $0.cohortType == nil }
+        self.experiments = flags.filter { $0.cohortType != nil }
+#if DEBUG
+        liveSettingUpdates = NotificationCenter.default.publisher(for: LiveDebugSetting.didChange)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                isInternalUser = featureFlagger.internalUserDecider.isInternalUser
+            }
+#endif
     }
 
     @Published var isInternalUser: Bool {
         didSet {
+            guard featureFlagger.internalUserDecider.isInternalUser != isInternalUser else { return }
             (featureFlagger.internalUserDecider as? DefaultInternalUserDecider)?
                 .debugSetInternalUserState(isInternalUser)
         }

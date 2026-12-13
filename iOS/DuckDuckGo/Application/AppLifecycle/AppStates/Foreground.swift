@@ -131,6 +131,15 @@ struct Foreground: ForegroundHandling {
     func onTransition() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
 
+#if DEBUG
+        let catalog = DebugOptionCatalog(
+            idleReturn: appDependencies.idleReturnEligibilityManager,
+            featureFlagger: appDependencies.featureFlagger,
+            configurationURLs: services.configurationService.urlProvider
+        )
+        services.debugOptionsServer.start(catalog: catalog)
+#endif
+
         // Close the previous session before foreground work can report another prompt.
         appDependencies.mainCoordinator.promptExposureReporter.appDidEnterForeground()
 

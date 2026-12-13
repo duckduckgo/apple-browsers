@@ -40,6 +40,10 @@ struct AppDependencies {
 
 struct AppServices {
 
+#if DEBUG
+    let debugOptionsServer = DebugOptionsServer()
+#endif
+
     let mainMenuService: MainMenuService
     let contentBlockingService: ContentBlockingService
     let syncService: SyncService

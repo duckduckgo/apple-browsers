@@ -28,6 +28,20 @@ public protocol CustomConfigurationURLStoring {
     var customRemoteMessagingConfigURL: URL? { get set }
 }
 
+public extension Configuration {
+    var customURLKeyPath: WritableKeyPath<CustomConfigurationURLStoring, URL?> {
+        switch self {
+        case .bloomFilterBinary: \.customBloomFilterBinaryURL
+        case .bloomFilterSpec: \.customBloomFilterSpecURL
+        case .bloomFilterExcludedDomains: \.customBloomFilterExcludedDomainsURL
+        case .privacyConfiguration: \.customPrivacyConfigurationURL
+        case .surrogates: \.customSurrogatesURL
+        case .trackerDataSet: \.customTrackerDataSetURL
+        case .remoteMessagingConfig: \.customRemoteMessagingConfigURL
+        }
+    }
+}
+
 public final class CustomConfigurationURLStorage: CustomConfigurationURLStoring {
 
     private let defaults: UserDefaults

@@ -1377,6 +1377,10 @@ extension FeatureFlag: FeatureFlagDescribing {
     public var source: FeatureFlagSource { config.source }
     public var cohortType: (any FeatureFlagCohortDescribing.Type)? { config.cohortType }
 
+    public static var locallyOverridable: [FeatureFlag] {
+        allCases.filter(\.supportsLocalOverriding)
+    }
+
     public var supportsLocalOverriding: Bool {
         config.supportsLocalOverriding
     }

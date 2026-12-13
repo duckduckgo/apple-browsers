@@ -45,7 +45,7 @@ enum LaunchProfileStartup {
     private static func liveSettings() -> LaunchSettings {
         IOSLaunchSettings.make(.init(
             internalUserStore: InternalUserStore(),
-            flagOverridesNeedInternalUser: !LaunchOptionsHandler().isUITesting,
+            flagOverridesNeedInternalUser: IOSLaunchSettings.flagOverridesNeedInternalUser,
             setLaunchArgument: setForThisLaunch(_:forKey:),
             tabsPersistence: { try TabsModelPersistence() },
             isPad: UIDevice.current.userInterfaceIdiom == .pad,

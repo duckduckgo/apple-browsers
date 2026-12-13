@@ -57,12 +57,31 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
         set { lock.withLock { stateHandler = newValue } }
     }
 
+    public struct Limits: Sendable {
+        let requestBytes: Int
+        let connections: Int
+        let timeout: TimeInterval
+
+        public init(requestBytes: Int, connections: Int, timeout: TimeInterval) {
+            self.requestBytes = requestBytes
+            self.connections = connections
+            self.timeout = timeout
+        }
+    }
+
+    private enum Handler {
+        case sync(RouteHandler)
+        case asyncRoute(@Sendable (HTTPRequest) async -> HTTPResponse)
+    }
+
+    private let limits: Limits?
     private let port: UInt16
     private let loopbackOnly: Bool
     private let queue: DispatchQueue
     private var listener: NWListener?
     private var activeConnections: [NWConnection] = []
-    private var routes: [RouteKey: RouteHandler] = [:]
+    private var pendingHandlers: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private var routes: [RouteKey: Handler] = [:]
     private var prefixRoutes: [RouteKey: RouteHandler] = [:]
     private var isStopping = false
     private let parser = RequestParser()
@@ -78,7 +97,8 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
     ///   - loopbackOnly: When `true`, the listener binds to `127.0.0.1` only, so the server is
     ///     unreachable from the LAN. Defaults to `false`, preserving the original all-interfaces
     ///     behavior for existing callers.
-    public init(port: UInt16 = 8473, loopbackOnly: Bool = false) {
+    public init(port: UInt16 = 8473, loopbackOnly: Bool = false, limits: Limits? = nil) {
+        self.limits = limits
         self.port = port
         self.loopbackOnly = loopbackOnly
         self.queue = DispatchQueue(label: "com.debugserver.listener", qos: .userInitiated)
@@ -132,6 +152,8 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
         listener?.cancel()
         listener = nil
 
+        for task in pendingHandlers.values { task.cancel() }
+        pendingHandlers.removeAll()
         for connection in activeConnections {
             connection.cancel()
         }
@@ -143,7 +165,12 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
 
     public func addRoute(_ path: String, method: HTTPMethod, handler: @escaping RouteHandler) {
         let key = RouteKey(method: method, path: path)
-        lock.withLock { routes[key] = handler }
+        lock.withLock { routes[key] = .sync(handler) }
+    }
+
+    public func addAsyncRoute(_ path: String, method: HTTPMethod, handler: @escaping @Sendable (HTTPRequest) async -> HTTPResponse) {
+        let key = RouteKey(method: method, path: path)
+        lock.withLock { routes[key] = .asyncRoute(handler) }
     }
 
     public func addPrefixRoute(_ pathPrefix: String, method: HTTPMethod, handler: @escaping RouteHandler) {
@@ -180,6 +207,15 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
     }
 
     private func handleNewConnection(_ connection: NWConnection) {
+        if let limits {
+            guard activeConnections.count < limits.connections else {
+                connection.cancel()
+                return
+            }
+            queue.asyncAfter(deadline: .now() + limits.timeout) { [weak self, weak connection] in
+                if let connection { self?.removeConnection(connection) }
+            }
+        }
         activeConnections.append(connection)
 
         connection.stateUpdateHandler = { [weak self] connectionState in
@@ -196,7 +232,7 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
 
     private func receiveData(on connection: NWConnection, accumulated: Data = Data()) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] content, _, isComplete, error in
-            guard let self else { return }
+            guard let self, activeConnections.contains(where: { $0 === connection }) else { return }
 
             if let error {
                 logger.error("Receive error: \(error.localizedDescription)")
@@ -207,8 +243,7 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
             guard let chunk = content, !chunk.isEmpty else {
                 if isComplete {
                     if !accumulated.isEmpty {
-                        let response = processRequest(accumulated)
-                        sendResponse(response, on: connection)
+                        processRequest(accumulated, on: connection)
                     } else {
                         removeConnection(connection)
                     }
@@ -220,13 +255,16 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
             data.append(chunk)
 
             let remaining = self.remainingBodyBytes(in: data)
+            if let limits, data.count > limits.requestBytes || (remaining ?? 0) > limits.requestBytes - data.count {
+                sendResponse(.text("Request too large", status: .badRequest), on: connection)
+                return
+            }
             if remaining == nil || remaining! > 0 {
                 receiveData(on: connection, accumulated: data)
                 return
             }
 
-            let response = processRequest(data)
-            sendResponse(response, on: connection)
+            processRequest(data, on: connection)
         }
     }
 
@@ -248,30 +286,40 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
                let contentLength = Int(parts[1].trimmingCharacters(in: .whitespaces)) {
                 let bodyStart = separatorRange.upperBound
                 let currentBodyLength = data.count - bodyStart
-                return contentLength - currentBodyLength
+                return max(0, contentLength) - currentBodyLength
             }
         }
 
         return 0
     }
 
-    private func processRequest(_ data: Data) -> HTTPResponse {
+    private func processRequest(_ data: Data, on connection: NWConnection) {
+        let response: HTTPResponse
         do {
             let request = try parser.parse(data)
-
             let key = RouteKey(method: request.method, path: request.path)
-
-            let handler = lock.withLock { routes[key] ?? findPrefixHandler(for: request) }
-            if let handler {
-                return try handler(request)
+            let handler = lock.withLock { routes[key] ?? findPrefixHandler(for: request).map(Handler.sync) }
+            switch handler {
+            case .sync(let handle):
+                response = try handle(request)
+            case .asyncRoute(let handle):
+                pendingHandlers[ObjectIdentifier(connection)] = Task { [weak self] in
+                    let result = await handle(request)
+                    self?.queue.async { [weak self] in
+                        guard let self, activeConnections.contains(where: { $0 === connection }) else { return }
+                        sendResponse(result, on: connection)
+                    }
+                }
+                return
+            case nil:
+                response = .text("Not Found: \(request.method.rawValue) \(request.path)", status: .notFound)
             }
-
-            return .text("Not Found: \(request.method.rawValue) \(request.path)", status: .notFound)
         } catch let error as RequestParserError {
-            return .text("Bad Request: \(error)", status: .badRequest)
+            response = .text("Bad Request: \(error)", status: .badRequest)
         } catch {
-            return .text("Internal Server Error: \(error.localizedDescription)", status: .internalServerError)
+            response = .text("Internal Server Error: \(error.localizedDescription)", status: .internalServerError)
         }
+        sendResponse(response, on: connection)
     }
 
     private func findPrefixHandler(for request: HTTPRequest) -> RouteHandler? {
@@ -300,6 +348,7 @@ public final class DebugHTTPServer: HTTPServerProtocol, @unchecked Sendable {
     }
 
     private func removeConnection(_ connection: NWConnection) {
+        pendingHandlers.removeValue(forKey: ObjectIdentifier(connection))?.cancel()
         connection.cancel()
         activeConnections.removeAll { $0 === connection }
     }

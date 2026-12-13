@@ -1,0 +1,289 @@
+#!/bin/bash
+# Read and change debug settings in a running iOS simulator.
+set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+Usage: scripts/ios-debug [--device iphone|ipad | --udid UDID] [--bundle-id ID] COMMAND
+
+  list [SEARCH]                  Find settings by key or description
+  describe KEY                   Show accepted values and when changes take effect
+  overrides                      Show saved overrides
+  get KEY                        Show the override and effective value
+  set KEY VALUE [--save-before FILE]
+  reset KEY [--save-before FILE]
+  with KEY VALUE -- COMMAND ...  Restore the previous override when COMMAND exits
+  restore FILE [--after-relaunch]
+
+The default target is this worktree's iPhone. Bring the Debug app to the foreground.
+The simulator name and UDID go to stderr. Command results go to stdout as JSON.
+Use --udid for a simulator launched from Xcode. Values can be JSON, cohort names or URLs.
+Nested commands under with inherit the simulator and bundle unless explicitly overridden.
+Use describe KEY to check availability and timing. For nextLaunch, relaunch after setting the value.
+HELP
+}
+
+fail() {
+    echo "error: $1" >&2
+    exit 2
+}
+
+# Session discovery and requests
+
+request() {
+    # Send the token on stdin. Curl writes two JSON objects, the body followed by the headers.
+    printf 'Authorization: Bearer %s\n' "$token" |
+        curl -q --silent --max-time 5 --noproxy '*' --header @- --write-out '\n%{header_json}' "$@" |
+        jq -ces --arg process "$process" '
+            select(length == 2 and (.[0] | type == "object"))
+            | select(.[1]["x-debug-process"] == [$process])
+            | .[0] | select(.error != "forbidden")
+        '
+}
+
+check_response() {
+    local error
+    error=$(jq -r '.error // empty' <<< "$1")
+    case "$error" in
+        '') return 0 ;;
+        requiresInternalUser) fail "This setting requires Internal User. Run scripts/ios-debug set internalUser true on the same simulator." ;;
+        conflict) echo "conflict. The override changed. Read it again before editing." >&2 ;;
+        invalidValue) echo "invalidValue. Run scripts/ios-debug describe $key for accepted values." >&2 ;;
+        notRestorable) echo "notRestorable. The saved override for $key cannot be restored. Nothing changed." >&2 ;;
+        writeFailed) echo "writeFailed. Read the setting before retrying." >&2; return 2 ;;
+        *) echo "error: $error" >&2 ;;
+    esac
+    return 1
+}
+
+load_session() {
+    local fields port
+    fields=$(jq -er --arg bundle "$bundle" '
+        select(.version == 1 and .bundle == $bundle)
+        | select(.port | type == "number" and . == floor and . > 0 and . <= 65535)
+        | select(.token | test("^[A-Fa-f0-9-]{32,128}$"))
+        | select(.process | type == "string" and length > 0)
+        | [.port, .token, .process] | @tsv
+    ' "$1" 2>/dev/null) || return 1
+    read -r port token process <<< "$fields"
+    api="http://127.0.0.1:$port/api/v1/debug-options"
+}
+
+# Retry only the initial read. The app may still be replacing a stale session file.
+connect() {
+    local simulator file deadline
+    simulator=$("$launcher" --print-target "$target" "${device:-iphone}") || exit 2
+    udid=$(jq -er '.udid' <<< "$simulator") || fail "Missing simulator UDID."
+    # A nested command or restore only needs to announce a different simulator.
+    if [[ "$udid" != "${IOS_DEBUG_UDID:-}" ]]; then
+        jq -r '"Simulator: \(.name) (\(.udid))"' <<< "$simulator" >&2
+    fi
+    container=$(xcrun simctl get_app_container "$udid" "$bundle" data 2>/dev/null) ||
+        fail "Cannot find $bundle on simulator $udid."
+    file="$container/Library/Caches/DebugOptions/session.json"
+    deadline=$((SECONDS + 3))
+    while (( SECONDS < deadline )); do
+        if [[ -f "$file" ]] && load_session "$file" && response=$(request "$api" "$@"); then
+            check_response "$response" || exit "$?"
+            return 0
+        fi
+        sleep 0.1
+    done
+    fail "No live debug session for $bundle on $udid. Bring the Debug app to the foreground."
+}
+
+change_setting() {
+    local body result
+    body=$(jq -cn --arg key "$key" --argjson value "$1" --argjson expected "$2" --argjson requireRestorable "${3:-false}" '
+        {key: $key, expected: $expected} +
+        (if $requireRestorable then {requireRestorable: true} else {} end) +
+        if $value == null then {operation: "reset"} else {operation: "set", value: $value} end
+    ') || return 2
+
+    # Never retry a write. The app might have applied it before the connection closed.
+    if ! result=$(request "$api/modify" --header 'Content-Type: application/json' --data "$body"); then
+        echo "outcomeUnknown. Read the setting before retrying." >&2
+        return 2
+    fi
+    check_response "$result" || return "$?"
+    printf '%s\n' "$result"
+}
+
+# Recovery files contain only the target and the values needed for a conditional restore.
+
+save_change() {
+    local record
+    record=$(jq -cn --arg udid "$udid" --arg container "$container" --arg process "$process" \
+        --arg key "$key" --argjson before "$before" --argjson expected "$value" \
+        '{udid: $udid, container: $container, process: $process, key: $key, before: $before, expected: $expected}')
+
+    if [[ "$command" == with ]]; then
+        checkpoint=$(mktemp -t ios-debug)
+        printf '%s\n' "$record" > "$checkpoint"
+    else
+        # Never overwrite a checkpoint from an earlier run.
+        (
+            umask 077
+            set -o noclobber
+            printf '%s\n' "$record" > "$checkpoint"
+        ) || fail "Cannot create $checkpoint."
+    fi
+    echo "Recovery file: $checkpoint" >&2
+}
+
+restore_change() {
+    local saved key
+    saved=$(jq -ce 'select(has("before") and has("expected") and (.key | type == "string"))' < "$1") ||
+        fail "Invalid recovery file."
+    key=$(jq -r .key <<< "$saved")
+    connect --get --data-urlencode "key=$key"
+    if [[ $(jq -r .udid <<< "$saved") != "$udid" || $(jq -r .container <<< "$saved") != "$container" ]]; then
+        fail "The simulator or installation changed. Refusing to restore."
+    fi
+    if [[ $(jq -r .process <<< "$saved") != "$process" && "$2" != --after-relaunch ]]; then
+        fail "The app relaunched. Review the saved change before using restore --after-relaunch."
+    fi
+    change_setting "$(jq -c .before <<< "$saved")" "$(jq -c .expected <<< "$saved")"
+}
+
+finish_temporary_change() {
+    local status=$? restored
+    # The app may have gone to the background. Discover its current port and token.
+    target=--udid
+    device=$udid
+    if ! restored=$(restore_change "$checkpoint" ""); then
+        echo "Cleanup failed. Recovery file: $checkpoint" >&2
+        exit 3
+    fi
+    rm -f -- "$checkpoint"
+    jq -cn --argjson change "$result" --argjson childExit "$status" --argjson restore "$restored" \
+        '{change: $change, childExit: $childExit, restore: $restore}'
+    exit "$status"
+}
+
+run_change() {
+    local status require_restorable=false
+    connect --get --data-urlencode "key=$key"
+    before=$(jq -c '.state.override' <<< "$response")
+    if [[ "$command" == with || -n "$checkpoint" ]]; then
+        save_change
+        require_restorable=true
+    fi
+
+    result=$(change_setting "$value" "$before" "$require_restorable") || {
+        status=$?
+        # Keep the recovery file if the outcome of the write is uncertain.
+        if [[ $status == 1 && -n "$checkpoint" ]]; then
+            rm -f -- "$checkpoint"
+        fi
+        exit "$status"
+    }
+
+    if [[ "$command" == with ]]; then
+        trap finish_temporary_change EXIT
+        trap 'exit 143' TERM
+        trap 'exit 130' INT
+        # Pin nested ios-debug calls to this simulator, even if the child changes directories.
+        export IOS_DEBUG_UDID="$udid" IOS_DEBUG_BUNDLE_ID="$bundle"
+        # Finish the child's redirection before the exit trap prints its JSON.
+        command "$@" >&2 || exit "$?"
+    else
+        printf '%s\n' "$result"
+    fi
+}
+
+# Parse the target and command before contacting the simulator.
+
+scripts_dir=$(cd "$(dirname "$0")" && pwd)
+launcher="$scripts_dir/../.claude/skills/ddg-ios-launch-profile/launch"
+bundle=${IOS_DEBUG_BUNDLE_ID:-com.duckduckgo.mobile.ios}
+target=--device
+device=
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --device|--udid)
+            [[ -n ${2:-} && -z "$device" ]] || fail "Choose one device or UDID."
+            target=$1
+            device=$2
+            shift 2
+            ;;
+        --bundle-id)
+            [[ -n ${2:-} ]] || fail "Missing bundle ID."
+            bundle=$2
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *) break ;;
+    esac
+done
+if [[ -z "$device" && -n ${IOS_DEBUG_UDID:-} ]]; then
+    target=--udid
+    device=$IOS_DEBUG_UDID
+fi
+
+command=${1:-}
+if [[ $# -gt 0 ]]; then shift; fi
+key=${1:-}
+checkpoint=
+value=null
+case "$command" in
+    list)
+        [[ $# -le 1 ]] || fail "list takes at most one search term."
+        connect
+        jq -c --arg search "$key" '
+            [.settings[] | select((.key + " " + .summary | ascii_downcase) | contains($search | ascii_downcase))]
+        ' <<< "$response"
+        ;;
+    describe)
+        [[ $# -eq 1 ]] || fail "describe needs a key."
+        connect
+        if ! jq -ce --arg key "$key" '.settings[] | select(.key == $key)' <<< "$response"; then
+            echo "unknownKey. Run scripts/ios-debug list." >&2
+            exit 1
+        fi
+        ;;
+    overrides)
+        [[ $# -eq 0 ]] || fail "overrides takes no arguments."
+        connect --get --data-urlencode overrides=1
+        printf '%s\n' "$response"
+        ;;
+    get)
+        [[ $# -eq 1 ]] || fail "get needs a key."
+        connect --get --data-urlencode "key=$key"
+        printf '%s\n' "$response"
+        ;;
+    restore)
+        if [[ ${1:-} == --after-relaunch && $# -eq 2 ]]; then
+            set -- "$2" --after-relaunch
+        fi
+        [[ $# -eq 1 || ( $# -eq 2 && $2 == --after-relaunch ) ]] || fail "Use restore FILE [--after-relaunch]."
+        restore_change "$1" "${2:-}"
+        ;;
+    set|reset|with)
+        [[ -n "$key" ]] || fail "$command needs a key."
+        shift
+        if [[ "$command" != reset ]]; then
+            [[ $# -gt 0 ]] || fail "$command needs a value."
+            value=$(jq -cn --arg raw "$1" '
+                ($raw | try fromjson catch $raw)
+                | if . == null then error("Use reset to clear an override.") else . end
+            ') || exit 1
+            shift
+        fi
+        if [[ "$command" == with ]]; then
+            [[ $# -ge 2 && $1 == -- ]] || fail "Use with KEY VALUE -- COMMAND [ARGS...]."
+            shift
+        elif [[ $# -gt 0 ]]; then
+            [[ $# -eq 2 && $1 == --save-before && -n $2 ]] || fail "Use --save-before FILE."
+            checkpoint=$2
+        fi
+        run_change "$@"
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac

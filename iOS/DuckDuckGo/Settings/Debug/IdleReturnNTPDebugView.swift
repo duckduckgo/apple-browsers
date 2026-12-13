@@ -29,7 +29,7 @@ struct IdleReturnNTPDebugView: View {
     @FocusState private var isTextFieldFocused: Bool
 
     private var currentOverride: Int? {
-        guard let value: Int = storage.thresholdSecondsOverride, value > 0 else { return nil }
+        guard let value: Int = storage.thresholdSecondsOverride, value >= IdleReturnDebugOverridesKeys.minimumSeconds else { return nil }
         return value
     }
 
@@ -39,7 +39,7 @@ struct IdleReturnNTPDebugView: View {
                 if let seconds = currentOverride {
                     Text(verbatim: "Effective threshold: \(seconds) s (override)")
                 } else {
-                    Text(verbatim: "Effective threshold: config default (no override)")
+                    Text(verbatim: "No threshold override")
                 }
             }
 
@@ -67,14 +67,16 @@ struct IdleReturnNTPDebugView: View {
         }
         .navigationTitle(Text(verbatim: "Idle Return NTP"))
         .onAppear {
-            if let s = currentOverride {
-                overrideSecondsText = "\(s)"
-            }
+            overrideSecondsText = currentOverride.map(String.init) ?? ""
+        }
+        .onChange(of: currentOverride) { seconds in
+            guard !isTextFieldFocused else { return }
+            overrideSecondsText = seconds.map(String.init) ?? ""
         }
     }
 
     private func setOverrideFromText() {
-        guard let seconds = Int(overrideSecondsText), seconds > 0 else { return }
+        guard let seconds = Int(overrideSecondsText), seconds >= IdleReturnDebugOverridesKeys.minimumSeconds else { return }
         storage.thresholdSecondsOverride = seconds
     }
 

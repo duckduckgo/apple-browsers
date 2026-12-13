@@ -104,7 +104,7 @@ public struct RequestParser: Sendable {
     }
 
     private func parsePathAndQuery(_ fullPath: String) -> (String, [String: String]) {
-        let components = fullPath.split(separator: "?", maxSplits: 1)
+        let components = fullPath.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         let path = String(components[0])
 
         guard components.count == 2 else {
@@ -115,7 +115,7 @@ public struct RequestParser: Sendable {
         var queryParameters: [String: String] = [:]
 
         for pair in queryString.split(separator: "&") {
-            let keyValue = pair.split(separator: "=", maxSplits: 1)
+            let keyValue = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             let key = String(keyValue[0])
                 .removingPercentEncoding ?? String(keyValue[0])
             let value = keyValue.count == 2
@@ -136,6 +136,10 @@ public struct RequestParser: Sendable {
             }
             let key = String(line[line.startIndex..<colonIndex]).trimmingCharacters(in: .whitespaces)
             let value = String(line[line.index(after: colonIndex)...]).trimmingCharacters(in: .whitespaces)
+            if ["host", "authorization", "content-length"].contains(key.lowercased()),
+               headers.keys.contains(where: { $0.caseInsensitiveCompare(key) == .orderedSame }) {
+                throw RequestParserError.malformedHeader
+            }
             headers[key] = value
         }
 
@@ -143,12 +147,8 @@ public struct RequestParser: Sendable {
     }
 
     private func validateBodyLength(headers: [String: String], bodyData: Data?) throws {
-        guard
-            let contentLengthString = headers.first(where: { $0.key.caseInsensitiveCompare("Content-Length") == .orderedSame })?.value,
-            let contentLength = Int(contentLengthString)
-        else {
-            return
-        }
+        guard let length = headers.first(where: { $0.key.caseInsensitiveCompare("Content-Length") == .orderedSame })?.value else { return }
+        guard let contentLength = Int(length), contentLength >= 0 else { throw RequestParserError.malformedHeader }
 
         let actualBodyLength = bodyData?.count ?? 0
         if actualBodyLength < contentLength {

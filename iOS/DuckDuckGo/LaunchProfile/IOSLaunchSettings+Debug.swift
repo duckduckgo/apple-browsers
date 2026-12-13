@@ -108,7 +108,7 @@ extension IOSLaunchSettings {
         LaunchSetting("debug.idleReturnThresholdSeconds",
                       summary: "Seconds in the background after which the app returns to a new tab page.",
                       validate: { (seconds: Int) in
-            guard seconds > 0 else { throw LaunchSettingInvalidValue("use a number of seconds above 0.") }
+            guard seconds >= IdleReturnDebugOverridesKeys.minimumSeconds else { throw LaunchSettingInvalidValue("use a number of seconds above 0.") }
         }, write: { storage.thresholdSecondsOverride = $0 })
     }
 
@@ -229,27 +229,28 @@ extension IOSLaunchSettings {
     /// Only internal users load configuration from custom URLs.
     static func customConfigurationURLs(_ store: CustomConfigurationURLStoring) -> [LaunchSetting] {
         Configuration.allCases.map { configuration in
-            LaunchSetting("debug.configURLs.\(configuration.rawValue)",
-                          summary: "Loads \(configuration.rawValue) from this URL on every launch until the Debug menu clears it or the app is reinstalled.",
-                          requires: requiresInternalUser,
-                          validate: requireWebPage,
-                          write: { (url: URL) in
+            customConfigurationURL(configuration) { url in
                 var store = store
-                store[keyPath: customURLKeyPath(for: configuration)] = url
-            })
+                store[keyPath: configuration.customURLKeyPath] = url
+            }
         }
     }
 
-    private static func customURLKeyPath(for configuration: Configuration) -> WritableKeyPath<CustomConfigurationURLStoring, URL?> {
-        switch configuration {
-        case .bloomFilterBinary: \.customBloomFilterBinaryURL
-        case .bloomFilterSpec: \.customBloomFilterSpecURL
-        case .bloomFilterExcludedDomains: \.customBloomFilterExcludedDomainsURL
-        case .privacyConfiguration: \.customPrivacyConfigurationURL
-        case .surrogates: \.customSurrogatesURL
-        case .trackerDataSet: \.customTrackerDataSetURL
-        case .remoteMessagingConfig: \.customRemoteMessagingConfigURL
-        }
+    static func customConfigurationURL(_ configuration: Configuration,
+                                       requireExactURL: Bool = false,
+                                       write: @escaping (URL) throws -> Void) -> LaunchSetting {
+        LaunchSetting("debug.configURLs.\(configuration.rawValue)",
+                      summary: "Overrides the URL used to fetch \(configuration.rawValue).",
+                      requires: requiresInternalUser,
+                      parse: { (input: String) in
+            guard let url = URL(string: input) else { throw LaunchSettingInvalidValue("use a valid URL.") }
+            try requireWebPage(url)
+            // A live restore checks the exact value supplied by the caller, before URL auto-encoding.
+            guard !requireExactURL || url.absoluteString == input else {
+                throw LaunchSettingInvalidValue("percent-encode the URL before setting it.")
+            }
+            return url
+        }, write: write)
     }
 }
 

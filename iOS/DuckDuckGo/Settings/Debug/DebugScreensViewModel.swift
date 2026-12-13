@@ -86,9 +86,19 @@ class DebugScreensViewModel: ObservableObject {
         self.dependencies = dependencies
         refreshFilter()
         refreshToggles()
+#if DEBUG
+        NotificationCenter.default.publisher(for: LiveDebugSetting.didChange)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                isInternalUser = dependencies.internalUserDecider.isInternalUser
+                refreshFilter()
+            }
+            .store(in: &cancellables)
+#endif
     }
 
     func persisteInternalUserState() {
+        guard dependencies.internalUserDecider.isInternalUser != isInternalUser else { return }
         (dependencies.internalUserDecider as? DefaultInternalUserDecider)?
             .debugSetInternalUserState(isInternalUser)
     }

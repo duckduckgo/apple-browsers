@@ -255,9 +255,14 @@ public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
             return
         }
         let currentValue = persistor.value(for: featureFlag) ?? currentValue(for: featureFlag) ?? false
-        let newValue = !currentValue
-        persistor.set(newValue, for: featureFlag)
-        actionHandler.flagDidChange(featureFlag, isEnabled: newValue)
+        setOverride(!currentValue, for: featureFlag)
+    }
+
+    /// Pin an explicit value, even when it matches the current remote default.
+    public func setOverride<Flag: FeatureFlagDescribing>(_ value: Bool, for featureFlag: Flag) {
+        guard featureFlag.supportsLocalOverriding else { return }
+        persistor.set(value, for: featureFlag)
+        actionHandler.flagDidChange(featureFlag, isEnabled: value)
     }
 
     public func setExperimentCohortOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag, cohort: CohortID) {
@@ -270,15 +275,20 @@ public final class FeatureFlagLocalOverrides: FeatureFlagLocalOverriding {
     }
 
     public func clearOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag) {
-        // Clear the regular override
+        clearFeatureFlagOverride(for: featureFlag)
+        clearExperimentOverride(for: featureFlag)
+    }
+
+    public func clearFeatureFlagOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag) {
         if let override = override(for: featureFlag) {
             persistor.set(nil, for: featureFlag)
             if let defaultValue = currentValue(for: featureFlag), defaultValue != override {
                 actionHandler.flagDidChange(featureFlag, isEnabled: defaultValue)
             }
         }
+    }
 
-        // Clear the experiment cohort override
+    public func clearExperimentOverride<Flag: FeatureFlagDescribing>(for featureFlag: Flag) {
         if let experimentOverride = experimentOverride(for: featureFlag) {
             persistor.setExperiment(nil, for: featureFlag)
             if let defaultValue = currentExperimentCohort(for: featureFlag)?.rawValue, defaultValue != experimentOverride {

@@ -63,6 +63,10 @@ struct Background: BackgroundHandling {
     func onTransition() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
 
+#if DEBUG
+        services.debugOptionsServer.stop()
+#endif
+
         services.applicationShortcutItemsService.suspend()
         // Skipped while the app is locked: a background launch or leaving at the lock prompt isn't use,
         // so the next return measures from the last real one. Written before `suspend()` locks the app.

@@ -30,14 +30,18 @@ public extension NSNotification.Name {
 
 final class RemoteConfigurationService {
 
-    init() {
+    let urlProvider: CustomConfigurationURLProviding
+
+    init(urlProvider: CustomConfigurationURLProviding) {
+        self.urlProvider = urlProvider
+
         // Task handler registration needs to happen before the end of `didFinishLaunching`, otherwise submitting a task can throw an exception.
         // Having both in `didBecomeActive` can sometimes cause the exception when running on a physical device, so registration happens here.
         AppConfigurationFetch.registerBackgroundRefreshTaskHandler()
 
         let handler = PrivacyConfigurationOverrideHandler(
             privacyConfigurationManager: ContentBlocking.shared.privacyConfigurationManager,
-            urlProvider: AppDependencyProvider.shared.configurationURLProvider,
+            urlProvider: urlProvider,
             overrideMarker: PrivacyConfigurationOverrideMarker(defaults: UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults())
         )
 

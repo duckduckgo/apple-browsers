@@ -44,12 +44,16 @@ def newest_ios_runtime():
     return max(ios, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"]
 
 
-def own_simulator(device):
-    """This worktree's simulator for the device, created if it doesn't exist."""
+def own_simulator(device, *, create):
+    """Find this worktree's simulator. Only a launch may create it."""
     name = simulator_name(device)
-    found = next((d for d in simulators() if d["name"] == name), None)
-    if found:
-        return found["udid"], name
+    matches = [d for d in simulators() if d["name"] == name]
+    if len(matches) > 1:
+        raise Problem(f"multiple simulators named {name}; specify --udid")
+    if matches:
+        return matches[0]["udid"], name
+    if not create:
+        raise Problem(f"no simulator named {name}; use --udid for a simulator launched from Xcode")
     udid = run(["xcrun", "simctl", "create", name, DEVICE_TYPES[device], newest_ios_runtime()], check=True).stdout.strip()
     return udid, name
 
@@ -58,7 +62,7 @@ def chosen_simulator(udid):
     found = next((d for d in simulators() if d["udid"] == udid), None)
     if not found:
         raise Problem(f"no available simulator with UDID {udid}")
-    if found["name"].startswith(VERIFY_IOS_PREFIX):
+    if found["name"].startswith(VERIFY_IOS_PREFIX) or found["name"].endswith("(verify-ios)"):
         raise Problem(f"{found['name']} belongs to verify-ios; launching there would disturb its proofs. "
                       "Leave out --udid to use this worktree's own simulator.")
     return udid, found["name"]
@@ -102,16 +106,27 @@ def result_line(udid, since):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("profile", help="inline JSON or an absolute path to a .json file")
+    parser.add_argument("profile", nargs="?", help="inline JSON or an absolute path to a .json file")
+    lookup = parser.add_mutually_exclusive_group()
+    lookup.add_argument("--print-udid", action="store_true", help="print the existing simulator's UDID without launching it")
+    lookup.add_argument("--print-target", action="store_true", help="print the existing simulator's name and UDID as JSON")
     parser.add_argument("--device", choices=sorted(DEVICE_TYPES), default="iphone")
     parser.add_argument("--udid", help="use this simulator instead of the worktree's own; verify-ios ones are refused")
     parser.add_argument("--app", help="install this DuckDuckGo.app first")
     parser.add_argument("--fresh", action="store_true", help="uninstall first, so no saved state from earlier profiles applies")
     args = parser.parse_args()
+    lookup_only = args.print_udid or args.print_target
+    if lookup_only and (args.profile is not None or args.app or args.fresh):
+        parser.error("simulator lookup only takes simulator selection arguments")
+    if not lookup_only and args.profile is None:
+        parser.error("a launch profile is required")
     if args.fresh and not args.app:
         parser.error("--fresh uninstalls the app, so it needs --app to install a build again")
     try:
-        udid, name = chosen_simulator(args.udid) if args.udid else own_simulator(args.device)
+        udid, name = chosen_simulator(args.udid) if args.udid else own_simulator(args.device, create=not lookup_only)
+        if lookup_only:
+            print(json.dumps({"name": name, "udid": udid}) if args.print_target else udid)
+            return 0
         print(f"simulator: {name} {udid}", flush=True)
         boot(udid)
         install(udid, args.app, args.fresh)

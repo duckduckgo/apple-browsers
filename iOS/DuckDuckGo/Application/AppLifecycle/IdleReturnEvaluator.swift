@@ -59,6 +59,7 @@ enum IdleReturnDebugStorageKeys: String, StorageKeyDescribing {
 
 /// StoringKeys for idle-return debug overrides.
 struct IdleReturnDebugOverridesKeys: StoringKeys {
+    static let minimumSeconds = 1
     let thresholdSecondsOverride = StorageKey<Int>(IdleReturnDebugStorageKeys.idleReturnThresholdSecondsDebugOverride)
 }
 
@@ -89,7 +90,7 @@ struct IdleReturnThresholdResolver {
     }
 
     func thresholdSeconds() -> Int {
-        if let overrideSeconds: Int = debugOverridesStorage?.thresholdSecondsOverride, overrideSeconds > 0 {
+        if let overrideSeconds: Int = debugOverridesStorage?.thresholdSecondsOverride, overrideSeconds >= IdleReturnDebugOverridesKeys.minimumSeconds {
             return overrideSeconds
         }
         if let userSeconds = try? userPreferenceStorage?.idleReturnIntervalSeconds,

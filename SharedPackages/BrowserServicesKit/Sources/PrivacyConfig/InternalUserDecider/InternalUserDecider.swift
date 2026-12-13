@@ -89,4 +89,9 @@ extension DefaultInternalUserDecider {
     public func debugSetInternalUserState(_ state: Bool) {
         isInternalUser = state
     }
+
+    /// Publish the build's default after the debug menu removes the saved value.
+    public func debugReloadInternalUserState() {
+        isInternalUserSubject.send(store.isInternalUser)
+    }
 }

@@ -453,30 +453,43 @@ public class DefaultFeatureFlagger: FeatureFlagger {
     }
 
     public func resolveCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
-        // Check for local overrides
+        cohort(for: featureFlag, allowOverride: allowOverride) { subfeatureID, parentID in
+            resolveCohort(subfeatureID, parentID: parentID, allowCohortAssignment: true)
+        }
+    }
+
+    public func assignedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
+        cohort(for: featureFlag, allowOverride: allowOverride) { subfeatureID, parentID in
+            resolveCohort(subfeatureID, parentID: parentID, allowCohortAssignment: false)
+        }
+    }
+
+#if DEBUG
+    /// Inspect the saved assignment without asking the experiment manager to remove stale cohorts.
+    public func debugAssignedCohort<Flag: FeatureFlagDescribing>(for flag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
+        cohort(for: flag, allowOverride: allowOverride) { subfeatureID, parentID in
+            let config = privacyConfigManager.privacyConfig
+            let state = config.stateFor(subfeatureID: subfeatureID, parentFeatureID: parentID)
+            guard state == .enabled || state == .disabled(.targetDoesNotMatch),
+                  let saved = experimentManager?.experiments?[subfeatureID],
+                  let cohorts = config.cohorts(subfeatureID: subfeatureID, parentFeatureID: parentID),
+                  cohorts.contains(where: { $0.name == saved.cohortID }) else { return nil }
+            return saved.cohortID
+        }
+    }
+#endif
+
+    private func cohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag,
+                                                     allowOverride: Bool,
+                                                     lookup: (SubfeatureID, ParentFeatureID) -> CohortID?) -> (any FeatureFlagCohortDescribing)? {
         if allowOverride, allowOverrides(), let localOverride = localOverrides?.experimentOverride(for: featureFlag) {
             return featureFlag.cohortType?.cohorts.first { $0.rawValue == localOverride }
         }
-
-        // Handle feature cohort sources
-        return handleCohortResolutionBasedOnSources(for: featureFlag, allowCohortAssignment: true)
-    }
-
-    public func assignedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag,
-                                                            allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
-        // Check for local overrides
-        if allowOverride, allowOverrides(), let localOverride = localOverrides?.experimentOverride(for: featureFlag) {
-            return featureFlag.cohortType?.cohorts.first { $0.rawValue == localOverride }
-        }
-        return handleCohortResolutionBasedOnSources(for: featureFlag, allowCohortAssignment: false)
-    }
-
-    private func handleCohortResolutionBasedOnSources<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowCohortAssignment: Bool) -> (any FeatureFlagCohortDescribing)? {
         switch featureFlag.source {
         case .disabled:
             return nil
         case .remoteReleasable(let subfeature):
-            if let resolvedCohortID = resolveCohort(subfeature.rawValue, parentID: subfeature.parent.rawValue, allowCohortAssignment: allowCohortAssignment) {
+            if let resolvedCohortID = lookup(subfeature.rawValue, subfeature.parent.rawValue) {
                 return featureFlag.cohortType?.cohort(for: resolvedCohortID)
             }
             // Fall back to defaultValue cohort ONLY when feature is missing from remote config

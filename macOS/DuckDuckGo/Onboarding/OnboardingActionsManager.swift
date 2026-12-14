@@ -215,7 +215,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         let stepDefinitions = StepDefinitions(
             systemSettings: systemSettings,
             getStarted: GetStarted(options: getStartedOptions),
-            customize: makeCustomizationStepDefinition()
+            customize: browserColorCustomization()
         )
         let preferredLocale = Bundle.main.preferredLocalizations.first ?? "en"
         var env: String
@@ -239,7 +239,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     /// Enrols unfinished onboarding when the page asks for `init`; the framework reuses an existing cohort on resume.
-    private func makeCustomizationStepDefinition() -> Customize? {
+    private func browserColorCustomization() -> Customize? {
         guard !Self.isOnboardingFinished else { return nil }
         let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingBrowserColorExperiment) as? FeatureFlag.OnboardingBrowserColorCohort
         guard cohort == .treatment else { return nil }

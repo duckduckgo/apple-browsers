@@ -790,8 +790,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
 
-    /// Offers the bundled games on the no-connection error page, and at duck://games.
-    /// https://app.asana.com/1/137249556945/task/1221253538627320
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
 
     /// Exposes the tab hover state and the tab preview window to accessibility. Both are hidden otherwise, UI tests that observe them pass this flag.

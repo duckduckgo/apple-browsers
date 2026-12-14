@@ -134,19 +134,18 @@ struct AssistedOptOutAddress: View {
 
     var body: some View {
         let url = page.url ?? session.broker.homeURL
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
             if url?.scheme == "https" {
-                Image(nsImage: DesignSystemImages.Glyphs.Size16.lock)
+                Image(nsImage: DesignSystemImages.Glyphs.Size12.lock)
                     .renderingMode(.template)
                     .foregroundColor(Color(designSystemColor: .iconsSecondary, palette: palette))
                     .accessibilityHidden(true)
             }
             Text(url.flatMap(Self.addressBarHost(of:)) ?? session.broker.url)
-                .fontWeight(.medium)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .lineLimit(1)
         }
-        .font(.system(size: 13))
+        .font(.system(size: 12))
         .padding(.horizontal, 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AssistedOptOutText.pageAddress(url?.absoluteString ?? session.broker.url))
@@ -162,6 +161,7 @@ struct AssistedOptOutAddress: View {
 @MainActor
 struct AssistedOptOutStatus: View {
     @Environment(\.designSystemPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var session: AssistedOptOutSession
 
     var body: some View {
@@ -172,10 +172,10 @@ struct AssistedOptOutStatus: View {
             AssistedOptOutAgentPill(text: session.isOnLastStep ? AssistedOptOutText.waitingForBroker(session.broker.name)
                                                              : AssistedOptOutText.agentInControl)
         case .userTurn:
-            pill(label(AssistedOptOutText.waitingForYou, dot: Color(designSystemColor: .statusYellowPrimary, palette: palette)))
+            pill(label(AssistedOptOutText.waitingForYou, dot: AssistedOptOutColor.waiting))
                 .opacity(0.8)
         case .submitted:
-            pill(label(AssistedOptOutText.finished, dot: Color(designSystemColor: .statusGreen, palette: palette)))
+            pill(label(AssistedOptOutText.finished, dot: AssistedOptOutColor.done(colorScheme)))
                 .opacity(0.8)
         case .failed:
             pill(label(AssistedOptOutText.stopped, dot: Color(designSystemColor: .statusRed, palette: palette)))
@@ -317,7 +317,7 @@ struct AssistedOptOutPageCover: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(designSystemColor: .surfacePrimary, palette: palette))
+        .background(Color(designSystemColor: session.phase == .ready ? .surfaceTertiary : .surfacePrimary, palette: palette))
     }
 
     private var loadingPlaceholder: some View {

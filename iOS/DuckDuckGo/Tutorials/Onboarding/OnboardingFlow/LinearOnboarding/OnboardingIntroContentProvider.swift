@@ -244,8 +244,8 @@ extension OnboardingIntroContentProvider {
         [
             .init(reason: .browserPrivately, asset: .icon(.search), title: UserText.Onboarding.DownloadReason.List.browsePrivately),
             .init(reason: .privateAIChat, asset: .icon(.aiChat), title: UserText.Onboarding.DownloadReason.List.chatWithAI),
-            .init(reason: .blockAds, asset: .icon(.adsBlocked), title: UserText.Onboarding.DownloadReason.List.blockAds),
             .init(reason: .noAI, asset: .icon(.block), title: UserText.Onboarding.DownloadReason.List.removeAI),
+            .init(reason: .blockAds, asset: .icon(.adsBlocked), title: UserText.Onboarding.DownloadReason.List.blockAds),
             .init(reason: .vpn, asset: .icon(.vpn), title: UserText.Onboarding.DownloadReason.vpn)
         ]
     }
@@ -566,8 +566,10 @@ extension OnboardingIntroContentProvider {
     var subscriptionReminderContent: OnboardingSubscriptionReminderContent {
         OnboardingSubscriptionReminderContent(
             title: UserText.Onboarding.SubscriptionReminder.title,
-            message: (try? AttributedString(markdown: UserText.Onboarding.SubscriptionReminder.message))
-                ?? AttributedString(UserText.Onboarding.SubscriptionReminder.message),
+            message: (try? AttributedString(
+                markdown: UserText.Onboarding.SubscriptionReminder.message,
+                options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+            )) ?? AttributedString(UserText.Onboarding.SubscriptionReminder.message),
             cta: UserText.Onboarding.SubscriptionReminder.cta,
             daxAnimation: .wingLeft
         )

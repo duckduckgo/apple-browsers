@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import FoundationExtensions
 import os.log
 
 /// A specialised rolling data structure that maintains exactly 8 values for tracking weekly data.

@@ -18,7 +18,7 @@
 
 import Foundation
 @_spi(Testing) import Persistence
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import Testing
 @testable import DuckDuckGo_Privacy_Browser
 

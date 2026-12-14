@@ -1,8 +1,19 @@
 {
   "images" : [
     {
-      "filename" : "Frame 624697 1.pdf",
-      "idiom" : "universal"
+      "filename" : "ControlCenterBottom.png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    },
+    {
+      "filename" : "ControlCenterBottom@2x.png",
+      "idiom" : "universal",
+      "scale" : "2x"
+    },
+    {
+      "filename" : "ControlCenterBottom@3x.png",
+      "idiom" : "universal",
+      "scale" : "3x"
     }
   ],
   "info" : {

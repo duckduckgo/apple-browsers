@@ -19,9 +19,7 @@
 import Combine
 import Common
 import DDGNavigation
-import FeatureFlags_macOS
 import Foundation
-import PrivacyConfig
 import WebKit
 
 /// Bridges the tab's web view and navigation events into a `PageSignalsMonitor`
@@ -32,14 +30,12 @@ final class PageSignalsTabExtension: NSObject {
     private let monitor: PageSignalsMonitor
     private var cancellables = Set<AnyCancellable>()
 
-    var pageSignals: PageSignals? {
+    var pageSignals: PageSignals {
         monitor.pageSignals
     }
 
-    init(webViewPublisher: some Publisher<WKWebView, Never>, featureFlagger: FeatureFlagger, tld: TLD, eventMapping: EventMapping<PageSignalsEvent> = PageSignalsEventMapper()) {
-        self.monitor = PageSignalsMonitor(tld: tld,
-                                          isEnabled: { featureFlagger.isFeatureOn(.pageSignals) },
-                                          eventMapping: eventMapping)
+    init(webViewPublisher: some Publisher<WKWebView, Never>, tld: TLD, eventMapping: EventMapping<PageSignalsEvent> = PageSignalsEventMapper()) {
+        self.monitor = PageSignalsMonitor(tld: tld, eventMapping: eventMapping)
         super.init()
 
         webViewPublisher
@@ -83,7 +79,7 @@ extension PageSignalsTabExtension {
 }
 
 protocol PageSignalsTabExtensionProtocol: AnyObject, NavigationResponder {
-    @MainActor var pageSignals: PageSignals? { get }
+    @MainActor var pageSignals: PageSignals { get }
 }
 
 extension PageSignalsTabExtension: TabExtension, PageSignalsTabExtensionProtocol {

@@ -242,7 +242,7 @@ final class BrowserToolPageAccessTests: XCTestCase {
     }
 
     func testDuckAIAndUnattachableOwnerNeverFallBackToSelectedTab() async {
-        for url in ["https://duck.ai/chat", "about:blank"] {
+        for url in ["https://duck.ai/chat", "about:blank", "data:text/html,Kyoto"] {
             let fixture = BrowserToolPageFixture(ownerURL: url)
             let result = await fixture.reader().pageContext(for: fixture.owner, in: fixture.scope)
             XCTAssertNil(result)

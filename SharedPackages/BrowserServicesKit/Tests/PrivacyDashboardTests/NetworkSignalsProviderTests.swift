@@ -23,21 +23,12 @@ import Testing
 struct NetworkSignalsProviderTests {
 
     @available(iOS 16, macOS 13, *)
-    @Test("Disabled provider returns no signals and skips the ping", .timeLimit(.minutes(1)))
-    func disabledProviderReturnsNil() async {
-        let provider = makeProvider(isEnabled: false)
-
-        #expect(provider.prefetchSignals() == nil)
-        #expect(await provider.currentSignals() == nil)
-    }
-
-    @available(iOS 16, macOS 13, *)
     @Test("Ping is skipped when the network is unavailable", .timeLimit(.minutes(1)))
     func pingIsSkippedWithoutNetwork() async {
         let provider = makeProvider(isNetworkAvailable: false)
 
         #expect(provider.prefetchSignals() == nil)
-        #expect(await provider.currentSignals()?.pingQuality == .unknown)
+        #expect(await provider.currentSignals().pingQuality == .unknown)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -56,7 +47,7 @@ struct NetworkSignalsProviderTests {
     func pingQualityIsUnknownWithoutPrefetch() async {
         let provider = makeProvider(pingQuality: .excellent)
 
-        #expect(await provider.currentSignals()?.pingQuality == .unknown)
+        #expect(await provider.currentSignals().pingQuality == .unknown)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -66,7 +57,7 @@ struct NetworkSignalsProviderTests {
 
         await provider.prefetchSignals()?.value
 
-        #expect(await provider.currentSignals()?.pingQuality == .unknown)
+        #expect(await provider.currentSignals().pingQuality == .unknown)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -75,31 +66,28 @@ struct NetworkSignalsProviderTests {
         let pathProvider = NetworkPathProviderMock(currentPathState: NetworkPathState(isNetworkAvailable: true, networkType: .wifi, isConstrained: false))
         let provider = NetworkSignalsProvider(pathProvider: pathProvider,
                                               vpnConnectivityIssuesProvider: VPNConnectivityIssuesProviderMock(hasIssues: false),
-                                              pingQualityProvider: PingQualityProviderMock(quality: .poor),
-                                              isEnabledProvider: { true })
+                                              pingQualityProvider: PingQualityProviderMock(quality: .poor))
 
         await provider.prefetchSignals()?.value
-        #expect(await provider.currentSignals()?.pingQuality == .poor)
+        #expect(await provider.currentSignals().pingQuality == .poor)
 
         pathProvider.currentPathState = NetworkPathState(isNetworkAvailable: false, networkType: .unknown, isConstrained: false)
         provider.prefetchSignals()
 
-        #expect(await provider.currentSignals()?.pingQuality == .unknown)
+        #expect(await provider.currentSignals().pingQuality == .unknown)
     }
 }
 
 private extension NetworkSignalsProviderTests {
 
-    func makeProvider(isEnabled: Bool = true,
-                      isNetworkAvailable: Bool = true,
+    func makeProvider(isNetworkAvailable: Bool = true,
                       networkType: NetworkSignals.NetworkType = .wifi,
                       isConstrained: Bool = false,
                       hasVPNIssues: Bool = false,
                       pingQuality: PingQualityProviderMock.Quality = .good) -> NetworkSignalsProvider {
         NetworkSignalsProvider(pathProvider: NetworkPathProviderMock(currentPathState: NetworkPathState(isNetworkAvailable: isNetworkAvailable, networkType: networkType, isConstrained: isConstrained)),
                                vpnConnectivityIssuesProvider: VPNConnectivityIssuesProviderMock(hasIssues: hasVPNIssues),
-                               pingQualityProvider: PingQualityProviderMock(quality: pingQuality),
-                               isEnabledProvider: { isEnabled })
+                               pingQualityProvider: PingQualityProviderMock(quality: pingQuality))
     }
 }
 

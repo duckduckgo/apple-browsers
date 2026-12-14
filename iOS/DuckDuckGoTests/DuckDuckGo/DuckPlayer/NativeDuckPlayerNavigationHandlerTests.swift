@@ -98,6 +98,13 @@ final class NativeDuckPlayerNavigationHandlerTests: XCTestCase {
         super.tearDown()
     }
 
+    // MARK: - Media Control Script Tests
+
+    func testMediaControlScriptSource_IsLoadedFromBundle() {
+        XCTAssertFalse(NativeDuckPlayerNavigationHandler.mediaControlScriptSource.isEmpty)
+        XCTAssertTrue(NativeDuckPlayerNavigationHandler.mediaControlScriptSource.contains("mediaControl"))
+    }
+
     // MARK: - handleURLChange Tests
 
     // TODO: Test media playback/pause

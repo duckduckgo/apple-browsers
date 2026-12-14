@@ -58,19 +58,19 @@ struct AIChatPastedTextEditorModal: ModalView {
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color(designSystemColor: .surfaceTertiary, palette: themeManager.designColorPalette)))
                 .padding(.horizontal, 20)
 
-            footer
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 14)
-
             Divider()
+                .padding(.top, 14)
 
             HStack(spacing: 8) {
+                footer
+
+                Spacer(minLength: 12)
+
                 Button {
                     dismiss()
                 } label: {
                     Text(UserText.cancel)
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 12)
                         .frame(height: 28)
                 }
                 .buttonStyle(StandardButtonStyle(topPadding: 0, bottomPadding: 0, pillShape: true))
@@ -81,7 +81,7 @@ struct AIChatPastedTextEditorModal: ModalView {
                     dismiss()
                 } label: {
                     Text(UserText.aiChatPastedTextEditorSave)
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 12)
                         .frame(height: 28)
                 }
                 .buttonStyle(DefaultActionButtonStyle(enabled: viewModel.canSave, topPadding: 0, bottomPadding: 0, pillShape: true))

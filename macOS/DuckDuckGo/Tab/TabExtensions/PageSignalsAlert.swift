@@ -39,7 +39,7 @@ private extension PageSignalsAlert {
         alert.messageText = "Page Signals"
 
         guard let signals else {
-            alert.informativeText = "No signals collected for this tab. Is the pageSignals feature flag enabled?"
+            alert.informativeText = "No signals collected for this tab."
             return alert
         }
 

@@ -23,9 +23,11 @@ final class MockWKNavigationAction: WKNavigationAction {
     private let mockTargetFrame: WKFrameInfo?
     private let mockSourceFrame: WKFrameInfo
     @objc(isUserInitiated) var _isUserInitiated: Bool
+    private let mockShouldPerformDownload: Bool
 
-    init(request: URLRequest, targetFrame: WKFrameInfo?, sourceFrame: WKFrameInfo, isUserInitiated: Bool = false) {
+    init(request: URLRequest, targetFrame: WKFrameInfo?, sourceFrame: WKFrameInfo, isUserInitiated: Bool = false, shouldPerformDownload: Bool = false) {
         self.mockRequest = request
+        self.mockShouldPerformDownload = shouldPerformDownload
         self.mockTargetFrame = targetFrame
         self.mockSourceFrame = sourceFrame
         self._isUserInitiated = isUserInitiated
@@ -42,5 +44,9 @@ final class MockWKNavigationAction: WKNavigationAction {
 
     override var sourceFrame: WKFrameInfo {
         return mockSourceFrame
+    }
+
+    override var shouldPerformDownload: Bool {
+        return mockShouldPerformDownload
     }
 }

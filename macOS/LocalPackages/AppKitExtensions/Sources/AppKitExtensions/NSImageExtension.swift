@@ -151,6 +151,13 @@ extension NSImage {
         return self
     }
 
+    public func withAlpha(_ alpha: CGFloat) -> NSImage {
+        NSImage(size: size, flipped: false) { rect in
+            self.draw(in: rect, from: .zero, operation: .sourceOver, fraction: alpha)
+            return true
+        }
+    }
+
     public func tinted(with color: NSColor) -> NSImage {
         guard let image = self.copy() as? NSImage else {
             return self

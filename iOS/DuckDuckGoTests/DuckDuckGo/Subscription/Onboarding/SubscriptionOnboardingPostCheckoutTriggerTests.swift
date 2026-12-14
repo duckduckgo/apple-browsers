@@ -23,8 +23,7 @@ import PixelKit
 import PixelExperimentKit
 import FeatureFlags_iOS
 import Persistence
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import WebKit
 import BrowserServicesKitTestsUtils
 @_spi(Testing) import WideEvent

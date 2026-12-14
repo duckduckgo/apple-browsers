@@ -308,7 +308,8 @@ def _read(client, path, timeout, deadline):
     return value
 
 
-def observe(context, client, scope, expected_executable=None):
+def observe(context, client, scope, expected_executable=None, identify=None):
+    identify = identify or _identity
     if not scope.jobs:
         raise ValueError("scheduler observation requires at least one exact job")
     summary = dict(platform=scope.platform, port=scope.port, since=scope.since.isoformat(), timeout=scope.timeout,
@@ -322,11 +323,11 @@ def observe(context, client, scope, expected_executable=None):
     deadline = time.monotonic() + scope.timeout
     outcome = dict(status="inconclusive", reason="scheduler observation did not complete")
     try:
-        summary["identity"] = _identity(scope.platform, scope.port, deadline)
+        summary["identity"] = identify(scope.platform, scope.port, deadline)
         if expected_executable and Path(summary["identity"]["executable"]).resolve() != Path(expected_executable).resolve():
             raise RuntimeError("The scheduler listener is not the PIR app from this attempt's DEBUG build")
         while True:
-            if _identity(scope.platform, scope.port, deadline) != summary["identity"]:
+            if identify(scope.platform, scope.port, deadline) != summary["identity"]:
                 raise RuntimeError("scheduler listener identity changed during observation")
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -349,7 +350,7 @@ def observe(context, client, scope, expected_executable=None):
             summary.update(observedAt=datetime.now(timezone.utc).isoformat(),
                            schedulerState=snapshot["schedulerState"], jobs=states, polls=summary["polls"] + 1)
             context.write("scheduler.json", summary)
-            if _identity(scope.platform, scope.port, deadline) != summary["identity"]:
+            if identify(scope.platform, scope.port, deadline) != summary["identity"]:
                 raise RuntimeError("scheduler listener identity changed while collecting jobs")
             if time.monotonic() >= deadline:
                 outcome = dict(status="fail", reason="scheduler observation timed out before completion")

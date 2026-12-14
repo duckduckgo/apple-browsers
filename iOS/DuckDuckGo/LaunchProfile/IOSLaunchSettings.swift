@@ -26,6 +26,7 @@ import Core
 import FeatureFlags_iOS
 import Foundation
 import LaunchProfile
+import Persistence
 import PrivacyConfig
 
 /// Every key a `-launchProfile` can set on iOS. Settings apply in the order listed in `make`.
@@ -45,28 +46,39 @@ enum IOSLaunchSettings {
         var tabsPersistence: () throws -> TabsModelPersisting
         var isPad: Bool
         var appSettings: AppSettings
+        /// The app's file-backed key-value store, opened only when a key writes to it.
+        var keyValueStore: () throws -> ThrowingKeyValueStoring
+        var syncNotificationSettings: SyncNotificationSettings
         var appDefaults: UserDefaults
         /// The app-configuration group: Duck.ai settings and custom configuration URLs.
         var appConfigurationDefaults: UserDefaults
         var aiChatDebugSettings: AIChatDebugSettingsHandling
         var statistics: StatisticsUserDefaults
+        /// The app's key-value file store, opened only when a key writes to it.
+        var appKeyValueStore: () throws -> ThrowingKeyValueStoring
     }
 
     static func make(_ dependencies: Dependencies) -> LaunchSettings {
         let flagRequirements = dependencies.flagOverridesNeedInternalUser ? requiresInternalUser : [:]
         return LaunchSettings(
             [internalUser(store: dependencies.internalUserStore),
-             onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument)]
+             onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument),
+             disableAnimations(setLaunchArgument: dependencies.setLaunchArgument)]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument)]
-            + settingsScreen(dependencies.appSettings)
+            + settingsScreen(dependencies.appSettings,
+                             appDefaults: dependencies.appDefaults,
+                             keyValueStore: dependencies.keyValueStore,
+                             syncNotifications: dependencies.syncNotificationSettings)
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
-                        customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults))
+                        customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
+                        appKeyValueStore: dependencies.appKeyValueStore,
+                        keyValueStore: dependencies.keyValueStore)
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )
     }
@@ -83,6 +95,14 @@ enum IOSLaunchSettings {
     static func onboardingCompleted(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
         LaunchSetting("onboardingCompleted", summary: "true skips onboarding; false shows it. Same as -isOnboardingCompleted.") { (isCompleted: Bool) in
             setLaunchArgument(String(isCompleted), LaunchOptionsHandler.isOnboardingCompleted)
+        }
+    }
+
+    /// For this launch only, like a launch argument. UI tests use it to make waits and taps predictable.
+    static func disableAnimations(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.disableAnimations",
+                      summary: "true turns off UIKit animations for this launch. Applies in UI test mode only.") { (isDisabled: Bool) in
+            setLaunchArgument(String(isDisabled), LaunchOptionsHandler.disableAnimations)
         }
     }
 

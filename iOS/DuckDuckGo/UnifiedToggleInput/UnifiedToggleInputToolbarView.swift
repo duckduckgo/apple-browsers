@@ -22,12 +22,22 @@ import DesignResourcesKit
 import DesignResourcesKitIcons
 import UIKit
 
+/// The voice button in the toolbar's submit slot while the input is empty.
+enum UnifiedToggleInputVoiceButton: Equatable {
+    /// The send arrow instead, disabled until the user types.
+    case hidden
+    case available
+    /// The voice glyph and style at 30% opacity, still tappable; VoiceOver reads `message`, the page's reason, as the hint.
+    case unavailable(message: String)
+}
+
 /// Horizontal toolbar with leading action buttons, a trailing model or selected-tool chip, and submit controls.
 final class UnifiedToggleInputToolbarView: UIView {
 
     // MARK: - Constants
 
     private enum Constants {
+        static let unavailableVoiceAlpha: CGFloat = 0.3
         static let topPadding: CGFloat = 4
         static let bottomPadding: CGFloat = 4
         static let horizontalPadding: CGFloat = 8
@@ -59,8 +69,12 @@ final class UnifiedToggleInputToolbarView: UIView {
 
     // MARK: - State
 
-    var isAIVoiceChatActive: Bool = false {
-        didSet { updateSubmitButtonAppearance() }
+    /// What the submit slot shows while the input is empty.
+    var voiceButton: UnifiedToggleInputVoiceButton = .hidden {
+        didSet {
+            guard oldValue != voiceButton else { return }
+            updateSubmitButtonAppearance()
+        }
     }
 
     var isSubmitEnabled: Bool = false {
@@ -874,7 +888,7 @@ private extension UnifiedToggleInputToolbarView {
 
     /// The "Ask" or "Create" label replaces the voice button too, disabled until the user types.
     private var showsVoiceButton: Bool {
-        isAIVoiceChatActive && !isSubmitEnabled && !isEditing && !isSubmitBlockedByMissingPromptText && !isPreparingInitialPrompt
+        voiceButton != .hidden && !isSubmitEnabled && !isEditing && !isSubmitBlockedByMissingPromptText && !isPreparingInitialPrompt
             && (preservedTermsOfServiceSendButton ?? termsOfServiceSendButton) == nil
     }
 
@@ -902,6 +916,7 @@ private extension UnifiedToggleInputToolbarView {
             && !isSubmitBlockedByMissingPromptText && !isSubmitBlockedByPromptLength
         let isActive = (submitAllowed || showVoice) && !isInputBlockedByUsageLimit && !isPreparingInitialPrompt
         submitButton.isEnabled = isActive
+        submitButton.alpha = 1
         // The blocked button and a disabled "Ask" take the inactive submit fill: the voice and
         // return-key styles have no disabled state of their own.
         if isPreparingInitialPrompt || isInputBlockedByUsageLimit || isSubmitBlockedByMissingPromptText || isSubmitBlockedByPromptLength || (labelTitle != nil && !isActive) {
@@ -909,6 +924,8 @@ private extension UnifiedToggleInputToolbarView {
         } else if labelTitle != nil {
             // An enabled "Ask" is the disclaimer's call to action, so it keeps the primary fill in every style.
             submitButton.applyPrimaryButtonStyle()
+        } else if case .unavailable = voiceButton, showVoice {
+            applyAIVoiceChatUnavailableStyle()
         } else if showVoice {
             submitButton.applyAIVoiceChatStyle()
         } else if usesReturnKeyStyle {
@@ -916,6 +933,7 @@ private extension UnifiedToggleInputToolbarView {
         } else {
             submitButton.applySubmitStyle(isActive: isActive, isFireTab: isFireTab, activeForeground: .white)
         }
+        updateVoiceUnavailableAccessibility(showsVoice: showVoice)
         if isPreparingInitialPrompt {
             preparationIndicator.startAnimating()
         } else {
@@ -923,6 +941,25 @@ private extension UnifiedToggleInputToolbarView {
         }
         // The labels the row reserves come and go with the terms state, not with what the button shows.
         setNeedsLayout()
+    }
+
+    /// Dimmed rather than disabled: a tap says why voice can't continue this chat.
+    private func applyAIVoiceChatUnavailableStyle() {
+        submitButton.applyAIVoiceChatStyle()
+        submitButton.alpha = Constants.unavailableVoiceAlpha
+    }
+
+    /// Unavailable voice reads as dimmed, with the page's reason as the hint.
+    private func updateVoiceUnavailableAccessibility(showsVoice: Bool) {
+        var traits: UIAccessibilityTraits = .button
+        if case .unavailable(let message) = voiceButton, showsVoice {
+            traits.insert(.notEnabled)
+            submitButton.accessibilityHint = message
+        } else {
+            submitButton.accessibilityHint = nil
+        }
+        if !submitButton.isEnabled { traits.insert(.notEnabled) }
+        submitButton.accessibilityTraits = traits
     }
 
     func updateGeneratingVisibility() {

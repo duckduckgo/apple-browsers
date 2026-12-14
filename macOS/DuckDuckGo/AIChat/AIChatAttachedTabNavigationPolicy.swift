@@ -75,6 +75,7 @@ enum AIChatAttachedTabNavigationPolicy {
                                             title: title,
                                             url: attachment.url,
                                             favicon: favicon,
-                                            instanceID: attachment.instanceID))
+                                            instanceID: attachment.instanceID,
+                                            pageRead: attachment.pageRead))
     }
 }

@@ -749,7 +749,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     private func longText(_ count: Int) -> String { String(repeating: "a", count: count) }
 
     func testOverLimitTypedDraftBlocksSendOnEveryTriggerWhilePastedTextIsOn() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -772,7 +772,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testBlockedReturnAndSendKeepTheDraftAndTheChips() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -792,7 +792,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testOverLimitDraftRestoredOnTabSwitchIsBlockedWithoutAKeystrokeAndReleasedAfterSubmitClears() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
 
         sut.applyState(TabInputState(text: longText(16_001), toggleMode: .aiChat, attachments: []))
@@ -802,22 +802,8 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
         XCTAssertFalse(sut.viewController.isPromptOverLimit)
     }
 
-    func testWithPastedTextOffATypedDraftOverTheLimitStillSubmits() {
-        let sut = makeCoordinator()
-        let delegate = SpyUnifiedToggleInputDelegate()
-        sut.delegate = delegate
-        sut.updateInputMode(.aiChat, animated: false)
-        sut.setText(longText(16_001))
-
-        XCTAssertFalse(sut.viewController.isPromptOverLimit)
-        sut.unifiedToggleInputVCDidRequestSubmitCurrentInput(sut.viewController)
-        flushMainQueue()
-
-        XCTAssertEqual(delegate.submittedPrompt, longText(16_001))
-    }
-
     func testSearchModeIsNeverBlockedAndDuckAIModeBlocksAgain() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
         sut.setText(longText(16_001))
         XCTAssertTrue(sut.viewController.isPromptOverLimit)
@@ -832,7 +818,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     func testImageLowersTheLimitToTheModelValueAndAFileDoesNot() {
         let prefs = StubAIChatPreferences()
         prefs.selectedModelId = "mixed-model"
-        let sut = makePastedTextCoordinator(preferences: prefs)
+        let sut = makeCoordinator(preferences: prefs)
         sut.modelStore.models = [makeModel(id: "mixed-model", supportsImageUpload: true, supportedFileTypes: ["application/pdf"])]
         sut.updateInputMode(.aiChat, animated: false)
         sut.setText(longText(4_501))
@@ -845,7 +831,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testLongPasteBecomesAChipAndAnOverLimitPasteTurnsTheChipsRed() throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
         let pasteHandler = try XCTUnwrap(sut.viewController.attachmentPasteHandler)
 
@@ -864,20 +850,10 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
         XCTAssertFalse(sut.viewController.isPromptOverLimit)
     }
 
-    func testWithPastedTextOffTheHandlerStaysOffWhenImagePasteIsOffToo() {
-        let sut = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true, preferences: StubAIChatPreferences(),
-                                                attachmentPasteEnabled: false,
-                                                featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []))
-
-        XCTAssertNil(sut.viewController.attachmentPasteHandler)
-    }
-
     func testWithImagePasteOffTheHandlerIsInstalledForPastedTextButRefusesImages() throws {
         let sut = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true, preferences: StubAIChatPreferences(),
                                                 attachmentPasteEnabled: false,
-                                                featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.unifiedToggleInputPastedText]))
-        let prefs = StubAIChatPreferences()
-        _ = prefs
+                                                featureFlagger: MockFeatureFlagger())
         sut.modelStore.attachmentLimits = makeLimits()
         sut.updateInputMode(.aiChat, animated: false)
         let pasteHandler = try XCTUnwrap(sut.viewController.attachmentPasteHandler)
@@ -890,7 +866,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testPasteAndGoThatConvertsSubmitsAPasteOnlyPrompt() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -903,7 +879,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testPasteAndGoOverATypedDraftSendsThePasteOnlyPromptBeforeTheDraftClears() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -919,7 +895,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testProgrammaticSubmitOfShortTextSendsWhileTheTypedDraftIsOverTheLimit() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -933,7 +909,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testProgrammaticSubmitOverTheLimitIsBlockedWhateverTheDraft() {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -946,7 +922,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testPasteWhileEditingASentPromptStaysInline() throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
         sut.beginEditMode(prompt: "sent")
 
@@ -958,7 +934,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     func testLegacyAttachmentLengthBannerIsSkippedWhilePastedTextIsOn() {
         let prefs = StubAIChatPreferences()
         prefs.selectedModelId = "image-model"
-        let sut = makePastedTextCoordinator(preferences: prefs)
+        let sut = makeCoordinator(preferences: prefs)
         sut.modelStore.models = [makeModel(id: "image-model", supportsImageUpload: true)]
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
@@ -973,7 +949,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testPasteOnlyPromptIsDeliveredWithEmptyTextAndThePasteInThePayload() throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -991,7 +967,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testTextAndTwoPastesAreDeliveredInPasteOrder() throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -1010,7 +986,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testPastedTextIsSentToTheFrontendOnlyThroughThePayloadNotTheURL() throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         let delegate = SpyUnifiedToggleInputDelegate()
         sut.delegate = delegate
         sut.updateInputMode(.aiChat, animated: false)
@@ -1030,7 +1006,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
         let instrumentation = MockDuckAIWideEventInstrumentation()
         let sut = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true, preferences: prefs,
                                                 duckAIWideEventInstrumentation: instrumentation,
-                                                featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.unifiedToggleInputPastedText]))
+                                                featureFlagger: MockFeatureFlagger())
         sut.modelStore.attachmentLimits = makeLimits()
         sut.modelStore.models = [makeModel(id: "image-model", supportsImageUpload: true)]
         sut.delegate = SpyUnifiedToggleInputDelegate()
@@ -1050,7 +1026,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testEditWithPastesMakesViewOnlyChipsAndRepliesWithWhatRemains() async throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
         let request = EditPromptRequest(prompt: "sent", attachments: AIChatPromptAttachments(textPasted: [.init(content: "one"), .init(content: "two")]), hasResponsesToLose: false)
 
@@ -1067,7 +1043,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testEditWithAllPastesRemovedRepliesWithAnEmptyList() async throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
         let request = EditPromptRequest(prompt: "sent", attachments: AIChatPromptAttachments(textPasted: [.init(content: "one")]), hasResponsesToLose: false)
 
@@ -1081,23 +1057,8 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
         XCTAssertEqual(json, #"{"prompt":"edited","textPasted":[]}"#)
     }
 
-    func testEditWithPastesWhileTheFlagIsOffMakesNoChipsAndLeavesTheKeyOut() async throws {
+    func testEditWithoutPastesLeavesTheKeyOut() async throws {
         let sut = makeCoordinator()
-        sut.updateInputMode(.aiChat, animated: false)
-        let request = EditPromptRequest(prompt: "sent", attachments: AIChatPromptAttachments(textPasted: [.init(content: "one")]), hasResponsesToLose: false)
-
-        let editTask = Task { await sut.editPrompt(request) }
-        await Task.yield()
-        XCTAssertTrue(sut.viewController.currentAttachments.isEmpty)
-
-        sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "edited", mode: .aiChat, trigger: .sendButton)
-        let json = try await encodedReply(editTask)
-
-        XCTAssertEqual(json, #"{"prompt":"edited"}"#)
-    }
-
-    func testEditWithoutPastesLeavesTheKeyOutEvenWithTheFlagOn() async throws {
-        let sut = makePastedTextCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
         let request = EditPromptRequest(prompt: "sent", attachments: .none, hasResponsesToLose: false)
 
@@ -1111,7 +1072,7 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     func testEditWithAnEmptyPromptAndAKeptPasteIsSent() async throws {
-        let sut = makePastedTextCoordinator()
+        let sut = makeCoordinator()
         sut.updateInputMode(.aiChat, animated: false)
         let request = EditPromptRequest(prompt: "sent", attachments: AIChatPromptAttachments(textPasted: [.init(content: "kept")]), hasResponsesToLose: false)
 
@@ -1134,16 +1095,6 @@ final class UnifiedToggleInputCoordinatorAttachmentLimitsTests: XCTestCase {
     }
 
     // MARK: - Helpers
-
-    private func makePastedTextCoordinator(preferences: AIChatPreferencesPersisting = StubAIChatPreferences()) -> UnifiedToggleInputCoordinator {
-        let coordinator = UnifiedToggleInputCoordinator(
-            host: .omnibar,
-            isToggleEnabled: true,
-            preferences: preferences,
-            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.unifiedToggleInputPastedText]))
-        coordinator.modelStore.attachmentLimits = makeLimits()
-        return coordinator
-    }
 
     private func makeCoordinator(host: UnifiedToggleInputHost = .omnibar,
                                  preferences: AIChatPreferencesPersisting = StubAIChatPreferences(),

@@ -375,6 +375,17 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         visitedSiteAndFireButtonSeen
     }
 
+    /// `true` when onboarding continues with a Duck.ai chat: the Duck.ai CPP flow, the "Chat with AI" download reason,
+    /// or a user who picked Duck.ai on the Search / Duck.ai screen.
+    /// These users don't see the search dialogs. They only see the Fire dialog, the end of journey and the Subscription promotion.
+    /// Not used for the trackers demo path, or when Duck.ai is off: those users see the search dialogs.
+    private var isAIFirstOnboarding: Bool {
+        guard !settings.isChatFirstPath, isAIChatEnabled else { return false }
+        return tutorialSettings.onboardingFlowType == .duckAI
+            || tutorialSettings.onboardingDownloadReason == .privateAIChat
+            || onboardingSearchExperienceProvider.didStartAIChatDuringOnboarding
+    }
+
     var hasSeenOnboarding: Bool {
         !isEnabled
     }
@@ -432,6 +443,10 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         // returns nil during that window. Keep isStillOnboarding = true until the EOJ is seen
         // to prevent unrelated NTP widgets (e.g. fire-mode promotion) from appearing.
         if settings.isChatFirstPath && !finalDaxDialogSeen {
+            return true
+        }
+        // AI-first users have no NTP dialog before the Fire step, so they are still onboarding until the end of journey is shown.
+        if isEnabled && isAIFirstOnboarding && !finalDaxDialogSeen {
             return true
         }
         return false
@@ -638,7 +653,17 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
     }
 
     func nextBrowsingMessageIfShouldShow(for privacyInfo: PrivacyInfo) -> BrowsingSpec? {
-        let message = checkTimeLimit()
+        // Check the time limit first so it can still end onboarding for AI-first users.
+        let timeLimitReached = checkTimeLimit()
+
+        // AI-first users don't see browsing dialogs. The tab shows their Fire dialog directly.
+        guard !isAIFirstOnboarding else {
+            // Reset the dialog state on page load, as it happens for other users.
+            clearOnboardingBrowsingData()
+            return nil
+        }
+
+        let message = timeLimitReached
             ? nextBrowsingMessageAfterTimeLimit(privacyInfo: privacyInfo)
             : nextBrowsingMessageExperiment(privacyInfo: privacyInfo)
         if message != nil {
@@ -740,6 +765,10 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         return homeScreenSpec
     }
 
+    private var subscriptionPromotionIfEligible: HomeScreenSpec? {
+        onboardingSubscriptionPromotionHelper.shouldDisplay && !subscriptionPromotionDialogSeen ? .subscriptionPromotion : nil
+    }
+
     private func peekNextHomeScreenMessageExperiment() -> HomeScreenSpec? {
         if nextHomeScreenMessageOverride != nil {
             return nextHomeScreenMessageOverride
@@ -748,14 +777,7 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
         guard isEnabled else { return nil }
 
         // If the user has already seen the end of journey dialog we want to check if the user is eligible to purchase Subscription and if so, display an additional Subscription promotion dialog.
-        guard !finalDaxDialogSeen else {
-
-            if onboardingSubscriptionPromotionHelper.shouldDisplay && !subscriptionPromotionDialogSeen {
-                return .subscriptionPromotion
-            }
-
-            return nil
-        }
+        guard !finalDaxDialogSeen else { return subscriptionPromotionIfEligible }
 
         // Chat-first path: visit-site and trackers-blocked steps come after fire, so EOJ is
         // delivered via presentChatPathOnboardingCompletionIfNeeded — suppress .final here.
@@ -768,6 +790,11 @@ final class DaxDialogs: NewTabDialogSpecProvider, ContextualOnboardingLogic, Con
             // When AI Chat is enabled the EOJ is driven by presentChatPathOnboardingCompletionIfNeeded.
             // When disabled, fall through to .final so users still see an end-of-journey dialog.
             return isAIChatEnabled ? nil : .final
+        }
+
+        // AI-first users skip "Try a search" and "Try visiting a site": nothing until the Fire step, then the end of journey.
+        if isAIFirstOnboarding {
+            return settings.fireMessageExperimentShown ? .final : nil
         }
 
         // Check final first as if we skip anonymous searches we don't want to show this.

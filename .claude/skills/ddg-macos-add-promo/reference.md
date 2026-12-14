@@ -112,7 +112,7 @@ The retraction pass calls `checkRules(for:ignoring:)` with the IDs of every prom
 
 Two flagged promos can stack: the second skips the visible-promo check entirely, so it shows over the first, and neither is retracted when an external promo appears.
 
-## Delegate protocols (`PromoDelegate.swift`)
+## Delegate protocols (`PromoTypes/PromoDelegate.swift`)
 
 ```swift
 protocol PromoDelegate: AnyObject { }   // type-erased base; stored on Promo.delegate

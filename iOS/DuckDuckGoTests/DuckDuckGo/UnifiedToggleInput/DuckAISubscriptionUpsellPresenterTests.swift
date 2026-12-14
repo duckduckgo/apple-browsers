@@ -19,7 +19,7 @@
 
 import AIChat
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 @testable import DuckDuckGo
 

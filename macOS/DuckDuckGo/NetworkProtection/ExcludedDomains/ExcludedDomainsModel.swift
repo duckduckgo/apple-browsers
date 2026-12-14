@@ -17,13 +17,16 @@
 //
 
 import AppKit
-import Foundation
+import Combine
+import NetworkProtectionIPC
 import NetworkProtectionProxy
 import NetworkProtectionUI
 import PixelKit
+import VPN
 
 protocol ExcludedDomainsViewModel {
     var domains: [String] { get }
+    var needsReconnectToApplyChangesPublisher: AnyPublisher<Bool, Never> { get }
 
     func add(domain: String)
     func remove(domain: String)
@@ -35,9 +38,38 @@ protocol ExcludedDomainsViewModel {
 final class DefaultExcludedDomainsViewModel {
     let proxySettings = TransparentProxySettings(defaults: .netP)
     private let pixelKit: PixelFiring?
+    private let connectionStatusObserver: ConnectionStatusObserver
+    private var appliedDomains: Set<String> = []
+    private var isConnected = false
+    private let needsReconnectToApplyChanges = CurrentValueSubject<Bool, Never>(false)
+    private var connectionStatusCancellable: AnyCancellable?
 
-    init(pixelKit: PixelFiring? = PixelKit.shared) {
+    init(connectionStatusObserver: ConnectionStatusObserver = VPNControllerXPCClient.shared.connectionStatusObserver,
+         pixelKit: PixelFiring? = PixelKit.shared) {
         self.pixelKit = pixelKit
+        self.connectionStatusObserver = connectionStatusObserver
+
+        startObservingConnectionStatus()
+    }
+
+    private func startObservingConnectionStatus() {
+        connectionStatusCancellable = connectionStatusObserver.publisher.sink { [weak self] status in
+            guard let self else { return }
+
+            if case .connected = status {
+                if !isConnected {
+                    appliedDomains = Set(domains)
+                }
+                isConnected = true
+            } else {
+                isConnected = false
+            }
+            updateReconnectNotice()
+        }
+    }
+
+    private func updateReconnectNotice() {
+        needsReconnectToApplyChanges.send(isConnected && Set(domains) != appliedDomains)
     }
 }
 
@@ -46,18 +78,25 @@ extension DefaultExcludedDomainsViewModel: ExcludedDomainsViewModel {
         proxySettings.excludedDomains
     }
 
+    /// Connections opened before a change keep their old routing until the VPN reconnects.
+    var needsReconnectToApplyChangesPublisher: AnyPublisher<Bool, Never> {
+        needsReconnectToApplyChanges.removeDuplicates().eraseToAnyPublisher()
+    }
+
     func add(domain: String) {
         guard !proxySettings.excludedDomains.contains(domain) else {
             return
         }
 
         proxySettings.excludedDomains.append(domain)
+        updateReconnectNotice()
     }
 
     func remove(domain: String) {
         proxySettings.excludedDomains.removeAll { cursor in
             domain == cursor
         }
+        updateReconnectNotice()
     }
 
     @MainActor

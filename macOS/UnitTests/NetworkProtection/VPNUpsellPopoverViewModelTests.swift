@@ -22,8 +22,7 @@ import Common
 import FoundationExtensions
 import VPN
 import PrivacyConfig
-import SubscriptionTestingUtilities
-import Subscription
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor

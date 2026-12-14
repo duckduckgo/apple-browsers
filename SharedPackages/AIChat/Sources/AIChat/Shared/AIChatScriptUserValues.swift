@@ -115,6 +115,9 @@ public struct AIChatNativeConfigValues: Codable {
     /// `true` when native accepts the `browserToolsAnswerCompleted` and `browserToolsAnswerRated` metrics.
     /// Older apps don't decode them and log an error, so Duck.ai sends them only when this is set.
     public var supportsBrowserToolsAnswerMetrics = false
+    /// `true` when native's chat input continues the open chat by voice: Duck.ai then sends
+    /// `voiceInChatAvailability` and accepts `startVoiceSession` with `inCurrentChat`.
+    public var supportsVoiceInChat = false
     public var supportsAskAboutPage = false
     /// `true` when native applies the user's "Default AI Model" setting to new chats, so Duck.ai shows that setting.
     public var supportsDefaultModelSetting = false
@@ -428,6 +431,9 @@ public struct AIChatNativePrompt: Codable, Equatable {
         /// Set when the prompt came from a native control for a task the local model can run, such as
         /// the summarize chip, so Duck.ai can route it the way it routes its own chip.
         public let localTask: AIChatLocalModelTask?
+        /// The native suggestion chip the prompt came from, such as `key-takeaways`. Duck.ai decides which
+        /// chips run on the local model and with which prompt.
+        public let suggestionId: String?
 
         public var images: [NativePromptImage]? { attachments.images }
         public var files: [NativePromptFile]? { attachments.files }
@@ -440,6 +446,7 @@ public struct AIChatNativePrompt: Codable, Equatable {
             case mode
             case reasoningEffort
             case localTask
+            case suggestionId
         }
 
         public init(
@@ -450,7 +457,8 @@ public struct AIChatNativePrompt: Codable, Equatable {
             modelId: String?,
             mode: String?,
             reasoningEffort: AIChatReasoningEffort?,
-            localTask: AIChatLocalModelTask? = nil
+            localTask: AIChatLocalModelTask? = nil,
+            suggestionId: String? = nil
         ) {
             self.prompt = prompt
             self.autoSubmit = autoSubmit
@@ -460,6 +468,7 @@ public struct AIChatNativePrompt: Codable, Equatable {
             self.mode = mode
             self.reasoningEffort = reasoningEffort
             self.localTask = localTask
+            self.suggestionId = suggestionId
         }
 
         public init(from decoder: Decoder) throws {
@@ -473,6 +482,7 @@ public struct AIChatNativePrompt: Codable, Equatable {
             let rawReasoningEffort = try container.decodeIfPresent(String.self, forKey: .reasoningEffort)
             reasoningEffort = rawReasoningEffort.flatMap(AIChatReasoningEffort.init(rawValue:))
             localTask = try container.decodeIfPresent(AIChatLocalModelTask.self, forKey: .localTask)
+            suggestionId = try container.decodeIfPresent(String.self, forKey: .suggestionId)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -485,6 +495,7 @@ public struct AIChatNativePrompt: Codable, Equatable {
             try container.encodeIfPresent(mode, forKey: .mode)
             try container.encodeIfPresent(reasoningEffort, forKey: .reasoningEffort)
             try container.encodeIfPresent(localTask, forKey: .localTask)
+            try container.encodeIfPresent(suggestionId, forKey: .suggestionId)
         }
     }
 
@@ -613,8 +624,12 @@ public struct AIChatNativePrompt: Codable, Equatable {
         try container.encodeIfPresent(termsAccepted, forKey: .termsAccepted)
     }
 
-    public static func queryPrompt(_ prompt: String, autoSubmit: Bool, toolChoice: [String]? = nil, attachments: AIChatPromptAttachments = .none, modelId: String? = nil, pageContext: AIChatPageContextPayload? = nil, selections: [AIChatSelectionContextData]? = nil, mode: String? = nil, reasoningEffort: AIChatReasoningEffort? = nil, localTask: AIChatLocalModelTask? = nil) -> AIChatNativePrompt {
-        AIChatNativePrompt(platform: Platform.name, tool: .query(.init(prompt: prompt, autoSubmit: autoSubmit, toolChoice: toolChoice, attachments: attachments, modelId: modelId, mode: mode, reasoningEffort: reasoningEffort, localTask: localTask)), pageContext: pageContext, selections: selections)
+    public static let summarizePageSuggestionId = "summarize-page"
+
+    public static func queryPrompt(_ prompt: String, autoSubmit: Bool, toolChoice: [String]? = nil, attachments: AIChatPromptAttachments = .none, modelId: String? = nil, pageContext: AIChatPageContextPayload? = nil, selections: [AIChatSelectionContextData]? = nil, mode: String? = nil, reasoningEffort: AIChatReasoningEffort? = nil, suggestionId: String? = nil) -> AIChatNativePrompt {
+        // Duck.ai builds that don't read `suggestionId` would run any `summarize` prompt as a plain page summary.
+        let localTask: AIChatLocalModelTask? = suggestionId == summarizePageSuggestionId ? .summarize : nil
+        return AIChatNativePrompt(platform: Platform.name, tool: .query(.init(prompt: prompt, autoSubmit: autoSubmit, toolChoice: toolChoice, attachments: attachments, modelId: modelId, mode: mode, reasoningEffort: reasoningEffort, localTask: localTask, suggestionId: suggestionId)), pageContext: pageContext, selections: selections)
     }
 
     public static func summaryPrompt(_ text: String, url: URL?, title: String?) -> AIChatNativePrompt {

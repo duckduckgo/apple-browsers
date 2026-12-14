@@ -21,10 +21,9 @@ import AppKit
 import FeatureFlags_macOS
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 /// Lays the real prompt stack out and measures the resulting frames, rather than restating the
 /// height formula: the vertical anchors live in `AIChatOmnibarContainerViewController`.

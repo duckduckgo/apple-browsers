@@ -41,7 +41,7 @@ extension Preferences {
                     .foregroundColor(.primary)
             }
             .frame(height: 30)
-            .frame(minWidth: 100, maxWidth: 139)
+            .frame(minWidth: 100, maxWidth: 138)
         }
     }
 
@@ -198,6 +198,7 @@ extension Preferences {
 
                     ThemeAppearancePickerV2(theme: themeManager.theme)
                         .environmentObject(model)
+                        .padding(.horizontal, 12)
                         .padding(.bottom, 16)
 
                     ThemesPickerView(theme: themeManager.theme)
@@ -339,7 +340,7 @@ private extension SlidingPickerSettings {
             selectionBackgroundColor: Color(theme.palette.surfaceTertiary),
             selectionBorderColor: Color(theme.palette.shadowSecondary),
             animationsEnabled: false,
-            dividerSize: CGSize(width: 1, height: 16),
+            dividerSize: CGSize(width: 2, height: 16),
             elementsMargin: 1)
     }
 }

@@ -65,9 +65,10 @@ protocol AccountManaging {
     func deleteAccount(_ account: SyncAccount) async throws
 
     func login(_ recoveryKey: SyncCode.RecoveryKey, deviceName: String, deviceType: String) async throws -> LoginResult
-    func refreshToken(_ account: SyncAccount, deviceName: String) async throws -> LoginResult
 
     func logout(deviceId: String, token: String) async throws
+
+    func fetchAuditLog(for account: SyncAccount, cursor: AuditLogCursor?, limit: Int?) async throws -> AuditLogPage
 
     func fetchDevicesForAccount(_ account: SyncAccount) async throws -> RegisteredDeviceMappingResult
     func updateDevice(_ update: UpdateDevices.Update, for account: SyncAccount) async throws -> [RegisteredDevice]
@@ -148,7 +149,8 @@ public protocol RemoteAPIRequestCreating {
                        headers: [String: String],
                        parameters: [String: String],
                        body: Data?,
-                       contentType: String?) -> HTTPRequesting
+                       contentType: String?,
+                       requirements: APIResponseRequirements) -> HTTPRequesting
 }
 
 protocol RecoveryKeyTransmitting {

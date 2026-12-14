@@ -68,7 +68,6 @@ final class UTIAttachmentController {
         var pageContextRemoveHandler: () -> (() -> Void)? = { nil }
         var isFireTab: () -> Bool = { false }
         var isAttachmentPasteEnabled: () -> Bool = { true }
-        var isPastedTextEnabled: () -> Bool = { false }
         var isEditing: () -> Bool = { false }
         var isVoiceSessionActive: () -> Bool = { false }
         var pastedTextSheetMode: (AIChatPastedText) -> PastedTextSheetMode = { _ in .editable(limit: 0) }
@@ -629,7 +628,7 @@ final class UTIAttachmentController {
         view.showValidationError(message)
     }
 
-    func submissionValidationMessage(for text: String, mode: TextEntryMode) -> String? {
+    func submissionValidationMessage(mode: TextEntryMode) -> String? {
         guard mode == .aiChat else { return nil }
 
         let policy = environment.policy()
@@ -637,12 +636,7 @@ final class UTIAttachmentController {
             return validationMessage
         }
 
-        if let validationMessage = policy.fileSubmissionValidationMessage() {
-            return validationMessage
-        }
-
-        guard !environment.isPastedTextEnabled() else { return nil }
-        return policy.promptValidationMessage(for: text)
+        return policy.fileSubmissionValidationMessage()
     }
 
     private func syncValidationError() {
@@ -688,7 +682,7 @@ extension UTIAttachmentController: UnifiedToggleInputPasteDelegate {
             isEnabled: environment.inputMode() == .aiChat && !view.isGenerating(),
             acceptsImages: acceptsImages,
             fileTypes: fileTypes,
-            acceptsPastedText: environment.isPastedTextEnabled() && !environment.isEditing(),
+            acceptsPastedText: !environment.isEditing(),
             maxImageCount: acceptsImages ? policy.remainingImagesForPicker : nil,
             maxFileSizeBytes: limits.map { $0.files.maxFileSizeMB * 1_048_576 },
             remainingFileCount: fileTypes.isEmpty ? nil : policy.remainingFilesInConversation,

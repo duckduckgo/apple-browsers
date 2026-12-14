@@ -92,6 +92,7 @@ enum RefreshButtonPosition: String, CaseIterable, CustomStringConvertible {
 protocol AppSettings: AnyObject, OnboardingDebugAppSettings {
     var autocomplete: Bool { get set }
     var recentlyVisitedSites: Bool { get set }
+    var askToTranslatePages: Bool { get set }
     var currentThemeStyle: ThemeStyle { get set }
     
     var autoClearAction: FireRequest.Options { get set }

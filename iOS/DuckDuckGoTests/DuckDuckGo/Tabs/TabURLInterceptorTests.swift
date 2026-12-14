@@ -20,8 +20,7 @@
 import XCTest
 import BrowserServicesKit
 import PrivacyConfig
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
 class TabURLInterceptorDefaultTests: XCTestCase {

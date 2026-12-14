@@ -1,5 +1,6 @@
-"""The feature map holds only maintained files: each one the index lists exists, follows the contract, and has a
-worked proof in examples/; each file in features/ is listed. A heading-only file fails here."""
+"""The feature map holds only maintained files: each one the index lists exists and follows its contract. A mapped
+feature has a worked proof in examples/; a feature under Not verifiable yet says why and what to do instead, and
+SKILL.md names exactly those. Each file in features/ is listed once. A heading-only file fails here."""
 import os
 import re
 import unittest
@@ -7,6 +8,7 @@ import unittest
 SKILL = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 FEATURES = os.path.join(SKILL, "features")
 CONTRACT = ["Sub-features", "How to get to it (user POV)", "Driving it", "Gotchas"]
+BLOCKED_CONTRACT = ["Why it can't be verified", "How to recognize it", "What to do instead"]
 
 
 def read(name):
@@ -14,10 +16,18 @@ def read(name):
         return f.read()
 
 
+def links(section):
+    """The files a section of the index links to, in order."""
+    text = read("README.md").split(f"\n## {section}\n", 1)[1].split("\n## ", 1)[0]
+    return re.findall(r"\]\(\./([\w-]+\.md)\)", text)
+
+
 def listed():
-    """The files the index's Features section links to, in order."""
-    section = read("README.md").split("\n## Features\n", 1)[1]
-    return re.findall(r"\]\(\./([\w-]+\.md)\)", section)
+    return links("Features")
+
+
+def blocked():
+    return links("Not verifiable yet")
 
 
 def problems(text):
@@ -50,11 +60,28 @@ def problems(text):
     return found
 
 
+def blocked_problems(text):
+    found = []
+    if not text.startswith("# "):
+        found.append("doesn't start with an H1")
+    h2s = re.findall(r"^## (.+)$", text, re.M)
+    if h2s != BLOCKED_CONTRACT:
+        found.append(f"H2s are {h2s}, not {BLOCKED_CONTRACT}")
+        return found
+    if not text.split("\n## ", 1)[0].split("\n", 1)[1].strip():
+        found.append("no paragraph of user-visible behavior under the H1")
+    for h2, body in zip(h2s, re.split(r"^## .+$", text, flags=re.M)[1:]):
+        if not body.strip():
+            found.append(f"{h2} is empty")
+    return found
+
+
 class FeatureMap(unittest.TestCase):
     def test_index_and_folder_match(self):
         files = sorted(f for f in os.listdir(FEATURES) if f.endswith(".md") and f != "README.md")
-        self.assertEqual(sorted(listed()), files, "every features/*.md is listed in README.md, and only those")
-        self.assertEqual(len(listed()), len(set(listed())), "a file is listed twice")
+        both = listed() + blocked()
+        self.assertEqual(sorted(both), files, "every features/*.md is listed in README.md, and only those")
+        self.assertEqual(len(both), len(set(both)), "a file is listed twice")
 
     def test_every_listed_file_follows_the_contract(self):
         for name in listed():
@@ -67,6 +94,21 @@ class FeatureMap(unittest.TestCase):
 
     def test_a_heading_only_file_fails(self):
         self.assertTrue(problems("# Tabs\n\n" + "".join(f"## {h}\n\n" for h in CONTRACT)))
+
+    def test_every_blocked_file_follows_its_contract(self):
+        for name in blocked():
+            with self.subTest(name):
+                self.assertEqual(blocked_problems(read(name)), [])
+
+    def test_a_heading_only_blocked_file_fails(self):
+        self.assertTrue(blocked_problems("# VPN\n\nOn.\n\n" + "".join(f"## {h}\n\n" for h in BLOCKED_CONTRACT)))
+
+    def test_skill_names_exactly_the_blocked_features(self):
+        with open(os.path.join(SKILL, "SKILL.md")) as f:
+            skill = " ".join(f.read().split())
+        named = re.search(r"Not verifiable yet: (.+?) \(`features/README\.md`\)", skill).group(1).split(", ")
+        titles = [read(n).split("\n", 1)[0][2:] for n in blocked()]
+        self.assertEqual(sorted(named), sorted(titles), "SKILL.md's Not verifiable yet names the blocked files")
 
 
 if __name__ == "__main__":

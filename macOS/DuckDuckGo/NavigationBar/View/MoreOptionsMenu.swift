@@ -36,6 +36,7 @@ import PrivacyConfig
 import Subscription
 import SwiftUI
 import VPN
+import WebExtensions
 
 protocol OptionsButtonMenuDelegate: AnyObject {
 
@@ -54,6 +55,7 @@ protocol OptionsButtonMenuDelegate: AnyObject {
     func optionsButtonMenuRequestedPreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedAppearancePreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedAccessibilityPreferences(_ menu: NSMenu)
+    func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu)
     func optionsButtonMenuRequestedDataBrokerProtection(_ menu: NSMenu)
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu)
     func optionsButtonMenuRequestedWinBackOfferPurchasePage(_ menu: NSMenu)
@@ -80,6 +82,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     private let emailManager: EmailManager
     private let fireproofDomains: FireproofDomains
     private let passwordManagerCoordinator: PasswordManagerCoordinating
+    private let webExtensionAvailability: WebExtensionAvailabilityProviding
     private let internalUserDecider: InternalUserDecider
     @MainActor
     private lazy var sharingMenu: NSMenu = SharingMenu(title: UserText.shareMenuItem, location: .moreOptionsMenu, delegate: self)
@@ -146,6 +149,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
          syncDeviceButtonModel: SyncDeviceButtonModel = SyncDeviceButtonModel(),
          freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
          winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager,
+         webExtensionAvailability: WebExtensionAvailabilityProviding = NSApp.delegateTyped.webExtensionAvailability,
          addToDockMenuAction: AddToDockMenuAction) {
 
         self.addToDockMenuAction = addToDockMenuAction
@@ -177,6 +181,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
         self.isFireWindowDefault = isFireWindowDefault
         self.syncDeviceButtonModel = syncDeviceButtonModel
         self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
+        self.webExtensionAvailability = webExtensionAvailability
 
         super.init(title: "")
 
@@ -422,6 +427,10 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
     @objc func openAccessibilityPreferences(_ sender: NSMenuItem) {
         actionDelegate?.optionsButtonMenuRequestedAccessibilityPreferences(self)
+    }
+
+    @objc func openExtensionsPreferences(_ sender: NSMenuItem) {
+        actionDelegate?.optionsButtonMenuRequestedExtensionsPreferences(self)
     }
 
     @objc func openSubscriptionPurchasePage(_ sender: NSMenuItem) {
@@ -671,6 +680,13 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
             .withImage(moreOptionsMenuIconsProvider.passwordsIcon, visibleOnMacOS27: true)
             .withSubmenu(loginsSubMenu)
             .withAccessibilityIdentifier("MoreOptionsMenu.autofill")
+
+        if webExtensionAvailability.isExtensionManagementAvailable {
+            addItem(withTitle: UserText.extensionsSettingsTitle, action: #selector(openExtensionsPreferences), keyEquivalent: "")
+                .targetting(self)
+                .withImage(moreOptionsMenuIconsProvider.passwordManagerExtensionsIcon, visibleOnMacOS27: true)
+                .withAccessibilityIdentifier("MoreOptionsMenu.extensions")
+        }
 
         if syncDeviceButtonModel.shouldShowSyncButton {
             addItem(withTitle: UserText.sync, action: #selector(startSync), keyEquivalent: "")

@@ -772,6 +772,30 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(response?.show, true)
     }
 
+    @MainActor
+    func testTabSwitcherDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
+        MockDevicePlatform.isIphone = true
+        mockUnifiedToggleInputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: true)
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+
+        func config() throws -> AIChatNativeConfigValues {
+            try XCTUnwrap(aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [:], message: message) as? AIChatNativeConfigValues)
+        }
+
+        XCTAssertFalse(try config().supportsPageContext)
+
+        aiChatUserScriptHandler.isTabSwitcherAttachmentChat = { true }
+        XCTAssertTrue(try config().supportsPageContext)
+        XCTAssertTrue(try config().supportsMultipleContexts)
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        XCTAssertFalse(try config().supportsPageContext)
+        XCTAssertFalse(try config().supportsMultipleContexts)
+    }
+
     func testWhenReturningUserThenInstallTypeIsReturning() {
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(installTypeProvider: { .returning })
 
@@ -966,20 +990,6 @@ class AIChatUserScriptHandlerTests: XCTestCase {
 
         let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
 
-        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
-    }
-
-    /// The warning card is only designed for the iPhone input, so iPad keeps the FE banner.
-    func testWhenUsageWarningsFlagIsOnButDeviceIsIPadThenConfigDoesNotAdvertiseSupport() {
-        mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
-        MockDevicePlatform.isIphone = false
-        mockAIChatContextualModeFeature.isAvailable = true
-        mockUnifiedToggleInputFeature.isAvailable = true
-        aiChatUserScriptHandler = makeAIChatUserScriptHandler(isNativeStorageBridgeAvailable: true)
-
-        let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
-
-        XCTAssertEqual(configValues?.supportsNativeChatInput, true)
         XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
     }
 
@@ -1256,8 +1266,8 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(configValues?.supportsNativeUsageWarnings, true)
     }
 
-    /// The iPad contextual sheet's input has no warning card, so its FE keeps the banner.
-    func testWhenContextualOnIPadWithFullTabNativeInputThenUsageWarningsStayOnTheWeb() {
+    /// The iPad sheet and sidebar show the native warning card, so the page must not draw its banner as well.
+    func testWhenContextualOnIPadWithNativeInputThenUsageWarningsMoveToTheNativeInput() {
         mockFeatureFlagger.enabledFeatureFlags = [.utiDuckAIWarnings]
         MockDevicePlatform.isIphone = false
         mockAIChatContextualModeFeature.isAvailable = true
@@ -1268,7 +1278,7 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         let configValues = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
 
         XCTAssertEqual(configValues?.supportsNativeChatInput, true)
-        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, false)
+        XCTAssertEqual(configValues?.supportsNativeUsageWarnings, true)
     }
 
     func testSuggestionsSupportFollowsContextualModeAvailabilityWhileRunning() {
@@ -1814,6 +1824,86 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(mockAIChatSyncHandler.setAIChatHistoryEnabledCalls, [true])
     }
 
+    // MARK: - Voice in an existing chat
+
+    private func voiceInChatConfig(flagOn: Bool, displayMode: AIChatDisplayMode) -> AIChatNativeConfigValues? {
+        MockDevicePlatform.isIphone = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockAIChatContextualModeFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = flagOn ? [.aiChatVoiceInExistingChat] : []
+        aiChatUserScriptHandler.displayMode = displayMode
+        return aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: MockUserScriptMessage(name: "test", body: [:])) as? AIChatNativeConfigValues
+    }
+
+    func testSupportsVoiceInChatFollowsTheFlagInTheFullTabChat() {
+        XCTAssertEqual(voiceInChatConfig(flagOn: true, displayMode: .fullTab)?.supportsVoiceInChat, true)
+        XCTAssertEqual(voiceInChatConfig(flagOn: false, displayMode: .fullTab)?.supportsVoiceInChat, false)
+    }
+
+    func testTheContextualSheetNeverSupportsVoiceInChat() {
+        XCTAssertEqual(voiceInChatConfig(flagOn: true, displayMode: .contextual)?.supportsVoiceInChat, false)
+    }
+
+    func testVoiceInChatAvailabilityReachesTheInputBox() async {
+        let cases: [([String: Any], AIChatVoiceInChatAvailability)] = [
+            (["isAvailable": true], .available),
+            (["isAvailable": false, "reason": "files", "message": "Unavailable in chats with files"],
+             .unavailable(.files)),
+            (["isAvailable": false, "reason": "encryptedModel", "message": "m"], .unavailable(.encryptedModel)),
+            (["isAvailable": false, "reason": "unsupportedContent", "message": "m"], .unavailable(.unsupportedContent)),
+            (["isAvailable": false, "reason": "unavailable"], .unavailable(.unavailable)),
+            (["isAvailable": false, "reason": "somethingNew", "message": "m"], .unavailable(.unavailable)),
+            (["isAvailable": false, "reason": "files"], .unavailable(.files)),
+            (["isAvailable": false], .unavailable(.unavailable))
+        ]
+        for (params, expected) in cases {
+            let inputBox = MockAIChatInputBox()
+            aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+            _ = await aiChatUserScriptHandler.voiceInChatAvailability(params: params, message: MockUserScriptMessage(name: "test", body: params))
+
+            XCTAssertEqual(inputBox.voiceInChatAvailability, expected, "\(params)")
+        }
+    }
+
+    func testMalformedVoiceInChatAvailabilityKeepsTheLastKnownValue() async {
+        let inputBox = MockAIChatInputBox()
+        inputBox.voiceInChatAvailability = .available
+        aiChatUserScriptHandler.setAIChatInputBoxHandler(inputBox)
+
+        _ = await aiChatUserScriptHandler.voiceInChatAvailability(params: ["reason": "files"], message: MockUserScriptMessage(name: "test", body: [:]))
+
+        XCTAssertEqual(inputBox.voiceInChatAvailability, .available)
+    }
+
+    private var voiceSessionStartedInCurrentChatValues: [String?] {
+        pixelKitMock.actualFireCalls
+            .filter { $0.pixel.name == Pixel.Event.voiceSessionStarted.name }
+            .map { $0.additionalParameters?[PixelParameters.inCurrentChat] }
+    }
+
+    func testVoiceSessionStartedReportsWhetherItContinuesTheCurrentChatOncePerSession() async {
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        aiChatUserScriptHandler.isVoiceRequestedInCurrentChat = true
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+
+        XCTAssertEqual(voiceSessionStartedInCurrentChatValues, ["true", "false"])
+    }
+
+    func testAnInCurrentChatRequestThatNeverStartsDoesNotMarkTheNextSession() async {
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        aiChatUserScriptHandler.isVoiceRequestedInCurrentChat = true
+        _ = await aiChatUserScriptHandler.voiceModeClosed(params: [:], message: message)
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+
+        aiChatUserScriptHandler.isVoiceRequestedInCurrentChat = true
+        _ = aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [], message: message)
+        _ = await aiChatUserScriptHandler.voiceSessionStarted(params: [:], message: message)
+
+        XCTAssertEqual(voiceSessionStartedInCurrentChatValues, ["false", "false"])
+    }
+
     // MARK: - Bonus offer
 
     func testWhenBonusOfferFlagIsOnThenConfigSupportsBonusOffer() {
@@ -1982,6 +2072,23 @@ class AIChatUserScriptHandlerTests: XCTestCase {
             JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String]
         )
         XCTAssertEqual(json, ["modelId": "claude-haiku-4-5"])
+    }
+
+    // MARK: - Push Message: submitOpenSettingsAction
+
+    func testOpenSettingsActionWithoutParamsPushesNoParams() {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(nil)
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertNil(message.params)
+    }
+
+    func testOpenSettingsActionAtDefaultModelPickerPushesSectionAndAction() throws {
+        let message = AIChatUserScript.AIChatPushMessage.openSettingsAction(.defaultModelPicker)
+
+        let params = try XCTUnwrap(message.params as? AIChatOpenSettingsParams)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(params)) as? [String: String])
+        XCTAssertEqual(message.methodName, "submitOpenSettingsAction")
+        XCTAssertEqual(json, ["section": "chats", "action": "openDefaultModelPicker"])
     }
 
     // MARK: - Push Message: submitNativeInputFocused (native input focus → FE closes its dialogs)
@@ -2954,7 +3061,7 @@ private final class MetricForwardingHandler: AIChatMetricReportingHandling {
         self.pixelMetricHandler = pixelMetricHandler
     }
 
-    func didReportMetric(_ metric: AIChatMetric) {
+    func didReportMetric(_ metric: AIChatMetric, message: UserScriptMessage) {
         pixelMetricHandler.firePixelWithMetric(metric)
     }
 }
@@ -3062,6 +3169,7 @@ private final class MockAIChatInputBox: AIChatInputBoxHandling {
     var aiChatInputBoxVisibilityPublisher: Published<AIChatInputBoxVisibility>.Publisher { $aiChatInputBoxVisibility }
 
     var isSubmitBlockedByRecoveryCard = false
+    var voiceInChatAvailability: AIChatVoiceInChatAvailability?
     var isTermsOfServiceShownOnPage = false
     var isAIChatPromoVisible: Bool?
 

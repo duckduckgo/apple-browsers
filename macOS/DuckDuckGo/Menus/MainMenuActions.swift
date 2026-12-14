@@ -89,14 +89,6 @@ extension AppDelegate {
         }
     }
 
-    @objc func newAIChat(_ sender: Any?) {
-        DispatchQueue.main.async {
-            NSApp.delegateTyped.aiChatConversationSourceHandler.setData(.mainMenuFileNewChat)
-            NSApp.delegateTyped.aiChatTabOpener.openNewAIChat(in: .newTab(selected: true))
-            PixelKit.fire(AIChatPixel.aichatApplicationMenuFileClicked, frequency: .dailyAndCount, includeAppVersionParameter: true)
-        }
-    }
-
     @objc func newTab(_ sender: Any?) {
         DispatchQueue.main.async {
             WindowsManager.openNewWindow()
@@ -2172,7 +2164,6 @@ extension AppDelegate: NSMenuItemValidation {
             return isUserInteractionAllowed || !isDisplayingOneOrMoreWindows
 
         case #selector(AppDelegate.newBurnerWindow(_:)),
-            #selector(AppDelegate.newAIChat(_:)),
             #selector(AppDelegate.openFile(_:)),
             #selector(AppDelegate.openLocation(_:)),
             #selector(AppDelegate.openPreferences),

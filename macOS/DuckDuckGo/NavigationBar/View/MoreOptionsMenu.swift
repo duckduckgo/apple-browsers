@@ -605,18 +605,6 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
             addItem(burnerWindowItem)
         }
 
-        // New Duck.ai Chat — shown only when the full Duck.ai submenu (more options FF) is off
-        if aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature &&
-            !aiChatMenuConfiguration.shouldDisplayMoreOptionsMenuShortcut {
-            let aiChatItem = NSMenuItem(title: UserText.newAIChatMenuItem,
-                                        action: #selector(newAiChat(_:)),
-                                        target: self)
-            aiChatItem.keyEquivalent = "n"
-            aiChatItem.keyEquivalentModifierMask = [.command, .option]
-            aiChatItem.withImage(moreOptionsMenuIconsProvider.newAIChatIcon, visibleOnMacOS27: true)
-            addItem(aiChatItem)
-        }
-
         addItem(NSMenuItem.separator())
     }
 
@@ -635,7 +623,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
 
     @MainActor
     private func addUtilityItems() {
-        if aiChatMenuConfiguration.shouldDisplayMoreOptionsMenuShortcut {
+        if aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature {
             let aiChatItem = NSMenuItem(title: "Duck.ai", action: #selector(newAiChat), keyEquivalent: "n")
             aiChatItem.keyEquivalentModifierMask = [.command, .option]
             aiChatItem.withImage(DesignSystemImages.Glyphs.Size12.duckAi, visibleOnMacOS27: true)

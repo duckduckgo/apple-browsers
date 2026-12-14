@@ -575,14 +575,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213883766662888?focus=true
     case tabSuspensionDebugging
 
-    /// Enables the Duck.ai top-level main menu shortcut (macOS only, disabled by default)
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1213833143996470
-    case aiChatMainMenuShortcut
-
-    /// Enables the Duck.ai submenu in the more options (hamburger) menu (macOS only, disabled by default)
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1213833143996470
-    case aiChatMoreOptionsMenuShortcut
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213973058005627?focus=true
     case aiChatSidebarAboutSchemeNavigationFix
 
@@ -1170,10 +1162,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(TabSuspensionSubfeature.memoryPressureTrigger))
         case .tabSuspensionDebugging:
             Config(source: .disabled)
-        case .aiChatMoreOptionsMenuShortcut:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.moreOptionsMenuShortcut), category: .duckAI)
-        case .aiChatMainMenuShortcut:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.mainMenuShortcut), category: .duckAI)
         case .aiChatSidebarAboutSchemeNavigationFix:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebarAboutSchemeNavigationFix), category: .duckAI)
         case .aiChatViewAllChatsNativeOmnibar:

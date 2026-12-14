@@ -92,7 +92,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     /// On iPhone Duo's front screen Done joins the browser's controls in the vertical bar, as Safari does.
     private var hostsDoneInVerticalBar: Bool {
         guard let hostView, UIDevice.current.userInterfaceIdiom == .phone else { return false }
-        return VerticalBarControlsView.hasVerticalBar(in: hostView) && duoSupportSettings.hostsControlsInVerticalBar
+        return VerticalBarControlsView.hasVerticalBar(in: hostView, duoSupportSettings: duoSupportSettings) && duoSupportSettings.hostsControlsInVerticalBar
     }
 
     var fireButton: UIBarButtonItem {

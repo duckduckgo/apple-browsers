@@ -28,14 +28,24 @@ struct DuoSupportDebugView: View {
 
     var body: some View {
         List {
-            Section(footer: Text(verbatim: "Moves back, forward, Fire, tabs and the menu into the vertical status bar on iPhone Duo.")) {
+            Section(footer: Text(verbatim: "Moves back, forward, Fire, tabs and the menu into the vertical status bar on the front screen, and on the inner screen when its vertical bar is on.")) {
                 Toggle(isOn: Binding(
                     get: { storage.verticalBarControls ?? false },
                     set: {
                         storage.verticalBarControls = $0
                         NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
                     })) {
-                    Text(verbatim: "Controls in Vertical Bar")
+                    Text(verbatim: "Outer screen vertical bar")
+                }
+            }
+            Section(footer: Text(verbatim: "Keeps the vertical status bar on the inner screen. When off, the status bar runs along the top, as in Safari.")) {
+                Toggle(isOn: Binding(
+                    get: { storage.innerScreenVerticalBar ?? false },
+                    set: {
+                        storage.innerScreenVerticalBar = $0
+                        NotificationCenter.default.post(name: .duoSupportSettingsDidChange, object: nil)
+                    })) {
+                    Text(verbatim: "Inner screen vertical bar")
                 }
             }
         }

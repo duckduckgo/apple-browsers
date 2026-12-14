@@ -44,6 +44,7 @@ extension IOSLaunchSettings {
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
          duoSupportVerticalBarControls(appDefaults.keyedStoring()),
+         duoSupportInnerScreenVerticalBar(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics)]
         + atRiskSegmentFakes(appDefaults.keyedStoring())
@@ -107,6 +108,13 @@ extension IOSLaunchSettings {
         LaunchSetting("debug.duoSupport.verticalBarControls",
                       summary: "Whether iPhone Duo hosts browser controls in the vertical status bar, as Debug > Duo Support sets it.") { (isOn: Bool) in
             storage.verticalBarControls = isOn
+        }
+    }
+
+    static func duoSupportInnerScreenVerticalBar(_ storage: any KeyedStoring<DuoSupportDebugKeys>) -> LaunchSetting {
+        LaunchSetting("debug.duoSupport.innerScreenVerticalBar",
+                      summary: "Whether iPhone Duo keeps the vertical status bar on the inner screen, as Debug > Duo Support sets it.") { (isOn: Bool) in
+            storage.innerScreenVerticalBar = isOn
         }
     }
 

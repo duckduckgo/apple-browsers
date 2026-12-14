@@ -17,7 +17,9 @@
 //  limitations under the License.
 //
 
+import Core
 import DesignResourcesKitIcons
+import Persistence
 import UIKit
 
 /// Hosts browser controls in iPhone Duo's vertical status bar, the way Safari does: navigation at the top of the
@@ -88,10 +90,12 @@ final class VerticalBarControlsView: UIView {
     }
 
     /// Whether the window currently has a vertical bar to host controls in.
-    static func hasVerticalBar(in view: UIView) -> Bool {
-        hasVerticalBar(traits: view.traitCollection)
+    static func hasVerticalBar(in view: UIView,
+                               duoSupportSettings: any KeyedStoring<DuoSupportDebugKeys> = UserDefaults.app.keyedStoring()) -> Bool {
+        hasVerticalBar(traits: view.traitCollection) && !isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings)
     }
 
+    /// `verticalBarEdge` names the edge the system would use even after the app disables the bar.
     static func hasVerticalBar(traits: UITraitCollection) -> Bool {
 #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
@@ -99,6 +103,11 @@ final class VerticalBarControlsView: UIView {
         }
 #endif
         return false
+    }
+
+    /// Like Safari, iPhone Duo's inner screen shows the status bar along the top unless the Debug menu keeps the vertical bar.
+    static func isVerticalBarDisabled(in view: UIView, duoSupportSettings: any KeyedStoring<DuoSupportDebugKeys>) -> Bool {
+        BrowserToolbarView.isOnLargePhoneScreen(view) && !duoSupportSettings.keepsVerticalBarOnInnerScreen
     }
 
     /// Fills the top capsule with a colour, for a prominent action such as the tab switcher's Done.

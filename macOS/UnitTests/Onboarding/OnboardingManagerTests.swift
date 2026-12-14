@@ -954,7 +954,7 @@ class OnboardingManagerTests: XCTestCase {
         manager.setDownloadReason(.noAI)
 
         XCTAssertNil(manager.configuration.resume)
-        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeDownloadReason.rawValue) as? String, "noAI")
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "noAI")
     }
 
     @MainActor
@@ -969,7 +969,7 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testResume_ClearedAfterTheLastStep() {
+    func testResume_ClearedAfterTheLastStep_KeepsTheReason() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
         manager.setDownloadReason(.blockAds)
         manager.nextStep("searchOrChat")
@@ -977,11 +977,12 @@ class OnboardingManagerTests: XCTestCase {
         manager.nextStep(nil)
 
         XCTAssertNil(manager.configuration.resume)
-        XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeDownloadReason.rawValue))
+        XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "blockAds")
     }
 
     @MainActor
-    func testResume_ClearedWhenOnboardingEnds() {
+    func testResume_ClearedWhenOnboardingEnds_KeepsTheReason() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
         let leaves: [@MainActor (any OnboardingActionsManaging) -> Void] = [
             { $0.submitQuery(.init(mode: .search, query: "ducks", source: .typed)) },
@@ -997,17 +998,19 @@ class OnboardingManagerTests: XCTestCase {
 
             XCTAssertNil(manager.configuration.resume)
             XCTAssertNil(resumeStore.object(forKey: UserDefaultsKeys.onboardingResumeStep.rawValue))
+            XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "browserPrivately")
         }
     }
 
     @MainActor
-    func testConfiguration_WhenNoLongerInTreatment_SendsNoResume_AndDropsTheSavedState() {
+    func testConfiguration_WhenNoLongerInTreatment_SendsNoResume_AndDropsTheSavedStep() {
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
         manager.setDownloadReason(.privateAIChat)
         manager.nextStep("systemSettings")
 
         featureFlagger.resolveCohortStub = nil
         XCTAssertNil(manager.configuration.resume)
+        XCTAssertEqual(resumeStore.object(forKey: UserDefaultsKeys.onboardingDownloadReason.rawValue) as? String, "privateAIChat")
 
         featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
         XCTAssertNil(manager.configuration.resume)

@@ -53,9 +53,10 @@ enum OnboardingSteps: String, CaseIterable {
     static let segmentedSteps: Set<OnboardingSteps> = [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode]
 }
 
-/// What the segmented onboarding needs to restart where the user left it after a relaunch
+/// What the segmented onboarding saves: the reason the user picked, and where to restart after a relaunch
 struct OnboardingResumeSettings: StoringKeys {
-    let downloadReason = StorageKey<String>(.onboardingResumeDownloadReason)
+    /// Kept after onboarding ends, for features that tailor to the reason later
+    let downloadReason = StorageKey<String>(.onboardingDownloadReason)
     /// The step the page showed last once a reason was picked, as the page names it
     let step = StorageKey<String>(.onboardingResumeStep)
 }
@@ -185,7 +186,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
     private let resumeStorage: any KeyedStoring<OnboardingResumeSettings>
-    /// The reason the user picked in the segmented onboarding, if any. Kept until onboarding ends.
+    /// The reason the user picked in the segmented onboarding, if any.
     private var downloadReason: OnboardingDownloadReason? {
         resumeStorage.downloadReason.flatMap(OnboardingDownloadReason.init(rawValue:))
     }
@@ -255,15 +256,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Only treatment resumes: once the flag is off, for example, the saved step is dropped and onboarding starts over.
     private func resume(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> OnboardingResume? {
         guard cohort == .treatment else {
-            clearResumeState()
+            clearResumeStep()
             return nil
         }
         guard let reason = downloadReason, let step = resumeStorage.step else { return nil }
         return OnboardingResume(step: OnboardingSteps.downloadReason.rawValue, path: reason.rawValue, substep: step)
     }
 
-    private func clearResumeState() {
-        resumeStorage.downloadReason = nil
+    private func clearResumeStep() {
         resumeStorage.step = nil
     }
 
@@ -667,7 +667,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     func nextStep(_ next: String?) {
         guard let next else {
-            clearResumeState()
+            clearResumeStep()
             return
         }
         if downloadReason != nil {
@@ -817,7 +817,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private func finishOnboarding() {
         guard !Self.isOnboardingFinished else { return }
         Self.isOnboardingFinished = true
-        clearResumeState()
+        clearResumeStep()
         navigation.updatePreventUserInteraction(prevent: false)
         Self.applyAdBlockingRolloutDuckPlayerDefaultIfNeeded(featureFlagger: featureFlagger)
         aiChatPreferencesStorage.userDidSeeToggleOnboarding = true

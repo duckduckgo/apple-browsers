@@ -872,7 +872,7 @@ extension AppDelegate {
          "aichat.userDidSeeToggleOnboarding",
          "aichat.hasInteractedWithSearchDuckAIToggle",
          UserDefaultsKeys.onboardingSearchExperienceVariant.rawValue,
-         UserDefaultsKeys.onboardingResumeDownloadReason.rawValue,
+         UserDefaultsKeys.onboardingDownloadReason.rawValue,
          UserDefaultsKeys.onboardingResumeStep.rawValue].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 

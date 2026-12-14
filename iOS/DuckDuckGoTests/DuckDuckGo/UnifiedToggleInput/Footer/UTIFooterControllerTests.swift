@@ -1907,8 +1907,16 @@ final class UTIFooterControllerTests: XCTestCase {
     }
 
     func testVisibleMatchesThePreviousRuleForEveryCombinationOfTheEarlierMessages() {
-        let earlierIDs = UTIFooterItem.ID.allCases.filter { ![.promptTooLong, .voiceUnavailable, .sharedFilesNotAttached].contains($0) }
-        XCTAssertEqual(earlierIDs.count, 8)
+        let earlierIDs: [UTIFooterItem.ID] = [
+            .termsConsent,
+            .outOfUsage,
+            .attachmentPrivacy,
+            .modelSwitch,
+            .usageWarning,
+            .highUsage,
+            .defaultModelNudge,
+            .multiTabPromotion,
+        ]
         let message = UTIFooterMessageMapper().attachmentPrivacyMessage()
         for mask in 0..<(1 << earlierIDs.count) {
             let items = earlierIDs.enumerated()

@@ -1378,7 +1378,6 @@ final class AIChatOmnibarController {
         var outcome: AIChatTabPageRead.Outcome = isFlagOn && (try? outcome.get()) != nil && !isTabOpen(id: tabId)
             ? .failure(.unreadable(.tabEvicted)) : outcome
         if isFlagOn, case .success = outcome, let error = fileValidationError(of: read, tabId: tabId, isPick: pick != nil, in: store) {
-            pixelHandler.fire(.fileValidationFailed(reason: error.reason.rawValue))
             outcome = .failure(.invalidFile(error))
         }
         var current = store.aiChatTabAttachments
@@ -1397,6 +1396,9 @@ final class AIChatOmnibarController {
                 store.setAIChatTabAttachments(current.filter { $0.pageRead !== read })
                 attachedTabsTracker.trackAttachments(of: store)
             }
+        }
+        if case .failure(.invalidFile(let error)) = outcome {
+            pixelHandler.fire(.fileValidationFailed(reason: error.reason.rawValue))
         }
         if isFlagOn { reportTabRead(outcome, in: store) }
         return outcome

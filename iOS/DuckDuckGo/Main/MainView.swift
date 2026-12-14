@@ -190,6 +190,45 @@ extension MainViewFactory {
 
         var hitTestInsets = UIEdgeInsets.zero
         var allowsOverflowHitTesting = false
+        var onWidthChange: (() -> Void)?
+        private var lastLayoutWidth: CGFloat = 0
+        private let horizontalClipMask: CALayer = {
+            let mask = CALayer()
+            mask.backgroundColor = UIColor.black.cgColor
+            return mask
+        }()
+
+        override func layoutSubviews() {
+            if bounds.width != lastLayoutWidth {
+                lastLayoutWidth = bounds.width
+                // A rotation would otherwise animate the pages and offset, sliding the address bar in from the side.
+                UIView.performWithoutAnimation {
+                    onWidthChange?()
+                    super.layoutSubviews()
+                }
+            } else {
+                super.layoutSubviews()
+            }
+            clipNeighbouringPagesHorizontally()
+        }
+
+        /// Neighbouring tabs' bars sit just past the sides, where iPhone Duo's vertical bar or status items would show them.
+        /// Content can still overflow vertically, such as the bar's shadow.
+        private func clipNeighbouringPagesHorizontally() {
+            if layer.mask !== horizontalClipMask {
+                layer.mask = horizontalClipMask
+            }
+            let verticalOverflow = Self.verticalClipOverflow
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            horizontalClipMask.frame = CGRect(x: bounds.minX,
+                                              y: bounds.minY - verticalOverflow,
+                                              width: bounds.width,
+                                              height: bounds.height + verticalOverflow * 2)
+            CATransaction.commit()
+        }
+
+        private static let verticalClipOverflow: CGFloat = 1000
 
         override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
             if bounds.inset(by: hitTestInsets).contains(point) {

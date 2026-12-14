@@ -1219,6 +1219,7 @@ class MainViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        updateVerticalBarConfiguration()
         if !hasRequestedMenuRebuildOnFirstAppearance {
             hasRequestedMenuRebuildOnFirstAppearance = true
             menuRebuildRequests.send()
@@ -2169,9 +2170,9 @@ class MainViewController: UIViewController {
 
         let barView = viewCoordinator.omniBar.barView
         let fieldSize = barView.restingSearchFieldSize
-        // The navigation bar stays beside iPhone Duo's vertical bar, so centre on the space it occupies.
-        let verticalBarInsets = BrowserToolbarView.verticalBarInsets(in: view)
-        let centerX = view.bounds.inset(by: UIEdgeInsets(top: 0, left: verticalBarInsets.left, bottom: 0, right: verticalBarInsets.right)).midX
+        // The navigation bar stays beside iPhone Duo's vertical bar and status items, so centre on the space it occupies.
+        let sideInsets = navigationBarContainerSideInsets
+        let centerX = view.bounds.inset(by: UIEdgeInsets(top: 0, left: sideInsets.left, bottom: 0, right: sideInsets.right)).midX
         let centerY: CGFloat
         switch appSettings.currentAddressBarPosition {
         case .top:
@@ -4060,6 +4061,7 @@ class MainViewController: UIViewController {
         isUTIRotating = true
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.refreshBrowsingMenuSheetHeight()
+            self?.updateVerticalBarConfiguration()
         }
 
         cancelMorphAnimatorIfNeedded()
@@ -4309,10 +4311,29 @@ class MainViewController: UIViewController {
         AppWidthObserver.shared.isLargeWidth || isInMinimalChromeLayout
     }
 
+#if canImport(UIKit, _version: 9127.0.85)
+    /// Like Safari, iPhone Duo's inner screen shows the status bar along the top rather than in a vertical bar.
+    @available(iOS 27.1, *)
+    override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+        VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings) ? .disabled : .automatic
+    }
+#endif
+
+    private func updateVerticalBarConfiguration() {
+#if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            setNeedsUpdateOfVerticalBarConfiguration()
+        }
+#endif
+    }
+
     /// Folding, unfolding and rotating iPhone Duo can move or remove the vertical bar without changing the window width.
     private func registerForVerticalBarChanges() {
         NotificationCenter.default.addObserver(forName: .duoSupportSettingsDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.applyWidth() }
+            MainActor.assumeIsolated {
+                self?.updateVerticalBarConfiguration()
+                self?.applyWidth()
+            }
         }
 #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *) {
@@ -4323,9 +4344,61 @@ class MainViewController: UIViewController {
 #endif
     }
 
+    /// On iPhone Duo's inner screen the top address bar sits beside the status items, as Safari's toolbar does.
+    private var topBarBesideStatusItemsRegion: UIEdgeInsets? {
+        guard appSettings.currentAddressBarPosition == .top else { return nil }
+        return BrowserToolbarView.topBarRegionBesideStatusItems(in: view,
+                                                               extent: viewCoordinator.omniBar.barView.expectedHeight,
+                                                               duoSupportSettings: duoSupportSettings)
+    }
+
+    /// The bar's top that centres its search field on the status items, which a bar region of the field's height is centred on.
+    private var topBarBesideStatusItemsTop: CGFloat? {
+#if canImport(UIKit, _version: 9127.0.85)
+        // The window's region, as the view's own moves with the safe area this sets.
+        if #available(iOS 27.1, *), topBarBesideStatusItemsRegion != nil, let window = view.window {
+            let barView = viewCoordinator.omniBar.barView
+            let fieldHeight = barView.restingSearchFieldSize.height
+            let fieldTop = window.edgeInsets(for: .bar(onEdge: UIRectEdge.top, extent: fieldHeight)).top
+            return view.convert(CGPoint(x: 0, y: fieldTop), from: window).y + fieldHeight / 2 - barView.expectedHeight / 2
+        }
+#endif
+        return nil
+    }
+
+    /// The bar's top that keeps its search field clear of the rounded screen corners, where a vertical bar
+    /// leaves no top safe area.
+    private var topBarBelowScreenCornerTop: CGFloat? {
+        guard #available(iOS 26, *), appSettings.currentAddressBarPosition == .top,
+              VerticalBarControlsView.hasVerticalBar(in: view, duoSupportSettings: duoSupportSettings),
+              let window = view.window else { return nil }
+        let barView = viewCoordinator.omniBar.barView
+        let cornerTop = window.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
+        let fieldInset = (barView.expectedHeight - barView.restingSearchFieldSize.height) / 2
+        return view.convert(CGPoint(x: 0, y: cornerTop), from: window).y - fieldInset
+    }
+
+    private func updateTopBarBesideStatusItems() {
+        let systemTop = view.safeAreaInsets.top - additionalSafeAreaInsets.top
+        let top = topBarBesideStatusItemsTop.map { min(0, $0 - systemTop) }
+            ?? topBarBelowScreenCornerTop.map { max(0, $0 - systemTop) }
+            ?? 0
+        if additionalSafeAreaInsets.top != top {
+            additionalSafeAreaInsets.top = top
+        }
+    }
+
     /// Keeps the full-width navigation bar out of iPhone Duo's vertical bar, so it never covers the controls there.
+    private var navigationBarContainerSideInsets: (left: CGFloat, right: CGFloat) {
+        var insets = BrowserToolbarView.verticalBarInsets(in: view)
+        if let region = topBarBesideStatusItemsRegion {
+            insets.right = max(insets.right, region.right)
+        }
+        return insets
+    }
+
     private func updateNavigationBarContainerVerticalBarInsets() {
-        let insets = BrowserToolbarView.verticalBarInsets(in: view)
+        let insets = navigationBarContainerSideInsets
         let constraints = viewCoordinator.constraints
         if constraints.navigationBarContainerLeft.constant != insets.left {
             constraints.navigationBarContainerLeft.constant = insets.left
@@ -4341,6 +4414,7 @@ class MainViewController: UIViewController {
         !AppWidthObserver.shared.isPad
             // The controller's traits update before its view's, so the vertical bar trait change handler sees the new state.
             && VerticalBarControlsView.hasVerticalBar(traits: traitCollection)
+            && !VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings)
             && duoSupportSettings.hostsControlsInVerticalBar
     }
 
@@ -4531,6 +4605,7 @@ class MainViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateNavigationBarContainerVerticalBarInsets()
+        updateTopBarBesideStatusItems()
         if isFloatingUIEnabled {
             // Guide and selection settle after layout.
             DispatchQueue.main.async { [weak self] in

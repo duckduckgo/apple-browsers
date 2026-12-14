@@ -251,7 +251,9 @@ extension TabViewController {
             equalTo: errorActionButton.widthAnchor)
         let errorContentHeightConstraint = errorScrollView.contentLayoutGuide.heightAnchor.constraint(
             equalTo: errorScrollView.frameLayoutGuide.heightAnchor)
-        errorContentHeightConstraint.priority = .defaultHigh
+        // Below the texts' and buttons' compression resistance: a page taller than the screen, as in landscape, scrolls
+        // instead of squeezing them.
+        errorContentHeightConstraint.priority = .defaultLow
         errorTopConstraint = error.topAnchor.constraint(equalTo: safeArea.topAnchor)
         errorBottomConstraint = error.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor)
         NSLayoutConstraint.activate([

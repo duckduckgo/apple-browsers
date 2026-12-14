@@ -23,12 +23,12 @@ import Subscription
 
 final class SubscriptionUndoCancellationInstrumentationSpy: SubscriptionUndoCancellationInstrumenting {
     private(set) var shownCount = 0
-    private(set) var tappedProductIDs: [String] = []
+    private(set) var tappedCount = 0
     private(set) var finishedResults: [Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>] = []
     private(set) var inAppRefreshedSubscriptions: [DuckDuckGoSubscription] = []
 
     func keepSubscriptionShown(subscription: DuckDuckGoSubscription) { shownCount += 1 }
-    func keepSubscriptionTapped(subscription: DuckDuckGoSubscription, productID: String) { tappedProductIDs.append(productID) }
+    func keepSubscriptionTapped(subscription: DuckDuckGoSubscription) { tappedCount += 1 }
     func purchaseFlowReturned(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>) { finishedResults.append(result) }
     func subscriptionRefreshedAfterPurchase(_ subscription: DuckDuckGoSubscription) { inAppRefreshedSubscriptions.append(subscription) }
 }

@@ -1229,8 +1229,7 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
 
         await sut.keepSubscription()
 
-        XCTAssertEqual(instrumentation.tappedProductIDs.count, 1)
-        XCTAssertEqual(instrumentation.tappedProductIDs.first, sut.state.subscriptionInfo?.productId)
+        XCTAssertEqual(instrumentation.tappedCount, 1)
         XCTAssertEqual(instrumentation.finishedResults, [.failure(.cancelledByUser)])
         XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
     }

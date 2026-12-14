@@ -38,7 +38,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
     var appData: WideEventAppData
     var errorData: WideEventErrorData?
 
-    let plan: String
+    let plan: Plan?
     let isTrial: Bool
     let daysToExpiry: DaysToExpiry
     let startDate: Date
@@ -53,7 +53,7 @@ final class SubscriptionUndoCancellationWideEventData: WideEventData {
         case method, failingStep, activationDuration
     }
 
-    init(plan: String,
+    init(plan: Plan?,
          isTrial: Bool,
          daysToExpiry: DaysToExpiry,
          startDate: Date,
@@ -120,6 +120,23 @@ extension SubscriptionUndoCancellationWideEventData {
         case confirmPurchase = "confirm_purchase"
     }
 
+    enum Plan: String, Codable, CaseIterable {
+        case plusMonthly = "plus_monthly"
+        case plusYearly = "plus_yearly"
+        case proMonthly = "pro_monthly"
+        case proYearly = "pro_yearly"
+
+        init?(tier: TierName?, billingPeriod: DuckDuckGoSubscription.BillingPeriod) {
+            switch (tier ?? .plus, billingPeriod) {
+            case (.plus, .monthly): self = .plusMonthly
+            case (.plus, .yearly): self = .plusYearly
+            case (.pro, .monthly): self = .proMonthly
+            case (.pro, .yearly): self = .proYearly
+            case (_, .unknown): return nil
+            }
+        }
+    }
+
     enum StatusReason: String {
         case timeout
         case retried
@@ -143,7 +160,7 @@ extension SubscriptionUndoCancellationWideEventData {
 
     func jsonParameters() -> [String: Encodable] {
         Dictionary(compacting: [
-            (WideEventParameter.SubscriptionUndoCancellationFeature.plan, plan),
+            (WideEventParameter.SubscriptionUndoCancellationFeature.plan, plan?.rawValue),
             (WideEventParameter.SubscriptionUndoCancellationFeature.freeTrial, isTrial),
             (WideEventParameter.SubscriptionUndoCancellationFeature.method, method.rawValue),
             (WideEventParameter.SubscriptionUndoCancellationFeature.daysToExpiry, daysToExpiry.rawValue),

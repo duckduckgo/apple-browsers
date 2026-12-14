@@ -50,7 +50,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
     private func makeTappedInstrumentation(pixelKit: PixelKitMock = PixelKitMock(),
                                            wideEvent: WideEventMock = WideEventMock()) -> SubscriptionUndoCancellationInstrumentation {
         let instrumentation = SubscriptionUndoCancellationInstrumentation(pixelFiring: pixelKit, wideEvent: wideEvent, now: { tapDate })
-        instrumentation.keepSubscriptionTapped(subscription: subscription(), productID: productID)
+        instrumentation.keepSubscriptionTapped(subscription: subscription())
         return instrumentation
     }
 
@@ -83,7 +83,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
                                                               frequency: .dailyAndCount)])
         let data = try #require(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
         let parameters = data.jsonParameters()
-        #expect(parameters["feature.data.ext.plan"] as? String == productID)
+        #expect(parameters["feature.data.ext.plan"] as? String == "plus_monthly")
         #expect(parameters["feature.data.ext.free_trial"] as? Bool == false)
         #expect(parameters["feature.data.ext.method"] as? String == "in_app")
         #expect(parameters["feature.data.ext.days_to_expiry"] as? String == "d4_to_d7")
@@ -246,7 +246,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
         instrumentation.purchaseFlowReturned(with: .failure(firstResult))
         let firstFlow = try #require(wideEvent.started.first)
 
-        instrumentation.keepSubscriptionTapped(subscription: subscription(), productID: productID)
+        instrumentation.keepSubscriptionTapped(subscription: subscription())
 
         let completion = try #require(wideEvent.completions.first)
         #expect(wideEvent.completions.count == 1)
@@ -294,7 +294,7 @@ struct SubscriptionUndoCancellationWideEventDataTests {
     private let tapDate = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func makeData(start: Date, status: DuckDuckGoSubscription.Status?) -> SubscriptionUndoCancellationWideEventData {
-        let data = SubscriptionUndoCancellationWideEventData(plan: "plan", isTrial: false, daysToExpiry: .d0, startDate: start)
+        let data = SubscriptionUndoCancellationWideEventData(plan: .plusMonthly, isTrial: false, daysToExpiry: .d0, startDate: start)
         data.subscriptionChecker = {
             guard let status else { throw TestError() }
             return SubscriptionMockFactory.subscription(status: status)
@@ -322,7 +322,7 @@ struct SubscriptionUndoCancellationWideEventDataTests {
     @available(iOS 16, macOS 13, *)
     @Test("On launch before the timeout, the flow stays open without fetching the subscription", .timeLimit(.minutes(1)))
     func beforeTimeoutKeepsPendingWithoutFetching() async {
-        let data = SubscriptionUndoCancellationWideEventData(plan: "plan", isTrial: false, daysToExpiry: .d0, startDate: Date())
+        let data = SubscriptionUndoCancellationWideEventData(plan: .plusMonthly, isTrial: false, daysToExpiry: .d0, startDate: Date())
         var fetchCount = 0
         data.subscriptionChecker = {
             fetchCount += 1

@@ -25,7 +25,7 @@ import WideEvent
 
 protocol SubscriptionUndoCancellationInstrumenting: AnyObject {
     func keepSubscriptionShown(subscription: DuckDuckGoSubscription)
-    func keepSubscriptionTapped(subscription: DuckDuckGoSubscription, productID: String)
+    func keepSubscriptionTapped(subscription: DuckDuckGoSubscription)
     func purchaseFlowReturned(with result: Result<AppStorePurchaseFlow.TransactionJWS, AppStorePurchaseFlowError>)
     func subscriptionRefreshedAfterPurchase(_ subscription: DuckDuckGoSubscription)
 }
@@ -73,7 +73,7 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
                           frequency: .dailyAndCount)
     }
 
-    func keepSubscriptionTapped(subscription: DuckDuckGoSubscription, productID: String) {
+    func keepSubscriptionTapped(subscription: DuckDuckGoSubscription) {
         pixelFiring?.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationClick(isTrial: subscription.hasActiveTrialOffer),
                           frequency: .dailyAndCount)
 
@@ -83,7 +83,7 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
 
         let tapDate = now()
         let data = SubscriptionUndoCancellationWideEventData(
-            plan: productID,
+            plan: .init(tier: subscription.tier, billingPeriod: subscription.billingPeriod),
             isTrial: subscription.hasActiveTrialOffer,
             daysToExpiry: .init(from: tapDate, to: subscription.expiresOrRenewsAt),
             startDate: tapDate

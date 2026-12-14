@@ -18,33 +18,8 @@
                     },
                     "plan": {
                         "type": "string",
-                        "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us.",
-                        "enum": [
-                            "ddg.privacy.pro.monthly.renews.us",
-                            "ddg.privacy.pro.monthly.renews.us.freetrial",
-                            "ddg.privacy.pro.monthly.renews.row",
-                            "ddg.privacy.pro.monthly.renews.row.freetrial",
-                            "ddg.privacy.pro.yearly.renews.us",
-                            "ddg.privacy.pro.yearly.renews.us.freetrial",
-                            "ddg.privacy.pro.yearly.renews.row",
-                            "ddg.privacy.pro.yearly.renews.row.freetrial",
-                            "ddg.subscription.monthly.renews.us",
-                            "ddg.subscription.monthly.renews.us.pro",
-                            "ddg.subscription.monthly.renews.us.freetrial",
-                            "ddg.subscription.monthly.renews.us.freetrial.pro",
-                            "ddg.subscription.monthly.renews.row",
-                            "ddg.subscription.monthly.renews.row.pro",
-                            "ddg.subscription.monthly.renews.row.freetrial",
-                            "ddg.subscription.monthly.renews.row.freetrial.pro",
-                            "ddg.subscription.yearly.renews.us",
-                            "ddg.subscription.yearly.renews.us.pro",
-                            "ddg.subscription.yearly.renews.us.freetrial",
-                            "ddg.subscription.yearly.renews.us.freetrial.pro",
-                            "ddg.subscription.yearly.renews.row",
-                            "ddg.subscription.yearly.renews.row.pro",
-                            "ddg.subscription.yearly.renews.row.freetrial",
-                            "ddg.subscription.yearly.renews.row.freetrial.pro"
-                        ]
+                        "description": "Tier and billing period of the subscription at the tap. Not sent when the billing period is unknown.",
+                        "enum": ["plus_monthly", "plus_yearly", "pro_monthly", "pro_yearly"]
                     },
                     "free_trial": {
                         "type": "boolean",

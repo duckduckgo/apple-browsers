@@ -205,7 +205,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         defer { state.isKeepingSubscription = false }
 
         let productID = subscription.availableChanges?.currentProductId ?? subscription.productId
-        undoCancellationInstrumentation.keepSubscriptionTapped(subscription: subscription, productID: productID)
+        undoCancellationInstrumentation.keepSubscriptionTapped(subscription: subscription)
         await repurchase(productID: productID, retryRepurchase: true)
     }
 

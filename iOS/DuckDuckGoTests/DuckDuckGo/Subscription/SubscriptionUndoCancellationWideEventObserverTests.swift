@@ -31,7 +31,6 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
     private struct TestError: Error {}
 
     private let tapDate = Date(timeIntervalSince1970: 1_700_000_000)
-    private let productID = "ddg.privacy.pro.monthly.renews.us"
 
     private func subscription(status: DuckDuckGoSubscription.Status) -> DuckDuckGoSubscription {
         SubscriptionMockFactory.subscription(status: status)
@@ -45,7 +44,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
 
     private func makeTappedInstrumentation(pixelKit: PixelKitMock, wideEvent: WideEventMock) -> SubscriptionUndoCancellationInstrumentation {
         let instrumentation = SubscriptionUndoCancellationInstrumentation(pixelFiring: pixelKit, wideEvent: wideEvent, now: { tapDate })
-        instrumentation.keepSubscriptionTapped(subscription: subscription(status: .notAutoRenewable), productID: productID)
+        instrumentation.keepSubscriptionTapped(subscription: subscription(status: .notAutoRenewable))
         return instrumentation
     }
 

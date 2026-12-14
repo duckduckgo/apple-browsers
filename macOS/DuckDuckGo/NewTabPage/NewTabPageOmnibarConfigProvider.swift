@@ -451,8 +451,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     var isCustomizeResponsesEnabled: Bool {
-        // Gated by the dedicated Customize Responses flag, matching the native omnibar entry point.
-        featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
+        true
     }
 
     @MainActor

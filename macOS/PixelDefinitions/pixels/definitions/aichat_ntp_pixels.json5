@@ -121,7 +121,7 @@
     "m_mac_aichat_ntp_attachment_error_shown": {
         "description": "Fired when an attachment error becomes visible in the New Tab Page omnibar drawer (reported by the page, values passed through unchanged)",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",

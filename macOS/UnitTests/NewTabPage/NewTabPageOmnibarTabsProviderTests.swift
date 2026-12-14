@@ -23,7 +23,8 @@ import NewTabPage
 
 struct NewTabPageOmnibarTabsProviderTests {
 
-    private let context = AIChatPageContextData(title: "Doc", favicon: [], url: "https://a.example/doc.pdf", content: "", truncated: false, fullContentLength: 0)
+    private let context = AIChatPageContextData(title: "Doc", favicon: [], url: "https://a.example/doc.pdf", content: "body", truncated: false, fullContentLength: 4)
+    private let emptyContext = AIChatPageContextData(title: "Doc", favicon: [], url: "https://a.example/doc.pdf", content: "", truncated: false, fullContentLength: 0)
 
     private func response(_ read: AIChatPageContextRead, reportsErrors: Bool) -> NewTabPageDataModel.OmnibarGetTabContentResponse {
         NewTabPageOmnibarTabsProvider.response(for: read, tabId: "tab-1", reportsErrors: reportsErrors)
@@ -57,9 +58,17 @@ struct NewTabPageOmnibarTabsProviderTests {
     }
 
     @available(macOS 13, *)
+    @Test("A read with no content replies empty, so the page draws no chip", .timeLimit(.minutes(1)))
+    func emptyReadRepliesEmpty() {
+        let reply = response(.read(emptyContext), reportsErrors: true)
+        #expect(reply.pageContext == nil)
+        #expect(reply.error == nil)
+    }
+
+    @available(macOS 13, *)
     @Test("With the flag off a PDF over the limit keeps replying with its metadata", .timeLimit(.minutes(1)))
     func flagOffKeepsTodaysReply() {
-        let reply = response(.tooLarge(context), reportsErrors: false)
+        let reply = response(.tooLarge(emptyContext), reportsErrors: false)
         #expect(reply.pageContext?.title == "Doc")
         #expect(reply.error == nil)
     }

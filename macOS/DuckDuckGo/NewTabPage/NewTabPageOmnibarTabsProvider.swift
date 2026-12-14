@@ -75,12 +75,13 @@ final class NewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
         return Self.response(for: read, tabId: tabId, reportsErrors: featureFlagger.isFeatureOn(.aiChatPageContextErrors))
     }
 
-    /// With errors off a PDF over the limit keeps replying with its metadata, as before.
+    /// With errors off the reply stays as before: a PDF over the limit replies its metadata, an empty read its empty context.
     static func response(for read: AIChatPageContextRead, tabId: String, reportsErrors: Bool) -> NewTabPageDataModel.OmnibarGetTabContentResponse {
         if reportsErrors, case .tooLarge = read {
             return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil, error: .fileTooLarge)
         }
-        guard let pageContext = read.pageContext else {
+        // An empty read isn't an attached page: the page would draw a chip for it.
+        guard let pageContext = read.pageContext, !reportsErrors || pageContext.hasAttachedPage else {
             return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
         }
         return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: NewTabPageDataModel.OmnibarPageContext(

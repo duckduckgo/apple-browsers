@@ -49,7 +49,8 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
     }
 
     private func makeSUT(confirmResult: Bool = true,
-                         fireDailyCountPixel: ((PixelKit.Event) -> Void)? = nil) -> NewTabPageOmnibarActionsHandler {
+                         fireDailyCountPixel: ((PixelKit.Event) -> Void)? = nil,
+                         isPageContextErrorsEnabled: Bool = true) -> NewTabPageOmnibarActionsHandler {
         NewTabPageOmnibarActionsHandler(
             windowControllersManager: windowControllersManager,
             tabsPreferences: TabsPreferences(persistor: MockTabsPreferencesPersistor(), windowControllersManager: windowControllersManager),
@@ -60,7 +61,8 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
                 store: DuckAiTermsOfServiceStore(keyValueStore: MockKeyValueStore(), notificationCenter: NotificationCenter())
             ),
             fireDailyCountPixel: fireDailyCountPixel ?? { [weak self] event in self?.firedPixels.append(event.name) },
-            presentDeleteConfirmation: { _, _ in confirmResult }
+            presentDeleteConfirmation: { _, _ in confirmResult },
+            isPageContextErrorsEnabled: { isPageContextErrorsEnabled }
         )
     }
 
@@ -178,6 +180,15 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
 
         XCTAssertEqual(firedEvents.map(\.name), ["aichat_ntp_attachment_error_shown"])
         XCTAssertEqual(firedEvents.first?.parameters, ["error": "pageRead", "reason": "unreadable"])
+    }
+
+    func testAttachmentErrorShownFiresNothingWhenFlagOff() {
+        var firedEvents: [PixelKit.Event] = []
+        let sut = makeSUT(fireDailyCountPixel: { firedEvents.append($0) }, isPageContextErrorsEnabled: false)
+
+        sut.attachmentErrorShown(error: "pageRead", reason: "unreadable")
+
+        XCTAssertTrue(firedEvents.isEmpty)
     }
 
 }

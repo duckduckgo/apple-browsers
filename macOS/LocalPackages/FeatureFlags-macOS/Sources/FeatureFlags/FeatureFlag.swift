@@ -1293,7 +1293,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         case .offlineGames:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
         case .tabHoverAccessibilityForUITests:
             Config(source: .disabled)
         }

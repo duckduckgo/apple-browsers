@@ -142,6 +142,7 @@ protocol AIChatUserScriptHandling: AnyObject {
     var isFireWindowProvider: (() -> Bool)? { get set }
     var isSidebarProvider: (() -> Bool)? { get set }
     var attachmentPrivacyDisclosureProvider: (() -> AttachmentPrivacyDisclosure)? { get set }
+    var isLinkedPageLoadingProvider: (() -> Bool)? { get set }
     var directNavigationFallback: AIChatConversationSource? { get set }
 
     func submitAIChatNativePrompt(_ prompt: AIChatNativePrompt)
@@ -260,6 +261,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     var isFireWindowProvider: (() -> Bool)?
     var isSidebarProvider: (() -> Bool)?
     var attachmentPrivacyDisclosureProvider: (() -> AttachmentPrivacyDisclosure)?
+    var isLinkedPageLoadingProvider: (() -> Bool)?
 
     /// Surface that opened this chat, consumed once per document and retained for its pixels.
     private var conversationSource: AIChatConversationSource?
@@ -532,8 +534,11 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             if !hasAttachedContent {
                 // The user asked for this page, so coming back empty-handed is a failed read: say so,
                 // rather than a bare nil Duck.ai can't tell from "no page".
-                guard let collected = await requestPageContextAndWait(),
-                      collected.pageContext != nil || collected.pageContextError != nil else {
+                guard let collected = await requestPageContextAndWait() else {
+                    // A linked page still loading answers later with its own push.
+                    return isLinkedPageLoadingProvider?() == true ? PageContextResponse(pageContext: nil) : .collectionFailed(.unavailable)
+                }
+                guard collected.pageContext != nil || collected.pageContextError != nil else {
                     return PageContextResponse.collectionFailed(.unavailable)
                 }
                 return collected

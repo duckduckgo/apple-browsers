@@ -2259,6 +2259,18 @@ struct AIChatUserScriptHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A user's read that gets no answer replies a bare null while a linked page loads, and the error otherwise",
+          .timeLimit(.minutes(1)), arguments: [true, false])
+    @MainActor
+    func testUnansweredReadWhileLinkedPageLoads(isLoading: Bool) async {
+        handler.isLinkedPageLoadingProvider = { isLoading }
+
+        let response = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+
+        #expect(response == (isLoading ? PageContextResponse(pageContext: nil) : .collectionFailed(.unavailable)))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A tab read with no window to read from replies unavailable", .timeLimit(.minutes(1)))
     @MainActor
     func testTabContentWithoutOriginIsUnavailable() async throws {
@@ -2267,8 +2279,6 @@ struct AIChatUserScriptHandlerTests {
         #expect(reply.pageContext == nil)
         #expect(reply.pageContextError == .unavailable)
     }
-
-    // MARK: - Page context added / removed
 
     // MARK: - Page context added / removed
 

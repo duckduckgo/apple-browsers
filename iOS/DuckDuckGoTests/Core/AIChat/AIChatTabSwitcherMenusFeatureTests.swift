@@ -92,7 +92,9 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: true, configuredLimit: 2).isEmpty)
         let withinLowerLimit = [pages[0], excluded[0], pages[1], excluded[1]]
         XCTAssertEqual(feature.eligibleMultiSelection(in: withinLowerLimit, isPhone: true, configuredLimit: 2).map(\.uid), ["web-1", "web-2"])
-        XCTAssertTrue(feature.eligibleMultiSelection(in: pages, isPhone: true, configuredLimit: 4).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: pages, isPhone: true, configuredLimit: 3).isEmpty)
+        let withinHigherLimit = feature.eligibleMultiSelection(in: pages, isPhone: true, configuredLimit: 4)
+        XCTAssertEqual(withinHigherLimit.map(\.uid), ["web-1", "web-2", "web-3", "web-4"])
         XCTAssertTrue(feature.eligibleMultiSelection(in: excluded, isPhone: true, configuredLimit: 3).isEmpty)
         XCTAssertTrue(feature.eligibleMultiSelection(in: mixedSelection, isPhone: false, configuredLimit: 3).isEmpty)
         flags.enabledFeatureFlags = []

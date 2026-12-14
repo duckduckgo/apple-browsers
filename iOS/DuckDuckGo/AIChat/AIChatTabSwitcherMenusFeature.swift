@@ -27,8 +27,6 @@ protocol AIChatTabSwitcherMenusFeatureProviding {
 
 struct AIChatTabSwitcherMenusFeature: AIChatTabSwitcherMenusFeatureProviding {
 
-    private static let maximumMultiSelectionCount = 3
-
     private let featureFlagger: any FeatureFlagger
 
     init(featureFlagger: any FeatureFlagger) {
@@ -52,8 +50,7 @@ struct AIChatTabSwitcherMenusFeature: AIChatTabSwitcherMenusFeatureProviding {
         }
 
         let eligible = eligibleTabs(in: candidateTabs)
-        let limit = min(configuredLimit, Self.maximumMultiSelectionCount)
-        return eligible.count <= limit ? eligible : []
+        return eligible.count <= configuredLimit ? eligible : []
     }
 
     func eligibleTabs(in tabs: [Tab]) -> [Tab] {

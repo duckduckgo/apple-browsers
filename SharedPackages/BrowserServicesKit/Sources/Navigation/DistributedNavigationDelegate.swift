@@ -1140,6 +1140,7 @@ extension DistributedNavigationDelegate {
         let selector = NSSelectorFromString(selectorStr)
         assert(customDelegateMethodHandlers[selector] == nil)
         assert((handler.ref.responder as? NSObject)!.responds(to: selector))
+        assert(returnsVoid(selector, in: handler.ref.responder as? NSObject), "\(selectorStr) can't be dropped safely once its handler is gone")
         customDelegateMethodHandlers[selector] = handler.ref
     }
 
@@ -1157,7 +1158,31 @@ extension DistributedNavigationDelegate {
     }
 
     public override func forwardingTarget(for selector: Selector!) -> Any? {
-        return customDelegateMethodHandlers[selector]?.responder
+        guard let handler = customDelegateMethodHandlers[selector] else { return nil }
+        // WebKit caches `responds(to:)` when the delegate is set, so it keeps sending
+        // the message after a weak handler is released; returning nil would crash.
+        return handler.responder ?? ReleasedHandlerMessageSink.shared
+    }
+
+    private func returnsVoid(_ selector: Selector, in object: NSObject?) -> Bool {
+        guard let object, let method = class_getInstanceMethod(type(of: object), selector) else { return false }
+        let returnType = method_copyReturnType(method)
+        defer { free(returnType) }
+        return String(cString: returnType) == "v"
+    }
+
+}
+
+/// Swallows custom delegate messages whose handler has been released.
+/// Its no-op method ignores the arguments, which is only safe for methods returning Void,
+/// so `registerCustomDelegateMethodHandler` asserts that.
+private final class ReleasedHandlerMessageSink: NSObject {
+
+    static let shared = ReleasedHandlerMessageSink()
+
+    override class func resolveInstanceMethod(_ selector: Selector!) -> Bool {
+        let noop: @convention(block) (AnyObject) -> Void = { _ in }
+        return class_addMethod(self, selector, imp_implementationWithBlock(noop), "v@:")
     }
 
 }

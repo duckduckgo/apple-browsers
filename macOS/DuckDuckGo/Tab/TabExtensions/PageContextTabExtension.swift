@@ -399,6 +399,12 @@ final class PageContextTabExtension {
         wasForced && result?.hasAttachedPage != true && result?.attachable != false
     }
 
+    /// A read the user asked for that never ran or timed out tells Duck.ai it failed, unless a
+    /// linked page holds the slot or the page is already attached.
+    static func shouldReportFailedRead(wasForced: Bool, isLinkedPageInSlot: Bool, cached: AIChatPageContextData?) -> Bool {
+        !isLinkedPageInSlot && shouldDeliverCollectionResult(nil, wasForced: wasForced, cached: cached)
+    }
+
     /// Whether turning auto-attach on can re-push what's cached instead of collecting afresh. Only
     /// a cached context that actually carries the page qualifies: a metadata-only payload (the
     /// document chip shown while auto-attach was off) would otherwise be re-pushed forever and the
@@ -439,6 +445,14 @@ final class PageContextTabExtension {
         shouldForceContextCollection = false
         cachedPageContext = nil
         aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContextCollectionFailed(error)
+    }
+
+    /// A read the user asked for produced nothing; call before clearing `shouldForceContextCollection`.
+    private func reportFailedForcedRead() {
+        guard Self.shouldReportFailedRead(wasForced: shouldForceContextCollection, isLinkedPageInSlot: isLinkedPageInSlot, cached: cachedPageContext) else {
+            return
+        }
+        Task { await handleCollectionFailure(.unavailable) }
     }
 
     private func forcingNonAttachableIfNeeded(_ pageContext: AIChatPageContextData?) -> AIChatPageContextData? {
@@ -595,6 +609,7 @@ final class PageContextTabExtension {
             guard let self else { return }
             let expired = self.extractionResolver.expireCollections(olderThan: Self.collectionTimeout)
             if expired.contains(where: { $0.trigger == .userRequest }) {
+                self.reportFailedForcedRead()
                 self.shouldForceContextCollection = false
             }
             expired.forEach { self.fire($0) }
@@ -631,6 +646,7 @@ final class PageContextTabExtension {
         guard let pageContextUserScript, webView != nil else {
             Logger.aiChat.debug("⚠️ PageContext gate: no webview/user script, cannot collect host=\(url.host ?? "nil", privacy: .public)")
             fireExtractionPixel(.failure(.noWebView), trigger: trigger, latency: nil)
+            reportFailedForcedRead()
             shouldForceContextCollection = false
             return
         }
@@ -666,6 +682,7 @@ final class PageContextTabExtension {
         guard let webView else {
             Logger.aiChat.debug("⚠️ PageContext gate: no webview, cannot read document host=\(url.host ?? "nil", privacy: .public)")
             fireExtractionPixel(.failure(.noWebView), trigger: trigger, latency: nil, contextType: .pdf)
+            reportFailedForcedRead()
             shouldForceContextCollection = false
             return
         }

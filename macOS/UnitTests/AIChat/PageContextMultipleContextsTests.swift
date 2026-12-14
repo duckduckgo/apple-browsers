@@ -830,6 +830,17 @@ struct PageContextCollectionResultDeliveryTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A read the user asked for that never ran tells Duck.ai it failed, unless a page is already attached", .timeLimit(.minutes(1)))
+    func userIsToldWhenTheirReadNeverRan() {
+        let metadataOnly = AIChatPageContextData.document(title: "Spec", url: "https://example.com/spec.pdf", mimeType: AIChatPageContextData.pdfMIMEType, data: nil, attachable: true, attached: false)
+        #expect(PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: false, cached: nil))
+        #expect(!PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: false, cached: context(content: "body")))
+        #expect(PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: false, cached: metadataOnly))
+        #expect(!PageContextTabExtension.shouldReportFailedRead(wasForced: false, isLinkedPageInSlot: false, cached: nil))
+        #expect(!PageContextTabExtension.shouldReportFailedRead(wasForced: true, isLinkedPageInSlot: true, cached: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A document read that fails resolves the awaiting request, but never wipes an attached page", .timeLimit(.minutes(1)))
     func failedDocumentReadRespectsAttachedContent() {
         // The `.unavailable` branch asks this with a nil result: nothing came back to deliver.

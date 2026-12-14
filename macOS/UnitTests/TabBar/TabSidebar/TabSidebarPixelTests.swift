@@ -71,7 +71,7 @@ struct TabSidebarPixelTests {
             .init(pixel: TabSidebarPixel.collapsed(source: .mainMenu), frequency: .dailyAndCount),
             .init(pixel: TabSidebarPixel.expanded(source: .toggleButton), frequency: .dailyAndCount),
             .init(pixel: TabSidebarPixel.expandWhileHoveringEnabled, frequency: .standard),
-            .init(pixel: TabSidebarPixel.hoverPanelOpened, frequency: .dailyAndCount),
+            .init(pixel: TabSidebarPixel.hoverPanelOpened, frequency: .daily),
             .init(pixel: TabSidebarPixel.tabReordered(section: .tabs), frequency: .dailyAndCount),
             .init(pixel: TabSidebarPixel.resized, frequency: .dailyAndCount),
             .init(pixel: TabSidebarPixel.inUse(layout: .expanded), frequency: .daily),

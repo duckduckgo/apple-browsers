@@ -75,10 +75,10 @@
         "parameters": ["appVersion", "channel"]
     },
     "tab-sidebar_hover-panel_opened_macos": {
-        "description": "The tab sidebar's rail opened over the page because the pointer rested on it, with Expand While Hovering on.",
+        "description": "The tab sidebar's rail opened over the page because the pointer rested on it, with Expand While Hovering on. Sent at most once a day.",
         "owners": ["kemiljk"],
         "triggers": ["user_interaction"],
-        "suffixes": ["daily_count"],
+        "suffixes": ["daily"],
         "parameters": ["appVersion", "channel"]
     },
     "tab-sidebar_tab_reordered_macos": {

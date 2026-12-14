@@ -52,7 +52,7 @@ struct DefaultTabSidebarInstrumentation: TabSidebarInstrumentation {
     }
 
     func hoverPanelOpened() {
-        pixelFiring?.fire(TabSidebarPixel.hoverPanelOpened, frequency: .dailyAndCount)
+        pixelFiring?.fire(TabSidebarPixel.hoverPanelOpened, frequency: .daily)
     }
 
     func tabReordered(section: TabSidebarPixel.Section) {

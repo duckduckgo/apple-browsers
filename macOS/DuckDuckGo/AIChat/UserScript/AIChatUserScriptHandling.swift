@@ -769,7 +769,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         }
 
         guard let origin = AIChatTabPickerSource.originTabCollectionViewModel(for: message.messageWebView, in: windowControllersManager) else {
-            return AIChatTabContentResponse(pageContext: nil)
+            return AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)
         }
 
         // Wakes the tab if it's suspended so its content can be extracted instead of being dropped.
@@ -778,6 +778,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         // discriminator and treats it as "additional context", not "current page".
         switch await Self.readPageContext(forTabId: params.tabId, origin: origin, in: windowControllersManager) {
         case .read(let context):
+            guard !PageContextTabExtension.isFailedCollection(context, wasForced: true) else {
+                return AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)
+            }
             return AIChatTabContentResponse(pageContext: context.withTabId(params.tabId))
         case .tooLarge:
             return AIChatTabContentResponse(pageContext: nil, pageContextError: .tooLarge)

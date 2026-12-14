@@ -2228,6 +2228,18 @@ struct AIChatUserScriptHandlerTests {
         }
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab read with no window to read from replies unavailable", .timeLimit(.minutes(1)))
+    @MainActor
+    func testTabContentWithoutOriginIsUnavailable() async throws {
+        let reply = try #require(await handler.getAIChatTabContent(params: ["tabId": "tab"], message: WKScriptMessage.mock()) as? AIChatTabContentResponse)
+
+        #expect(reply.pageContext == nil)
+        #expect(reply.pageContextError == .unavailable)
+    }
+
+    // MARK: - Page context added / removed
+
     // MARK: - Page context added / removed
 
     @available(iOS 16, macOS 13, *)

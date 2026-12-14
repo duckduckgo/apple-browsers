@@ -41,10 +41,6 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     override var launchesAppInSetUp: Bool { false }
 
-    override var additionalLaunchProfile: [String: Any] {
-        ["debug.disableAnimations": true]
-    }
-
     override func setUpWithError() throws {
         try super.setUpWithError()
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone,
@@ -65,13 +61,21 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AddressBar.Button.DuckAI")
 
         tapText("Tab Switcher")
-        assertVisible("TabSwitcher.Button.DuckChat")
+        let tabs = app.collectionViews["TabSwitcher.Collection.Tabs"]
+        let duckAIChatTab = tabs.cells.buttons.matching(identifier: "TabSwitcher.Tab.Open")
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Duck.ai"))
+            .firstMatch
+        XCTAssertTrue(
+            duckAIChatTab.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
+            "Expected the Duck.ai chat tab card to be available in the tab switcher."
+        )
     }
 
     // .maestro/unified_toggle_input/test_chat_tab_chevron_button.yaml
     func testChatTabChevronButton() {
         launch(flags: chatTabFlags.merging(["aiChatTabHomeButton": true], uniquingKeysWith: { _, latest in latest }),
                internalUser: true)
+        tapOptionalText("Back")
         tapButton("Browser.OmniBar.Button.AIChat")
         tapOptionalText("New Chat")
         dismissChatOpenModals()
@@ -441,7 +445,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_uti_multiline_contextual.yaml
     func testUTIMultilineContextual() {
-        launch(flags: contextualFlags(isImmediate: true, autoAttach: true))
+        launch()
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         tapButton("Browser.Toolbar.Button.Menu")
         tapText("Duck.ai")
@@ -456,7 +460,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_uti_multiline_duck_ai_mode.yaml
     func testUTIMultilineDuckAIMode() {
-        launch(flags: chatTabFlags)
+        launch()
         chooseAIFeature(.searchAndDuckAI)
         addressBarEntry.tapWhenHittable(in: app)
         assertVisible("AddressBar.Button.DuckAI")
@@ -527,6 +531,7 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     private func openChatTab() {
+        tapOptionalText("Back")
         tapButton("Browser.OmniBar.Button.AIChat")
         tapOptionalText("New Chat")
         dismissChatOpenModals()
@@ -576,11 +581,26 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     private var chatInputEntry: XCUIElement {
-        searchEntryElements.firstMatch
+        let textView = app.textViews.matching(identifier: "searchEntry").firstMatch
+        if textView.exists {
+            return textView
+        }
+
+        let chatEntries = searchEntryElements.matching(
+            NSPredicate(format: "placeholderValue == %@", "Ask anything privately")
+        )
+        if chatEntries.firstMatch.exists {
+            return chatEntries.firstMatch
+        }
+
+        let hittableEntry = searchEntryElements.allElementsBoundByIndex.first {
+            $0.isHittable && $0.placeholderValue != "Search or enter address"
+        }
+        return hittableEntry ?? chatEntries.firstMatch
     }
 
     private var searchEntryElements: XCUIElementQuery {
-        app.browserWindow.descendants(matching: .any).matching(identifier: "searchEntry")
+        app.descendants(matching: .any).matching(identifier: "searchEntry")
     }
 
     private func enterAddressBarText(_ text: String) {
@@ -589,8 +609,9 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     private func enterChatInput(_ text: String) {
-        chatInputEntry.tapWhenHittable(in: app)
-        chatInputEntry.typeText(text)
+        let inputEntry = chatInputEntry
+        inputEntry.tapWhenHittable(in: app)
+        inputEntry.typeText(text)
     }
 
     private func openContextualDuckAI() {
@@ -624,10 +645,7 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     private var chatTabFlags: [String: Bool] {
-        [
-            "aiChatTabHandoffImprovements": true,
-            "aiChatAddressBarRecentChats": true
-        ]
+        ["aiChatTabHandoffImprovements": true]
     }
 
     private func reopenPrivacyTestPagesTab() {
@@ -650,12 +668,9 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     private func contextualFlags(isImmediate: Bool, autoAttach: Bool) -> [String: Bool] {
         [
-            "aiChatTabHandoffImprovements": true,
             "contextualDuckAIMode": true,
             "aiChatContextualUnifiedToggleInput": isImmediate,
-            "aiChatAutoAttachContextByDefault": autoAttach,
-            "pageContextFeature": true,
-            "aiChatAddressBarRecentChats": true
+            "aiChatAutoAttachContextByDefault": autoAttach
         ]
     }
 

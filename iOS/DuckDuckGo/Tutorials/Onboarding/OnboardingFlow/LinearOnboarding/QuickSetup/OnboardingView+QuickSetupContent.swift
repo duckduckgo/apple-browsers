@@ -81,6 +81,13 @@ extension OnboardingView {
             .sheet(item: $model.presentedSheet) { sheet in
                 Group {
                     switch sheet {
+                    case .addToDock:
+                        QuickSetupSheetContainer(
+                            title: UserText.AddToDockOnboarding.Tutorial.title,
+                            footnote: nil
+                        ) {
+                            QuickSetupAddToDockTutorial()
+                        }
                     case .addressBarPosition:
                         QuickSetupSheetContainer(
                             title: UserText.Onboarding.QuickSetup.addressBarPositionSheetTitle,
@@ -233,6 +240,25 @@ private enum QuickSetupSheetMetrics {
     static let closeButtonSize: CGFloat = 44
     static let closeButtonToTitle: CGFloat = 10
     static let topPadding = closeButtonPadding + closeButtonSize + closeButtonToTitle
+    static let addToDockMessageToVideoSpacing: CGFloat = 16
+}
+
+private struct QuickSetupAddToDockTutorial: View {
+    @Environment(\.onboardingTheme) private var onboardingTheme
+
+    var body: some View {
+        VStack(spacing: QuickSetupSheetMetrics.addToDockMessageToVideoSpacing) {
+            Text(UserText.AddToDockOnboarding.Tutorial.message)
+                .font(onboardingTheme.typography.body)
+                .foregroundColor(onboardingTheme.colorPalette.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // The video is drawn for a 321 pt frame; wider sheets, like iPad's, would stretch it.
+            OnboardingView.AddToDockTutorialVideo()
+                .frame(maxWidth: OnboardingView.AddToDockTutorialVideo.designWidth)
+        }
+    }
 }
 
 private struct QuickSetupAddressBarModeSheet: View {
@@ -248,27 +274,27 @@ private struct QuickSetupAddressBarModeSheet: View {
     }
 }
 
-/// Each picker saves its setting on every tap, so Done, the close button and a swipe down all keep the last pick.
-private struct QuickSetupSheetContainer<Picker: View>: View {
+/// The content saves its own changes as the user makes them, so Done, the close button and a swipe down all just close the sheet.
+private struct QuickSetupSheetContainer<Content: View>: View {
     @Environment(\.onboardingTheme) private var onboardingTheme
     @Environment(\.dismiss) private var dismiss
 
     @State private var contentHeight: CGFloat = 0
 
     let title: String
-    let footnote: String
-    @ViewBuilder let picker: () -> Picker
+    let footnote: String?
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
         Group {
             // A scroll view takes the drag that would swipe the sheet down, so it's used only when large text doesn't fit.
             if #available(iOS 16.0, *) {
                 ViewThatFits(in: .vertical) {
-                    content
-                    ScrollView { content }
+                    layout
+                    ScrollView { layout }
                 }
             } else {
-                ScrollView { content }
+                ScrollView { layout }
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -289,7 +315,7 @@ private struct QuickSetupSheetContainer<Picker: View>: View {
         return UIApplication.shared.firstKeyWindow?.safeAreaInsets.bottom ?? 0
     }
 
-    private var content: some View {
+    private var layout: some View {
         VStack(spacing: QuickSetupSheetMetrics.spacing) {
             Text(title)
                 .font(onboardingTheme.typography.title)
@@ -297,14 +323,16 @@ private struct QuickSetupSheetContainer<Picker: View>: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            picker()
+            content()
 
-            Text(footnote)
-                .font(onboardingTheme.typography.small)
-                .foregroundColor(Color(designSystemColor: .textSecondary))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, QuickSetupSheetMetrics.footnoteBottomPadding)
+            if let footnote {
+                Text(footnote)
+                    .font(onboardingTheme.typography.small)
+                    .foregroundColor(Color(designSystemColor: .textSecondary))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, QuickSetupSheetMetrics.footnoteBottomPadding)
+            }
 
             Button(action: { dismiss() }) {
                 Text(UserText.navigationTitleDone)

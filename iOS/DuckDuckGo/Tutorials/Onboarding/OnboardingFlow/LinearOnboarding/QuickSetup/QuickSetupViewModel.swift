@@ -88,6 +88,7 @@ enum QuickSetupRowIcon: Equatable {
 
 /// The default browser row opens iOS Settings, not a sheet.
 enum QuickSetupSheet: Identifiable {
+    case addToDock
     case addressBarPosition
     case addressBarMode
 
@@ -129,6 +130,7 @@ final class QuickSetupViewModel: ObservableObject {
     private let defaultBrowserManager: DefaultBrowserManaging
     private let store: any KeyedStoring<OnboardingStoringKeys>
     private let nextStepsItems: NextStepsItemsVisibility
+    private let tutorialSettings: TutorialSettings
     private let openDefaultBrowserSettings: () -> Void
     private var foregroundCancellable: AnyCancellable?
 
@@ -144,6 +146,7 @@ final class QuickSetupViewModel: ObservableObject {
         defaultBrowserManager: DefaultBrowserManaging,
         store: any KeyedStoring<OnboardingStoringKeys>,
         nextStepsItems: NextStepsItemsVisibility,
+        tutorialSettings: TutorialSettings,
         openDefaultBrowserSettings: @escaping () -> Void,
         isDefaultBrowserCheckSupported: Bool = SystemCheckDefaultBrowserService.isSupported,
         notificationCenter: NotificationCenter = .default
@@ -154,6 +157,7 @@ final class QuickSetupViewModel: ObservableObject {
         self.defaultBrowserManager = defaultBrowserManager
         self.store = store
         self.nextStepsItems = nextStepsItems
+        self.tutorialSettings = tutorialSettings
         self.openDefaultBrowserSettings = openDefaultBrowserSettings
         self.defaultBrowserStatus = store.quickSetupDefaultBrowserStatus ?? (isDefaultBrowserCheckSupported ? .assumedOff : .unknown)
         rows = makeRows()
@@ -174,13 +178,14 @@ final class QuickSetupViewModel: ObservableObject {
             guard defaultBrowserStatus != .on else { return }
             store.quickSetupDefaultBrowserStatus = .checkPending
             openDefaultBrowserSettings()
+        case .addToDock:
+            // Stops the iPad home row reminder. Unlike Settings' Next Steps item, it doesn't hide Add to Dock in Settings or the iPad menu.
+            tutorialSettings.hasOpenedAddToDockFromQuickSetup = true
+            presentedSheet = .addToDock
         case .addressBarPosition:
             presentedSheet = .addressBarPosition
         case .addressBarMode:
             presentedSheet = .addressBarMode
-        case .addToDock:
-            // Each opens its sheet in a follow-up change.
-            break
         }
     }
 

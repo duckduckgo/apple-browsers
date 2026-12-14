@@ -127,13 +127,18 @@ struct QuickSetupViewModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Add to Dock opens no sheet yet", .timeLimit(.minutes(1)))
-    func addToDockOpensNoSheet() {
+    @Test("Add to Dock opens the dock sheet, and closing it returns to the same rows", .timeLimit(.minutes(1)))
+    func addToDockOpensDockSheet() {
         let sut = makeSUT(context: .iPhone)
+        let rowsBefore = sut.rows
 
         sut.rowTapped(.addToDock)
+        #expect(sut.presentedSheet == .addToDock)
 
-        #expect(sut.presentedSheet == nil)
+        sut.presentedSheet = nil
+
+        #expect(sut.rows == rowsBefore)
+        #expect(sut.rows.first { $0.item == .addToDock } == QuickSetupRow(item: .addToDock, icon: .addToDock, value: nil, isTappable: true))
     }
 
     private func makeSUT(
@@ -149,6 +154,7 @@ struct QuickSetupViewModelTests {
             defaultBrowserManager: MockDefaultBrowserManager(),
             store: MockKeyValueStore().keyedStoring(),
             nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
+            tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false),
             openDefaultBrowserSettings: {},
             isDefaultBrowserCheckSupported: true,
             notificationCenter: NotificationCenter()
@@ -418,6 +424,7 @@ struct QuickSetupDefaultBrowserRowTests {
             defaultBrowserManager: checker,
             store: (store ?? self.store).keyedStoring(),
             nextStepsItems: NextStepsItemsVisibility(keyValueStore: nextStepsStore),
+            tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false),
             openDefaultBrowserSettings: openSettings,
             isDefaultBrowserCheckSupported: isCheckSupported,
             notificationCenter: notificationCenter
@@ -462,6 +469,78 @@ private final class CountingDefaultBrowserManager: DefaultBrowserManaging {
 private extension QuickSetupViewModel {
     var defaultBrowserRow: QuickSetupRow {
         rows.first { $0.item == .defaultBrowser }!
+    }
+}
+
+@MainActor
+@Suite("Onboarding Quick Setup Add to Dock sheet")
+struct QuickSetupAddToDockSheetTests {
+
+    private let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: false)
+    private let nextStepsStore = MockThrowingKeyValueStore()
+    private let tapTime = Date().timeIntervalSinceReferenceDate
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Opening the dock sheet on iPad stops the home row reminder", .timeLimit(.minutes(1)))
+    func iPadDockSheetCountsAsSeen() {
+        let manager = makeManager(isIphone: false)
+        let sut = makeSUT(isIPhone: false)
+        #expect(!manager.userHasSeenAddToDockPromoDuringOnboarding)
+
+        sut.rowTapped(.addToDock)
+
+        #expect(manager.userHasSeenAddToDockPromoDuringOnboarding)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("iPhone users count as having seen Add to Dock before the dock sheet opens", .timeLimit(.minutes(1)))
+    func iPhoneCountsAsSeenWithoutSheet() {
+        let manager = makeManager(isIphone: true)
+
+        #expect(manager.userHasSeenAddToDockPromoDuringOnboarding)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Opening the dock sheet keeps Add to Dock in Settings' Next Steps", .timeLimit(.minutes(1)), arguments: [true, false])
+    func dockSheetKeepsNextStepsItem(isIPhone: Bool) {
+        let sut = makeSUT(isIPhone: isIPhone)
+
+        sut.rowTapped(.addToDock)
+
+        // A Next Steps tap hides the item a day later.
+        let twoDaysLater = NextStepsItemsVisibility(keyValueStore: nextStepsStore, now: { [tapTime] in tapTime + 2 * 24 * 60 * 60 })
+        #expect(twoDaysLater.isAddToDockVisible)
+
+        NextStepsItemsVisibility(keyValueStore: nextStepsStore, now: { [tapTime] in tapTime }).recordAddToDockTapped()
+        #expect(!twoDaysLater.isAddToDockVisible)
+    }
+
+    private func makeSUT(isIPhone: Bool) -> QuickSetupViewModel {
+        QuickSetupViewModel(
+            context: .init(isIPhone: isIPhone, selectsSearchAndAI: false, isDuckAIAvailable: true),
+            addressBarPositionStore: AddressBarPositionStore(.top),
+            searchExperienceProvider: MockOnboardingSearchExperienceProvider(),
+            defaultBrowserManager: MockDefaultBrowserManager(),
+            store: MockKeyValueStore().keyedStoring(),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: nextStepsStore, now: { [tapTime] in tapTime }),
+            tutorialSettings: tutorialSettings,
+            openDefaultBrowserSettings: {},
+            isDefaultBrowserCheckSupported: true,
+            notificationCenter: NotificationCenter()
+        )
+    }
+
+    private func makeManager(isIphone: Bool) -> OnboardingManager {
+        OnboardingManager(
+            appDefaults: AppSettingsMock(),
+            featureFlagger: MockFeatureFlagger(),
+            variantManager: MockVariantManager(),
+            isIphone: isIphone,
+            tutorialSettings: tutorialSettings,
+            subscriptionManager: SubscriptionManagerMock(),
+            sharedPixelsStorage: MockKeyValueStore().keyedStoring(),
+            onboardingResumeStepStore: MockKeyValueStore().keyedStoring()
+        )
     }
 }
 

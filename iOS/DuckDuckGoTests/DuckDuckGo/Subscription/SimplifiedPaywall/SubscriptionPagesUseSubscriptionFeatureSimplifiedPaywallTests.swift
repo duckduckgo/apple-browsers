@@ -19,12 +19,11 @@
 
 import XCTest
 import BrowserServicesKit
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import Core
 @_spi(Testing) import PixelKit
 @_spi(Testing) import WideEvent
 import PixelExperimentKit
-@testable import Subscription
 @testable import DuckDuckGo
 import PrivacyConfig
 @_spi(Testing) import Networking

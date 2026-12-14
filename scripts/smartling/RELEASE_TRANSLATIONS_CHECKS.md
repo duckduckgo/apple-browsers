@@ -28,8 +28,10 @@ Only values the pull request adds or changes are checked. The import shouldn't c
 | No format specifier is missing | All | ❌ Needs a fix | `Open in %@` → `Öffnen in`, or `Von % @` |
 | No format specifier is extra | All | ❌ Needs a fix | `and %@` → `%@ und %@` |
 | Each argument keeps its type | All | ❌ Needs a fix | `%@ item` → `%d Element` (types: integer, decimal, object, C string, pointer) |
-| Plural variables match English | `.stringsdict`, `.xcstrings` | ❌ Needs a fix | `%#@items@` → `1$#@items@` (missing) or `%#@sites@` (unknown) |
+| Plural variables match English | `.stringsdict`, `.xcstrings` | ❌ Needs a fix | `%#@items@` → `1$#@items@` (missing), `%#@sites@` (unknown), or `%1$@, %2$#@items@` → `%1$@, %1$#@items@` (another argument) |
 | The plural value type matches English | `.stringsdict` | ❌ Needs a fix | `NSStringFormatValueTypeKey` `d` → `@` (`d` → `ld` passes: both are integers) |
+| Markdown links keep their target | All | ❌ Needs a fix | `[Learn More](ddgQuickLink://…)` → `[Więcej] (ddgQuickLink://…)`, or a translated URL |
+| HTML tags match English | All | ❌ Needs a fix | `Private.<br />Not this?` → `Privado. ¿No?` |
 | Bold `**` markers match English | All | ⚠️ Warning | `Get **more** today` → `Hol dir heute mehr` |
 | The translation isn't empty | All | ⚠️ Warning | `Close` → `` |
 | The translation wasn't removed | All | ⚠️ Warning | `open.in` deleted from `de.lproj` while English still has it |
@@ -41,15 +43,15 @@ Only values the pull request adds or changes are checked. The import shouldn't c
 ### How the comparisons work
 
 - **English:** the release branch's, at the pull request's merge base, so a change the pull request makes to English doesn't hide a broken translation. A file new in the pull request uses its own English. `.strings` and `.stringsdict` files use `en.lproj`, or `Base.lproj` when there's no `en.lproj`. `.xcstrings` files use the `en` localization, or the key when there isn't one.
-- **Specifier positions:** positional specifiers (`%2$@`) keep their position. Unnumbered ones are numbered in order, and an unnumbered plural variable (`%#@files@`) takes a number too, since it reads an argument: `%#@files@ in %@` → `%2$@: %1$#@files@` passes. `%%` is text.
-- **Plural variants:** each variant is compared with every English variant of the same plural. A translated variant may leave out a specifier, such as `Eine Website` for `%d sites`, since languages word their plural categories differently.
+- **Specifier positions:** positional specifiers (`%2$@`) keep their position. Unnumbered ones are numbered in order, and an unnumbered plural variable (`%#@files@`) takes a number too, since it reads an argument: `%#@files@ in %@` → `%2$@: %1$#@files@` passes. In `.xcstrings`, an unnumbered substitution takes its `argNum`. `%%` is text.
+- **Plural variants:** each variant is compared with every English variant of the same plural. Its unnumbered specifiers take the position of its variable in the English format key, since Foundation formats them with that argument: for `%1$@, %2$#@items@`, `%d new` → `%2$d neu` passes and `%1$d neu` fails. A translated variant may leave out a specifier, such as `Eine Website` for `%d sites`, since languages word their plural categories differently.
 - **English without specifiers:** this English is never formatted, so a `%` in the translation is just text: `25%` → `25 %` passes.
 - **Replaced by English:** flagged only when the previous translation differed from English and the text has at least three words. Short strings such as `Tab` often stay the same.
 - **Removed translations:** flagged only when English still has the key. A key deleted from English too is an expected cleanup.
 
 ### Release DRI notifications
 
-The pull request comment starts with `<!-- smartling-release-translations-check verdict=… notified=… -->`. When the script fails, the comment says the check couldn't run and not to merge, with `verdict=error`, so an earlier verdict never stands for an unchecked commit. Each push updates the same comment. The workflow comments on the Translations subtask linked in the pull request's `Task/Issue URL` whenever the verdict differs from the last one posted there, and records the new verdict only once Asana accepts the comment. A failed Asana post is therefore retried on the next run.
+The pull request comment starts with `<!-- smartling-release-translations-check verdict=… notified=… -->`. When the script fails, the comment says the check couldn't run and not to merge, with `verdict=error`, so an earlier verdict never stands for an unchecked commit. Each push updates the same comment. The workflow comments on the Translations subtask linked in the pull request's `Asana:` line whenever the verdict differs from the last one posted there, and records the new verdict only once Asana accepts the comment. A failed Asana post is therefore retried on the next run.
 
 ## Running the tests
 

@@ -65,7 +65,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     private let reporter: SubscriptionDataReporting
     private var debugSettings: any SubscriptionDebugSettingsPersisting
 
-    var keyValueStore: ThrowingKeyValueStoring?
+    let keyValueStore: ThrowingKeyValueStoring
 
     private var subscriptionManager: SubscriptionManager {
         AppDependencyProvider.shared.subscriptionManager
@@ -77,20 +77,23 @@ final class SubscriptionDebugViewController: UITableViewController {
         AppDependencyProvider.shared.subscriptionManager.currentEnvironment
     }
 
-    init?(coder: NSCoder,
-          subscriptionDataReporter: SubscriptionDataReporting,
-          debugSettings: any SubscriptionDebugSettingsPersisting) {
+    init(subscriptionDataReporter: SubscriptionDataReporting,
+         debugSettings: any SubscriptionDebugSettingsPersisting,
+         keyValueStore: ThrowingKeyValueStoring) {
+        self.keyValueStore = keyValueStore
         self.reporter = subscriptionDataReporter
         self.debugSettings = debugSettings
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
     }
     
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError("Use init(coder:subscriptionDataReporter:debugSettings:) instead")
+        fatalError("init(coder:) has not been implemented")
     }
 
     private let titles = [
         Sections.authorization: "Authentication",
+        Sections.backgroundTokenRefresh: "Background Token Refresh",
         Sections.api: "Make API Call",
         Sections.appstore: "App Store",
         Sections.environment: "Environment",
@@ -108,6 +111,7 @@ final class SubscriptionDebugViewController: UITableViewController {
 
     enum Sections: Int, CaseIterable {
         case authorization
+        case backgroundTokenRefresh
         case api
         case appstore
         case environment
@@ -127,6 +131,10 @@ final class SubscriptionDebugViewController: UITableViewController {
         case restoreSubscription
         case clearAuthData
         case showAccountDetails
+    }
+
+    enum BackgroundTokenRefreshRows: Int, CaseIterable {
+        case configure
     }
 
     enum SubscriptionRows: Int, CaseIterable {
@@ -224,7 +232,8 @@ final class SubscriptionDebugViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .value1, reuseIdentifier: "Cell")
 
         cell.textLabel?.textColor = UIColor.label
         cell.detailTextLabel?.text = nil
@@ -241,6 +250,15 @@ final class SubscriptionDebugViewController: UITableViewController {
                 cell.textLabel?.text = "Remove Subscription From This Device"
             case .showAccountDetails:
                 cell.textLabel?.text = "Show Account Details"
+            case .none:
+                break
+            }
+
+        case .backgroundTokenRefresh:
+            switch BackgroundTokenRefreshRows(rawValue: indexPath.row) {
+            case .configure:
+                cell.textLabel?.text = "Intervals and Status"
+                cell.accessoryType = .disclosureIndicator
             case .none:
                 break
             }
@@ -424,6 +442,7 @@ final class SubscriptionDebugViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Sections(rawValue: section) {
         case .authorization: return AuthorizationRows.allCases.count
+        case .backgroundTokenRefresh: return BackgroundTokenRefreshRows.allCases.count
         case .api: return SubscriptionRows.allCases.count
         case .appstore: return AppStoreRows.allCases.count
         case .environment: return EnvironmentRows.allCases.count
@@ -448,6 +467,11 @@ final class SubscriptionDebugViewController: UITableViewController {
             case .restoreSubscription: openSubscriptionRestoreFlow()
             case .clearAuthData: clearAuthData()
             case .showAccountDetails: showAccountDetails()
+            default: break
+            }
+        case .backgroundTokenRefresh:
+            switch BackgroundTokenRefreshRows(rawValue: indexPath.row) {
+            case .configure: showBackgroundTokenRefreshDebug()
             default: break
             }
         case .appstore:
@@ -500,6 +524,17 @@ final class SubscriptionDebugViewController: UITableViewController {
             break
         }
         tableView.deselectRow(at: indexPath, animated: true)
+    }
+
+    private func showBackgroundTokenRefreshDebug() {
+        let featureFlagger = featureFlagger
+        let viewModel = SubscriptionTokenRefreshDebugViewModel(
+            settings: SubscriptionTokenRefreshDebugSettings(keyValueStore: keyValueStore),
+            isFeatureEnabled: { featureFlagger.isFeatureOn(.authBackgroundTokenRefresh) },
+            isInternalUser: { featureFlagger.internalUserDecider.isInternalUser }
+        )
+        let controller = UIHostingController(rootView: SubscriptionTokenRefreshDebugView(viewModel: viewModel))
+        navigationController?.pushViewController(controller, animated: true)
     }
 
     @objc private func debugOverlayToggled(_ sender: UISwitch) {

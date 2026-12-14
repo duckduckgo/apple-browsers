@@ -19,8 +19,7 @@
 import Combine
 import Foundation
 import PrivacyConfig
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 @_spi(Testing) import Networking
 @testable import DuckDuckGo_Privacy_Browser

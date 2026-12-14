@@ -63,7 +63,7 @@ public struct ChromeWebStoreManualUpdateTesting {
     func serverStatus() async throws -> (version: String, processIdentifier: Int32) {
         let data = try await localData(at: "status")
         let status = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard let version = status?["version"] as? String, ["1.0", "2.0"].contains(version),
+        guard let version = status?["version"] as? String, ["1.0", "2.0", "3.0"].contains(version),
               let identifier = status?["pid"] as? NSNumber, identifier.int32Value > 0 else {
             throw CocoaError(.coderReadCorrupt)
         }
@@ -86,6 +86,7 @@ public struct ChromeWebStoreManualUpdateTesting {
                             presenter: ChromeWebStorePresenting,
                             internalSiteHandler: (any WebExtensionInternalSiteHandling)? = nil,
                             isUpdateDiscoveryEnabled: @escaping @MainActor @Sendable () -> Bool = { true },
+                            isUpdatePermissionsPromptEnabled: @escaping @MainActor () -> Bool = { false },
                             updateApplicationPolicy: ((WebExtensionManager) -> (@MainActor (String) -> Bool))? = nil,
                             updateApplicationActivityUpdates: AnyPublisher<Void, Never>? = nil) -> WebExtensionManager {
         let installed = InstalledWebExtensionStore(storage: defaults.keyedStoring())
@@ -97,7 +98,8 @@ public struct ChromeWebStoreManualUpdateTesting {
                                          windowTabProvider: windowTabProvider,
                                          storageProvider: WebExtensionStorageProvider(extensionsDirectory: extensionsDirectory),
                                          installationStore: installed, permissionController: permissions,
-                                         internalSiteHandler: internalSiteHandler, keyValueStore: defaults)
+                                         internalSiteHandler: internalSiteHandler,
+                                         isUpdatePermissionsPromptEnabled: isUpdatePermissionsPromptEnabled, keyValueStore: defaults)
         let catalog = ManualUpdateCatalog()
         let pending = ChromeWebStorePendingUpdateStore(persistentDirectory: extensionsDirectory.appendingPathComponent(".pending-updates"))
         let installer = ChromeWebStoreUpdateInstaller(manager: manager, pendingUpdates: pending,
@@ -186,7 +188,7 @@ private final class ManualUpdateURLProtocol: URLProtocol, URLSessionTaskDelegate
             return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
                 .first(where: { $0.name == "x" })?.value?.contains("id=" + ChromeWebStoreManualUpdateTesting.extensionID) == true
         }
-        return ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip"].contains(url.path)
+        return ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip", "/manual-extension-test/v3.zip"].contains(url.path)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -262,6 +264,12 @@ extension ChromeWebStoreManualUpdateTesting {
     10. Restart the app.
     11. Open the popup.
         Expect: version 2.0 and the saved counter value.
+    12. To test a permission increase, select Offer v3 (3.0) and repeat steps 8–11.
+        v3 also requests the tabs permission and access to https://duckduckgo.com/*.
+
+    To check navigation, open the popup and click Open navigation test tab.
+    In that tab, Try data URL should leave the page and its address unchanged.
+    Open HTTPS should load example.com in the same tab.
 
     Console filter: s:WebExtensions m:update
     Stop Local Server, closing the app, or releasing the menu stops the server and removes its temporary files.
@@ -304,12 +312,23 @@ extension ChromeWebStoreManualUpdateTesting {
       body[data-version="2.0"]{--accent:#81d5a0}}
     </style></head><body><header><img src="icon.png" width="32" height="32" alt=""><h1>Extension Update Test</h1></header>
     <p>Version: <b id="version"></b></p><p>Saved counter: <b id="counter"></b></p><button id="increment">Add 1</button>
+    <p><button id="open-navigation-tab">Open navigation test tab</button></p>
     <p id="status" role="status"></p><script src="popup.js"></script></body></html>"""
+    NAVIGATION_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>Extension Navigation Test</title>
+    <style>body{font:16px system-ui;margin:32px;color-scheme:light dark}</style></head><body>
+    <h1>Extension Navigation Test</h1>
+    <p><a href="data:text/html,%3Ch1%3EUnexpected%20data%20navigation%3C%2Fh1%3E">Try data URL</a></p>
+    <p>The extension page and its address should stay unchanged.</p>
+    <p><a href="https://example.com/">Open HTTPS</a></p>
+    <p>example.com should open in this tab.</p></body></html>"""
     SCRIPT = """(async () => {
       const api = globalThis.browser || globalThis.chrome;
       const version = api.runtime.getManifest().version;
       document.body.dataset.version = version;
       document.getElementById('version').textContent = version;
+      document.getElementById('open-navigation-tab').addEventListener('click', () => {
+        api.tabs.create({url: api.runtime.getURL('navigation.html')});
+      });
       let {counter = 0} = await api.storage.local.get('counter');
       const output = document.getElementById('counter');
       output.textContent = counter;
@@ -331,7 +350,7 @@ extension ChromeWebStoreManualUpdateTesting {
     button:focus-visible{outline:2px solid Highlight;outline-offset:3px}code{font-size:14px}
     </style></head><body><h1>Extension Update Testing</h1><p>Currently offered version</p>
     <p class="version">__OFFERED_VERSION__</p><form class="buttons" method="post" action="/offer">
-    <button name="version" value="1.0">Offer v1 (1.0)</button><button name="version" value="2.0">Offer v2 (2.0)</button>
+    <button name="version" value="1.0">Offer v1 (1.0)</button><button name="version" value="2.0">Offer v2 (2.0)</button><button name="version" value="3.0">Offer v3 (3.0, extra permissions)</button>
     </form><p>This controls what the local server offers. It does not install an update.</p>
     <p>After offering v2, open <code>Debug → Web Extensions → Check for Updates…</code>,
     then click <code>Check for Updates</code> in the window.
@@ -355,14 +374,18 @@ extension ChromeWebStoreManualUpdateTesting {
 
     def make_packages():
         icon = make_icon()
-        for version, filename in [("1.0", "v1.zip"), ("2.0", "v2.zip")]:
+        for version, filename in [("1.0", "v1.zip"), ("2.0", "v2.zip"), ("3.0", "v3.zip")]:
             manifest = {"manifest_version": 3, "name": "Extension Update Test", "version": version,
                         "permissions": ["storage"], "icons": {"64": "icon.png"},
                         "action": {"default_popup": "popup.html", "default_icon": "icon.png"}}
+            if version == "3.0":
+                manifest["permissions"].append("tabs")
+                manifest["host_permissions"] = ["https://duckduckgo.com/*"]
             with zipfile.ZipFile(ROOT / filename, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr("manifest.json", json.dumps(manifest))
                 archive.writestr("popup.html", HTML)
                 archive.writestr("popup.js", SCRIPT)
+                archive.writestr("navigation.html", NAVIGATION_HTML)
                 archive.writestr("icon.png", icon)
 
     def offer(version):
@@ -398,7 +421,7 @@ extension ChromeWebStoreManualUpdateTesting {
                 if tuple(map(int, installed.split("."))) >= tuple(map(int, version.split("."))):
                     update = '<updatecheck status="noupdate"/>'
                 else:
-                    filename = "v1.zip" if version == "1.0" else "v2.zip"
+                    filename = "v" + version.split(".")[0] + ".zip"
                     package = (ROOT / filename).read_bytes()
                     url = "https://clients2.google.com/manual-extension-test/" + filename
                     update = (f'<updatecheck status="ok" version="{version}" codebase="{url}" '
@@ -406,7 +429,7 @@ extension ChromeWebStoreManualUpdateTesting {
                 xml = (f'<gupdate xmlns="http://www.google.com/update2/response" protocol="2.0">'
                        f'<app appid="{EXTENSION_ID}" status="ok">{update}</app></gupdate>')
                 self.send(xml.encode(), "application/xml")
-            elif request.path in ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip"]:
+            elif request.path in ["/manual-extension-test/v1.zip", "/manual-extension-test/v2.zip", "/manual-extension-test/v3.zip"]:
                 self.send((ROOT / request.path.rsplit("/", 1)[1]).read_bytes(), "application/zip")
             else:
                 self.send_error(404)
@@ -427,7 +450,7 @@ extension ChromeWebStoreManualUpdateTesting {
                 self.send_error(400)
                 return
             values = urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8", errors="replace"))
-            if values.get("version") not in [["1.0"], ["2.0"]]:
+            if values.get("version") not in [["1.0"], ["2.0"], ["3.0"]]:
                 self.send_error(400)
                 return
             offer(values["version"][0])
@@ -439,18 +462,18 @@ extension ChromeWebStoreManualUpdateTesting {
     def main():
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("command", choices=["serve", "prepare", "offer"], nargs="?", default="serve")
-        parser.add_argument("version", choices=["1.0", "2.0"], nargs="?")
+        parser.add_argument("version", choices=["1.0", "2.0", "3.0"], nargs="?")
         arguments = parser.parse_args()
         if arguments.command == "offer":
             if arguments.version is None:
-                parser.error("offer requires 1.0 or 2.0")
+                parser.error("offer requires 1.0, 2.0 or 3.0")
             offer(arguments.version)
             print("Offering version " + arguments.version)
             return
         make_packages()
         if arguments.command == "prepare":
             offer("1.0")
-            print("Prepared v1.zip and v2.zip")
+            print("Prepared v1.zip, v2.zip and v3.zip")
             return
         if not STATE.exists():
             offer("1.0")

@@ -23,12 +23,12 @@ import AIChat
 import DuckUI
 import DesignResourcesKitIcons
 
-/// Empty state for the native Duck.ai chat-history sheet — illustration, headline,
-/// and a primary "Open Duck.ai" button.
+/// Empty state for the native Duck.ai chat-history sheet — illustration and headline,
+/// plus an "Open Duck.ai" button in the original layout.
 struct AIChatHistoryEmptyStateView: View {
 
     @ObservedObject var viewModel: AIChatHistoryViewModel
-    /// The iPad sidebar leaves it out: its toolbar keeps New Chat, and Duck.ai is already open beside it.
+    /// The redesign leaves it out: New Chat stays in its toolbar, so two buttons would do the same thing.
     var showsOpenButton = true
 
     var body: some View {

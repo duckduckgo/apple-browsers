@@ -70,7 +70,10 @@ public enum NativeMessagingFraming {
     }
 
     /// Decodes the payload of a frame.
+    ///
+    /// Chrome accepts any JSON value from a host, not only an object or an array. Proton Pass's
+    /// host answers with a JSON string that holds serialized JSON, so fragments are allowed.
     public static func decodePayload(_ payload: Data) throws -> Any {
-        try JSONSerialization.jsonObject(with: payload)
+        try JSONSerialization.jsonObject(with: payload, options: .fragmentsAllowed)
     }
 }

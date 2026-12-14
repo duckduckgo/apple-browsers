@@ -1,5 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="96" height="160" fill="none" viewBox="0 0 96 160">
-  <path fill="#F8F8F8" d="M0 0h96v160H0z"/>
   <g filter="url(#a)">
     <path fill="#fff" d="M10.151 35.708A5.71 5.71 0 0 1 15.86 30h64.28a5.708 5.708 0 1 1 0 11.416H15.86a5.71 5.71 0 0 1-5.709-5.708"/>
   </g>

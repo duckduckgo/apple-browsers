@@ -35,6 +35,7 @@ import Persistence
 import PixelKit
 import PrivacyConfig
 import PrivacyDashboard
+import SegmentSkipPrefixList
 import Subscription
 import SwiftUI
 import Utilities
@@ -848,6 +849,15 @@ extension AppDelegate {
         bookmarkManager.remove(objectsWithUUIDs: favoriteIDs, undoManager: nil)
     }
 
+    /// Checks now, even with the feature off.
+    @objc func forceRefreshSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.forceRefresh() }
+    }
+
+    @objc func clearSegmentSkipPrefixList(_ sender: Any?) {
+        Task { [segmentSkipPrefixList] in await segmentSkipPrefixList.clearStoredList() }
+    }
+
     @objc func resetDuckPlayerOverlayInteractions(_ sender: Any?) {
         duckPlayer.preferences.youtubeOverlayAnyButtonPressed = false
         duckPlayer.preferences.youtubeOverlayInteracted = false
@@ -1051,6 +1061,9 @@ extension AppDelegate {
     }
 
     @objc func resetInstallStatistics() {
+        // A private store, so that only the database changes. `LocalPixelDataStore.shared` keeps the values until the
+        // app quits. If it lost them now, `StatisticsLoader` would request install statistics again at the next page
+        // load, and the next launch would not be a first launch.
         let pixelDataStore = LocalPixelDataStore(database: Application.appDelegate.database.db)
         pixelDataStore.removeValue(forKey: "stats.atb.key")
         pixelDataStore.removeValue(forKey: "stats.installdate.key")

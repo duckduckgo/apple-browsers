@@ -27,7 +27,7 @@ content_fingerprint() {
     find . -type f ! -path '*/_CodeSignature/*' ! -path './Contents/Info.plist' -print0 \
         | LC_ALL=C sort -z \
         | while IFS= read -r -d '' file; do
-            if file -b "${file}" | grep -q 'Mach-O'; then
+            if [[ "$(file -b "${file}")" == *Mach-O* ]]; then
                 printf '%s ' "${file}"
                 dwarfdump --uuid "${file}" | awk '{ print $2, $3 }' | LC_ALL=C sort | tr '\n' ' '
                 printf '\n'

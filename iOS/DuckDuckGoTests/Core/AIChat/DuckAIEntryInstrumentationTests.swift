@@ -31,10 +31,8 @@ final class DuckAIEntryInstrumentationTests {
     private var clock = Date(timeIntervalSince1970: 1_000)
     private let wideEvent = WideEventMock()
 
-    private func makeSUT(isEnabled: Bool = true,
-                         completeOrphanedFlowsOnInit: Bool = false) -> DefaultDuckAIEntryInstrumentation {
+    private func makeSUT(completeOrphanedFlowsOnInit: Bool = false) -> DefaultDuckAIEntryInstrumentation {
         DefaultDuckAIEntryInstrumentation(wideEvent: wideEvent,
-                                          isEnabled: { isEnabled },
                                           now: { [unowned self] in clock },
                                           completeOrphanedFlowsOnInit: completeOrphanedFlowsOnInit)
     }
@@ -125,14 +123,6 @@ final class DuckAIEntryInstrumentationTests {
         sut.entryStarted(source: .browsingMenuNTP, hasPrompt: false, voice: true, surface: .duckAITab, chatState: nil)
         #expect(started.first?.source == "browsing_menu_ntp")
         #expect(started.first?.jsonParameters()["feature.data.ext.voice"] as? Bool == true)
-    }
-
-    @available(iOS 16, *)
-    @Test("When the flag is off then no entry starts", .timeLimit(.minutes(1)))
-    func flagOffStartsNothing() {
-        let sut = makeSUT(isEnabled: false)
-        startTabEntry(sut)
-        #expect(started.isEmpty)
     }
 
     @available(iOS 16, *)

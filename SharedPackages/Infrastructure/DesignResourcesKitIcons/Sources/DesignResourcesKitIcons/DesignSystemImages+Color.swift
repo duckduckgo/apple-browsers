@@ -54,7 +54,11 @@ public extension DesignSystemImages {
             public static var databroker: DesignSystemImage { .init(resource: .databrokerColor16) }
             public static var defaultBrowser: DesignSystemImage { .init(resource: .browserDefaultColor16) }
             public static var defaultBrowserAlt: DesignSystemImage { .init(resource: .defaultBrowserAltColor16) }
+            public static var deviceAllSoftAlert: DesignSystemImage { .init(resource: .deviceAllSoftAlertColor16) }
+            public static var deviceLaptopRemoved: DesignSystemImage { .init(resource: .deviceLaptopRemovedColor16) }
+            public static var deviceMobileBlocked: DesignSystemImage { .init(resource: .deviceMobileBlockedColor16) }
             public static var deviceMobileProtection: DesignSystemImage { .init(resource: .deviceMobileProtectionColor16) }
+            public static var deviceTabletSoftAlert: DesignSystemImage { .init(resource: .deviceTabletSoftAlertColor16) }
             public static var document: DesignSystemImage { .init(resource: .documentColor16) }
             public static var downloads: DesignSystemImage { .init(resource: .downloadsColor16) }
             public static var duckAI: DesignSystemImage { .init(resource: .duckDuckGoAiColor16) }
@@ -76,6 +80,7 @@ public extension DesignSystemImages {
             public static var folder: DesignSystemImage { .init(resource: .folderColor16) }
             public static var folderWin: DesignSystemImage { .init(resource: .folderWinColor16) }
             public static var globe: DesignSystemImage { .init(resource: .globeColor16) }
+            public static var globeSoftAlert: DesignSystemImage { .init(resource: .globeSoftAlertColor16) }
             public static var heart: DesignSystemImage { .init(resource: .heartColor16) }
             public static var heartGrey: DesignSystemImage { .init(resource: .heartGreyColor16) }
             public static var hideAIGeneratedImages: DesignSystemImage { .init(resource: .imageAIBlocked16) }
@@ -242,6 +247,7 @@ public extension DesignSystemImages {
 
         public enum Size72 {
             public static var fire: DesignSystemImage { .init(resource: .fireColor72) }
+            public static var syncActivity: DesignSystemImage { .init(resource: .syncActivityColor72) }
         }
 
         public enum Size96 {

@@ -48,7 +48,6 @@ final class PrivacyDashboardViewController: NSViewController {
     private let contentBlocking: ContentBlockingProtocol
     private let networkSignalsProvider: NetworkSignalsProviding
     private let memoryPressureProvider: MemoryPressureProviding
-    private let featureFlagger: FeatureFlagger
 
     private let scriptStyleProvider: ScriptStyleProviding
     private var cancellables = Set<AnyCancellable>()
@@ -96,8 +95,7 @@ final class PrivacyDashboardViewController: NSViewController {
          themeManager: ThemeManaging = NSApp.delegateTyped.themeManager,
          webTrackingProtectionPreferences: WebTrackingProtectionPreferences,
          networkSignalsProvider: NetworkSignalsProviding = NSApp.delegateTyped.networkSignalsProvider,
-         memoryPressureProvider: MemoryPressureProviding = NSApp.delegateTyped.memoryPressureProvider,
-         featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger
+         memoryPressureProvider: MemoryPressureProviding = NSApp.delegateTyped.memoryPressureProvider
     ) {
         let toggleReportingConfiguration = ToggleReportingConfiguration(privacyConfigurationManager: contentBlocking.privacyConfigurationManager)
         let toggleReportingFeature = ToggleReportingFeature(toggleReportingConfiguration: toggleReportingConfiguration)
@@ -113,7 +111,6 @@ final class PrivacyDashboardViewController: NSViewController {
         self.contentBlocking = contentBlocking
         self.networkSignalsProvider = networkSignalsProvider
         self.memoryPressureProvider = memoryPressureProvider
-        self.featureFlagger = featureFlagger
         // swiftlint:disable:next force_cast
         self.rulesUpdateObserver = ContentBlockingRulesUpdateObserver(userContentUpdating: (contentBlocking as! AppContentBlocking).userContentUpdating)
 
@@ -434,17 +431,12 @@ extension PrivacyDashboardViewController {
         var loadedWebExtensions: String?
         var adBlockingScriptletsVersion: String?
         var cpmExtensionLoaded = false
-        var cpmExtensionDroppedCallbacks = 0
         if #available(macOS 15.4, *), let webExtensionManager = NSApp.delegateTyped.webExtensionManager {
             loadedWebExtensions = webExtensionManager.loadedWebExtensionsString()
             adBlockingScriptletsVersion = webExtensionManager.adBlockingScriptletsVersion()
             cpmExtensionLoaded = webExtensionManager.isAutoconsentExtensionLoaded
-            cpmExtensionDroppedCallbacks = webExtensionManager.eventsListener.droppedCallbacksCount
         }
-        let cookieConsentInfo = currentTab.privacyInfo?.cookieConsentManaged?.withCPMRuntimeInfo(
-            extensionLoaded: cpmExtensionLoaded,
-            droppedCallbacks: cpmExtensionDroppedCallbacks
-        )
+        let cookieConsentInfo = currentTab.privacyInfo?.cookieConsentManaged?.withCPMRuntimeInfo(extensionLoaded: cpmExtensionLoaded)
 
         let websiteBreakage = BrokenSiteReport(siteUrl: currentURL,
                                                category: category.lowercased(),
@@ -487,9 +479,9 @@ extension PrivacyDashboardViewController {
         return websiteBreakage
     }
 
-    /// `nil` when page signals are disabled or the URL has no host.
+    /// `nil` when the URL has no host.
     private func resolveDNS(siteURL: URL) async -> DNSResolution? {
-        guard featureFlagger.isFeatureOn(.pageSignals), let host = siteURL.host else {
+        guard let host = siteURL.host else {
             return nil
         }
 

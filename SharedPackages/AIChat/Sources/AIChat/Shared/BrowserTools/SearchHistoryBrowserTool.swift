@@ -119,7 +119,8 @@ public final class SearchHistoryBrowserTool: BrowserTool {
                 return true
             }
             .compactMap { visit -> (Visit, HistoryEntry)? in
-                guard let entry = visit.historyEntry else { return nil }
+                guard let entry = visit.historyEntry,
+                      ["http", "https"].contains(entry.url.scheme?.lowercased() ?? "") else { return nil }
                 return (visit, entry)
             }
             .filter { _, entry in

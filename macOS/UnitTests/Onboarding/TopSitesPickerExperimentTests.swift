@@ -17,6 +17,7 @@
 //
 
 import FeatureFlags_macOS
+import PixelExperimentKit
 import PrivacyConfig
 import XCTest
 
@@ -90,9 +91,30 @@ final class TopSitesPickerExperimentTests: XCTestCase {
 
         XCTAssertTrue(isOffered)
     }
+
+    func testFireOnboardingCompletedMetric_FiresOnboardingCompletedForEachWindow() {
+        var firedPixels: [FiredPixel] = []
+        let experiment = makeExperiment(featureFlagger: flagger(cohort: .treatment, isAlreadyAssigned: true), favoritesCount: 0) { subfeatureID, metric, window, value in
+            firedPixels.append(FiredPixel(subfeatureID: subfeatureID, metric: metric, window: window, value: value))
+        }
+
+        experiment.fireOnboardingCompletedMetric()
+
+        XCTAssertEqual(firedPixels, [0...1, 0...5, 0...7].map(onboardingCompletedPixel(window:)))
+    }
 }
 
 private extension TopSitesPickerExperimentTests {
+    struct FiredPixel: Equatable {
+        let subfeatureID: SubfeatureID
+        let metric: String
+        let window: ConversionWindow
+        let value: String
+    }
+
+    func onboardingCompletedPixel(window: ConversionWindow) -> FiredPixel {
+        FiredPixel(subfeatureID: MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment.rawValue, metric: "onboarding_completed", window: window, value: "1")
+    }
 
     func flagger(
         cohort: FeatureFlag.OnboardingFavoritesStepCohort?,
@@ -106,11 +128,15 @@ private extension TopSitesPickerExperimentTests {
         )
     }
 
-    func makeExperiment(featureFlagger: MockFeatureFlagger, favoritesCount: Int) -> TopSitesPickerExperiment {
+    func makeExperiment(
+        featureFlagger: MockFeatureFlagger,
+        favoritesCount: Int,
+        fireExperimentPixel: @escaping TopSitesPickerExperiment.FireExperimentPixel = { _, _, _, _ in }
+    ) -> TopSitesPickerExperiment {
         let favorites = (0..<favoritesCount).map {
             Bookmark(id: UUID().uuidString, url: "https://site\($0).com/", title: "Site \($0)", isFavorite: true)
         }
         let bookmarkManager = MockBookmarkManager(list: BookmarkList(entities: favorites, favorites: favorites))
-        return TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager)
+        return TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager, fireExperimentPixel: fireExperimentPixel)
     }
 }

@@ -79,6 +79,15 @@ final class SearchURLBuilderTests: XCTestCase {
         XCTAssertEqual(url.absoluteString, "https://duckduckgo.com/?q=a%2Bb+%2F+c%26d&t=ddg_ios")
     }
 
+    func testWhenAtbChangesThenSearchReadsTheLatestValue() {
+        let builder = SearchURLBuilder(searchBaseURL: searchBaseURL, isPad: false) { self.atbWithVariant }
+
+        XCTAssertNil(builder.makeSearchURL(query: "two words").getParameter(named: "atb"))
+        atbWithVariant = "v123-4ru"
+        XCTAssertEqual(builder.makeSearchURL(query: "two words").getParameter(named: "atb"), "v123-4ru")
+        XCTAssertEqual(builder.makeSearchURL(query: "example.com").absoluteString, "http://example.com")
+    }
+
     func testSearchUrlCreatesSearchUrlWhenFloatingPointNumberIsPassed() {
         let url = makeSearchURLBuilder().makeSearchURL(query: "1.4")
         XCTAssertEqual(url.getParameter(named: "q"), "1.4")

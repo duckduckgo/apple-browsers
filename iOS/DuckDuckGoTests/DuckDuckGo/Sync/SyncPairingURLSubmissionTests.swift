@@ -77,4 +77,15 @@ final class SyncPairingURLSubmissionTests: XCTestCase {
             XCTAssertNil(SyncPairingURL(addressBarQuery: input, syncService: MockDDGSyncing(), featureFlagger: flagger, useUnifiedLogic: false), input)
         }
     }
+
+    func testPairingLinksThatRepeatAParameterAreParsedWithTheFirstValue() throws {
+        let legacyURL = try XCTUnwrap(URL(string: "https://duckduckgo.com/sync/pairing/#&code=first&deviceName=Mac&code=second&deviceName=Other"))
+        let legacyInfo = try XCTUnwrap(PairingInfo(url: legacyURL))
+        XCTAssertEqual(legacyInfo.base64Code, "first===")
+        XCTAssertEqual(legacyInfo.deviceName, "Mac")
+
+        let pairingV2URL = try XCTUnwrap(URL(string: "https://duckduckgo.com/sync/pairing/#&code2=abc&code2=def"))
+        XCTAssertTrue(PairingInfo.isPairingV2URL(pairingV2URL))
+        XCTAssertEqual(PairingInfo(url: pairingV2URL)?.isPairingV2, true)
+    }
 }

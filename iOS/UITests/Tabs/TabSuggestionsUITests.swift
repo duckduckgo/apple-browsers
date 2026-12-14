@@ -21,10 +21,8 @@ import XCTest
 
 final class TabSuggestionsUITests: UITestCase {
 
-    override var additionalLaunchEnvironment: [String: String] {
-        super.additionalLaunchEnvironment.merging([
-            "UITEST_DISABLE_ANIMATIONS": "1"
-        ]) { _, new in new }
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
     }
 
     func testWhenOpenTabSuggestionIsSelectedThenExistingTabIsShown() throws {

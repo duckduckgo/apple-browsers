@@ -208,6 +208,9 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
         }
 
         popupWebView.configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // WebKit turns this on for popups, so a dark popup without `color-scheme` gets white text and dark controls.
+        // Off, the popup only sees the theme through `prefers-color-scheme`, as in Chrome.
+        popupWebView.useSystemAppearance = false
         // WebKit's popover doesn't follow the app's theme on its own, so it takes the app's, also when it changes.
         popupAppearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.initial, .new]) { [weak popupPopover, weak popupWebView] app, _ in
             MainActor.assumeMainThread {
@@ -215,6 +218,9 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
                 popupWebView?.appearance = app.effectiveAppearance
             }
         }
+        // WebKit sizes the popover only when the popup's size settles after its page loads. A page that takes
+        // its final size before then, like Bitwarden's, gets the 50x50 minimum, so the popover takes the size here.
+        popupPopover.contentViewController?.preferredContentSize = popupWebView.intrinsicContentSize
         willPresentPopup(popupPopover, for: context)
         popupPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
 

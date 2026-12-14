@@ -1349,7 +1349,7 @@ class MockAIChatTabOpener: AIChatTabOpening {
             break
         case .mode:
             break
-        case .openSettings:
+        case .openSettings, .defaultModelSettings:
             break
         }
 

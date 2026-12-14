@@ -103,7 +103,7 @@ extension OmniBarState {
     var allowCustomization: Bool { true }
 
     var showRefreshOutsideAddressBar: Bool {
-        hasLargeWidth
+        hasLargeWidth && dependencies.isRefreshButtonEnabled
     }
 }
 

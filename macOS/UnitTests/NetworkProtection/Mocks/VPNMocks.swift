@@ -20,7 +20,7 @@ import Foundation
 import Combine
 import VPN
 import NetworkProtectionUI
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 final class MockVPNUpsellUserDefaultsPersistor: VPNUpsellUserDefaultsPersisting {

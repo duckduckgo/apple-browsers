@@ -65,18 +65,14 @@ final class DefaultDuckAIEntryInstrumentation: DuckAIEntryInstrumentation {
     }
 
     private let wideEvent: WideEventManaging
-    /// Read per entry rather than cached, so turning the flag off remotely lands without a relaunch.
-    private let isEnabled: () -> Bool
     private let now: () -> Date
     private var activeEntry: ActiveEntry?
     private var pendingExit: DuckAISessionWideEventData.ExitTrigger?
 
     init(wideEvent: WideEventManaging,
-         isEnabled: @escaping () -> Bool = { true },
          now: @escaping () -> Date = Date.init,
          completeOrphanedFlowsOnInit: Bool = false) {
         self.wideEvent = wideEvent
-        self.isEnabled = isEnabled
         self.now = now
 
         if completeOrphanedFlowsOnInit {
@@ -92,7 +88,6 @@ final class DefaultDuckAIEntryInstrumentation: DuckAIEntryInstrumentation {
         if let entry = activeEntry {
             end(entry, reason: .newEntry)
         }
-        guard isEnabled() else { return }
 
         let data = DuckAIEntryWideEventData(source: source, hasPrompt: hasPrompt, voice: voice, chatState: chatState, surface: surface, startedAt: now())
         activeEntry = ActiveEntry(data: data)

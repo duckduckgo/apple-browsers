@@ -87,7 +87,7 @@ final class DaxGreetingServiceTests: XCTestCase {
         inputs.context = DaxGreetingContext(isFirstOpenOfDay: true,
                                            isTrackerOrAdBlockingEnabled: true, isAIChatEnabled: true)
         XCTAssertEqual(inputs.makeService().getGreeting(), DaxGreeting.friday.text)
-        XCTAssertEqual(inputs.draws, [0..<18])
+        XCTAssertEqual(inputs.draws, [0..<17])
     }
 
     func testWhenTimeIsAtWindowBoundaryThenCorrectGreetingIsEligible() {

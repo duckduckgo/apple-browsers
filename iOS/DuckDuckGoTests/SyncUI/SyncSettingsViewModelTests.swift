@@ -599,7 +599,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await sut.syncAnotherDeviceFromConnectingSheet()
 
-        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [.anotherDevicePromptOptionTapped(.syncAnotherDevice)])
+        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
+            .anotherDevicePromptOptionTapped(.syncAnotherDevice),
+            .anotherDevicePromptOptionAccepted(.syncAnotherDevice)
+        ])
     }
 
     func testWhenSyncThisDeviceOnlyFromConnectingSheetThenFiresOptionTappedPixelForThisDeviceOnly() async {
@@ -608,7 +611,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await sut.syncThisDeviceOnlyFromConnectingSheet()
 
-        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [.anotherDevicePromptOptionTapped(.thisDeviceOnly)])
+        XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
+            .anotherDevicePromptOptionTapped(.thisDeviceOnly),
+            .anotherDevicePromptOptionAccepted(.thisDeviceOnly)
+        ])
     }
 
     func testWhenAnotherDevicePromptIsDismissedWithoutSelectionThenFiresPromptDismissedPixel() {
@@ -634,7 +640,8 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
             .anotherDevicePromptShown,
-            .anotherDevicePromptOptionTapped(.syncAnotherDevice)
+            .anotherDevicePromptOptionTapped(.syncAnotherDevice),
+            .anotherDevicePromptOptionAccepted(.syncAnotherDevice)
         ])
     }
 
@@ -650,7 +657,8 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [
             .anotherDevicePromptShown,
-            .anotherDevicePromptOptionTapped(.thisDeviceOnly)
+            .anotherDevicePromptOptionTapped(.thisDeviceOnly),
+            .anotherDevicePromptOptionAccepted(.thisDeviceOnly)
         ])
     }
 
@@ -897,6 +905,25 @@ final class SyncSettingsViewModelTests: XCTestCase {
         await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
 
         XCTAssertEqual(delegate.authenticateUserCallCount, 1)
+    }
+
+    func testWhenImprovedPairingFlowOffAndAutoRestoreResumeAuthenticationFailsThenTheResultIsReportedForSessionRestore() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        delegate.isPreservedAccountPromptNeededValue = true
+        delegate.isUserAuthenticationPromptNeeded = true
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: false)
+        await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
+        delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
+        let authenticationFinished = expectation(description: "Authentication finished")
+        delegate.onAuthenticateUserFinished = { authenticationFinished.fulfill() }
+
+        sut.startAutoRestore()
+
+        await fulfillment(of: [authenticationFinished], timeout: 1.0)
+        await Task.yield()
+        XCTAssertEqual(delegate.authenticateUserCallCountsWhenDeviceAuthWillAppear.last, 1)
+        XCTAssertEqual(delegate.firedAuthenticationResultEvents.last, .authenticationResult(.failed, source: .sessionRestore))
+        XCTAssertEqual(delegate.showRecoveringDataAutoRestoreCallCount, 0)
     }
 
     func testWhenImprovedPairingFlowOnAndBeginRecoverFlowThenRecoverSheetIsShownWithoutAuthentication() async {
@@ -1452,6 +1479,47 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.authenticateUserCallCountsWhenDeviceAuthWillAppear.isEmpty)
     }
 
+    func testWhenSetupAuthenticationPassesAfterThePromptThenDelegateIsToldItWasOutsideTheGracePeriod() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        delegate.isUserAuthenticationPromptNeeded = true
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        _ = await sut.commonAuthenticate(setupSource: .settingsNotSynced)
+
+        XCTAssertEqual(delegate.deviceAuthPassedWithinGracePeriod, [false])
+    }
+
+    func testWhenSetupAuthenticationPassesWithoutThePromptThenDelegateIsToldItWasWithinTheGracePeriod() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        delegate.isUserAuthenticationPromptNeeded = false
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        _ = await sut.commonAuthenticate(setupSource: .settingsNotSynced)
+
+        XCTAssertEqual(delegate.deviceAuthPassedWithinGracePeriod, [true])
+    }
+
+    func testWhenSetupAuthenticationFailsThenDelegateIsNotToldItPassed() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        delegate.isUserAuthenticationPromptNeeded = true
+        delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        _ = await sut.commonAuthenticate(setupSource: .settingsNotSynced)
+
+        XCTAssertTrue(delegate.deviceAuthPassedWithinGracePeriod.isEmpty)
+    }
+
+    func testWhenNonSetupAuthenticationPassesThenDelegateIsNotToldItPassed() async {
+        let delegate = MockSyncSettingsViewModelDelegate()
+        delegate.isUserAuthenticationPromptNeeded = true
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
+
+        _ = await sut.commonAuthenticate()
+
+        XCTAssertTrue(delegate.deviceAuthPassedWithinGracePeriod.isEmpty)
+    }
+
     func testWhenNonSetupAuthenticationSucceedsThenAuthenticationResultIsNotFired() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
@@ -1512,6 +1580,20 @@ final class SyncSettingsViewModelTests: XCTestCase {
         cancellable.cancel()
     }
 
+    func testOnlyThisDeviceIsSyncedRequiresExactlyOneDeviceAndItMustBeCurrent() {
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler())
+        let current = SyncSettingsViewModel.Device(id: "1", name: "iPhone", type: "phone", isThisDevice: true)
+        let other = SyncSettingsViewModel.Device(id: "2", name: "Mac", type: "desktop", isThisDevice: false)
+
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+        sut.devices = [other]
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+        sut.devices = [current]
+        XCTAssertTrue(sut.isOnlyThisDeviceSynced)
+        sut.devices = [current, other]
+        XCTAssertFalse(sut.isOnlyThisDeviceSynced)
+    }
+
     func testWhenOnlyThisDeviceIsSyncedThenDeleteServerDataIsSelectedByDefault() {
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), isImprovedPairingFlowEnabled: true)
         sut.devices = [.init(id: "1", name: "iPhone", type: "phone", isThisDevice: true)]
@@ -1551,10 +1633,14 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
 private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDelegate {
 
+    func dismissPendingLoginEventsOnActivityOpen() {}
+    func dismissPendingLoginEvents(withIDs ids: Set<String>) {}
+
     var authenticateUserCallCount = 0
     var authenticationError: Error?
     var isUserAuthenticationPromptNeeded = false
     private(set) var authenticateUserCallCountsWhenDeviceAuthWillAppear: [Int] = []
+    private(set) var deviceAuthPassedWithinGracePeriod: [Bool] = []
     var isPreservedAccountPromptNeededValue = false
     var startedSyncSetupAttempts: [SyncSettingsViewModel.PreservedAccountContinuation] = []
     var authenticateUserCallCountAtLastAttemptStart: Int?
@@ -1604,6 +1690,10 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
 
     func syncSetupDeviceAuthWillAppear() {
         authenticateUserCallCountsWhenDeviceAuthWillAppear.append(authenticateUserCallCount)
+    }
+
+    func syncSetupDeviceAuthPassed(withinGracePeriod: Bool) {
+        deviceAuthPassedWithinGracePeriod.append(withinGracePeriod)
     }
 
     func authenticateUser() async throws {

@@ -62,6 +62,7 @@ struct AsyncHeadlessWebViewSettings {
         // Allow Stripe (checkout and billing)
         allowedDomains.insert("checkout.stripe.com")
         allowedDomains.insert("billing.stripe.com")
+        allowedDomains.insert("js.stripe.com")
 
         // For internal user allow these domains as required for DUO based authentication flow
         if isInternalUser {

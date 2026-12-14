@@ -118,7 +118,7 @@ final class AutoClearServiceTests {
         // Then
         #expect(mockAutoClear.isClearingDueCalled)
         #expect(!mockAutoClear.clearDataDueToTimeExpiredCalled)
-        #expect(mockOverlayWindowManager.removeNonAuthenticationOverlayCalled)
+        #expect(mockOverlayWindowManager.removeBlankSnapshotWindowCalled)
     }
 
     @Test("suspend() should display blank snapshot and should start clearing timer")
@@ -165,7 +165,7 @@ final class AutoClearServiceTests {
         await autoClearService.waitForDataCleared()
 
         // Then
-        #expect(mockOverlayWindowManager.removeNonAuthenticationOverlayCalled)
+        #expect(mockOverlayWindowManager.removeBlankSnapshotWindowCalled)
     }
 
 }

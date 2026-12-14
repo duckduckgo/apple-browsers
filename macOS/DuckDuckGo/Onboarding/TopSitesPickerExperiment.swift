@@ -17,6 +17,8 @@
 //
 
 import FeatureFlags_macOS
+import PixelExperimentKit
+import PixelKit
 import PrivacyConfig
 
 protocol TopSitesPickerExperimentProtocol {
@@ -25,16 +27,33 @@ protocol TopSitesPickerExperimentProtocol {
     /// Enrols users with fewer than 5 favorites and returns whether they're in treatment.
     /// The page asks when the user reaches the step, after the import step, so imported favorites count.
     func shouldShowStep() -> Bool
+    /// Fires the `onboarding_completed` guardrail metric. The framework fires it only for enrolled users.
+    func fireOnboardingCompletedMetric()
 }
 
 final class TopSitesPickerExperiment: TopSitesPickerExperimentProtocol {
+    typealias FireExperimentPixel = (
+        _ subfeatureID: SubfeatureID,
+        _ metric: String,
+        _ conversionWindowDays: ConversionWindow,
+        _ value: String
+    ) -> Void
+
     private let favoritesLimitForEnrolment = 5
+    private let onboardingCompletedMetric = "onboarding_completed"
+    private let onboardingCompletedWindows: [ConversionWindow] = [0...1, 0...5, 0...7]
     private let featureFlagger: FeatureFlagger
     private let bookmarkManager: BookmarkManager
+    private let fireExperimentPixel: FireExperimentPixel
 
-    init(featureFlagger: FeatureFlagger, bookmarkManager: BookmarkManager) {
+    init(
+        featureFlagger: FeatureFlagger,
+        bookmarkManager: BookmarkManager,
+        fireExperimentPixel: @escaping FireExperimentPixel = PixelKit.fireExperimentPixel
+    ) {
         self.featureFlagger = featureFlagger
         self.bookmarkManager = bookmarkManager
+        self.fireExperimentPixel = fireExperimentPixel
     }
 
     /// Control users get the step listed too, so both cohorts see the same onboarding until they reach it.
@@ -49,6 +68,12 @@ final class TopSitesPickerExperiment: TopSitesPickerExperimentProtocol {
         guard favoritesCount < favoritesLimitForEnrolment else { return false }
         let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingFavoritesStepExperiment) as? FeatureFlag.OnboardingFavoritesStepCohort
         return cohort == .treatment
+    }
+
+    func fireOnboardingCompletedMetric() {
+        for window in onboardingCompletedWindows {
+            fireExperimentPixel(MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment.rawValue, onboardingCompletedMetric, window, "1")
+        }
     }
 
     private var assignedCohort: FeatureFlag.OnboardingFavoritesStepCohort? {

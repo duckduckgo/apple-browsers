@@ -579,13 +579,14 @@ final class UnifiedToggleInputCoordinatorPerTabStateTests: XCTestCase {
         XCTAssertEqual(sut.viewController.attachmentValidationMessage, UserText.aiChatAttachmentFileTooManyPages(maxPagesPerFile: 8))
     }
 
-    func test_submitPrompt_whenValidationFails_preservesStoreTextAndAttachments() {
+    func test_submitPrompt_whenBlockedForLength_preservesStoreTextAndAttachments() {
         let store = FakeInputStateStore()
         let sut = makeSUT(stateStore: store)
-        sut.modelStore.models = [makeModel(id: "file-model", access: true, supportedFileTypes: ["application/pdf"])]
+        sut.modelStore.models = [makeModelWithTools(id: "image-model", supportsImageUpload: true)]
         sut.modelStore.attachmentLimits = makeLimits()
         sut.activateForTab("tab-A")
-        sut.addFileAttachment(makeFileAttachment())
+        sut.updateInputMode(.aiChat, animated: false)
+        sut.addImageAttachment(image: UIImage(), fileName: "x.jpg")
         let text = String(repeating: "a", count: 4_501)
         sut.setText(text)
 
@@ -593,7 +594,6 @@ final class UnifiedToggleInputCoordinatorPerTabStateTests: XCTestCase {
 
         XCTAssertEqual(store.states["tab-A"]?.text, text)
         XCTAssertEqual(store.states["tab-A"]?.attachments.count, 1)
-        XCTAssertTrue(store.states["tab-A"]?.attachments.first?.isFile ?? false)
     }
 
     // Regression: user keystrokes flow through unifiedToggleInputVC(_:didChangeText:),

@@ -164,7 +164,8 @@ final class FaviconImageCache: FaviconImageCaching {
                 await MainActor.run {
                     NotificationCenter.default.postFaviconCacheUpdated(
                         faviconURLs: Set(favicons.map(\.url)),
-                        documentURLs: favicons.map(\.documentUrl)
+                        documentURLs: favicons.map(\.documentUrl),
+                        imagesByURL: favicons.reduce(into: [:]) { $0[$1.url] = $1.image }
                     )
                 }
             } catch {
@@ -218,7 +219,9 @@ final class FaviconImageCache: FaviconImageCaching {
         }
         if let image {
             cacheImage(image, for: faviconUrl)
-            NotificationCenter.default.postFaviconCacheUpdated(faviconURLs: [metadata.url], documentURLs: [metadata.documentUrl])
+            NotificationCenter.default.postFaviconCacheUpdated(faviconURLs: [metadata.url],
+                                                             documentURLs: [metadata.documentUrl],
+                                                             imagesByURL: [metadata.url: image])
         }
         return Favicon(metadata: metadata, image: image)
     }
@@ -254,10 +257,11 @@ final class FaviconImageCache: FaviconImageCaching {
                 self.inFlightImageLoads.remove(faviconUrl)
                 guard let image else { return }
                 self.cacheImage(image, for: faviconUrl)
-                // Tell UI consumers the image is now available so they re-resolve.
+                // Deliver the decoded image even if the cache did not retain it.
                 NotificationCenter.default.postFaviconCacheUpdated(
                     faviconURLs: [metadata.url],
-                    documentURLs: [metadata.documentUrl]
+                    documentURLs: [metadata.documentUrl],
+                    imagesByURL: [metadata.url: image]
                 )
             }
         }
@@ -548,7 +552,8 @@ final class EagerFaviconImageCache: FaviconImageCaching {
                 await MainActor.run {
                     NotificationCenter.default.postFaviconCacheUpdated(
                         faviconURLs: Set(favicons.map(\.url)),
-                        documentURLs: favicons.map(\.documentUrl)
+                        documentURLs: favicons.map(\.documentUrl),
+                        imagesByURL: favicons.reduce(into: [:]) { $0[$1.url] = $1.image }
                     )
                 }
             } catch {

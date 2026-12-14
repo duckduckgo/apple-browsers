@@ -20,29 +20,46 @@ import Combine
 import Foundation
 import Persistence
 
-public enum SegmentSkipMode: String, CaseIterable {
-    case manual
-    case auto
+/// The user's choice, shown in Settings and the address bar popover.
+public enum SegmentSkipSetting: String, CaseIterable {
+    case always
+    case askToSkip
+    case off
+}
+
+extension SegmentSkipSetting {
+    /// The `segment_skip_status` pixel parameter value.
+    public var pixelValue: String {
+        switch self {
+        case .always: return "skip"
+        case .askToSkip: return "ask"
+        case .off: return "off"
+        }
+    }
 }
 
 public struct SegmentSkipSettings: StoringKeys {
-    public let isEnabled = StorageKey<Bool>(SegmentSkipStorageKey.isEnabled)
-    public let skipMode = StorageKey<SegmentSkipMode>(SegmentSkipStorageKey.skipMode)
+    public let setting = StorageKey<SegmentSkipSetting>(SegmentSkipStorageKey.setting)
+    public let analyticsEnabled = StorageKey<Bool>(SegmentSkipStorageKey.analyticsEnabled)
+    public let shouldHideDisclosure = StorageKey<Bool>(SegmentSkipStorageKey.shouldHideDisclosure)
 
     public init() {}
 }
 
 enum SegmentSkipStorageKey: String, StorageKeyDescribing {
-    case isEnabled = "segmentSkipMVPEnabled"
-    case skipMode = "segmentSkipMVPSkipMode"
+    case setting = "segmentSkipSetting"
+    case analyticsEnabled = "segmentSkipAnalyticsEnabled"
+    case shouldHideDisclosure = "segmentSkipShouldHideDisclosure"
 }
 
-/// User settings for sponsor skipping, shared by both apps. Unset values fall back to the MVP defaults: on, manual.
+/// User settings for sponsor skipping, shared by both apps. An unset value falls back to `defaultSetting`.
 ///
 /// Changes are posted on `didChangeNotification`, so observers re-read the store (the file-backed iOS store has no publisher).
 public final class SegmentSkipPreferences {
 
     public static let didChangeNotification = Notification.Name("segmentSkipPreferencesDidChange")
+
+    public static let defaultSetting: SegmentSkipSetting = .off
 
     private let settings: any ThrowingKeyedStoring<SegmentSkipSettings>
     private let notificationCenter: NotificationCenter
@@ -52,14 +69,69 @@ public final class SegmentSkipPreferences {
         self.notificationCenter = notificationCenter
     }
 
-    public var isEnabled: Bool {
-        get { (try? settings.isEnabled) ?? true }
-        set { set(newValue, for: \.isEnabled) }
+    public var setting: SegmentSkipSetting {
+        get { (try? settings.setting) ?? Self.defaultSetting }
+        set { write(newValue, for: \.setting) }
     }
 
-    public var skipMode: SegmentSkipMode {
-        get { (try? settings.skipMode) ?? .manual }
-        set { set(newValue, for: \.skipMode) }
+    /// The stored analytics consent; `nil` = never set. Written directly only by debug menus.
+    public var analyticsEnabled: Bool? {
+        get { try? settings.analyticsEnabled }
+        set { write(newValue, for: \.analyticsEnabled) }
+    }
+
+    /// `nil` = not pinned yet; see `pinDisclosure()`. Written directly only by debug menus.
+    public var shouldHideDisclosure: Bool? {
+        get { try? settings.shouldHideDisclosure }
+        set { write(newValue, for: \.shouldHideDisclosure) }
+    }
+
+    /// Whether the analytics disclaimer is shown. Turning the feature on while it is shown grants consent.
+    public var isDisclaimerVisible: Bool {
+        shouldHideDisclosure != true
+    }
+
+    /// Consent the telemetry gate and the daily pixel read. Unset values count as withheld.
+    public var isAnalyticsGranted: Bool {
+        setting != .off && analyticsEnabled == true
+    }
+
+    /// Call before showing the disclaimer. A stored mode pins it once: users who turned the feature on
+    /// before the disclaimer existed never see it and give no consent. With no stored mode it follows the default.
+    public func pinDisclosure() {
+        if let stored = try? settings.setting {
+            if shouldHideDisclosure == nil {
+                shouldHideDisclosure = stored != .off
+            }
+        } else {
+            shouldHideDisclosure = Self.defaultSetting != .off
+        }
+    }
+
+    /// Stores a mode the user picked. Turning the feature on while the disclaimer is shown grants
+    /// analytics consent and turning it off withdraws it.
+    /// - Returns: whether it differs from the stored mode, which is when the settings pixel fires.
+    @discardableResult
+    public func select(_ setting: SegmentSkipSetting) -> Bool {
+        let previous = self.setting
+        let disclaimerVisible = isDisclaimerVisible
+        self.setting = setting
+        if setting == .off {
+            analyticsEnabled = false
+        } else if previous == .off, disclaimerVisible {
+            analyticsEnabled = true
+        }
+        return setting != previous
+    }
+
+    /// The `segment_skip_status` pixel value of the mode in effect: `off` while the feature flag is off.
+    public func pixelStatus(isFeatureOn: Bool) -> String {
+        (isFeatureOn ? setting : .off).pixelValue
+    }
+
+    /// The `segment_skip_analytics_enabled` pixel value: `false` while the feature flag is off.
+    public func pixelAnalyticsEnabled(isFeatureOn: Bool) -> Bool {
+        isFeatureOn && isAnalyticsGranted
     }
 
     /// Emits after every write through this or any other instance backed by the same store.
@@ -67,8 +139,21 @@ public final class SegmentSkipPreferences {
         notificationCenter.publisher(for: Self.didChangeNotification).map { _ in () }.eraseToAnyPublisher()
     }
 
-    private func set<Value>(_ value: Value, for keyPath: KeyPath<SegmentSkipSettings, StorageKey<Value>>) {
-        try? settings.set(value, for: keyPath)
+    /// `isAnalyticsGranted` read when each subscriber subscribes and again after each change, as EventHub's consent gate requires.
+    public var isAnalyticsGrantedPublisher: AnyPublisher<Bool, Never> {
+        updates
+            .prepend(())
+            .map { [self] in isAnalyticsGranted }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
+
+    private func write<Value>(_ value: Value?, for keyPath: KeyPath<SegmentSkipSettings, StorageKey<Value>>) {
+        if let value {
+            try? settings.set(value, for: keyPath)
+        } else {
+            try? settings.removeValue(for: keyPath)
+        }
         notificationCenter.post(name: Self.didChangeNotification, object: nil)
     }
 }

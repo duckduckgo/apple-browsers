@@ -32,15 +32,17 @@ enum TranslationDownloadSheet {
     struct Strings: Equatable {
         let title: String
         let message: String
+        let language: String
         let size: String
     }
 
     static func text(for offer: TranslationOffer, locale: Locale) -> Strings {
-        let language = locale.localizedString(forLanguageCode: offer.source) ?? offer.source
+        let languages = locale.translationPairName(source: offer.source, target: offer.target)
         let size = ByteCountFormatter.string(fromByteCount: offer.downloadBytes, countStyle: .file)
-        return Strings(title: UserText.translationDownloadSheetTitle(language: language),
-                    message: UserText.translationDownloadSheetMessage(language: language),
-                    size: UserText.translationDownloadSheetSize(size))
+        return Strings(title: UserText.translationDownloadSheetTitle,
+                       message: UserText.translationDownloadSheetMessage,
+                       language: UserText.translationDownloadSheetLanguage(languages),
+                       size: UserText.translationDownloadSheetSize(size))
     }
 
     /// A sheet sized to its content. `onDownload` runs when the user taps Download and Translate.
@@ -170,7 +172,10 @@ struct TranslationDownloadSheetView: View {
 
                     VStack(spacing: 8) {
                         Text(text.message)
-                        Text(text.size)
+                        VStack(spacing: 0) {
+                            Text(text.language)
+                            Text(text.size)
+                        }
                     }
                     .daxBodyRegular()
                     .foregroundColor(Color(designSystemColor: .textSecondary))
@@ -195,13 +200,10 @@ struct TranslationDownloadSheetView: View {
         Button {
             dismiss()
         } label: {
-            // With the style's own padding, a 40 pt circle, as in the design.
             Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
-                .padding(4)
         }
-        .buttonStyle(CloseButtonStyle())
+        .buttonStyle(GlassCloseButtonStyle.sheet)
         .accessibilityLabel(UserText.translationDownloadSheetClose)
-        // With the style's outer padding, 20 pt from the sheet's top and trailing edges.
         .padding(.top, 16)
         .padding(.trailing, 16)
     }

@@ -1,0 +1,43 @@
+{
+    "startup_failure": {
+        "description": "A known startup failure prevents the app from completing startup, whether launched by the user or automatically. Sent once per failure episode; further failures are suppressed until the app becomes usable.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["exception"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion", "originalPixelTimestamp", "retriedPixel"]
+    },
+    "startup_failure_returned": {
+        "description": "The first startup attempt after a recorded startup failure, whether launched by the user or automatically. The attempt can still fail and does not close the failure episode.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["startup"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "days_count",
+                "type": "string",
+                "description": "Bucket for whole days from the first startup failure to the first return. Each bucket starts at the listed day and ends before the next bucket. 21+ covers 21 days or more. Omitted if elapsed time cannot be calculated.",
+                "enum": ["0", "1+", "3+", "5+", "8+", "13+", "21+"]
+            },
+            "originalPixelTimestamp",
+            "retriedPixel"
+        ]
+    },
+    "startup_failure_recovered": {
+        "description": "The app becomes ready for user interaction after a recorded startup failure. Sent once, closing the episode and allowing a subsequent failure to start a new one.",
+        "owners": ["diegoreymendez"],
+        "triggers": ["startup"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "days_count",
+                "type": "string",
+                "description": "Bucket for whole days from the first startup failure to recovery. Each bucket starts at the listed day and ends before the next bucket. 21+ covers 21 days or more. Omitted if elapsed time cannot be calculated.",
+                "enum": ["0", "1+", "3+", "5+", "8+", "13+", "21+"]
+            },
+            "originalPixelTimestamp",
+            "retriedPixel"
+        ]
+    }
+}

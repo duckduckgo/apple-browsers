@@ -44,7 +44,7 @@ public protocol TunnelController {
 
 /// A tunnel controller that can attribute a manual connection attempt to the screen entry that initiated it.
 public protocol VPNConnectionContextProvidingTunnelController: TunnelController {
-    func start(entryContext: VPNConnectionWideEventData.EntryContext) async
+    func start(source: VPNConnectionWideEventData.ScreenSource) async
 }
 
 /// A convenience tunnel session provider protocol.

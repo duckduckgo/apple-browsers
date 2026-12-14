@@ -200,6 +200,18 @@ extension Preferences {
                         .padding(.leading, 19)
                     }
 
+                    if model.shouldShowSelectionToolsToggles {
+                        ToggleMenuItem(UserText.aiChatShowSelectionToolsToggle,
+                                       isOn: model.showSelectionToolsBinding)
+                        .accessibilityIdentifier("Preferences.AIChat.showSelectionToolsToggle")
+
+                        ToggleMenuItem(UserText.aiChatShowSelectionToolsExpandedToggle,
+                                       isOn: model.showSelectionToolsExpandedBinding)
+                        .accessibilityIdentifier("Preferences.AIChat.showSelectionToolsExpandedToggle")
+                        .disabled(!model.showSelectionTools)
+                        .padding(.leading, 19)
+                    }
+
                     PromptBarPreferencesView(preferences: model.promptBarPreferences)
                 }
                                       .visibility(model.shouldShowAIFeatures ? .visible : .gone)

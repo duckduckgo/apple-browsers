@@ -63,7 +63,8 @@ final class ListOpenTabsBrowserToolTests: XCTestCase {
         selectedID = chat.uid
         tabs = [tab("http", "http://example.com"), selected, chat, owner]
         let second = try pages(await tool.execute(arguments: ["limit": 1], context: context(scope)))
-        XCTAssertEqual(second.compactMap { $0["tabId"]?.stringValue }, ["selected"])
+        XCTAssertEqual(second.compactMap { $0["tabId"]?.stringValue }, ["http"])
+        XCTAssertEqual(second.first?["url"], .string("http://example.com"))
         XCTAssertEqual(second.first?["isCurrentTab"], .bool(false))
         XCTAssertEqual(pageReads, 0)
         XCTAssertEqual(acquisitions, 0)

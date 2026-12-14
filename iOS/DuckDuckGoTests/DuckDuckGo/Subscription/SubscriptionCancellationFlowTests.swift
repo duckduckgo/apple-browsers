@@ -22,8 +22,7 @@ import Foundation
 import Testing
 @_spi(Testing) import PixelKit
 import Networking
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo
 
 @Suite("Subscription cancellation flow feature info mapping")

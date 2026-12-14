@@ -149,3 +149,14 @@ extension SearchBookmarksBrowserTool {
         }
     }
 }
+
+extension SearchDownloadsBrowserTool {
+    convenience init(downloads: @escaping @MainActor () -> [DownloadListItem] = { NSApp.delegateTyped.downloadListCoordinator.downloadListItems }) {
+        self.init { search, _ in
+            let entries = downloads()
+                .filter { !$0.isBurner && $0.progress == nil && $0.error == nil }
+                .map { Entry(fileName: $0.fileName, sourceURL: $0.downloadURL, downloadedAt: $0.modified) }
+            return search.matches(in: entries)
+        }
+    }
+}

@@ -24,7 +24,7 @@ import Testing
 import class UIKit.UIDevice
 import protocol BrowserServicesKit.VariantManager
 import FeatureFlags_iOS
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import Core
 @testable import DuckDuckGo
 
@@ -47,7 +47,6 @@ private enum OnboardingManagerVariants {
         )
     )
 }
-
 
 @Suite("Onboarding - Manager")
 struct OnboardingManagerTests {
@@ -932,7 +931,6 @@ struct OnboardingDownloadReasonFlowTests {
         // THEN
         #expect(sut.currentDownloadReason == reason)
     }
-
 
     // MARK: - VPN experiment eligibility (new installers, iPhone, default flow, can buy the subscription with a free trial)
 

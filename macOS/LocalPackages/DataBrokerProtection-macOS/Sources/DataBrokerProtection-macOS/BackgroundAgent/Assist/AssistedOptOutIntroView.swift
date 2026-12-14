@@ -59,6 +59,7 @@ struct AssistedOptOutIntroView: View {
             HStack(spacing: 6) {
                 Image(nsImage: DesignSystemImages.Color.Size96.duckDuckGo)
                     .resizable()
+                    .frame(width: 66, height: 66)
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
                 Image(nsImage: DesignSystemImages.Glyphs.Size16.chevronRight)
@@ -69,28 +70,25 @@ struct AssistedOptOutIntroView: View {
                 AssistedOptOutBrokerLogo(broker: session.broker, size: 44, loadFavicon: loadFavicon)
             }
             Text(AssistedOptOutText.readyToRemove(brokerName))
-                .font(.system(size: 28))
-                .tracking(-1)
-                .lineSpacing(3)
+                .font(.largeTitle)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
             Text(AssistedOptOutText.introDescription(brokerName))
-                .font(.system(size: 14))
-                .lineSpacing(3)
+                .font(.body)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: Self.descriptionWidth, alignment: .leading)
             HStack(spacing: 10) {
                 Button(action: session.begin) { buttonLabel(AssistedOptOutText.startRequest) }
-                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 10.5, bottomPadding: 10.5,
+                    .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 12, bottomPadding: 12,
                                                           stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
                 Button(action: close) { buttonLabel(AssistedOptOutText.cancel) }
-                    .buttonStyle(DismissActionButtonStyle(topPadding: 10.5, bottomPadding: 10.5, pillShape: true,
+                    .buttonStyle(DismissActionButtonStyle(topPadding: 12, bottomPadding: 12, pillShape: true,
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
             }
             .fixedSize()
             Text(AssistedOptOutText.stopAnytime)
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
         }
         .frame(width: Self.copyWidth, alignment: .leading)
@@ -98,7 +96,7 @@ struct AssistedOptOutIntroView: View {
 
     private func buttonLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 16, weight: .bold))
+            .font(.body)
             .padding(.horizontal, 12.5)
     }
 }

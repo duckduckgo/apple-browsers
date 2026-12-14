@@ -232,6 +232,17 @@ final class PageContextExtractionResolverTests: XCTestCase {
         XCTAssertEqual(resolver.resolve(.collected(nonEmptyContext()), now: time(6))?.trigger, .userRequest)
     }
 
+    func testWhenOlderUserRequestExpiresThenNewerUserRequestIsStillPending() {
+        var resolver = PageContextExtractionResolver()
+        resolver.requested(trigger: .userRequest, at: time(0))
+        resolver.requested(trigger: .userRequest, at: time(20))
+        XCTAssertEqual(resolver.expireCollections(olderThan: 30, now: time(30)).map(\.trigger), [.userRequest])
+        XCTAssertTrue(resolver.hasPendingCollection(trigger: .userRequest))
+        XCTAssertFalse(resolver.hasPendingCollection(trigger: .navigation))
+        XCTAssertEqual(resolver.expireCollections(olderThan: 30, now: time(50)).map(\.trigger), [.userRequest])
+        XCTAssertFalse(resolver.hasPendingCollection(trigger: .userRequest))
+    }
+
     func testWhenResolvedBeforeTimeoutThenExpiryIsNoOp() {
         var resolver = PageContextExtractionResolver()
         resolver.requested(trigger: .navigation, at: time(0))

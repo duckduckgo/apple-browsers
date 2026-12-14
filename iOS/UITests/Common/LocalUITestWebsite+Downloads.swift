@@ -54,7 +54,25 @@ extension LocalUITestWebsite {
                                    chunkDelay: 0,
                                    body: TestResources.data(named: "test-model.usdz"))
 
-        static let all: [Download] = [.slowFile, .pdf, .usdz]
+        static let calendarSingle = calendarFixture(named: "calendar-single.ics")
+        static let calendarMultiple = calendarFixture(named: "calendar-multi.ics")
+        static let calendarMalformed = calendarFixture(named: "calendar-malformed.ics")
+        static let calendarUnrecognizedTimezone = calendarFixture(named: "calendar-unrecognized-timezone.ics")
+
+        private static func calendarFixture(named filename: String) -> Download {
+            Download(path: "/download/\(filename)",
+                     filename: filename,
+                     contentType: "text/calendar",
+                     isAttachment: false,
+                     chunkSize: 64 * 1024,
+                     chunkDelay: 0,
+                     body: TestResources.data(named: filename))
+        }
+
+        static let all: [Download] = [
+            .slowFile, .pdf, .usdz,
+            .calendarSingle, .calendarMultiple, .calendarMalformed, .calendarUnrecognizedTimezone,
+        ]
 
         func uniqueFilename() -> String {
             let url = URL(fileURLWithPath: filename)

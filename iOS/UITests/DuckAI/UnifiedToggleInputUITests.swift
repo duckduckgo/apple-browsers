@@ -239,11 +239,9 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("AIChat.ContextualSheet.CloseButton")
 
         enterAddressBarText("https://example.com\r")
-        let exampleTab = app.browserWindow.buttons.matching(
-            NSPredicate(format: "label CONTAINS[c] %@", " at example.com"))
-            .firstMatch
-        XCTAssertTrue(exampleTab.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation))
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: UITestTimeouts.navigation))
+        XCTAssertTrue((addressBarEntry.value as? String)?.contains("example.com") == true,
+                      "Expected the loaded page address to contain example.com.")
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
@@ -324,7 +322,7 @@ final class UnifiedToggleInputUITests: UITestCase {
             .waitForExistence(timeout: 10))
 
         tapButton("AIChat.ContextualSheet.CloseButton")
-        openURL(geolocationPageURL, expecting: "Geolocation")
+        openURL(geolocationPageURL, expecting: "geolocation permission")
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
@@ -365,7 +363,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         openFullDuckAIChat()
         assertTextVisible("Recent chats")
         assertVisible("AIChat.Toolbar.Button.ModelChip")
-        tapButton("Browser.Toolbar.Button.TabSwitcher")
+        tapText("Tab Switcher")
         tapText("New Tab")
 
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
@@ -650,7 +648,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     private func attachCurrentPage() {
-        tapText("Attach")
         assertTextVisible("Ask About Page")
         tapText("Ask About Page")
     }
@@ -678,13 +675,16 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     private func reopenPrivacyTestPagesTab() {
-        app.openTabSwitcher()
+        tapText("Tab Switcher")
         let tabs = app.collectionViews["TabSwitcher.Collection.Tabs"]
-        let website = tabs.cells.matching(
-            NSPredicate(format: "label CONTAINS %@", "privacy-test-pages.site"))
+        let websiteTabButton = tabs.cells.buttons.matching(identifier: "TabSwitcher.Tab.Open")
+            .matching(NSPredicate(
+                format: "label == %@",
+                "Open \"Privacy Test Pages - Home\" at privacy-test-pages.site"
+            ))
             .firstMatch
         tabs.swipeDown()
-        website.buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
+        websiteTabButton.tapWhenHittable(in: app)
     }
 
     private func clearExistingChatsIfNeeded() {

@@ -755,13 +755,13 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.searchExperience(.clicked(.searchOnly))])
     }
 
-    // MARK: setDuckAiInAddressBar — NTP + homepage (aiChatOnboardingToggleAffectsNtpAndDdg)
+    // MARK: setDuckAiInAddressBar — NTP + homepage
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOnAndSearchOnly_HidesNtpToggleAndArmsHomepageSeedOff() {
+    func testSetDuckAiInAddressBar_WhenSearchOnly_HidesNtpToggleAndArmsHomepageSeedOff() {
         let storage = MockAIChatPreferencesStorage()
         let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [.aiChatOnboardingToggleAffectsNtpAndDdg], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
 
         manager.setDuckAiInAddressBar(enabled: false)
 
@@ -771,30 +771,16 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOnAndSearchAndDuckAi_ShowsNtpToggleAndArmsHomepageSeedOn() {
+    func testSetDuckAiInAddressBar_WhenSearchAndDuckAi_ShowsNtpToggleAndArmsHomepageSeedOn() {
         let storage = MockAIChatPreferencesStorage()
         let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [.aiChatOnboardingToggleAffectsNtpAndDdg], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
 
         manager.setDuckAiInAddressBar(enabled: true)
 
         XCTAssertTrue(storage.showSearchAndDuckAIToggle)
         XCTAssertTrue(storage.showShortcutOnNewTabPage)
         XCTAssertEqual(seedPersistor.pendingShowSearchModeToggle, true)
-    }
-
-    @MainActor
-    func testSetDuckAiInAddressBar_WhenFlagOff_OnlySetsAddressBarToggle() {
-        let storage = MockAIChatPreferencesStorage()
-        storage.showShortcutOnNewTabPage = true
-        let seedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore())
-        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: storage, homepageSearchModeSeedPersistor: seedPersistor)
-
-        manager.setDuckAiInAddressBar(enabled: false)
-
-        XCTAssertFalse(storage.showSearchAndDuckAIToggle)
-        XCTAssertTrue(storage.showShortcutOnNewTabPage)
-        XCTAssertNil(seedPersistor.pendingShowSearchModeToggle)
     }
 
     @MainActor

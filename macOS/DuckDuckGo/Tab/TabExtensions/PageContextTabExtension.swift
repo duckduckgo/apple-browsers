@@ -98,6 +98,9 @@ final class PageContextTabExtension {
     /// The flag is automatically cleared after receiving a `collectionResult` message.
     private var shouldForceContextCollection: Bool = false
 
+    /// The bridge handler answers Duck.ai's own read after its timeout, so only a native read needs the watchdog's report.
+    private var isPendingUserReadFromBridge = false
+
     /// Set when we trigger a collection purely to harvest Content-Scope-Scripts page-type signals
     /// while auto-attach is OFF. The collectionResult is then delivered as a signals-only payload
     /// (content stripped, attached:false). Cleared when that result arrives.
@@ -349,6 +352,7 @@ final class PageContextTabExtension {
                 self.cancelLinkedPage()
                 self.resumeAutoAttachAfterUserAttach()
                 self.shouldForceContextCollection = true
+                self.isPendingUserReadFromBridge = true
                 self.collectPageContextIfNeeded(trigger: .userRequest)
             }
             .store(in: &sidebarCancellables)
@@ -626,7 +630,9 @@ final class PageContextTabExtension {
             // A newer user read still pending owns the force flag; leave it to its own result or expiry.
             if expired.contains(where: { $0.trigger == .userRequest }),
                !self.extractionResolver.hasPendingCollection(trigger: .userRequest) {
-                self.reportFailedForcedRead()
+                if !self.isPendingUserReadFromBridge {
+                    self.reportFailedForcedRead()
+                }
                 self.shouldForceContextCollection = false
             }
             expired.forEach { self.fire($0) }
@@ -797,6 +803,7 @@ final class PageContextTabExtension {
         cancelLinkedPage()
         resumeAutoAttachAfterUserAttach()
         shouldForceContextCollection = true
+        isPendingUserReadFromBridge = false
         collectPageContextIfNeeded(trigger: .userRequest)
     }
 

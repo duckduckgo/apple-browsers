@@ -112,15 +112,20 @@ class AutofillDebugViewController: UITableViewController {
         var content = cell.defaultContentConfiguration()
         content.text = row.rawValue
         cell.contentConfiguration = content
-        cell.accessibilityIdentifier = row == .clearEmailProtectionSignInState ? "Debug.Autofill.ClearEmailProtectionSignInState" : nil
+        cell.accessibilityIdentifier = nil
+        cell.accessoryType = .none
 
         switch row {
         case .toggleAutofillDebugScript:
             cell.accessoryType = defaults.autofillDebugScriptEnabled ? .checkmark : .none
         case .viewSaveLoginPrompts:
             cell.accessoryType = .disclosureIndicator
+        case .clearEmailProtectionSignInState:
+            cell.accessibilityIdentifier = "Debug.Autofill.ClearEmailProtectionSignInState"
+        case .deleteAllCredentials:
+            cell.accessibilityIdentifier = "Debug.Autofill.DeleteAllCredentials"
         default:
-            cell.accessoryType = .none
+            break
         }
 
         return cell
@@ -153,10 +158,15 @@ class AutofillDebugViewController: UITableViewController {
             tableView.cellForRow(at: indexPath)?.accessoryType = defaults.autofillDebugScriptEnabled ? .checkmark : .none
             NotificationCenter.default.post(Notification(name: AppUserDefaults.Notifications.autofillDebugScriptToggled))
         case .deleteAllCredentials:
-            let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
-            // delete all credential related data
-            try? secureVault?.deleteAllWebsiteCredentials()
-            ActionMessageView.present(message: "All credentials deleted")
+            do {
+                let secureVault = try AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
+                try secureVault.deleteAllWebsiteCredentials()
+                AppDependencyProvider.shared.autofillLoginSession.endSession()
+                ActionMessageView.present(message: "All credentials deleted")
+            } catch {
+                Logger.autofill.error("Failed to delete all credentials")
+                ActionMessageView.present(message: "Failed to delete all credentials")
+            }
         case .deleteAllCreditCards:
             let secureVault = try? AutofillSecureVaultFactory.makeVault(reporter: SecureVaultReporter())
             // delete all credit card related data

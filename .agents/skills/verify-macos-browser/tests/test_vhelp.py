@@ -2,6 +2,7 @@
 a mark, flag validation against FeatureFlag.swift, DerivedData resolution and VM locks. No app, build, VM or network.
 Run: python3 -m unittest discover -s .agents/skills/verify-macos-browser/tests -p 'test_*.py'
 """
+import datetime
 import json
 import os
 import plistlib
@@ -241,6 +242,64 @@ class FlagTests(unittest.TestCase):
             code, out = self.flag(name)
             self.assertEqual(code, 2, name)
             self.assertIn("NOT OVERRIDABLE", out)
+
+
+class ProfilesTests(unittest.TestCase):
+    """A Debug build runs in a VM only if every profile embedded in it lists the VM. Xcode keeps a profile it has, even
+    one created before the VM was registered."""
+
+    def setUp(self):
+        self.app, fake_bin = tmp(), tmp()
+        with open(os.path.join(fake_bin, "security"), "w") as f:
+            f.write('#!/bin/sh\nexec /bin/cat "$4"\n')   # security cms -D -i <path>: the test profiles aren't signed
+        os.chmod(os.path.join(fake_bin, "security"), 0o755)
+        self.env = {"PATH": fake_bin + ":" + PATH}
+
+    def profile(self, where, name, devices, all_devices=False):
+        folder = os.path.join(self.app, where, "Contents")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "embedded.provisionprofile"), "wb") as f:
+            plistlib.dump(dict(Name=name, ProvisionedDevices=devices, ProvisionsAllDevices=all_devices,
+                               CreationDate=datetime.datetime(2026, 11, 16)), f)
+
+    def profiles(self, udid="E44DA008"):
+        return run([sys.executable, "-I", VHELP, "profiles", self.app, udid], env=self.env)
+
+    def test_every_profile_listing_the_vm_passes(self):
+        self.profile("", "Browser", ["0001", "e44da008"])
+        self.profile("LoginItems/VPN.app", "VPN", [], all_devices=True)
+        self.assertEqual(self.profiles(), (0, "ok\n"))
+
+    def test_a_profile_without_the_vm_is_named(self):
+        self.profile("", "Browser", ["e44da008"])
+        self.profile("LoginItems/VPN.app", "VPN agent", ["0001"])
+        code, out = self.profiles()
+        self.assertEqual(code, 1)
+        self.assertIn("VPN agent (created 2026-11-16)", out)
+        self.assertNotIn("Browser", out)
+
+    def test_no_udid_is_an_error(self):
+        self.profile("", "Browser", ["e44da008"])
+        self.assertEqual(self.profiles(""), (2, "profiles: no Provisioning UDID\n"))
+
+    def test_an_app_with_no_profile_is_an_error(self):
+        self.assertEqual(self.profiles(), (2, f"profiles: no embedded profile in {self.app}\n"))
+        self.app = os.path.join(self.app, "gone.app")
+        self.assertEqual(self.profiles(), (2, f"profiles: no embedded profile in {self.app}\n"))
+
+
+class ManifestTests(unittest.TestCase):
+    def rerun(self, configuration):
+        run_dir = tmp()
+        with open(os.path.join(run_dir, "build.json"), "w") as f:
+            json.dump(dict(worktree="/w", configuration=configuration), f)
+        code, _ = run([sys.executable, VHELP, "manifest", run_dir, tmp(), "t"])
+        self.assertEqual(code, 0)
+        return json.loads(read(run_dir, "manifest.json"))["rerun"]
+
+    def test_the_rerun_builds_the_same_configuration(self):
+        self.assertIn(" build t . --configuration Debug", self.rerun("Debug"))
+        self.assertNotIn("--configuration", self.rerun("CI"))
 
 
 class DerivedDataTests(unittest.TestCase):

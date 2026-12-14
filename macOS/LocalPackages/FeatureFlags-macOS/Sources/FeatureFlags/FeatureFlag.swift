@@ -129,6 +129,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219792476428276?focus=true
     case webExtensionICloudPasswords
 
+    /// Allows promoting third-party password manager extensions from the extensions catalog.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221311793918739
+    case passwordManagerExtensionPromos
+
     /// Failsafe kill switch for restarting the embedded context when a failed background load leaves its view alive.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970564251181
     case cpmBackgroundLoadRestart
@@ -548,6 +552,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213489080183740
     case webViewLookUpAction
 
+    /// Keeps a tab's web view transparent until its first page is on screen, so dark mode doesn't flash white
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221412521003581
+    case transparentWebViewUntilFirstPaint
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220012766503746?focus=true
     case defaultBrowserWinBackPromo
 
@@ -588,6 +596,10 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case aiChatHomepageChatSuggestions
+
+    /// Surfaces page read failures to the user instead of attaching nothing silently.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
+    case aiChatPageContextErrors
 
     /// Gates the macOS "Customize Responses" native UI (omnibar + New Tab Page entry points).
     /// Internal-only while in development.
@@ -630,9 +642,6 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1217191536064261?focus=true
     case syncCanReadUnifiedDeviceList
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219191518131269
-    case syncImprovedPairingFlow
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220822581493341
     case sendSyncSetupWideEvent
@@ -776,6 +785,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
+
+    /// Offers the bundled games on the no-connection error page, and at duck://games.
+    /// https://app.asana.com/1/137249556945/task/1221253538627320
+    case offlineGames
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
@@ -890,6 +903,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionsCatalogSubfeature.onePassword), category: .webExtensions)
         case .webExtensionICloudPasswords:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionsCatalogSubfeature.iCloudPasswords), category: .webExtensions)
+        case .passwordManagerExtensionPromos:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionManagementSubfeature.passwordManagerPromos), category: .webExtensions)
         case .embeddedExtension:
             Config(source: .remoteReleasable(WebExtensionsSubfeature.embeddedExtension), category: .webExtensions)
         case .appleSurrogateRedirection:
@@ -1126,6 +1141,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.addressBarRecentChats), category: .duckAI)
         case .webViewLookUpAction:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.webViewLookUpAction))
+        case .transparentWebViewUntilFirstPaint:
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.transparentWebViewUntilFirstPaint))
         case .defaultBrowserWinBackPromo:
             Config(defaultValue: .enabled, source: .remoteReleasable(PromoQueueSubfeature.defaultBrowserWinBackPromo))
         case .websitesHistoryFirstTimeQuitSurvey:
@@ -1154,6 +1171,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AIChatSubfeature.nativeDataAccess), category: .duckAI)
         case .aiChatHomepageChatSuggestions:
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
+        case .aiChatPageContextErrors:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
         case .aiChatCustomizeResponses:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.customizeResponses), category: .duckAI)
         case .aiChatNativeVoicePermissionFlow:
@@ -1179,8 +1198,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(SyncSubfeature.canWriteUnifiedDeviceList), category: .sync)
         case .syncCanReadUnifiedDeviceList:
             Config(source: .remoteReleasable(SyncSubfeature.canReadUnifiedDeviceList), category: .sync)
-        case .syncImprovedPairingFlow:
-            Config(defaultValue: .enabled, source: .remoteReleasable(SyncSubfeature.improvedPairingFlow), category: .sync)
         case .sendSyncSetupWideEvent:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(SyncSubfeature.sendSyncSetupWideEvent), category: .sync)
         case .syncLoginAuditLog:
@@ -1255,6 +1272,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
+        case .offlineGames:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
         }
     }
 

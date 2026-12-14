@@ -26,8 +26,8 @@ final class UnprotectedSitesUITests: UITestCase {
     private let disableProtection = "Disable Privacy Protection"
     private let enableProtection = "Enable Privacy Protection"
 
-    override var additionalLaunchEnvironment: [String: String] {
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
     }
 
     func testWhenProtectionIsDisabledForSiteThenItIsListedAndRemovingItRestoresProtection() throws {

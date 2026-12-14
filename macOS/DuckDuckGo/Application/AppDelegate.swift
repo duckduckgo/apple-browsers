@@ -626,6 +626,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Wide Event Service
 
+    @MainActor lazy var syncSetupAttemptTracker = SyncSetupAttemptTracker(
+        wideEvent: wideEvent,
+        isEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.sendSyncSetupWideEvent) }
+    )
+
     private lazy var wideEventService: WideEventService = {
         return WideEventService(
             wideEvent: wideEvent,
@@ -700,6 +705,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     // swiftlint:disable cyclomatic_complexity
     override init() {
+        // NordPass loads under `safari-web-extension:`. Registered before any web view configuration exists.
+        if #available(macOS 15.4, *) {
+            WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
+        }
         let startupProfiler = StartupProfiler()
         let profilerToken = startupProfiler.startMeasuring(.appDelegateInit)
         defer {
@@ -1179,7 +1188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                               permissionManager: permissionManager)
         notificationService = UserNotificationAuthorizationService()
 
-        webCacheManager = WebCacheManager(fireproofDomains: fireproofDomains)
+        webCacheManager = WebCacheManager(fireproofDomains: fireproofDomains,
+                                          isOfflineGamesEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.offlineGames) })
 
         if featureFlagger.isFeatureOn(.aiChatNativeStorage),
            let appSupportURL = Self.duckAiNativeStorageBaseURL() {

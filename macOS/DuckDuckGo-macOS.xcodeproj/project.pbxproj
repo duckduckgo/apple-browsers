@@ -108,6 +108,7 @@
 		4B9EE33C2D76C8C700DDC75C /* UserScript in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE33B2D76C8C700DDC75C /* UserScript */; };
 		4B9EE33E2D76C90600DDC75C /* PrivacyDashboard in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE33D2D76C90600DDC75C /* PrivacyDashboard */; };
 		4B9EE3402D76C91000DDC75C /* SpecialErrorPages in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE33F2D76C91000DDC75C /* SpecialErrorPages */; };
+		78F07BFF5E4E5392A4337E55 /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = 46A3F6D7CBA03EF04DFD8EC1 /* OfflineGames */; };
 		4B9EE3422D76C93300DDC75C /* Bookmarks in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3412D76C93300DDC75C /* Bookmarks */; };
 		4B9EE3442D76C93D00DDC75C /* BrokenSitePrompt in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3432D76C93D00DDC75C /* BrokenSitePrompt */; };
 		4B9EE3462D76C94800DDC75C /* Common in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3452D76C94800DDC75C /* Common */; };
@@ -123,6 +124,7 @@
 		4B9EE35C2D76CA6600DDC75C /* PixelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE35B2D76CA6600DDC75C /* PixelKit */; };
 		4B9EE35E2D76CA6F00DDC75C /* RemoteMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE35D2D76CA6F00DDC75C /* RemoteMessaging */; };
 		4B9EE3602D76CA7900DDC75C /* SpecialErrorPages in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE35F2D76CA7900DDC75C /* SpecialErrorPages */; };
+		AE1399D01271268DD15FC19A /* OfflineGames in Frameworks */ = {isa = PBXBuildFile; productRef = E805D23FDA19347251C03428 /* OfflineGames */; };
 		4B9EE3622D76CA8F00DDC75C /* Subscription in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3612D76CA8F00DDC75C /* Subscription */; };
 		4B9EE3642D76CA9700DDC75C /* Suggestions in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3632D76CA9700DDC75C /* Suggestions */; };
 		4B9EE3662D76CABB00DDC75C /* SyncDataProviders in Frameworks */ = {isa = PBXBuildFile; productRef = 4B9EE3652D76CABB00DDC75C /* SyncDataProviders */; };
@@ -1085,6 +1087,7 @@
 				A1A1A1A12F50000200A0A0A0 /* AppStoreCrashCollection in Frameworks */,
 				A1A1A1A12F50000B00A0A0A0 /* CrashReporting in Frameworks */,
 				4B9EE3602D76CA7900DDC75C /* SpecialErrorPages in Frameworks */,
+				AE1399D01271268DD15FC19A /* OfflineGames in Frameworks */,
 				31D49A3B2DC294A200262F26 /* UIComponents in Frameworks */,
 				1E7D3C322F2232690099611C /* WebExtensions in Frameworks */,
 				F1D43AF52B98E48900BAB743 /* BareBonesBrowserKit in Frameworks */,
@@ -1503,6 +1506,7 @@
 				4B9EE3202D76C83100DDC75C /* DDGSync in Frameworks */,
 				4B9EE3302D76C88300DDC75C /* Persistence in Frameworks */,
 				4B9EE3402D76C91000DDC75C /* SpecialErrorPages in Frameworks */,
+				78F07BFF5E4E5392A4337E55 /* OfflineGames in Frameworks */,
 				84225D712F56C1EC00A75315 /* BWManagement in Frameworks */,
 				9FF521462BAA908500B9819B /* Lottie in Frameworks */,
 				7B2366842C09FAC2002D393F /* VPNAppLauncher in Frameworks */,
@@ -1773,6 +1777,7 @@
 				4B9EE35B2D76CA6600DDC75C /* PixelKit */,
 				4B9EE35D2D76CA6F00DDC75C /* RemoteMessaging */,
 				4B9EE35F2D76CA7900DDC75C /* SpecialErrorPages */,
+				E805D23FDA19347251C03428 /* OfflineGames */,
 				4B9EE3612D76CA8F00DDC75C /* Subscription */,
 				4B9EE3632D76CA9700DDC75C /* Suggestions */,
 				4B9EE3652D76CABB00DDC75C /* SyncDataProviders */,
@@ -2436,6 +2441,7 @@
 				4B9EE33B2D76C8C700DDC75C /* UserScript */,
 				4B9EE33D2D76C90600DDC75C /* PrivacyDashboard */,
 				4B9EE33F2D76C91000DDC75C /* SpecialErrorPages */,
+				46A3F6D7CBA03EF04DFD8EC1 /* OfflineGames */,
 				9DB980092D96AD2B00B174B3 /* DataBrokerProtectionCore */,
 				9DB980132D96AFEA00B174B3 /* DataBrokerProtection-macOS */,
 				31B649392DB289A600A7AEE0 /* AIChat */,
@@ -5275,6 +5281,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PrivacyDashboard;
 		};
+		46A3F6D7CBA03EF04DFD8EC1 /* OfflineGames */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OfflineGames;
+		};
 		4B9EE33F2D76C91000DDC75C /* SpecialErrorPages */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SpecialErrorPages;
@@ -5334,6 +5344,10 @@
 		4B9EE35D2D76CA6F00DDC75C /* RemoteMessaging */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RemoteMessaging;
+		};
+		E805D23FDA19347251C03428 /* OfflineGames */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OfflineGames;
 		};
 		4B9EE35F2D76CA7900DDC75C /* SpecialErrorPages */ = {
 			isa = XCSwiftPackageProductDependency;

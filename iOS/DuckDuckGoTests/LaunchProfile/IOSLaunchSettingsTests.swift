@@ -240,6 +240,24 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func keyboardOnNewTabUpdatesKeyboardSettings() throws {
+        let outcome = try apply(#"{"settings.keyboard.onNewTab": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!KeyboardSettings(defaults: defaults).onNewTab)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func disableAnimationsIsALaunchArgumentForOneLaunch() throws {
+        let outcome = try apply(#"{"debug.disableAnimations": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(launchArguments == [LaunchOptionsHandler.disableAnimations: "true"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""
         {"duckAI": {"enabled": true, "addressBar": false, "searchInput": true, "tabSwitcher": false, "defaultOmnibarMode": "duckAI",
@@ -272,6 +290,17 @@ final class IOSLaunchSettingsTests {
                                             pixelFiring: nil)
         #expect(!aiChatSettings.isAIChatEnabled)
         #expect(!aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func canResetToolbarRevealTipFromLaunchProfile() throws {
+        #expect(!ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+
+        let outcome = try apply(#"{"debug.resetToolbarRevealTip": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(ToolbarRevealTipPresenter.isResetRequested(in: defaults))
     }
 
     @available(iOS 16, macOS 13, *)

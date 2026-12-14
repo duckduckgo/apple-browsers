@@ -159,6 +159,7 @@ struct ClassifierTests {
         #expect(try Classifier.classify(input: "mailto:user@example.com") == .navigate(url: URL(string: "mailto:user@example.com")!))
         #expect(try Classifier.classify(input: "networkprotection://example") == .navigate(url: URL(string: "networkprotection://example")!))
         #expect(try Classifier.classify(input: "webkit-extension://sample-extension") == .navigate(url: URL(string: "webkit-extension://sample-extension")!))
+        #expect(try Classifier.classify(input: "safari-web-extension://sample-extension") == .navigate(url: URL(string: "safari-web-extension://sample-extension")!))
     }
 
     @Test("Classifies x-safari-https scheme as search", .timeLimit(.minutes(1)))

@@ -20,6 +20,7 @@
 import AIChat
 import Combine
 import Core
+import DDGError
 import FeatureFlags_iOS
 import Foundation
 import FoundationExtensions
@@ -30,6 +31,14 @@ import SitePermissions
 
 @MainActor
 final class AIChatBrowserToolsService {
+    private enum SearchDownloadsError: Int, DDGError {
+        case metadataStoreUnavailable = 1
+
+        static let errorDomain = "com.duckduckgo.searchDownloads"
+        var errorCode: Int { rawValue }
+        var description: String { "Download metadata store is unavailable." }
+    }
+
     private var lastClientToolsConfiguration: ClientToolsConfiguration?
     private var featureFlagChanges: AnyCancellable?
     private var bindings: [ObjectIdentifier: AIChatBrowserToolsBinding] = [:]
@@ -63,6 +72,7 @@ final class AIChatBrowserToolsService {
     private let bookmarksDatabase: CoreDataDatabase?
     private let bookmarksDidChange: @MainActor () -> Void
     private let historyManager: HistoryManaging
+    private let downloadMetadataStore: DownloadMetadataStore?
     private let configuration: AIChatBrowserToolsConfiguration
     private let openBrowserAccessSettings: @MainActor (String) -> Bool
     private let instrumentation: BrowserToolsPixelInstrumentation
@@ -82,6 +92,7 @@ final class AIChatBrowserToolsService {
 
     init(featureFlagger: any FeatureFlagger,
          historyManager: HistoryManaging,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          bookmarksDatabase: CoreDataDatabase? = nil,
          bookmarksDidChange: @escaping @MainActor () -> Void = {},
          scopeProvider: BrowserToolScopeProvider? = nil,
@@ -92,6 +103,7 @@ final class AIChatBrowserToolsService {
         self.bookmarksDatabase = bookmarksDatabase
         self.bookmarksDidChange = bookmarksDidChange
         self.historyManager = historyManager
+        self.downloadMetadataStore = downloadMetadataStore
         self.openBrowserAccessSettings = openBrowserAccessSettings
         configuration = AIChatBrowserToolsConfiguration(featureFlagger: featureFlagger)
         instrumentation = BrowserToolsPixelInstrumentation(pixelFiring: pixelFiring)
@@ -130,10 +142,14 @@ final class AIChatBrowserToolsService {
                 return self.scope(for: context)
             })
         }
-        tools.append(SearchDownloadsBrowserTool(scopeProvider: { [weak self] context in
+        let searchDownloads = SearchDownloadsBrowserTool(readDownloads: { [downloadMetadataStore] in
+            guard let downloadMetadataStore else { throw SearchDownloadsError.metadataStoreUnavailable }
+            return try await downloadMetadataStore.searchableDownloads()
+        }, scopeProvider: { [weak self] context in
             guard let self, self.configuration.isToolEnabled(named: ClientToolCapability.searchDownloads.name) else { return nil }
             return self.scope(for: context)
-        }))
+        })
+        tools.append(searchDownloads)
         tools.append(OpenTabBrowserTool(scopeProvider: scopeProvider))
         tools.append(CloseTabsBrowserTool(scopeProvider: scopeProvider))
         if let bookmarksDatabase {

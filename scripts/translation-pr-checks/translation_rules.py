@@ -24,44 +24,49 @@ SPECIFIER_TYPES = {
     'p': 'pointer',
 }
 
-def specifiers(value: str) -> Tuple[Dict[int, str], Set[str]]:
-    """Return the format specifiers by argument position, and the stringsdict and xcstrings plural variables.
+def specifiers(value: str, first_position: int = 1) -> Tuple[Dict[int, str], Dict[str, Set[int]]]:
+    """Return the format specifiers by argument position, and the stringsdict and xcstrings plural variables with the
+    argument positions they read. An xcstrings variant's %arg marker is the variable '%arg', with no position.
     Positional specifiers keep their position; the others, plural variables included, are numbered in order among
-    themselves, which is how a stringsdict plural's own %d refers to its count."""
-    positions, variables, sequence = {}, set(), 0
+    themselves from first_position. A plural variant's unnumbered specifiers start at the position of its variable in
+    the format key, since Foundation formats them with the variable's argument."""
+    positions, variables, sequence = {}, {}, first_position - 1
     for match in SPECIFIER.finditer(value):
         if match[0] == '%%':
             continue
         if match[0] == '%arg':
-            variables.add('arg')
+            variables.setdefault('%arg', set())
         elif match['variable']:
-            variables.add(match['variable'])
             if not match['variable_position']:
                 sequence += 1
+            position = int(match['variable_position']) if match['variable_position'] else sequence
+            variables.setdefault(match['variable'], set()).add(position)
         else:
             if not match['position']:
                 sequence += 1
             position = int(match['position']) if match['position'] else sequence
-            positions[position] = SPECIFIER_TYPES.get(match['type'], match['type'])
+            kind = SPECIFIER_TYPES.get(match['type'], match['type'])
+            positions[position] = kind if positions.get(position, kind) == kind else f'{positions[position]} and {kind}'
     return positions, variables
 
 
-def placeholder_problem(translation: str, english: List[str], plural: bool) -> Optional[str]:
+def placeholder_problem(translation: str, english: List[str], plural: bool, first_position: int = 1) -> Optional[str]:
     """Describe how the translation's format specifiers differ from English, or return None when they match. A plural
     variant is compared with each English variant of its plural, and may leave out a specifier, since languages word
-    their plural categories differently. English without specifiers is never formatted, so a percent sign in its
-    translation is just text."""
+    their plural categories differently. Unnumbered specifiers start at first_position, the argument position of a
+    plural variant's variable. English without specifiers is never formatted, so a percent sign in its translation is
+    just text."""
     english_positions: Dict[int, Set[str]] = {}
     english_variables: Set[str] = set()
     for value in english:
-        value_positions, value_variables = specifiers(value)
+        value_positions, value_variables = specifiers(value, first_position)
         for position, kind in value_positions.items():
             english_positions.setdefault(position, set()).add(kind)
-        english_variables |= value_variables
+        english_variables |= set(value_variables)
     if not english_positions and not english_variables:
         return None
-    positions, variables = specifiers(translation)
-    unknown = variables - english_variables - {'arg'}
+    positions, variables = specifiers(translation, first_position)
+    unknown = set(variables) - english_variables - {'%arg'}
     if unknown:
         return f"Unknown plural variable {', '.join(sorted(unknown))}"
     for position, kind in sorted(positions.items()):
@@ -72,8 +77,9 @@ def placeholder_problem(translation: str, english: List[str], plural: bool) -> O
     missing = sorted(set(english_positions) - set(positions))
     if missing and not plural:
         return f"Missing argument {', '.join(str(position) for position in missing)}"
-    if english_variables - {'arg'} - variables and not plural:
-        return f"Missing plural variable {', '.join(sorted(english_variables - {'arg'} - variables))}"
+    missing_variables = english_variables - {'%arg'} - set(variables)
+    if missing_variables and not plural:
+        return f"Missing plural variable {', '.join(sorted(missing_variables))}"
     return None
 
 

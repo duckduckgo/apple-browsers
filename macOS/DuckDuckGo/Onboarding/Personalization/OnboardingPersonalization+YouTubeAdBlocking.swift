@@ -20,7 +20,7 @@ import Onboarding
 
 extension YouTubeAdBlockingPreferences: OnboardingYouTubeAdBlockingPersonalizationStore {
 
-    /// Goes through the Settings toggle, which also fires its pixel and loads or unloads the extension.
+    /// Goes through the Settings toggle, which also loads or unloads the extension.
     var isYouTubeAdBlockingEnabled: Bool {
         get { youTubeAdBlockingEnabled }
         set { youTubeAdBlockingEnabled = newValue }

@@ -1141,7 +1141,7 @@ extension DistributedNavigationDelegate {
         let selector = NSSelectorFromString(selectorStr)
         assert(customDelegateMethodHandlers[selector] == nil)
         assert((handler.ref.responder as? NSObject)!.responds(to: selector))
-        assert(returnsVoid(selector, in: handler.ref.responder as? NSObject), "\(selectorStr) can't be dropped safely once its handler is gone")
+        assert(canBeDropped(selector, in: handler.ref.responder as? NSObject), "\(selectorStr) can't be dropped safely once its handler is gone")
         customDelegateMethodHandlers[selector] = handler.ref
     }
 
@@ -1165,18 +1165,25 @@ extension DistributedNavigationDelegate {
         return handler.responder ?? releasedHandlerMessageSink
     }
 
-    private func returnsVoid(_ selector: Selector, in object: NSObject?) -> Bool {
+    /// A dropped message must not owe WebKit anything: no return value and no completion block to call.
+    private func canBeDropped(_ selector: Selector, in object: NSObject?) -> Bool {
         guard let object, let method = class_getInstanceMethod(type(of: object), selector) else { return false }
-        let returnType = method_copyReturnType(method)
-        defer { free(returnType) }
-        return String(cString: returnType) == "v"
+        func typeEncoding(_ encoding: UnsafeMutablePointer<CChar>) -> String {
+            defer { free(encoding) }
+            return String(cString: encoding)
+        }
+        guard typeEncoding(method_copyReturnType(method)) == "v" else { return false }
+        // Arguments 0 and 1 are self and _cmd
+        return (2..<method_getNumberOfArguments(method)).allSatisfy { index in
+            method_copyArgumentType(method, index).map { !typeEncoding($0).hasPrefix("@?") } ?? true
+        }
     }
 
 }
 
 /// Swallows custom delegate messages whose handler has been released.
-/// Its no-op method ignores the arguments, which is only safe for methods returning Void,
-/// so `registerCustomDelegateMethodHandler` asserts that.
+/// Its no-op method ignores the arguments, which is only safe for methods returning Void
+/// and taking no completion block, so `registerCustomDelegateMethodHandler` asserts that.
 private final class ReleasedHandlerMessageSink: NSObject {
 
     override class func resolveInstanceMethod(_ selector: Selector!) -> Bool {

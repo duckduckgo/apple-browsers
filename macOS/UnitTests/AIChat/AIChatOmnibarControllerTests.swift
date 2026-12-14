@@ -3600,8 +3600,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(controller.isOmnibarTabPickerEnabled, "The address bar must be unaffected")
     }
 
-    func testWhenSurfaceIsPromptBarThenCustomizeResponsesStaysOffEvenWithTheFlagOn() {
-        featureFlagger.featuresStub[FeatureFlag.aiChatCustomizeResponses.rawValue] = true
+    func testWhenSurfaceIsPromptBarThenCustomizeResponsesStaysOff() {
         let promptBarController = makePromptBarController(draftStore: EphemeralPromptDraftStore())
 
         XCTAssertFalse(promptBarController.isCustomizeResponsesEnabled)

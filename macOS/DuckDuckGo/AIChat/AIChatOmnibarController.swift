@@ -322,7 +322,7 @@ final class AIChatOmnibarController {
 
     /// Whether the Customize Responses tool is available in the omnibar tools menu.
     var isCustomizeResponsesEnabled: Bool {
-        surface.supportsCustomizeResponses && featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
+        surface.supportsCustomizeResponses
     }
 
     /// Whether the reasoning effort picker is available.

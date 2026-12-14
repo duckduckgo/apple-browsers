@@ -63,6 +63,9 @@ public struct OnboardingAIModelResponse: Equatable {
 public protocol OnboardingAIModelsPrefetching {
     var resolvedModel: OnboardingAIModelResponse { get }
 
+    /// The models a finished fetch returned, `nil` until one succeeds. Unlike `resolvedModel`, never the fallback list.
+    var fetchedModel: OnboardingAIModelResponse? { get }
+
     @discardableResult
     func prefetch() -> Task<Void, Never>
 }
@@ -92,6 +95,8 @@ public final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
         resolved ?? fallback.aiModels
     }
 
+    public private(set) var fetchedModel: OnboardingAIModelResponse?
+
     public init(
         service: AIChatModelsProviding = AIChatModelsService(),
         fallback: OnboardingAIModelsFallbackProviding = OnboardingAIModelsFallback(),
@@ -120,6 +125,7 @@ public final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
                 let resolved = self.resolver(apiModels)
                 // If the fetch resolves to zero usable models, fall back.
                 self.resolved = resolved.models.isEmpty ? self.fallback.aiModels : resolved
+                self.fetchedModel = resolved
             } catch {
                 self.resolved = self.fallback.aiModels
             }

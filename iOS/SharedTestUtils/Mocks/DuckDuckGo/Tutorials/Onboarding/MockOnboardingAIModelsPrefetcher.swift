@@ -23,6 +23,7 @@ import Foundation
 
 final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
     var resolvedModel: OnboardingAIModelResponse = OnboardingAIModelResponse(models: [], defaultModelId: nil)
+    var fetchedModel: OnboardingAIModelResponse?
 
     private(set) var prefetchCallCount = 0
 

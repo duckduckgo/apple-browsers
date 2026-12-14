@@ -273,6 +273,10 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             return nil
         }
         guard let reason = downloadReason, let step = resumeStorage.step else { return nil }
+        if reason == .privateAIChat {
+            // The reason step is skipped on resume: fetch so a saved model Duck.ai no longer offers is dropped.
+            Task { @MainActor [weak self] in self?.aiModelsPrefetcher().prefetch() }
+        }
         return OnboardingResume(step: OnboardingSteps.downloadReason.rawValue, path: reason.rawValue, substep: step)
     }
 
@@ -500,10 +504,9 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pathStarter().startPath(.search, query: text)
             _ = leaveOnboarding(content: .url(URL.makeSearchUrl(from: text) ?? .duckDuckGo, source: .ui))
         case .duckAi:
-            // Read before leaving onboarding, which clears it. Only a model Duck.ai still offers is sent.
-            let modelId = resumeStorage.aiModel.flatMap { saved in
-                aiModelsPrefetcher().resolvedModel.models.contains { $0.id == saved } ? saved : nil
-            }
+            // Read before leaving onboarding, which clears it. Dropped only once a finished fetch shows Duck.ai no longer offers it.
+            let offered = aiModelsPrefetcher().fetchedModel?.models.map(\.id)
+            let modelId = resumeStorage.aiModel.flatMap { offered?.contains($0) == false ? nil : $0 }
             if let modelId {
                 // The URL keeps onboarding mode; the native prompt makes the picked model answer it.
                 setNativePrompt(.queryPrompt(text, autoSubmit: true, modelId: modelId))

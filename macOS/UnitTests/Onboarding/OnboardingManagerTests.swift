@@ -1125,6 +1125,22 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testResumingOnTheAIChatPath_FetchesTheModels_OtherPathsDont() async {
+        featureFlagger.resolveCohortStub = FeatureFlag.OnboardingSegmentedCohort.treatment
+        manager.setDownloadReason(.blockAds)
+        manager.nextStep("systemSettings")
+        XCTAssertNotNil(manager.configuration.resume)
+
+        manager.setDownloadReason(.privateAIChat)
+        manager.nextStep("systemSettings")
+        XCTAssertNotNil(manager.configuration.resume)
+        for _ in 0..<10 { await Task.yield() }
+
+        // One fetch when the reason was picked, one when resuming; none for block ads.
+        XCTAssertEqual(aiModelsPrefetcher.prefetchCount, 2)
+    }
+
+    @MainActor
     func testSavedAIModel_ClearedAfterTheLastStep_AndByPickingAReason() {
         aiModelsPrefetcher.resolvedModel = Self.resolvedModels
         let clears: [@MainActor (any OnboardingActionsManaging) -> Void] = [
@@ -1169,13 +1185,26 @@ class OnboardingManagerTests: XCTestCase {
             OnboardingActionsManager.isOnboardingFinished = false
             aiModelsPrefetcher.resolvedModel = Self.resolvedModels
             if let saved { manager.setAIModel(saved) }
-            aiModelsPrefetcher.resolvedModel = offered
+            aiModelsPrefetcher.fetchedModel = offered
 
             manager.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
 
             XCTAssertTrue(nativePrompts.isEmpty, "\(String(describing: saved))")
         }
         XCTAssertEqual(pathStarter.startedModelIDs, [nil, nil])
+    }
+
+    @MainActor
+    func testSubmitQuery_DuckAI_BeforeTheFetchFinishes_SendsTheSavedModel() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        manager.setAIModel("claude")
+        // Resumed after a relaunch: only the built-in list so far, without the saved model.
+        aiModelsPrefetcher.resolvedModel = OnboardingAIModelResponse(models: [Self.resolvedModels.models[2]], defaultModelId: nil)
+
+        manager.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
+
+        XCTAssertEqual(nativePrompts.count, 1)
+        XCTAssertEqual(pathStarter.startedModelIDs, ["claude-sonnet"])
     }
 
     @MainActor
@@ -1445,6 +1474,7 @@ private extension OnboardingManagerTests {
 @MainActor
 private final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
     var resolvedModel = OnboardingAIModelResponse(models: [], defaultModelId: nil)
+    var fetchedModel: OnboardingAIModelResponse?
     private(set) var prefetchCount = 0
 
     func prefetch() -> Task<Void, Never> {

@@ -60,6 +60,7 @@ struct OnboardingAIModelsPrefetcherTests {
 
         // THEN
         #expect(sut.resolvedModel.models.map(\.id) == ["fallback-model"])
+        #expect(sut.fetchedModel == nil)
         task.cancel() // stop the never-completing fetch
     }
 
@@ -81,6 +82,7 @@ struct OnboardingAIModelsPrefetcherTests {
         // THEN the fetched model reached the resolver and its (non-empty) output was stored
         #expect(didCallResolver)
         #expect(sut.resolvedModel == apiResponse)
+        #expect(sut.fetchedModel == apiResponse)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -111,6 +113,7 @@ struct OnboardingAIModelsPrefetcherTests {
 
         // THEN
         #expect(sut.resolvedModel.models.map(\.id) == ["fallback-model"])
+        #expect(sut.fetchedModel == nil)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -5094,7 +5094,7 @@ extension TabViewController: WKNavigationDelegate {
         if !(error.failedUrl?.isCustomURLScheme() ?? false) {
             url = error.failedUrl
             showError(message: error.localizedDescription)
-            if OfflineGame.isOffline(error), featureFlagger.isFeatureOn(.offlineGames) {
+            if OfflineGame.isOffline(error), isOfflineGamesEnabled {
                 showOfflineGameButton()
             }
             PixelKit.fire(Pixel.Event.webViewErrorPageShown)
@@ -6039,7 +6039,7 @@ extension TabViewController: UserContentControllerDelegate {
 
     private func handleDuckNavigation(_ navigationAction: WKNavigationAction, to url: URL) {
         guard navigationAction.isTargetingMainFrame else { return }
-        guard url.host == OfflineGame.indexURL.host, featureFlagger.isFeatureOn(.offlineGames) else {
+        guard url.host == OfflineGame.indexURL.host, isOfflineGamesEnabled else {
             duckPlayerNavigationHandler.handleDuckNavigation(navigationAction, webView: webView)
             return
         }
@@ -6052,6 +6052,12 @@ extension TabViewController: UserContentControllerDelegate {
             guard let self, self.currentlyLoadedURL == nil else { return }
             self.delegate?.tabDidRequestClose(self)
         }
+    }
+
+    // The games need BroadcastChannel, missing before iOS 15.4, and the app drops iOS 15 soon.
+    private var isOfflineGamesEnabled: Bool {
+        guard #available(iOS 16, *) else { return false }
+        return featureFlagger.isFeatureOn(.offlineGames)
     }
 
     private func presentOfflineGames(onClose: (() -> Void)? = nil) {

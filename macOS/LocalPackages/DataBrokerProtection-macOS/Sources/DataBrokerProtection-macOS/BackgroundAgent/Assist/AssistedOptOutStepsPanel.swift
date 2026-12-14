@@ -41,7 +41,8 @@ private enum PanelMetrics {
     static let recordMarkerSpacing: CGFloat = 10
     static let recordMarkerSize: CGFloat = 24
     static let recordTextSpacing: CGFloat = 4
-    static let recordStatusTopPadding: CGFloat = 12
+    static let recordStepLineTopPadding: CGFloat = 6
+    static let recordProgressTopPadding: CGFloat = 8
     static let yourTurnNoteTopPadding: CGFloat = 8
     static let yourTurnNoteVerticalPadding: CGFloat = 8
     static let yourTurnNoteHorizontalPadding: CGFloat = 10
@@ -310,12 +311,12 @@ private struct AssistedOptOutRecordCard: View {
                 Text(stepLine(stepTitle))
                     .font(.callout)
                     .foregroundColor(Color(designSystemColor: stepLineColor, palette: palette))
-                    .padding(.top, PanelMetrics.recordStatusTopPadding)
+                    .padding(.top, PanelMetrics.recordStepLineTopPadding)
             }
             if state != .failed {
                 AssistedOptOutProgressBar(count: session.steps.titles.count, current: session.currentStepIndex, state: state,
                                           isWaitingOnBroker: session.isOnLastStep)
-                    .padding(.top, PanelMetrics.recordStatusTopPadding)
+                    .padding(.top, PanelMetrics.recordProgressTopPadding)
             }
             if state == .userTurn {
                 Text(AssistedOptOutText.userInstruction)

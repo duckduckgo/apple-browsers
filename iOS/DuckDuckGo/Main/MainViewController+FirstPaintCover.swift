@@ -20,8 +20,6 @@
 import UIKit
 import Bookmarks
 import Core
-import FeatureFlags_iOS
-import PrivacyConfig
 import Suggestions
 
 extension MainViewController {

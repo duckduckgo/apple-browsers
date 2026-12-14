@@ -152,7 +152,7 @@ extension AIChatMessageHandler {
             supportsTabPicker: featureFlagger.isFeatureOn(.aiChatPageContext) && featureFlagger.isFeatureOn(.aiChatSidebarAttachMoreTabs),
             supportsNativeStorage: featureFlagger.isFeatureOn(.aiChatNativeStorage) && isNativeStorageBridgeAvailable,
             supportsSuggestions: featureFlagger.isFeatureOn(.aiChatPageContext),
-            supportsNativeVoicePermissionHandler: featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow),
+            supportsNativeVoicePermissionHandler: true,
             supportsNativeDictationPermissionHandler: true,
             supportsBlobSafeDataClearing: true,
             installType: installTypeProvider(),

@@ -562,12 +562,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
     case aiChatPageContextErrors
 
-    /// macOS only. Gates the native-driven Duck.ai voice-chat microphone permission flow
-    /// (auto-grant at launch, locked Permission Center row, system-disabled warning UI,
-    /// FE→native failure handler that surfaces the popover).
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214713654448759
-    case aiChatNativeVoicePermissionFlow
-
     /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
     /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to fall back to the
     /// trampoline if the SPI ever misbehaves.
@@ -1106,11 +1100,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
         case .aiChatPageContextErrors:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
-        case .aiChatNativeVoicePermissionFlow:
-            Config(defaultValue: .enabled,
-                   source: .remoteReleasable(AIChatSubfeature.nativeVoicePermissionFlow),
-                   supportsLocalOverriding: true,
-                   category: .duckAI)
         case .newErrorPageReload:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.newErrorPageReload))
         case .syncScopedAccessCredentials:

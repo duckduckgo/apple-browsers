@@ -228,9 +228,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1211654922002904
     case aiChatOmnibarTools
 
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1215385527516382?focus=true
-    case aiChatOnboardingToggleAffectsNtpAndDdg
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866476152134
     case osSupportForceUnsupportedMessage
 
@@ -317,13 +314,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// Imports browsing history from third-party browsers.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219685718776840
     case dataImportHistory
-
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866620524141
-    case blurryAddressBarTahoeFix
-
-    /// Prevents IME composition-confirm Return from submitting the address bar.
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1214960575971803?focus=true
-    case addressBarIMEConfirmFix
 
     /// https://app.asana.com/1/137249556945/project/1205842942115003/task/1210884473312053
     case attributedMetrics
@@ -536,17 +526,11 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213279513677422
     case aiChatSidebarFloating
 
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1213651763438251
-    case sidebarSuggestedPrompts
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213610208091978?focus=true
     case aiChatChromeSidebar
 
     /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1215556915315562?focus=true
     case aiChatChromeMenuButton
-
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1218269247464414?focus=true
-    case aiChatChromeMenuChats
 
     /// Enable Look Up (three-finger click) while keeping link preview disabled
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213489080183740
@@ -561,9 +545,6 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// Enables showing browsing history domains in the first-time quit survey
     case websitesHistoryFirstTimeQuitSurvey
-
-    /// Defers menu population to NSMenuDelegate.menuNeedsUpdate(_:) to avoid expensive eager rebuilds
-    case lazyMenuRebuild
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213813585476250?focus=true
     case screenTimeCleaning
@@ -611,10 +592,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// trampoline if the SPI ever misbehaves.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215026874168279
     case newErrorPageReload
-
-    /// Shows a link in Settings → AI Features that opens the Duck.ai Settings modal.
-    /// https://app.asana.com/1/137249556945/task/1214533186882448
-    case aiChatSettingsLinkInAiFeatures
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215597855114757?focus=true
     case syncScopedAccessCredentials
@@ -780,8 +757,7 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
 
-    /// Offers the bundled games on the no-connection error page, and at duck://games.
-    /// https://app.asana.com/1/137249556945/task/1221253538627320
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
 
     /// Exposes the tab hover state and the tab preview window to accessibility. Both are hidden otherwise, UI tests that observe them pass this flag.
@@ -966,8 +942,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(DuckAiChatHistorySubfeature.featureEnabled), category: .duckAI)
         case .aiChatOmnibarTools:
             Config(source: .remoteReleasable(AIChatSubfeature.omnibarTools), category: .duckAI)
-        case .aiChatOnboardingToggleAffectsNtpAndDdg:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.onboardingToggleAffectsNtpAndDdg), category: .duckAI)
         case .osSupportForceUnsupportedMessage:
             Config(source: .disabled, category: .osSupportWarnings)
         case .osSupportWarning:
@@ -1018,10 +992,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(DataImportSubfeature.newSafariFilePicker))
         case .dataImportHistory:
             Config(defaultValue: .enabled, source: .remoteReleasable(DataImportSubfeature.historyImport))
-        case .blurryAddressBarTahoeFix:
-            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.blurryAddressBarTahoeFix))
-        case .addressBarIMEConfirmFix:
-            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.addressBarIMEConfirmFix))
         case .attributedMetrics:
             Config(defaultValue: .enabled, source: .remoteReleasable(AttributedMetricsSubfeature.featureEnabled))
         case .standaloneMigration:
@@ -1140,14 +1110,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.promptSuggestions), category: .duckAI)
         case .aiChatSidebarFloating:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarFloating), category: .duckAI)
-        case .sidebarSuggestedPrompts:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebarSuggestedPrompts), category: .duckAI)
         case .aiChatChromeSidebar:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebar), category: .duckAI)
         case .aiChatChromeMenuButton:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.chromeMenuButton), category: .duckAI)
-        case .aiChatChromeMenuChats:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.addressBarRecentChats), category: .duckAI)
         case .webViewLookUpAction:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.webViewLookUpAction))
         case .transparentWebViewUntilFirstPaint:
@@ -1156,8 +1122,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(PromoQueueSubfeature.defaultBrowserWinBackPromo))
         case .websitesHistoryFirstTimeQuitSurvey:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.websitesHistoryFirstTimeQuitSurvey))
-        case .lazyMenuRebuild:
-            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.lazyMenuRebuild))
         case .screenTimeCleaning:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.screenTimeCleaning))
         case .tabSuspension:
@@ -1186,8 +1150,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.customizeResponses), category: .duckAI)
         case .newErrorPageReload:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.newErrorPageReload))
-        case .aiChatSettingsLinkInAiFeatures:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.settingsLinkInAiFeatures), category: .duckAI)
         case .syncScopedAccessCredentials:
             Config(source: .remoteReleasable(SyncSubfeature.scopedAccessCredentials), category: .sync)
         case .syncCanUseV2ConnectFlow:
@@ -1277,7 +1239,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .trafficLightObserver:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         case .offlineGames:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
+            Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
         case .tabHoverAccessibilityForUITests:
             Config(source: .disabled)
         }

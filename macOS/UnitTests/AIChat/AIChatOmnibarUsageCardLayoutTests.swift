@@ -182,7 +182,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
         wait(for: [pastTemporaryLifetime], timeout: 5)
 
-        XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30 MB."])
+        XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30MB."])
         XCTAssertFalse(card.isHidden)
         XCTAssertTrue(sendButton.isEnabled)
 
@@ -237,7 +237,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
         drainMainQueue()
 
-        XCTAssertEqual(visibleTexts(in: card), ["This page can't be read. Try attaching it again."])
+        XCTAssertEqual(visibleTexts(in: card), ["This page can't be read. Try adding it again."])
     }
 
     func testWhenPasteTextIsOffThenARejectionKeepsShowingInTheLabelAboveTheChips() throws {

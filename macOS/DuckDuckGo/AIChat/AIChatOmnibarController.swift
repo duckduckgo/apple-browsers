@@ -709,7 +709,11 @@ final class AIChatOmnibarController {
     /// The selected model ID: the pick if it's still available and accessible for the user's tier,
     /// else the new-chat default, else the first accessible model.
     var persistedModelId: String {
-        if let selectedId = modelPick.modelId,
+        modelId(picked: modelPick.modelId)
+    }
+
+    private func modelId(picked selectedId: String?) -> String {
+        if let selectedId,
            models.contains(where: { $0.id == selectedId && $0.entityHasAccess }) {
             return selectedId
         }
@@ -880,11 +884,12 @@ final class AIChatOmnibarController {
     /// zero — pending attachments are the whole picture.
     func makeAttachmentValidator(
         pendingImageCount: Int,
-        pendingFiles: [AIChatAttachmentValidator.FileDescriptor]
+        pendingFiles: [AIChatAttachmentValidator.FileDescriptor],
+        model: AIChatModel? = nil
     ) -> AIChatAttachmentValidator {
         AIChatAttachmentValidator(
             limits: attachmentLimits,
-            model: selectedModel,
+            model: model ?? selectedModel,
             usage: .zero,
             pendingImageCount: pendingImageCount,
             pendingFiles: pendingFiles,
@@ -1410,11 +1415,10 @@ final class AIChatOmnibarController {
                                      tabId: String,
                                      isPick: Bool,
                                      in store: any DuckAIPromptDraftStoring) -> AIChatAttachmentValidator.FileValidationError? {
-        // The model and limits are the active draft's, so another draft's PDF waits for its own Send's checks.
-        guard store === draftStore, let file = read.file, selectedModelSupportsFileUpload else { return nil }
+        guard let file = read.file, let model = selectedModel(for: store), model.supportsFileUpload else { return nil }
         let others = fileDescriptors(in: store, excludingTab: tabId)
         if attachmentLimits != nil,
-           let error = makeAttachmentValidator(pendingImageCount: store.aiChatAttachments.count, pendingFiles: others)
+           let error = makeAttachmentValidator(pendingImageCount: store.aiChatAttachments.count, pendingFiles: others, model: model)
             .fileValidationError(for: file, enforceCount: false) {
             return error
         }
@@ -1423,6 +1427,13 @@ final class AIChatOmnibarController {
             reason: .countExceeded,
             message: UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: maxFileAttachments)
         )
+    }
+
+    /// A read can finish after the user switched drafts, and each draft may pick its own model.
+    private func selectedModel(for store: any DuckAIPromptDraftStoring) -> AIChatModel? {
+        guard store !== draftStore, newChatDefaults != nil else { return selectedModel }
+        let id = modelId(picked: store.aiChatModelPick.modelId)
+        return models.first { $0.id == id }
     }
 
     private func reportTabRead(_ outcome: AIChatTabPageRead.Outcome, in store: any DuckAIPromptDraftStoring) {

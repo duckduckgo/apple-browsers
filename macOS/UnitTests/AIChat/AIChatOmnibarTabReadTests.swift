@@ -671,6 +671,24 @@ struct AIChatOmnibarTabReadTests {
         #expect(!tabOpener.openAIChatTabCalled)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF whose read finishes after switching to another tab is still refused in its own draft", .timeLimit(.minutes(1)))
+    func invalidTabPDFFinishingInBackgroundDraftIsRefused() async throws {
+        await loadPDFModel()
+        tabCollectionViewModel.appendNewTab()
+        tabCollectionViewModel.select(at: .unpinned(0))
+        controller.attachPickedTab(tabA)
+        let read = try #require(controller.pickedTabAttachments.first?.pageRead)
+        tabCollectionViewModel.select(at: .unpinned(1))
+
+        await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 1, password: "secret"))))
+        _ = await read.value
+        tabCollectionViewModel.select(at: .unpinned(0))
+
+        #expect(chipIds.isEmpty)
+        #expect(pixels.fileValidationFailures == ["encrypted"])
+    }
+
     // MARK: - Helpers
 
     /// Loads one PDF-capable model with these limits, as a real models fetch would.

@@ -2229,6 +2229,36 @@ struct AIChatUserScriptHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A failed collect no read is waiting on reaches Duck.ai's next pull, once", .timeLimit(.minutes(1)))
+    @MainActor
+    func testFailedCollectWithoutAwaitingReadReachesNextPull() async {
+        let initParams = ["reason": "init"]
+        handler.submitAIChatPageContext(.collectionFailed(.unavailable))
+
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil, pageContextError: .unavailable))
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed collect that answered the user's read isn't pulled again", .timeLimit(.minutes(1)))
+    @MainActor
+    func testFailedCollectAnsweringReadIsNotPulledAgain() async {
+        let handler = self.handler
+        let cancellable = handler.pageContextRequestedPublisher.sink {
+            handler.submitAIChatPageContext(.collectionFailed(.tooLarge))
+        }
+
+        _ = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock())
+        let next = await handler.getAIChatPageContext(params: ["reason": "init"], message: WKScriptMessage.mock()) as? PageContextResponse
+
+        withExtendedLifetime(cancellable) {
+            #expect(next == PageContextResponse(pageContext: nil))
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A tab read with no window to read from replies unavailable", .timeLimit(.minutes(1)))
     @MainActor
     func testTabContentWithoutOriginIsUnavailable() async throws {

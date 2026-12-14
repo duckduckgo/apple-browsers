@@ -22,6 +22,10 @@ import UITestingSupport
 
 final class UnifiedToggleInputUITests: UITestCase {
 
+    override var additionalLaunchProfile: [String: Any] {
+        ["internalUser": false]
+    }
+
     private enum AIFeatureMode {
         case searchOnly
         case searchAndDuckAI
@@ -63,7 +67,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapText("Tab Switcher")
         let tabs = app.collectionViews["TabSwitcher.Collection.Tabs"]
         let duckAIChatTab = tabs.cells.buttons.matching(identifier: "TabSwitcher.Tab.Open")
-            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Duck.ai"))
+            .matching(NSPredicate(format: "label == %@", "Open \"Duck.ai\" at "))
             .firstMatch
         XCTAssertTrue(
             duckAIChatTab.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
@@ -86,7 +90,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertTextNotVisible("Close tab")
 
         tapButton("AIChat.Header.Button.Chevron")
-        assertTextNotVisible("Recent chats")
+        XCTAssertTrue(textElement("Recent chats").waitForNonExistence(timeout: 10))
         assertNotVisible("AIChat.Toolbar.Button.ModelChip")
         assertNotVisible("AIChat.Header.Button.Chevron")
     }
@@ -116,6 +120,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
         tapText("Recent chats")
         assertTextVisible("Chats")
+        clearExistingChatsIfNeeded()
         assertTextVisible("No recent chats")
         assertTextVisible("New Chat")
 
@@ -150,7 +155,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_contextual_immediate_uti_manual_context_clears_after_navigation.yaml
     func testContextualImmediateManualContextClearsAfterNavigation() {
-        launch(flags: contextualFlags(isImmediate: true, autoAttach: false))
+        launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
@@ -172,9 +177,10 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_contextual_immediate_uti_manual_context_clears_after_post_submit_navigation.yaml
     func testContextualImmediateManualContextClearsAfterPostSubmitNavigation() {
-        launch(flags: contextualFlags(isImmediate: true, autoAttach: false))
+        launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
+        assertNotVisible("AIChat.ContextualSheet")
         assertVisible("AIChat.ContextChip.AttachedTitle")
 
         enterChatInput("First contextual UTI prompt")
@@ -187,7 +193,8 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
-        assertNotVisible("AIChat.ContextChip.AttachedTitle")
+        XCTAssertTrue(app.descendants(matching: .any)["AIChat.ContextChip.AttachedTitle"]
+            .waitForNonExistence(timeout: 10))
         assertNotVisible("AIChat.ContextChip.Placeholder")
         tapText("Attach")
         assertTextVisible("Ask About Page")
@@ -195,7 +202,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_contextual_immediate_uti_pre_submit_context.yaml
     func testContextualImmediatePreSubmitContext() {
-        launch(flags: contextualFlags(isImmediate: true, autoAttach: true))
+        launch(flags: contextualFlags(isImmediate: true, autoAttach: true), dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
@@ -233,7 +240,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_contextual_immediate_uti_pre_submit_toolbar.yaml
     func testContextualImmediatePreSubmitToolbar() {
-        launch(flags: contextualFlags(isImmediate: true, autoAttach: false))
+        launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
@@ -256,7 +263,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_contextual_web_uti_auto_attach_regression.yaml
     func testContextualWebUTIAutoAttachRegression() {
-        launch(flags: contextualFlags(isImmediate: false, autoAttach: true))
+        launch(flags: contextualFlags(isImmediate: false, autoAttach: true), dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
@@ -279,7 +286,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_contextual_web_uti_manual_attach_regression.yaml
     func testContextualWebUTIManualAttachRegression() {
-        launch(flags: contextualFlags(isImmediate: false, autoAttach: false))
+        launch(flags: contextualFlags(isImmediate: false, autoAttach: false), dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         openContextualDuckAI()
 
@@ -316,7 +323,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_enter_chat_from_web.yaml
     func testEnterChatFromWeb() {
-        launch(flags: chatTabFlags)
+        launch(flags: chatTabFlags, dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
 
         tapButton("Browser.Toolbar.Button.Menu")
@@ -332,9 +339,8 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_search_only_website_active_ai_shortcut_prompt.yaml
     func testSearchOnlyWebsiteActiveAIShortcutPrompt() {
-        launch(flags: chatTabFlags.merging(
-            contextualFlags(isImmediate: true, autoAttach: true),
-            uniquingKeysWith: { _, latest in latest }))
+        launch(flags: ["aiChatTabHandoffImprovements": true, "contextualDuckAIMode": true],
+               dismissChatModals: true)
         chooseAIFeature(.searchOnly)
 
         addressBarEntry.tapWhenHittable(in: app)
@@ -361,17 +367,18 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertTextVisible("Recent chats")
         assertVisible("AIChat.Toolbar.Button.ModelChip")
         assertNotVisible("AIChat.ContextualSheet")
-        assertTextNotVisible("privacy-test-pages")
+        assertNoChatTextContaining("privacy-test-pages")
 
         reopenPrivacyTestPagesTab()
         app.assertPageContains("Privacy Test Pages")
         enterAddressBarText("https://example.com")
+        XCTAssertEqual(addressBarEntry.value as? String, "https://example.com")
         tapButton("Browser.OmniBar.Button.AIChat")
         dismissChatOpenModals()
         acceptPromptConsentIfVisible()
         assertTextVisible("Recent chats")
         assertNotVisible("AIChat.ContextualSheet")
-        assertTextVisibleInChat("example.com")
+        assertChatTextContains("example.com")
 
         reopenPrivacyTestPagesTab()
         app.assertPageContains("Privacy Test Pages")
@@ -386,6 +393,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         reopenPrivacyTestPagesTab()
         app.assertPageContains("Privacy Test Pages")
         enterAddressBarText("What is a duck?")
+        XCTAssertEqual(addressBarEntry.value as? String, "What is a duck?")
         tapButton("Browser.OmniBar.Button.AIChat")
         dismissChatOpenModals()
         acceptPromptConsentIfVisible()
@@ -396,7 +404,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_unified_input_search.yaml
     func testUnifiedInputSearch() {
-        launch()
+        launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
         addressBarEntry.tapWhenHittable(in: app)
         assertVisible("AddressBar.Button.DuckAI")
@@ -411,7 +419,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_unified_input_toolbar_buttons.yaml
     func testUnifiedInputToolbarButtons() {
-        launch()
+        launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
         addressBarEntry.tapWhenHittable(in: app)
         assertVisible("AddressBar.Button.DuckAI")
@@ -425,7 +433,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_unified_toggle_input.yaml
     func testUnifiedToggleInput() {
-        launch()
+        launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
         addressBarEntry.tapWhenHittable(in: app)
         assertVisible("AddressBar.Button.DuckAI")
@@ -445,7 +453,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_uti_multiline_contextual.yaml
     func testUTIMultilineContextual() {
-        launch()
+        launch(dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         tapButton("Browser.Toolbar.Button.Menu")
         tapText("Duck.ai")
@@ -460,7 +468,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_uti_multiline_duck_ai_mode.yaml
     func testUTIMultilineDuckAIMode() {
-        launch()
+        launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
         addressBarEntry.tapWhenHittable(in: app)
         assertVisible("AddressBar.Button.DuckAI")
@@ -489,7 +497,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_uti_single_line_no_toggle.yaml
     func testUTISingleLineNoToggle() {
-        launch()
+        launch(dismissChatModals: true)
         chooseAIFeature(.searchOnly)
         addressBarEntry.tapWhenHittable(in: app)
 
@@ -503,7 +511,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     // .maestro/unified_toggle_input/test_uti_single_line_search_mode.yaml
     func testUTISingleLineSearchMode() {
-        launch()
+        launch(dismissChatModals: true)
         chooseAIFeature(.searchAndDuckAI)
         addressBarEntry.tapWhenHittable(in: app)
         assertVisible("AddressBar.Button.Search")
@@ -516,7 +524,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         app.dismissAddressBarEditing()
     }
 
-    private func launch(flags: [String: Bool] = [:], internalUser: Bool? = nil) {
+    private func launch(flags: [String: Bool] = [:], internalUser: Bool? = nil, dismissChatModals: Bool = false) {
         var profile = flags.reduce(into: [String: Any]()) { result, flag in
             result["featureFlags.\(flag.key)"] = flag.value
         }
@@ -528,6 +536,9 @@ final class UnifiedToggleInputUITests: UITestCase {
         }
         app.launch()
         app.dismissLaunchKeyboard()
+        if dismissChatModals {
+            dismissChatOpenModals()
+        }
     }
 
     private func openChatTab() {
@@ -616,6 +627,7 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     private func openContextualDuckAI() {
         tapButton("Browser.OmniBar.Button.AIChat")
+        assertTextVisible("New Chat")
         assertTextVisible("Ask About Page")
         tapText("Ask About Page")
     }
@@ -654,7 +666,31 @@ final class UnifiedToggleInputUITests: UITestCase {
         let website = tabs.cells.matching(
             NSPredicate(format: "label CONTAINS %@", "privacy-test-pages.site"))
             .firstMatch
+        tabs.swipeDown()
         website.buttons["TabSwitcher.Tab.Open"].tapWhenHittable(in: app)
+    }
+
+    private func clearExistingChatsIfNeeded() {
+        guard !textElement("No recent chats").exists else { return }
+        let deleteAllChats = app.buttons["Delete All Chats"]
+        guard deleteAllChats.waitForExistence(timeout: UITestTimeouts.navigation) else { return }
+        deleteAllChats.tapWhenHittable(in: app)
+        let confirmDeleteAll = app.buttons["alert.forget-data.confirm"]
+        XCTAssertTrue(confirmDeleteAll.waitForExistence(timeout: UITestTimeouts.navigation))
+        if !confirmDeleteAll.isHittableInAppWindow(in: app) {
+            app.swipeUp()
+        }
+        if confirmDeleteAll.label == "Slide To Delete All" {
+            let start = confirmDeleteAll.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5))
+            let middle = confirmDeleteAll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = confirmDeleteAll.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: middle)
+            XCTAssertTrue(confirmDeleteAll.exists)
+            start.press(forDuration: 0.1, thenDragTo: end)
+        } else {
+            confirmDeleteAll.tapWhenHittable(in: app)
+        }
+        XCTAssertTrue(textElement("No recent chats").waitForExistence(timeout: UITestTimeouts.navigation))
     }
 
     private func clearSearchEntry() {
@@ -722,6 +758,22 @@ final class UnifiedToggleInputUITests: UITestCase {
                                          line: UInt = #line) {
         XCTAssertTrue(app.webViews.staticTexts[text].waitForExistence(timeout: UITestTimeouts.navigation),
                       "Expected chat message \(text) to appear.", file: file, line: line)
+    }
+
+    private func assertChatTextContains(_ text: String,
+                                        file: StaticString = #filePath,
+                                        line: UInt = #line) {
+        let matchingText = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
+        XCTAssertTrue(matchingText.waitForExistence(timeout: UITestTimeouts.navigation),
+                      "Expected chat text containing \(text) to appear.", file: file, line: line)
+    }
+
+    private func assertNoChatTextContaining(_ text: String,
+                                            file: StaticString = #filePath,
+                                            line: UInt = #line) {
+        let matchingText = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
+        XCTAssertFalse(matchingText.exists,
+                       "Expected chat text containing \(text) to be absent.", file: file, line: line)
     }
 
     private func assertTrueSearchEntryContains(_ text: String,

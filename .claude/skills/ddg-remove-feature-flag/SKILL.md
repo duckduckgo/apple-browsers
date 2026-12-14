@@ -67,7 +67,8 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    A proof can also exercise the removed path without pinning it (e.g. a shortcut a rejected flag
    added): change or drop those steps and keep the ones that test other behaviour. Where a doc
    explained what the flag switched, say instead that the kept behaviour is the only one. Run
-   `check` on every proof you changed, and launch one when you changed `PINNED_FLAGS`.
+   `check` on every proof you changed, and `prove` on those whose steps or assertions changed (or
+   that use a changed shared step) and when you changed `PINNED_FLAGS`.
 8. **Leave the remote configuration alone.** The embedded privacy configuration JSON files are
    generated copies, and the subfeature is removed from `duckduckgo/privacy-configuration`
    separately, once no supported app version reads it.
@@ -79,7 +80,8 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
      `assertSwiftUIImageSnapshot`). Package views can be snapshotted from `iOS/DuckDuckGoTests`.
    - Run them (iOS: the iOS 27.0 runtime on an @3x simulator). Inspect each failing diff and
      re-record only the changes the kept path is meant to make (`record: true` or
-     `GENERATE_SNAPSHOTS=1`), then run again without recording.
+     `GENERATE_SNAPSHOTS=1`), then run again without recording. A local macOS run off CI's exact
+     macOS version doesn't compare existing references, so on macOS the PR's checks are the proof.
    - Delete the reference images of snapshot tests you deleted and of preview states you removed
      from a test that still runs: no test reports those as stale.
    - If any reference changed, run `./scripts/open-snapshot-submodule-pr.sh`, commit the

@@ -130,17 +130,15 @@ final class ConfigurationManager: DefaultConfigurationManager {
         // Start surrogates fetch task
         let surrogatesTask = Task { try await fetcher.fetch(.surrogates, isDebug: isDebug) }
 
-        // Perform privacyConfiguration fetch and update, unless this launch sets feature states
-        if !AppPrivacyConfigurationDataProvider.overridesFeatureStates {
-            do {
-                let fetchResult = try await fetcher.fetch(.privacyConfiguration, isDebug: isDebug)
-                if fetchResult == .updated {
-                    didFetchAnyTrackerBlockingDependencies = true
-                    reloadPrivacyConfiguration()
-                }
-            } catch {
-                Logger.general.error("Did not apply update to \(Configuration.privacyConfiguration.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        // Perform privacyConfiguration fetch and update
+        do {
+            let fetchResult = try await fetcher.fetch(.privacyConfiguration, isDebug: isDebug)
+            if fetchResult == .updated {
+                didFetchAnyTrackerBlockingDependencies = true
+                reloadPrivacyConfiguration()
             }
+        } catch {
+            Logger.general.error("Did not apply update to \(Configuration.privacyConfiguration.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
 
         // Start trackerDataSet fetch task after privacyConfiguration completes
@@ -174,12 +172,10 @@ final class ConfigurationManager: DefaultConfigurationManager {
         return result == .downloaded
     }
 
-    /// Feature states set for this launch replace any stored or downloaded config, so a fetch can't override them mid-test.
+    /// Feature states set for this launch keep the bundled config loaded at startup, so a fetch can't override them mid-test.
     @discardableResult
     private func reloadPrivacyConfiguration() -> PrivacyConfigurationManager.ReloadResult {
-        guard !AppPrivacyConfigurationDataProvider.overridesFeatureStates else {
-            return privacyConfigurationManager.reload(etag: nil, data: nil)
-        }
+        guard !AppPrivacyConfigurationDataProvider.overridesFeatureStates else { return .embedded }
         return privacyConfigurationManager.reload(etag: store.loadEtag(for: .privacyConfiguration),
                                                   data: store.loadData(for: .privacyConfiguration))
     }

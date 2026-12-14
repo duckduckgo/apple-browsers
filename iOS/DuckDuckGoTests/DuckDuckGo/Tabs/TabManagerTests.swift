@@ -1708,7 +1708,7 @@ final class TabManagerTests: XCTestCase {
                        UserText.tabTerminationErrorPageTryReloadingMessage + " " + UserText.tabTerminationErrorPageTrackerBlockingWillStayOn)
         XCTAssertTrue(controller.errorActionButton.isHidden)
         XCTAssertFalse(controller.errorReloadWithoutProtectionsButton.isHidden)
-        XCTAssertEqual(controller.errorReloadWithoutProtectionsButton.attributedTitle(for: .normal)?.string, UserText.tabTerminationErrorPageTryReloadingButton)
+        XCTAssertEqual(controller.errorReloadWithoutProtectionsButton.title(for: .normal), UserText.tabTerminationErrorPageTryReloadingButton)
         XCTAssertEqual(controller.errorReportBrokenSiteButton.title(for: .normal), UserText.tabTerminationErrorPageShareFeedbackButton)
 
         controller.onReloadWithoutProtectionsFromErrorPage()

@@ -162,7 +162,6 @@ class TabViewController: UIViewController {
             enum KeepsCrashing {
                 static var headerFont: UIFont { .daxTitle2() }
                 static var messageFont: UIFont { .daxCallout() }
-                static var reloadButtonFont: UIFont { .daxCallout() }
                 static var feedbackButtonFont: UIFont { .daxHeadline() }
                 static let headerLineHeight: CGFloat = 28
                 static let headerKern: CGFloat = 0.35
@@ -171,7 +170,8 @@ class TabViewController: UIViewController {
                 static let labelsMaxWidth: CGFloat = 350
                 static let spacingAfterMessage: CGFloat = 17
                 static let spacingAfterImage: CGFloat = 23
-                static let spacingAfterLabels: CGFloat = 42
+                static let spacingAfterLabels: CGFloat = 32
+                static let spacingAfterReloadButton: CGFloat = 24
             }
         }
     }
@@ -2609,7 +2609,7 @@ class TabViewController: UIViewController {
         let feedbackTitle = offersReloadWithoutProtections ? UserText.tabTerminationErrorPageShareFeedbackButton : UserText.tabTerminationErrorPageSendFeedbackButton
         errorReportBrokenSiteButton.setTitle(feedbackTitle, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
-        errorReloadWithoutProtectionsButton.setAttributedTitle(reloadWithoutProtectionsTitle, for: .normal)
+        errorReloadWithoutProtectionsButton.setTitle(UserText.tabTerminationErrorPageTryReloadingButton, for: .normal)
         errorReloadWithoutProtectionsButton.isHidden = !offersReloadWithoutProtections
         error.layoutIfNeeded()
         hideProgressIndicator()
@@ -2626,13 +2626,6 @@ class TabViewController: UIViewController {
         let message = UserText.tabTerminationErrorPageTryReloadingMessage
         guard privacyConfigurationManager.privacyConfig.isProtected(domain: url?.host) else { return message }
         return message + " " + UserText.tabTerminationErrorPageTrackerBlockingWillStayOn
-    }
-
-    private var reloadWithoutProtectionsTitle: NSAttributedString {
-        NSAttributedString(string: UserText.tabTerminationErrorPageTryReloadingButton,
-                           attributes: [.font: Constants.ErrorPage.KeepsCrashing.reloadButtonFont,
-                                        .foregroundColor: UIColor(designSystemColor: .textPrimary),
-                                        .underlineStyle: NSUnderlineStyle.single.rawValue])
     }
 
     /// Users with the reduced reload get the Try Reloading Page reload, whether or not our protections are on for the site:

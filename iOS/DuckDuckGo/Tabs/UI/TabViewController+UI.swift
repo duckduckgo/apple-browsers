@@ -25,6 +25,7 @@ extension TabViewController {
 
     func setupErrorActionButton() {
         errorActionButton.applyPrimaryStyle()
+        errorReloadWithoutProtectionsButton.applyPrimaryStyle()
     }
 
     func setupErrorReportBrokenSiteButton() {
@@ -229,21 +230,25 @@ extension TabViewController {
 
         labelsStack.addArrangedSubview(errorHeader)
         labelsStack.addArrangedSubview(errorMessage)
-        labelsStack.addArrangedSubview(errorReloadWithoutProtectionsButton)
         labelsStack.setCustomSpacing(Constants.ErrorPage.Standard.spacingAfterMessage, after: errorMessage)
         errorLabelsStack = labelsStack
         self.errorContentStack = errorContentStack
         errorLabelsStackWidthConstraint = labelsStack.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.ErrorPage.Standard.labelsMaxWidth)
         errorContentStack.addArrangedSubview(errorInfoImage)
         errorContentStack.addArrangedSubview(labelsStack)
+        // Above the feedback button, on the error page that offers it; other error pages hide it.
+        errorContentStack.addArrangedSubview(errorReloadWithoutProtectionsButton)
         errorContentStack.addArrangedSubview(errorReportBrokenSiteButton)
         errorContentStack.addArrangedSubview(errorActionButton)
         errorContentStack.setCustomSpacing(8, after: labelsStack)
+        errorContentStack.setCustomSpacing(Constants.ErrorPage.KeepsCrashing.spacingAfterReloadButton, after: errorReloadWithoutProtectionsButton)
         errorContentStack.setCustomSpacing(32, after: errorReportBrokenSiteButton)
 
         let safeArea = rootView.safeAreaLayoutGuide
         let errorActionButtonFillWidthConstraint = errorActionButton.widthAnchor.constraint(equalTo: error.widthAnchor, constant: -64)
         errorActionButtonFillWidthConstraint.priority = .defaultHigh
+        let reloadWithoutProtectionsWidthConstraint = errorReloadWithoutProtectionsButton.widthAnchor.constraint(
+            equalTo: errorActionButton.widthAnchor)
         let errorContentHeightConstraint = errorScrollView.contentLayoutGuide.heightAnchor.constraint(
             equalTo: errorScrollView.frameLayoutGuide.heightAnchor)
         errorContentHeightConstraint.priority = .defaultHigh
@@ -273,6 +278,9 @@ extension TabViewController {
             errorActionButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor),
             errorActionButton.leadingAnchor.constraint(greaterThanOrEqualTo: error.leadingAnchor, constant: 32),
             errorActionButton.trailingAnchor.constraint(lessThanOrEqualTo: error.trailingAnchor, constant: -32),
+            reloadWithoutProtectionsWidthConstraint,
+            errorReloadWithoutProtectionsButton.heightAnchor.constraint(equalTo: errorActionButton.heightAnchor),
+            errorReloadWithoutProtectionsButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor),
             errorReportBrokenSiteButton.centerXAnchor.constraint(equalTo: errorContentStack.centerXAnchor)
         ])
     }

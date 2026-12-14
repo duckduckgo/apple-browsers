@@ -210,6 +210,46 @@ final class OnboardingUserScriptTests: XCTestCase {
     }
 
     @MainActor
+    func testSetThemeVariant_AppliesEverySupportedColorAndReturnsNoReply() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setThemeVariant"))
+
+        for color in ThemeName.allCasesSorted {
+            let result = try await handler(["themeVariant": color.rawValue], WKScriptMessage.mock())
+
+            XCTAssertNil(result)
+        }
+        XCTAssertEqual(mockManager.themeVariants, ThemeName.allCasesSorted)
+    }
+
+    @MainActor
+    func testSetThemeVariant_InvalidMessagesDoNotChangeTheColor() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setThemeVariant"))
+        let invalidMessages: [Any] = [
+            [String: Any](), ["themeVariant": ""], ["themeVariant": "pink"], ["themeVariant": "Violet"],
+            ["themeVariant": "light"], ["themeVariant": "dark"], ["themeVariant": "system"],
+            ["themeVariant": 42], ["themeVariant": false], ["themeVariant": NSNull()], "violet", ["violet"]
+        ]
+
+        for message in invalidMessages {
+            let result = try await handler(message, WKScriptMessage.mock())
+
+            XCTAssertNil(result)
+        }
+        XCTAssertTrue(mockManager.themeVariants.isEmpty)
+    }
+
+    @MainActor
+    func testSetThemeVariant_RepeatedPicksAndSkipAreAppliedInOrder() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setThemeVariant"))
+
+        for color in ["violet", "orange", "coolGray"] {
+            _ = try await handler(["themeVariant": color], WKScriptMessage.mock())
+        }
+
+        XCTAssertEqual(mockManager.themeVariants, [.violet, .orange, .coolGray])
+    }
+
+    @MainActor
     func testSetSessionRestore_CallsSetSessionRestore() async throws {
         let randomBool = Bool.random()
         let params = ["enabled": randomBool]

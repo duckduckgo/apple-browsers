@@ -94,6 +94,10 @@ protocol OnboardingActionsManaging {
     /// At user imput set the session restoration on startup
     func setHomeButtonPosition(enabled: Bool)
 
+    /// Applies and persists the browser colour picked by the onboarding page.
+    @MainActor
+    func setThemeVariant(_ themeVariant: ThemeName)
+
     /// At user input set the Duck.ai toggle visibility in the address bar
     func setDuckAiInAddressBar(enabled: Bool)
 
@@ -241,7 +245,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Enrols unfinished onboarding when the page asks for `init`; the framework reuses an existing cohort on resume.
     private func browserColorCustomization() -> Customize? {
         guard !Self.isOnboardingFinished else { return nil }
-        let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingBrowserColorExperiment) as? FeatureFlag.OnboardingBrowserColorCohort
+        let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingThemeVariantExperiment) as? FeatureFlag.OnboardingThemeVariantCohort
         guard cohort == .treatment else { return nil }
 
         return Customize(
@@ -564,6 +568,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             self.startupPreferences.homeButtonPosition = enabled ? .left : .hidden
             self.startupPreferences.updateHomeButton()
         }
+    }
+
+    @MainActor
+    func setThemeVariant(_ themeVariant: ThemeName) {
+        appearancePreferences.themeName = themeVariant
     }
 
     func setDuckAiInAddressBar(enabled: Bool) {

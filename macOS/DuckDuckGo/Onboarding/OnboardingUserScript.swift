@@ -43,6 +43,7 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case setBookmarksBar
         case setSessionRestore
         case setShowHomeButton
+        case setThemeVariant
         case setDuckAiInAddressBar
         case setSearchAssist
         case setHideAIImages
@@ -86,6 +87,7 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .setBookmarksBar: setBookmarksBar,
             .setSessionRestore: setSessionRestore,
             .setShowHomeButton: setShowHome,
+            .setThemeVariant: setThemeVariant,
             .setDuckAiInAddressBar: setDuckAiInAddressBar,
             .setSearchAssist: setPersonalization(.searchAssist),
             .setHideAIImages: setPersonalization(.hideAIImages),
@@ -251,6 +253,14 @@ extension OnboardingUserScript {
     private func setBookmarksBar(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
         onboardingActionsManager.setBookmarkBar(enabled: enabled)
+        return nil
+    }
+
+    @MainActor
+    private func setThemeVariant(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let params = params as? [String: String],
+              let themeVariant = params["themeVariant"].flatMap(ThemeName.init(rawValue:)) else { return nil }
+        onboardingActionsManager.setThemeVariant(themeVariant)
         return nil
     }
 

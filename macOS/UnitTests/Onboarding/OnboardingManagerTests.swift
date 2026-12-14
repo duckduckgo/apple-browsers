@@ -26,6 +26,7 @@ import Onboarding
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
 import SwiftUI
+import WebKit
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -142,7 +143,7 @@ class OnboardingManagerTests: XCTestCase {
         let (manager, _, store) = try makeBrowserColorManager(isEnabled: false)
 
         XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
-        XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
     }
 
     @MainActor
@@ -150,7 +151,7 @@ class OnboardingManagerTests: XCTestCase {
         let (manager, _, store) = try makeBrowserColorManager(cohort: .control)
 
         XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
-        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "control")
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "control")
     }
 
     @MainActor
@@ -158,7 +159,7 @@ class OnboardingManagerTests: XCTestCase {
         let (manager, _, store) = try makeBrowserColorManager(cohort: nil)
 
         XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
-        XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
     }
 
     @MainActor
@@ -180,7 +181,7 @@ class OnboardingManagerTests: XCTestCase {
             XCTAssertEqual(appearancePreferences.themeName, color)
             XCTAssertEqual(appearancePreferences.themeAppearance, appearance)
         }
-        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "treatment")
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "treatment")
     }
 
     @MainActor
@@ -192,7 +193,7 @@ class OnboardingManagerTests: XCTestCase {
 
             XCTAssertEqual(manager.configuration.stepDefinitions.browserColorCustomization != nil, isEnabled)
         }
-        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "treatment")
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]?.cohortID, "treatment")
     }
 
     @MainActor
@@ -201,7 +202,7 @@ class OnboardingManagerTests: XCTestCase {
         OnboardingActionsManager.isOnboardingFinished = true
 
         XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
-        XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue])
     }
 
     @MainActor
@@ -209,12 +210,12 @@ class OnboardingManagerTests: XCTestCase {
         let (manager, _, store) = try makeBrowserColorManager()
         XCTAssertNil(store.experiments)
         let firstConfiguration = manager.configuration
-        let firstAssignment = store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]
+        let firstAssignment = store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue]
         let resumedConfiguration = manager.configuration
 
         XCTAssertNotNil(firstConfiguration.stepDefinitions.browserColorCustomization)
         XCTAssertEqual(resumedConfiguration, firstConfiguration)
-        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue], firstAssignment)
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingThemeVariantExperiment.rawValue], firstAssignment)
     }
 
     @MainActor
@@ -564,6 +565,66 @@ class OnboardingManagerTests: XCTestCase {
 
         // Then
         XCTAssertEqual(self.appearancePersistor.homeButtonPosition, .hidden)
+    }
+
+    @MainActor
+    func testSetThemeVariant_PersistsEveryColorWithoutChangingAppearanceMode() {
+        for appearance in ThemeAppearance.allCases {
+            appearancePreferences.themeAppearance = appearance
+
+            for color in ThemeName.allCasesSorted {
+                manager.setThemeVariant(color)
+
+                XCTAssertEqual(appearancePreferences.themeName, color)
+                XCTAssertEqual(appearancePersistor.themeName, color.rawValue)
+                XCTAssertEqual(appearancePreferences.themeAppearance, appearance)
+                XCTAssertEqual(appearancePersistor.themeAppearance, appearance.rawValue)
+            }
+        }
+    }
+
+    @MainActor
+    func testSetThemeVariant_SkipRestoresTheOriginalColorFromThePage() async throws {
+        appearancePreferences.themeName = .coolGray
+        let (manager, _, _) = try makeBrowserColorManager()
+        let originalColor = try XCTUnwrap(manager.configuration.stepDefinitions.browserColorCustomization?.themeVariant)
+        let script = OnboardingUserScript(onboardingActionsManager: manager)
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "setThemeVariant"))
+
+        for color in ["violet", "orange", originalColor] {
+            let result = try await handler(["themeVariant": color], WKScriptMessage.mock())
+
+            XCTAssertNil(result)
+            XCTAssertEqual(appearancePreferences.themeName.rawValue, color)
+            XCTAssertEqual(appearancePersistor.themeName, color)
+        }
+        XCTAssertEqual(appearancePreferences.themeName, .coolGray)
+    }
+
+    @MainActor
+    func testSetThemeVariant_CompletingCustomizationKeepsTheLastColor() {
+        manager.setThemeVariant(.violet)
+        manager.setThemeVariant(.orange)
+
+        manager.stepCompleted(step: .customize)
+
+        XCTAssertEqual(appearancePreferences.themeName, .orange)
+        XCTAssertEqual(appearancePersistor.themeName, "orange")
+    }
+
+    @MainActor
+    func testSetThemeVariant_SelectionIsLoadedByOtherAppearancePreferencesInstances() {
+        manager.setThemeVariant(.violet)
+
+        let reloadedPreferences = AppearancePreferences(
+            persistor: appearancePersistor,
+            privacyConfigurationManager: MockPrivacyConfigurationManager(),
+            featureFlagger: MockFeatureFlagger(),
+            aiChatMenuConfig: MockAIChatConfig()
+        )
+
+        XCTAssertEqual(reloadedPreferences.themeName, .violet)
+        XCTAssertEqual(reloadedPreferences.themeAppearance, appearancePreferences.themeAppearance)
     }
 
     // MARK: Shared pixels
@@ -1217,7 +1278,7 @@ private extension OnboardingManagerTests {
 
     func makeBrowserColorManager(
         isEnabled: Bool = true,
-        cohort: FeatureFlag.OnboardingBrowserColorCohort? = .treatment,
+        cohort: FeatureFlag.OnboardingThemeVariantCohort? = .treatment,
         segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil,
         cohortOverride: String? = nil
     ) throws -> (OnboardingActionsManager, MockPrivacyConfigurationManager, BrowserColorExperimentStore) {
@@ -1230,7 +1291,7 @@ private extension OnboardingManagerTests {
             actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
         )
         if let cohortOverride {
-            overrides.setExperimentCohortOverride(for: FeatureFlag.onboardingBrowserColorExperiment, cohort: cohortOverride)
+            overrides.setExperimentCohortOverride(for: FeatureFlag.onboardingThemeVariantExperiment, cohort: cohortOverride)
         }
 
         let previousMode = ProcessInfo.processInfo.environment["TESTS_FEATUREFLAGGER_MODE"]
@@ -1256,7 +1317,7 @@ private extension OnboardingManagerTests {
 
     func browserColorPrivacyConfig(
         isEnabled: Bool,
-        cohort: FeatureFlag.OnboardingBrowserColorCohort? = .treatment,
+        cohort: FeatureFlag.OnboardingThemeVariantCohort? = .treatment,
         segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil
     ) throws -> AppPrivacyConfiguration {
         let json = """
@@ -1265,7 +1326,7 @@ private extension OnboardingManagerTests {
                 "macOSBrowserConfig": {
                     "state": "enabled",
                     "features": {
-                        "onboardingBrowserColorExperiment": {
+                        "onboardingThemeVariantExperiment": {
                             "state": "\(isEnabled ? "enabled" : "disabled")",
                             "cohorts": [
                                 {"name": "control", "weight": \(cohort == .control ? 1 : 0)},

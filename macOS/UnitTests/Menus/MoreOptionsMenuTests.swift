@@ -26,6 +26,7 @@ import PrivacyConfig
 import SharedTestUtilities
 @_spi(Testing) import Subscription
 import VPN
+import WebExtensions
 import XCTest
 @_spi(Testing) import Networking
 @_spi(Testing) import PixelKit
@@ -106,13 +107,18 @@ final class MoreOptionsMenuTests: XCTestCase {
 
     @MainActor
     private func setupMoreOptionsMenu(isFireWindowDefault: Bool = false,
-                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard)) {
-        setupMoreOptionsMenu(isFireWindowDefault: isFireWindowDefault, dockCustomizer: self.dockCustomizer, freeTrialBadgePersistor: freeTrialBadgePersistor)
+                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
+                                      isExtensionManagementAvailable: Bool = false) {
+        setupMoreOptionsMenu(isFireWindowDefault: isFireWindowDefault,
+                             dockCustomizer: self.dockCustomizer,
+                             freeTrialBadgePersistor: freeTrialBadgePersistor,
+                             isExtensionManagementAvailable: isExtensionManagementAvailable)
     }
     @MainActor
     private func setupMoreOptionsMenu(isFireWindowDefault: Bool = false,
                                       dockCustomizer: DockCustomization,
-                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard)) {
+                                      freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
+                                      isExtensionManagementAvailable: Bool = false) {
         let aiChatPreferencesStorage = MockAIChatPreferencesStorage()
         aiChatPreferencesStorage.showShortcutInApplicationMenu = true
 
@@ -143,6 +149,7 @@ final class MoreOptionsMenuTests: XCTestCase {
                                           isFireWindowDefault: isFireWindowDefault,
                                           freeTrialBadgePersistor: freeTrialBadgePersistor,
                                           winBackOfferVisibilityManager: mockWinBackOfferVisibilityManager,
+                                          webExtensionAvailability: MockWebExtensionAvailability(isExtensionManagementAvailable: isExtensionManagementAvailable),
                                           addToDockMenuAction: AddToDockMenuAction(dockCustomization: dockCustomizer,
                                                                                    featureFlagger: mockFeatureFlagger,
                                                                                    videoPresenter: videoPresenter,
@@ -474,6 +481,32 @@ final class MoreOptionsMenuTests: XCTestCase {
         zoomSubmenu.performActionForItem(at: defaultZoomItemIndex)
 
         XCTAssertTrue(capturingActionDelegate.optionsButtonMenuRequestedAccessibilityPreferencesCalled)
+    }
+
+    // MARK: Password Manager Extensions
+
+    @MainActor
+    func testWhenExtensionManagementIsAvailableThenExtensionsItemIsShownBelowPasswords() {
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        let passwordsIndex = moreOptionsMenu.indexOfItem(withTitle: UserText.passwordManagementTitle)
+        XCTAssertEqual(moreOptionsMenu.items[passwordsIndex + 1].title, UserText.extensionsSettingsTitle)
+    }
+
+    @MainActor
+    func testWhenExtensionManagementIsUnavailableThenExtensionsItemIsHidden() {
+        setupMoreOptionsMenu(isExtensionManagementAvailable: false)
+
+        XCTAssertEqual(moreOptionsMenu.indexOfItem(withTitle: UserText.extensionsSettingsTitle), -1)
+    }
+
+    @MainActor
+    func testWhenClickingExtensionsItemThenTheActionDelegateIsAlerted() {
+        setupMoreOptionsMenu(isExtensionManagementAvailable: true)
+
+        moreOptionsMenu.performActionForItem(at: moreOptionsMenu.indexOfItem(withTitle: UserText.extensionsSettingsTitle))
+
+        XCTAssertTrue(capturingActionDelegate.optionsButtonMenuRequestedExtensionsPreferencesCalled)
     }
 
     // MARK: Preferences
@@ -1248,5 +1281,16 @@ final class LazyMoreOptionsMenuSubMenuTests: XCTestCase {
         let submenu = HelpSubMenu(targetting: NSObject(),
                                   featureFlagger: featureFlagger)
         XCTAssertGreaterThan(submenu.items.count, 1)
+    }
+}
+
+private final class MockWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    var isAvailable = false
+    var isAutoconsentExtensionAvailable = false
+    var isExtensionManagementAvailable: Bool
+    var isAppleSurrogateRedirectionEnabled = false
+
+    init(isExtensionManagementAvailable: Bool) {
+        self.isExtensionManagementAvailable = isExtensionManagementAvailable
     }
 }

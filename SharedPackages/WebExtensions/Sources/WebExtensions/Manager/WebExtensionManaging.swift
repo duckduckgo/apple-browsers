@@ -206,11 +206,6 @@ public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProvid
     @MainActor
     func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws
 
-    /// True once for an extension an update turned off during launch, so a single window shows its prompt unasked.
-    @available(macOS 15.4, iOS 18.4, *)
-    @MainActor
-    func claimUpdatePermissionsPrompt(for identifier: String) -> Bool
-
     /// Whether remote configuration disables the installed extension, so the user can't enable it.
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor

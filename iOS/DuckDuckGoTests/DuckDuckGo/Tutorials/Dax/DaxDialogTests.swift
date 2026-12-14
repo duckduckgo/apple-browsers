@@ -71,7 +71,7 @@ final class DaxDialog: XCTestCase {
     lazy var onboarding = DaxDialogs(settings: settings,
                                      entityProviding: MockEntityProvider(),
                                      variantManager: mockVariantManager,
-                                     timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+                                     timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
     private var entityProvider: EntityProviding!
 
     override func setUp() {
@@ -96,14 +96,14 @@ final class DaxDialog: XCTestCase {
         let onboarding = DaxDialogs(settings: settings,
                                     entityProviding: MockEntityProvider(),
                                     launchOptionsHandler: launchOptionsHandler,
-                                    timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+                                    timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
         XCTAssertTrue(onboarding.isEnabled)
 
         let launchOptionsHandlerDisabled = LaunchOptionsHandler(environment: ["ONBOARDING": "false"])
         let onboardingDisabled = DaxDialogs(settings: settings,
                                             entityProviding: MockEntityProvider(),
                                             launchOptionsHandler: launchOptionsHandlerDisabled,
-                                            timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+                                            timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
         XCTAssertFalse(onboardingDisabled.isEnabled)
     }
 
@@ -122,7 +122,7 @@ final class DaxDialog: XCTestCase {
             let onboarding = DaxDialogs(settings: MockDaxDialogsSettings(),
                                         entityProviding: MockEntityProvider(),
                                         variantManager: mockVariantManager,
-                                        timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+                                        timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
             let privacyInfo = makePrivacyInfo(url: URLs.example)
             
             testCase.urls.forEach { url in
@@ -142,7 +142,7 @@ final class DaxDialog: XCTestCase {
         let settings = MockDaxDialogsSettings()
         settings.isDismissed = true
         
-        let onboarding = DaxDialogs(settings: settings, entityProviding: entityProvider, timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+        let onboarding = DaxDialogs(settings: settings, entityProviding: entityProvider, timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
         onboarding.primeForUse()
         XCTAssertFalse(settings.isDismissed)
     }
@@ -257,7 +257,7 @@ final class DaxDialog: XCTestCase {
         try [DaxDialogs.BrowsingSpec.withoutTrackers, .siteIsMajorTracker, .siteOwnedByMajorTracker, .withOneTracker, .withMultipleTrackers].forEach { spec in
             // GIVEN
             let settings = MockDaxDialogsSettings()
-            let sut = DaxDialogs(settings: settings, entityProviding: entityProvider, timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+            let sut = DaxDialogs(settings: settings, entityProviding: entityProvider, timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
             sut.overrideShownFlagFor(spec, flag: true)
 
             // WHEN
@@ -893,7 +893,7 @@ final class DaxDialog: XCTestCase {
 
     func testWhenIsEnabledIsCalled_AndShouldShowDaxDialogsIsTrue_ThenReturnTrue() {
         // GIVEN
-        let sut = DaxDialogs(settings: settings, entityProviding: entityProvider, timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+        let sut = DaxDialogs(settings: settings, entityProviding: entityProvider, timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
 
         // WHEN
         let result = sut.isEnabled
@@ -1368,7 +1368,7 @@ final class DaxDialog: XCTestCase {
             onboardingSubscriptionPromotionHelper: onboardingSubscriptionPromotionHelper,
             aiChatSettings: MockAIChatSettingsProvider(isAIChatEnabled: isAIChatEnabled),
             onboardingSearchExperienceProvider: searchExperienceProvider,
-            timeLimit: makeDisabledContextualOnboardingTimeLimit(),
+            timeLimit: makeUnexpiredContextualOnboardingTimeLimit(),
             timeLimitReporter: OnboardingPixelReporterMock(),
             tutorialSettings: tutorialSettings
         )
@@ -1376,7 +1376,7 @@ final class DaxDialog: XCTestCase {
 
     private func makeTimedOutSUT(settings: MockDaxDialogsSettings = MockDaxDialogsSettings(),
                                  tutorialSettings: TutorialSettings = MockTutorialSettings(hasSeenOnboarding: true)) -> DaxDialogs {
-        let timeLimit = makeDisabledContextualOnboardingTimeLimit()
+        let timeLimit = makeUnexpiredContextualOnboardingTimeLimit()
         timeLimit.endedByTimeLimit = true
         settings.isDismissed = true
         return DaxDialogs(settings: settings,
@@ -1422,7 +1422,7 @@ final class DaxDialog: XCTestCase {
                    entityProviding: entityProvider,
                    variantManager: MockVariantManager(),
                    onboardingSubscriptionPromotionHelper: onboardingSubscriptionPromotionHelper,
-                   timeLimit: makeDisabledContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
+                   timeLimit: makeUnexpiredContextualOnboardingTimeLimit(), timeLimitReporter: OnboardingPixelReporterMock())
     }
 }
 
@@ -1447,9 +1447,8 @@ final class MockOnboardingSubscriptionPromotionHelper: OnboardingSubscriptionPro
     func fireDismissPixel() {}
 }
 
-func makeDisabledContextualOnboardingTimeLimit() -> ContextualOnboardingTimeLimit {
+func makeUnexpiredContextualOnboardingTimeLimit() -> ContextualOnboardingTimeLimit {
     ContextualOnboardingTimeLimit(store: InMemoryKeyValueStore(),
-                                 featureFlagger: MockFeatureFlagger(),
                                  privacyConfigurationManager: MockPrivacyConfigurationManager(),
                                  statisticsStore: MockStatisticsStore())
 }
@@ -1457,7 +1456,6 @@ func makeDisabledContextualOnboardingTimeLimit() -> ContextualOnboardingTimeLimi
 final class ContextualOnboardingTimeLimitTests: XCTestCase {
     private var now = Date(timeIntervalSince1970: 1_800_000_000)
     private var store: InMemoryKeyValueStore!
-    private var flagger: MockFeatureFlagger!
     private var configuration: MockPrivacyConfiguration!
     private var configurationManager: MockPrivacyConfigurationManager!
     private var statistics: MockStatisticsStore!
@@ -1465,7 +1463,6 @@ final class ContextualOnboardingTimeLimitTests: XCTestCase {
     override func setUp() {
         super.setUp()
         store = InMemoryKeyValueStore()
-        flagger = MockFeatureFlagger(enabledFeatureFlags: [.contextualOnboardingTimeLimit])
         configuration = TimeLimitPrivacyConfiguration()
         configurationManager = MockPrivacyConfigurationManager()
         configurationManager.privacyConfig = configuration
@@ -1489,18 +1486,6 @@ final class ContextualOnboardingTimeLimitTests: XCTestCase {
         XCTAssertNil(limit.reachedLimit())
         limit.recordAppOpen()
         XCTAssertEqual(limit.reachedLimit(), .appOpens)
-    }
-
-    func testFlagChangesDuringSessionUseAlreadyCountedOpens() {
-        flagger.enabledFeatureFlags = []
-        let limit = makeLimit()
-        for _ in 0..<29 { limit.recordAppOpen() }
-        XCTAssertNil(limit.reachedLimit())
-        XCTAssertEqual(limit.appOpens, 29)
-        flagger.enabledFeatureFlags = [.contextualOnboardingTimeLimit]
-        XCTAssertEqual(limit.reachedLimit(), .appOpens)
-        flagger.enabledFeatureFlags = []
-        XCTAssertNil(limit.reachedLimit())
     }
 
     func testStartDateUsesInstallDateAndSurvivesStatisticsChangesAndNewInstances() {
@@ -1607,25 +1592,6 @@ final class ContextualOnboardingTimeLimitTests: XCTestCase {
         XCTAssertTrue(reporter.reasons.isEmpty)
     }
 
-    func testForegroundCountsWhileFlagIsOffAndNextDialogEndsAfterFlagTurnsOn() {
-        flagger.enabledFeatureFlags = []
-        let settings = MockDaxDialogsSettings()
-        let limit = makeLimit()
-        limit.maxAppOpensOverride = 1
-        let reporter = TimeLimitReporter()
-        let dialogs = makeDialogs(settings: settings, limit: limit, reporter: reporter)
-        dialogs.recordForegroundOpen()
-        dialogs.recordForegroundOpen()
-        XCTAssertEqual(limit.appOpens, 2)
-        XCTAssertTrue(dialogs.isEnabled)
-        XCTAssertTrue(reporter.reasons.isEmpty)
-
-        flagger.enabledFeatureFlags = [.contextualOnboardingTimeLimit]
-        XCTAssertNil(dialogs.nextHomeScreenMessageNew())
-        XCTAssertFalse(dialogs.isEnabled)
-        XCTAssertEqual(reporter.reasons, [.appOpens])
-    }
-
     func testTimeLimitDismissesOnceClearsDuckAICheckpointAndCannotBePrimedAgain() {
         let settings = MockDaxDialogsSettings()
         settings.isChatFirstPath = true
@@ -1671,13 +1637,6 @@ final class ContextualOnboardingTimeLimitTests: XCTestCase {
                                   reporter: reporter, checkpoint: checkpoint,
                                   tutorialSettings: tutorialSettings)
 
-        flagger.enabledFeatureFlags = []
-        dialogs.checkTimeLimit()
-        XCTAssertFalse(tutorialSettings.hasSeenOnboarding)
-        XCTAssertEqual(checkpoint.resumeStep, .duckAIAnswerStep)
-        XCTAssertEqual(checkpoint.resumeDuckAIQueryPrompt, "saved contextual prompt")
-
-        flagger.enabledFeatureFlags = [.contextualOnboardingTimeLimit]
         limit.startDate = now
         dialogs.checkTimeLimit()
         XCTAssertFalse(tutorialSettings.hasSeenOnboarding)
@@ -1824,7 +1783,6 @@ final class ContextualOnboardingTimeLimitTests: XCTestCase {
 
     private func makeLimit(launchOptionsHandler: LaunchOptionsHandler = LaunchOptionsHandler(environment: [:], arguments: [])) -> ContextualOnboardingTimeLimit {
         ContextualOnboardingTimeLimit(store: store,
-                                     featureFlagger: flagger,
                                      privacyConfigurationManager: configurationManager,
                                      statisticsStore: statistics,
                                      launchOptionsHandler: launchOptionsHandler,

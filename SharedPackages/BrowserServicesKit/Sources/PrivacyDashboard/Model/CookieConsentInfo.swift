@@ -18,11 +18,6 @@
 
 import Foundation
 
-public enum CookieConsentCPMDashboardState: String, Encodable {
-    case waiting
-    case applied
-}
-
 public enum CookieConsentCPMStage: String, Encodable {
     case notStarted = "not_started"
     case configUnavailable = "config_unavailable"
@@ -44,12 +39,8 @@ public struct CookieConsentInfo: Encodable {
     public let consentReloadLoop: Bool?
     public let consentRule: String?
     public let consentHeuristicEnabled: Bool?
-    public let cpmExtensionDroppedCallbacks: Int?
     public let cpmExtensionLoaded: Bool?
-    public let cpmDashboardState: CookieConsentCPMDashboardState?
     public let cpmStage: CookieConsentCPMStage?
-    public let cpmErrors: String?
-    public let cpmQueueSize: Int?
     public let cpmConfigVersion: String?
     public let configurable = true
 
@@ -62,12 +53,8 @@ public struct CookieConsentInfo: Encodable {
             consentReloadLoop: nil,
             consentRule: nil,
             consentHeuristicEnabled: nil,
-            cpmExtensionDroppedCallbacks: nil,
             cpmExtensionLoaded: nil,
-            cpmDashboardState: .waiting,
             cpmStage: .notStarted,
-            cpmErrors: nil,
-            cpmQueueSize: nil,
             cpmConfigVersion: ""
         )
     }
@@ -80,12 +67,8 @@ public struct CookieConsentInfo: Encodable {
         consentReloadLoop: Bool?,
         consentRule: String?,
         consentHeuristicEnabled: Bool?,
-        cpmExtensionDroppedCallbacks: Int? = nil,
         cpmExtensionLoaded: Bool? = nil,
-        cpmDashboardState: CookieConsentCPMDashboardState? = nil,
         cpmStage: CookieConsentCPMStage? = nil,
-        cpmErrors: String? = nil,
-        cpmQueueSize: Int? = nil,
         cpmConfigVersion: String? = nil
     ) {
         self.consentManaged = consentManaged
@@ -95,17 +78,13 @@ public struct CookieConsentInfo: Encodable {
         self.consentReloadLoop = consentReloadLoop
         self.consentRule = consentRule
         self.consentHeuristicEnabled = consentHeuristicEnabled
-        self.cpmExtensionDroppedCallbacks = cpmExtensionDroppedCallbacks
         self.cpmExtensionLoaded = cpmExtensionLoaded
-        self.cpmDashboardState = cpmDashboardState
         self.cpmStage = cpmStage
-        self.cpmErrors = cpmErrors
-        self.cpmQueueSize = cpmQueueSize
         self.cpmConfigVersion = cpmConfigVersion
     }
 
     /// Preserves the dashboard-reported CPM state while overlaying values only known when a breakage report is assembled.
-    public func withCPMRuntimeInfo(extensionLoaded: Bool?, droppedCallbacks: Int?) -> CookieConsentInfo {
+    public func withCPMRuntimeInfo(extensionLoaded: Bool?) -> CookieConsentInfo {
         CookieConsentInfo(
             consentManaged: consentManaged,
             cosmetic: cosmetic,
@@ -114,12 +93,8 @@ public struct CookieConsentInfo: Encodable {
             consentReloadLoop: consentReloadLoop,
             consentRule: consentRule,
             consentHeuristicEnabled: consentHeuristicEnabled,
-            cpmExtensionDroppedCallbacks: droppedCallbacks,
             cpmExtensionLoaded: extensionLoaded,
-            cpmDashboardState: cpmDashboardState,
             cpmStage: cpmStage,
-            cpmErrors: cpmErrors,
-            cpmQueueSize: cpmQueueSize,
             cpmConfigVersion: cpmConfigVersion
         )
     }

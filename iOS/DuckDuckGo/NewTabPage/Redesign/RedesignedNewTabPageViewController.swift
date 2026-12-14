@@ -30,7 +30,8 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         static let customizeButtonTopMargin: CGFloat = 10
         static let customizeButtonTrailingMargin: CGFloat = 20
         static let customizeButtonSize: CGFloat = 44
-        static let portraitContentTopInset: CGFloat = 96
+        static let portraitContentTopInset: CGFloat = 64
+        static let restingInputCardBottomMargin: CGFloat = 8
         static let stickySearchInputTopMargin: CGFloat = 8
         static let entranceTranslation: CGFloat = 12
         static let entranceDuration: TimeInterval = 0.25
@@ -210,6 +211,10 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
     }
 
     @objc private func customizeButtonTapped() {
+        // UIKit drops a presentation while another is on screen or in flight, such as on a double
+        // tap, and nothing would then report the sheet closing.
+        guard presentedViewController == nil else { return }
+
         let model = NewTabPageCustomizationModel(returnSettings: returnSettings)
         model.reportOpening()
         let customizationViewController = NewTabPageCustomizationViewController(model: model)
@@ -217,7 +222,12 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
             guard let self else { return }
             delegate?.newTabPageDidRequestSettings(self)
         }
+        customizationViewController.onDismissed = { [weak self] in
+            guard let self else { return }
+            delegate?.newTabPageDidCloseCustomization(self)
+        }
 
+        delegate?.newTabPageDidOpenCustomization(self)
         present(customizationViewController, animated: true)
     }
 
@@ -346,7 +356,9 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
             scrollView.trailingAnchor.constraint(equalTo: contentContainerView.safeAreaLayoutGuide.trailingAnchor),
 
             contentTopConstraint,
-            blocksStackView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            // Modules own only the gap above themselves, so the page adds the one below the last.
+            scrollView.contentLayoutGuide.bottomAnchor.constraint(equalTo: blocksStackView.bottomAnchor,
+                                                                  constant: RedesignedNewTabPageModulesView.Metrics.moduleGap),
             blocksStackView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
             blocksStackView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
 
@@ -373,6 +385,8 @@ final class RedesignedNewTabPageViewController: UIViewController, NewTabPage, Re
         }
         if let searchInputView {
             blocksStackView.bringSubviewToFront(searchInputView)
+            // The parked input's fitting height includes its card's bottom margin, which the next module's gap absorbs.
+            blocksStackView.setCustomSpacing(-Metrics.restingInputCardBottomMargin, after: searchInputView)
         }
     }
 
@@ -455,7 +469,6 @@ extension RedesignedNewTabPageViewController: NewTabPageEscapeHatchPresenting {
 
     func setEscapeHatch(_ model: EscapeHatchModel?) {
         pageModel?.escapeHatch = model
-        pageModel?.openedAfterIdle = model != nil
         if isViewLoaded {
             messagesModel?.refresh()
         }
@@ -510,6 +523,10 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
     func searchInputTransitionFrame(in targetView: UIView) -> CGRect? {
         // Once the page has scrolled, the slot's place is no longer where it was when focus began.
         searchInputFrame(in: targetView, scrolledBy: 0, usesFocusStartFrame: scrollDistanceSinceEditingBegan == 0)
+    }
+
+    var modulesOverlapWithSearchInput: CGFloat {
+        Metrics.restingInputCardBottomMargin
     }
 
     func focusedPoseSearchInputFrame(in targetView: UIView) -> CGRect? {
@@ -673,13 +690,24 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         let modulesTransform = CGAffineTransform(translationX: 0, y: focusedPose?.modulesOffset ?? 0)
         let moduleViews = focusedModuleViews
         if areFocusedModulesHidden {
-            UIView.performWithoutAnimation { moduleViews.forEach { $0.transform = modulesTransform } }
+            UIView.performWithoutAnimation {
+                moduleViews.forEach { $0.transform = modulesTransform }
+                showEscapeHatchAtOnce()
+            }
             areFocusedModulesHidden = false
         }
         for moduleView in moduleViews {
             moduleView.alpha = 1
             moduleView.transform = modulesTransform
         }
+    }
+
+    private func showEscapeHatchAtOnce() {
+        guard let escapeHatchView = blocks.first(where: { $0.id == .escapeHatch })?.viewController.view else { return }
+        // The focused Duck.ai layer drops its own escape hatch in the same frame the page takes over,
+        // so any fade in here leaves the hatch missing for a moment on the switch back to Search.
+        escapeHatchView.layer.removeAnimation(forKey: "opacity")
+        escapeHatchView.alpha = 1
     }
 
     private func hideFocusedModules(animated: Bool) {
@@ -776,5 +804,11 @@ extension RedesignedNewTabPageViewController: UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         updateStickySearchInput()
+    }
+
+    // A drag rather than every offset change, so restoring the resting scroll position does not
+    // count as the user scrolling.
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        delegate?.newTabPageDidScroll(self)
     }
 }

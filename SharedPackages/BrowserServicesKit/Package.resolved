@@ -1,13 +1,13 @@
 {
-  "originHash" : "3b180faba2a581a9410cf0e08a1f5aad1b7b8d600318d628b650676fc44a331a",
+  "originHash" : "8a1bb9c7055809b2232bfe3d54707856cb0d99676db5f319bdbce233acc48c52",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "e151100e31e67b4844fa3fe8074257de1cac13d9",
-        "version" : "23.16.0"
+        "revision" : "7f5cf44415227720c5e97ae2ac87f778ef6437c9",
+        "version" : "24.5.0"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "dba9831bb93b9d01425fa1d65ad28f0596cad4c6",
-        "version" : "9.12.0"
+        "revision" : "a6cf527b218b39fad618387f8bb087fa067c9b0e",
+        "version" : "9.12.1"
       }
     },
     {

@@ -48,9 +48,8 @@ public enum PrefixListError: DDGError {
     /// The `reason` parameter of the validation error pixel.
     var pixelReason: String {
         switch self {
-        case .invalid: return "decode_error"
+        case .invalid, .unsupportedVersion: return "decode_error"
         case .checksumMismatch: return "checksum_mismatch"
-        case .unsupportedVersion: return "unknown"
         }
     }
 }

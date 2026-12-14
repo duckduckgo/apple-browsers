@@ -20,6 +20,8 @@
 
 import PackageDescription
 
+let debugToolsSettings: [SwiftSetting] = [.define("DBP_DEBUG_TOOLS", .when(configuration: .debug))]
+
 let package = Package(
     name: "DataBrokerProtectionCore",
     platforms: [
@@ -70,7 +72,7 @@ let package = Package(
             resources: [.copy("BundleResources")],
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
-            ]
+            ] + debugToolsSettings
         ),
         .target(
             name: "DataBrokerProtectionDebugServer",
@@ -116,7 +118,8 @@ let package = Package(
             ],
             resources: [
                 .copy("BundleResources")
-            ]
+            ],
+            swiftSettings: debugToolsSettings
         )
     ]
 )

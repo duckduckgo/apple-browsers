@@ -851,7 +851,6 @@ final class NavigationBarViewController: NSViewController {
         updateNavigationBarForCurrentWidth()
         sessionRestorePromptCoordinator.markUIReady()
         setupAsBurnerWindowIfNeeded(theme: theme)
-        showPendingWebExtensionUpdatePermissionsPrompt()
     }
 
     func windowWillClose() {
@@ -1507,17 +1506,6 @@ final class NavigationBarViewController: NSViewController {
         let isExtensionPage = if case .webExtensionUrl = content { true } else { false }
         updater.buttonsAreVisible = content.displaysContentInWebView || content.usesExternalWebView || isNewTab || isExtensionPage
         updater.refreshActions()
-    }
-
-    private func showPendingWebExtensionUpdatePermissionsPrompt() {
-        guard
-            #available(macOS 15.4, *),
-            let updater = webExtensionNavigationBarUpdater as? WebExtensionNavigationBarUpdater
-        else {
-            return
-        }
-
-        updater.showPendingUpdatePermissionsPrompt()
     }
 
     private func subscribeToDownloads() {
@@ -2592,7 +2580,7 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedStartSync(_ menu: NSMenu) {
         pixelFiring?.fire(SyncPromoPixelKitEvent.syncPromoConfirmed, options: .parameters(["source": SyncDeviceButtonTouchpoint.moreMenu.rawValue]))
-        DeviceSyncCoordinator()?.startDeviceSyncFlow(source: .moreMenu, completion: nil)
+        DeviceSyncCoordinator()?.startSyncSetupFlow(source: .moreMenu)
     }
 
     func optionsButtonMenuRequestedNetworkProtectionPopover(_ menu: NSMenu) {
@@ -2617,6 +2605,10 @@ extension NavigationBarViewController: OptionsButtonMenuDelegate {
 
     func optionsButtonMenuRequestedAccessibilityPreferences(_ menu: NSMenu) {
         Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .accessibility)
+    }
+
+    func optionsButtonMenuRequestedExtensionsPreferences(_ menu: NSMenu) {
+        Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
     }
 
     func optionsButtonMenuRequestedSubscriptionPurchasePage(_ menu: NSMenu) {

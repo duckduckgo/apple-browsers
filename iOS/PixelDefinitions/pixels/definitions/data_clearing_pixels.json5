@@ -244,7 +244,7 @@
         "parameters": ["appVersion"]
     },
     "fire_single-tab-burn_requested": {
-        "description": "Single-tab burn reached the executor, including requests dropped because another burn is in progress. Sent with either optimization flag state.",
+        "description": "Single-tab burn reached the executor, including requests dropped because another burn is in progress.",
         "owners": ["brindy"],
         "expires": "2027-01-22",
         "triggers": ["user_interaction", "feature_lifecycle"],
@@ -254,7 +254,7 @@
             {
                 "key": "optimization_enabled",
                 "type": "boolean",
-                "description": "singleTabBurnOptimization flag state when the executor receives the request."
+                "description": "Whether the burn uses the optimized path. Always true after flag removal."
             },
             {
                 "key": "dropped",
@@ -264,7 +264,7 @@
         ]
     },
     "fire_single-tab-burn_finished": {
-        "description": "Single-tab executor finished all requested cleanup and delegate callbacks. Completion does not imply every cleanup operation succeeded. Sent with either optimization flag state.",
+        "description": "Single-tab executor finished all requested cleanup and delegate callbacks. Completion does not imply every cleanup operation succeeded.",
         "owners": ["brindy"],
         "expires": "2027-01-22",
         "triggers": ["feature_lifecycle"],
@@ -274,7 +274,7 @@
             {
                 "key": "optimization_enabled",
                 "type": "boolean",
-                "description": "singleTabBurnOptimization flag state when the executor receives the request."
+                "description": "Whether the burn uses the optimized path. Always true after flag removal."
             },
             {
                 "key": "duration_ms",

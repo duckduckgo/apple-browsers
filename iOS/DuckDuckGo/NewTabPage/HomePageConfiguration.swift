@@ -67,19 +67,16 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
     private let subscriptionDataReporter: SubscriptionDataReporting
     private let isStillOnboarding: () -> Bool
     private let promptExposureReporter: PromptExposureReporting
-    private let promoGate: PromoGating?
+    private let promoGate: PromoGating
     private let notificationCenter: NotificationCenter
     private let contentDidChangeSubject = PassthroughSubject<Void, Never>()
 
     private var remoteMessagesCancellable: AnyCancellable?
     private var rmfOwnership: RMFOwnership?
     private var isRMFAdmissionEnabled: Bool
-    private var legacyOpenedAfterIdle = false
-    private var legacySelectedTriggerFilter: TriggerFilter?
     private var visibleRemoteMessage: VisibleRemoteMessage?
 
     var homeMessages: [HomeMessage] = []
-    let mode: PromoCoordinationMode
 
     var contentDidChangePublisher: AnyPublisher<Void, Never> {
         contentDidChangeSubject.eraseToAnyPublisher()
@@ -97,7 +94,7 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
          remoteMessagingStore: RemoteMessagingStoring,
          subscriptionDataReporter: SubscriptionDataReporting,
          isStillOnboarding: @escaping () -> Bool,
-         promoGate: PromoGating? = nil,
+         promoGate: PromoGating,
          isRMFAdmissionEnabled: Bool = true,
          notificationCenter: NotificationCenter = .default,
          promptExposureReporter: PromptExposureReporting
@@ -109,29 +106,13 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
         self.promptExposureReporter = promptExposureReporter
         self.promoGate = promoGate
         self.notificationCenter = notificationCenter
-        mode = promoGate?.mode ?? .legacy
         self.isRMFAdmissionEnabled = isRMFAdmissionEnabled
 
-        switch mode {
-        case .legacy:
-            homeMessages = buildLegacyHomeMessages(openedAfterIdle: false)
-        case .coordinated:
-            homeMessages = nonRemoteHomeMessages
-            observeRemoteMessagesChanges()
-        }
-    }
-
-    func refresh(openedAfterIdle: Bool = false) {
-        switch mode {
-        case .legacy:
-            homeMessages = buildLegacyHomeMessages(openedAfterIdle: openedAfterIdle)
-        case .coordinated:
-            prepareForNTP(openedAfterIdle: openedAfterIdle)
-        }
+        homeMessages = nonRemoteHomeMessages
+        observeRemoteMessagesChanges()
     }
 
     func prepareForNTP(openedAfterIdle: Bool) {
-        guard mode == .coordinated else { return }
         guard isRMFAdmissionEnabled else {
             return
         }
@@ -141,18 +122,10 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
     }
 
     func handleAppBackgrounded() {
-        guard mode == .coordinated else {
-            return
-        }
-
         isRMFAdmissionEnabled = false
     }
 
     func handleAppForegrounded() {
-        guard mode == .coordinated else {
-            return
-        }
-
         isRMFAdmissionEnabled = true
         reconcileCoordinatedMessages(reason: .foregroundValidation)
     }
@@ -166,8 +139,7 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
     }
 
     func presentationContext(for homeMessage: HomeMessage) -> HomeMessagePresentationContext? {
-        guard mode == .coordinated,
-              case .remoteMessage(let remoteMessage) = homeMessage,
+        guard case .remoteMessage(let remoteMessage) = homeMessage,
               let rmfOwnership,
               rmfOwnership.presentationContext.messageID == remoteMessage.id else {
             return nil
@@ -177,11 +149,6 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
 
     func dismissHomeMessage(_ homeMessage: HomeMessage, presentationContext: HomeMessagePresentationContext?) async {
         guard case .remoteMessage(let remoteMessage) = homeMessage else {
-            return
-        }
-
-        guard mode == .coordinated else {
-            await dismissLegacyRemoteMessage(remoteMessage, homeMessage: homeMessage)
             return
         }
 
@@ -202,11 +169,6 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
 
     func didAppear(_ homeMessage: HomeMessage, presentationContext: HomeMessagePresentationContext?) {
         guard case .remoteMessage(let remoteMessage) = homeMessage else {
-            return
-        }
-
-        guard mode == .coordinated else {
-            reportRemoteMessageShown(remoteMessage)
             return
         }
 
@@ -242,34 +204,18 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
             return false
         }
 
-        switch mode {
-        case .legacy:
-            guard let triggerFilter = legacySelectedTriggerFilter,
-                  let currentCandidate = self.remoteMessage(triggerFilter: triggerFilter),
-                  currentCandidate.id == publishedRemoteMessage.id,
-                  HomeMessageViewModelBuilder.canBuild(for: currentCandidate) else {
-                revalidatePublishedRemoteMessage()
-                return false
-            }
-
-            visibleRemoteMessage = VisibleRemoteMessage(id: currentCandidate.id)
-            didAppear(.remoteMessage(remoteMessage: currentCandidate), presentationContext: nil)
-            return true
-
-        case .coordinated:
-            guard let rmfOwnership,
-                  isCurrent(rmfOwnership.presentationContext, for: publishedRemoteMessage.id),
-                  let currentCandidate = self.remoteMessage(triggerFilter: rmfOwnership.selectedTriggerFilter),
-                  currentCandidate.id == publishedRemoteMessage.id,
-                  HomeMessageViewModelBuilder.canBuild(for: currentCandidate) else {
-                revalidatePublishedRemoteMessage()
-                return false
-            }
-
-            visibleRemoteMessage = VisibleRemoteMessage(id: currentCandidate.id)
-            didAppear(.remoteMessage(remoteMessage: currentCandidate), presentationContext: rmfOwnership.presentationContext)
-            return true
+        guard let rmfOwnership,
+              isCurrent(rmfOwnership.presentationContext, for: publishedRemoteMessage.id),
+              let currentCandidate = self.remoteMessage(triggerFilter: rmfOwnership.selectedTriggerFilter),
+              currentCandidate.id == publishedRemoteMessage.id,
+              HomeMessageViewModelBuilder.canBuild(for: currentCandidate) else {
+            revalidatePublishedRemoteMessage()
+            return false
         }
+
+        visibleRemoteMessage = VisibleRemoteMessage(id: currentCandidate.id)
+        didAppear(.remoteMessage(remoteMessage: currentCandidate), presentationContext: rmfOwnership.presentationContext)
+        return true
     }
 
     func remoteMessageDidStopBeingVisible(messageID: String) {
@@ -284,20 +230,6 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
         homeMessageStorage.messagesToBeShown
     }
 
-    private func buildLegacyHomeMessages(openedAfterIdle: Bool) -> [HomeMessage] {
-        legacyOpenedAfterIdle = openedAfterIdle
-        legacySelectedTriggerFilter = nil
-        var messages = nonRemoteHomeMessages
-        guard !isStillOnboarding(),
-              let selectedRemoteMessage = selectedRemoteMessage(using: PreparationPolicy(openedAfterIdle: openedAfterIdle)) else {
-            return messages
-        }
-
-        legacySelectedTriggerFilter = selectedRemoteMessage.triggerFilter
-        messages.append(.remoteMessage(remoteMessage: selectedRemoteMessage.message))
-        return messages
-    }
-
     private func observeRemoteMessagesChanges() {
         remoteMessagesCancellable = notificationCenter.publisher(for: RemoteMessagingStore.Notifications.remoteMessagesDidChange)
             .sink { [weak self] _ in
@@ -308,10 +240,6 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
     }
 
     private func handleRemoteMessagesChanged() {
-        guard mode == .coordinated else {
-            return
-        }
-
         reconcileCoordinatedMessages(reason: .storeChanged)
     }
 
@@ -359,7 +287,6 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
               isRMFAdmissionEnabled,
               let selectedRemoteMessage = selectedRemoteMessage(using: preparationPolicy),
               HomeMessageViewModelBuilder.canBuild(for: selectedRemoteMessage.message),
-              let promoGate,
               let lease = promoGate.tryAcquireRemoteMessageLease(for: selectedRemoteMessage.message.id) else {
             publishCoordinatedMessages(nonRemoteMessages)
             return
@@ -429,15 +356,6 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
             rmfOwnership.presentationContext == presentationContext
     }
 
-    private func dismissLegacyRemoteMessage(_ remoteMessage: RemoteMessageModel, homeMessage: HomeMessage) async {
-        Logger.remoteMessaging.info("Home message dismissed: \(remoteMessage.id)")
-        await remoteMessagingStore.dismissRemoteMessage(withID: remoteMessage.id)
-        if let index = homeMessages.firstIndex(of: homeMessage) {
-            homeMessages.remove(at: index)
-        }
-        notificationCenter.post(name: RemoteMessagingStore.Notifications.remoteMessagesDidChange, object: nil)
-    }
-
     private func reportRemoteMessageShown(_ remoteMessage: RemoteMessageModel) {
         promptExposureReporter.reportRemoteMessageCardShown(messageID: remoteMessage.id)
         Logger.remoteMessaging.info("Remote message shown: \(remoteMessage.id, privacy: .public)")
@@ -473,16 +391,7 @@ final class HomePageConfiguration: HomePageMessagesConfiguration {
     }
 
     private func revalidatePublishedRemoteMessage() {
-        switch mode {
-        case .legacy:
-            let previousHomeMessages = homeMessages
-            refresh(openedAfterIdle: legacyOpenedAfterIdle)
-            if homeMessages != previousHomeMessages {
-                notificationCenter.post(name: RemoteMessagingStore.Notifications.remoteMessagesDidChange, object: nil)
-            }
-        case .coordinated:
-            reconcileCoordinatedMessages(reason: .storeChanged)
-        }
+        reconcileCoordinatedMessages(reason: .storeChanged)
     }
 
     private func additionalParameters(for messageID: String) -> [String: String] {

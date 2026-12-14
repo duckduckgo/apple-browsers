@@ -510,7 +510,7 @@
     "m_mac_web_extension_daily_ad_blocking_state": {
         "description": "Fires once daily to report whether YouTube ad blocking is currently enabled (feature flag on and user opted in).",
         "owners": ["miasma13"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",
@@ -524,6 +524,17 @@
                 "key": "analytics_enabled",
                 "type": "string",
                 "description": "Whether the user opted in to anonymous breakage reports for YouTube ad blocking (true/false)"
+            },
+            {
+                "key": "segment_skip_status",
+                "type": "string",
+                "description": "The Segment Skip mode in effect; off while the feature is off",
+                "enum": ["ask", "skip", "off"]
+            },
+            {
+                "key": "segment_skip_analytics_enabled",
+                "type": "boolean",
+                "description": "Whether the user opted in to anonymous Segment Skip breakage reports and Segment Skip is on; false while the feature is off"
             },
             "channel"
         ]
@@ -608,6 +619,20 @@
     },
     "web_extension_api_gaps_dashlane_macos": {
         "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the Dashlane extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
+        "owners": ["ayoy"],
+        "triggers": ["user_interaction", "page_load"],
+        "suffixes": ["daily"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "web_extension_version",
+            "web_extension_missing_api_count",
+            "web_extension_unsupported_url_count",
+            "channel"
+        ]
+    },
+    "web_extension_api_gaps_nordpass_macos": {
+        "description": "Fires once a day, on the first tab switch or page navigation after the app has run for an hour, while the NordPass extension from the Chrome Web Store is loaded. Reports its version and how many distinct missing Chrome APIs it used and Chrome pages it tried to open since launch.",
         "owners": ["ayoy"],
         "triggers": ["user_interaction", "page_load"],
         "suffixes": ["daily"],

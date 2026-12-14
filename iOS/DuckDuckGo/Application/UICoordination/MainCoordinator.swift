@@ -82,6 +82,7 @@ final class MainCoordinator {
     private let daxGreetingActivity: DaxGreetingActivityStore
     private let daxDialogs: DaxDialogs
     private let wideEvent: WideEventManaging
+    private let subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling
     private let eventHub: EventHubManaging
     private let voiceSessionStateManager: VoiceSessionStateProviding
 
@@ -127,6 +128,8 @@ final class MainCoordinator {
          subscriptionService: SubscriptionService,
          voiceSearchHelper: VoiceSearchHelper,
          featureFlagger: FeatureFlagger,
+         downloadManager: DownloadManager,
+         downloadMetadataStore: DownloadMetadataStore,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
          aiChatSettings: AIChatSettings,
          fireproofing: Fireproofing,
@@ -151,6 +154,7 @@ final class MainCoordinator {
          sharedSecureVault: (any AutofillSecureVault)? = nil,
          syncAutoRestoreDecisionManager: SyncAutoRestoreDecisionManaging = AppDependencyProvider.shared.syncAutoRestoreDecisionManager,
          wideEvent: WideEventManaging,
+         subscriptionExpirationReminderScheduler: SubscriptionExpirationReminderScheduling,
          onboardingManager: OnboardingManaging,
          eventHub: EventHubManaging,
          usageContextProvider: UsageContextProviding,
@@ -174,6 +178,7 @@ final class MainCoordinator {
         )
         self.promptExposureReporter = promptExposureReporter
         self.wideEvent = wideEvent
+        self.subscriptionExpirationReminderScheduler = subscriptionExpirationReminderScheduler
         self.eventHub = eventHub
         self.onboardingManager = onboardingManager
         self.voiceSessionStateManager = VoiceSessionStateManager()
@@ -217,7 +222,7 @@ final class MainCoordinator {
         let dailyActivityStore = DefaultBrowserPromptUserActivityKeyValueFilesStore(keyValueFilesStore: keyValueStore)
         let daxGreetingActivity = DaxGreetingActivityStore(
             readLastActiveDate: { dailyActivityStore.currentActivity().lastActiveDate },
-            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger).isAvailable })
+            isEnabled: { NewTabPageRedesignFeature(featureFlagger: featureFlagger, keyValueStore: keyValueStore).isAvailable })
         self.daxGreetingActivity = daxGreetingActivity
         self.privacyStats = DeferredPrivacyStats()
         let toggleModeStorage: ToggleModeStoring = ToggleModeStorage()
@@ -232,7 +237,10 @@ final class MainCoordinator {
                                                                          privacyConfig: privacyConfigurationManager,
                                                                          appSettings: appSettings)
         // One translator for every tab, so only one model is ever in memory.
-        let pageTranslator = translationModels.map { PageTranslator(modelsProvider: $0) }
+        let translationInstrumentation = WebPageTranslationInstrumentation()
+        let pageTranslator = translationModels.map {
+            PageTranslator(modelsProvider: $0, report: { translationInstrumentation.report($0) })
+        }
 
         tabManager = TabManager(tabsModelProvider: tabsModelProvider,
                                 previewsSource: previewsSource,
@@ -248,6 +256,7 @@ final class MainCoordinator {
                                 contextualOnboardingLogic: daxDialogs,
                                 onboardingPixelReporter: reportingService.onboardingPixelReporter,
                                 featureFlagger: featureFlagger,
+                                downloadMetadataStore: downloadMetadataStore,
                                 isFloatingUIFeatureEnabledForCurrentLaunch: isFloatingUIFeatureEnabledForCurrentLaunch,
                                 contentScopeExperimentManager: contentScopeExperimentManager,
                                 appSettings: appSettings,
@@ -280,6 +289,8 @@ final class MainCoordinator {
         // Start before any tab saves a decision, so each saved site keeps its favicon.
         _ = tabManager.sitePermissionsFavicons
         let fireExecutor = FireExecutor(tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         websiteDataManager: websiteDataManager,
                                         daxDialogsManager: daxDialogsManager,
                                         syncService: syncService.sync,
@@ -328,6 +339,8 @@ final class MainCoordinator {
                                         appSettings: AppDependencyProvider.shared.appSettings,
                                         previewsSource: previewsSource,
                                         tabManager: tabManager,
+                                        downloadManager: downloadManager,
+                                        downloadMetadataStore: downloadMetadataStore,
                                         syncPausedStateManager: syncService.syncErrorHandler,
                                         subscriptionDataReporter: reportingService.subscriptionDataReporter,
                                         contextualOnboardingLogic: daxDialogs,
@@ -379,6 +392,8 @@ final class MainCoordinator {
                                         promoCoordinationService: promoCoordinationService,
                                         usageContextProvider: usageContextProvider,
                                         promptExposureReporter: promptExposureReporter,
+                                        wideEvent: wideEvent,
+                                        subscriptionExpirationReminderScheduler: subscriptionExpirationReminderScheduler,
                                         translationModels: translationModels,
                                         atRiskSegmentDebugSupport: atRiskSegmentDebugSupport)
 
@@ -715,11 +730,13 @@ final class MainCoordinator {
         }
         let capability = WebPageTranslationCapability.create(featureFlagger: featureFlagger)
         let settings = WebPageTranslationSettings(privacyConfigurationManager: privacyConfig)
-        return PageTranslationOfferProvider(detector: PageLanguageDetector(),
+        let instrumentation = WebPageTranslationInstrumentation()
+        return PageTranslationOfferProvider(detector: PageLanguageDetector(report: { instrumentation.report($0) }),
                                             manifest: { translationModels.manifest },
                                             capability: capability,
                                             settings: settings,
-                                            asksToTranslate: { appSettings.askToTranslatePages })
+                                            asksToTranslate: { appSettings.askToTranslatePages },
+                                            instrumentation: instrumentation)
     }
 
     // MARK: - Public API
@@ -843,11 +860,15 @@ final class MainCoordinator {
         let isEnabled = controller.adBlockingAvailability.isEnabled
         let storage: any ThrowingKeyedStoring<YouTubeAdBlockingKeys> = keyValueStore.throwingKeyedStoring()
         let analyticsEnabled = isEnabled && ((try? storage.value(for: \.youTubeAnalyticsEnabled)) ?? false)
+        let segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
+        let isSegmentSkipOn = featureFlagger.isFeatureOn(.segmentSkip)
         PixelKit.fire(Pixel.Event.webExtensionDailyAdBlockingState,
                       frequency: .legacyDailyNoSuffix,
                       options: .parameters([
                 "is_enabled": isEnabled ? "true" : "false",
-                "analytics_enabled": analyticsEnabled ? "true" : "false"
+                "analytics_enabled": analyticsEnabled ? "true" : "false",
+                "segment_skip_status": segmentSkipPreferences.pixelStatus(isFeatureOn: isSegmentSkipOn),
+                "segment_skip_analytics_enabled": segmentSkipPreferences.pixelAnalyticsEnabled(isFeatureOn: isSegmentSkipOn) ? "true" : "false"
             ]))
     }
 
@@ -1023,6 +1044,14 @@ extension MainCoordinator: UserActivityHandling {
 
     @discardableResult
     func handleUserActivity(_ userActivity: NSUserActivity) -> Bool {
+        if userActivity.activityType == SyncLoginNotificationService.activityType {
+            guard let accountID = userActivity.userInfo?[SyncLoginNotificationService.accountIDKey] as? String,
+                  SyncLoginNotificationService.canOpenActivity(for: accountID, syncService: controller.syncService, featureFlagger: featureFlagger) else {
+                return false
+            }
+            controller.segueToSettingsSync(showDeviceActivity: true)
+            return true
+        }
         if dataImportUserActivityHandler == nil {
             dataImportUserActivityHandler = makeDataImportUserActivityHandler()
         }

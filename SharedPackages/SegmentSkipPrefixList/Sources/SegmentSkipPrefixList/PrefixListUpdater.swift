@@ -20,6 +20,7 @@ import DDGError
 import Foundation
 import Networking
 import os.log
+import PixelKit
 
 /// One update check: GET /revision, then GET /hashPrefix only when the server revision differs from the stored one.
 struct PrefixListUpdater {
@@ -82,6 +83,7 @@ struct PrefixListUpdater {
     let service: APIService
     let store: PrefixListStore
     var platform: Platform = .current
+    var pixelFiring: PixelFiring?
 
     /// - Returns: the revision committed by this check, or `nil` when the stored list was already current.
     @discardableResult
@@ -103,12 +105,12 @@ struct PrefixListUpdater {
         }
 
         let revision = store.current?.revision ?? 0
-        // TODO: pixel adBlocking_segmentSkip_prefixes_updated
+        fire(.updated)
         Logger.segmentSkipPrefixList.info("list updated from revision \(localRevision) to \(revision)")
         return revision
     }
 
-    /// Validates and stores a downloaded full list or diff, mapping failures to `CheckError` at their pixel hooks.
+    /// Validates and stores a downloaded full list or diff, mapping failures to `CheckError` and firing their pixels.
     private func commit(_ data: Data) throws {
         do {
             if try PrefixListHeader(validating: data).kind == .diff {
@@ -118,15 +120,15 @@ struct PrefixListUpdater {
             }
         } catch PrefixListError.unsupportedVersion(let version) {
             Logger.segmentSkipPrefixList.error("unsupported list version \(version)")
-            // TODO: pixel adBlocking_segmentSkip_prefixes_validation_error (reason: unknown)
+            fire(.validationError(reason: PrefixListError.unsupportedVersion(version).pixelReason))
             throw CheckError.unsupportedVersion
         } catch let error as PrefixListError {
             Logger.segmentSkipPrefixList.error("list rejected: \(String(describing: error), privacy: .public)")
-            // TODO: pixel adBlocking_segmentSkip_prefixes_validation_error (reason: error.pixelReason)
+            fire(.validationError(reason: error.pixelReason))
             throw CheckError.invalidData(error)
         } catch PrefixListStore.StoreError.persist(let error) {
             Logger.segmentSkipPrefixList.error("list could not be saved: \(String(describing: error), privacy: .public)")
-            // TODO: pixel adBlocking_segmentSkip_prefixed_update_error
+            fire(.updateError)
             throw CheckError.persist(error)
         }
     }
@@ -173,7 +175,14 @@ struct PrefixListUpdater {
 
     private func fetchFailed(_ error: Error) -> CheckError {
         Logger.segmentSkipPrefixList.error("fetch failed: \(String(describing: error), privacy: .public)")
-        // TODO: pixel adBlocking_segmentSkip_prefixes_fetch_error
+        // A check cancelled mid-request is not a fetch failure.
+        if !Task.isCancelled {
+            fire(.fetchError)
+        }
         return .network(error)
+    }
+
+    private func fire(_ pixel: SegmentSkipPrefixListPixel) {
+        pixelFiring?.fire(pixel, frequency: .dailyAndCount)
     }
 }

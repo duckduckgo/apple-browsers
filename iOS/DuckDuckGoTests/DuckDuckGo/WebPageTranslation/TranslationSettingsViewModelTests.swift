@@ -91,6 +91,60 @@ final class TranslationSettingsViewModelTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func deleteReportsWhenItCompletes() throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let viewModel = makeViewModel(FakePacksStore(packs: [try pack("es-en", fileSizes: [1])]), instrumentation: instrumentation)
+
+        viewModel.delete(try #require(viewModel.packs.first))
+        #expect(instrumentation.names.isEmpty)
+        toasts.dismiss()
+
+        #expect(instrumentation.names == ["page-translation_settings_pack-deleted"])
+        #expect(instrumentation.pixels.first?.parameters == ["pair": "es-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func undoReportsTheUndoNotTheDelete() throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let viewModel = makeViewModel(FakePacksStore(packs: [try pack("es-en", fileSizes: [1])]), instrumentation: instrumentation)
+
+        viewModel.delete(try #require(viewModel.packs.first))
+        toasts.undo()
+        toasts.dismiss()
+
+        #expect(instrumentation.names == ["page-translation_settings_pack-delete-undone"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func failedDeleteReportsItsSource() throws {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let store = FakePacksStore(packs: [try pack("es-en", fileSizes: [1])])
+        store.failsToDelete = true
+        let viewModel = makeViewModel(store, instrumentation: instrumentation)
+
+        viewModel.delete(try #require(viewModel.packs.first))
+        toasts.dismiss()
+
+        #expect(instrumentation.names == ["page-translation_model-delete_failed"])
+        #expect(instrumentation.pixels.first?.parameters == ["source": "settings", "pair": "es-en"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func toggleReportsItsNewValue() {
+        let instrumentation = WebPageTranslationInstrumentationSpy()
+        let viewModel = makeViewModel(FakePacksStore(packs: []), instrumentation: instrumentation)
+        #expect(instrumentation.names.isEmpty)
+
+        viewModel.askToTranslatePages = false
+        #expect(instrumentation.pixels.map(\.parameters) == [["enabled": "false"]])
+        #expect(instrumentation.names == ["page-translation_settings_ask-toggled"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func toggleReadsAndWritesTheSetting() {
         let appSettings = AppSettingsMock()
         appSettings.askToTranslatePages = false
@@ -250,13 +304,15 @@ final class TranslationSettingsViewModelTests {
 
     private func makeViewModel(_ store: FakePacksStore,
                                appSettings: AppSettings = AppSettingsMock(),
-                               locale: Locale = Locale(identifier: "en")) -> TranslationSettingsViewModel {
+                               locale: Locale = Locale(identifier: "en"),
+                               instrumentation: WebPageTranslationInstrumenting = WebPageTranslationInstrumentationSpy()) -> TranslationSettingsViewModel {
         let toasts = toasts
         let viewModel = TranslationSettingsViewModel(store: store,
                                                      appSettings: appSettings,
                                                      locale: locale,
                                                      presentToast: { toasts.present(undo: $0, didDismiss: $1) },
-                                                     presentDeleteFailedToast: { toasts.presentDeleteFailed() })
+                                                     presentDeleteFailedToast: { toasts.presentDeleteFailed() },
+                                                     instrumentation: instrumentation)
         viewModel.reload()
         return viewModel
     }

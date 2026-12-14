@@ -353,6 +353,9 @@
           },
           "isDuckAiBoostActive": {
               "value": false
+          },
+          "isWebExtensionsInstalled": {
+              "value": true
           }
       }
     }

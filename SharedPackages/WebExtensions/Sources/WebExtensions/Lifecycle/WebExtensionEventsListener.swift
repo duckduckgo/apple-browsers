@@ -22,7 +22,6 @@ import os.log
 @available(macOS 15.4, iOS 18.4, *)
 public protocol WebExtensionEventsListening {
 
-    var droppedCallbacksCount: Int { get }
     /// Called when the user switches tabs or a tab's page changes, which means the browser is in use.
     var onBrowsingActivity: (() -> Void)? { get set }
 
@@ -50,7 +49,6 @@ public final class WebExtensionEventsListener: WebExtensionEventsListening {
     /// Set by `WebExtensionManager` when it starts loading extensions;
     /// events before that are dropped.
     weak var controller: WKWebExtensionController?
-    public private(set) var droppedCallbacksCount = 0
     public var onBrowsingActivity: (() -> Void)?
     /// Called when a tab closes, not when it only moves between windows.
     public var onTabClosed: ((WKWebExtensionTab) -> Void)?
@@ -122,8 +120,7 @@ public final class WebExtensionEventsListener: WebExtensionEventsListening {
 
     private func notifyController(_ callback: (WKWebExtensionController) -> Void, forceUpdateActivity: Bool? = nil, caller: String = #function) {
         guard let controller else {
-            droppedCallbacksCount += 1
-            Logger.webExtensions.warning("⚠️ Dropped web extension callback '\(caller, privacy: .public)' — controller is nil (total dropped: \(self.droppedCallbacksCount, privacy: .public))")
+            Logger.webExtensions.warning("⚠️ Dropped web extension callback '\(caller, privacy: .public)' — controller is nil")
             return
         }
 

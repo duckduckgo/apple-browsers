@@ -55,8 +55,9 @@ if cmd == "appearance" {
 guard let target = ProcessInfo.processInfo.environment["VERIFY_APP"], !target.isEmpty else {
     print("Set VERIFY_APP to the app name, e.g. verify-<topic>"); exit(1)
 }
-// By the bundle's file name, not localizedName: under another language the app's InfoPlist.strings name it "DuckDuckGo".
-guard let app = NSWorkspace.shared.runningApplications.first(where: { ($0.bundleURL?.lastPathComponent ?? "").contains(target) }) else {
+// By the executable's name, not localizedName: under another language the app's InfoPlist.strings name it "DuckDuckGo".
+// Not the bundle's: in a VM every run's app is "DuckDuckGo - verify.app".
+guard let app = NSWorkspace.shared.runningApplications.first(where: { ($0.executableURL?.lastPathComponent ?? "").contains(target) }) else {
     print("APP NOT RUNNING: \(target)"); exit(1)
 }
 let root = AXUIElementCreateApplication(app.processIdentifier)
@@ -258,10 +259,13 @@ case "clickel":
     }
 case "click":
     // click <x> <y> [cmd] [shift] [opt] [ctrl] [middle]
+    guard rest.count >= 2, let x = Double(rest[0]), let y = Double(rest[1]) else {
+        print("click x y [cmd|shift|opt|ctrl|middle]...: x and y are numbers"); exit(64)
+    }
     let words = Array(rest.dropFirst(2))
     acting {
         app.activate(); usleep(200_000)
-        mouseClick(CGPoint(x: Double(rest[0])!, y: Double(rest[1])!), flags: modifierFlags(words), middle: words.contains("middle"))
+        mouseClick(CGPoint(x: x, y: y), flags: modifierFlags(words), middle: words.contains("middle"))
         print("clicked \(rest[0]),\(rest[1]) \(words.joined(separator: " "))")
     }
 case "hover":
@@ -291,7 +295,10 @@ case "type":
     }
     print("typed \(text.count) chars") }
 case "key":
-    let code = CGKeyCode(rest[0])!
+    // The harness's key("escape") maps names to codes; called directly, ax takes the code.
+    guard let code = rest.first.flatMap({ CGKeyCode($0) }) else {
+        print("key <code> [cmd|shift|opt|ctrl]...: <code> is a macOS virtual key code, e.g. 53 for Escape, 36 for Return"); exit(64)
+    }
     var flags: CGEventFlags = []
     if rest.contains("cmd") { flags.insert(.maskCommand) }
     if rest.contains("shift") { flags.insert(.maskShift) }
@@ -326,5 +333,5 @@ case "setwin":
 case "frame":
     for w in (attr(root, kAXWindowsAttribute) as? [AXUIElement]) ?? [] { print(describe(w)) }
 default:
-    print("unknown \(cmd)")
+    print("unknown \(cmd)"); exit(64)
 }

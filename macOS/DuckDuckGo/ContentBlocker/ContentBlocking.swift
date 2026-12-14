@@ -100,7 +100,8 @@ final class AppContentBlocking {
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         let buildType = StandardApplicationBuildType()
         // When TEST_PRIVACY_CONFIG_PATH is set, skip cached config to use embedded (test) config
@@ -147,7 +148,8 @@ final class AppContentBlocking {
             dockCustomization: dockCustomization,
             reinstallUserDetection: reinstallUserDetection,
             installDateProvider: installDateProvider,
-            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+            selectionToolsAvailability: selectionToolsAvailability
         )
     }
 
@@ -181,7 +183,8 @@ final class AppContentBlocking {
         dockCustomization: DockCustomization,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         self.privacyConfigurationManager = privacyConfigurationManager
         self.tld = tld
@@ -235,7 +238,8 @@ final class AppContentBlocking {
                                                   dockCustomization: dockCustomization,
                                                   reinstallUserDetection: reinstallUserDetection,
                                                   installDateProvider: installDateProvider,
-                                                  topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder)
+                                                  topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+                                                  selectionToolsAvailability: selectionToolsAvailability)
 
         adClickAttributionRulesProvider = AdClickAttributionRulesProvider(config: adClickAttribution,
                                                                           compiledRulesSource: contentBlockingManager,

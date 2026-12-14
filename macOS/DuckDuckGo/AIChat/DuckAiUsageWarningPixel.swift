@@ -25,6 +25,7 @@ import PixelKit
 enum DuckAiUsageWarningPixelSurface: String {
     case addressBar = "address_bar"
     case promptBar = "prompt_bar"
+    case newTabPage = "new_tab_page"
 }
 
 /// The Duck.ai usage-warning card's pixels, name-for-name with iOS. Which message the user saw is in

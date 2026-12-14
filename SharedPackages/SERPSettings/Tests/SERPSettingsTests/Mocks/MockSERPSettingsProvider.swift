@@ -174,6 +174,16 @@ final class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         showSearchAndDuckAIToggleSubject.eraseToAnyPublisher()
     }
 
+    var showSelectionTools: Bool = true
+    var showSelectionToolsPublisher: AnyPublisher<Bool, Never> {
+        Empty().eraseToAnyPublisher()
+    }
+
+    var showSelectionToolsExpanded: Bool = true
+    var showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> {
+        Empty().eraseToAnyPublisher()
+    }
+
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
@@ -192,6 +202,8 @@ final class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = false
         shouldAutomaticallySendPageContext = false
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false

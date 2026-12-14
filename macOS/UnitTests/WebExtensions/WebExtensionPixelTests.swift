@@ -103,6 +103,15 @@ final class WebExtensionPixelTests: XCTestCase {
         XCTAssertEqual([0, 1, 2, 3, 4, 5, 6, 40].map(WebExtensionPixel.countBucket), ["0", "1", "2", "2", "4", "4", "6", "6"])
     }
 
+    func testDailyAdBlockingStatePixelSendsTheSegmentSkipStatusAndConsent() {
+        let pixel = WebExtensionPixel.dailyAdBlockingState(isEnabled: true, analyticsEnabled: false,
+                                                           segmentSkipStatus: "ask", segmentSkipAnalyticsEnabled: true)
+
+        XCTAssertEqual(pixel.name, "m_mac_web_extension_daily_ad_blocking_state")
+        XCTAssertEqual(pixel.parameters, ["is_enabled": "true", "analytics_enabled": "false",
+                                          "segment_skip_status": "ask", "segment_skip_analytics_enabled": "true"])
+    }
+
     func testBitwardenDailyActivePixel() {
         let pixel = WebExtensionPixel.bitwardenDailyActive(isDefault: true)
 
@@ -131,7 +140,8 @@ final class WebExtensionPixelTests: XCTestCase {
                                "web_extension_api_gaps_icloudpasswords_macos",
                                "web_extension_api_gaps_darkreader_macos",
                                "web_extension_api_gaps_protonpass_macos",
-                               "web_extension_api_gaps_dashlane_macos"])
+                               "web_extension_api_gaps_dashlane_macos",
+                               "web_extension_api_gaps_nordpass_macos"])
         XCTAssertEqual(pixel.parameters, ["extension_version": "2026.10.1", "missing_api_count": "31", "unsupported_url_count": "2"])
         XCTAssertEqual(pixel.namePrefix, .none)
     }

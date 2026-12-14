@@ -254,6 +254,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private let sessionMonitor: UTISessionMonitor
     private(set) var currentTabUID: TabUID?
     private var lastActivatedTabUID: TabUID?
+    private var pendingSharedInputs: [TabUID: PendingSharedInput] = [:]
+    var sharedInputModelsTimeout: TimeInterval = 10
     private var isApplyingState = false
     /// Raised only around the dismiss-time attachment strip, so that clear isn't mistaken for the
     /// user emptying the bar. Synchronous: `clearAttachments` calls back inline.
@@ -423,6 +425,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isFeatureEnabled: isUpdatedCreateImageEnabled,
         pixelFiring: createImagePixelFiring
     )
+    /// Create Image asked for before `/models` loaded, as after a launch onto a chat whose input never expanded.
+    private var pendingImageGeneration: PendingImageGeneration?
 
     private let intentSubject = PassthroughSubject<UnifiedToggleInputIntent, Never>()
     var intentPublisher: AnyPublisher<UnifiedToggleInputIntent, Never> {
@@ -436,7 +440,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         modeChangeSubject.eraseToAnyPublisher()
     }
 
+    /// Mode changes the user made with the toggle or a swipe; excludes programmatic syncs such as per-tab state restore.
+    private let userModeChangeSubject = PassthroughSubject<TextEntryMode, Never>()
+    var userModeChangePublisher: AnyPublisher<TextEntryMode, Never> {
+        userModeChangeSubject.eraseToAnyPublisher()
+    }
+
     private let featureFlagger: FeatureFlagger
+    private let tabSwitcherMenusFeature: AIChatTabSwitcherMenusFeature
     private let simplifiedPromptBoxFeature: SimplifiedPromptBoxFeatureProviding
     private var openingChatModelId: String?
     /// The model onboarding opened this chat with, kept until its first prompt for the pixel.
@@ -519,6 +530,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         self.isToggleEnabled = isToggleEnabled
         self.hidesToggleOnDuckAITab = hidesToggleOnDuckAITab
         self.featureFlagger = featureFlagger
+        self.tabSwitcherMenusFeature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let newChatHintsFeature = newChatHintsFeature ?? NewChatHintsFeature(featureFlagger: featureFlagger)
         self.newChatHintsFeature = newChatHintsFeature
         let newChatHintsUsage = newChatHintsUsage ?? NewChatHintsUsage(isFeatureEnabled: { newChatHintsFeature.isEnabled })
@@ -763,6 +775,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         modelStore.onModelsUpdated = { [weak self] in
             self?.handleModelsUpdated()
         }
+        modelStore.onModelsFetchFailed = { [weak self] in
+            self?.settlePendingSharedInputWithoutModels()
+        }
         subscribeToGeneratingState()
         subscribeToStopGeneratingTap()
         subscribeToCustomizeResponsesTap()
@@ -832,6 +847,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // Last: until here the session state still mixes the outgoing chat with this page.
         boundUserScriptTabUID = currentTabUID
         refreshNewChatState()
+        footerController?.refreshDefaultModelNudge()
     }
 
     func unbind() {
@@ -843,6 +859,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isAIChatPromoVisible = nil
         resetSessionState()
         refreshNewChatState()
+        footerController?.refreshDefaultModelNudge()
     }
 
     /// Subscribes to bridge-side chat-update events so the UTI's model/tools reflect any
@@ -943,6 +960,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             Logger.unifiedInputState.debug("activateForTab [\(uid)]: first activation, no flush")
         }
         endMultiTabPromotionOpening()
+        pendingImageGeneration = nil
         currentTabUID = uid
         lastActivatedTabUID = uid
         if isTabAttachmentFeatureAvailable,
@@ -950,6 +968,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             configureTabAttachments(source: sourceProvider(uid), feature: feature, synchronizesDraft: false)
         }
         applyState(stateStore.state(for: uid))
+        settleTimedOutSharedInputIfNeeded()
         updateInitialPromptPreparationState()
         refreshNewChatState()
     }
@@ -965,6 +984,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         Logger.unifiedInputState.debug("applyState for tab [\(self.currentTabUID ?? "nil")]: \(state.summary)")
 
         attachmentPrivacyNoticeSource?.clear()
+        footerController?.defaultModelNudgeLeftChat()
         aiChatInputBoxVisibility = state.aiChatInputBoxVisibility
         isVoiceSessionActive = state.isVoiceSessionActive
         isModelPickerForcedVisible = state.isModelPickerForcedVisible
@@ -994,6 +1014,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             reasoningMode: state.selectedReasoningMode,
             chatOnlyModelID: state.chatOnlyModelID
         )
+        footerController?.clearModelSwitchNotice()
+        footerController?.clearSharedFilesNotAttached()
         handleModelsUpdated()
         modelSelector.updateReasoningPicker()
 
@@ -1002,7 +1024,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         } else {
             toolsController.clearSelection()
         }
-        footerController?.clearModelSwitchNotice()
+        footerController?.clearModelSwitchNotice(reason: .imageCreation)
         footerController?.syncVoiceUnavailable(nil)
         refreshToolsPresentation()
     }
@@ -1040,6 +1062,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             if didChangeChat {
                 if !currentText.isEmpty { setText("") }
                 clearAttachments()
+                pendingImageGeneration = nil
                 if toolsController.selectedTool != nil { resetToolsSelection() }
                 resetModelSelectionForNewChat()
             }
@@ -1566,6 +1589,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                               highUsageNotice: viewModel == nil ? nil : makeHighUsageNoticeSource(),
                                               attachmentPrivacyNotice: attachmentPrivacyNoticeSource,
                                               multiTabPromotion: multiTabPromotionSource,
+                                              defaultModelNudge: makeDefaultModelNudgeSource(),
                                               measurement: makeUsageWarningMeasurement(),
                                               highUsageMeasurement: makeUsageWarningMeasurement(),
                                               createImagePixelFiring: createImagePixelFiring,
@@ -1574,6 +1598,22 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                                               })
         footerController?.onAttachmentPrivacyEvent = { [weak self] action, kind in
             self?.pixelReporter.reportAttachmentPrivacy(action, kind: kind)
+        }
+        footerController?.onOpenDefaultModelSettings = { [weak self] route in
+            guard let self else { return }
+            switch route {
+            case .boundPage:
+                guard let boundUserScript else { return }
+                pixelReporter.reportDefaultModelNudgeSettingsTapped()
+                // Settings open as a sheet over the page, which the expanded input and keyboard would cover.
+                setAside()
+                boundUserScript.submitOpenSettingsAction(params: .defaultModelPicker)
+            case .newTab:
+                pixelReporter.reportDefaultModelNudgeSettingsTapped()
+                // The sheet closes as the tab opens, as for any footer link there.
+                let settingsURL = AIChatURLParameters.settingsOpenURL(from: aiChatSettings.aiChatURL)
+                delegate?.unifiedToggleInputDidRequestOpenInNewTab(settingsURL)
+            }
         }
         footerController?.presenter = viewController
         // The "type @" tip hides the new chat hints while it shows.
@@ -1596,6 +1636,26 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.footerController?.refresh() }
             .store(in: &cancellables)
+    }
+
+    private func makeDefaultModelNudgeSource() -> UTIFooterDefaultModelNudgeSource {
+        UTIFooterDefaultModelNudgeSource(context: { [weak self] in
+            guard let self, !isApplyingState else { return nil }
+            return UTIDefaultModelNudgeContext(isFeatureOn: featureFlagger.isFeatureOn(.aiChatDefaultModelNudge),
+                                               isFireMode: viewController.handler.isFireTab,
+                                               isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                                               surface: pixelSurface,
+                                               newChatDefault: modelStore.newChatDefaultSelection,
+                                               selectedModelId: persistedModelId,
+                                               isNewChat: !hasSubmittedPrompt,
+                                               settingsRoute: defaultModelNudgeSettingsRoute)
+        })
+    }
+
+    /// The contextual sheet always leaves for a Duck.ai tab: before its first prompt it has no page bound.
+    private var defaultModelNudgeSettingsRoute: UTIDefaultModelNudgeSettingsRoute? {
+        if host == .contextualChat { return .newTab }
+        return boundUserScript == nil ? nil : .boundPage
     }
 
     /// Stops the cheaper-model CTA suggesting something that can't handle the current draft.
@@ -1948,6 +2008,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             }
             if didModeChange {
                 modeChangeSubject.send(effectiveMode)
+                userModeChangeSubject.send(effectiveMode)
             }
         }
 
@@ -2325,6 +2386,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             guard oldValue != hasSubmittedPrompt else { return }
             Logger.unifiedInputState.debug("hasSubmittedPrompt \(oldValue, privacy: .public) → \(self.hasSubmittedPrompt, privacy: .public) [tab=\(self.currentTabUID ?? "nil", privacy: .public)]")
             refreshNewChatState()
+            footerController?.refreshDefaultModelNudge()
         }
     }
 
@@ -2361,6 +2423,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         attachmentController.resetPasteConversation()
         isNewChatPending = true
         multiTabPromotionSource?.startNewChat()
+        footerController?.defaultModelNudgeLeftChat()
         hasSubmittedPrompt = false
         // The context is a fresh chat now — a leftover `true` would read the settling
         // chatID-less URL as a chat exit and reset a prompt submitted in the meantime.
@@ -2492,6 +2555,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if tool == .imageGeneration {
             selectImageGeneration(entryPoint: createImageEntryPoint)
         } else {
+            pendingImageGeneration = nil
             toolsController.select(tool, for: modelStore)
         }
         refreshToolsPresentation()
@@ -2613,6 +2677,28 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         tabMentionController?.accept(candidate)
     }
 
+    func stageTabSwitcherDraft(_ attachments: [UnifiedToggleInputTabAttachment], for tabID: TabUID) {
+        guard tabSwitcherMenusFeature.isAvailable else { return }
+        let draftAttachments = attachments.map(UnifiedToggleInputAttachment.tab)
+        if currentTabUID == tabID {
+            attachmentController.replaceAllAttachments(with: draftAttachments + viewController.currentAttachments)
+            persistDraftToStore()
+            synchronizeTabAttachmentPreparations()
+        } else {
+            var state = stateStore.state(for: tabID)
+            state.attachments = draftAttachments + state.attachments
+            stateStore.update(state, for: tabID)
+        }
+    }
+
+    private func tabSwitcherAttachmentContext(for attachments: [UnifiedToggleInputTabAttachment]) -> MultiTabAttachmentContext? {
+        guard attachments.contains(where: \.isFromTabSwitcher), tabSwitcherMenusFeature.isAvailable,
+              let currentTabUID, let source = browserTabAttachmentSourceProvider?(currentTabUID) else { return nil }
+        return MultiTabAttachmentContext(source: source, includesCurrentTab: false) { [tabSwitcherMenusFeature] in
+            tabSwitcherMenusFeature.isAvailable
+        }
+    }
+
     private func synchronizeTabAttachmentPreparations() {
         guard !isSynchronizingTabAttachments, !isApplyingState else { return }
         isSynchronizingTabAttachments = true
@@ -2623,31 +2709,53 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         for id in Array(tabAttachmentPreparations.keys) where !ids.contains(id) {
             tabAttachmentPreparations.removeValue(forKey: id)?.cancel()
         }
-        guard case .available = tabAttachmentFeature?.state,
-              host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID else { return }
+        let canPrepareBrowserAttachments = isTabAttachmentFeatureAvailable
+            && (host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID)
+        let switcherContext = tabSwitcherAttachmentContext(for: attachments)
+        guard canPrepareBrowserAttachments || attachments.contains(where: \.isFromTabSwitcher) else { return }
+        viewController.tabAttachmentsRequirePromptText = viewController.tabAttachmentsRequirePromptText || switcherContext != nil
         if let currentTabUID, tabsPreparingInitialPrompt.contains(currentTabUID) { return }
-        let draftTabID = currentTabUID
+        let browserContext = canPrepareBrowserAttachments ? tabAttachmentContext : nil
         let candidateIDs = Set(tabAttachmentSource?.candidates().map(\.tabId) ?? [])
-        for attachment in attachments where tabAttachmentPreparations[attachment.id] == nil && !transferredTabAttachmentIDs.contains(attachment.id) {
-            guard candidateIDs.contains(attachment.tabId) else {
+        for attachment in attachments {
+            if attachment.isFromTabSwitcher, switcherContext == nil {
+                tabAttachmentPreparations.removeValue(forKey: attachment.id)?.cancel()
                 removeAttachment(id: attachment.id)
                 continue
             }
-            let preparation = tabAttachmentContext?.prepare(attachment) { [weak self] updated in
-                guard let self, self.currentTabUID == draftTabID,
-                      self.viewController.currentAttachments.contains(where: { $0.id == attachment.id }) else { return }
-                if let updated {
-                    self.viewController.replaceAttachment(id: attachment.id, with: .tab(updated))
-                    self.persistDraftToStore()
-                } else {
-                    self.removeAttachment(id: attachment.id)
+            guard tabAttachmentPreparations[attachment.id] == nil,
+                  !transferredTabAttachmentIDs.contains(attachment.id) else { continue }
+            if attachment.isFromTabSwitcher {
+                prepareTabAttachment(attachment, using: switcherContext)
+            } else if canPrepareBrowserAttachments || switcherContext != nil {
+                guard candidateIDs.contains(attachment.tabId) else {
+                    removeAttachment(id: attachment.id)
+                    continue
                 }
+                prepareTabAttachment(attachment, using: browserContext)
             }
-            if viewController.currentAttachments.contains(where: { $0.id == attachment.id }) {
-                tabAttachmentPreparations[attachment.id] = preparation
+        }
+    }
+
+    private func prepareTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, using context: MultiTabAttachmentContext?) {
+        let preparation = context?.prepare(attachment) { [weak self, draftTabID = currentTabUID] updated in
+            guard let self, self.currentTabUID == draftTabID,
+                  self.viewController.currentAttachments.contains(where: { $0.id == attachment.id }) else { return }
+            if let updated {
+                self.viewController.replaceAttachment(id: attachment.id, with: .tab(updated))
+                self.persistDraftToStore()
             } else {
-                preparation?.cancel()
+                self.removeAttachment(id: attachment.id)
             }
+        }
+        guard viewController.currentAttachments.contains(where: { $0.id == attachment.id }) else {
+            preparation?.cancel()
+            return
+        }
+        if attachment.isFromTabSwitcher, preparation == nil {
+            removeAttachment(id: attachment.id)
+        } else {
+            tabAttachmentPreparations[attachment.id] = preparation
         }
     }
 
@@ -2658,12 +2766,15 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func takeTabAttachmentRequest() -> MultiTabAttachmentRequest? {
-        guard case .available = tabAttachmentFeature?.state else { return nil }
+        let attachments = viewController.currentAttachments.compactMap(\.tabAttachment)
+        let switcherContext = tabSwitcherAttachmentContext(for: attachments)
         synchronizeTabAttachmentPreparations()
+        guard isTabAttachmentFeatureAvailable || switcherContext != nil else { return nil }
         let preparations = viewController.currentAttachments.compactMap { tabAttachmentPreparations[$0.id] }
         transferredTabAttachmentIDs.formUnion(preparations.map { $0.attachment.id })
         tabAttachmentPreparations.removeAll()
-        return tabAttachmentContext?.makeRequest(
+        let requestContext = isTabAttachmentFeatureAvailable ? tabAttachmentContext ?? switcherContext : switcherContext
+        return requestContext?.makeRequest(
             preparations: preparations,
             didDispatch: pixelReporter.makeTabSubmissionReporter(requestedTabCount: preparations.count))
     }
@@ -2739,6 +2850,7 @@ extension UnifiedToggleInputCoordinator {
             return
         }
 
+        pendingImageGeneration = nil
         let previousTool = toolsController.selectedTool
         switch identifier {
         case .webSearch:
@@ -2755,6 +2867,7 @@ extension UnifiedToggleInputCoordinator {
     }
 
     func handleAttachMenuToolSelection(_ identifier: UTIToolsMenu.Item.Identifier) {
+        pendingImageGeneration = nil
         let previousTool = toolsController.selectedTool
         switch identifier {
         case .webSearch:
@@ -2785,6 +2898,13 @@ extension UnifiedToggleInputCoordinator {
     }
 
     private func selectImageGeneration(entryPoint: CreateImageEntryPoint?) {
+        // Without the model list neither the selected model's tools nor a fallback model is known.
+        guard !modelStore.models.isEmpty else {
+            pendingImageGeneration = PendingImageGeneration(entryPoint: entryPoint)
+            fetchModels()
+            return
+        }
+        pendingImageGeneration = nil
         let notice = createImageModelSwitcher.select(
             toolsController: toolsController,
             modelStore: modelStore,
@@ -3161,6 +3281,11 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
     }
 
     func unifiedToggleInputVC(_ vc: UnifiedToggleInputViewController, didTapFooterLink url: URL, messageID: UTIFooterItem.ID) {
+        // The nudge's settings open where the input can reach them, not at the link's URL.
+        if messageID == .defaultModelNudge {
+            footerController?.openDefaultModelSettings()
+            return
+        }
         footerController?.recordLinkTapped(messageID)
         delegate?.unifiedToggleInputDidRequestOpenInNewTab(url)
     }
@@ -3302,6 +3427,7 @@ private extension UnifiedToggleInputCoordinator {
             // its URL never had a chatID yet, so there is no true → false transition to see.
             hasSubmittedPrompt = false
             multiTabPromotionSource?.startNewChat()
+            footerController?.defaultModelNudgeLeftChat()
             endChatOnlyModel()
             modelSelector.updateModelChipVisibility()
             syncHasSubmittedPromptToHandler()
@@ -3378,6 +3504,7 @@ private extension UnifiedToggleInputCoordinator {
         aiChatStatus = .unknown
         attachmentUsage = nil
         hasSubmittedPrompt = false
+        footerController?.defaultModelNudgeLeftChat()
         lastSyncedHasExistingChat = nil
         // Do not clear the model-picker pin here. It is stored per tab in TabInputState and
         // restored by applyState during activateForTab. bindToTab calls resetSessionState
@@ -3422,8 +3549,10 @@ private extension UnifiedToggleInputCoordinator {
 
     func handleModelsUpdated() {
         onSubscriptionUpsellAvailabilityChanged?()
+        applyPendingImageGenerationIfPossible()
         toolsController.clearSelectionIfUnsupported(for: modelStore)
         attachmentController.removeUnsupportedAttachmentsForSelectedModel()
+        applyPendingSharedInputIfReady()
         promptLengthGate.refresh()
         // The model-switch CTA needs the fetched list, so the card is resolved again once it lands.
         footerController?.refresh()
@@ -3443,8 +3572,9 @@ private extension UnifiedToggleInputCoordinator {
         let wasSimplifiedPromptBox = viewController.usesSimplifiedPromptBox
         let presentation = toolsPresentation
         if toolsController.selectedTool != .imageGeneration {
-            footerController?.clearModelSwitchNotice()
+            footerController?.clearModelSwitchNotice(reason: .imageCreation)
         }
+        footerController?.clearSharedFilesModelSwitchNotice(ifNotUsing: selectedModel?.shortName)
         viewController.usesSimplifiedPromptBox = usesSimplifiedPromptBox
         if usesSimplifiedPromptBox {
             viewController.applyToolsPresentation(
@@ -3479,8 +3609,15 @@ private extension UnifiedToggleInputCoordinator {
     }
 
     func resetToolsSelection() {
+        pendingImageGeneration = nil
         toolsController.clearSelection()
         refreshToolsPresentation()
+    }
+
+    private func applyPendingImageGenerationIfPossible() {
+        guard let pending = pendingImageGeneration, !modelStore.models.isEmpty else { return }
+        selectImageGeneration(entryPoint: pending.entryPoint)
+        recordUserChoiceToStore()
     }
 
     private var toolsPresentation: UTIToolsController.Presentation {
@@ -3788,4 +3925,150 @@ extension AIChatVoiceInChatAvailability.Reason {
         case .unavailable: return nil
         }
     }
+}
+
+// MARK: - Shared content
+
+extension UnifiedToggleInputCoordinator {
+
+    struct PendingSharedInput {
+        let id = UUID()
+        let input: AIChatSharedInput
+        let tabUID: TabUID
+        let instrumentation: AIChatShareInstrumentation
+        let onSettled: () -> Void
+        let isStillShared: () -> Bool
+        var timedOutWithoutModels = false
+    }
+
+    static let sharedFileAttachmentSource = "share_sheet"
+
+    /// Puts shared content into `tabUID`'s input, unsent, once the model list has loaded; without it only the text lands.
+    func attachSharedInput(_ input: AIChatSharedInput, toTab tabUID: TabUID, instrumentation: AIChatShareInstrumentation,
+                           isStillShared: @escaping () -> Bool = { true }, onSettled: @escaping () -> Void = {}) {
+        if let replaced = pendingSharedInputs[tabUID] {
+            settleWithoutModels(replaced)
+        }
+        let pending = PendingSharedInput(input: input, tabUID: tabUID, instrumentation: instrumentation, onSettled: onSettled,
+                                         isStillShared: isStillShared)
+        pendingSharedInputs[tabUID] = pending
+        applyPendingSharedInputIfReady()
+        DispatchQueue.main.asyncAfter(deadline: .now() + sharedInputModelsTimeout) { [weak self] in
+            self?.handleSharedInputModelsTimeout(pendingID: pending.id, tabUID: tabUID)
+        }
+    }
+
+    private func handleSharedInputModelsTimeout(pendingID: UUID, tabUID: TabUID) {
+        guard let waiting = pendingSharedInputs[tabUID], waiting.id == pendingID, modelStore.models.isEmpty else { return }
+        Logger.aiChat.error("Ask Duck.ai: the model list didn't load in time for a share")
+        if tabUID == currentTabUID {
+            settleWithoutModels(waiting)
+        } else {
+            pendingSharedInputs[tabUID]?.timedOutWithoutModels = true
+        }
+    }
+
+    private func settleTimedOutSharedInputIfNeeded() {
+        guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID],
+              pending.timedOutWithoutModels else { return }
+        settleWithoutModels(pending)
+    }
+
+    private func applyPendingSharedInputIfReady() {
+        guard let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID], !modelStore.models.isEmpty else { return }
+        pendingSharedInputs[tabUID] = nil
+        defer { pending.onSettled() }
+        guard pending.isStillShared() else { return }
+        let input = pending.input
+        let selectedModelID = modelStore.persistedModelId
+        if !input.files.isEmpty,
+           let model = input.capableModel(in: modelStore.models, selectedModelID: selectedModelID),
+           model.id != selectedModelID {
+            let previousModel = modelStore.models.first { $0.id == selectedModelID }
+            switchModel(to: model)
+            if let previousModel {
+                footerController?.showModelSwitchNotice(CreateImageModelSwitchNotice(previousModel: previousModel, newModel: model,
+                                                                                     reason: .sharedFiles))
+            }
+        }
+        var imagesOverLimit = 0
+        var filesNotAttached = 0
+        for file in input.files {
+            let countBefore = attachmentCount
+            switch file.content {
+            case .image(let image):
+                addImageAttachment(image: image, fileName: file.fileName)
+            case .file(let attachment):
+                addFileAttachment(attachment, source: Self.sharedFileAttachmentSource)
+            }
+            guard attachmentCount == countBefore else {
+                if file.kind == .image {
+                    pixelReporter.reportImageAttached(source: Self.sharedFileAttachmentSource)
+                }
+                continue
+            }
+            if file.kind == .image, selectedModel?.supportsImageUpload == true {
+                imagesOverLimit += 1
+            } else {
+                filesNotAttached += 1
+            }
+        }
+        if let text = input.text {
+            setText(text)
+        }
+        if displayState == .aiTab(.collapsed) {
+            expandIfOnExpandedInputHost()
+        }
+        reportFilesLeftOut(imagesOverLimit: imagesOverLimit, filesNotAttached: filesNotAttached,
+                           unreadable: input.unreadableFileCount, instrumentation: pending.instrumentation)
+    }
+
+    private func settlePendingSharedInputWithoutModels() {
+        guard modelStore.models.isEmpty, let tabUID = currentTabUID, let pending = pendingSharedInputs[tabUID] else { return }
+        Logger.aiChat.error("Ask Duck.ai: the model list failed to load for a share")
+        settleWithoutModels(pending)
+    }
+
+    private func settleWithoutModels(_ pending: PendingSharedInput) {
+        pendingSharedInputs[pending.tabUID] = nil
+        defer { pending.onSettled() }
+        guard pending.isStillShared() else { return }
+        let input = pending.input
+        let hasFiles = !input.files.isEmpty || input.unreadableFileCount > 0
+        if hasFiles {
+            pending.instrumentation.attachFailed(.modelsUnavailable)
+        }
+        guard pending.tabUID == currentTabUID else { return }
+        if let text = input.text {
+            setText(text)
+        }
+        if displayState == .aiTab(.collapsed) {
+            expandIfOnExpandedInputHost()
+        }
+        if hasFiles {
+            footerController?.showSharedFilesNotAttached()
+        }
+    }
+
+    private func reportFilesLeftOut(imagesOverLimit: Int, filesNotAttached: Int, unreadable: Int,
+                                    instrumentation: AIChatShareInstrumentation) {
+        if imagesOverLimit > 0 {
+            instrumentation.attachFailed(.overLimit)
+            if let message = attachmentController.imageCapacityMessage() {
+                DispatchQueue.main.async { [weak self] in
+                    self?.presentRejectionBanner(message)
+                }
+            }
+        }
+        if filesNotAttached > 0 {
+            instrumentation.attachFailed(.notAttached)
+        }
+        if unreadable > 0 {
+            footerController?.showSharedFilesNotAttached()
+        }
+    }
+}
+
+private struct PendingImageGeneration {
+    let entryPoint: CreateImageEntryPoint?
 }

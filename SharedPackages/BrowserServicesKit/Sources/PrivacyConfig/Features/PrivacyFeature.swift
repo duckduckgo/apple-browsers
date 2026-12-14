@@ -586,9 +586,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables web search tool in the Duck.ai omnibar
     case omnibarWebSearch
 
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case omnibarReasoningEffort
-
     /// Enables the subscription-upsell "Try for free"/"Upgrade" tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar. A kill switch independent of the
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.

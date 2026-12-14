@@ -325,11 +325,6 @@ final class AIChatOmnibarController {
         surface.supportsCustomizeResponses
     }
 
-    /// Whether the reasoning effort picker is available.
-    var isReasoningEffortEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
-    }
-
     /// Whether gated rows show the "Try for free"/"Upgrade" tag and route to the confirmation
     /// dialog. A kill switch independent of the underlying tier gating: disabling it doesn't make
     /// gated models/efforts selectable again, it just removes the tag and dialog, falling back to
@@ -1086,7 +1081,7 @@ final class AIChatOmnibarController {
     /// persisted effort that outlived a downgrade: still supported so not cleared as stale, but no
     /// longer accessible — submitting it would fail on the server.
     var effectiveReasoningEffort: AIChatReasoningEffort? {
-        guard isReasoningEffortEnabled, !isImageGenerationMode else { return nil }
+        guard !isImageGenerationMode else { return nil }
         guard !models.isEmpty else { return newChatDefaultReasoningEffortBeforeModelsLoad }
         guard let effort = selectedReasoningEffort,
               selectedModelReasoningEfforts.contains(effort),

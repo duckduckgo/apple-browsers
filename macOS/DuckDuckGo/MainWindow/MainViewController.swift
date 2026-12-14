@@ -1151,24 +1151,35 @@ extension MainViewController: NSDraggingDestination {
 
 // MARK: - Mouse & Keyboard Events
 
-/// The key a Command shortcut matches on any keyboard layout.
+/// The key a Command shortcut matches on any keyboard layout, the way AppKit matches menu key equivalents.
 ///
 /// The Command layer gives "t" for Cmd+T on Russian, Greek or Hebrew, where `charactersIgnoringModifiers`
-/// returns the base-layer letter. On French or Czech the number row types `&é"'(` or `+ěšč` and
-/// the digit needs Shift, so a Cmd+Shift digit replaces it.
+/// returns the base-layer letter. On French or Czech the number row types `&é"'(` or `+ěšč`: AppKit
+/// moves Cmd+1…9 to the key whose Shift layer types the digit, so the Shift digit is used; HIToolbox
+/// falls back to the same key with Control, which covers layouts like Skolt Sámi.
 enum ShortcutKey {
 
     static func key(for event: NSEvent) -> String {
-        let commandLayer = event.characters(byApplyingModifiers: .command)
-        let commandShiftLayer = event.characters(byApplyingModifiers: [.command, .shift])
-        return key(commandLayer: commandLayer, commandShiftLayer: commandShiftLayer)
+        key(characters: event.characters(byApplyingModifiers:))
     }
 
-    static func key(commandLayer: String?, commandShiftLayer: String?) -> String {
-        if let commandShiftLayer, commandShiftLayer.count == 1, "0123456789".contains(commandShiftLayer) {
-            return commandShiftLayer
+    /// Reads the Command layer, then the Shift and Control layers only until one gives a digit.
+    static func key(characters: (NSEvent.ModifierFlags) -> String?) -> String {
+        let key = characters(.command)?.lowercased() ?? ""
+        if isDigit(key) {
+            return key
         }
-        return commandLayer?.lowercased() ?? ""
+        if let digit = characters([.command, .shift]), isDigit(digit) {
+            return digit
+        }
+        if let digit = characters([.command, .control]), isDigit(digit) {
+            return digit
+        }
+        return key
+    }
+
+    private static func isDigit(_ characters: String) -> Bool {
+        characters.count == 1 && "0123456789".contains(characters)
     }
 
 }
@@ -1212,7 +1223,7 @@ extension MainViewController {
         let key = ShortcutKey.key(for: event)
         let isWebViewFocused = view.window?.firstResponder is WebView
 
-        if handleTabSwitching(flags: flags, key: key, isWebViewFocused: isWebViewFocused) {
+        if handleTabSwitching(flags: flags, key: key) {
             return true
         }
 
@@ -1269,11 +1280,10 @@ extension MainViewController {
         return isHandled
     }
 
-    /// Runs the hidden "Show Tab N" menu action directly: on French or Czech the event types `&` or `+`,
-    /// which the menu's "1"…"9" key equivalents would not match.
-    private func handleTabSwitching(flags: NSEvent.ModifierFlags, key: String, isWebViewFocused: Bool) -> Bool {
-        guard isWebViewFocused,
-              [.command, [.command, .numericPad]].contains(flags),
+    /// Runs the hidden "Show Tab N" menu action directly, whatever has focus: on French or Czech the event
+    /// types `&` or `+`, which the hidden menu items' "1"…"9" key equivalents don't match.
+    private func handleTabSwitching(flags: NSEvent.ModifierFlags, key: String) -> Bool {
+        guard [.command, [.command, .numericPad]].contains(flags),
               key.count == 1, "123456789".contains(key) else {
             return false
         }

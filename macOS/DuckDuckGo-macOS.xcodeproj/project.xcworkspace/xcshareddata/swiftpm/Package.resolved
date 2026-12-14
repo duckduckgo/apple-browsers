@@ -96,7 +96,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "c02cac593320dc687dd914f9af7e41c6f231200c"
+        "revision" : "ee9424d7fde139015dd1f3f457a308d25ada2585"
       }
     },
     {

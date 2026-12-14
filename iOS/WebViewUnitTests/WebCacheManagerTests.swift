@@ -555,13 +555,13 @@ class WebCacheManagerTests: XCTestCase {
         XCTAssertEqual(offlineGamesSavedData.values(for: .default()), [:])
     }
 
-    func test_WhenClearingAllData_AndOfflineGamesIsOff_ThenWhatTheGamesSavedIsKept() async {
+    func test_WhenClearingAllData_AndOfflineGamesIsOff_ThenWhatTheGamesSavedIsErased() async {
         featureFlagger.enabledFeatureFlags = []
         saveMuteInOfflineGame()
 
         _ = await makeWebCacheManager().clear(dataStore: MockWebsiteDataStore())
 
-        XCTAssertEqual(offlineGamesSavedData.values(for: .default()), ["muted": "true"])
+        XCTAssertEqual(offlineGamesSavedData.values(for: .default()), [:])
     }
 
     func test_WhenClearingForDomains_AndOfflineGamesIsOn_ThenWhatTheGamesSavedIsKept() async {

@@ -389,7 +389,8 @@ extension WebCacheManager {
         }
 
         await dataStore.removeData(ofTypes: fireproofableTypesExceptCookies, for: removableRecords)
-        if case .all = scope, featureFlagger.isFeatureOn(.offlineGames) {
+        // Even with the flag off, so turning the games off remotely never keeps what they saved.
+        if case .all = scope {
             offlineGamesSavedData.erase()
         }
         return .success(())

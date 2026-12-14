@@ -41,6 +41,10 @@ final class UnifiedToggleInputUITests: UITestCase {
 
     override var launchesAppInSetUp: Bool { false }
 
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
+    }
+
     override func setUpWithError() throws {
         try super.setUpWithError()
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone,

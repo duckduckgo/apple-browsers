@@ -46,6 +46,7 @@ final class DuckAIUsageWarningUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
         [
+            "debug.disableAnimations": true,
             // All three Maestro flows explicitly launch as an internal user.
             "internalUser": true,
             "featureFlags.aiChatNativeStorage": true,

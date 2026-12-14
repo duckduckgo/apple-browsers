@@ -1965,6 +1965,21 @@ extension SettingsViewModel {
             }
         }
 
+        static func subscriptionFlow(origin: String?) -> Self {
+            guard let origin else { return .subscriptionFlow() }
+            var components = URLComponents()
+            components.queryItems = [URLQueryItem(name: AttributionParameter.origin, value: origin)]
+            return .subscriptionFlow(redirectURLComponents: components)
+        }
+
+        static func subscriptionDestination(for subscription: SettingsState.Subscription, origin: SubscriptionFunnelOrigin) -> Self {
+            // An interrupted purchase can leave a signed-in account without a subscription.
+            guard subscription.isSignedIn, subscription.hasSubscription else {
+                return .subscriptionFlow(origin: origin.rawValue)
+            }
+            return .subscriptionSettings
+        }
+
         // A subscription purchase flow launched from onboarding (carries the onboarding funnel origin).
         var isOnboardingSubscriptionFlow: Bool {
             guard case .subscriptionFlow(let redirectURLComponents) = self else { return false }
@@ -1996,10 +2011,9 @@ extension SettingsViewModel {
 extension SettingsViewModel {
 
     @MainActor
-    func openSubscriptionSettings() async {
+    func openSubscriptionSettingsOrPurchaseFlow(origin: SubscriptionFunnelOrigin) async {
         await setupSubscriptionEnvironment()
-        guard state.subscription.isSignedIn else { return }
-        triggerDeepLinkNavigation(to: .subscriptionSettings)
+        triggerDeepLinkNavigation(to: .subscriptionDestination(for: state.subscription, origin: origin))
     }
 
     /// Fetches the current subscription from the backend and updates `state.subscription` and the cache.

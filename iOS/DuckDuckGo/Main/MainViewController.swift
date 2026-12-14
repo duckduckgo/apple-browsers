@@ -1741,7 +1741,7 @@ class MainViewController: UIViewController {
 
             // The entitlement check can sign the user out if token recovery fails.
             if subscriptionManager.isUserAuthenticated {
-                presentSubscriptionSettings()
+                presentSubscriptionSettingsOrPurchaseFlow(origin: entryPoint.subscriptionFunnelOrigin)
             } else {
                 segueToDuckDuckGoSubscription(origin: entryPoint.subscriptionFunnelOrigin.rawValue)
             }
@@ -1750,9 +1750,9 @@ class MainViewController: UIViewController {
         }
     }
 
-    private func presentSubscriptionSettings() {
+    private func presentSubscriptionSettingsOrPurchaseFlow(origin: SubscriptionFunnelOrigin) {
         launchSettings(completion: { settingsViewModel in
-            Task { await settingsViewModel.openSubscriptionSettings() }
+            Task { await settingsViewModel.openSubscriptionSettingsOrPurchaseFlow(origin: origin) }
         })
     }
 

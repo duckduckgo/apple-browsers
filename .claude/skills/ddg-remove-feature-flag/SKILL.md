@@ -19,8 +19,8 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
 
 1. **Find every use** on the target platform. Search for the flag's case name ignoring case
    (`git grep -i`): it can appear as `.flag`, `FeatureFlag.flag.rawValue`, in test stubs, launch
-   arguments and doc comments. The other platform can have its own flag with the same name; leave it
-   alone.
+   arguments and doc comments. Search `.agents/skills/` too: the verify skills pin flags by name
+   (step 7). The other platform can have its own flag with the same name; leave it alone.
 2. **Remove the flag case** from `FeatureFlag.swift` in
    `iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/` or
    `macOS/LocalPackages/FeatureFlags-macOS/Sources/FeatureFlags/`: the case, its `///` comment, its
@@ -50,24 +50,39 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    - **Legacy `.strings`/`.stringsdict`** (most of iOS): `iOS/scripts/loc_update.sh` regenerates
      only the English `Localizable.strings` of the trees it lists, so run it for those, check it deleted
      only the keys you removed (a package can read the app's table through `Bundle.main`), and
-     delete the English entry by hand everywhere else, including every `.stringsdict`. Leave the other `<lang>.lproj` files alone: a Smartling translation job removes
-     them, so CI's non-blocking "Orphaned Translations" warning on the PR is expected.
+     delete the English entry by hand everywhere else, including every `.stringsdict`. Then delete
+     the same keys from every other `<lang>.lproj` file next to each English one (`.strings` and
+     `.stringsdict`), so CI's "Orphaned Translations" check has nothing to report.
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both
    paths often fire the same pixel).
 6. **Update the tests.** Delete the flag's stubs (`featuresStub[...]` on macOS,
    `enabledFeatureFlags` on iOS). Delete tests that only cover the removed path. A test that compared
    both states becomes a test of the kept behaviour. Don't weaken assertions about the kept path.
-7. **Leave the remote configuration alone.** The embedded privacy configuration JSON files are
+7. **Update the verify skills.** A proof that pins a removed flag fails `check`, which rejects
+   flags the app doesn't know. Remove the flag from `FLAGS` dictionaries and their shared constants
+   (e.g. `SYNC_FLAGS` in `.agents/skills/verify-ios/lib/verify_ios/steps.py`) and from the feature docs
+   under `features/` of `.agents/skills/verify-ios` or `.agents/skills/verify-macos-browser`. Where a
+   doc explained what the flag switched, say instead that the kept behaviour is the only one.
+8. **Leave the remote configuration alone.** The embedded privacy configuration JSON files are
    generated copies, and the subfeature is removed from `duckduckgo/privacy-configuration`
    separately, once no supported app version reads it.
-8. **Verify:** build every platform the change touches (both when `SharedPackages` changed), run the
-   tests you changed and the tests of the code you simplified, and lint the changed files.
+9. **Update the snapshots.** Deleting a view or changing a kept one changes its reference images. Run
+   the snapshot tests of every package and test target whose views you touched (tests calling
+   `assertSnapshot`) and re-record those that fail (`record: true` or `GENERATE_SNAPSHOTS=1`; iOS
+   records on the iOS 27.0 simulator runtime). Delete the reference images of snapshot tests you
+   deleted. Then run `./scripts/open-snapshot-submodule-pr.sh`, commit the `SnapshotReferences`
+   pointer it stages and add the companion PR link it prints to the PR description. On macOS, if your
+   renderings don't match CI's, add the `Record snapshots (macOS)` label to the PR instead
+   (`SharedPackages/SnapshotTestingSupport/README.md`).
+10. **Verify:** build every platform the change touches (both when `SharedPackages` changed), run the
+    tests you changed and the tests of the code you simplified, and lint the changed files.
 
 Title the PR `iOS: Remove <flag> feature flag` or `macOS: Remove <flag> feature flag`, and describe it
 in one line: the flag was approved (or rejected) and its conditional code is removed.
 
-Done when the flag no longer appears in the target platform's code and tests (the embedded
-configuration JSON and the other platform's own flags don't count), no string catalog or English
-`.strings`/`.stringsdict` file keeps a key that nothing in its target uses any more, every touched platform builds, and
-the tests cover only the kept behaviour.
+Done when the flag no longer appears in the target platform's code and tests or in the verify skills
+(the embedded configuration JSON and the other platform's own flags don't count), no string catalog or
+`.strings`/`.stringsdict` file in any language keeps a key that nothing in its target uses any more,
+the snapshot references match the kept UI, every touched platform builds, and the tests cover only the
+kept behaviour.

@@ -42,11 +42,11 @@ struct ExtensionsImportFlowPromoView: View {
                 icon
 
                 VStack(alignment: .leading, spacing: Metrics.textSpacing) {
-                    Text(UserText.extensionsImportPromoTitle(extensionName: listing.shortName))
+                    Text(UserText.extensionsPromoInstallTitle(extensionName: listing.shortName, browserName: browser.importSourceName))
                         .font(.system(size: Metrics.fontSize, weight: .semibold))
                         .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                         .multilineText()
-                    Text(UserText.extensionsImportPromoMessage(extensionName: listing.shortName, browserName: browser.importSourceName))
+                    Text(UserText.extensionsPromoInstallMessage)
                         .font(.system(size: Metrics.fontSize))
                         .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                         .multilineText()

@@ -52,14 +52,6 @@ struct UserText {
     }
     static let extensionsPromoInstallMessage = NSLocalizedString("webExtensions.promo.install.message", value: "Want to install it here too?", comment: "Body of the promo that offers to add the password manager extension the user had in another browser")
     static let extensionsPromoInstallButton = NSLocalizedString("webExtensions.promo.install.button", value: "Add Extension", comment: "Button in the extensions promo that opens the extension's Chrome Web Store page")
-    static func extensionsImportPromoTitle(extensionName: String) -> String {
-        let format = NSLocalizedString("webExtensions.promo.import.title", value: "Add the %@ Extension", comment: "Title of the row in the import summary that offers to add the password manager extension the user had in the imported browser. %@ is the extension name, e.g. 1Password")
-        return String.localizedStringWithFormat(format, extensionName)
-    }
-    static func extensionsImportPromoMessage(extensionName: String, browserName: String) -> String {
-        let format = NSLocalizedString("webExtensions.promo.import.message", value: "You use %1$@ in %2$@. Add it here to keep using your passwords.", comment: "Body of the row in the import summary that offers to add the password manager extension the user had in the imported browser. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome")
-        return String.localizedStringWithFormat(format, extensionName, browserName)
-    }
     static let extensionsSettingsTitle = NSLocalizedString("webExtensions.settings.title", value: "Password Manager Extensions", comment: "Title of the option to show the Extensions settings")
     static let extensionsSettingsDescription = NSLocalizedString("webExtensions.settings.description", value: "Customize your browsing experience with supported third-party extensions. %@", comment: "Description of the Extensions settings; the placeholder is a Learn more link")
     static let extensionsSettingsLearnMore = NSLocalizedString("webExtensions.settings.learn-more", value: "Learn more", comment: "Link in the Extensions settings description")

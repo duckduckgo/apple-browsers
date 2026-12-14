@@ -623,7 +623,9 @@ final class PageContextTabExtension {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.collectionTimeout) { [weak self] in
             guard let self else { return }
             let expired = self.extractionResolver.expireCollections(olderThan: Self.collectionTimeout)
-            if expired.contains(where: { $0.trigger == .userRequest }) {
+            // A newer user read still pending owns the force flag; leave it to its own result or expiry.
+            if expired.contains(where: { $0.trigger == .userRequest }),
+               !self.extractionResolver.hasPendingCollection(trigger: .userRequest) {
                 self.reportFailedForcedRead()
                 self.shouldForceContextCollection = false
             }

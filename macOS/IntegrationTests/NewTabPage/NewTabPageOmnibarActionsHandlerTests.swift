@@ -71,7 +71,8 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
                 firePixel: { [weak self] event in
                     self?.firedPixels.append(event.name)
                     self?.firedEvents.append(event)
-                }
+                },
+                isPageContextErrorsEnabled: { false }
             )
             tab = Tab(content: .none)
             window = WindowsManager.openNewWindow(with: tab)!

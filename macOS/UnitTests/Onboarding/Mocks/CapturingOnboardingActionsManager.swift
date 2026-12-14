@@ -27,7 +27,6 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
             systemSettings: SystemSettings(rows: []),
             getStarted: GetStarted(options: [])
         ),
-        exclude: [],
         steps: [],
         order: "",
         env: "environment",

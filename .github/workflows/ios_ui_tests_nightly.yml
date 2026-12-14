@@ -1,0 +1,16 @@
+name: iOS - UI Tests Nightly
+
+on:
+  schedule:
+    - cron: '0 4 * * *' # 4 AM UTC, matching iOS end-to-end tests
+
+jobs:
+  nightly-ui-tests:
+    uses: ./.github/workflows/ios_ui_tests.yml
+    permissions:
+      contents: read
+      checks: write
+    with:
+      nightly-only: true
+      user_modes: both
+    secrets: inherit

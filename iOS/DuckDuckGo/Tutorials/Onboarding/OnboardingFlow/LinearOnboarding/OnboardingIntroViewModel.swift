@@ -113,7 +113,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     private let systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging
     private let onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider
     private let appIconProvider: () -> AppIcon
-    private let addressBarPositionProvider: () -> AddressBarPosition
+    private let addressBarPositionStore: AddressBarPositionManaging
     private let featureFlagger: FeatureFlagger
     private let restorePromptHandler: OnboardingRestorePromptHandling
     private let tutorialSettings: TutorialSettings
@@ -135,7 +135,7 @@ final class OnboardingIntroViewModel: ObservableObject {
             selectsSearchAndAI: onboardingManager.selectsSearchAndAI,
             isDuckAIAvailable: personalizationManager.isDuckAIEnabled
         ),
-        addressBarPositionProvider: addressBarPositionProvider,
+        addressBarPositionStore: addressBarPositionStore,
         searchExperienceProvider: onboardingSearchExperienceProvider,
         defaultBrowserManager: defaultBrowserManager,
         store: onboardingResumeStepStore,
@@ -171,7 +171,7 @@ final class OnboardingIntroViewModel: ObservableObject {
             currentOnboardingStep: onboardingManager.onboardingSteps.first ?? .introDialog(isReturningUser: false),
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: { AppIconManager.shared.appIcon },
-            addressBarPositionProvider: { AppUserDefaults().currentAddressBarPosition },
+            addressBarPositionStore: AppUserDefaults(),
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettings,
@@ -199,7 +199,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         currentOnboardingStep: OnboardingIntroStep,
         onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider,
         appIconProvider: @escaping () -> AppIcon,
-        addressBarPositionProvider: @escaping () -> AddressBarPosition,
+        addressBarPositionStore: AddressBarPositionManaging,
         featureFlagger: FeatureFlagger,
         restorePromptHandler: OnboardingRestorePromptHandling,
         tutorialSettings: TutorialSettings,
@@ -218,7 +218,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.systemSettingsPiPTutorialManager = systemSettingsPiPTutorialManager
         self.onboardingSearchExperienceProvider = onboardingSearchExperienceProvider
         self.appIconProvider = appIconProvider
-        self.addressBarPositionProvider = addressBarPositionProvider
+        self.addressBarPositionStore = addressBarPositionStore
         self.featureFlagger = featureFlagger
         self.restorePromptHandler = restorePromptHandler
         self.tutorialSettings = tutorialSettings
@@ -335,7 +335,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func selectAddressBarPositionAction() {
-        pixelReporter.measureChooseAddressBarPosition(addressBarPositionProvider())
+        pixelReporter.measureChooseAddressBarPosition(addressBarPositionStore.currentAddressBarPosition)
         makeNextViewState()
     }
 

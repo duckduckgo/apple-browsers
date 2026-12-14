@@ -78,6 +78,13 @@ extension OnboardingView {
                 }
             )
             .onBubbleVisibilityChanged(isVisible: $isVisible, shouldStartTyping: $shouldStartTyping, showContent: $showContent)
+            .sheet(item: $model.presentedSheet) { sheet in
+                switch sheet {
+                case .addressBarPosition:
+                    QuickSetupAddressBarPositionSheet(pickerViewModel: model.addressBarPositionPickerViewModel)
+                        .applyOnboardingTheme(.rebranding2026, stepProgressTheme: .rebranding2026)
+                }
+            }
         }
 
         private var rows: some View {
@@ -127,7 +134,7 @@ private struct QuickSetupRowView: View {
 
     private var content: some View {
         HStack(spacing: QuickSetupMetrics.contentSpacing) {
-            Image(uiImage: row.item.icon)
+            Image(uiImage: row.icon.image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: QuickSetupMetrics.iconSize, height: QuickSetupMetrics.iconSize)
@@ -192,12 +199,112 @@ private extension QuickSetupItem {
         }
     }
 
-    var icon: UIImage {
+}
+
+private extension QuickSetupRowIcon {
+
+    var image: UIImage {
         switch self {
         case .defaultBrowser: DesignSystemImages.Color.Size24.defaultBrowserMobile
         case .addToDock: DesignSystemImages.Color.Size24.addToHome
-        case .addressBarPosition: DesignSystemImages.Color.Size24.navTop
+        case .addressBarTop: DesignSystemImages.Color.Size24.navTop
+        case .addressBarBottom: DesignSystemImages.Color.Size24.navBottom
         case .addressBarMode: DesignSystemImages.Color.Size24.aiGeneral
+        }
+    }
+
+}
+
+private enum QuickSetupSheetMetrics {
+    static let horizontalPadding: CGFloat = 24
+    static let bottomPadding: CGFloat = 24
+    static let spacing: CGFloat = 24
+    static let footnoteBottomPadding: CGFloat = 12
+    static let closeButtonPadding: CGFloat = 16
+    static let closeButtonSize: CGFloat = 44
+    static let closeButtonToTitle: CGFloat = 10
+    static let topPadding = closeButtonPadding + closeButtonSize + closeButtonToTitle
+}
+
+/// The tiles save the position on each tap, so Done, the close button and a swipe down all keep the last pick.
+private struct QuickSetupAddressBarPositionSheet: View {
+    @Environment(\.onboardingTheme) private var onboardingTheme
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var contentHeight: CGFloat = 0
+    @State private var bottomSafeArea: CGFloat = 0
+
+    let pickerViewModel: OnboardingAddressBarPositionPickerViewModel
+
+    var body: some View {
+        Group {
+            // A scroll view takes the drag that would swipe the sheet down, so it's used only when large text doesn't fit.
+            if #available(iOS 16.0, *) {
+                ViewThatFits(in: .vertical) {
+                    content
+                    ScrollView { content }
+                }
+            } else {
+                ScrollView { content }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button(action: { dismiss() }) {
+                Image(uiImage: DesignSystemImages.Glyphs.Size24.close)
+            }
+            .buttonStyle(GlassCloseButtonStyle.sheet)
+            .accessibilityLabel(UserText.keyCommandClose)
+            .padding([.top, .trailing], QuickSetupSheetMetrics.closeButtonPadding)
+        }
+        .background(Color(designSystemColor: .backgroundSheets).ignoresSafeArea())
+        .background(GeometryReader { proxy in
+            Color.clear.onAppear { bottomSafeArea = proxy.safeAreaInsets.bottom }
+                .onChange(of: proxy.safeAreaInsets.bottom) { bottomSafeArea = $0 }
+        })
+        .fittedDetent(height: contentHeight)
+    }
+
+    private var content: some View {
+        VStack(spacing: QuickSetupSheetMetrics.spacing) {
+            Text(UserText.Onboarding.QuickSetup.addressBarPositionSheetTitle)
+                .font(onboardingTheme.typography.title)
+                .foregroundColor(onboardingTheme.colorPalette.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            QuickSetupAddressBarPositionTiles(viewModel: pickerViewModel)
+
+            Text(UserText.Onboarding.QuickSetup.addressBarPositionSheetFootnote)
+                .font(onboardingTheme.typography.small)
+                .foregroundColor(Color(designSystemColor: .textSecondary))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, QuickSetupSheetMetrics.footnoteBottomPadding)
+
+            Button(action: { dismiss() }) {
+                Text(UserText.navigationTitleDone)
+            }
+            .buttonStyle(onboardingTheme.primaryButtonStyle.style)
+        }
+        .padding(.horizontal, QuickSetupSheetMetrics.horizontalPadding)
+        .padding(.top, QuickSetupSheetMetrics.topPadding)
+        // The sheet keeps the home indicator area below the content, so that space counts toward the bottom padding.
+        .padding(.bottom, max(QuickSetupSheetMetrics.bottomPadding - bottomSafeArea, 0))
+        .background(GeometryReader { proxy in
+            Color.clear.onAppear { contentHeight = proxy.size.height }
+                .onChange(of: proxy.size.height) { contentHeight = $0 }
+        })
+    }
+}
+
+private extension View {
+
+    @ViewBuilder
+    func fittedDetent(height: CGFloat) -> some View {
+        if #available(iOS 16.0, *), height > 0 {
+            presentationDetents([.height(height)])
+        } else {
+            self
         }
     }
 

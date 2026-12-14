@@ -223,7 +223,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let aiChatNativePromptSubject = PassthroughSubject<AIChatNativePrompt, Never>()
     private let pageContextSubject = PassthroughSubject<PageContextResponse, Never>()
     private var pageContextError: PageContextResponse.PageContextError?
-    private var isAwaitingRequestedPageContext = false
+    /// Duck.ai pulls once per document, then takes pushes live.
+    private var hasPulledPageContext = false
     private let selectionContextSubject = PassthroughSubject<AIChatSelectionContextData, Never>()
     private let pageContextRequestedSubject = PassthroughSubject<Void, Never>()
     private let pageContextConsumedSubject = PassthroughSubject<Void, Never>()
@@ -480,6 +481,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         conversationSource = nil
         directNavigationFallback = nil
         hasPendingNativePrompt = false
+        hasPulledPageContext = false
     }
 
     func closeAIChat(params: Any, message: UserScriptMessage) async -> Encodable? {
@@ -519,6 +521,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         guard let payload: GetPageContext = DecodableHelper.decode(from: params) else {
             return nil
         }
+        hasPulledPageContext = true
 
         let pageContext = messageHandling.getDataForMessageType(.pageContext) as? AIChatPageContextData
         let pageContextError = pageContextError
@@ -557,8 +560,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     /// Mirrors `PageContextUserScript.collectAndWait`.
     @MainActor
     private func requestPageContextAndWait(timeout: TimeInterval = 5) async -> PageContextResponse? {
-        isAwaitingRequestedPageContext = true
-        defer { isAwaitingRequestedPageContext = false }
         let collectedContext = AsyncStream<PageContextResponse?> { continuation in
             var cancellable: AnyCancellable?
             cancellable = pageContextSubject
@@ -701,8 +702,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     func submitAIChatPageContext(_ response: PageContextResponse) {
         messageHandling.setData(response.pageContext, forMessageType: .pageContext)
-        // A failed collect answers the attach awaiting it; with none awaiting, Duck.ai's next pull reads it once.
-        pageContextError = response.isCollectionFailure && isAwaitingRequestedPageContext ? nil : response.pageContextError
+        // After its first pull Duck.ai has the failure from this push; keeping it would replay it on a later pull.
+        pageContextError = response.isCollectionFailure && hasPulledPageContext ? nil : response.pageContextError
         hasAttachedPageContext = response.pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
         pageContextSubject.send(response)
     }

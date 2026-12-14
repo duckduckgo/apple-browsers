@@ -44,8 +44,7 @@ it says otherwise.
 - `duckai-tab-address`: type `duck.ai` in the address bar in Search mode, Return.
 - `duckai-tab-voice-image`: Duck.ai menu → "New Voice Chat" (opt+cmd+V) or "New Image Chat" (opt+cmd+G).
 - `duckai-tab-history`: Duck.ai menu → "Recent Chats" (up to 8), and "View All Chats..." in a new tab once there are
-  more; the tab bar menu's "Chats" item (`duckAIMenuChatsAction`, flag `aiChatChromeMenuChats`, greyed out with no
-  chats).
+  more; the tab bar menu's "Chats" item (`duckAIMenuChatsAction`, greyed out with no chats).
 - `duckai-tab-delete-all`: Duck.ai menu → "Delete All Chats...".
 
 ## Driving it

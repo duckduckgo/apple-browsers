@@ -9182,8 +9182,23 @@ extension MainViewController: TabDelegate {
         return view.convert(card, to: nil).minY
     }
 
+    func openChatWithLongPressLink(from tab: TabViewController, pageContext: AIChatPageContextData?) {
+        guard tab === currentTab, tab.isLongPressAskDuckAIAvailable, !clearInProgress,
+              unifiedToggleInputCoordinator != nil else { return }
+        let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+        let attachment = pageContext.flatMap(UnifiedToggleInputTabAttachment.init(linkPreview:))
+        let recipient = tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
+                                       in: tabManager.tabsModel(for: tab.tabModel.mode)) {
+            $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
+            $0.tabModel.pendingPageAttachmentDraft = attachment.map { [$0] } ?? []
+            $0.tabModel.startedWithBrowserMenuAttachments = attachment != nil
+            $0.tabModel.linkPreviewAttachmentFailed = attachment == nil
+        }
+        newTabTransitions.open { selectTab(recipient.tabModel) }
+    }
+
     func openChatWithLongPressImage(from tab: TabViewController, imageURL: URL, pageURL: URL) {
-        guard tab === currentTab, tab.isImageLongPressMenuAvailable, !clearInProgress, let source = tab.webView,
+        guard tab === currentTab, tab.isLongPressAskDuckAIAvailable, !clearInProgress, let source = tab.webView,
               let input = unifiedToggleInputCoordinator else { return }
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let mode = tab.tabModel.mode
@@ -9849,8 +9864,8 @@ extension MainViewController: TabSwitcherDelegate {
                                                 in: tabsModel) {
                 $0.tabModel.duckAIEntrySource = source
                 $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
-                $0.tabModel.pendingTabSwitcherDraft = attachments
-                $0.tabModel.startedWithTabSwitcherAttachments = true
+                $0.tabModel.pendingPageAttachmentDraft = attachments
+                $0.tabModel.startedWithBrowserMenuAttachments = true
             }
             self.newTabTransitions.open { self.selectTab(recipient.tabModel) }
         }

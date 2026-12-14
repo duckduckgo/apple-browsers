@@ -3316,6 +3316,9 @@
 /* Message shown when saving an image to the photo library fails */
 "imageMenu.saveFailed" = "Couldn’t save the image to Photos";
 
+/* Message shown when Ask Duck.ai cannot attach the page from a link preview */
+"linkMenu.attachmentFailed" = "Couldn’t attach the page";
+
 /* Title for button of the Import Passwords Promotion banner */
 "import.passwords.promo.button.title" = "Import Passwords";
 

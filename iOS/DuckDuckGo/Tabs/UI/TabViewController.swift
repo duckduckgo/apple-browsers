@@ -222,6 +222,7 @@ class TabViewController: UIViewController {
 
     var isLinkPreview = false
     var imageLongPressMenu: ImageLongPressMenu?
+    var longPressLinkPreview: LongPressLinkPreview?
     var linkPreviewNavigationCancellable: AnyCancellable?
 
     // A workaround for an issue when in some cases webview reports `isLoading == true` when it was stoppped.
@@ -5980,8 +5981,8 @@ extension TabViewController: UserContentControllerDelegate {
                                                         presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
         }
         userScripts.aiChatUserScript.connectInitialPromptSession(initialAIChatPromptSession)
-        userScripts.aiChatUserScript.setTabSwitcherAttachmentChatProvider { [weak self] in
-            self?.tabModel.startedWithTabSwitcherAttachments == true
+        userScripts.aiChatUserScript.setBrowserMenuAttachmentChatProvider { [weak self] in
+            self?.tabModel.startedWithBrowserMenuAttachments == true
         }
         aiChatContextualSheetCoordinator.pageContextHandler.resubscribe()
 

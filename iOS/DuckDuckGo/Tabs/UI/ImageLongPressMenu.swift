@@ -128,11 +128,11 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     private func isCurrentDocument(_ pageURL: URL, id: UUID) -> Bool {
         guard let tab, let webView else { return false }
         return documentID == id && tab.imageLongPressMenu === self && tab.webView === webView
-            && webView.url == pageURL && tab.isImageLongPressMenuAvailable
+            && webView.url == pageURL && tab.isLongPressAskDuckAIAvailable
     }
 
     private func makeAskAction(imageURL: URL, pageURL: URL, documentID: UUID) -> UIAction {
-        UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { [weak self] _ in
+        TabViewController.makeLongPressAskDuckAIAction { [weak self] in
             guard let self, self.isCurrentDocument(pageURL, id: documentID),
                   let tab = self.tab, let main = tab.parent as? MainViewController else { return }
             main.openChatWithLongPressImage(from: tab, imageURL: imageURL, pageURL: pageURL)
@@ -357,14 +357,14 @@ extension ImageLongPressMenu {
 
 extension TabViewController {
 
-    var isImageLongPressMenuAvailable: Bool {
+    var isLongPressAskDuckAIAvailable: Bool {
         !isAITab && !isLinkPreview && !tabModel.fireTab && aiChatSettings.isAIChatEnabled
             && AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable
             && unifiedToggleInputFeature.isFullTabChatInputAvailable
     }
 
     func updateImageLongPressMenu(documentChanged: Bool = false) {
-        guard isImageLongPressMenuAvailable, let webView, webView.url != nil else {
+        guard isLongPressAskDuckAIAvailable, let webView, webView.url != nil else {
             imageLongPressMenu?.detach()
             imageLongPressMenu = nil
             return

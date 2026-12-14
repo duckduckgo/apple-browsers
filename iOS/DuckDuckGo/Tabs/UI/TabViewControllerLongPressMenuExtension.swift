@@ -22,6 +22,7 @@ import Core
 import SafariServices
 import WebKit
 import History
+import AIChat
 import Common
 import FoundationExtensions
 import Combine
@@ -29,6 +30,10 @@ import DesignResourcesKitIcons
 import PixelKit
 
 extension TabViewController {
+
+    static func makeLongPressAskDuckAIAction(_ action: @escaping () -> Void) -> UIAction {
+        UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { _ in action() }
+    }
 
     func buildLinkPreviewMenu(for url: URL, withProvided providedElements: [UIMenuElement],
                               askDuckAIAction: UIAction? = nil) -> UIMenu {
@@ -119,28 +124,104 @@ extension TabViewController {
             return
         }
 
-        guard webView === self.webView, let pageURL = webView.url, let imageLongPressMenu else {
+        guard webView === self.webView, isLongPressAskDuckAIAvailable, let source = makeMultiTabAttachmentPage(),
+              let state = source.state(), let pageURL = state.url else {
             completionHandler(makeLinkMenuConfiguration(for: url))
             return
         }
 
         Task { @MainActor in
-            let askDuckAIAction = await imageLongPressMenu.linkedImageAction(for: url, pageURL: pageURL)
-            guard webView === self.webView, webView.url == pageURL else {
+            let imageAction = await imageLongPressMenu?.linkedImageAction(for: url, pageURL: pageURL)
+            let preview = LongPressLinkPreview(source: source, identity: state.identity, url: pageURL)
+            guard preview.isSourceCurrent else {
                 completionHandler(nil)
                 return
             }
-            completionHandler(makeLinkMenuConfiguration(for: url, askDuckAIAction: askDuckAIAction))
+            let supportsPage = imageAction == nil && isLongPressAskDuckAIAvailable && Self.isPageLink(url, from: pageURL)
+            completionHandler(makeLinkMenuConfiguration(for: url, imageAction: imageAction, linkPreview: supportsPage ? preview : nil))
         }
     }
 
-    private func makeLinkMenuConfiguration(for url: URL, askDuckAIAction: UIAction? = nil) -> UIContextMenuConfiguration {
-        UIContextMenuConfiguration(identifier: nil, previewProvider: {
-            AppUserDefaults().longPressPreviews ? self.buildOpenLinkPreview(for: url) : nil
-        }, actionProvider: { _ in
+    private func makeLinkMenuConfiguration(for url: URL, imageAction: UIAction? = nil,
+                                           linkPreview: LongPressLinkPreview? = nil) -> UIContextMenuConfiguration {
+        longPressLinkPreview = linkPreview
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: { [weak self] in
+            guard let self, AppUserDefaults().longPressPreviews else { return nil }
+            let controller = self.buildOpenLinkPreview(for: url)
+            linkPreview?.controller = controller
+            return controller
+        }, actionProvider: { [weak self] _ in
+            guard let self else { return nil }
+            let askDuckAIAction = imageAction ?? linkPreview.map { preview in
+                Self.makeLongPressAskDuckAIAction { [weak self] in self?.openChatWithLinkPreview(preview) }
+            }
             // We don't use provided elements as they are not built with correct URL in case of AMP links.
-            self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
+            return self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
         })
+    }
+
+    func webView(_ webView: WKWebView, contextMenuDidEndForElement elementInfo: WKContextMenuElementInfo) {
+        guard webView === self.webView else { return }
+        longPressLinkPreview?.menuEnded = true
+        longPressLinkPreview = nil
+    }
+
+    private static func isPageLink(_ url: URL, from sourceURL: URL) -> Bool {
+        guard url.isHttp || url.isHttps else { return false }
+        guard url.fragment != nil else { return true }
+        var source = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)
+        var target = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        source?.fragment = nil
+        target?.fragment = nil
+        return target != source
+    }
+
+    private func openChatWithLinkPreview(_ preview: LongPressLinkPreview) {
+        guard isTabCurrentlyPresented(), preview.isSourceCurrent, isLongPressAskDuckAIAvailable else { return }
+        let controller = preview.controller
+        let page = controller?.makeMultiTabAttachmentPage()
+        let selected = page?.state()
+        Task { @MainActor [weak self] in
+            guard self?.isTabCurrentlyPresented() == true, preview.isSourceCurrent else { return }
+            let context: AIChatPageContextData?
+            if let controller, let page, let selected {
+                context = await controller.collectLongPressLinkPage(page, selected: selected)
+            } else {
+                context = nil
+            }
+            for _ in 0..<20 where !preview.menuEnded {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            guard let self, self.isTabCurrentlyPresented(), preview.isSourceCurrent,
+                  self.isLongPressAskDuckAIAvailable, let main = self.parent as? MainViewController else { return }
+            main.openChatWithLongPressLink(from: self, pageContext: context)
+        }
+    }
+
+    private func collectLongPressLinkPage(_ page: MultiTabAttachmentPage,
+                                          selected: MultiTabAttachmentPage.State) async -> AIChatPageContextData? {
+        var navigation = selected.isInitialRequestPending ? nil : selected.identity
+        func matchesSelection(_ state: MultiTabAttachmentPage.State) -> Bool {
+            guard state.identity.webView == selected.identity.webView, !state.hasTerminatedProcess else { return false }
+            if navigation == nil, !state.isInitialRequestPending {
+                navigation = state.identity
+            }
+            return navigation == nil || state.identity == navigation
+        }
+
+        guard let state = page.state(), matchesSelection(state) else { return nil }
+        if !state.isLoaded {
+            let ready = page.changes.compactMap { page.state() }
+                .filter { !matchesSelection($0) || $0.isLoaded }.eraseToAnyPublisher()
+            _ = await MultiTabAttachmentWaiter.firstValue(from: ready, timeout: 5)
+        }
+        guard let state = page.state(), matchesSelection(state), state.isLoaded, state.isAttachable,
+              let url = state.url else { return nil }
+        let result = await page.collect(url) {
+            page.state()?.identity == state.identity
+        }
+        guard case .collected(let context) = result else { return nil }
+        return context.withTabId(tabModel.uid)
     }
 
     func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo,
@@ -149,7 +230,7 @@ extension TabViewController {
         load(url: url)
     }
 
-    fileprivate func buildOpenLinkPreview(for url: URL) -> UIViewController? {
+    private func buildOpenLinkPreview(for url: URL) -> TabViewController {
         let tab = Tab(link: Link(title: nil, url: url), fireTab: self.tabModel.fireTab)
         let tabController = TabViewController.loadFromStoryboard(
             model: tab,
@@ -201,4 +282,25 @@ extension TabViewController {
         return tabController
     }
 
+}
+
+@MainActor
+final class LongPressLinkPreview {
+    weak var controller: TabViewController?
+    var menuEnded = false
+
+    private let sourceState: () -> MultiTabAttachmentPage.State?
+    private let identity: MultiTabAttachmentPage.Identity
+    private let url: URL
+
+    init(source: MultiTabAttachmentPage, identity: MultiTabAttachmentPage.Identity, url: URL) {
+        self.sourceState = source.state
+        self.identity = identity
+        self.url = url
+    }
+
+    var isSourceCurrent: Bool {
+        guard let state = sourceState(), !state.hasTerminatedProcess else { return false }
+        return state.identity == identity && state.url == url
+    }
 }

@@ -907,16 +907,7 @@
             {
                 "key": "feature.data.ext.error.error_description",
                 "type": "string",
-                "description": "Fixed reason for the failing step. Never the error's own text",
-                "enum": [
-                    "product_not_owned",
-                    "account_unavailable",
-                    "product_not_found",
-                    "billing_flow_failed",
-                    "renewal_not_restored",
-                    "confirm_request_failed",
-                    "confirm_not_active"
-                ]
+                "description": "Fixed reason for the failing step: product_not_owned, account_unavailable, product_not_found, billing_flow_failed, renewal_not_restored, confirm_request_failed or confirm_not_active. Never the error's own text"
             }
         ]
     },

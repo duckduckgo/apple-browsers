@@ -70,45 +70,7 @@
                         "description": "Duration from the tap on Keep Subscription to renewal being seen back on, in milliseconds, bucketed using the lower bucket boundary. Includes the time the user spends in the App Store purchase sheet or subscription management screen.",
                         "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000", "3600000"]
                     },
-                    "error": {
-                        "type": "object",
-                        "description": "Error that made the failing step fail.",
-                        "properties": {
-                            "domain": { "type": "string", "description": "The top level error domain" },
-                            "code": { "type": "integer", "description": "The top level error code" },
-                            "error_description": {
-                                "type": "string",
-                                "description": "Fixed reason for the failing step. Never the error's own text.",
-                                "enum": [
-                                    "product_not_owned",
-                                    "account_unavailable",
-                                    "product_not_found",
-                                    "billing_flow_failed",
-                                    "renewal_not_restored",
-                                    "confirm_request_failed",
-                                    "confirm_not_active"
-                                ]
-                            },
-                            "underlying_domain": { "type": "string", "description": "The underlying error domain" },
-                            "underlying_code": { "type": "integer", "description": "The underlying error code" },
-                            "underlying_domain2": { "type": "string", "description": "The second nested underlying error domain" },
-                            "underlying_code2": { "type": "integer", "description": "The second nested underlying error code" },
-                            "underlying_domain3": { "type": "string", "description": "The third nested underlying error domain" },
-                            "underlying_code3": { "type": "integer", "description": "The third nested underlying error code" },
-                            "underlying_domain4": { "type": "string", "description": "The fourth nested underlying error domain" },
-                            "underlying_code4": { "type": "integer", "description": "The fourth nested underlying error code" },
-                            "underlying_domain5": { "type": "string", "description": "The fifth nested underlying error domain" },
-                            "underlying_code5": { "type": "integer", "description": "The fifth nested underlying error code" },
-                            "underlying_domain6": { "type": "string", "description": "The sixth nested underlying error domain" },
-                            "underlying_code6": { "type": "integer", "description": "The sixth nested underlying error code" },
-                            "underlying_domain7": { "type": "string", "description": "The seventh nested underlying error domain" },
-                            "underlying_code7": { "type": "integer", "description": "The seventh nested underlying error code" },
-                            "underlying_domain8": { "type": "string", "description": "The eighth nested underlying error domain" },
-                            "underlying_code8": { "type": "integer", "description": "The eighth nested underlying error code" },
-                            "underlying_domain9": { "type": "string", "description": "The ninth nested underlying error domain" },
-                            "underlying_code9": { "type": "integer", "description": "The ninth nested underlying error code" }
-                        }
-                    }
+                    "error": "errorParameters"
                 }
             }
         }

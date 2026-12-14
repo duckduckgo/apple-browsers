@@ -125,23 +125,11 @@
                                 },
                                 "error": {
                                     "type": "object",
-                                    "description": "Error that made the failing step fail.",
+                                    "description": "Shared wide-event error details",
                                     "properties": {
                                         "domain": { "type": "string", "description": "The top level error domain" },
                                         "code": { "type": "integer", "description": "The top level error code" },
-                                        "error_description": {
-                                            "type": "string",
-                                            "description": "Fixed reason for the failing step. Never the error's own text.",
-                                            "enum": [
-                                                "product_not_owned",
-                                                "account_unavailable",
-                                                "product_not_found",
-                                                "billing_flow_failed",
-                                                "renewal_not_restored",
-                                                "confirm_request_failed",
-                                                "confirm_not_active"
-                                            ]
-                                        },
+                                        "error_description": { "type": "string", "description": "Additional error description" },
                                         "underlying_domain": { "type": "string", "description": "The underlying error domain" },
                                         "underlying_code": { "type": "integer", "description": "The underlying error code" },
                                         "underlying_domain2": {
@@ -187,7 +175,8 @@
                                             "description": "The ninth nested underlying error domain"
                                         },
                                         "underlying_code9": { "type": "integer", "description": "The ninth nested underlying error code" }
-                                    }
+                                    },
+                                    "additionalProperties": false
                                 }
                             }
                         }

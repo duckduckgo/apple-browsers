@@ -30,6 +30,7 @@ class AIChatOmnibarTests: UITestCase {
         static let showSearchAndDuckAIToggleToggle = "Preferences.AIChat.showSearchAndDuckAIToggleToggle"
         static let aiChatOmnibarTextView = "AIChatOmnibarTextContainerViewController.textView"
         static let aiChatOmnibarContainerView = "AIChatOmnibarTextContainerViewController.view"
+        static let hideToggleMenuItemTitle = "Hide Duck.ai Toggle"
     }
 
     override func setUpWithError() throws {
@@ -83,6 +84,31 @@ class AIChatOmnibarTests: UITestCase {
         XCTAssertTrue(duckAIPanelContainer.waitForExistence(timeout: UITests.Timeouts.elementExistence),
                       "Duck.ai panel container should appear after Shift+Enter")
         return duckAITextView
+    }
+
+    /// The prompt reaches the page through a user script rather than the URL, so the query is looked up in the page text.
+    private func assertDuckAIShowsQuery(_ query: String, file: StaticString = #filePath, line: UInt = #line) {
+        let selectedTab = app.windows.firstMatch.tabs.element(matching: \.isSelected, equalTo: true)
+        // Remote config picks the Duck.ai URL: duck.ai, or duckduckgo.com with ia=chat.
+        let showsDuckAI = NSPredicate { element, _ in
+            guard let components = (element as? XCUIElement)?.url.flatMap(URLComponents.init(string:)),
+                  let host = components.host else { return false }
+            let isDuckDuckGoChat = (host == "duckduckgo.com" || host.hasSuffix(".duckduckgo.com"))
+                && components.queryItems?.contains { $0.name == "ia" && $0.value == "chat" } == true
+            return host == "duck.ai" || isDuckDuckGoChat
+        }
+        XCTAssertTrue(selectedTab.wait(for: showsDuckAI, timeout: UITests.Timeouts.navigation),
+                      "Submitting in Duck.ai mode should open duck.ai (current URL: \(selectedTab.url ?? "<nil>"))",
+                      file: file, line: line)
+
+        // Web pages expose their text as the static text's value, not its label, and some values are numbers.
+        let submittedQuery = app.windows.firstMatch.webViews.firstMatch.staticTexts
+            .matching(NSPredicate { element, _ in
+                ((element as? NSObject)?.value(forKey: "value") as? String)?.contains(query) == true
+            }).firstMatch
+        XCTAssertTrue(submittedQuery.waitForExistence(timeout: UITests.Timeouts.navigation),
+                      "duck.ai should show the typed query as the first message",
+                      file: file, line: line)
     }
 
     private var duckAITextView: XCUIElement {
@@ -248,6 +274,52 @@ class AIChatOmnibarTests: UITestCase {
         // Click toggle → back to Search. Text must still be there.
         toggleCenter.click()
         waitForAddressBarValue(matching: "value CONTAINS 'preserved across toggle'")
+    }
+
+    /// The release smoke test: a query typed in the address bar and sent with the toggle ends up on duck.ai.
+    func test_toggleClick_SubmitsTypedQueryOnDuckAI() throws {
+        let query = "Say hello to \(UITests.randomPageTitle(length: 6))"
+        app.activateAddressBar()
+        XCTAssertTrue(addressBarTextField.waitForExistence(timeout: UITests.Timeouts.elementExistence))
+        addressBarTextField.typeText(query)
+
+        let toggle = app.windows.firstMatch.descendants(matching: .any)[Identifiers.searchModeToggleControl]
+        XCTAssertTrue(toggle.waitForExistence(timeout: UITests.Timeouts.elementExistence),
+                      "Search/Duck.ai toggle should be visible")
+        // The toggle picks the segment by which half was clicked; Duck.ai is the right one.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).click()
+        XCTAssertTrue(duckAIPanelContainer.waitForExistence(timeout: UITests.Timeouts.elementExistence),
+                      "Duck.ai panel should appear after clicking the Duck.ai side of the toggle")
+        app.typeKey(.return, modifierFlags: [])
+
+        assertDuckAIShowsQuery(query)
+    }
+
+    func test_shiftEnter_SubmitsTypedQueryOnDuckAI() throws {
+        let query = "Say hello to \(UITests.randomPageTitle(length: 6))"
+        enterDuckAIModeWithPrompt(query)
+        app.typeKey(.return, modifierFlags: [])
+
+        assertDuckAIShowsQuery(query)
+    }
+
+    func test_toggleContextMenu_HideToggle_HidesToggle() throws {
+        app.activateAddressBar()
+        XCTAssertTrue(addressBarTextField.waitForExistence(timeout: UITests.Timeouts.elementExistence))
+
+        let toggle = app.windows.firstMatch.descendants(matching: .any)[Identifiers.searchModeToggleControl]
+        XCTAssertTrue(toggle.waitForExistence(timeout: UITests.Timeouts.elementExistence),
+                      "Search/Duck.ai toggle should be visible while the address bar is focused")
+
+        toggle.rightClick()
+        let hideItem = app.menuItems[Identifiers.hideToggleMenuItemTitle].firstMatch
+        XCTAssertTrue(hideItem.waitForExistence(timeout: UITests.Timeouts.elementExistence),
+                      "Right-clicking the toggle should offer to hide it")
+        hideItem.click()
+
+        app.activateAddressBar()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: UITests.Timeouts.elementExistence),
+                      "Toggle should stay hidden after choosing Hide Duck.ai Toggle")
     }
 
     /// Regression guard for the search-mode draft preservation case. Was previously deleted as flaky —

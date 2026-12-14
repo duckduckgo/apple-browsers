@@ -1,0 +1,28 @@
+Reorganizing downloaded files into locale folders...
+  Moved en_de-DE.xcstrings -> de-DE/en.xcstrings
+  Moved en_es-ES.xcstrings -> es-ES/en.xcstrings
+  Moved en_fr-FR.xcstrings -> fr-FR/en.xcstrings
+  Moved en_it-IT.xcstrings -> it-IT/en.xcstrings
+  Moved en_nl-NL.xcstrings -> nl-NL/en.xcstrings
+  Moved en_pl-PL.xcstrings -> pl-PL/en.xcstrings
+  Moved en_pt-PT.xcstrings -> pt-PT/en.xcstrings
+  Moved en_ru-RU.xcstrings -> ru-RU/en.xcstrings
+Importing XLIFF files...
+No XLIFF files found to import
+Importing String Catalogs...
+Traceback (most recent call last):
+  File "/Users/vagrant/actions-runner/_work/apple-browsers/apple-browsers/./scripts/smartling/string_catalogs.py", line 209, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/Users/vagrant/actions-runner/_work/apple-browsers/apple-browsers/./scripts/smartling/string_catalogs.py", line 202, in main
+    stats = import_dir(root, args.import_dir)
+  File "/Users/vagrant/actions-runner/_work/apple-browsers/apple-browsers/./scripts/smartling/string_catalogs.py", line 178, in import_dir
+    import_locale(root, file.parent.name, load(file), catalogs, stats)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/vagrant/actions-runner/_work/apple-browsers/apple-browsers/./scripts/smartling/string_catalogs.py", line 147, in import_locale
+    path, key = split_bundle_key(bundled)
+                ~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/Users/vagrant/actions-runner/_work/apple-browsers/apple-browsers/./scripts/smartling/string_catalogs.py", line 63, in split_bundle_key
+    raise ValueError(f'Not a bundled key: {bundle!r}')
+ValueError: Not a bundled key: 'Activate to select'
+import failed

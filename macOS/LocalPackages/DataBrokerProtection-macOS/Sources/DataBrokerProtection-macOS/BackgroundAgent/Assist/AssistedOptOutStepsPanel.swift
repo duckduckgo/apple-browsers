@@ -95,13 +95,12 @@ struct AssistedOptOutStepsPanel: View {
                     .assistedOptOutReveal(.timingCurve(0.2, 0.9, 0.3, 1.2, duration: 0.7).delay(0.05),
                                           offset: CGSize(width: -22, height: 18), rotation: .degrees(-14), scale: 0.7)
             }
-            VStack(alignment: .leading, spacing: session.phase == .submitted ? 2 : 6) {
+            VStack(alignment: .leading, spacing: session.phase == .failed ? 8 : 6) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 Text(subtitle)
-                    .font(.system(size: session.phase == .failed ? 14 : 12))
-                    .lineSpacing(session.phase == .failed ? 3 : 2)
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -142,8 +141,7 @@ struct AssistedOptOutStepsPanel: View {
                 .foregroundColor(Color(designSystemColor: .iconsSecondary, palette: palette))
                 .accessibilityHidden(true)
             Text(AssistedOptOutText.privateEmailNote(session.broker.name))
-                .font(.system(size: 12))
-                .lineSpacing(2)
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,14 +150,13 @@ struct AssistedOptOutStepsPanel: View {
     }
 
     private var whatHappensNext: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(AssistedOptOutText.whatHappensNext)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.title3.weight(.semibold))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             Text(AssistedOptOutText.followUp(session.broker.name))
-                .font(.system(size: 12))
-                .lineSpacing(2)
-                .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+                .font(.callout)
+                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -170,8 +167,7 @@ struct AssistedOptOutStepsPanel: View {
                 Image(nsImage: DesignSystemImages.Color.Size24.feedback)
                     .accessibilityHidden(true)
                 Text(AssistedOptOutText.experimentalNote)
-                    .font(.system(size: 12))
-                    .lineSpacing(2)
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,10 +176,10 @@ struct AssistedOptOutStepsPanel: View {
                 openURL(DataBrokerProtectionNotificationCommand.showFeedbackForm.url)
             } label: {
                 Text(AssistedOptOutText.sendFeedback)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.body)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(DismissActionButtonStyle(topPadding: 5.5, bottomPadding: 5.5, pillShape: true,
+            .buttonStyle(DismissActionButtonStyle(topPadding: 8, bottomPadding: 8, pillShape: true,
                                                  stateColors: .assistedOptOutDismiss(palette: palette)))
         }
         .padding(16)
@@ -200,7 +196,7 @@ struct AssistedOptOutStepsPanel: View {
                 feedbackBox
                 footerRow {
                     Button(action: close) { pillLabel(AssistedOptOutText.backToDashboard) }
-                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7.5, bottomPadding: 7.5,
+                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 8, bottomPadding: 8,
                                                               stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
                 }
             }
@@ -210,17 +206,17 @@ struct AssistedOptOutStepsPanel: View {
                 feedbackBox
                 footerRow {
                     Button(action: close) { pillLabel(AssistedOptOutText.close) }
-                        .buttonStyle(DismissActionButtonStyle(topPadding: 7.5, bottomPadding: 7.5, pillShape: true,
+                        .buttonStyle(DismissActionButtonStyle(topPadding: 8, bottomPadding: 8, pillShape: true,
                                                              stateColors: .assistedOptOutDismiss(palette: palette)))
                     Button(action: session.begin) { pillLabel(AssistedOptOutText.tryAgain) }
-                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7.5, bottomPadding: 7.5,
+                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 8, bottomPadding: 8,
                                                               stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
                 }
             }
         case .queued, .agentInControl, .userTurn:
             footerRow {
                 Button(action: stop) { pillLabel(AssistedOptOutText.stop) }
-                    .buttonStyle(DismissActionButtonStyle(topPadding: 7.5, bottomPadding: 7.5, pillShape: true,
+                    .buttonStyle(DismissActionButtonStyle(topPadding: 8, bottomPadding: 8, pillShape: true,
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
             }
         }
@@ -236,7 +232,7 @@ struct AssistedOptOutStepsPanel: View {
 
     private func pillLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.body)
             .padding(.horizontal, 4.5)
     }
 }
@@ -255,19 +251,18 @@ private struct AssistedOptOutRecordCard: View {
         AssistedOptOutRecordRow(record: session.record, brokerName: session.broker.name, state: state) {
             if let stepTitle = session.currentStepTitle {
                 Text(stepLine(stepTitle))
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: stepLineColor, palette: palette))
-                    .padding(.top, 8)
+                    .padding(.top, 12)
             }
             if state != .failed {
                 AssistedOptOutProgressBar(count: session.steps.titles.count, current: session.currentStepIndex, state: state,
                                           isWaitingOnBroker: session.isOnLastStep)
-                    .padding(.top, 8)
+                    .padding(.top, 12)
             }
             if state == .userTurn {
                 Text(AssistedOptOutText.userInstruction)
-                    .font(.system(size: 12))
-                    .lineSpacing(2)
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: colorScheme == .dark ? .textSecondary : .statusWarningContentPrimary, palette: palette))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 8)
@@ -276,7 +271,7 @@ private struct AssistedOptOutRecordCard: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(designSystemColor: colorScheme == .dark ? .statusWarningFillPrimary : .statusYellowTertiary, palette: palette), lineWidth: 1))
                     .assistedOptOutEntrance(offsetY: 6, hasEntered: $turnHasEntered)
-                    .padding(.top, 12)
+                    .padding(.top, 8)
             }
         }
         .padding(16)
@@ -318,7 +313,7 @@ private struct AssistedOptOutSentCard: View {
         AssistedOptOutRecordRow(record: record, brokerName: brokerName, state: .done, showsDetails: false,
                                 markerReveal: .spring(response: 0.38, dampingFraction: 0.55).delay(0.3)) {
             Text(AssistedOptOutText.requestSent)
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 .assistedOptOutReveal(.easeOut(duration: 0.35).delay(0.4), offset: CGSize(width: -4, height: 0))
         }
@@ -348,13 +343,13 @@ private struct AssistedOptOutRecordRow<Status: View>: View {
                 .frame(width: 24, height: 24)
                 .assistedOptOutReveal(markerReveal, scale: 0.4)
                 .accessibilityLabel(state.accessibilityLabel)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(record?.name ?? brokerName)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 if showsDetails, let details = AssistedOptOutText.recordDetails(location: record?.location, age: record?.age) {
                     Text(details)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 }
                 status()
@@ -452,17 +447,17 @@ private struct AssistedOptOutErrorCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.headline)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             Text(message)
-                .font(.system(size: 12))
-                .lineSpacing(2)
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(designSystemColor: .destructiveGlowSecondary, palette: palette)))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color(designSystemColor: .destructiveGlowSecondary, palette: palette)))
     }
 }
 

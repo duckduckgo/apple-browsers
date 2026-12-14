@@ -184,7 +184,7 @@ struct AssistedOptOutStatus: View {
 
     private func pill(_ status: some View) -> some View {
         status
-            .font(.system(size: 12))
+            .font(.callout)
             .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             .padding(.horizontal, 8)
             .frame(height: AssistedOptOutAgentPill.height)
@@ -226,7 +226,7 @@ private struct AssistedOptOutAgentPill: View {
                 .clipShape(Circle())
                 .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .accentAltTextSecondary, palette: palette))
         }
         .padding(.horizontal, 8)

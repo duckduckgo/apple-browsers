@@ -71,9 +71,8 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapText("Tab Switcher")
         let tabs = app.collectionViews["TabSwitcher.Collection.Tabs"]
         let duckAIChatCardLabel = NSPredicate(
-            format: "label == %@ OR label == %@",
-            "Open \"Duck.ai\" at",
-            "Open \"Duck.ai\" at "
+            format: "label MATCHES %@",
+            "^Open \"Duck\\.ai[^\"]*\" at\\s*$"
         )
         let duckAIChatTab = tabs.cells.buttons.matching(identifier: "TabSwitcher.Tab.Open")
             .matching(duckAIChatCardLabel)

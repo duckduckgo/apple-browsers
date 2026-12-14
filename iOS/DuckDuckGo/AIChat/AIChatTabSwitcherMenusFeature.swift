@@ -39,9 +39,19 @@ struct AIChatTabSwitcherMenusFeature: AIChatTabSwitcherMenusFeatureProviding {
         featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
     }
 
-    func eligibleMultiSelection(in tabs: [Tab], isPhone: Bool, configuredLimit: Int) -> [Tab] {
+    func eligibleMultiSelection(in selectedTabs: [Tab], contextTabs: [Tab] = [], isPhone: Bool, configuredLimit: Int) -> [Tab] {
         guard isPhone else { return [] }
-        let eligible = eligibleTabs(in: tabs)
+
+        let candidateTabs: [Tab]
+        if selectedTabs.isEmpty {
+            guard contextTabs.count == 1 else { return [] }
+            candidateTabs = contextTabs
+        } else {
+            guard Set(contextTabs.map(\.uid)).isSubset(of: selectedTabs.map(\.uid)) else { return [] }
+            candidateTabs = selectedTabs
+        }
+
+        let eligible = eligibleTabs(in: candidateTabs)
         let limit = min(configuredLimit, Self.maximumMultiSelectionCount)
         return eligible.count <= limit ? eligible : []
     }

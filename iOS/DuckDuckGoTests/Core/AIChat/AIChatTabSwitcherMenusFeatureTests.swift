@@ -49,6 +49,32 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         XCTAssertFalse(feature.isAvailable)
     }
 
+    func testLongPressWithEmptySelectionUsesOnlyThePressedWebTab() {
+        let page = Tab(uid: "web", link: Link(title: nil, url: URL(string: "https://example.com")!), fireTab: false)
+        let home = Tab(uid: "home", fireTab: false)
+        let chat = Tab(uid: "chat", link: Link(title: nil, url: URL(string: "https://duck.ai")!), fireTab: false)
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
+
+        let eligible = feature.eligibleMultiSelection(in: [], contextTabs: [page], isPhone: true, configuredLimit: 3)
+        XCTAssertEqual(eligible.map(\.uid), ["web"])
+        XCTAssertTrue(feature.eligibleMultiSelection(in: [], isPhone: true, configuredLimit: 3).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: [], contextTabs: [home], isPhone: true, configuredLimit: 3).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: [], contextTabs: [chat], isPhone: true, configuredLimit: 3).isEmpty)
+        XCTAssertTrue(feature.eligibleMultiSelection(in: [], contextTabs: [page, home], isPhone: true, configuredLimit: 3).isEmpty)
+    }
+
+    func testLongPressWithSelectionRequiresThePressedTabToBeSelected() {
+        let first = Tab(uid: "first", link: Link(title: nil, url: URL(string: "https://example.com/first")!), fireTab: false)
+        let second = Tab(uid: "second", link: Link(title: nil, url: URL(string: "https://example.com/second")!), fireTab: false)
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: flags)
+
+        let eligible = feature.eligibleMultiSelection(in: [first, second], contextTabs: [second], isPhone: true, configuredLimit: 3)
+        XCTAssertEqual(eligible.map(\.uid), ["first", "second"])
+        XCTAssertTrue(feature.eligibleMultiSelection(in: [first], contextTabs: [second], isPhone: true, configuredLimit: 3).isEmpty)
+    }
+
     func testMultiSelectionCountsOnlyEligibleTabsOnPhone() {
         let pages = (1...4).map { index in
             Tab(uid: "web-\(index)", link: Link(title: nil, url: URL(string: "https://example.com/\(index)")!), fireTab: false)

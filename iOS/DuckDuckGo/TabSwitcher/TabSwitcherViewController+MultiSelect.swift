@@ -461,9 +461,11 @@ extension TabSwitcherViewController {
     private func multiSelectionAIChatTabs(including contextTabs: [Tab]) -> [Tab] {
         let feature = aiChatMenusFeature
         guard isEditing, feature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
-        let orderedTabs = selectedTabs.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
-        guard contextTabs.isEmpty || Set(contextTabs.map(\.uid)).isSubset(of: orderedTabs.map(\.uid)) else { return [] }
+        let selection = selectedTabs
+        let orderedTabs = selection.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
+        guard orderedTabs.count == selection.count else { return [] }
         return feature.eligibleMultiSelection(in: orderedTabs,
+                                              contextTabs: contextTabs,
                                               isPhone: DevicePlatform.isIphone,
                                               configuredLimit: aiChatSettings.aiChatAttachMoreTabsLimit)
     }
@@ -481,7 +483,7 @@ extension TabSwitcherViewController {
         let indexPaths = tabsModel.tabs.enumerated().compactMap { index, tab in
             tabIDs.contains(tab.uid) ? IndexPath(row: index, section: 0) : nil
         }
-        guard !indexPaths.isEmpty else { return }
+        guard tabIDs.isEmpty || !indexPaths.isEmpty else { return }
         transitionToMultiSelect()
         for indexPath in indexPaths {
             collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])

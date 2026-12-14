@@ -59,13 +59,13 @@ environment, so every page URL carries `environment=staging`.
 - `subscription-help-links`: at the bottom of the pane, under "Need help with your DuckDuckGo subscription?":
   "FAQs and Support" (`https://duckduckgo.com/duckduckgo-help-pages/privacy-pro?origin=funnel_appsettings_macos`)
   and "Privacy Policy and Terms of Service".
-- `subscription-duckai-upsell`: focus the address bar, switch to Duck.ai (shift+Return), open the model picker (a
-  pop-up button with no AX id), choose a row marked "Try for free" or "Upgrade". A dialog titled "Upgrade Duck.ai
-  with a DuckDuckGo subscription" offers "Try for Free" (or "Upgrade"), "I Have a Subscription" and "Not Now". Needs
-  `aiChatOmnibarSubscriptionUpsell` (on by default).
+- `subscription-duckai-upsell`: focus the address bar, switch to Duck.ai (shift+Return), open the model picker (the
+  current model's name with a chevron), choose a model under the menu's "Try for Free" header. A dialog titled "Upgrade
+  Duck.ai with a DuckDuckGo subscription" offers "Try for Free" and "Not Now". Needs `aiChatOmnibarSubscriptionUpsell`
+  (on by default).
 - `subscription-promos`:
   - Fire Window promo: open a Fire Window (shift+cmd+N). From the third visit it can show "Boost protection beyond
-    the Fire Window" with "Try for Free" and "Learn More". It waits 28 days after a dismissal and shows at most 4
+    the Fire Window" with "Try for Free". It waits 28 days after a dismissal and shows at most 4
     times in 28 days. Debug → "Fire Window Subscription Promo" resets its counters and dates.
   - New Tab Page card: a Next Steps card for users who can buy, never had a subscription and didn't dismiss it.
   - VPN toolbar upsell: only for new users, after onboarding, with the browser set as default, 10 minutes into the
@@ -122,19 +122,27 @@ Per sub-feature:
   needs a staging subscriber's inbox.
 - `subscription-help-links`: press "FAQs and Support". Proof: `url()` contains `duckduckgo-help-pages`. Driven once by
   an exploration run.
-- `subscription-duckai-upsell`: `key("cmd+t")`, type a word, `key("shift+return")`, click the model picker, click a "Try
-  for free" or "Upgrade" row, then "Try for Free" in the dialog. Proof: one more tab, `url()` contains `subscriptions`
-  and `modelpicker`. Flag `aiChatOmnibarSubscriptionUpsell`: on shows the gated rows and the dialog; off hides the
-  upsell. Not driven: on an empty address bar shift+Return didn't switch to Duck.ai, so the picker never showed, and the
-  run then lost the front (see Gotchas, "Claude in front"). The flag is read each time the picker opens, but a proof
-  pins it before launch, so on → off and off → on in one run are blocked: the harness can't change a flag while the app
-  runs.
-- `subscription-promos`: blocked on this Mac except the Fire Window promo. The Fire Window promo: open three Fire
-  Windows (shift+cmd+N), reset its counters first from Debug → "Fire Window Subscription Promo". Not driven: the run
-  lost the front before it reached the Fire Window. Proof: `find`
-  matches "Boost protection beyond the Fire Window", and "Try for Free" opens the purchase page. The New Tab Page
-  card depends on dismissals stored on this Mac; the VPN toolbar upsell and the onboarding upsell need a first
-  launch, which only a wiped VM gives, and the toolbar upsell also waits 10 minutes.
+- `subscription-duckai-upsell`: `key("cmd+t")`, `click("AddressBarViewController.addressBarTextField")` (after
+  cmd+T the New Tab Page's own box has focus, and shift+Return only switches the address bar), type a word,
+  `key("shift+return")`. The bar switches to Duck.ai and shows the model picker as text with the current model's short
+  name ("6 Luna" when this was written), with no AX id or label: click that text. The menu lists the free models, a
+  disabled "Try for Free" header, then the paid ones with id `gatedModelSelected:`: `click("gatedModelSelected:",
+  nth=0)`. The dialog "Upgrade Duck.ai with a DuckDuckGo subscription" shows "Try for Free" and "Not Now"; press "Try
+  for Free". Proof: one more tab, `url()` contains `featurePage=duckai` and
+  `origin=funnel_addressbar_macos__modelpicker`, and pixels `m_mac_aichat_addressbar_subscription_upsell_triggered`
+  and `m_mac_aichat_addressbar_subscription_upsell_shown` fired (count and daily suffixes). Driven in a VM with
+  `aiChatOmnibarSubscriptionUpsell` on. Off hides the upsell; not driven. The flag is read each time the picker opens,
+  but a proof pins it before launch, so on → off and off → on in one run are blocked: the harness can't change a flag
+  while the app runs.
+- `subscription-promos`: the Fire Window promo is driven in a VM: open a Fire Window (shift+cmd+N) and close it
+  (shift+cmd+W) twice; the third one shows "Boost protection beyond the Fire Window" with a "Try for Free" button (no
+  "Learn More" in that run). On this Mac, reset its counters first from Debug → "Fire Window Subscription Promo"; a
+  wiped VM needs no reset. Proof: `find` matches the heading, pressing "Try for Free" opens one more tab whose `url()`
+  contains `origin=funnel_newtab_macos__firewindowvpn`, and pixels `m_mac_fire_window_subscription_promo_displayed`,
+  `m_mac_fire_window_subscription_promo_viewed` and `m_mac_fire_window_subscription_promo_cta_actioned` fired. That URL
+  had no `environment=staging`, unlike the other entry points. The New Tab Page card depends on dismissals stored on
+  this Mac; the VPN toolbar upsell and the onboarding upsell need a first launch, which only a wiped VM gives, and the
+  toolbar upsell also waits 10 minutes. Not driven.
 - `subscription-campaigns`: blocked. The win-back offer needs a former subscriber's account, which needs sign-in.
   Black Friday: on shows "Save N% on First Year", where N comes from the remote configuration, which a proof can't
   pin; off shows the default wording, which `t9` proves. Each flag is read live, but the harness pins flags before
@@ -165,9 +173,10 @@ Per sub-feature:
   list follows the app's region. They can disagree; that isn't a bug.
 - Claude in front: on this Mac, the Claude app came in front during runs, three times, also in a run started on its
   own: `prove` then stops with "NOT FRONTMOST: Claude is in front". Proofs past the first minute or so are better
-  run in a VM.
-- The New Tab Page has its own Search / Duck.ai box with a model picker ("6 Luna" when this was written). It's part
-  of the page, not the address bar's picker: don't take it for `subscription-duckai-upsell`'s entry point.
+  run in a VM; `t9` and the Duck.ai and Fire Window runs pass there.
+- The New Tab Page has its own Search / Duck.ai box with a model picker. It's part of the page, not the address
+  bar's picker: don't take it for `subscription-duckai-upsell`'s entry point. Both show the same model name, so read
+  `find`'s output and pick the match inside the address bar's frame.
 - `find("Subscribe to DuckDuckGo")` matches the sidebar and, without a trial, the pane's button: use the sidebar's
   id, and pass `nth=` only after reading `find`'s output.
 - The purchase and activation pages are live web pages on the staging backend. Their text, prices and plans change

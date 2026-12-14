@@ -318,7 +318,7 @@ class MainViewController: UIViewController {
     /// Emits when the onboarding state changes or the browser first appears, so the main menu is rebuilt with the state it can now read.
     let menuRebuildRequests = PassthroughSubject<Void, Never>()
     private var hasRequestedMenuRebuildOnFirstAppearance = false
-    /// Building the unified toggle input is expensive, so it waits until the browser has drawn its first frame.
+    /// Building the unified toggle input is expensive, so it runs on a later main-queue turn than viewDidLoad.
     private var hasScheduledUnifiedToggleInputSetup = false
     private(set) lazy var startupOnboardingCover = StartupOnboardingCover(
         parentViewController: self,

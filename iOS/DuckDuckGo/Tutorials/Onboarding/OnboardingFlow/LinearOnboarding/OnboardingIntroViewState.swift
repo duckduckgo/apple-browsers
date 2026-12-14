@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import Foundation
 
 enum OnboardingIntroViewState: Equatable {

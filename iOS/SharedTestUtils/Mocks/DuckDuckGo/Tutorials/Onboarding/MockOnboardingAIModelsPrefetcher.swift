@@ -17,11 +17,12 @@
 //  limitations under the License.
 //
 
+import AIChat
 import Foundation
 @testable import DuckDuckGo
 
 final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
-    var resolvedModel: DuckDuckGo.OnboardingAIModelResponse = OnboardingAIModelResponse(models: [], defaultModelId: nil)
+    var resolvedModel: OnboardingAIModelResponse = OnboardingAIModelResponse(models: [], defaultModelId: nil)
 
     private(set) var prefetchCallCount = 0
 

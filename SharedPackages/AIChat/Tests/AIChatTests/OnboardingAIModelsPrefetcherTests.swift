@@ -1,6 +1,6 @@
 //
 //  OnboardingAIModelsPrefetcherTests.swift
-//  DuckDuckGo
+//
 //
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
@@ -18,9 +18,8 @@
 //
 
 import Foundation
-import AIChat
 import Testing
-@testable import DuckDuckGo
+@testable import AIChat
 
 @MainActor
 @Suite("Onboarding - AI Models Prefetcher")
@@ -34,7 +33,7 @@ struct OnboardingAIModelsPrefetcherTests {
         OnboardingAIModelsPrefetcher(service: service, fallback: fallback, resolver: resolver)
     }
 
-    @available(iOS 16, *)
+    @available(iOS 16, macOS 13, *)
     @Test("Check resolvedModel returns the fallback before prefetch has run", .timeLimit(.minutes(1)))
     func resolvedModelIsFallbackBeforePrefetch() {
         // GIVEN
@@ -48,7 +47,7 @@ struct OnboardingAIModelsPrefetcherTests {
         #expect(result.defaultModelId == "fallback-model")
     }
 
-    @available(iOS 16, *)
+    @available(iOS 16, macOS 13, *)
     @Test("Check resolvedModel returns the fallback while the fetch is still in flight", .timeLimit(.minutes(1)))
     func resolvedModelIsFallbackWhileInFlight() {
         // GIVEN
@@ -64,7 +63,7 @@ struct OnboardingAIModelsPrefetcherTests {
         task.cancel() // stop the never-completing fetch
     }
 
-    @available(iOS 16, *)
+    @available(iOS 16, macOS 13, *)
     @Test("Check a successful prefetch passes the fetched models through the resolver and stores its output", .timeLimit(.minutes(1)))
     func successPassesFetchedModelsThroughResolver() async {
         // GIVEN
@@ -84,7 +83,7 @@ struct OnboardingAIModelsPrefetcherTests {
         #expect(sut.resolvedModel == apiResponse)
     }
 
-    @available(iOS 16, *)
+    @available(iOS 16, macOS 13, *)
     @Test("Check a successful prefetch that resolves to zero models falls back", .timeLimit(.minutes(1)))
     func successWithNoResolvedModelsResolvesToFallback() async {
         // GIVEN a fetch that succeeds but the resolver maps it to an empty list
@@ -99,7 +98,7 @@ struct OnboardingAIModelsPrefetcherTests {
         #expect(sut.resolvedModel.models.map(\.id) == ["fallback-model"])
     }
 
-    @available(iOS 16, *)
+    @available(iOS 16, macOS 13, *)
     @Test("Check a failed prefetch resolves to the fallback", .timeLimit(.minutes(1)))
     func failureResolvesToFallback() async {
         // GIVEN
@@ -114,7 +113,7 @@ struct OnboardingAIModelsPrefetcherTests {
         #expect(sut.resolvedModel.models.map(\.id) == ["fallback-model"])
     }
 
-    @available(iOS 16, *)
+    @available(iOS 16, macOS 13, *)
     @Test("Check concurrent prefetch calls share a single fetch", .timeLimit(.minutes(1)))
     func concurrentCallsShareOneFetch() async {
         // GIVEN
@@ -132,7 +131,7 @@ struct OnboardingAIModelsPrefetcherTests {
         #expect(service.fetchCallCount == 1)
     }
 
-    @available(iOS 16, *)
+    @available(iOS 16, macOS 13, *)
     @Test("Check a prefetch after the previous one finished starts a fresh fetch", .timeLimit(.minutes(1)))
     func prefetchAfterCompletionRefetches() async {
         // GIVEN

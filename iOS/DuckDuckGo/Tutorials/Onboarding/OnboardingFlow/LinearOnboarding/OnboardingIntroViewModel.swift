@@ -18,6 +18,7 @@
 //
 
 import class UIKit.UIApplication
+import AIChat
 import Common
 import FoundationExtensions
 import Core
@@ -163,7 +164,11 @@ final class OnboardingIntroViewModel: ObservableObject {
                 onboardingSourceProvider: { tutorialSettings.onboardingSource }
             ),
             personalizationManager: personalizationManager,
-            aiModelsPrefetcher: OnboardingAIModelsPrefetcher(),
+            aiModelsPrefetcher: OnboardingAIModelsPrefetcher(
+                fallback: OnboardingAIModelsFallback(remoteSettings: {
+                    ContentBlocking.shared.privacyConfigurationManager.privacyConfig.settings(for: .iOSBrowserConfig)
+                })
+            ),
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
             onboardingResumeStepStore: onboardingResumeStepStore
         )

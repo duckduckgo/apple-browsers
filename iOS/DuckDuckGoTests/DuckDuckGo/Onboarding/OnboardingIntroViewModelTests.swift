@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import Core
 import Onboarding
 @_spi(Testing) import Persistence

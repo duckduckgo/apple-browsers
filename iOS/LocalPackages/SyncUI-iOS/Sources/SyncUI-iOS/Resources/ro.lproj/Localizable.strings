@@ -34,17 +34,8 @@
 /* Alert title for invalid bookmarks being filtered out of synced data */
 "bookmarks.invalid.objects.present.title" = "Unele marcaje nu se sincronizează din cauza conținutului excesiv de lung din anumite câmpuri.";
 
-/* Camera View - Go to Settings Button */
-"camera.go.to.settings.button" = "Mergi la Setări";
-
 /* Camera View - Unavailable Title */
 "camera.is.unavailable.title" = "Camera nu este disponibilă";
-
-/* Camera View - Permission Instructions */
-"camera.permission.instructions" = "Accesează setările dispozitivului tău și acordă permisiunea ca această aplicație să îți acceseze camera.";
-
-/* Camera View - Permission Required */
-"camera.permission.required" = "Este necesară permisiunea pentru cameră";
 
 /* Standard Buttons - Cancel Button */
 "cancel.button" = "Renunță";
@@ -114,12 +105,6 @@
 
 /* Remove Device View - Button */
 "remove.device.button" = "Elimină dispozitivul";
-
-/* Remove Device View - Message */
-"remove.device.message" = "„%@” nu va mai putea accesa datele tale sincronizate.";
-
-/* Remove Device View - Title */
-"remove.device.title" = "Elimini dispozitivul?";
 
 /* No comment provided by engineer. */
 "Switch to Production" = "Treci la producție";
@@ -250,12 +235,6 @@
 /* Sync Settings - Recovery section header */
 "sync.settings.recovery.section.header" = "Recuperare";
 
-/* Body on the sync-setup prompt explaining the sync-another-device option */
-"sync.simplified.another.device.v2.body" = "Te vom ajuta să-ți sincronizezi dispozitivele.";
-
-/* Title on the sync-setup prompt asking whether to sync with another device or just this device */
-"sync.simplified.another.device.v2.title" = "Sincronizează acest dispozitiv cu un computer din apropiere.";
-
 /* Body on the sync-setup prompt explaining that the user can sync this device only and pair another device later */
 "sync.simplified.another.device.v3.body" = "Nu ai alt dispozitiv acum? Sincronizează doar acest dispozitiv și sincronizează-l cu un alt dispozitiv mai târziu.";
 
@@ -291,9 +270,6 @@
 
 /* Title of the alert confirming turning off Sync & Backup and deleting the server data */
 "sync.simplified.delete.server.data.confirm.title" = "Nu poți anula această acțiune.";
-
-/* Sync settings action button title to turn off sync and delete server data */
-"sync.simplified.delete.sync.data.button" = "Oprește sincronizarea și șterge datele de pe server";
 
 /* Description on the device-added success screen explaining what the recovery code is for */
 "sync.simplified.device.added.v2.description" = "Folosește acest cod pentru a-ți restaura datele dacă pierzi accesul la dispozitive. Păstrează-l în siguranță.";
@@ -352,17 +328,11 @@
 /* Sync & Backup screen title */
 "sync.simplified.header.title" = "Păstrează DuckDuckGo sincronizat";
 
-/* Footer caption shown under the Remove Device button on the manage device screen */
-"sync.simplified.manage.device.remove.footer" = "Acest dispozitiv nu va mai putea accesa datele tale sincronizate dacă îl elimini.";
-
 /* Footer caption shown under the Remove Device button on the manage device screen. Parameter is the device name */
 "sync.simplified.manage.device.remove.footer.named" = "„%@” nu va mai putea accesa datele tale sincronizate de pe alte dispozitive.";
 
 /* Status label shown under a device name on the manage device screen when the device is synced */
 "sync.simplified.manage.device.status.synced" = "Sincronizat";
-
-/* Footer caption shown under the Sync & Backup This Device toggle on the manage this device screen */
-"sync.simplified.manage.device.turn.off.footer" = "Acest dispozitiv nu va mai putea accesa datele tale sincronizate dacă această opțiune este dezactivată.";
 
 /* Footer caption shown under the Sync This Device toggle on the manage this device screen. Parameter is the device name */
 "sync.simplified.manage.device.turn.off.footer.named" = "„%@” nu va mai putea accesa datele tale sincronizate de pe alte dispozitive dacă această opțiune este dezactivată.";
@@ -438,15 +408,6 @@
 
 /* Scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. **...** marks the parts shown in the primary text color. \\n is a line break. */
 "sync.simplified.scan.v2.qr.instruction" = "Pe %@,\naccesează **Sync & Backup** › **Sincronizează cu un alt dispozitiv**";
-
-/* First part of the scan-QR instructions. %@ is replaced by the DuckDuckGo desktop app name (e.g. “DuckDuckGo for Desktop”), shown with the DuckDuckGo icon before it. */
-"sync.simplified.scan.v2.qr.open.app" = "Deschide %@";
-
-/* Button on the scan-QR intro animation that dismisses the animation and reveals the camera */
-"sync.simplified.scan.v2.qr.ready.button" = "Sunt gata de scanare";
-
-/* Second part of the scan-QR instructions. **...** marks the parts shown in the primary text color. */
-"sync.simplified.scan.v2.qr.steps" = "și accesează **Sync & Backup** › **Sincronizează cu un alt dispozitiv**";
 
 /* Segmented control tab title for entering a code */
 "sync.simplified.scan.v2.tab.enter.code" = "Completează codul";

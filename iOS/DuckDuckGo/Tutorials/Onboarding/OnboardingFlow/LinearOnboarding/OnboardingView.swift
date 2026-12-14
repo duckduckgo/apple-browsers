@@ -193,6 +193,7 @@ extension OnboardingView {
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @ObservedObject private var model: OnboardingIntroViewModel
         @State private var dialogContentHeight: CGFloat = 0
+        @State private var dialogHorizontalOffset: CGFloat = 0
         /// Live measured intro bubble height; Dax sizing reads `lockedIntroBubbleHeight` instead.
         @State private var introBubbleHeight: CGFloat = 0
         /// First non-zero intro bubble height captured per step entry / dynamic-type change.
@@ -225,6 +226,10 @@ extension OnboardingView {
                     Color.clear.preference(key: OnboardingContainerSizePreferenceKey.self, value: proxy.size)
                 }
                 .ignoresSafeArea()
+
+                GeometryReader { proxy in
+                    Color.clear.preference(key: OnboardingContainerSafeAreaInsetsPreferenceKey.self, value: proxy.safeAreaInsets)
+                }
 
                 switch model.state {
                 case let .landing(content):
@@ -276,6 +281,9 @@ extension OnboardingView {
                 daxAnimationID += 1
                 daxExiting = false
             }
+            .onPreferenceChange(OnboardingContainerSafeAreaInsetsPreferenceKey.self) { insets in
+                dialogHorizontalOffset = (insets.trailing - insets.leading) / 2
+            }
             .contentShape(Rectangle())
             // Tap anywhere to skip the current typing animation via the environment key.
             .simultaneousGesture(TapGesture().onEnded { skipTypingAnimation = true })
@@ -310,9 +318,10 @@ extension OnboardingView {
             let isDuckAIQueryStep = if case .duckAIQueryDialog = state.type { true } else { false }
 
             return GeometryReader { geometry in
-                // Equal margins on both sides keep the dialog centered on the screen when only one side
-                // has an inset, such as the status bar column on iPhone Duo's inner screen in landscape.
-                let horizontalInset = max(geometry.safeAreaInsets.leading, geometry.safeAreaInsets.trailing)
+                // We'll move the dialog towards the centre of the whole screen, but ensure we avoid the vertical column if we'd run into it.
+                let availableHorizontalSpace = max((geometry.size.width - onboardingTheme.linearOnboardingMetrics.bubbleMaxWidth) / 2, 0)
+                let horizontalOffset = min(max(dialogHorizontalOffset, -availableHorizontalSpace), availableHorizontalSpace)
+
                 let defaultTopPadding = onboardingTheme.linearOnboardingMetrics.minTopMargin + configuration.additionalTopMargin
                 // On iPad we reduce the gap between dialog and background illustration by adding extra padding to the dialog by a percentage of screen height based on orientation.
                 let platformSpecificTopPadding = OnboardingBubbleAnimationMetrics.usesTabletLayout
@@ -326,7 +335,8 @@ extension OnboardingView {
                             .animation(reduceMotion ? nil : .easeInOut(duration: OnboardingBubbleAnimationMetrics.bubbleResizeAnimationDuration), value: state.type)
                             .frame(maxWidth: onboardingTheme.linearOnboardingMetrics.bubbleMaxWidth, alignment: .center)
                             .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.horizontal, horizontalInset)
+                            .padding(.leading, max(0, 2 * horizontalOffset))
+                            .padding(.trailing, max(0, -2 * horizontalOffset))
                             .frame(width: geometry.size.width, alignment: .center)
                             .padding(.top, topPadding)
                     }
@@ -349,7 +359,6 @@ extension OnboardingView {
                 }
             }
             .padding([.horizontal, .top])
-            .ignoresSafeArea(.container, edges: .horizontal)
             .opacity(isDuckAIQueryExitTransitionActive && isDuckAIQueryStep ? 0 : 1)
         }
 
@@ -1072,6 +1081,17 @@ private struct OnboardingContainerSizePreferenceKey: PreferenceKey {
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
         let next = nextValue()
         if next != .zero {
+            value = next
+        }
+    }
+}
+
+private struct OnboardingContainerSafeAreaInsetsPreferenceKey: PreferenceKey {
+    static var defaultValue: EdgeInsets = EdgeInsets()
+
+    static func reduce(value: inout EdgeInsets, nextValue: () -> EdgeInsets) {
+        let next = nextValue()
+        if next != EdgeInsets() {
             value = next
         }
     }

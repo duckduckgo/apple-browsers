@@ -1272,6 +1272,9 @@ final class AIChatOmnibarController {
         let read = AIChatTabPageRead(pickOrder: pickOrder) { [weak self, weak store] read in
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
             let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
+            if self.featureFlagger.isFeatureOn(.aiChatPageContextErrors), case .success(let context) = outcome {
+                read.file = await Self.pdfFile(in: context)
+            }
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
             let finalOutcome = self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
             // A file:// page is never attachable, so its empty read is no extraction failure.
@@ -1286,6 +1289,19 @@ final class AIChatOmnibarController {
             return finalOutcome
         }
         return attachment.withPageRead(read)
+    }
+
+    /// Inspected off the main actor, as a picked file is.
+    private nonisolated static func pdfFile(in context: AIChatPageContextData) async -> AIChatAttachmentValidator.FileDescriptor? {
+        guard context.mimeType == AIChatPageContextData.pdfMIMEType, let base64 = context.data else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            let data = Data(base64Encoded: base64) ?? Data()
+            let inspection = AIChatPDFInspector.inspect(data: data, mimeType: AIChatPageContextData.pdfMIMEType)
+            return AIChatAttachmentValidator.FileDescriptor(mimeType: AIChatPageContextData.pdfMIMEType,
+                                                            fileSizeBytes: data.count,
+                                                            pageCount: inspection.pageCount,
+                                                            isEncrypted: inspection.isEncrypted)
+        }.value
     }
 
     private func readPage(of attachment: AIChatTabAttachment) async -> AIChatPageContextRead {
@@ -1359,8 +1375,12 @@ final class AIChatOmnibarController {
         // Flipped off mid-read: the pick attaches as it would with the flag off, and nothing is reported.
         let isFlagOn = featureFlagger.isFeatureOn(.aiChatPageContextErrors)
         // The tab may have closed while it was read.
-        let outcome: AIChatTabPageRead.Outcome = isFlagOn && (try? outcome.get()) != nil && !isTabOpen(id: tabId)
+        var outcome: AIChatTabPageRead.Outcome = isFlagOn && (try? outcome.get()) != nil && !isTabOpen(id: tabId)
             ? .failure(.unreadable(.tabEvicted)) : outcome
+        if isFlagOn, case .success = outcome, let error = fileValidationError(of: read, tabId: tabId, isPick: pick != nil, in: store) {
+            pixelHandler.fire(.fileValidationFailed(reason: error.reason.rawValue))
+            outcome = .failure(.invalidFile(error))
+        }
         var current = store.aiChatTabAttachments
         if let pick {
             let attaches = !isFlagOn || (try? outcome.get()) != nil
@@ -1380,6 +1400,25 @@ final class AIChatOmnibarController {
         }
         if isFlagOn { reportTabRead(outcome, in: store) }
         return outcome
+    }
+
+    /// Mirrors `addPickedAttachments`: limits reject the file outright, and a pick may go one over the count as a cue.
+    private func fileValidationError(of read: AIChatTabPageRead,
+                                     tabId: String,
+                                     isPick: Bool,
+                                     in store: any DuckAIPromptDraftStoring) -> AIChatAttachmentValidator.FileValidationError? {
+        guard let file = read.file, selectedModelSupportsFileUpload else { return nil }
+        let others = fileDescriptors(in: store, excludingTab: tabId)
+        if attachmentLimits != nil,
+           let error = makeAttachmentValidator(pendingImageCount: store.aiChatAttachments.count, pendingFiles: others)
+            .fileValidationError(for: file, enforceCount: false) {
+            return error
+        }
+        guard isPick, others.count >= fileAttachmentsDisplayCap else { return nil }
+        return AIChatAttachmentValidator.FileValidationError(
+            reason: .countExceeded,
+            message: UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: maxFileAttachments)
+        )
     }
 
     private func reportTabRead(_ outcome: AIChatTabPageRead.Outcome, in store: any DuckAIPromptDraftStoring) {
@@ -1482,6 +1521,18 @@ final class AIChatOmnibarController {
     /// File attachments persisted on the current tab (PDFs etc.). Empty when no tab is active.
     var activeFileAttachments: [AIChatFileAttachment] {
         draftStore?.aiChatFileAttachments ?? []
+    }
+
+    /// Everything on the active tab that counts as a file: picked files and, with page context errors on, tab PDFs.
+    var activeFileDescriptors: [AIChatAttachmentValidator.FileDescriptor] {
+        draftStore.map { fileDescriptors(in: $0) } ?? []
+    }
+
+    private func fileDescriptors(in store: any DuckAIPromptDraftStoring,
+                                 excludingTab tabId: String? = nil) -> [AIChatAttachmentValidator.FileDescriptor] {
+        let files = store.aiChatFileAttachments.map(AIChatAttachmentValidator.FileDescriptor.init)
+        guard featureFlagger.isFeatureOn(.aiChatPageContextErrors) else { return files }
+        return files + store.aiChatTabAttachments.filter { $0.id != tabId }.compactMap { $0.pageRead?.file }
     }
 
     /// Persists the supplied file-attachment list onto the active tab's shared state. The
@@ -1842,7 +1893,7 @@ final class AIChatOmnibarController {
         if canSendImages && activeImageAttachments.count > maxImageAttachments {
             return true
         }
-        if selectedModelSupportsFileUpload && activeFileAttachments.count > maxFileAttachments {
+        if selectedModelSupportsFileUpload && activeFileDescriptors.count > maxFileAttachments {
             return true
         }
         // Unconditional, since tab cards render regardless of the picker flag.
@@ -1854,7 +1905,7 @@ final class AIChatOmnibarController {
         guard attachmentLimits != nil, selectedModelSupportsFileUpload else { return nil }
 
         var validated: [AIChatAttachmentValidator.FileDescriptor] = []
-        for descriptor in activeFileAttachments.map(AIChatAttachmentValidator.FileDescriptor.init) {
+        for descriptor in activeFileDescriptors {
             let validator = makeAttachmentValidator(
                 pendingImageCount: activeImageAttachments.count,
                 pendingFiles: validated

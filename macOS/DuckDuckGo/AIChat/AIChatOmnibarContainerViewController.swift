@@ -888,12 +888,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// File-side analogue of `omnibarController.isActiveTabImageAttachmentsFull` — at or above the per-conversation cap.
     private var isFileAttachmentsFull: Bool {
-        omnibarController.activeFileAttachments.count >= omnibarController.maxFileAttachments
+        omnibarController.activeFileDescriptors.count >= omnibarController.maxFileAttachments
     }
 
     /// File-side analogue of `omnibarController.hasExcessActiveTabImageAttachments` — strictly over cap.
     private var hasExcessFileAttachments: Bool {
-        omnibarController.activeFileAttachments.count > omnibarController.maxFileAttachments
+        omnibarController.activeFileDescriptors.count > omnibarController.maxFileAttachments
     }
 
     /// The attach button is now multi-purpose: it triggers either the legacy image-and-file
@@ -2237,7 +2237,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             guard let self else { return }
             var imagesAdded = self.omnibarController.activeImageAttachments.count
             let imageCap = self.omnibarController.imageAttachmentsDisplayCap
-            var pendingFiles = self.omnibarController.activeFileAttachments.map(AIChatAttachmentValidator.FileDescriptor.init)
+            var pendingFiles = self.omnibarController.activeFileDescriptors
             var firstFileError: String?
 
             for url in urls {
@@ -2779,6 +2779,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             switch failure {
             case .unreadable:
                 self.lastAttachmentError = UserText.aiChatAttachTabPageUnreadable
+            case .invalidFile(let error):
+                self.lastAttachmentError = error.message
             case .tooLarge:
                 // The newest failure shows, and the older temporary error would outrank this one.
                 self.lastAttachmentError = nil

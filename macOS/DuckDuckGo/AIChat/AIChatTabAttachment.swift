@@ -54,6 +54,8 @@ struct AIChatTabAttachment: Identifiable {
 enum AIChatTabReadFailure: Error, Equatable {
     case unreadable(PageContextExtractionOutcome.FailureReason)
     case tooLarge
+    /// The tab is a PDF that a picked file with the same bytes would fail with this error.
+    case invalidFile(AIChatAttachmentValidator.FileValidationError)
 }
 
 extension AIChatTabReadFailure {
@@ -88,6 +90,8 @@ final class AIChatTabPageRead {
     let pickOrder: Int?
     /// The user removed this tab, so Send ignores how its read ends.
     var isCancelled = false
+    /// The PDF this read returned, which counts as a file; set before the read reports.
+    var file: AIChatAttachmentValidator.FileDescriptor?
     private var task: Task<Outcome, Never>!
 
     init(pickOrder: Int? = nil, _ read: @escaping @MainActor (AIChatTabPageRead) async -> Outcome) {

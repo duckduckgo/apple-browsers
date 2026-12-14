@@ -42,7 +42,7 @@ struct AIChatOmnibarTabReadTests {
 
     init() {
         _ = AIChatPromptHandler.shared.consumeData()
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatPageContextErrors]
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContextErrors]
         let reader = reader
         controller = AIChatOmnibarController(
             aiChatTabOpener: tabOpener,
@@ -181,7 +181,7 @@ struct AIChatOmnibarTabReadTests {
     @available(iOS 16, macOS 13, *)
     @Test("With the flag off a pick attaches without reading", .timeLimit(.minutes(1)))
     func flagOffDoesNotRead() async {
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         controller.attachPickedTab(tabA)
         await settle()
@@ -281,7 +281,7 @@ struct AIChatOmnibarTabReadTests {
           .timeLimit(.minutes(1)))
     func flagOffMidReadAttachesWithoutReport() async {
         controller.attachPickedTab(tabA)
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         await reader.finish("tab-A", with: .failed(.timeout))
         await waitUntil { !chipIds.isEmpty }
@@ -298,7 +298,7 @@ struct AIChatOmnibarTabReadTests {
         controller.persistTabAttachmentsToActiveTab([tabA])
         controller.updateText("summarize")
         controller.submit()
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         await reader.finish("tab-A", with: .failed(.noWebView))
         await waitUntil { tabOpener.openAIChatTabCalled }

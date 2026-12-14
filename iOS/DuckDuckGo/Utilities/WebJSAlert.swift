@@ -50,6 +50,7 @@ class WebJSAlert {
     }
 
     func complete(with result: Bool, text: String?) {
+        guard !handlerCalled else { return }
         handlerCalled = true
 
         switch alertType {
@@ -63,9 +64,7 @@ class WebJSAlert {
     }
 
     deinit {
-        if !handlerCalled {
-            complete(with: false, text: nil)
-        }
+        complete(with: false, text: nil)
     }
 
 }

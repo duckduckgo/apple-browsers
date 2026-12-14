@@ -9,7 +9,7 @@ URIS = sys.argv[2:]
 
 async def main():
     async with SmartlingClient(get_credentials(None)) as client:
-        for uri in URIS:
+        for uri in []:
             try:
                 status = await client.get_file_status(uri)
                 print(f"FILE {uri}: total={status.get('totalStringCount')} words={status.get('totalWordCount')} lastUploaded={status.get('lastUploaded')}")
@@ -23,6 +23,8 @@ async def main():
                 break
             await asyncio.sleep(5)
         report = await client.get_estimate_report(report_id)
-        print("ESTIMATE " + json.dumps(report, indent=1)[:6000])
+        print("PRICE " + json.dumps(report.get("priceInformation")))
+        for loc in report.get("localeEstimates") or []:
+            print("LOCALE", loc.get("localeId"), loc.get("totalWeightedWordCount"), json.dumps(loc.get("priceInformation")))
 
 asyncio.run(main())

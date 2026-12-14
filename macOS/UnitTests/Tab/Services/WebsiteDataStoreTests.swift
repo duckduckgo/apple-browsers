@@ -252,6 +252,42 @@ final class WebCacheManagerTests: XCTestCase {
         XCTAssertEqual(eraseCount, 1)
     }
 
+    @MainActor
+    func testWhenClearedThenCachedFilesAreGoneFromDiskWhenClearReturns() async throws {
+        let fm = FileManager.default
+        let cachesDir = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier!)
+        let cacheEntry = "Cache.\(UUID().uuidString)"
+        try fm.createDirectory(at: cachesDir.appendingPathComponent(cacheEntry), withIntermediateDirectories: true)
+        try Data("cached".utf8).write(to: cachesDir.appendingPathComponent(cacheEntry).appendingPathComponent("entry"))
+
+        await WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []), websiteDataStore: MockDataStore()).clear()
+
+        XCTAssertFalse(fm.fileExists(atPath: cachesDir.appendingPathComponent(cacheEntry).path))
+        XCTAssertEqual(try temporaryDirectories(containing: cacheEntry), [])
+    }
+
+    @MainActor
+    func testWhenClearedThenDeviceHashSaltsAreGoneFromDiskWhenClearReturns() async throws {
+        let fm = FileManager.default
+        let saltsDir = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("WebKit/\(Bundle.main.bundleIdentifier!)/WebsiteData/DeviceIdHashSalts/1")
+        let salt = UUID().uuidString
+        try fm.createDirectory(at: saltsDir, withIntermediateDirectories: true)
+        try Data("salt".utf8).write(to: saltsDir.appendingPathComponent(salt))
+
+        await WebCacheManager(fireproofDomains: MockPreservedLogins(domains: []), websiteDataStore: MockDataStore()).clear()
+
+        XCTAssertFalse(fm.fileExists(atPath: saltsDir.appendingPathComponent(salt).path))
+        XCTAssertTrue(fm.fileExists(atPath: saltsDir.path))
+        XCTAssertEqual(try temporaryDirectories(containing: "1/\(salt)"), [])
+    }
+
+    private func temporaryDirectories(containing relativePath: String) throws -> [URL] {
+        let fm = FileManager.default
+        return try fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)
+            .filter { fm.fileExists(atPath: $0.appendingPathComponent(relativePath).path) }
+    }
+
     // MARK: Mocks
 
     class MockDataStore: WebsiteDataStore {

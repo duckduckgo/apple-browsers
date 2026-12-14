@@ -121,7 +121,12 @@ internal class WebCacheManager {
             firstError = firstError ?? error
         }
 
-        Process("/bin/rm", "-rf", tmpDir.path).launch()
+        // Spawning /bin/rm here aborted the app when posix_spawn failed under memory or process pressure.
+        do {
+            try fm.removeItem(at: tmpDir)
+        } catch {
+            firstError = firstError ?? error
+        }
 
         if let error = firstError {
             return .failure(error)
@@ -163,7 +168,12 @@ internal class WebCacheManager {
             firstError = firstError ?? error
         }
 
-        Process("/bin/rm", "-rf", tmpDir.path).launch()
+        // Spawning /bin/rm here aborted the app when posix_spawn failed under memory or process pressure.
+        do {
+            try fm.removeItem(at: tmpDir)
+        } catch {
+            firstError = firstError ?? error
+        }
 
         if let error = firstError {
             return .failure(error)

@@ -13,7 +13,7 @@ SKIP_DIALOG = 'contains="skip the other tips"'
 def run(ios):
     INTRO = {start: steps.onboarding_intro(ios, start) for start in steps.ONBOARDING_INTRO}
     steps.fresh_start(ios)
-    ios.check("default start skips onboarding", not ios.exists(INTRO["returningUser"], 3)
+    ios.check("default start skips onboarding", not ios.exists(INTRO["newUser"], 3)
               and not ios.exists(INTRO["returningUserRestore"], 1))
 
     steps.fresh_start(ios, onboarding="newUser")

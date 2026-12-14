@@ -87,5 +87,5 @@ before a proof uses a step, and update it when you change one.
 t3 and t9 the address bar, page reads and focus, t4 tabs, t5 a long-press menu, t6 a permission sheet and an iOS
 alert, t7 the Fire button with pixels and a wide event, t10 capture conditions. `selftest` runs t7 on each device
 because it needs no live service. t8 is the Duck.ai proof, t11 the contextual chat proof, and t12 deletes a chat and
-reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a returning user and
-skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
+reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a new user, then as
+a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).

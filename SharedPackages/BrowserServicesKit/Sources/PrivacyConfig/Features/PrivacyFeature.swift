@@ -935,6 +935,8 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932925742163
     case authBackgroundTokenRefresh
 
+    /// Carries extra hosts allowed in the subscription purchase web view; when disabled, only the hardcoded allowlist applies.
+    /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1221497703932833
     case subscriptionWebViewAllowedDomains
 }
 

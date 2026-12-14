@@ -42,7 +42,7 @@ final class RemoteConfigurationService {
         )
 
         // Runs on every cold launch, including one that goes straight to background, so the override is set before any refresh.
-        // Feature states set for this launch take the place of a config URL, so nothing is downloaded or stored.
+        // Feature states set for this launch take the place of a config URL, so the URL's config isn't downloaded.
         let argument = AppPrivacyConfigurationDataProvider.overridesFeatureStates
             ? nil
             : UserDefaults.app.string(forKey: PrivacyConfigurationOverrideArgument.launchArgumentKey)

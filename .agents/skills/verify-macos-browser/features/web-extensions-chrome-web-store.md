@@ -55,9 +55,10 @@ privacy configuration's `extensionsCatalog`; each catalog extension also has a f
   menu; Settings → More Options or Details → "Remove Extension"; Debug → Web Extensions → "<name> v<version>" →
   "Remove the extension". From Settings, a sheet asks "Remove “<name>”?" with "Remove" and "Cancel".
 - `webext-cws-toolbar`: one button per extension that declares an action, next to the application menu button. Its
-  AX id is the extension's install UUID and it has no title (the tooltip is the extension's name), so a proof can't
-  name it in advance; buttons hide on native pages (Settings, New Tab Page). The popup is an `NSPopover` below the
-  button; a second click or a tab switch closes it. Internal users also get "Check for Updates…" and "Extension
+  AX id is the extension's install UUID and it has no title (the tooltip is the extension's name), so a proof finds it
+  at run time (see Driving it); buttons hide on native pages (Settings, New Tab Page). The popup is an `NSPopover`
+  below the button, in the AX tree as `AXPopover desc="<extension name>"` with its frame; a second click or a tab
+  switch closes it. Internal users also get "Check for Updates…" and "Extension
   Compatibility Log…" in its menu (`WebExtensions/WebExtensionNavigationBarUpdater.swift`). In a Fire Window a
   button shows only for an extension allowed there.
 - `webext-cws-permissions`: an NSAlert "Allow “<name>” additional access?" with "Allow" and "Cancel"; Return picks
@@ -93,8 +94,8 @@ Per sub-feature:
   (a real click: it's a web button), wait for `find("Add Extension")`, `press("Add Extension")`. Proof:
   `m_mac_web_extension_installed` fires (param `extension` is the catalog entry, `bitwarden`, or `other`), and the
   Settings row has an AXToggle with value 1 under "Added". Proved by `examples/t10_cws_install.py`. Not proved: the
-  toolbar button and the "added!" popover; Bitwarden's welcome tab takes the front, and the popover closes on a tab
-  switch.
+  "added!" popover; Bitwarden's welcome tab takes the front, and the popover closes on a tab switch. The toolbar
+  button is reachable after install: see `webext-cws-toolbar`.
 - `webext-cws-internal-override`: not driven in a proof. By hand on vm-1, with uBlock Origin Lite
   (`ddkjiahejlhfcafbddmgiahcphecmpfh`): `click("Internal override", nth=0)` (the AXLink) turned "Unsupported
   extension" into "Add to DuckDuckGo". Covered by `ChromeWebStoreCatalogTests`
@@ -107,9 +108,13 @@ Per sub-feature:
   `find("Remove “<name>”?")`, `press("Remove")`. Proof: `m_mac_web_extension_uninstalled` fires, and the row shows
   "Get" and no AXToggle (it moved to Available). Proved by `examples/t10_cws_install.py`. The store page and toolbar
   paths aren't driven.
-- `webext-cws-toolbar`: blocked for a worked proof: the button's id is a per-install UUID with no title. By hand: in
-  `ax dump`, the nameless AXButton to the left of `NavigationBarViewController.optionsButton` with an id shaped like a
-  UUID. Clicking it fires `web_extension_toolbar_clicked_macos`. Covered by
+- `webext-cws-toolbar`: after install, on a web page (not Settings), find the button at run time: match each line of
+  `find("-")` against `^AXButton id=<UUID> ` (an id shaped like
+  `[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}`) and expect exactly one, then `mark()` and
+  `click(<that id>)` (a real click). Proof: `web_extension_toolbar_clicked_macos_count` fires (daily-and-count), and
+  `find("<extension name>")` lists `AXPopover desc="<extension name>" @x,y <w>x<h>`; read the popup's size from that
+  frame. With Bitwarden 2026.11.1 the popup is 480x600. Driven on vm-1 on 2026-12-14 by a one-off proof (Bitwarden,
+  base and fix of a popup-size bug); no example in `examples/` yet. Not driven: the right-click menu. Covered by
   `macOS/UnitTests/WebExtensions/WebExtensionNavigationBarUpdaterTests.swift`.
 - `webext-cws-permissions`: not driven; a runtime request needs the extension's own UI. Covered by
   `WebExtensionPermissionPromptTests` and `WebExtensionNavigationBarUpdaterTests`. Reachable for an update: v1 → 3.0
@@ -129,7 +134,7 @@ Per sub-feature:
   `webext-cws-permissions` update state). From code, not run here: the installation is marked `isDisabledByUpdate`,
   the manager lists it in `updateDisabledExtensions`, its toolbar button is dimmed with a "!" badge that opens "<name>
   needs new permissions" and "Accept Permissions", and `web_extension_update_disabled_macos` fires. No worked proof;
-  the toolbar button can't be named in advance.
+  find the dimmed button as in `webext-cws-toolbar`.
 
 No XCUITest covers the store page, the Settings pane or toolbar buttons.
 
@@ -143,8 +148,14 @@ No XCUITest covers the store page, the Settings pane or toolbar buttons.
 - `find` with no match is an error, not an empty list, so prove that something is gone by reading what replaced it
   (the row's "Get").
 - Bitwarden opens its own tab after install. Other extensions may too: count tabs only before install.
-- A password manager's popup or autofill needs native messaging to its desktop app, which a VM doesn't have: drive
-  those flows on a Mac that has the desktop app, not in a worked proof.
+- `shot` captures only the app window, and a popup near the window's right edge extends past it: the picture is cut
+  off. Read the popup's size from its `AXPopover` frame, not from the screenshot; `recording.mp4` in a VM shows the
+  whole screen.
+- With `window=(…, 1280, 800)` the Settings sidebar's `PreferencesSidebar.extensionsButton` can be off-window, and an
+  action on it is refused: declare a taller window, such as `window=(40, 40, 1280, 1100)`.
+- A password manager's popup opens in a VM (Bitwarden shows its setup screen), but its sign-in or autofill needs
+  native messaging to its desktop app, which a VM doesn't have: drive those flows on a Mac that has the desktop app,
+  not in a worked proof.
 - An update applies only while the app is inactive, and every harness read needs it in front: make it inactive
   through the app (a page it opens in the default browser), wait, then `activate()`. On this Mac the default browser
   may be a DuckDuckGo build, which keeps a DuckDuckGo app in front: run it in a VM.

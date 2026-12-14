@@ -337,6 +337,8 @@ class MainViewController: UIViewController {
     let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
     /// The iPad Duck.ai chats sidebar, shared by every Duck.ai tab.
     let iPadChatListSidebarState = IPadChatListSidebarState()
+    /// A chat pick waiting on the Duck.ai page to open it in place; a newer pick cancels it.
+    var pendingChatOpenInPage: Task<Void, Never>?
     let duckAiFireModeStorageHandler: DuckAiNativeStorageHandling?
     let downloadManager: DownloadManager
     let downloadMetadataStore: DownloadMetadataStore?

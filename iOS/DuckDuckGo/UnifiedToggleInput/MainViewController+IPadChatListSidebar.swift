@@ -251,26 +251,16 @@ extension MainViewController {
         }
         guard let tab = currentTab, tab.openChatID(in: tab.url) != chatId else { return }
         duckAIInputFocus.forget()
-        iPadChatListSidebarState.pendingChatOpen?.cancel()
-        let url = aiChatSettings.aiChatURL.withChatID(chatId)
         guard tab.isAITab else {
-            onChatHistorySelected(url: url)
+            pendingChatOpenInPage?.cancel()
+            onChatHistorySelected(url: aiChatSettings.aiChatURL.withChatID(chatId))
             return
         }
-        recordChatHistorySelection()
         // Marked now rather than when the page reports it; a fallback load lands on the same chat.
         iPadChatListSidebarState.sidebar?.historyViewController.currentChatId = chatId
-        iPadChatListSidebarState.pendingChatOpen = Task { @MainActor [weak self, weak tab] in
-            let outcome = await tab?.openChatInPage(chatId: chatId)
-            guard !Task.isCancelled, let self, let tab, tab === self.currentTab else { return }
-            guard outcome == .opened else {
-                self.iPadChatListSidebarState.instrumentation.chatOpenFellBack(outcome: outcome)
-                self.loadChatFromHistory(url)
-                return
-            }
-            // No page load follows to take the stamp.
-            tab.tabModel.duckAIEntrySource = .chatHistoryOpenChat
-            tab.tabModel.discardDuckAIEntrySourceAwaitingPageLoad()
+        let instrumentation = iPadChatListSidebarState.instrumentation
+        openChatFromHistoryInPage(chatId: chatId, in: tab) { outcome in
+            instrumentation.chatOpenFellBack(outcome: outcome)
         }
     }
 }
@@ -292,7 +282,6 @@ final class IPadChatListSidebarState {
     let instrumentation: AIChatHistorySidebarInstrumentation
     fileprivate(set) var sidebar: IPadChatListSidebar?
     fileprivate(set) var isOpen = false
-    fileprivate var pendingChatOpen: Task<Void, Never>?
     /// `nil` until resolved, so paying users never see Upgrade flash in.
     fileprivate var isSubscriptionActive: Bool?
     fileprivate var allowsSubscriptionUpsell = true

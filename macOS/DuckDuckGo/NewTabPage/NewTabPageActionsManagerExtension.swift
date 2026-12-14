@@ -269,7 +269,7 @@ extension NewTabPageActionsManager {
                                     aiChatsProvider: aiChatsProvider,
                                     modelsProvider: omnibarModelsProvider,
                                     actionHandler: omnibarActionHandler,
-                                    tabsProvider: NewTabPageOmnibarTabsProvider(windowControllersManager: windowControllersManager),
+                                    tabsProvider: NewTabPageOmnibarTabsProvider(windowControllersManager: windowControllersManager, featureFlagger: featureFlagger),
                                     subscriptionDialogPresenter: NewTabPageOmnibarSubscriptionDialogPresenter(
                                         coordinator: Application.appDelegate.subscriptionNavigationCoordinator,
                                         subscriptionManager: Application.appDelegate.subscriptionManager

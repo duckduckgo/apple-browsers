@@ -499,6 +499,9 @@ enum AIChatPixel: PixelKit.Event {
     /// Event Trigger: User opens the Pasted Text dialog from a chip in the New Tab Page omnibar (reported by the page)
     case aiChatNtpPastedTextDialogOpened
 
+    /// Event Trigger: An attachment error becomes visible in the New Tab Page omnibar drawer (reported by the page, values passed through)
+    case aiChatNtpAttachmentErrorShown(error: String, reason: String)
+
     /// Event Trigger: User selects a model from the New Tab Page model picker
     case aiChatNtpModelSelected
 
@@ -975,6 +978,8 @@ enum AIChatPixel: PixelKit.Event {
             return "aichat_ntp_pasted_text_edited"
         case .aiChatNtpPastedTextDialogOpened:
             return "aichat_ntp_pasted_text_dialog_opened"
+        case .aiChatNtpAttachmentErrorShown:
+            return "aichat_ntp_attachment_error_shown"
         case .aiChatNtpModelSelected:
             return "aichat_ntp_model_selected"
         case .aiChatNtpReasoningEffortSelected:
@@ -1273,6 +1278,8 @@ enum AIChatPixel: PixelKit.Event {
         case .aiChatAddressBarScreenshotFailed(let reason),
              .aiChatNtpScreenshotFailed(let reason):
             return ["reason": reason.rawValue]
+        case .aiChatNtpAttachmentErrorShown(let error, let reason):
+            return ["error": error, "reason": reason]
         case .aiChatDuckAiScreenshotTaken(let kind, let source):
             return ["kind": kind.rawValue, "source": source.rawValue]
         case .aiChatDuckAiScreenshotFailed(let reason, let source):
@@ -1479,6 +1486,7 @@ enum AIChatPixel: PixelKit.Event {
                 .aiChatScreenshotPermissionGranted,
                 .aiChatScreenshotPermissionConverted,
                 .aiChatNtpScreenshotFailed,
+                .aiChatNtpAttachmentErrorShown,
                 .aiChatDuckAiScreenshotTaken,
                 .aiChatDuckAiScreenshotFailed,
                 .aiChatNtpImageAttached,

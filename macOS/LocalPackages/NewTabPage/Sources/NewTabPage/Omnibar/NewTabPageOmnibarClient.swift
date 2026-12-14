@@ -49,6 +49,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         case dismissCreateImageModelSwitch = "omnibar_dismissCreateImageModelSwitch"
         case dismissUsageLimits = "omnibar_dismissUsageLimits"
         case attachmentPrivacyDisclaimerShown = "omnibar_attachmentPrivacyDisclaimerShown"
+        case attachmentErrorShown = "omnibar_attachmentErrorShown"
         case openAttachmentPrivacyLearnMore = "omnibar_openAttachmentPrivacyLearnMore"
         case selectUsageLimitsCta = "omnibar_selectUsageLimitsCta"
         case selectModel = "omnibar_selectModel"
@@ -169,6 +170,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             MessageName.dismissCreateImageModelSwitch.rawValue: { [weak self] in try await self?.dismissCreateImageModelSwitch(params: $0, original: $1) },
             MessageName.dismissUsageLimits.rawValue: { [weak self] in try await self?.dismissUsageLimits(params: $0, original: $1) },
             MessageName.attachmentPrivacyDisclaimerShown.rawValue: { [weak self] in try await self?.attachmentPrivacyDisclaimerShown(params: $0, original: $1) },
+            MessageName.attachmentErrorShown.rawValue: { [weak self] in try await self?.attachmentErrorShown(params: $0, original: $1) },
             MessageName.openAttachmentPrivacyLearnMore.rawValue: { [weak self] in try await self?.openAttachmentPrivacyLearnMore(params: $0, original: $1) },
             MessageName.selectUsageLimitsCta.rawValue: { [weak self] in try await self?.selectUsageLimitsCta(params: $0, original: $1) },
             MessageName.selectModel.rawValue: { [weak self] in try await self?.selectModel(params: $0, original: $1) },
@@ -577,7 +579,16 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         guard let request: NewTabPageDataModel.OmnibarGetTabContentRequest = DecodableHelper.decode(from: params) else {
             return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
         }
-        return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: await tabsProvider.tabContent(tabId: request.tabId, requestingWebView: original.webView))
+        return await tabsProvider.tabContent(tabId: request.tabId, requestingWebView: original.webView)
+    }
+
+    @MainActor
+    private func attachmentErrorShown(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let action: NewTabPageDataModel.OmnibarAttachmentErrorShown = DecodableHelper.decode(from: params) else {
+            return nil
+        }
+        actionHandler.attachmentErrorShown(error: action.error, reason: action.reason)
+        return nil
     }
 
     @MainActor

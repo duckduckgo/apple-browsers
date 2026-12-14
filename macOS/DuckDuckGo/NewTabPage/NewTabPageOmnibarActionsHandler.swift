@@ -314,6 +314,11 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
     }
 
     @MainActor
+    func attachmentErrorShown(error: String, reason: String) {
+        fireDailyCountPixel(AIChatPixel.aiChatNtpAttachmentErrorShown(error: error, reason: reason))
+    }
+
+    @MainActor
     func openCustomizeResponses() {
         guard customizeResponsesModal == nil else { return }
         guard let mainWindowController = windowControllersManager.lastKeyMainWindowController,

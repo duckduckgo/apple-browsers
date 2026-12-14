@@ -800,10 +800,27 @@ public extension NewTabPageDataModel {
     }
 
     struct OmnibarGetTabContentResponse: Codable, Equatable {
-        let pageContext: OmnibarPageContext?
+        public enum Error: String, Codable, Equatable {
+            case fileTooLarge
+        }
 
-        public init(pageContext: OmnibarPageContext?) {
+        public let pageContext: OmnibarPageContext?
+        public let error: Error?
+
+        public init(pageContext: OmnibarPageContext?, error: Error? = nil) {
             self.pageContext = pageContext
+            self.error = error
+        }
+    }
+
+    /// Params of `omnibar_attachmentErrorShown`, passed through to the pixel as the page sent them.
+    struct OmnibarAttachmentErrorShown: Codable, Equatable {
+        public let error: String
+        public let reason: String
+
+        public init(error: String, reason: String) {
+            self.error = error
+            self.reason = reason
         }
     }
 

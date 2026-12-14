@@ -1251,10 +1251,10 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
 
     @MainActor
     func testGetTabContentForwardsTabIdAndReturnsPageContext() async throws {
-        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarPageContext(
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: NewTabPageDataModel.OmnibarPageContext(
             tabId: "tab-1", title: "Apple", url: "https://apple.com", favicon: nil,
             content: "## Hello", truncated: false, fullContentLength: 8
-        )
+        ))
 
         let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "tab-1")
         let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
@@ -1266,12 +1266,34 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
 
     @MainActor
     func testGetTabContentReturnsNullWhenProviderReturnsNil() async throws {
-        tabsProvider.tabContentResult = nil
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
 
         let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "missing")
         let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
 
         XCTAssertNil(response.pageContext)
+        XCTAssertNil(response.error)
+    }
+
+    @MainActor
+    func testGetTabContentForwardsFileTooLargeError() async throws {
+        tabsProvider.tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil, error: .fileTooLarge)
+
+        let request = NewTabPageDataModel.OmnibarGetTabContentRequest(tabId: "pdf")
+        let response: NewTabPageDataModel.OmnibarGetTabContentResponse = try await messageHelper.handleMessage(named: .getTabContent, parameters: request)
+
+        XCTAssertNil(response.pageContext)
+        XCTAssertEqual(response.error, .fileTooLarge)
+    }
+
+    @MainActor
+    func testAttachmentErrorShownForwardsParametersUnchanged() async throws {
+        let params = NewTabPageDataModel.OmnibarAttachmentErrorShown(error: "pageRead", reason: "unreadable")
+        try await messageHelper.handleMessageIgnoringResponse(named: .attachmentErrorShown, parameters: params)
+
+        let shown = (actionHandler as? MockNewTabPageOmnibarActionsHandler)?.attachmentErrorsShown
+        XCTAssertEqual(shown?.map(\.error), ["pageRead"])
+        XCTAssertEqual(shown?.map(\.reason), ["unreadable"])
     }
 
     // MARK: - submitChat (attachments)
@@ -1686,7 +1708,7 @@ private final class MockNewTabPageOmnibarSubscriptionDialogPresenter: NewTabPage
 
 private final class StubNewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProviding {
     var openTabsResult: [NewTabPageDataModel.OmnibarTabMetadata] = []
-    var tabContentResult: NewTabPageDataModel.OmnibarPageContext?
+    var tabContentResult = NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
     var requestedTabId: String?
 
     @MainActor
@@ -1695,7 +1717,7 @@ private final class StubNewTabPageOmnibarTabsProvider: NewTabPageOmnibarTabsProv
     }
 
     @MainActor
-    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarPageContext? {
+    func tabContent(tabId: String, requestingWebView: WKWebView?) async -> NewTabPageDataModel.OmnibarGetTabContentResponse {
         requestedTabId = tabId
         return tabContentResult
     }

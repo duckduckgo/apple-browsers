@@ -168,6 +168,18 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
         XCTAssertEqual(firedEvents.first?.parameters, ["promptId": "summarize"])
     }
 
+    // MARK: - attachmentErrorShown
+
+    func testAttachmentErrorShownFiresPixelWithParametersUnchanged() {
+        var firedEvents: [PixelKit.Event] = []
+        let sut = makeSUT(fireDailyCountPixel: { firedEvents.append($0) })
+
+        sut.attachmentErrorShown(error: "pageRead", reason: "unreadable")
+
+        XCTAssertEqual(firedEvents.map(\.name), ["aichat_ntp_attachment_error_shown"])
+        XCTAssertEqual(firedEvents.first?.parameters, ["error": "pageRead", "reason": "unreadable"])
+    }
+
 }
 
 private final class MockAIChatDeleterForHandler: AIChatDeleting {

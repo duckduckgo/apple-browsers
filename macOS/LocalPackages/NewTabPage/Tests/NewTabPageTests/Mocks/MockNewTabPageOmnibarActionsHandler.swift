@@ -33,6 +33,12 @@ final class MockNewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandlin
     private(set) var lastSubmitChatTextPasted: [NewTabPageDataModel.OmnibarPromptPastedText]?
     private(set) var openAttachmentPrivacyLearnMoreKinds: [NewTabPageDataModel.OmnibarAttachmentPrivacyKind] = []
     private(set) var suggestedPromptSubmittedIds: [String] = []
+    private(set) var attachmentErrorsShown: [(error: String, reason: String)] = []
+
+    @MainActor
+    func attachmentErrorShown(error: String, reason: String) {
+        attachmentErrorsShown.append((error, reason))
+    }
 
     @MainActor
     func submitSearch(_ term: String, target: NewTabPageDataModel.OpenTarget) {

@@ -1416,6 +1416,7 @@ extension OnboardingIntroViewModelTests {
             personalizationManager: personalizationManager,
             aiModelsPrefetcher: aiModelsPrefetcher,
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
             onboardingResumeStepStore: (resumeStepStore ?? MockKeyValueStore()).keyedStoring()
         )
     }
@@ -2303,6 +2304,7 @@ struct OnboardingTryVPNFollowUpTests {
             personalizationManager: MockOnboardingPersonalizationManager(),
             aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
             tryVPNFollowUpProvider: followUpProvider,
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
             onboardingResumeStepStore: resumeStepStore.keyedStoring()
         )
     }
@@ -2327,6 +2329,7 @@ struct OnboardingQuickSetupRoutingTests {
     private let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: false)
     private let featureFlagger = MockFeatureFlagger()
     private let resumeStore = MockKeyValueStore()
+    private let pipManager = MockSystemSettingsPiPTutorialManager()
 
     init() {
         onboardingManager.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
@@ -2423,6 +2426,19 @@ struct OnboardingQuickSetupRoutingTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The default browser row opens the Set as Default video and Settings", .timeLimit(.minutes(1)))
+    func defaultBrowserRowOpensSettings() {
+        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+
+        sut.quickSetupViewModel.rowTapped(.defaultBrowser)
+
+        #expect(pipManager.capturedDestination == .defaultBrowser)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A saved Quick Setup checkpoint reopens Quick Setup while the flag is on", .timeLimit(.minutes(1)))
     func resumesOnQuickSetup() {
         featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
@@ -2466,7 +2482,7 @@ struct OnboardingQuickSetupRoutingTests {
             contextualDaxDialogs: contextualDaxDialogs,
             pixelReporter: pixelReporter,
             onboardingManager: onboardingManager,
-            systemSettingsPiPTutorialManager: MockSystemSettingsPiPTutorialManager(),
+            systemSettingsPiPTutorialManager: pipManager,
             currentOnboardingStep: .introDialog(isReturningUser: true),
             onboardingSearchExperienceProvider: MockOnboardingSearchExperienceProvider(),
             appIconProvider: { .defaultAppIcon },
@@ -2478,6 +2494,7 @@ struct OnboardingQuickSetupRoutingTests {
             personalizationManager: MockOnboardingPersonalizationManager(),
             aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
             tryVPNFollowUpProvider: MockOnboardingTryVPNFollowUpProvider(),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
             onboardingResumeStepStore: resumeStore.keyedStoring(),
             isIphone: true
         )

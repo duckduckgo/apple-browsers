@@ -127,6 +127,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     private let aiModelsPrefetcher: OnboardingAIModelsPrefetching
     private let tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding
     private let isIphone: Bool
+    private let nextStepsItems: NextStepsItemsVisibility
 
     private(set) lazy var quickSetupViewModel = QuickSetupViewModel(
         context: QuickSetupContext(
@@ -135,7 +136,13 @@ final class OnboardingIntroViewModel: ObservableObject {
             isDuckAIAvailable: personalizationManager.isDuckAIEnabled
         ),
         addressBarPositionProvider: addressBarPositionProvider,
-        searchExperienceProvider: onboardingSearchExperienceProvider
+        searchExperienceProvider: onboardingSearchExperienceProvider,
+        defaultBrowserManager: defaultBrowserManager,
+        store: onboardingResumeStepStore,
+        nextStepsItems: nextStepsItems,
+        openDefaultBrowserSettings: { [systemSettingsPiPTutorialManager] in
+            systemSettingsPiPTutorialManager.playPiPTutorialAndNavigateTo(destination: .defaultBrowser)
+        }
     )
 
     private var pendingOnboardingIntroActions: (() -> Void)?
@@ -147,6 +154,7 @@ final class OnboardingIntroViewModel: ObservableObject {
                      onboardingManager: OnboardingManaging,
                      personalizationManager: OnboardingPersonalizationManaging,
                      tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
+                     nextStepsItems: NextStepsItemsVisibility,
                      onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil) {
         let defaultBrowserInfoStore = DefaultBrowserInfoStore()
         let defaultBrowserEventMapper = DefaultBrowserPromptManagerDebugPixelHandler()
@@ -177,6 +185,7 @@ final class OnboardingIntroViewModel: ObservableObject {
             personalizationManager: personalizationManager,
             aiModelsPrefetcher: OnboardingAIModelsPrefetcher(),
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
+            nextStepsItems: nextStepsItems,
             onboardingResumeStepStore: onboardingResumeStepStore
         )
     }
@@ -198,6 +207,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         personalizationManager: OnboardingPersonalizationManaging,
         aiModelsPrefetcher: OnboardingAIModelsPrefetching,
         tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
+        nextStepsItems: NextStepsItemsVisibility,
         onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil,
         isIphone: Bool = UIDevice.current.userInterfaceIdiom == .phone
     ) {
@@ -217,6 +227,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.aiModelsPrefetcher = aiModelsPrefetcher
         self.tryVPNFollowUpProvider = tryVPNFollowUpProvider
         self.isIphone = isIphone
+        self.nextStepsItems = nextStepsItems
         self.onboardingResumeStepStore = if let onboardingResumeStepStore { onboardingResumeStepStore } else { UserDefaults.app.keyedStoring() }
 
         introSteps = onboardingManager.onboardingSteps

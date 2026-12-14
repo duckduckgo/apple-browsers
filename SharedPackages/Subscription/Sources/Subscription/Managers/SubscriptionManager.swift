@@ -471,6 +471,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     public func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription? {
         do {
             let tokenContainer = try await oAuthClient.activate(withPlatformSignature: lastTransactionJWSRepresentation)
+            markSignedIn(with: tokenContainer)
             let remoteSubscription = try await subscriptionEndpointService.getSubscription(accessToken: tokenContainer.accessToken)
             return try await ingestSubscription(remoteSubscription)
         } catch SubscriptionEndpointServiceError.noData {
@@ -640,6 +641,13 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         return isUserAuthenticated ? .tokenTemporarilyUnavailable(underlying: underlying) : .noTokenAvailable
     }
 
+    /// Stores the entitlements of a token that was just stored, then marks the user as signed in.
+    /// - Parameter tokenContainer: The stored token.
+    private func markSignedIn(with tokenContainer: TokenContainer) {
+        updateCachedUserEntitlements(tokenContainer.decodedAccessToken.subscriptionEntitlements)
+        updateCachedIsUserAuthenticated(true)
+    }
+
     private func updateCachedIsUserAuthenticated(_ newValue: Bool, userInitiated: Bool = false) {
         // Only the browser owns the shared flag: other processes never sign in or out on its behalf.
         // A VPN tunnel keeps its own state in memory instead.
@@ -752,10 +760,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         do {
             // Get the token, refreshing it or creating an account as the policy requires, and update the cached state
             let resultTokenContainer = try await oAuthClient.getTokens(policy: policy)
-            let newEntitlements = resultTokenContainer.decodedAccessToken.subscriptionEntitlements
-
-            self.updateCachedUserEntitlements(newEntitlements)
-            self.updateCachedIsUserAuthenticated(true)
+            markSignedIn(with: resultTokenContainer)
             return (resultTokenContainer, false)
         } catch OAuthClientError.missingTokenContainer {
             // No token stored: restore it if possible. Only an unrecoverable token signs the user out
@@ -819,8 +824,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                     backupOutcome: .notAttempted,
                                                                                     error: nil,
                                                                                     signedOut: false)
-                    updateCachedUserEntitlements(stored.decodedAccessToken.subscriptionEntitlements)
-                    updateCachedIsUserAuthenticated(true)
+                    markSignedIn(with: stored)
                     return (stored, true)
                 }
                 // Only the browser recovers or signs out: other processes keep the token and stop
@@ -847,8 +851,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 }
                 switch recoveryOutcome {
                 case .recovered(let recoveredTokenContainer):
-                    updateCachedUserEntitlements(recoveredTokenContainer.decodedAccessToken.subscriptionEntitlements)
-                    updateCachedIsUserAuthenticated(true)
+                    markSignedIn(with: recoveredTokenContainer)
                     pixelHandler.handle(pixel: .invalidRefreshTokenRecovered(recoveryReport?.recoveredBy))
                     authV2TokenRefreshInstrumentation?.completeInvalidTokenRecovery(outcome: .succeeded,
                                                                                     method: recoveryReport?.recoveredBy,
@@ -867,8 +870,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                                                                                         backupOutcome: .sessionChanged,
                                                                                         error: nil,
                                                                                         signedOut: false)
-                        updateCachedUserEntitlements(current.decodedAccessToken.subscriptionEntitlements)
-                        updateCachedIsUserAuthenticated(true)
+                        markSignedIn(with: current)
                         return (current, true)
                     }
                     // The App Store restore didn't run, so this is `notAttempted`, as before the backup token existed
@@ -1070,8 +1072,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         let outcome = await attemptRecovery(trigger: .missingToken, deadPrimary: nil, report: &report)
         switch outcome {
         case .recovered(let restored):
-            updateCachedUserEntitlements(restored.decodedAccessToken.subscriptionEntitlements)
-            updateCachedIsUserAuthenticated(true)
+            markSignedIn(with: restored)
         case .unrecoverable:
             // A session started while the restore ran is kept
             guard localTokenSnapshot() == .missing else {
@@ -1163,8 +1164,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
             // See discussion https://app.asana.com/0/1199230911884351/1208785842165508/f
             let refreshedTokenContainer = try await oAuthClient.getTokens(policy: .localForceRefresh, trigger: .tokenAdoption)
 
-            updateCachedIsUserAuthenticated(true)
-            updateCachedUserEntitlements(refreshedTokenContainer.decodedAccessToken.subscriptionEntitlements)
+            markSignedIn(with: refreshedTokenContainer)
 
             if isAuthV2WideEventEnabled(), let wideEvent, let data = wideEvent.getFlowData(AuthV2TokenAdoptionWideEventData.self, globalID: adoptionID) {
                 data.failingStep = nil

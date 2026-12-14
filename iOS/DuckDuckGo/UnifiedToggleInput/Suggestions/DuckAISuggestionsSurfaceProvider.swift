@@ -124,7 +124,9 @@ final class DuckAISuggestionsSurfaceProvider {
 
     /// Builds the duck.ai source with its OWN runner/loaders, wires its state into `stateSubject`,
     /// and attaches it to the single host. No-op if already attached.
-    func attach(to host: UnifiedSuggestionsHost, textPublisher: AnyPublisher<String, Never>) {
+    func attach(to host: UnifiedSuggestionsHost,
+                textPublisher: AnyPublisher<String, Never>,
+                contentActivity: CurrentValueSubject<Bool, Never>) {
         guard hasContentReader == nil else { return }
         builtSettingsGate = currentSettingsGate
 
@@ -146,6 +148,13 @@ final class DuckAISuggestionsSurfaceProvider {
         }
         let urlLoader = DuckAIURLSuggestionsLoader(dataSource: dataSource, featureFlagger: dependencies.featureFlagger)
 
+        let urlSuggestionsActivityPublisher = Publishers.CombineLatest(contentActivity, switchBarHandler.toggleStatePublisher)
+            .map { isActive, mode in isActive && mode == .aiChat }
+            .removeDuplicates()
+            .handleEvents(receiveOutput: { isActive in
+                if !isActive { requestRunner.cancel() }
+            })
+            .eraseToAnyPublisher()
         let source = DuckAISuggestionsSource(
             chatViewModel: chatViewModel,
             urlLoader: urlLoader,
@@ -156,7 +165,8 @@ final class DuckAISuggestionsSurfaceProvider {
                 featureFlagger.isFeatureOn(.aiChatNativeChatHistory) && UIDevice.current.userInterfaceIdiom != .pad
             },
             searchSuggestionsEnabled: { [weak self] in self?.dependencies.appSettings.autocomplete ?? true },
-            chatSuggestionsEnabled: { [weak self] in self?.aiChatSettings.isChatSuggestionsEnabled ?? true }
+            chatSuggestionsEnabled: { [weak self] in self?.aiChatSettings.isChatSuggestionsEnabled ?? true },
+            urlSuggestionsActivityPublisher: urlSuggestionsActivityPublisher
         )
         chatManager.onFetchCompleted = { [weak self] query, hasSuggestions in
             // Only an unfiltered (empty-query) fetch defines "has any recent chats". Filtered fetches
@@ -203,7 +213,8 @@ final class DuckAISuggestionsSurfaceProvider {
             chatManager?.refreshSuggestions(query: self.switchBarHandler.currentText)
         }
         refreshURLSuggestionsAction = { [weak self] in
-            guard let self, self.dependencies.appSettings.autocomplete else { return }
+            guard let self, contentActivity.value, self.dependencies.appSettings.autocomplete,
+                  self.switchBarHandler.currentToggleState == .aiChat else { return }
             source.fetchURLSuggestions(query: self.switchBarHandler.currentText)
         }
         refreshCachesAction = { [weak dataSource] in dataSource?.refreshCaches() }
@@ -252,7 +263,7 @@ final class DuckAISuggestionsSurfaceProvider {
             guard let self else { return }
             await SuggestionHistoryDeletion.delete(url, using: self.dependencies.historyManager)
             guard !Task.isCancelled else { return }
-            source.fetchURLSuggestions(query: self.switchBarHandler.currentText)
+            self.refreshURLSuggestions()
             self.delegate?.duckAISurfaceDidDeleteURLSuggestion()
         }
     }

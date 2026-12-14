@@ -266,11 +266,37 @@ final class DuckAISuggestionsSelectionTests: XCTestCase {
 
         XCTAssertEqual(chatManager.lastCompletedFetchQuery, "")
     }
+
+    func test_urlSuggestionsFetchOnlyWhenDuckAIModeIsActive() async {
+        let dataSource = StubSuggestionLoadingDataSource()
+        let urlLoader = DuckAIURLSuggestionsLoader(dataSource: dataSource, featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []))
+        let chatViewModel = AIChatSuggestionsViewModel()
+        let chatManager = AIChatHistoryManager(suggestionsReader: NilSuggestionsReader(), aiChatDeleter: StubAIChatDeleter(),
+                                               viewModel: chatViewModel, isFireTab: false)
+        let activity = CurrentValueSubject<Bool, Never>(false)
+        let text = CurrentValueSubject<String, Never>("")
+        let source = DuckAISuggestionsSource(chatViewModel: chatViewModel, urlLoader: urlLoader, chatManager: chatManager,
+                                             query: { text.value }, searchSuggestionsEnabled: { true }, chatSuggestionsEnabled: { true },
+                                             urlSuggestionsActivityPublisher: activity.eraseToAnyPublisher())
+        source.start(textPublisher: text.eraseToAnyPublisher())
+        defer { source.tearDown() }
+
+        text.send("weather")
+        let chatHistoryFetched = NSPredicate { _, _ in chatManager.lastCompletedFetchQuery == "weather" }
+        await fulfillment(of: [expectation(for: chatHistoryFetched, evaluatedWith: nil)], timeout: 2)
+        XCTAssertTrue(dataSource.queries.isEmpty)
+
+        activity.send(true)
+        let urlSuggestionsFetched = NSPredicate { _, _ in urlLoader.lastCompletedFetchQuery == "weather" }
+        await fulfillment(of: [expectation(for: urlSuggestionsFetched, evaluatedWith: nil)], timeout: 2)
+        XCTAssertEqual(dataSource.queries, ["weather"])
+    }
 }
 
 // MARK: - Stubs
 
 private final class StubSuggestionLoadingDataSource: SuggestionLoadingDataSource {
+    var queries: [String] = []
     var platform: Platform { .mobile }
     func history(for suggestionLoading: SuggestionLoading) -> [HistorySuggestion] { [] }
     func bookmarks(for suggestionLoading: SuggestionLoading) -> [Bookmark] { [] }
@@ -280,6 +306,7 @@ private final class StubSuggestionLoadingDataSource: SuggestionLoadingDataSource
                            suggestionDataFromUrl url: URL,
                            withParameters parameters: [String: String],
                            completion: @escaping (Data?, Error?) -> Void) {
+        if let query = parameters["q"] { queries.append(query) }
         // Must call completion or SuggestionLoader's DispatchGroup never leaves and getSuggestions hangs forever.
         completion(nil, nil)
     }

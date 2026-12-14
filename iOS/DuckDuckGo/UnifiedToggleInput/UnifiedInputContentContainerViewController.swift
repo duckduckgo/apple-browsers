@@ -157,6 +157,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
             usesNewTabPageCardBackground: usesRedesignedNewTabPageLayout))
     }
     private var isContentActive = false
+    private let contentActivity = CurrentValueSubject<Bool, Never>(false)
     /// Fires on each focus to force a fresh content resolve before the host is shown, so the prior
     /// session's stale content (a suggestion list, a logo at the wrong mark) is never flashed.
     private let activationResolveTrigger = PassthroughSubject<Void, Never>()
@@ -322,6 +323,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         } else {
             fireSearchSuggestionsDisplayPixels()
         }
+        contentActivity.send(active)
     }
 
     /// Fires the local-suggestion display pixels over the results shown this session. The `setActive`
@@ -680,11 +682,19 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         searchLoader = loader
         searchDataSource = dataSource
 
+        let searchActivityPublisher = Publishers.CombineLatest(contentActivity, switchBarHandler.toggleStatePublisher)
+            .map { isActive, mode in isActive && mode == .search }
+            .removeDuplicates()
+            .handleEvents(receiveOutput: { isActive in
+                if !isActive { requestRunner.cancel() }
+            })
+            .eraseToAnyPublisher()
         let source = SearchSuggestionsSource(
             loader: loader,
             // Empty when "Search Suggestions" is off, else `effectiveTopHits` falls back to a phrase row.
             query: { [weak self] in self?.appSettings.autocomplete == true ? (self?.switchBarHandler.currentText ?? "") : "" },
-            aiChatSettings: aiChatSettings
+            aiChatSettings: aiChatSettings,
+            activityPublisher: searchActivityPublisher
         )
 
         let customizationStore = NewTabPageCustomizationStore()
@@ -730,7 +740,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
                 self.searchDeleteTask = Task { [weak self] in
                     await SuggestionHistoryDeletion.delete(url, using: dependencies.historyManager)
                     guard let self, !Task.isCancelled else { return }
-                    loader?.fetch(query: self.switchBarHandler.currentText)
+                    let includeRemoteSuggestions = self.isContentActive && self.switchBarHandler.currentToggleState == .search
+                    loader?.fetch(query: self.switchBarHandler.currentText, includeRemoteSuggestions: includeRemoteSuggestions)
                     self.duckAISurface?.refreshURLSuggestions()
                 }
             },
@@ -773,15 +784,8 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         ])
         unifiedSuggestionsContainerView = containerView
 
-        // Search only fetches in `.search` mode — in Duck.ai the typed prompt must not hit the search
-        // autocomplete endpoint (legacy parity; Duck.ai runs its own URL loader). Filter (pause) rather
-        // than mapping to "": dropping off-mode emissions preserves the last results, and toggling back
-        // with unchanged text is deduped — so no clear-and-refetch flicker on every toggle.
-        let searchTextPublisher = Publishers.CombineLatest(
-            switchBarHandler.toggleStatePublisher,
-            switchBarHandler.currentTextPublisher)
-            .filter { mode, _ in mode == .search }
-            .map { [weak self] _, text in self?.appSettings.autocomplete == true ? text : "" }
+        let searchTextPublisher = switchBarHandler.currentTextPublisher
+            .map { [weak self] text in self?.appSettings.autocomplete == true ? text : "" }
             .removeDuplicates()
             .eraseToAnyPublisher()
 
@@ -856,7 +860,7 @@ final class UnifiedInputContentContainerViewController: UIViewController {
         surface.statePublisher
             .sink { [weak self] in self?.duckAIStateRelay.send($0) }
             .store(in: &duckAIRelayCancellables)
-        surface.attach(to: host, textPublisher: switchBarHandler.currentTextPublisher.eraseToAnyPublisher())
+        surface.attach(to: host, textPublisher: switchBarHandler.currentTextPublisher, contentActivity: contentActivity)
         duckAISurface = surface
     }
 
@@ -1123,7 +1127,8 @@ extension UnifiedInputContentContainerViewController: DuckAISuggestionsSurfacePr
     func duckAISurfaceDidDeleteURLSuggestion() {
         // The deleted URL was removed from the shared history store; refresh Search so it doesn't
         // linger there (the gated search loader won't re-fetch on a plain mode toggle).
-        searchLoader?.fetch(query: switchBarHandler.currentText)
+        let includeRemoteSuggestions = isContentActive && switchBarHandler.currentToggleState == .search
+        searchLoader?.fetch(query: switchBarHandler.currentText, includeRemoteSuggestions: includeRemoteSuggestions)
     }
 
     func duckAISurfaceRequestsChatDeletionConfirmation(for chat: AIChatSuggestion,

@@ -37,6 +37,7 @@ final class SearchSuggestionsLoader {
     private let useUnifiedURLPrediction: Bool
     private var loader: SuggestionLoader?
     private var latestQuery: String?
+    private var displayedQuery: String?
     private var fetchID = UUID()
     private var cachedRemoteResult: SuggestionResult = .appEmpty
     private var cancellables = Set<AnyCancellable>()
@@ -60,9 +61,14 @@ final class SearchSuggestionsLoader {
         return true
     }
 
-    func subscribeToTextChanges<P: Publisher, S: Scheduler>(_ textPublisher: P, scheduler: S = DispatchQueue.main)
+    func subscribeToTextChanges<P: Publisher, S: Scheduler>(_ textPublisher: P,
+                                                            whenActive activityPublisher: AnyPublisher<Bool, Never>? = nil,
+                                                            scheduler: S = DispatchQueue.main)
         where P.Output == String, P.Failure == Never {
-        textPublisher
+        let requests = textPublisher
+            .drop(while: { [weak self] query in
+                activityPublisher != nil && self?.lastCompletedFetchQuery == query && self?.displayedQuery == query
+            })
             .removeDuplicates(by: { [featureFlagger] previous, current in
                 featureFlagger.isFeatureOn(.debounceLogic2026) && previous == current
             })
@@ -74,6 +80,21 @@ final class SearchSuggestionsLoader {
             .removeDuplicates(by: { [featureFlagger] previous, current in
                 !featureFlagger.isFeatureOn(.debounceLogic2026) && previous == current
             })
+            .eraseToAnyPublisher()
+
+        let activeRequests = activityPublisher.map { activity in
+            activity.removeDuplicates()
+                .map { [weak self] isActive -> AnyPublisher<SuggestionRequest, Never> in
+                    guard !isActive else { return requests }
+                    self?.latestQuery = nil
+                    self?.fetchID = UUID()
+                    return Empty().eraseToAnyPublisher()
+                }
+                .switchToLatest()
+                .eraseToAnyPublisher()
+        } ?? requests
+
+        activeRequests
             .sink { [weak self] request in
                 self?.fetch(query: request.query, includeRemoteSuggestions: request.includeRemoteSuggestions)
             }
@@ -87,6 +108,7 @@ final class SearchSuggestionsLoader {
         self.fetchID = fetchID
         guard !query.isEmpty else {
             cachedRemoteResult = .appEmpty
+            displayedQuery = query
             if result != .appEmpty { result = .appEmpty }
             lastCompletedFetchQuery = query
             return
@@ -96,7 +118,7 @@ final class SearchSuggestionsLoader {
         }, isUrlIgnored: { _ in false })
         loader?.getSuggestions(query: query, usingDataSource: dataSource) { [weak self] result, error in
             guard let self else { return }
-            guard !usesSeparateDebounce || self.fetchID == fetchID,
+            guard self.fetchID == fetchID,
                   self.latestQuery == query || (usesSeparateDebounce && self.result.all.isEmpty && self.latestQuery?.hasPrefix(query) == true) else { return }
             if includeRemoteSuggestions { self.lastCompletedFetchQuery = query }
             let result = result ?? .appEmpty
@@ -107,6 +129,7 @@ final class SearchSuggestionsLoader {
             } else {
                 displayedResult = result.retainingRemoteSuggestions(from: self.cachedRemoteResult)
             }
+            self.displayedQuery = query
             self.result = displayedResult
         }
     }
@@ -118,6 +141,7 @@ final class SearchSuggestionsLoader {
         fetchID = UUID()
         cachedRemoteResult = .appEmpty
         latestQuery = nil
+        displayedQuery = nil
         lastCompletedFetchQuery = nil
         // Unconditional (no `!= .appEmpty` guard) to force `sectionsPublisher` to recompute
         result = .appEmpty

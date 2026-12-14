@@ -67,13 +67,13 @@ final class SuggestionDebounceTests: XCTestCase {
         XCTAssertEqual(received.count, 2)
         scheduler.advance(by: .milliseconds(1))
         XCTAssertEqual(received.last, SuggestionRequest(query: "duck", includeRemoteSuggestions: false))
-        scheduler.advance(by: .milliseconds(49))
+        scheduler.advance(by: .milliseconds(199))
         XCTAssertEqual(received.count, 3)
         scheduler.advance(by: .milliseconds(1))
         XCTAssertEqual(received.last, SuggestionRequest(query: "duck", includeRemoteSuggestions: true))
     }
 
-    func testTypingCancelsPendingRemoteRequestWithoutCancellingPublishedLocalRequest() {
+    func testContinuousTypingSendsLatestQueryAtEachEarlyMarkThenWaitsForAPause() {
         let scheduler = DispatchQueue.test
         let subject = PassthroughSubject<String, Never>()
         var received = [SuggestionRequest]()
@@ -83,12 +83,30 @@ final class SuggestionDebounceTests: XCTestCase {
 
         subject.send("du")
         scheduler.advance(by: .milliseconds(100))
+        subject.send("duc")
+        scheduler.advance(by: .milliseconds(49))
+        XCTAssertEqual(received, [SuggestionRequest(query: "du", includeRemoteSuggestions: false)])
+        scheduler.advance(by: .milliseconds(1))
+        XCTAssertEqual(received.last, SuggestionRequest(query: "duc", includeRemoteSuggestions: true))
+
+        scheduler.advance(by: .milliseconds(200))
         subject.send("duck")
+        scheduler.advance(by: .milliseconds(75))
+        subject.send("ducks")
+        scheduler.advance(by: .milliseconds(24))
+        XCTAssertEqual(received.count, 2)
+        scheduler.advance(by: .milliseconds(1))
+        XCTAssertEqual(received.last, SuggestionRequest(query: "ducks", includeRemoteSuggestions: true))
+
         scheduler.advance(by: .milliseconds(100))
-        XCTAssertEqual(received, [SuggestionRequest(query: "du", includeRemoteSuggestions: false),
-                                  SuggestionRequest(query: "duck", includeRemoteSuggestions: false)])
-        scheduler.advance(by: .milliseconds(50))
-        XCTAssertEqual(received.last, SuggestionRequest(query: "duck", includeRemoteSuggestions: true))
+        subject.send("ducks f")
+        scheduler.advance(by: .milliseconds(150))
+        subject.send("ducks flying")
+        scheduler.advance(by: .milliseconds(299))
+        XCTAssertEqual(received.filter(\.includeRemoteSuggestions).map(\.query), ["duc", "ducks"])
+        XCTAssertFalse(received.contains(SuggestionRequest(query: "ducks", includeRemoteSuggestions: false)))
+        scheduler.advance(by: .milliseconds(1))
+        XCTAssertEqual(received.filter(\.includeRemoteSuggestions).map(\.query), ["duc", "ducks", "ducks flying"])
     }
 
     func testClearingEnabledQueryCancelsPendingRequestsAndRestartsLeadingQuery() {
@@ -100,15 +118,21 @@ final class SuggestionDebounceTests: XCTestCase {
         defer { subscription.cancel() }
 
         subject.send("du")
+        scheduler.advance(by: .milliseconds(75))
         subject.send("duck")
         subject.send("")
         subject.send("w")
         XCTAssertEqual(received, [SuggestionRequest(query: "du", includeRemoteSuggestions: false),
                                   SuggestionRequest(query: "", includeRemoteSuggestions: true),
                                   SuggestionRequest(query: "w", includeRemoteSuggestions: false)])
-        subscription.cancel()
-        scheduler.advance(by: .milliseconds(200))
+        scheduler.advance(by: .milliseconds(149))
         XCTAssertEqual(received.count, 3)
+        scheduler.advance(by: .milliseconds(1))
+        XCTAssertEqual(received.last, SuggestionRequest(query: "w", includeRemoteSuggestions: true))
+        subject.send("we")
+        subscription.cancel()
+        scheduler.advance(by: .milliseconds(450))
+        XCTAssertEqual(received.count, 4)
     }
 
     func testFlagChangesApplyWithoutResubscribing() {
@@ -125,9 +149,8 @@ final class SuggestionDebounceTests: XCTestCase {
         XCTAssertEqual(received, [SuggestionRequest(query: "one", includeRemoteSuggestions: true)])
         featureFlagger.enabledFeatureFlags = [.debounceLogic2026]
         subject.send("two")
-        scheduler.advance(by: .milliseconds(100))
         XCTAssertEqual(received.last, SuggestionRequest(query: "two", includeRemoteSuggestions: false))
-        scheduler.advance(by: .milliseconds(50))
+        scheduler.advance(by: .milliseconds(150))
         XCTAssertEqual(received.last, SuggestionRequest(query: "two", includeRemoteSuggestions: true))
         featureFlagger.enabledFeatureFlags = []
         subject.send("three")

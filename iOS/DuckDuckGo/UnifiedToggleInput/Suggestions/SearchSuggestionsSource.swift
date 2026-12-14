@@ -32,14 +32,17 @@ final class SearchSuggestionsSource: SuggestionsSource {
     private let loader: SearchSuggestionsLoader
     private let query: () -> String
     private let aiChatSettings: AIChatSettingsProvider
+    private let activityPublisher: AnyPublisher<Bool, Never>?
 
     init(loader: SearchSuggestionsLoader,
          query: @escaping () -> String,
          aiChatSettings: AIChatSettingsProvider,
+         activityPublisher: AnyPublisher<Bool, Never>? = nil,
          notificationCenter: NotificationCenter = .default) {
         self.loader = loader
         self.query = query
         self.aiChatSettings = aiChatSettings
+        self.activityPublisher = activityPublisher
         // Settings can change while this source and its current suggestions remain installed.
         let settingsChanges = notificationCenter.publisher(for: .aiChatSettingsChanged)
             .receive(on: DispatchQueue.main)
@@ -52,7 +55,7 @@ final class SearchSuggestionsSource: SuggestionsSource {
     }
 
     func start(textPublisher: AnyPublisher<String, Never>) {
-        loader.subscribeToTextChanges(textPublisher)
+        loader.subscribeToTextChanges(textPublisher, whenActive: activityPublisher)
     }
 
     func tearDown() {

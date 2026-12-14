@@ -101,7 +101,7 @@ final class DuckAIURLSuggestionsLoader {
         let loader = includeRemoteSuggestions ? self.loader : localLoader
         loader.getSuggestions(query: query, usingDataSource: dataSource) { [weak self] result, error in
             guard let self else { return }
-            guard !usesSeparateDebounce || self.fetchID == fetchID,
+            guard self.fetchID == fetchID,
                   self.latestQuery == query || (usesSeparateDebounce && self.topURLs.isEmpty && self.latestQuery?.hasPrefix(query) == true) else { return }
             // Always settle, even on error — otherwise `hasSettled` stays false forever and Dax suppression never clears.
             if includeRemoteSuggestions { self.lastCompletedFetchQuery = query }

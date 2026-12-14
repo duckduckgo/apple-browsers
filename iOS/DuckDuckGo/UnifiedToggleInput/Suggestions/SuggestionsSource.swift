@@ -42,12 +42,14 @@ final class DuckAISuggestionsSource: SuggestionsSource {
     private let query: () -> String
     /// Gates the URL-hits sub-source only (the "Search Suggestions" setting); chat history is unaffected.
     private let searchSuggestionsEnabled: () -> Bool
+    private let urlSuggestionsActivityPublisher: AnyPublisher<Bool, Never>?
     /// Gates the chat-history sub-source only (the "Chat Suggestions" setting); URL hits are unaffected.
     private let chatSuggestionsEnabled: () -> Bool
     /// The typed text, so sections recompute on every keystroke. The fetchers stay silent when nothing
     /// matches (or their settings are off), and the "Search DuckDuckGo" row still has to follow the text.
     private let typedQuery: CurrentValueSubject<String, Never>
     private var textCancellable: AnyCancellable?
+    private var urlActivityCancellable: AnyCancellable?
 
     init(chatViewModel: AIChatSuggestionsViewModel,
          urlLoader: DuckAIURLSuggestionsLoader,
@@ -55,13 +57,15 @@ final class DuckAISuggestionsSource: SuggestionsSource {
          query: @escaping () -> String,
          viewAllChatsEnabled: @escaping () -> Bool = { false },
          searchSuggestionsEnabled: @escaping () -> Bool,
-         chatSuggestionsEnabled: @escaping () -> Bool) {
+         chatSuggestionsEnabled: @escaping () -> Bool,
+         urlSuggestionsActivityPublisher: AnyPublisher<Bool, Never>? = nil) {
         self.chatViewModel = chatViewModel
         self.urlLoader = urlLoader
         self.chatManager = chatManager
         self.query = query
         self.searchSuggestionsEnabled = searchSuggestionsEnabled
         self.chatSuggestionsEnabled = chatSuggestionsEnabled
+        self.urlSuggestionsActivityPublisher = urlSuggestionsActivityPublisher
         let typedQuery = CurrentValueSubject<String, Never>(query())
         self.typedQuery = typedQuery
 
@@ -91,11 +95,25 @@ final class DuckAISuggestionsSource: SuggestionsSource {
             .map { [searchSuggestionsEnabled] text in searchSuggestionsEnabled() ? text : "" }
             .removeDuplicates()
             .eraseToAnyPublisher()
-        urlLoader.subscribeToTextChanges(urlTextPublisher)
+        if let urlSuggestionsActivityPublisher {
+            urlActivityCancellable = urlSuggestionsActivityPublisher
+                .removeDuplicates()
+                .drop(while: { !$0 })
+                .sink { [weak urlLoader] isActive in
+                    if isActive {
+                        urlLoader?.subscribeToTextChanges(urlTextPublisher)
+                    } else {
+                        urlLoader?.tearDown()
+                    }
+                }
+        } else {
+            urlLoader.subscribeToTextChanges(urlTextPublisher)
+        }
     }
 
     func tearDown() {
         textCancellable = nil
+        urlActivityCancellable = nil
         chatManager.tearDown()
         urlLoader.tearDown()
     }

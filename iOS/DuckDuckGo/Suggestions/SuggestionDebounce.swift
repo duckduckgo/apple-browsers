@@ -30,24 +30,39 @@ extension Publisher where Output == String, Failure == Never {
 
     func debounceSuggestions<S: Scheduler>(using featureFlagger: FeatureFlagger, scheduler: S) -> AnyPublisher<SuggestionRequest, Never> {
         Deferred {
-            var isFirstQuery = true
+            var sessionStart: S.SchedulerTimeType?
             return self.map { text -> AnyPublisher<SuggestionRequest, Never> in
-                let isEnabled = featureFlagger.isFeatureOn(.debounceLogic2026)
-                let sendImmediately = isFirstQuery || text.isEmpty
-                isFirstQuery = text.isEmpty
                 let remote = SuggestionRequest(query: text, includeRemoteSuggestions: true)
-                guard isEnabled else {
+                guard featureFlagger.isFeatureOn(.debounceLogic2026) else {
+                    sessionStart = nil
                     return Just(remote)
                         .delay(for: .milliseconds(100), scheduler: scheduler)
                         .eraseToAnyPublisher()
                 }
                 if text.isEmpty {
+                    sessionStart = nil
                     return Just(remote).eraseToAnyPublisher()
                 }
+
+                let now = scheduler.now
+                let isFirstQuery = sessionStart == nil
+                let start = sessionStart ?? now
+                sessionStart = start
+                let firstSend = start.advanced(by: .milliseconds(150))
+                let secondSend = start.advanced(by: .milliseconds(450))
+                let nextSend = [firstSend, secondSend].first { $0 > now }
+                let remoteDelay = nextSend.map { now.distance(to: $0) } ?? .milliseconds(300)
+                let remoteRequest = Just(remote).delay(for: remoteDelay, scheduler: scheduler)
+                let localDelay: S.SchedulerTimeType.Stride = .milliseconds(100)
+
+                // The remote fetch also loads local suggestions.
+                guard isFirstQuery || remoteDelay > localDelay else {
+                    return remoteRequest.eraseToAnyPublisher()
+                }
                 let localRequest = Just(SuggestionRequest(query: text, includeRemoteSuggestions: false))
-                let local = sendImmediately ? localRequest.eraseToAnyPublisher() : localRequest
-                    .delay(for: .milliseconds(100), scheduler: scheduler).eraseToAnyPublisher()
-                return local.merge(with: Just(remote).delay(for: .milliseconds(150), scheduler: scheduler))
+                let local = isFirstQuery ? localRequest.eraseToAnyPublisher() : localRequest
+                    .delay(for: localDelay, scheduler: scheduler).eraseToAnyPublisher()
+                return local.merge(with: remoteRequest)
                     .eraseToAnyPublisher()
             }
             .switchToLatest()

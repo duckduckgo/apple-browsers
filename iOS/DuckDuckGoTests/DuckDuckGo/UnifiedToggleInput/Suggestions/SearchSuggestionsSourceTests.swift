@@ -19,6 +19,7 @@
 
 import AIChat
 import Combine
+import CombineSchedulers
 import Suggestions
 import XCTest
 @testable import DuckDuckGo
@@ -168,6 +169,51 @@ final class SearchSuggestionsSourceTests: XCTestCase {
         XCTAssertEqual(sections.map(\.id), ["topHits"])
         XCTAssertEqual(source.suggestion(forRowID: "topHits-phrase-weather"), .phrase(phrase: "weather"))
         XCTAssertNil(source.suggestion(forRowID: "askAIChat-askAIChat-weather"))
+    }
+
+    func test_pausingSearchCancelsPendingRequestAndReusesSettledResultsOnReturn() async throws {
+        let dataSource = DelayedSearchSuggestionLoadingDataSource()
+        let loader = SearchSuggestionsLoader(dataSource: dataSource, useUnifiedURLPrediction: false,
+                                             featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.debounceLogic2026]))
+        let activity = CurrentValueSubject<Bool, Never>(true)
+        let text = CurrentValueSubject<String, Never>("weather")
+        let scheduler = DispatchQueue.test
+        let advance: (DispatchQueue.SchedulerTimeType.Stride) -> Void = scheduler.advance(by:)
+        loader.subscribeToTextChanges(text, whenActive: activity.eraseToAnyPublisher(), scheduler: scheduler)
+
+        advance(.milliseconds(50))
+        activity.send(false)
+        advance(.milliseconds(150))
+        XCTAssertNil(dataSource.pendingCompletion)
+
+        activity.send(true)
+        advance(.milliseconds(150))
+        let completeResponse = try XCTUnwrap(dataSource.pendingCompletion)
+        dataSource.pendingCompletion = nil
+        let responsePublished = expectation(description: "Remote search suggestions publish after returning")
+        let subscription = loader.$result.dropFirst().filter { !$0.duckduckgoSuggestions.isEmpty }.prefix(1).sink { _ in responsePublished.fulfill() }
+        defer { subscription.cancel() }
+        completeResponse(Data(#"[{"phrase":"weather tomorrow"}]"#.utf8), nil)
+        await fulfillment(of: [responsePublished], timeout: 2)
+
+        activity.send(false)
+        activity.send(true)
+        advance(.milliseconds(150))
+        XCTAssertNil(dataSource.pendingCompletion)
+        XCTAssertEqual(loader.result.duckduckgoSuggestions, [.phrase(phrase: "weather tomorrow")])
+
+        let localResultPublished = expectation(description: "Local results replace the display for edited text")
+        let localSubscription = loader.$result.dropFirst().prefix(1).sink { _ in localResultPublished.fulfill() }
+        defer { localSubscription.cancel() }
+        text.send("weatherx")
+        await fulfillment(of: [localResultPublished], timeout: 2)
+        activity.send(false)
+        text.send("weather")
+        activity.send(true)
+        advance(.milliseconds(150))
+        let completeReplayedResponse = try XCTUnwrap(dataSource.pendingCompletion)
+        dataSource.pendingCompletion = nil
+        completeReplayedResponse(Data("[]".utf8), nil)
     }
 
     private func postSettingsChanged(to notifications: NotificationCenter) async {

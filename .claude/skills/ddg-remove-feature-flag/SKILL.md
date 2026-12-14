@@ -59,22 +59,36 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
 6. **Update the tests.** Delete the flag's stubs (`featuresStub[...]` on macOS,
    `enabledFeatureFlags` on iOS). Delete tests that only cover the removed path. A test that compared
    both states becomes a test of the kept behaviour. Don't weaken assertions about the kept path.
-7. **Update the verify skills.** A proof that pins a removed flag fails `check`, which rejects
-   flags the app doesn't know. Remove the flag from `FLAGS` dictionaries and their shared constants
-   (e.g. `SYNC_FLAGS` in `.agents/skills/verify-ios/lib/verify_ios/steps.py`) and from the feature docs
-   under `features/` of `.agents/skills/verify-ios` or `.agents/skills/verify-macos-browser`. Where a
-   doc explained what the flag switched, say instead that the kept behaviour is the only one.
+7. **Update the verify skills.** `check` rejects a flag the app doesn't know, so a proof that still
+   pins a removed flag fails. Remove the flag from proofs' `FLAGS`, from shared constants such as
+   `SYNC_FLAGS` in `.agents/skills/verify-ios/lib/verify_ios/steps.py`, from the default pins in
+   `.agents/skills/verify-ios/lib/verify_ios/env.py` (`PINNED_FLAGS`, merged into every launch), and from
+   the feature docs under `features/` of `.agents/skills/verify-ios` or `.agents/skills/verify-macos-browser`.
+   A proof can also exercise the removed path without pinning it (e.g. a shortcut a rejected flag
+   added): change or drop those steps and keep the ones that test other behaviour. Where a doc
+   explained what the flag switched, say instead that the kept behaviour is the only one. Run
+   `check` on every proof you changed, and launch one when you changed `PINNED_FLAGS`.
 8. **Leave the remote configuration alone.** The embedded privacy configuration JSON files are
    generated copies, and the subfeature is removed from `duckduckgo/privacy-configuration`
    separately, once no supported app version reads it.
-9. **Update the snapshots.** Deleting a view or changing a kept one changes its reference images. Run
-   the snapshot tests of every package and test target whose views you touched (tests calling
-   `assertSnapshot`) and re-record those that fail (`record: true` or `GENERATE_SNAPSHOTS=1`; iOS
-   records on the iOS 27.0 simulator runtime). Delete the reference images of snapshot tests you
-   deleted. Then run `./scripts/open-snapshot-submodule-pr.sh`, commit the `SnapshotReferences`
-   pointer it stages and add the companion PR link it prints to the PR description. On macOS, if your
-   renderings don't match CI's, add the `Record snapshots (macOS)` label to the PR instead
-   (`SharedPackages/SnapshotTestingSupport/README.md`).
+9. **Update the snapshots.** Deleting a view, or changing a kept one, changes its reference images.
+   - Run `git submodule update --init SnapshotReferences` first: in a fresh worktree the tests would
+     otherwise record into an empty folder.
+   - Find the snapshot tests of every view you touched: search all test targets for the view and its
+     preview provider (`assertSnapshot`, `assertImageSnapshot`, `assertImageSnapshots`,
+     `assertSwiftUIImageSnapshot`). Package views can be snapshotted from `iOS/DuckDuckGoTests`.
+   - Run them (iOS: the iOS 27.0 runtime on an @3x simulator). Inspect each failing diff and
+     re-record only the changes the kept path is meant to make (`record: true` or
+     `GENERATE_SNAPSHOTS=1`), then run again without recording.
+   - Delete the reference images of snapshot tests you deleted and of preview states you removed
+     from a test that still runs: no test reports those as stale.
+   - If any reference changed, run `./scripts/open-snapshot-submodule-pr.sh`, commit the
+     `SnapshotReferences` pointer it stages, and put the companion PR link it prints in the PR
+     description. If nothing changed, it does nothing and there's no link to add.
+   - On macOS, if your renderings don't match CI's, the `Record snapshots (macOS)` label commits CI's
+     images instead (`SharedPackages/SnapshotTestingSupport/README.md`). It only adds and updates
+     images, so publish deletions through the script, and copy the companion link it comments into
+     the PR description.
 10. **Verify:** build every platform the change touches (both when `SharedPackages` changed), run the
     tests you changed and the tests of the code you simplified, and lint the changed files.
 

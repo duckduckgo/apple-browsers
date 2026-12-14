@@ -101,6 +101,9 @@ final class PageContextTabExtension {
     /// The bridge handler answers Duck.ai's own read after its timeout, so only a native read needs the watchdog's report.
     private var isPendingUserReadFromBridge = false
 
+    /// The sidebar keeps a pushed read failure until a context replaces it, and a failed automatic read pushes nothing.
+    private var isCollectionFailureInSidebar = false
+
     /// Set when we trigger a collection purely to harvest Content-Scope-Scripts page-type signals
     /// while auto-attach is OFF. The collectionResult is then delivered as a signals-only payload
     /// (content stripped, attached:false). Cleared when that result arrives.
@@ -246,7 +249,11 @@ final class PageContextTabExtension {
         // on the next page. A user's remove under `aiChatPageContextAutoAttach` outlasts this.
         // Also drop the previous page's cached context so a stale snapshot
         // can't be re-pushed to the sidebar before the new page is collected.
-        if case .url = tabContent {
+        if case .url(let newURL, _, _) = tabContent {
+            if isCollectionFailureInSidebar, previousContent.urlForWebView != newURL {
+                isCollectionFailureInSidebar = false
+                aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContext(nil)
+            }
             autoAttachSuppression.navigatedToNewURL()
             // A forced collect belongs to the page it was asked on. One that never returned
             // would otherwise override the user's remove on every page after it.
@@ -445,6 +452,7 @@ final class PageContextTabExtension {
         cachedPageContext = replaceFaviconURLWithEncodedData(gatedPageContext)
         if let chatViewController = aiChatSessionStore.sessions[tabID]?.chatViewController {
             chatViewController.setPageContext(cachedPageContext)
+            isCollectionFailureInSidebar = false
             if gatedPageContext != nil, gatedPageContext?.attachable != false {
                 // New attachable context pushed — reset the consumed flag so navigation
                 // won't clear it until the next prompt is submitted.
@@ -461,7 +469,10 @@ final class PageContextTabExtension {
         }
         shouldForceContextCollection = false
         cachedPageContext = nil
-        aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContextCollectionFailed(error)
+        if let chatViewController = aiChatSessionStore.sessions[tabID]?.chatViewController {
+            chatViewController.setPageContextCollectionFailed(error)
+            isCollectionFailureInSidebar = true
+        }
     }
 
     /// A read the user asked for produced nothing; call before clearing `shouldForceContextCollection`.

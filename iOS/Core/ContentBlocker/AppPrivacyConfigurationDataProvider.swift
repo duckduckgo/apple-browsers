@@ -28,11 +28,6 @@ final public class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
     }
 
 #if DEBUG || ALPHA
-    public enum EnvironmentKeys {
-        /// Used for automated testing to allow overriding Privacy Config with a local file
-        public static let testPrivacyConfigPath = "TEST_PRIVACY_CONFIG_PATH"
-    }
-
     /// Set by the `privacyConfig.features` launch profile key, for one launch: a JSON object of feature names to states.
     public static let featureStatesLaunchArgument = "privacyConfigFeatureStates"
 

@@ -163,6 +163,7 @@ final class SuggestionContainerViewModel {
     }
 
     func selectRow(at rowIndex: Int) {
+        isSelectionAutocompleted = false
         guard rowIndex >= 0, rowIndex < numberOfRows else {
             Logger.general.error("SuggestionContainerViewModel: Row index out of bounds")
             if selectedRowIndex != nil {
@@ -172,13 +173,22 @@ final class SuggestionContainerViewModel {
             return
         }
 
-        guard selectedRowIndex != rowIndex else { return }
+        guard !isSelectionCurrent(forRow: rowIndex) else { return }
 
         selectedRowIndex = rowIndex
         selectionIndex = selectionIndex(forRow: rowIndex)
     }
 
+    /// The row index alone is not enough: when the result changes (e.g. a history entry is removed),
+    /// the same row can hold a different suggestion and the selection must be republished.
+    private func isSelectionCurrent(forRow rowIndex: Int) -> Bool {
+        guard selectedRowIndex == rowIndex else { return false }
+        guard let selectionIndex else { return true }
+        return suggestionViewModel(at: selectionIndex) == selectedSuggestionViewModel
+    }
+
     func clearRowSelection() {
+        isSelectionAutocompleted = false
         guard selectedRowIndex != nil || selectionIndex != nil else { return }
         selectedRowIndex = nil
         selectionIndex = nil
@@ -194,6 +204,7 @@ final class SuggestionContainerViewModel {
 
     private(set) var userStringValue: String?
 
+    private(set) var isSelectionAutocompleted = false
     var isTopSuggestionSelectionExpected = false
 
     private enum IgnoreTopSuggestionError: Error {
@@ -229,6 +240,7 @@ final class SuggestionContainerViewModel {
                     return
                 }
                 self.select(at: 0)
+                self.isSelectionAutocompleted = true
             }
     }
 
@@ -294,6 +306,7 @@ final class SuggestionContainerViewModel {
 
     /// Selects a suggestion by its index (for backward compatibility)
     func select(at index: Int) {
+        isSelectionAutocompleted = false
         guard index >= 0, index < numberOfSuggestions else {
             Logger.general.error("SuggestionContainerViewModel: Index out of bounds")
             selectionIndex = nil

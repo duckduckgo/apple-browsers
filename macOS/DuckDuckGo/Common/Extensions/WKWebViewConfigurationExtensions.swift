@@ -23,6 +23,7 @@ import FoundationExtensions
 import Network
 import PrivacyConfig
 import UserScript
+import WebExtensions
 import WebKit
 
 extension WKWebViewConfiguration {
@@ -33,7 +34,8 @@ extension WKWebViewConfiguration {
     func applyStandardConfiguration(featureFlagger: FeatureFlagger,
                                     contentBlocking: some ContentBlockingProtocol,
                                     burnerMode: BurnerMode,
-                                    earlyAccessHandlers: [UserScript] = []) {
+                                    earlyAccessHandlers: [UserScript] = [],
+                                    userContentController: UserContentController? = nil) {
         if case .burner(let websiteDataStore) = burnerMode {
             self.websiteDataStore = websiteDataStore
             // Fire Window: disable audio/video item info reporting to macOS Control Center / Lock Screen
@@ -72,14 +74,12 @@ extension WKWebViewConfiguration {
         }
 
         if #available(macOS 15.4, *), let webExtensionManager = NSApp.delegateTyped.webExtensionManager {
-            self.webExtensionController = webExtensionManager.controller
+            attachWebExtensions(of: webExtensionManager)
         }
 
-        let userContentController = UserContentController(assetsPublisher: contentBlocking.contentBlockingAssetsPublisher,
-                                                          privacyConfigurationManager: contentBlocking.privacyConfigurationManager,
-                                                          earlyAccessHandlers: earlyAccessHandlers)
-
-        self.userContentController = userContentController
+        self.userContentController = userContentController ?? UserContentController(assetsPublisher: contentBlocking.contentBlockingAssetsPublisher,
+                                                                                    privacyConfigurationManager: contentBlocking.privacyConfigurationManager,
+                                                                                    earlyAccessHandlers: earlyAccessHandlers)
         self.processPool.geolocationProvider = GeolocationProvider(processPool: self.processPool)
     }
 

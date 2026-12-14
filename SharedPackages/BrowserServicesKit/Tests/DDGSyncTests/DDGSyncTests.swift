@@ -20,6 +20,7 @@ import Combine
 import Common
 import CryptoKit
 import XCTest
+@_spi(Testing) import Persistence
 
 @testable import DDGSync
 
@@ -68,6 +69,10 @@ final class DDGSyncTests: XCTestCase {
     }
 
     // MARK: - Setup
+
+    private var syncExpectations: [XCTestExpectation] {
+        [syncStartedExpectation, fetchExpectation, handleSyncResponseExpectation, syncFinishedExpectation].compactMap { $0 }
+    }
 
     func setUpExpectations(started syncStartedExpectedCount: Int, fetch fetchExpectedCount: Int, handleResponse handleSyncResponseExpectedCount: Int, finished syncFinishedExpectedCount: Int) {
         if syncStartedExpectedCount > 0 {
@@ -119,6 +124,302 @@ final class DDGSyncTests: XCTestCase {
     }
 
     // MARK: - Tests
+
+    func testAuditLogDumpForDebugWithoutAccountThrows() async {
+        (dependencies.secureStore as! SecureStorageStub).theAccount = nil
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+
+        do {
+            _ = try await syncService.auditLogDumpForDebug()
+            XCTFail("Expected missing account to throw")
+        } catch let error as SyncError {
+            XCTAssertEqual(error, .accountNotFound)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testAuditLogDumpForDebugPropagatesRequestFailure() async {
+        let accountManager = dependencies.account as! AccountManagingMock
+        accountManager.fetchAuditLogError = SyncError.unexpectedStatusCode(418)
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+
+        do {
+            _ = try await syncService.auditLogDumpForDebug()
+            XCTFail("Expected request failure to throw")
+        } catch let error as SyncError {
+            XCTAssertEqual(error, .unexpectedStatusCode(418))
+            XCTAssertEqual(accountManager.fetchAuditLogCalls.count, 1)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testAuditLogDumpForDebugDumpsDecodedPageReturnedByAccountManager() async throws {
+        let accountManager = dependencies.account as! AccountManagingMock
+        accountManager.fetchAuditLogStub = AuditLogPage(
+            entries: [.unreadable(id: "event-id", reason: .keyUnavailable)],
+            after: "head-cursor",
+            before: "older-cursor")
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+
+        let report = try await syncService.auditLogDumpForDebug()
+
+        XCTAssertTrue(report.contains("event-id"))
+        XCTAssertTrue(report.contains("head-cursor"))
+        XCTAssertTrue(report.contains("older-cursor"))
+        XCTAssertEqual(accountManager.fetchAuditLogCalls.count, 1)
+        XCTAssertNil(accountManager.fetchAuditLogCalls.first?.1)
+        XCTAssertNil(accountManager.fetchAuditLogCalls.first?.2)
+    }
+
+    @MainActor
+    func testMakeAuditLogReaderWithoutAccountThrows() {
+        (dependencies.secureStore as! SecureStorageStub).theAccount = nil
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+
+        XCTAssertThrowsError(try syncService.makeAuditLogReader()) { error in
+            XCTAssertEqual(error as? SyncError, .accountNotFound)
+        }
+    }
+
+    @MainActor
+    func testAuditLogReaderMapsEventsAndOwnsBeforeCursor() async throws {
+        let accountManager = dependencies.account as! AccountManagingMock
+        let device = RegisteredDevice(id: "device-id", name: "iPhone", type: "phone")
+        accountManager.fetchAuditLogStub = AuditLogPage(entries: [
+            .decoded(AuditLogEvent(id: "login-id", type: .login, occurredAt: Date(timeIntervalSince1970: 10),
+                                   device: device, actor: nil, hasDeviceInfo: false, snapshotDecryptionFailure: nil)),
+            .decoded(AuditLogEvent(id: "logout-id", type: .logout, occurredAt: Date(timeIntervalSince1970: 20),
+                                   device: device, actor: nil, hasDeviceInfo: false, snapshotDecryptionFailure: nil)),
+            .unknownType(id: "ignored-id", type: "future")
+        ], after: "head-cursor", before: "older-cursor")
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let reader = try syncService.makeAuditLogReader()
+
+        let page = try await reader.nextPage()
+        accountManager.fetchAuditLogStub = AuditLogPage(entries: [], after: nil, before: nil)
+        let last = try await reader.nextPage()
+        _ = try await reader.nextPage()
+
+        XCTAssertEqual(page.events.map(\.id), ["login-id", "logout-id"])
+        XCTAssertEqual(page.events.map(\.kind), [.synced, .removed])
+        XCTAssertTrue(page.hasMore)
+        XCTAssertFalse(last.hasMore)
+        XCTAssertEqual(accountManager.fetchAuditLogCalls.count, 2)
+        XCTAssertEqual(accountManager.fetchAuditLogCalls.first?.2, 100)
+        XCTAssertNil(accountManager.fetchAuditLogCalls.first?.1)
+        guard case .before("older-cursor") = accountManager.fetchAuditLogCalls[1].1 else {
+            return XCTFail("Expected the reader to use its own before cursor")
+        }
+    }
+
+    @MainActor
+    func testAuditLogReaderUsesOldestInfoBetweenLoginsAcrossPages() async throws {
+        let reader = auditLogReader(pages: [
+            AuditLogPage(entries: [
+                auditLogEntry("too-new", .deviceInfoAdded, 6, name: "After next login", hasInfo: true),
+                auditLogEntry("logout", .logout, 5, name: "Logout name"),
+                auditLogEntry("relogin", .login, 4, name: "Own info", hasInfo: true),
+                auditLogEntry("later-info", .deviceInfoAdded, 3, name: "Later info", hasInfo: true),
+                auditLogEntry("first-info", .deviceInfoAdded, 2, name: "First info", hasInfo: true),
+                auditLogEntry("orphan", .deviceInfoAdded, 1.5, name: "Other device", deviceID: "other", hasInfo: true)
+            ], after: nil, before: "older"),
+            AuditLogPage(entries: [auditLogEntry("first-login", .login, 1), auditLogEntry("earlier-login", .login, 0),
+                                   auditLogEntry("older-logout", .logout, -1)], after: nil, before: nil)
+        ])
+
+        let first = try await reader.nextPage()
+        let older = try await reader.nextPage()
+
+        XCTAssertEqual(first.events.map(\.id), ["logout", "relogin"])
+        XCTAssertEqual(first.events.map { $0.device.name }, ["Logout name", "Own info"])
+        XCTAssertEqual(older.events.map { $0.device.name }, ["First info", "Legacy", "Legacy"])
+        XCTAssertEqual(older.events.first?.device.id, "device")
+        XCTAssertEqual(older.events.first?.device.credentialId, "3party")
+        XCTAssertFalse(older.hasMore)
+    }
+
+    @MainActor
+    func testAuditLogReaderUsesStreamOrderForSameSecondEvents() async throws {
+        let cases: [(entries: [AuditLogEntryDecodingResult], names: [String])] = [
+            ([auditLogEntry("info", .deviceInfoAdded, 1, name: "Same second", hasInfo: true),
+              auditLogEntry("login", .login, 1)], ["Same second"]),
+            ([auditLogEntry("newer-login", .login, 1),
+              auditLogEntry("info", .deviceInfoAdded, 1, name: "Between logins", hasInfo: true),
+              auditLogEntry("older-login", .login, 1)], ["Legacy", "Between logins"]),
+            ([auditLogEntry("newer-info", .deviceInfoAdded, 1, name: "Newer", hasInfo: true),
+              auditLogEntry("older-info", .deviceInfoAdded, 1, name: "Oldest", hasInfo: true),
+              auditLogEntry("login", .login, 1)], ["Oldest"]),
+            ([auditLogEntry("readable-info", .deviceInfoAdded, 1, name: "Readable", hasInfo: true),
+              auditLogEntry("unreadable-info", .deviceInfoAdded, 1),
+              auditLogEntry("login", .login, 1)], ["Legacy"])
+        ]
+        for testCase in cases {
+            let reader = auditLogReader(pages: [AuditLogPage(entries: testCase.entries, after: nil, before: nil)])
+            let page = try await reader.nextPage()
+            XCTAssertEqual(page.events.map { $0.device.name }, testCase.names)
+        }
+    }
+
+    @MainActor
+    func testAuditLogReaderDeduplicatesBeforeChangingPendingCandidates() async throws {
+        let reader = auditLogReader(pages: [
+            AuditLogPage(entries: [auditLogEntry("relogin", .login, 1),
+                                   auditLogEntry("newer-info", .deviceInfoAdded, 1, name: "Newer", hasInfo: true),
+                                   auditLogEntry("oldest-info", .deviceInfoAdded, 1, name: "Oldest", hasInfo: true)],
+                         after: nil, before: "older"),
+            AuditLogPage(entries: [auditLogEntry("relogin", .login, 1),
+                                   auditLogEntry("newer-info", .deviceInfoAdded, 1, name: "Newer", hasInfo: true),
+                                   auditLogEntry("first-login", .login, 1)], after: nil, before: nil)
+        ])
+        _ = try await reader.nextPage()
+        let older = try await reader.nextPage()
+
+        XCTAssertEqual(older.events.map(\.id), ["first-login"])
+        XCTAssertEqual(older.events.first?.device.name, "Oldest")
+    }
+
+    @MainActor
+    func testAuditLogReaderKeepsCursorAndCandidatesWhenFetchFails() async throws {
+        var cursors = [String?]()
+        let reader = SyncAuditLogReader(account: .mock) { _, cursor in
+            cursors.append(cursor)
+            if cursor == nil {
+                return AuditLogPage(entries: [self.auditLogEntry("info", .deviceInfoAdded, 1, name: "Enriched", hasInfo: true)],
+                                    after: nil, before: "older")
+            }
+            if cursors.count == 2 { throw SyncError.unexpectedStatusCode(418) }
+            return AuditLogPage(entries: [self.auditLogEntry("login", .login, 1)], after: nil, before: nil)
+        }
+        let first = try await reader.nextPage()
+        XCTAssertTrue(first.events.isEmpty)
+        do {
+            _ = try await reader.nextPage()
+            XCTFail("Expected the failed fetch to propagate")
+        } catch {
+            XCTAssertEqual(error as? SyncError, .unexpectedStatusCode(418))
+        }
+        let retried = try await reader.nextPage()
+
+        XCTAssertEqual(cursors, [nil, "older", "older"])
+        XCTAssertEqual(retried.events.first?.device.name, "Enriched")
+    }
+
+    @MainActor
+    func testAuditLogReaderRejectsCancelledResponseWithoutAdvancing() async throws {
+        var continuation: CheckedContinuation<AuditLogPage, Never>?
+        var cursors = [String?]()
+        let reader = SyncAuditLogReader(account: .mock) { _, cursor in
+            cursors.append(cursor)
+            if cursors.count == 1 {
+                return await withCheckedContinuation { continuation = $0 }
+            }
+            return AuditLogPage(entries: [self.auditLogEntry("login", .login, 1)], after: nil, before: nil)
+        }
+        let request = Task { try await reader.nextPage() }
+        while continuation == nil { await Task.yield() }
+        request.cancel()
+        continuation?.resume(returning: AuditLogPage(entries: [auditLogEntry("login", .login, 1)], after: nil, before: "older"))
+        do {
+            _ = try await request.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {
+            // Expected.
+        }
+        let retried = try await reader.nextPage()
+        XCTAssertEqual(cursors, [nil, nil])
+        XCTAssertEqual(retried.events.map(\.id), ["login"])
+    }
+
+    @MainActor
+    func testAuditLogReaderStopsOnRepeatedCursor() async throws {
+        var requests = 0
+        let reader = SyncAuditLogReader(account: .mock) { _, _ in
+            requests += 1
+            return AuditLogPage(entries: [], after: nil, before: "same")
+        }
+        let first = try await reader.nextPage()
+        let second = try await reader.nextPage()
+        let exhausted = try await reader.nextPage()
+        XCTAssertTrue(first.hasMore)
+        XCTAssertFalse(second.hasMore)
+        XCTAssertFalse(exhausted.hasMore)
+        XCTAssertEqual(requests, 2)
+    }
+
+    @MainActor
+    func testAuditLogReadersAreIsolatedByVisitAndBoundToStartingAccount() async throws {
+        let accountManager = dependencies.account as! AccountManagingMock
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        accountManager.fetchAuditLogStub = AuditLogPage(entries: [auditLogEntry("info", .deviceInfoAdded, 1, name: "Enriched", hasInfo: true)],
+                                                       after: nil, before: "older")
+        let reader = try syncService.makeAuditLogReader()
+        _ = try await reader.nextPage()
+        accountManager.fetchAuditLogStub = AuditLogPage(entries: [auditLogEntry("login", .login, 1)], after: nil, before: nil)
+        let freshReader = try syncService.makeAuditLogReader()
+        let fresh = try await freshReader.nextPage()
+        let older = try await reader.nextPage()
+        XCTAssertEqual(fresh.events.first?.device.name, "Legacy")
+        XCTAssertEqual(older.events.first?.device.name, "Enriched")
+
+        let previousAccount = SyncAccount.mock
+        (dependencies.secureStore as! SecureStorageStub).theAccount = nil
+        let calls = accountManager.fetchAuditLogCalls.count
+        do {
+            _ = try syncService.makeAuditLogReader()
+            XCTFail("Expected missing account")
+        } catch {
+            XCTAssertEqual(error as? SyncError, .accountNotFound)
+        }
+        // A reader created before logout must not issue another request with the old account.
+        (dependencies.secureStore as! SecureStorageStub).theAccount = previousAccount
+        accountManager.fetchAuditLogStub = AuditLogPage(entries: [], after: nil, before: "older")
+        let pendingReader = try syncService.makeAuditLogReader()
+        (dependencies.secureStore as! SecureStorageStub).theAccount = nil
+        do {
+            _ = try await pendingReader.nextPage()
+            XCTFail("Expected the old account reader to be rejected")
+        } catch is CancellationError {
+            // Expected.
+        }
+        XCTAssertEqual(accountManager.fetchAuditLogCalls.count, calls)
+    }
+
+    @MainActor
+    func testAuditLogReaderDiscardsAuthenticationFailureAfterAccountChanges() async throws {
+        let secureStore = dependencies.secureStore as! SecureStorageStub
+        let accountManager = dependencies.account as! AccountManagingMock
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let reader = try syncService.makeAuditLogReader()
+        let replacement = SyncAccount(deviceId: "new-device", deviceName: "New Device", deviceType: "phone", userId: "new-account",
+                                      primaryKey: Data(), secretKey: Data(), token: nil, state: .active)
+        accountManager.fetchAuditLogHandler = { _, _, _ in
+            secureStore.theAccount = replacement
+            throw SyncError.unexpectedStatusCode(401)
+        }
+
+        do {
+            _ = try await reader.nextPage()
+            XCTFail("Expected the old account's response to be discarded")
+        } catch is CancellationError {
+            // Expected: an old request must not log out the replacement account.
+        }
+        XCTAssertEqual(secureStore.theAccount?.userId, replacement.userId)
+    }
+
+    @MainActor
+    private func auditLogReader(pages: [AuditLogPage]) -> SyncAuditLogReader {
+        var remainingPages = pages
+        return SyncAuditLogReader(account: .mock) { _, _ in remainingPages.removeFirst() }
+    }
+
+    private func auditLogEntry(_ id: String, _ type: AuditLogEventType, _ time: TimeInterval,
+                               name: String = "Legacy", deviceID: String = "device", hasInfo: Bool = false) -> AuditLogEntryDecodingResult {
+        .decoded(AuditLogEvent(id: id, type: type, occurredAt: Date(timeIntervalSince1970: time),
+                              device: RegisteredDevice(id: deviceID, name: name, type: "phone", credentialId: "3party"),
+                              actor: nil, hasDeviceInfo: hasInfo, snapshotDecryptionFailure: nil))
+    }
 
     func testRecoveryCodeWhenScopedAccessCredentialsAndPairingV2CodeAreEnabledReturnsV2Code() throws {
         dependencies.isScopedAccessCredentialsEnabled = { true }
@@ -197,7 +498,7 @@ final class DDGSyncTests: XCTestCase {
         syncService.scheduler.requestSyncImmediately()
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 1)
+        wait(for: syncExpectations, timeout: 1)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -235,7 +536,7 @@ final class DDGSyncTests: XCTestCase {
         syncService.scheduler.requestSyncImmediately()
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 5)
+        wait(for: syncExpectations, timeout: 5)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -278,7 +579,7 @@ final class DDGSyncTests: XCTestCase {
 
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 5)
+        wait(for: syncExpectations, timeout: 5)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -313,7 +614,7 @@ final class DDGSyncTests: XCTestCase {
 
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 1)
+        wait(for: syncExpectations, timeout: 1)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -361,7 +662,7 @@ final class DDGSyncTests: XCTestCase {
         syncService.scheduler.requestSyncImmediately()
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 5)
+        wait(for: syncExpectations, timeout: 5)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -409,7 +710,7 @@ final class DDGSyncTests: XCTestCase {
         syncService.scheduler.requestSyncImmediately()
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 1)
+        wait(for: syncExpectations, timeout: 1)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -445,7 +746,7 @@ final class DDGSyncTests: XCTestCase {
         syncService.scheduler.requestSyncImmediately()
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 0.1)
+        wait(for: syncExpectations, timeout: 0.1)
 
         XCTAssertEqual(recordedEvents, [])
 
@@ -470,7 +771,7 @@ final class DDGSyncTests: XCTestCase {
         syncService.scheduler.requestSyncImmediately()
         syncService.scheduler.resumeSyncQueue()
 
-        waitForExpectations(timeout: 0.1)
+        wait(for: syncExpectations, timeout: 0.1)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -500,7 +801,7 @@ final class DDGSyncTests: XCTestCase {
         syncService.scheduler.requestSyncImmediately()
         try dependencies.secureStore.removeAccount()
 
-        waitForExpectations(timeout: 5)
+        wait(for: syncExpectations, timeout: 5)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -531,7 +832,7 @@ final class DDGSyncTests: XCTestCase {
 
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 2)
+        wait(for: syncExpectations, timeout: 2)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -561,7 +862,7 @@ final class DDGSyncTests: XCTestCase {
 
         syncService.scheduler.requestSyncImmediately()
 
-        waitForExpectations(timeout: 5)
+        wait(for: syncExpectations, timeout: 5)
 
         XCTAssertEqual(recordedEvents, [
             .started(1),
@@ -584,6 +885,112 @@ final class DDGSyncTests: XCTestCase {
         XCTAssertEqual(syncService.authState, .active)
         XCTAssertNotNil((dependencies.secureStore as! SecureStorageStub).theAccount)
         XCTAssertEqual((dependencies.errorEvents as! MockErrorHandler).handledErrors, [])
+    }
+
+    func testAuditLogAccountIdentifierDistinguishesMissingAccountFromStorageFailure() throws {
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let store = try XCTUnwrap(dependencies.secureStore as? SecureStorageStub)
+        let account = store.theAccount
+        XCTAssertEqual(try syncService.auditLogAccountIdentifier(), account?.userId)
+        store.theAccount = nil
+        XCTAssertNil(try syncService.auditLogAccountIdentifier())
+
+        store.theAccount = account
+        store.mockReadError = .failedToReadSecureStore(status: -25308)
+        XCTAssertThrowsError(try syncService.auditLogAccountIdentifier()) { error in
+            XCTAssertEqual(error as? SyncError, .failedToReadSecureStore(status: -25308))
+        }
+        XCTAssertEqual(store.theAccount?.userId, account?.userId)
+    }
+
+    @MainActor
+    func testAuditLogReaderPropagatesAccountStorageFailure() async throws {
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let store = try XCTUnwrap(dependencies.secureStore as? SecureStorageStub)
+        let reader = try syncService.makeAuditLogReader()
+        store.mockReadError = .failedToReadSecureStore(status: -25308)
+
+        do {
+            _ = try await reader.nextPage()
+            XCTFail("Expected account storage failure")
+        } catch {
+            XCTAssertEqual(error as? SyncError, .failedToReadSecureStore(status: -25308))
+        }
+        XCTAssertNotNil(store.theAccount)
+    }
+
+    func testAuditLogReviewStateDecodesPersistedFields() throws {
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let accountID = SyncAccount.mock.userId
+        let key = "\(DDGSync.Constants.auditLogReviewStateKey).\(accountID)"
+        let fixtures: [(String, SyncAuditLogReviewState)] = [
+            (#"{"reviewedThrough":12345,"isInitialized":true}"#,
+             SyncAuditLogReviewState(reviewedThrough: Date(timeIntervalSinceReferenceDate: 12345), isInitialized: true)),
+            (#"{"isInitialized":true}"#,
+             SyncAuditLogReviewState(reviewedThrough: nil, isInitialized: true)),
+            (#"{"reviewedThrough":null,"isInitialized":false}"#,
+             SyncAuditLogReviewState(reviewedThrough: nil, isInitialized: false))
+        ]
+        for (json, expected) in fixtures {
+            try dependencies.keyValueStore.set(Data(json.utf8), forKey: key)
+            XCTAssertEqual(try syncService.auditLogReviewState(for: accountID), expected)
+        }
+    }
+
+    func testAuditLogReviewStateIsAccountScopedAndDebugResetCanMoveItBackwards() throws {
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let futureDate = Date().addingTimeInterval(365 * 24 * 60 * 60)
+        let reviewState = SyncAuditLogReviewState(reviewedThrough: futureDate, isInitialized: true)
+        try syncService.setAuditLogReviewState(reviewState, for: SyncAccount.mock.userId)
+
+        XCTAssertEqual(try syncService.auditLogReviewState(for: SyncAccount.mock.userId), reviewState)
+        XCTAssertNil(try syncService.auditLogReviewState(for: "another-account"))
+        try syncService.setAuditLogReviewState(SyncAuditLogReviewState(reviewedThrough: Date(), isInitialized: true),
+                                                 for: SyncAccount.mock.userId)
+        XCTAssertEqual(try syncService.auditLogReviewState(for: SyncAccount.mock.userId), reviewState)
+
+        let resetDate = Date(timeIntervalSince1970: 12345)
+        try syncService.resetAuditLogReviewStateForDebug(to: resetDate)
+        XCTAssertEqual(try syncService.auditLogReviewState(for: SyncAccount.mock.userId)?.reviewedThrough, resetDate)
+        XCTAssertLessThan(resetDate, futureDate)
+    }
+
+    func testAuditLogReviewStateIsClearedWhenAccountIsRemoved() throws {
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let account = SyncAccount.mock
+        try syncService.setAuditLogReviewState(SyncAuditLogReviewState(reviewedThrough: Date(), isInitialized: true), for: account.userId)
+        (dependencies.secureStore as! SecureStorageStub).theAccount = SyncAccount(deviceId: account.deviceId,
+                                                                                   deviceName: account.deviceName,
+                                                                                   deviceType: account.deviceType,
+                                                                                   userId: account.userId,
+                                                                                   primaryKey: account.primaryKey,
+                                                                                   secretKey: account.secretKey,
+                                                                                   token: account.token,
+                                                                                   state: .inactive)
+        syncService.initializeIfNeeded()
+
+        XCTAssertEqual(syncService.authState, .inactive)
+        XCTAssertNil(try (dependencies.secureStore as! SecureStorageStub).account())
+        XCTAssertNil(try syncService.auditLogReviewState(for: account.userId))
+    }
+
+    func testAccountRemovalContinuesWhenReviewStateCleanupFails() throws {
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+        let account = SyncAccount.mock
+        try syncService.setAuditLogReviewState(SyncAuditLogReviewState(reviewedThrough: Date(), isInitialized: true), for: account.userId)
+        (dependencies.secureStore as! SecureStorageStub).theAccount = SyncAccount(deviceId: account.deviceId,
+                                                                                   deviceName: account.deviceName,
+                                                                                   deviceType: account.deviceType,
+                                                                                   userId: account.userId,
+                                                                                   primaryKey: account.primaryKey,
+                                                                                   secretKey: account.secretKey,
+                                                                                   token: account.token,
+                                                                                   state: .inactive)
+        (dependencies.keyValueStore as! MockKeyValueFileStore).throwOnRemove = MockKeyValueFileStore.MockError.removeError
+        syncService.initializeIfNeeded()
+
+        XCTAssertEqual(syncService.authState, .inactive)
+        XCTAssertNil(try (dependencies.secureStore as! SecureStorageStub).account())
     }
 
     func testWhenLoginResponseContainsProtectedKeysThenAllKeysAreCached() async throws {
@@ -1057,111 +1464,92 @@ final class DDGSyncTests: XCTestCase {
         XCTAssertEqual(scopedAccess.recoverScopedPasswordCalls.count, 1)
     }
 
-    func testWhenWriteIsDisabledAndRenamingDeviceDuringMigrationThenLegacyRefreshRunsAfterCancellationAndMigrationIsRescheduled() async throws {
+    func testWhenWriteIsDisabledAndRenamingDuringMigrationThenMigrationIsCancelledBeforeLegacyPatch() async throws {
         dependencies.canWriteUnifiedDeviceList = { true }
-        dependencies.canUsePatchEndpointForLegacyDeviceRename = { false }
         let migrationStarted = expectation(description: "Device info migration started")
         let migrationFinished = expectation(description: "Device info migration finished")
-        let migrationRescheduled = expectation(description: "Device info migration rescheduled")
+        let legacyRenameStarted = expectation(description: "Legacy PATCH rename started")
         let (migrationCancellationGate, migrationCancellationContinuation) = AsyncStream<Void>.makeStream()
         defer { migrationCancellationContinuation.finish() }
         let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
         migrationCoordinator.migrateCurrentDeviceHandler = {
-            guard migrationCoordinator.calls.count == 1 else {
-                migrationRescheduled.fulfill()
-                return
-            }
             migrationStarted.fulfill()
             for await _ in migrationCancellationGate {}
             migrationFinished.fulfill()
         }
+        migrationCoordinator.renameCurrentDeviceHandler = {
+            legacyRenameStarted.fulfill()
+            return [.mock]
+        }
         dependencies.createDeviceInfoMigrationCoordinatorStub = migrationCoordinator
-        let renamedAccount = SyncAccount(
-            deviceId: SyncAccount.mock.deviceId,
-            deviceName: "Renamed Device",
-            deviceType: SyncAccount.mock.deviceType,
-            userId: SyncAccount.mock.userId,
-            primaryKey: SyncAccount.mock.primaryKey,
-            secretKey: SyncAccount.mock.secretKey,
-            token: SyncAccount.mock.token,
-            state: .active)
         let accountManager = try XCTUnwrap(dependencies.account as? AccountManagingMock)
-        accountManager.refreshTokenStub = LoginResult(account: renamedAccount, devices: [.mock])
         let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
         syncService.initializeIfNeeded()
         await fulfillment(of: [migrationStarted], timeout: 1)
         dependencies.canWriteUnifiedDeviceList = { false }
 
-        _ = try await syncService.updateDeviceName(renamedAccount.deviceName)
-        await fulfillment(of: [migrationFinished, migrationRescheduled], timeout: 1)
+        _ = try await syncService.updateDeviceName("Renamed Device")
+        await fulfillment(of: [migrationFinished, legacyRenameStarted], timeout: 1, enforceOrder: true)
 
-        XCTAssertTrue(accountManager.refreshTokenCalled)
-        XCTAssertTrue(migrationCoordinator.renameCalls.isEmpty)
-        XCTAssertEqual((dependencies.secureStore as? SecureStorageStub)?.theAccount?.deviceName, renamedAccount.deviceName)
-        XCTAssertEqual(migrationCoordinator.calls.count, 2)
-        XCTAssertEqual(migrationCoordinator.calls.last?.account.deviceName, renamedAccount.deviceName)
-        XCTAssertEqual(migrationCoordinator.resetCallCount, 0)
-    }
-
-    func testWhenWriteFlagChangesDuringLegacyRenameThenInitialStateDeterminesRoutingAndMigrationState() async throws {
-        var writeFlagEvaluationCount = 0
-        dependencies.canWriteUnifiedDeviceList = {
-            writeFlagEvaluationCount += 1
-            return writeFlagEvaluationCount > 1
-        }
-        dependencies.canUsePatchEndpointForLegacyDeviceRename = { false }
-        let migrationScheduled = expectation(description: "Device info migration scheduled")
-        let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
-        migrationCoordinator.migrateCurrentDeviceHandler = {
-            migrationScheduled.fulfill()
-        }
-        dependencies.createDeviceInfoMigrationCoordinatorStub = migrationCoordinator
-        let renamedAccount = SyncAccount(
-            deviceId: SyncAccount.mock.deviceId,
-            deviceName: "Renamed Device",
-            deviceType: SyncAccount.mock.deviceType,
-            userId: SyncAccount.mock.userId,
-            primaryKey: SyncAccount.mock.primaryKey,
-            secretKey: SyncAccount.mock.secretKey,
-            token: SyncAccount.mock.token,
-            state: .active)
-        let accountManager = try XCTUnwrap(dependencies.account as? AccountManagingMock)
-        accountManager.refreshTokenStub = LoginResult(account: renamedAccount, devices: [.mock])
-        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
-
-        _ = try await syncService.updateDeviceName(renamedAccount.deviceName)
-        await fulfillment(of: [migrationScheduled], timeout: 1)
-
-        XCTAssertEqual(writeFlagEvaluationCount, 1)
-        XCTAssertTrue(accountManager.refreshTokenCalled)
-        XCTAssertTrue(migrationCoordinator.renameCalls.isEmpty)
-        XCTAssertEqual(migrationCoordinator.resetCallCount, 0)
-    }
-
-    func testWhenRenamingDeviceFailsWithUnifiedWritesEnabledThenMigrationStateIsPreserved() async throws {
-        dependencies.canWriteUnifiedDeviceList = { true }
-        let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
-        migrationCoordinator.renameCurrentDeviceError = SyncError.noResponseBody
-        dependencies.createDeviceInfoMigrationCoordinatorStub = migrationCoordinator
-        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
-
-        do {
-            _ = try await syncService.updateDeviceName("Renamed Device")
-            XCTFail("Expected device rename to fail")
-        } catch SyncError.noResponseBody {
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-
-        XCTAssertEqual(migrationCoordinator.resetCallCount, 0)
-        XCTAssertTrue(migrationCoordinator.calls.isEmpty)
+        XCTAssertFalse(accountManager.loginCalled)
         XCTAssertEqual(migrationCoordinator.renameCalls.count, 1)
-        XCTAssertEqual(migrationCoordinator.renameCalls.first?.mode, .unified)
+        XCTAssertEqual(migrationCoordinator.renameCalls.first?.mode, .legacyOnly)
+        XCTAssertEqual(migrationCoordinator.calls.count, 1)
+        XCTAssertEqual(migrationCoordinator.resetCallCount, 0)
     }
 
-    func testWhenWriteIsDisabledAndLegacyPatchIsEnabledThenRenameOmitsUnifiedInfoWithoutRefreshingToken() async throws {
+    func testWhenWriteFlagChangesDuringLegacyRenameThenInitialStateDeterminesRouting() async throws {
         dependencies.canWriteUnifiedDeviceList = { false }
-        dependencies.canUsePatchEndpointForLegacyDeviceRename = { true }
+        let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
+        migrationCoordinator.renameCurrentDeviceHandler = { [weak self] in
+            self?.dependencies.canWriteUnifiedDeviceList = { true }
+            return [.mock]
+        }
+        dependencies.createDeviceInfoMigrationCoordinatorStub = migrationCoordinator
+        let accountManager = try XCTUnwrap(dependencies.account as? AccountManagingMock)
+        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+
+        _ = try await syncService.updateDeviceName("Renamed Device")
+
+        XCTAssertFalse(accountManager.loginCalled)
+        XCTAssertEqual(migrationCoordinator.renameCalls.count, 1)
+        XCTAssertEqual(migrationCoordinator.renameCalls.first?.mode, .legacyOnly)
+        XCTAssertTrue(migrationCoordinator.calls.isEmpty)
+        XCTAssertEqual(migrationCoordinator.resetCallCount, 0)
+    }
+
+    func testWhenRenamePatchFailsThenErrorIsReturnedWithoutLoginOrAccountChanges() async throws {
+        for unifiedWriteEnabled in [false, true] {
+            dependencies.canWriteUnifiedDeviceList = { unifiedWriteEnabled }
+            let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
+            migrationCoordinator.renameCurrentDeviceError = SyncError.noResponseBody
+            dependencies.createDeviceInfoMigrationCoordinatorStub = migrationCoordinator
+            let accountManager = try XCTUnwrap(dependencies.account as? AccountManagingMock)
+            let originalAccount = (dependencies.secureStore as? SecureStorageStub)?.theAccount
+            let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
+
+            do {
+                _ = try await syncService.updateDeviceName("Renamed Device")
+                XCTFail("Expected device rename to fail")
+            } catch SyncError.noResponseBody {
+            } catch {
+                XCTFail("Unexpected error: \(error)")
+            }
+
+            XCTAssertFalse(accountManager.loginCalled)
+            let storedAccount = (dependencies.secureStore as? SecureStorageStub)?.theAccount
+            XCTAssertEqual(storedAccount?.deviceId, originalAccount?.deviceId)
+            XCTAssertEqual(storedAccount?.deviceName, originalAccount?.deviceName)
+            XCTAssertEqual(storedAccount?.token, originalAccount?.token)
+            XCTAssertEqual(migrationCoordinator.resetCallCount, 0)
+            XCTAssertTrue(migrationCoordinator.calls.isEmpty)
+            XCTAssertEqual(migrationCoordinator.renameCalls.count, 1)
+            XCTAssertEqual(migrationCoordinator.renameCalls.first?.mode, unifiedWriteEnabled ? .unified : .legacyOnly)
+        }
+    }
+
+    func testWhenWriteIsDisabledThenRenameUsesLegacyPatchWithoutLogin() async throws {
+        dependencies.canWriteUnifiedDeviceList = { false }
         let expectedDevices = [RegisteredDevice(id: "renamed-device", name: "Renamed Device", type: "iOS")]
         let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
         migrationCoordinator.renameCurrentDeviceStub = expectedDevices
@@ -1172,14 +1560,14 @@ final class DDGSyncTests: XCTestCase {
         let devices = try await syncService.updateDeviceName("Renamed Device")
 
         XCTAssertEqual(devices.map(\.id), expectedDevices.map(\.id))
-        XCTAssertFalse(accountManager.refreshTokenCalled)
+        XCTAssertFalse(accountManager.loginCalled)
         XCTAssertEqual(migrationCoordinator.renameCalls.count, 1)
         XCTAssertEqual(migrationCoordinator.renameCalls.first?.name, "Renamed Device")
         XCTAssertEqual(migrationCoordinator.renameCalls.first?.account.deviceId, SyncAccount.mock.deviceId)
         XCTAssertEqual(migrationCoordinator.renameCalls.first?.mode, .legacyOnly)
     }
 
-    func testWhenWriteIsEnabledThenRenameUsesUnifiedUpdateWithoutRefreshingToken() async throws {
+    func testWhenWriteIsEnabledThenRenameUsesUnifiedPatchWithoutLogin() async throws {
         dependencies.canWriteUnifiedDeviceList = { true }
         let expectedDevices = [RegisteredDevice(id: "renamed-device", name: "Renamed Device", type: "iOS")]
         let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
@@ -1191,7 +1579,7 @@ final class DDGSyncTests: XCTestCase {
         let devices = try await syncService.updateDeviceName("Renamed Device")
 
         XCTAssertEqual(devices.map(\.id), expectedDevices.map(\.id))
-        XCTAssertFalse(accountManager.refreshTokenCalled)
+        XCTAssertFalse(accountManager.loginCalled)
         XCTAssertEqual(migrationCoordinator.renameCalls.count, 1)
         XCTAssertEqual(migrationCoordinator.renameCalls.first?.name, "Renamed Device")
         XCTAssertEqual(migrationCoordinator.renameCalls.first?.account.deviceId, SyncAccount.mock.deviceId)
@@ -1342,7 +1730,6 @@ final class DDGSyncTests: XCTestCase {
 
     func testWhenRenameWithoutUnifiedInfoReturns401ThenExistingUnauthenticatedHandlingLogsOut() async throws {
         dependencies.canWriteUnifiedDeviceList = { false }
-        dependencies.canUsePatchEndpointForLegacyDeviceRename = { true }
         let migrationCoordinator = DeviceInfoMigrationCoordinatingMock()
         migrationCoordinator.renameCurrentDeviceError = SyncError.unexpectedStatusCode(401)
         dependencies.createDeviceInfoMigrationCoordinatorStub = migrationCoordinator
@@ -1361,24 +1748,6 @@ final class DDGSyncTests: XCTestCase {
         XCTAssertNil((dependencies.secureStore as? SecureStorageStub)?.theAccount)
         XCTAssertEqual(syncService.authState, .inactive)
         XCTAssertEqual(migrationCoordinator.resetCallCount, 1)
-    }
-
-    func testWhenRefreshResponseContainsRecoverableScopedPasswordThenScopedPasswordIsCached() async throws {
-        dependencies.canUsePatchEndpointForLegacyDeviceRename = { false }
-        let scopedPassword = Data(repeating: 7, count: 32)
-        (dependencies.account as? AccountManagingMock)?.refreshTokenStub = LoginResult(
-            account: .mock,
-            devices: [.mock],
-            accessCredentials: [AccessCredential(id: "3party", scope: "sync", encrypted3PartyCredential: "encrypted")]
-        )
-        let scopedAccess = try XCTUnwrap(dependencies.scopedAccess as? ScopedAccessCredentialManagingMock)
-        scopedAccess.recoverScopedPasswordStub = scopedPassword
-        let syncService = DDGSync(dataProvidersSource: dataProvidersSource, dependencies: dependencies)
-
-        _ = try await syncService.updateDeviceName("Updated iPhone")
-
-        XCTAssertEqual((dependencies.secureStore as? SecureStorageStub)?.theScopedPassword, scopedPassword)
-        XCTAssertEqual(scopedAccess.recoverScopedPasswordCalls.count, 1)
     }
 
     func testWhenDisconnectRemovesAccountThenScopedPasswordAndProtectedKeysAreCleared() async throws {

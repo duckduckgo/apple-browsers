@@ -148,6 +148,8 @@ class SuggestionTrayViewController: UIViewController {
     private let featureDiscovery: FeatureDiscovery
     private let hideBorder: Bool
     private let autocompletePixels = AutocompleteSuggestionsPixels()
+    /// Reset with each Duck.ai list, so `autocomplete_duckai_shown` fires once per focus.
+    private var hasReportedPopoverDuckAIShown = false
 
     var coversFullScreen: Bool = false
 
@@ -163,6 +165,9 @@ class SuggestionTrayViewController: UIViewController {
         return autocompleteController?.selectedSuggestion
     }
 
+    var hasKeyboardSelectedSuggestion: Bool {
+        selectedSuggestion != nil || autocompleteController?.highlightedSuggestion != nil
+    }
 
     enum SuggestionType: Equatable {
 
@@ -324,6 +329,7 @@ class SuggestionTrayViewController: UIViewController {
         case .duckAISuggestions:
             removeNewTabPage(animated: false)
             setPopoverMode(.duckAI)
+            reportDuckAISuggestionsShown()
         case .favorites:
             if isPad {
                 removeAutocomplete(animated: animated)
@@ -347,6 +353,7 @@ class SuggestionTrayViewController: UIViewController {
     }
 
     func didHide(animated: Bool) {
+        hasReportedPopoverDuckAIShown = false
         removeAutocomplete(animated: animated)
         removeNewTabPage(animated: animated)
         teardownPopoverDuckAIController()
@@ -480,7 +487,6 @@ class SuggestionTrayViewController: UIViewController {
         let dependencies = newTabPageDependencies
         let controller = NewTabPageViewController(
             isFocussedState: true,
-            dismissKeyboardOnScroll: aiChatSettings.isAIChatSearchInputUserSettingsEnabled,
             tab: Tab(fireTab: tabsModelProvider().shouldCreateFireTabs),
             interactionModel: dependencies.favoritesModel,
             homePageMessagesConfiguration: dependencies.homePageMessagesConfiguration,
@@ -557,7 +563,8 @@ class SuggestionTrayViewController: UIViewController {
             requestRunner.run(request, completion: completion)
         }
         let loader = SearchSuggestionsLoader(dataSource: dataSource,
-                                             useUnifiedURLPrediction: featureFlagger.isFeatureOn(.unifiedURLPredictor))
+                                             useUnifiedURLPrediction: featureFlagger.isFeatureOn(.unifiedURLPredictor),
+                                             featureFlagger: featureFlagger)
         let querySubject = CurrentValueSubject<String, Never>("")
         let source = SearchSuggestionsSource(loader: loader,
                                              query: { querySubject.value },
@@ -669,6 +676,13 @@ class SuggestionTrayViewController: UIViewController {
         if let height = popoverContentHeights[mode] {
             autocompleteDidChangeContentHeight(height: height)
         }
+    }
+
+    /// The host reveals the Duck.ai list only with rows in it; counted once per focus session, which `didHide` ends.
+    private func reportDuckAISuggestionsShown() {
+        guard popoverDuckAIHasContent, !hasReportedPopoverDuckAIShown else { return }
+        hasReportedPopoverDuckAIShown = true
+        autocompletePixels.fireDuckAIShownPixel()
     }
 
     private func applyPopoverContentHeight(_ height: CGFloat, from mode: PopoverSuggestionsMode) {

@@ -28,6 +28,7 @@ final class WebExtensionLoadingMock: WebExtensionLoading {
     var loadWebExtensionCalled = false
     var loadWebExtensionsCalled = false
     var unloadExtensionCalled = false
+    private(set) var unloadCallCount = 0
     var reloadWebExtensionCalled = false
     var loadedIdentifiers: [String] = []
     var unloadedIdentifier: String?
@@ -35,11 +36,21 @@ final class WebExtensionLoadingMock: WebExtensionLoading {
     var mockLoadResults: [Result<WebExtensionLoadResult, Error>] = []
     var mockError: Error?
     var mockUnloadError: Error?
+    /// Runs while `loadWebExtensions` or `reloadWebExtension` is in progress, before it returns.
+    var loadHandler: (@MainActor (String, WKWebExtensionController) async throws -> Void)?
 
     private var createdTestExtensions: [URL] = []
 
+    @MainActor
     @discardableResult
     func loadWebExtension(identifier: String, into controller: WKWebExtensionController) async throws -> WebExtensionLoadResult {
+        try await loadWebExtension(identifier: identifier, into: controller, beforeActivation: { _ in })
+    }
+
+    @MainActor
+    @discardableResult
+    func loadWebExtension(identifier: String, resourceIdentifier: String?, into controller: WKWebExtensionController,
+                          beforeActivation: @MainActor (WKWebExtension) throws -> Void) async throws -> WebExtensionLoadResult {
         loadWebExtensionCalled = true
         loadedIdentifiers.append(identifier)
 
@@ -47,28 +58,16 @@ final class WebExtensionLoadingMock: WebExtensionLoading {
             throw mockError
         }
 
-        let result: WebExtensionLoadResult
-        let context: WKWebExtensionContext
-
-        if let mockLoadResult = mockLoadResult {
-            result = mockLoadResult
-            let testExtensionURL = try createTestWebExtension()
-            let mockExtension = try await WKWebExtension(resourceBaseURL: testExtensionURL)
-            context = await WKWebExtensionContext(for: mockExtension)
-        } else {
-            let testExtensionURL = try createTestWebExtension()
-            let mockExtension = try await WKWebExtension(resourceBaseURL: testExtensionURL)
-            context = await WKWebExtensionContext(for: mockExtension)
-            result = WebExtensionLoadResult(
-                identifier: identifier,
-                filename: testExtensionURL.lastPathComponent,
-                displayName: mockExtension.displayName,
-                version: mockExtension.version
-            )
-        }
+        let testExtensionURL = try createTestWebExtension()
+        let mockExtension = try await WKWebExtension(resourceBaseURL: testExtensionURL)
+        try beforeActivation(mockExtension)
+        let context = WKWebExtensionContext(for: mockExtension)
+        let result = mockLoadResult ?? WebExtensionLoadResult(identifier: identifier, filename: testExtensionURL.lastPathComponent,
+                                                            displayName: mockExtension.displayName, version: mockExtension.version)
 
         // Notify delegate before returning (simulating the real loader's behavior)
         delegate?.webExtensionLoader(self, willLoad: context, identifier: identifier)
+        try beforeActivation(mockExtension)
 
         return result
     }
@@ -76,11 +75,15 @@ final class WebExtensionLoadingMock: WebExtensionLoading {
     func loadWebExtensions(identifiers: [String], into controller: WKWebExtensionController) async -> [Result<WebExtensionLoadResult, Error>] {
         loadWebExtensionsCalled = true
         loadedIdentifiers = identifiers
+        for identifier in identifiers {
+            try? await loadHandler?(identifier, controller)
+        }
         return mockLoadResults
     }
 
     func unloadExtension(identifier: String, from controller: WKWebExtensionController) throws {
         unloadExtensionCalled = true
+        unloadCallCount += 1
         unloadedIdentifier = identifier
 
         if let mockUnloadError = mockUnloadError {
@@ -95,6 +98,7 @@ final class WebExtensionLoadingMock: WebExtensionLoading {
         if let mockError = mockError {
             throw mockError
         }
+        try await loadHandler?(identifier, controller)
     }
 
     // MARK: - Test Helper

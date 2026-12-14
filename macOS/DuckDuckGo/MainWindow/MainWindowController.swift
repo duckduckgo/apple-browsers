@@ -20,10 +20,12 @@ import Cocoa
 import Combine
 import Common
 import ConcurrencyExtensions
+import FeatureFlags_macOS
 import FoundationExtensions
 import os.log
 import PixelKit
 import PrivacyConfig
+import WebKit
 
 @MainActor
 final class MainWindowController: NSWindowController {
@@ -39,7 +41,6 @@ final class MainWindowController: NSWindowController {
     let themeManager: ThemeManaging
     var themeUpdateCancellable: AnyCancellable?
 
-    private let featureFlagger: FeatureFlagger?
     private weak var windowControllersManager: WindowControllersManager?
 
     private(set) var lastWindowDidBecomeKeyTimestamp: TimeInterval = 0
@@ -57,8 +58,8 @@ final class MainWindowController: NSWindowController {
          fireWindowOpenTrigger: FireWindowOpenTrigger? = nil,
          fireViewModel: FireViewModel,
          themeManager: ThemeManaging,
-         featureFlagger: FeatureFlagger? = nil,
-         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager) {
+         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager,
+         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger) {
 
         // Compute initial window frame
         let frame = InitialWindowFrameProvider.initialFrame()
@@ -79,8 +80,8 @@ final class MainWindowController: NSWindowController {
         fireWindowSession?.addWindow(window)
 
         self.themeManager = themeManager
-        self.featureFlagger = featureFlagger
         self.windowControllersManager = windowControllersManager
+        self.featureFlagger = featureFlagger
 
         super.init(window: window)
 
@@ -167,41 +168,14 @@ final class MainWindowController: NSWindowController {
         startOnboardingIfNeeded()
     }
 
-    /// Automation runs and overridden onboarding would enrol without being real first runs.
-    private var isEligibleForNonBlockingExperiment: Bool {
-        let launchOptions = LaunchOptionsHandler()
-        guard !launchOptions.isAutomationSession,
-              case .notOverridden = launchOptions.onboardingStatus else { return false }
-        return true
-    }
-
     private func startOnboardingIfNeeded() {
         guard shouldShowOnboarding, let selectedTab = mainViewController.tabCollectionViewModel.selectedTabViewModel?.tab else {
             return
         }
 
-        let experiment = featureFlagger.map(OnboardingNonBlockingExperiment.init)
-        if isEligibleForNonBlockingExperiment {
-            experiment?.enroll()
-        }
-        let isNonBlocking = experiment?.isNonBlocking == true
-        if isNonBlocking, windowControllersManager?.hasOnboardingTab == true {
-            return
-        }
-
         selectedTab.startOnboarding()
-        configureOnboardingInteraction(for: selectedTab, isNonBlocking: isNonBlocking)
-    }
-
-    private func configureOnboardingInteraction(for tab: Tab, isNonBlocking: Bool) {
-        if isNonBlocking {
-            // Track the source before selection can change or the page can be closed.
-            windowControllersManager?.setOnboardingTab(tab)
-            tab.onboardingActionsManager?.installNonBlockingHandlers()
-        } else {
-            // Lock immediately to avoid flicker while the onboarding script loads.
-            userInteraction(prevented: true)
-        }
+        // Lock immediately to avoid flicker while the onboarding script loads.
+        windowControllersManager?.setUserInteractionLock(.locked())
     }
 
     private func subscribeToResolutionChange() {
@@ -289,9 +263,16 @@ final class MainWindowController: NSWindowController {
         moveTabBarView(toTitlebarView: true)
     }
 
+    private let featureFlagger: FeatureFlagger
+    private var trafficLightAlphaObserver: TrafficLightAlphaObserver?
     private var trafficLightsAlphaCancellables = [AnyCancellable]()
     private func subscribeToTrafficLightsAlpha() {
         guard let window else {
+            return
+        }
+
+        if featureFlagger.isFeatureOn(.trafficLightObserver) {
+            trafficLightAlphaObserver = TrafficLightAlphaObserver(window: window)
             return
         }
 
@@ -335,24 +316,22 @@ final class MainWindowController: NSWindowController {
                     didMoveTabBarForFireAnimation = true
                 } else if burningData == nil, didMoveTabBarForFireAnimation {
                     moveTabBarView(toTitlebarView: true)
-                    setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
                     didMoveTabBarForFireAnimation = false
                 }
             }
     }
 
-    func userInteraction(prevented: Bool, forBurning: Bool = false) {
-        mainViewController.userInteraction(prevented: prevented)
+    func userInteraction(lock: UserInteractionLock) {
+        mainViewController.userInteraction(lock: lock)
 
-        NSApplication.shared.mainMenuTyped.menuItemsForUserPrevention.forEach { $0.isEnabled = !prevented }
+        NSApplication.shared.mainMenuTyped.menuItemsForUserPrevention.forEach { $0.isEnabled = !lock.isLocked }
+    }
 
-        guard forBurning else { return }
-        if prevented {
-            window?.styleMask.remove(.closable)
-            mainViewController.view.makeMeFirstResponder()
-        } else {
-            window?.styleMask.update(with: .closable)
-            mainViewController.adjustFirstResponder()
+    /// Replaces the window's tabs even while it's locked, then locks the new tab too.
+    func replaceTabs(with tab: Tab) {
+        mainViewController.tabCollectionViewModel.removeAllTabs(andAppend: tab, forceChange: true)
+        if let lock = windowControllersManager?.userInteractionLock {
+            userInteraction(lock: lock)
         }
     }
 
@@ -369,6 +348,9 @@ final class MainWindowController: NSWindowController {
             // https://app.asana.com/1/137249556945/project/1201048563534612/task/1209999815083499?focus=true
             newParentView.layer?.masksToBounds = true
             newParentView.addSubview(tabBarViewController.view)
+            // The toolbar may have been rebuilt (e.g. when the tab bar is shown again in or after full screen),
+            // so restore the titlebar's opaque background whenever the tab bar is placed back into it.
+            setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
         } else {
             newParentView.addSubview(tabBarViewController.view, positioned: .below, relativeTo: mainViewController.fireViewController.view)
         }
@@ -608,32 +590,14 @@ extension MainWindowController: NSWindowDelegate {
         // Push the Window Controller into current autorelease pool so it‘s released when the event loop pass ends
         _=Unmanaged.passRetained(self).autorelease()
 
-        let windowControllersManager = Application.appDelegate.windowControllersManager
+        let windowControllersManager = self.windowControllersManager ?? Application.appDelegate.windowControllersManager
         if #available(macOS 15.4, *), let webExtensionManager = NSApp.delegateTyped.webExtensionManager {
-            // Shared pinned tabs remain open when another window still contains the same Tab instance.
-            let tabsInRemainingWindows = windowControllersManager.mainWindowControllers
-                .filter { $0 !== self }
-                .flatMap { windowController in
-                    windowController.mainViewController.tabCollectionViewModel.loadedPinnedTabs
-                        + windowController.mainViewController.tabCollectionViewModel.loadedTabs
-                }
-            // Shared pinned tabs are owned by the app-level manager and survive even when the last
-            // window closes. They must stay registered with WebKit until they are actually removed.
-            let sharedPinnedTabs = windowControllersManager.pinnedTabsManagerProvider.pinnedTabsMode == .shared
-                ? windowControllersManager.pinnedTabsManagerProvider.currentPinnedTabManagers.flatMap(\.tabCollection.loadedTabs)
-                : []
-            let tabsInClosingWindow = mainViewController.tabCollectionViewModel.loadedPinnedTabs
-                + mainViewController.tabCollectionViewModel.loadedTabs
-
-            for tab in Self.tabsToCloseForWebExtensions(
-                in: tabsInClosingWindow,
-                retainedByOpenWindows: tabsInRemainingWindows,
-                retainedBySharedPinnedTabs: sharedPinnedTabs
-            ) {
+            for tab in webExtensionTabsClosing(with: windowControllersManager) {
                 webExtensionManager.eventsListener.didCloseTab(tab, windowIsClosing: true)
             }
         }
 
+        // Unregister before didCloseWindow so WebKit's tab queries recognize this window as closing.
         windowControllersManager.unregister(self)
 
         if #available(macOS 15.4, *), let webExtensionManager = NSApp.delegateTyped.webExtensionManager {
@@ -650,6 +614,36 @@ extension MainWindowController: NSWindowDelegate {
 
         burnAndClose(window)
         return false
+    }
+
+    @available(macOS 15.4, *)
+    func webExtensionTabsForClosingWindow(in context: WKWebExtensionContext) -> [Tab]? {
+        // WebKit removes the window from openWindows before querying its tabs in didCloseWindow.
+        // On opening, it adds the window first, even before our window manager registers it.
+        let windowControllersManager = self.windowControllersManager ?? Application.appDelegate.windowControllersManager
+        var isWindowClosing: Bool {
+            // windowWillClose unregisters this controller before notifying WebKit via didCloseWindow.
+            !windowControllersManager.mainWindowControllers.contains(where: { $0 === self })
+        }
+        guard isWindowClosing,
+              !context.openWindows.contains(where: { $0 === self }) else { return nil }
+
+        return webExtensionTabsClosing(with: windowControllersManager)
+    }
+
+    /// Tabs that genuinely close with this window; shared pins and tabs retained by another window survive.
+    private func webExtensionTabsClosing(with windowControllersManager: WindowControllersManager) -> [Tab] {
+        let tabsInRemainingWindows = windowControllersManager.mainWindowControllers
+            .filter { $0 !== self }
+            .flatMap { $0.mainViewController.tabCollectionViewModel.loadedPinnedTabs + $0.mainViewController.tabCollectionViewModel.loadedTabs }
+        // App-level shared pins survive even when the last window closes.
+        let sharedPinnedTabs = windowControllersManager.pinnedTabsManagerProvider.pinnedTabsMode == .shared
+            ? windowControllersManager.pinnedTabsManagerProvider.currentPinnedTabManagers.flatMap(\.tabCollection.loadedTabs)
+            : []
+        return Self.tabsToCloseForWebExtensions(
+            in: mainViewController.tabCollectionViewModel.loadedPinnedTabs + mainViewController.tabCollectionViewModel.loadedTabs,
+            retainedByOpenWindows: tabsInRemainingWindows,
+            retainedBySharedPinnedTabs: sharedPinnedTabs)
     }
 
     static func tabsToCloseForWebExtensions(in closingWindow: [Tab],

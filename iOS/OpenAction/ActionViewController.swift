@@ -17,12 +17,11 @@
 //  limitations under the License.
 //
 
-import Common
-import UIKit
+import AppRouting
+import InstallStatistics
 import MobileCoreServices
-import Core
+import UIKit
 import UniformTypeIdentifiers
-import os.log
 
 class ActionViewController: UIViewController {
 
@@ -33,13 +32,13 @@ class ActionViewController: UIViewController {
             for provider in item.attachments ?? [] {
 
                 if provider.hasItemConformingToTypeIdentifier(UTType.text.identifier) {
+                    let isPad = UIDevice.current.userInterfaceIdiom == .pad
                     provider.loadItem(forTypeIdentifier: UTType.text.identifier, options: nil) { text, _ in
                         guard let text = text as? String else { return }
-                        guard let url = URL.makeSearchURL(text: text) else {
-                            Logger.lifecycle.error("Couldn‘t form URL for query “\(text, privacy: .public)”")
-                            return
+                        let searchURLBuilder = SearchURLBuilder(isPad: isPad) {
+                            StatisticsUserDefaults().atbWithVariant
                         }
-                        self.launchBrowser(withUrl: url)
+                        self.launchBrowser(withUrl: searchURLBuilder.makeSearchURL(query: text))
                     }
                     break
                 }

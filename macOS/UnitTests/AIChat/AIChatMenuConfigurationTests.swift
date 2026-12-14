@@ -230,6 +230,29 @@ class AIChatMenuConfigurationTests: XCTestCase {
         XCTAssertFalse(result, "Automatic Page Context should be disabled when storage is false and feature flag is enabled.")
     }
 
+    func testAutoAttachFlagSendsPageContextAutomaticallyWhateverTheStoredSetting() {
+        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: true,
+                                       FeatureFlag.aiChatPageContextAutoAttach.rawValue: true]
+        mockStorage.shouldAutomaticallySendPageContext = false
+
+        XCTAssertTrue(configuration.shouldAutomaticallySendPageContext)
+        XCTAssertEqual(configuration.shouldAutomaticallySendPageContextTelemetryValue, true)
+    }
+
+    func testAutoAttachFlagStillRequiresThePageContextFlag() {
+        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContextAutoAttach.rawValue: true]
+
+        XCTAssertFalse(configuration.shouldAutomaticallySendPageContext)
+    }
+
+    func testAutoAttachFlagStillRequiresAIFeatures() {
+        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: true,
+                                       FeatureFlag.aiChatPageContextAutoAttach.rawValue: true]
+        mockStorage.isAIFeaturesEnabled = false
+
+        XCTAssertFalse(configuration.shouldAutomaticallySendPageContext)
+    }
+
     func testShouldDisplayTranslationMenuItemWhenApplicationMenuShortcutIsEnabled() {
         remoteSettings.isAIChatEnabled = true
         mockStorage.isAIFeaturesEnabled = true
@@ -300,10 +323,29 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         }
     }
 
+    var showSelectionTools: Bool = true {
+        didSet {
+            showSelectionToolsSubject.send(showSelectionTools)
+        }
+    }
+
+    var showSelectionToolsExpanded: Bool = true {
+        didSet {
+            showSelectionToolsExpandedSubject.send(showSelectionToolsExpanded)
+        }
+    }
+
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
 
+    var pageSummariesModel: AIChatPageSummariesModel = .duckAI {
+        didSet {
+            pageSummariesModelSubject.send(pageSummariesModel)
+        }
+    }
+
+    private var pageSummariesModelSubject = PassthroughSubject<AIChatPageSummariesModel, Never>()
     private var isAIFeaturesEnabledSubject = PassthroughSubject<Bool, Never>()
     private var showShortcutOnNewTabPageSubject = PassthroughSubject<Bool, Never>()
     private var showShortcutInApplicationMenuSubject = PassthroughSubject<Bool, Never>()
@@ -312,6 +354,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     private var openAIChatInSidebarSubject = PassthroughSubject<Bool, Never>()
     private var shouldAutomaticallySendPageContextSubject = PassthroughSubject<Bool, Never>()
     private var showSearchAndDuckAIToggleSubject = PassthroughSubject<Bool, Never>()
+    private var showSelectionToolsSubject = PassthroughSubject<Bool, Never>()
+    private var showSelectionToolsExpandedSubject = PassthroughSubject<Bool, Never>()
 
     var isAIFeaturesEnabledPublisher: AnyPublisher<Bool, Never> {
         isAIFeaturesEnabledSubject.eraseToAnyPublisher()
@@ -345,6 +389,18 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         showSearchAndDuckAIToggleSubject.eraseToAnyPublisher()
     }
 
+    var showSelectionToolsPublisher: AnyPublisher<Bool, Never> {
+        showSelectionToolsSubject.eraseToAnyPublisher()
+    }
+
+    var showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> {
+        showSelectionToolsExpandedSubject.eraseToAnyPublisher()
+    }
+
+    var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
+        pageSummariesModelSubject.eraseToAnyPublisher()
+    }
+
     func reset() {
         isAIFeaturesEnabled = true
         showShortcutOnNewTabPage = false
@@ -355,9 +411,12 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = false
         shouldAutomaticallySendPageContext = false
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false
+        pageSummariesModel = .duckAI
     }
 
     func updateNewTabPageShortcutDisplay(to value: Bool) {

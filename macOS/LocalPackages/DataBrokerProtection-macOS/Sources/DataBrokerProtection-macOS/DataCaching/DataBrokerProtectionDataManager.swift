@@ -211,9 +211,21 @@ extension DataBrokerProtectionDataManager: DBPUICommunicatorDelegate {
         delegate?.dataBrokerProtectionDataManagerDidUpdateData()
     }
 
+    public func removeAllDataForDebugLaunch() throws {
+        try database.deleteProfileData()
+        communicator.invalidateCache()
+    }
+
+#if DEBUG
+    public func scanJobsForDebugLaunch(_ managedSeed: PIRDebugLaunchOptions.ManagedSeed) throws -> [PIRDebugLaunchOptions.DebugScanJob] {
+        try managedSeed.scanJobs(database: database)
+    }
+#endif
+
     public func removeAllData() throws {
         try database.deleteProfileData()
         communicator.invalidateCache()
+        communicator.scanDelegate?.assistedOptOutDataDidChange()
 
         delegate?.dataBrokerProtectionDataManagerDidDeleteData()
     }
@@ -243,7 +255,9 @@ extension DataBrokerProtectionDataManager: DBPUICommunicatorDelegate {
                                      brokerId: extractedProfile.brokerId,
                                      profileQueryId: extractedProfile.profileQueryId,
                                      type: .matchRemovedByUser)
-            try? database.add(event)
+            if (try? database.add(event)) != nil {
+                communicator.scanDelegate?.assistedOptOutDataDidChange()
+            }
         }
     }
 }

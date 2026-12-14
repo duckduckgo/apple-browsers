@@ -24,7 +24,6 @@ import DesignResourcesKit
 import DesignResourcesKitIcons
 import Common
 import FoundationExtensions
-import FeatureFlags_iOS
 
 struct SettingsOthersView: View {
 
@@ -53,7 +52,7 @@ struct SettingsOthersView: View {
 #endif
 
                 SettingsCellView(label: UserText.settingsAboutSection,
-                                 image: Image(rebrandable: "duckduckgo-favicon-24x24"),
+                                 image: Image(.duckduckgoFavicon24X24),
                                  accessory: .rightDetail(version))
             }
 
@@ -62,8 +61,6 @@ struct SettingsOthersView: View {
                 let formViewModel = UnifiedFeedbackFormViewModel(subscriptionManager: AppDependencyProvider.shared.subscriptionManager,
                                                                  vpnMetadataCollector: DefaultVPNMetadataCollector(),
                                                                  dbpMetadataCollector: DefaultDBPMetadataCollector(),
-                                                                 isPaidAIChatFeatureEnabled: { AppDependencyProvider.shared.featureFlagger.isFeatureOn(.paidAIChat) },
-                                                                 isProTierPurchaseEnabled: { AppDependencyProvider.shared.featureFlagger.isFeatureOn(.allowProTierPurchase) },
                                                                  source: .settings)
                 NavigationLink {
                     UnifiedFeedbackCategoryView(UserText.subscriptionFeedback, options: UnifiedFeedbackFlowCategory.allCases, selection: $viewModel.selectedFeedbackFlow) {

@@ -24,27 +24,65 @@ import PrivacyConfig
 import WebKit
 import Core
 import WKAbstractions
+import Persistence
 
 final class SubscriptionService {
 
     let subscriptionFeatureAvailability: DefaultSubscriptionFeatureAvailability
     private let subscriptionManager = AppDependencyProvider.shared.subscriptionManager
+    private let tokenRefreshTask: SubscriptionTokenRefreshTask
     private var cancellables: Set<AnyCancellable> = []
 
     init(application: UIApplication = UIApplication.shared,
          privacyConfigurationManager: PrivacyConfigurationManaging,
-         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger) {
+         keyValueStore: ThrowingKeyValueStoring,
+         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
+         onboardingVPNExperimentMetrics: OnboardingVPNDownloadReasonExperimentMetrics,
+         notificationCenter: NotificationCenter) {
         subscriptionFeatureAvailability = DefaultSubscriptionFeatureAvailability(
                     privacyConfigurationManager: privacyConfigurationManager,
                     purchasePlatform: .appStore,
                     featureFlagProvider: SubscriptionPageFeatureFlagAdapter(featureFlagger: featureFlagger)
                 )
+        let debugSettings = SubscriptionTokenRefreshDebugSettings(keyValueStore: keyValueStore)
+        let intervals = SubscriptionTokenRefreshIntervals(debugSettings: debugSettings,
+                                                          isInternalUser: { featureFlagger.internalUserDecider.isInternalUser })
+        let keepAlive = SubscriptionTokenKeepAlive(tokenProvider: subscriptionManager,
+                                                   isEnabled: { featureFlagger.isFeatureOn(.authBackgroundTokenRefresh) },
+                                                   maxRefreshTokenAge: intervals.maxRefreshTokenAge,
+                                                   retryInterval: intervals.retryInterval)
+        tokenRefreshTask = SubscriptionTokenRefreshTask(keepAlive: keepAlive,
+                                                        debugSettings: debugSettings,
+                                                        retryInterval: intervals.retryInterval)
+        tokenRefreshTask.register()
+
         Task {
             await subscriptionManager.loadInitialData()
         }
+        recordPurchasesForOnboardingVPNExperiment(metrics: onboardingVPNExperimentMetrics,
+                                                  featureFlagger: featureFlagger,
+                                                  notificationCenter: notificationCenter)
+    }
+
+    /// New subscriptions from any entry point count. Restores and plan changes of an existing subscription don't.
+    private func recordPurchasesForOnboardingVPNExperiment(metrics: OnboardingVPNDownloadReasonExperimentMetrics,
+                                                           featureFlagger: FeatureFlagger,
+                                                           notificationCenter: NotificationCenter) {
+        let subfeatureID = PrivacyProSubfeature.onboardingVPNDownloadReasonExperiment.rawValue
+        notificationCenter.publisher(for: .userDidStartNewSubscription)
+            .sink { _ in
+                metrics.recordSubscriptionPurchase(enrollmentDate: featureFlagger.allActiveExperiments[subfeatureID]?.enrollmentDate,
+                                                   now: Date())
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Resume
 
-    func resume() {}
+    func resume() {
+        Task { [subscriptionManager, tokenRefreshTask] in
+            await subscriptionManager.restoreMissingTokenIfPossible()
+            await tokenRefreshTask.refreshAndSchedule().value
+        }
+    }
 }

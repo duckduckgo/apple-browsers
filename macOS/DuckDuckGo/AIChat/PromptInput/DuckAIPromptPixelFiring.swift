@@ -19,9 +19,32 @@
 import Foundation
 import PixelKit
 
+/// Raw values match the `source` pixel parameter.
+enum AIChatImageAttachmentSource: String {
+    case file
+    case drop
+    case paste
+    case screenshot
+}
+
+/// How many pasted texts a submitted prompt carried; the raw value is the `pasted_text_count` parameter.
+enum AIChatPastedTextCountBucket: String {
+    case one = "1"
+    case twoToThree = "2-3"
+    case fourOrMore = "4+"
+
+    init(count: Int) {
+        switch count {
+        case ...1: self = .one
+        case 2...3: self = .twoToThree
+        default: self = .fourOrMore
+        }
+    }
+}
+
 /// Named after the action rather than the pixel, so each surface can report it under its own name.
 enum DuckAIPromptPixelEvent: Equatable {
-    case promptSubmitted
+    case promptSubmitted(newChatModel: DuckAINewChatModelPixelParameters?)
     case urlSubmitted
     case imageGenerationSubmitted
     case webSearchSubmitted
@@ -33,11 +56,19 @@ enum DuckAIPromptPixelEvent: Equatable {
     case webSearchActivated
     case webSearchDeactivated
     case customizeResponsesOpened
-    case imageAttached
-    case imageRemoved
+    case imageAttached(source: AIChatImageAttachmentSource)
+    case imageRemoved(source: AIChatImageAttachmentSource)
+    case screenshotTaken(kind: AIChatScreenshotKind)
+    case screenshotRemoved
+    case screenshotFailed(reason: AIChatScreenshotFailureReason)
     case fileAttached
     case fileRemoved
     case fileValidationFailed(reason: String)
+    case pastedTextAttached
+    case pastedTextRemoved
+    case pastedTextEdited
+    case pastedTextDialogOpened
+    case submittedWithPastedText(count: Int)
     case tabAttachmentRemoved
     case tabPickerShown
     case tabChosen
@@ -92,7 +123,7 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
 
     static func addressBarPixel(for event: DuckAIPromptPixelEvent) -> AIChatPixel? {
         switch event {
-        case .promptSubmitted: .aiChatAddressBarAIChatSubmitPrompt
+        case .promptSubmitted(let newChatModel): .aiChatAddressBarAIChatSubmitPrompt(newChatModel: newChatModel)
         case .urlSubmitted: .aiChatAddressBarAIChatSubmitURL
         case .imageGenerationSubmitted: .aiChatAddressBarImageGenerationSubmitted
         case .webSearchSubmitted: .aiChatAddressBarWebSearchSubmitted
@@ -104,10 +135,18 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
         case .webSearchActivated: .aiChatAddressBarWebSearchActivated
         case .webSearchDeactivated: .aiChatAddressBarWebSearchDeactivated
         case .customizeResponsesOpened: .aiChatAddressBarCustomizeResponsesOpened
-        case .imageAttached: .aiChatAddressBarImageAttached
-        case .imageRemoved: .aiChatAddressBarImageRemoved
+        case .imageAttached(let source): .aiChatAddressBarImageAttached(source: source)
+        case .imageRemoved(let source): .aiChatAddressBarImageRemoved(source: source)
+        case .screenshotTaken(let kind): .aiChatAddressBarScreenshotTaken(kind: kind)
+        case .screenshotRemoved: .aiChatAddressBarScreenshotRemoved
+        case .screenshotFailed(let reason): .aiChatAddressBarScreenshotFailed(reason: reason)
         case .fileAttached: .aiChatAddressBarFileAttached
         case .fileRemoved: .aiChatAddressBarFileRemoved
+        case .pastedTextAttached: .aiChatAddressBarPastedTextAttached
+        case .pastedTextRemoved: .aiChatAddressBarPastedTextRemoved
+        case .pastedTextEdited: .aiChatAddressBarPastedTextEdited
+        case .pastedTextDialogOpened: .aiChatAddressBarPastedTextDialogOpened
+        case .submittedWithPastedText(let count): .aiChatAddressBarSubmitWithPastedText(pastedTextCount: count)
         case .fileValidationFailed(let reason): .aiChatAddressBarFileValidationFailed(reason: reason)
         case .tabAttachmentRemoved: .aiChatAddressBarAttachTabRemoved
         case .tabPickerShown: .aiChatAddressBarAttachTabsPickerShown

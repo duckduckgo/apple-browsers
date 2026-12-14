@@ -21,6 +21,7 @@ import AIChat
 import AppKit
 import Combine
 import Foundation
+import WebKit
 
 typealias MockWindowControllerManager = WindowControllersManagerMock
 final class WindowControllersManagerMock: WindowControllersManagerProtocol, AIChatTabManaging {
@@ -49,6 +50,16 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
             }
         }
     }
+    func tab(for webView: WKWebView?) -> Tab? {
+        guard let webView else { return nil }
+        for viewModel in allTabCollectionViewModels {
+            for case .loaded(let tab) in viewModel.tabCollection.tabs where tab.webView === webView {
+                return tab
+            }
+        }
+        return nil
+    }
+
     var selectedWindowIndex: Int
     var selectedTab: Tab? {
         // Matches the real WindowControllersManager: no window means nil, not a crash.
@@ -106,6 +117,10 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
     }
     func showTab(with content: Tab.TabContent) {
         showTabCalls.append(content)
+    }
+
+    func showTab(with content: Tab.TabContent, in windowController: MainWindowController) {
+        targetedShowTabCalls.append((content, windowController))
     }
 
     func openTab(_ tab: Tab, afterParentTab parentTab: Tab, selected: Bool) {
@@ -187,6 +202,14 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
         return aiChatEntryPointTargetToReturn
     }
 
+    var showAIChatSettingsInRegularWindowCalls: [AIChatOpenSettingsParams] = []
+
+    @MainActor
+    func showAIChatSettingsInRegularWindow(with url: URL, params: AIChatOpenSettingsParams) -> AIChatEntryPointTarget? {
+        showAIChatSettingsInRegularWindowCalls.append(params)
+        return aiChatEntryPointTargetToReturn
+    }
+
     /// Stubs `focusActiveVoiceSessionTab(inSourceCollection:)` for tests. When `true`, the tab
     /// opener short-circuits to "switch to existing tab" and skips opening a new one.
     var focusActiveVoiceSessionTabResult: Bool = false
@@ -201,6 +224,7 @@ final class WindowControllersManagerMock: WindowControllersManagerProtocol, AICh
     }
 
     var showTabCalls: [Tab.TabContent] = []
+    private(set) var targetedShowTabCalls: [(content: Tab.TabContent, windowController: MainWindowController)] = []
     struct OpenTabCall: Equatable {
         let tab: Tab
         let parentTab: Tab

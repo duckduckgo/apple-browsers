@@ -44,6 +44,15 @@ extension NSAlert {
         return alert
     }
 
+    static func turnOnLocalModelConfirmation() -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = UserText.localModelConnectConfirmationTitle
+        alert.informativeText = UserText.localModelConnectConfirmationMessage
+        alert.addButton(withTitle: UserText.localModelConnect, response: .OK)
+        alert.addButton(withTitle: UserText.cancel, response: .cancel, keyEquivalent: .escape)
+        return alert
+    }
+
     static func fireproofAlert(with domain: String) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = UserText.fireproofConfirmationTitle(domain: domain)
@@ -175,29 +184,13 @@ extension NSAlert {
         return alert
     }
 
-    static func syncPairingV2Confirmation(message: String) -> NSAlert {
+    static func syncCloseSetupConfirmation() -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = UserText.syncPairingV2ConfirmationTitle
-        alert.informativeText = message
+        alert.informativeText = UserText.syncCloseSetupConfirmationMessage
         alert.alertStyle = .informational
-        alert.addButton(withTitle: UserText.syncPairingV2ConfirmationAction)
-        alert.addButton(withTitle: UserText.cancel)
-        return alert
-    }
-
-    static func syncCloseSetupConfirmation(isImprovedPairingFlowEnabled: Bool) -> NSAlert {
-        let alert = NSAlert()
-        alert.informativeText = UserText.syncCloseSetupConfirmationMessageV2
-        alert.alertStyle = .informational
-        if isImprovedPairingFlowEnabled {
-            alert.messageText = UserText.syncCloseSetupConfirmationTitleImproved
-            alert.addButton(withTitle: UserText.syncCloseSetupConfirmationConfirmActionImproved)
-            alert.addButton(withTitle: UserText.syncCloseSetupConfirmationGoBackActionImproved)
-        } else {
-            alert.messageText = UserText.syncCloseSetupConfirmationTitleV2
-            alert.addButton(withTitle: UserText.syncCloseSetupConfirmationActionV2)
-            alert.addButton(withTitle: UserText.cancel)
-        }
+        alert.messageText = UserText.syncCloseSetupConfirmationTitleImproved
+        alert.addButton(withTitle: UserText.syncCloseSetupConfirmationConfirmActionImproved)
+        alert.addButton(withTitle: UserText.syncCloseSetupConfirmationGoBackActionImproved)
         return alert
     }
 

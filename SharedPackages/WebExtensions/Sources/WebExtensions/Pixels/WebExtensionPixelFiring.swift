@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import PrivacyConfig
 
 /// Identifies the reload operation that failed before a replacement extension context became active.
 @available(macOS 15.4, iOS 18.4, *)
@@ -28,12 +29,81 @@ public enum WebExtensionReloadFailurePhase: String, Equatable, Sendable {
     case fallbackLoad = "fallback_load"
 }
 
+/// The extension a pixel reports: its entry in the Chrome Web Store catalog, or `other` for one the
+/// catalog doesn't list. Extension pixels use this bounded value instead of an extension's own
+/// identifier or name.
+public enum WebExtensionPixelExtension: Equatable, CaseIterable {
+    case catalog(ExtensionsCatalogSubfeature)
+    case other
+
+    public static var allCases: [WebExtensionPixelExtension] {
+        ExtensionsCatalogSubfeature.allCases.map(Self.catalog) + [.other]
+    }
+
+    /// The version pixels send for an extension: its manifest version when it has Chrome's format,
+    /// one to four numbers separated by dots, or `other`, so no other text from the manifest is sent.
+    public static func version(_ manifestVersion: String?) -> String {
+        guard let manifestVersion,
+              manifestVersion.range(of: #"^[0-9]{1,9}(\.[0-9]{1,9}){0,3}$"#, options: .regularExpression) != nil else {
+            return "other"
+        }
+        return manifestVersion
+    }
+
+    /// The value pixels send, matching the `extension` parameter in the pixel definitions.
+    public var parameterValue: String {
+        switch self {
+        case .catalog(let entry): entry.rawValue
+        case .other: "other"
+        }
+    }
+}
+
+/// The bounded outcomes reported by Chrome Web Store update discovery. No server text is sent.
+public enum WebExtensionUpdateCheckOutcome: String, CaseIterable, Sendable {
+    case updateFound = "update_found"
+    case googleFlagged = "google_flagged"
+    case invalidRequest = "invalid_request"
+    case invalidResponse = "invalid_response"
+    case invalidManifest = "invalid_manifest"
+    case responseTooLarge = "response_too_large"
+    case networkFailure = "network_failure"
+    case httpStatus = "http_status"
+
+    @available(macOS 15.4, iOS 18.4, *)
+    init?(checkOutcome: ChromeWebStoreUpdateChecker.Outcome) {
+        switch checkOutcome {
+        case .update: self = .updateFound
+        case .skipped: self = .googleFlagged
+        case .noUpdate, .failure(.cancelled): return nil
+        case .failure(.invalidRequest): self = .invalidRequest
+        case .failure(.invalidResponse): self = .invalidResponse
+        case .failure(.invalidManifest): self = .invalidManifest
+        case .failure(.responseTooLarge): self = .responseTooLarge
+        case .failure(.networkFailure): self = .networkFailure
+        case .failure(.httpStatus): self = .httpStatus
+        }
+    }
+}
+
 /// Events that can be fired for web extension management.
 @available(macOS 15.4, iOS 18.4, *)
 public enum WebExtensionPixelEvent {
-    case installed
-    case installError(error: Error)
-    case uninstalled
+    /// Discovery pixels report the catalog extension and, for failures, a bounded reason.
+    case updateCheck(extension: WebExtensionPixelExtension, outcome: WebExtensionUpdateCheckOutcome)
+    case updateDownloadFailed(extension: WebExtensionPixelExtension, outcome: WebExtensionUpdateDownloadFailure)
+    case updateVerificationFailed(extension: WebExtensionPixelExtension, outcome: WebExtensionUpdateVerificationFailure)
+    case updateVerified(extension: WebExtensionPixelExtension)
+    /// The replacement is committed, either loaded with existing approval or installed disabled without executing it.
+    case updateApplied(extension: WebExtensionPixelExtension)
+    case updateInstallFailed(extension: WebExtensionPixelExtension, outcome: WebExtensionUpdateInstallFailure)
+    /// An update turned off an enabled catalog extension because the new version lacks approval, when the update
+    /// is committed or at its first load. `version` is the new version, from `WebExtensionPixelExtension.version(_:)`.
+    case updateDisabled(extension: ExtensionsCatalogSubfeature, version: String)
+    /// A fresh install; updates aren't reported.
+    case installed(extension: WebExtensionPixelExtension)
+    case installError(extension: WebExtensionPixelExtension, error: Error)
+    case uninstalled(extension: WebExtensionPixelExtension)
     case uninstallError(error: Error)
     case uninstalledAll
     case uninstallAllError(error: Error)
@@ -63,28 +133,37 @@ public enum WebExtensionPixelEvent {
     case scriptletInstalled(type: DuckDuckGoWebExtensionType, version: String)
     case scriptletInstallError(type: DuckDuckGoWebExtensionType, error: Error)
 
-    /// CPM did not return dashboard state before a navigation's grace period expired.
-    case cpmInitializationFailed(reason: CPMMessagingFailureReason, diagnostics: CPMMessagingDiagnostics? = nil)
-    /// A later eligible navigation confirmed the preceding initialization failure.
-    case cpmMessagingStuck(reason: CPMMessagingFailureReason, diagnostics: CPMMessagingDiagnostics? = nil)
-    /// CPM messaging recovered without an intervening successful extension reload.
-    case cpmMessagingRecoveredWithoutExtensionReload(from: CPMMessagingRecoverySource)
-    /// CPM messaging recovered after an embedded-extension reload.
-    case cpmMessagingRecoveredAfterExtensionReload(from: CPMMessagingRecoverySource)
-    /// The first CPM measurement using a successful extension-reload generation also failed.
-    case cpmMessagingExtensionReloadFailed
+    /// One report for each tab that stayed silent after a page loaded.
+    case cpmMessagingBreakage(tabs: CPMSilentTabs)
+    /// Sent once when a second tab goes silent without any answer from the extension in between.
+    case cpmMessagingBreakagePersistent
+
+    /// An extension turned password saving off, which makes it the default password manager.
+    case defaultPasswordManagerSet(extension: WebExtensionPixelExtension)
+    /// Bitwarden is installed and loaded. Fired once a day.
+    case bitwardenDailyActive(isDefault: Bool)
+    /// How many distinct missing APIs a catalog extension used, and Chrome pages it tried to open,
+    /// since launch, with its version. Fired once a day.
+    case apiCompatibilityGaps(extension: ExtensionsCatalogSubfeature, version: String, missingAPICount: Int, unsupportedURLCount: Int)
+
+    case enabled(extension: WebExtensionPixelExtension)
+    case disabled(extension: WebExtensionPixelExtension)
+    case remotelyDisabled(extension: WebExtensionPixelExtension)
+    /// Extension management stopped being launched and an enforcement pass turned off `count` Chrome Web Store extensions.
+    case killSwitchDisabled(count: Int)
+    case retained14Days(extension: WebExtensionPixelExtension)
+    case churned14Days(extension: WebExtensionPixelExtension)
+    case installedCount(installed: Int, enabled: Int)
+    /// The first time an extension tries to reach an app on the Mac in a build that refuses it, such as the App Store build.
+    case nativeMessagingBlocked(extension: WebExtensionPixelExtension)
 }
 
-/// Failure state of the episode immediately before recovery.
-public enum CPMMessagingRecoverySource: String, Sendable {
-    case initializationFailed = "initialization_failed"
-    case messagingStuck = "messaging_stuck"
-}
-
-/// Reporting cadence shared by both platform CPM pixel adapters.
-public enum CPMWebExtensionPixelFrequency: Equatable, Sendable {
-    case daily
-    case dailyAndCount
+/// How many tabs have been silent since the extension last answered anything.
+public enum CPMSilentTabs: String, Equatable, Sendable {
+    /// Only this tab: the page, not the extension, is the likely cause.
+    case one
+    /// Another tab was already silent: the extension itself is the likely cause.
+    case many
 }
 
 /// PII-free metadata shared by the iOS and macOS reload-error pixel adapters.
@@ -98,7 +177,7 @@ public struct WebExtensionReloadErrorPixelMetadata: Equatable, Sendable {
                 trigger: WebExtensionReloadTrigger,
                 phase: WebExtensionReloadFailurePhase,
                 error: Error) {
-        let nsError = error as NSError
+        let nsError = NSError.webKitSafe(error)
         var parameters = [
             "extension_type": type?.shortLabel ?? "unknown",
             "reload_trigger": trigger.pixelParameterValue,
@@ -106,7 +185,7 @@ public struct WebExtensionReloadErrorPixelMetadata: Equatable, Sendable {
             "d": nsError.domain,
             "e": String(nsError.code)
         ]
-        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError {
+        if let underlying = nsError.underlyingError {
             parameters["ud"] = underlying.domain
             parameters["ue"] = String(underlying.code)
         }
@@ -121,46 +200,7 @@ private extension WebExtensionReloadTrigger {
         case .dataClearing: return "data_clearing"
         case .scriptletUpdate: return "scriptlet_update"
         case .explicit: return "explicit"
-        case .cpmMessagingHang: return "cpm_messaging_hung"
-        }
-    }
-}
-
-/// Canonical CPM pixel contract. Platform adapters preserve these names and let PixelKit apply its standard platform suffix policy.
-public struct CPMWebExtensionPixelMetadata: Equatable, Sendable {
-    public let name: String
-    public let frequency: CPMWebExtensionPixelFrequency
-    public let parameters: [String: String]
-
-    @available(macOS 15.4, iOS 18.4, *)
-    public init?(event: WebExtensionPixelEvent) {
-        switch event {
-        case .cpmInitializationFailed(let reason, let diagnostics):
-            name = "debug_web_extension_cpm_initialization_failed_after_\(reason.rawValue)"
-            frequency = .daily
-            parameters = diagnostics?.pixelParameters ?? [:]
-        case .cpmMessagingStuck(let reason, let diagnostics):
-            name = "debug_web_extension_cpm_messaging_stuck_\(reason.rawValue)"
-            frequency = .dailyAndCount
-            parameters = diagnostics?.pixelParameters ?? [:]
-        case .cpmMessagingRecoveredWithoutExtensionReload(let source):
-            name = "debug_web_extension_cpm_messaging_recovered_without_extension_reload"
-            frequency = .dailyAndCount
-            parameters = ["recovery_from": source.rawValue]
-        case .cpmMessagingRecoveredAfterExtensionReload(let source):
-            name = "debug_web_extension_cpm_messaging_recovered_after_extension_reload"
-            frequency = .dailyAndCount
-            parameters = ["recovery_from": source.rawValue]
-        case .cpmMessagingExtensionReloadFailed:
-            name = "debug_web_extension_cpm_messaging_extension_reload_failed"
-            frequency = .dailyAndCount
-            parameters = [:]
-        case .installed, .installError, .uninstalled, .uninstallError, .uninstalledAll,
-             .uninstallAllError, .loaded, .loadError, .reloadError, .stateChecked, .expectedExtensionNotLoaded,
-             .adBlockingScriptletsNotFetched, .embeddedInstalled, .embeddedUpgraded,
-             .embeddedInstallError, .scriptletFetchSuccess, .scriptletFetchError,
-             .scriptletValidationError, .scriptletInstalled, .scriptletInstallError:
-            return nil
+        case .cpmBackgroundLoadFailure: return "cpm_background_load_failed"
         }
     }
 }

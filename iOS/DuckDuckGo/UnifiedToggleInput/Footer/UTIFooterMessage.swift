@@ -21,14 +21,28 @@ import AIChat
 import Foundation
 
 struct CreateImageModelSwitchNotice: Equatable {
+
+    enum Reason: Equatable {
+        case imageCreation
+        case sharedFiles
+    }
+
     let previousModelShortName: String
     let newModelShortName: String
     let previousModelHasExtraPrivacyProtections: Bool
+    let newModelHasExtraPrivacyProtections: Bool
+    let reason: Reason
 
-    init(previousModel: AIChatModel, newModel: AIChatModel) {
+    init(previousModel: AIChatModel, newModel: AIChatModel, reason: Reason = .imageCreation) {
         previousModelShortName = previousModel.shortName
         newModelShortName = newModel.shortName
         previousModelHasExtraPrivacyProtections = previousModel.provider == .oss
+        newModelHasExtraPrivacyProtections = newModel.provider == .oss
+        self.reason = reason
+    }
+
+    var leavesExtraPrivacyProtections: Bool {
+        reason == .sharedFiles && previousModelHasExtraPrivacyProtections && !newModelHasExtraPrivacyProtections
     }
 }
 
@@ -37,35 +51,71 @@ struct UTIFooterItem: Equatable, Identifiable {
         case termsConsent
         case outOfUsage
         case attachmentPrivacy
+        case promptTooLong
+        case voiceUnavailable
+        case sharedFilesNotAttached
         case modelSwitch
         case usageWarning
         case highUsage
+        case defaultModelNudge
         case multiTabPromotion
+
+        var type: MessageType {
+            switch self {
+            case .termsConsent, .attachmentPrivacy: return .required(blocksSend: false)
+            case .outOfUsage: return .required(blocksSend: true)
+            case .promptTooLong: return .error(.persistent)
+            case .voiceUnavailable, .sharedFilesNotAttached: return .error(.temporary)
+            case .modelSwitch: return .action
+            case .usageWarning, .highUsage, .defaultModelNudge, .multiTabPromotion: return .informational
+            }
+        }
     }
 
-    enum MessageType {
-        case required
+    enum ErrorDuration: Equatable {
+        case persistent
+        case temporary
+    }
+
+    enum MessageType: Equatable {
+        case required(blocksSend: Bool)
+        case error(ErrorDuration)
         case action
         case informational
-    }
 
-    var type: MessageType {
-        switch id {
-        case .termsConsent: return .required
-        case .outOfUsage, .attachmentPrivacy: return .required
-        case .modelSwitch: return .action
-        case .usageWarning, .highUsage, .multiTabPromotion: return .informational
+        var rank: Int {
+            switch self {
+            case .required: return 0
+            case .error: return 1
+            case .action: return 2
+            case .informational: return 3
+            }
         }
     }
 
     let id: ID
     let message: UTIFooterMessage
+    let type: MessageType
+
+    init(id: ID, message: UTIFooterMessage, type: MessageType? = nil) {
+        self.id = id
+        self.message = message
+        self.type = type ?? id.type
+    }
 
     static func visible(from items: [Self], isEditing: Bool) -> [Self] {
+        visible(from: items, isEditing: isEditing, type: \.type)
+    }
+
+    static func visible(from items: [Self], isEditing: Bool, type: (Self) -> MessageType) -> [Self] {
+        let ordered = items.sorted { (type($0).rank, $0.id.rawValue) < (type($1).rank, $1.id.rawValue) }
+        let blocksSend = ordered.contains { type($0) == .required(blocksSend: true) }
+        let persistentError = blocksSend ? nil : ordered.first { type($0) == .error(.persistent) }
+        if let persistentError { return [persistentError] }
         guard !isEditing else { return [] }
-        let ordered = items.sorted { $0.id.rawValue < $1.id.rawValue }
-        let required = ordered.filter { $0.type == .required }
-        return required.isEmpty ? Array(ordered.prefix(1)) : Array(required.prefix(2))
+        let required = ordered.filter { if case .required = type($0) { true } else { false } }
+        guard !required.isEmpty else { return Array(ordered.prefix(1)) }
+        return Array(required.prefix(2)) + required.dropFirst(2).filter { $0.id == .modelSwitch }
     }
 }
 
@@ -87,6 +137,12 @@ struct UTIFooterMessage: Equatable {
         let attachmentAccessibilityLabel: String
     }
 
+    /// `.error` sets the title in the subtitle's size and in red, so it reads as the error line above its explanation.
+    enum TitleStyle: Equatable {
+        case standard
+        case error
+    }
+
     struct PrimaryAction: Equatable {
         let title: String
     }
@@ -104,6 +160,7 @@ struct UTIFooterMessage: Equatable {
     let isDismissible: Bool
     let link: Link?
     let titleFormatting: TitleFormatting?
+    let titleStyle: TitleStyle
 
     init(icon: Icon,
          title: String,
@@ -111,7 +168,8 @@ struct UTIFooterMessage: Equatable {
          primaryAction: PrimaryAction?,
          isDismissible: Bool,
          link: Link? = nil,
-         titleFormatting: TitleFormatting? = nil) {
+         titleFormatting: TitleFormatting? = nil,
+         titleStyle: TitleStyle = .standard) {
         self.icon = icon
         self.title = title
         self.subtitle = subtitle
@@ -119,6 +177,7 @@ struct UTIFooterMessage: Equatable {
         self.isDismissible = isDismissible
         self.link = link
         self.titleFormatting = titleFormatting
+        self.titleStyle = titleStyle
     }
 }
 

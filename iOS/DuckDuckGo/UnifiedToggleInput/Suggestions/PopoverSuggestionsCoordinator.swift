@@ -52,6 +52,7 @@ final class PopoverSuggestionsCoordinator {
         let bookmarksDatabase: CoreDataDatabase
         let featureFlagger: FeatureFlagger
         let aiChatSettings: AIChatSettingsProvider
+        let appSettings: AppSettings
         let privacyConfigurationManager: PrivacyConfigurationManaging
         let aiChatSyncCleaner: AIChatSyncCleaning?
         let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
@@ -123,9 +124,10 @@ final class PopoverSuggestionsCoordinator {
 
     /// Tears down both surfaces (on dismiss or tab switch) so the next session rebuilds fresh.
     func teardown() {
+        // Cleared first: tearing the surfaces down reports a content change that re-presents the current surface.
+        lastSurface = .none
         tray?.teardownPopoverSuggestions()
         duckAIQuerySubject = nil
-        lastSurface = .none
     }
 
     /// Builds the search + Duck.ai surfaces once per focus session (idempotent). Search is built by the
@@ -151,14 +153,16 @@ final class PopoverSuggestionsCoordinator {
         ) { request, completion in
             requestRunner.run(request, completion: completion)
         }
-        let urlLoader = DuckAIURLSuggestionsLoader(dataSource: dataSource)
+        let urlLoader = DuckAIURLSuggestionsLoader(dataSource: dataSource, featureFlagger: dependencies.featureFlagger)
         let querySubject = CurrentValueSubject<String, Never>("")
         duckAIQuerySubject = querySubject
         let source = DuckAISuggestionsSource(
             chatViewModel: chatViewModel,
             urlLoader: urlLoader,
             chatManager: chatManager,
-            query: { querySubject.value })
+            query: { querySubject.value },
+            searchSuggestionsEnabled: { [appSettings = dependencies.appSettings] in appSettings.autocomplete },
+            chatSuggestionsEnabled: { [aiChatSettings = dependencies.aiChatSettings] in aiChatSettings.isChatSuggestionsEnabled })
 
         tray.duckAINavigationDelegate = navigationDelegate
         // Duck.ai content arrives asynchronously; re-apply only while a Duck.ai surface is current. In

@@ -19,9 +19,8 @@
 import Foundation
 import Combine
 import XCTest
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 
-@testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 final class HomePageSubscriptionCardVisibilityManagerTests: XCTestCase {
@@ -60,7 +59,8 @@ final class HomePageSubscriptionCardVisibilityManagerTests: XCTestCase {
             activeOffers: [],
             tier: nil,
             availableChanges: nil,
-            pendingPlans: nil
+            pendingPlans: nil,
+            planCountry: nil
         )
         subscriptionManager.resultSubscription = .success(subscription)
 
@@ -90,7 +90,8 @@ final class HomePageSubscriptionCardVisibilityManagerTests: XCTestCase {
             activeOffers: [],
             tier: nil,
             availableChanges: nil,
-            pendingPlans: nil
+            pendingPlans: nil,
+            planCountry: nil
         )
         subscriptionManager.resultSubscription = .success(subscription)
 

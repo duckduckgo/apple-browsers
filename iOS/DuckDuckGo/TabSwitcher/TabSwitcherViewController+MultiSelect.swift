@@ -47,10 +47,12 @@ extension TabSwitcherViewController {
                                           message: message,
                                           preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: UserText.actionCancel, style: .cancel))
-            alert.addAction(title: UserText.actionBookmark, style: .default) { [weak self] in
+            let bookmarkAction = UIAlertAction(title: UserText.actionBookmark, style: .default) { [weak self] _ in
                 guard let self else { return }
                 tabsToBookmarks(self)
             }
+            bookmarkAction.accessibilityIdentifier = "TabSwitcher.BookmarkTabs.Confirm"
+            alert.addAction(bookmarkAction)
             present(alert, animated: true, completion: nil)
         }
     }
@@ -115,20 +117,26 @@ extension TabSwitcherViewController {
         }
     }
 
-    func burn(sender: AnyObject) {
+    func burn(sender: AnyObject, prefersSheet: Bool = false) {
         func presentFireConfirmation() {
             let presenter = FireConfirmationPresenter()
             presenter.presentFireConfirmation(
                 on: self,
                 attachPopoverTo: sender,
+                prefersSheet: prefersSheet,
                 tabViewModel: nil,
                 pixelSource: .tabSwitcher,
                 fireContext: .default(daxDialogsManager: daxDialogsManager),
                 browsingMode: selectedBrowsingMode,
+                hasDuckAIChats: delegate?.tabSwitcherHasDuckAIChats(self) ?? false,
                 onConfirm: { [weak self] fireRequest in
                     self?.forgetAll(fireRequest)
                 },
-                onCancel: { }
+                onCancel: { },
+                onOpenSettings: { [weak self] in
+                    guard let self else { return }
+                    self.delegate?.tabSwitcherDidRequestDataClearingSettings(self)
+                }
             )
         }
 
@@ -193,12 +201,14 @@ extension TabSwitcherViewController {
         alert.addAction(UIAlertAction(title: UserText.actionCancel,
                                       style: .cancel) { _ in })
 
-        alert.addAction(UIAlertAction(title: UserText.closeTabs(withCount: indexPaths.count),
-                                      style: .destructive) { [weak self] _ in
+        let closeAction = UIAlertAction(title: UserText.closeTabs(withCount: indexPaths.count),
+                                        style: .destructive) { [weak self] _ in
             guard let self else { return }
             self.fireConfirmCloseTabsPixel()
             self.activePageController.deleteTabsAtIndexPaths(indexPaths)
-        })
+        }
+        closeAction.accessibilityIdentifier = "TabSwitcher.CloseTabs.Confirm"
+        alert.addAction(closeAction)
 
         present(alert, animated: true)
     }
@@ -362,12 +372,21 @@ extension TabSwitcherViewController {
             isEditing: isEditing,
             title: title
         )
+        let onAskDuckAI: (() -> Void)?
+        if state.canSelect, !aiChatMenusFeature.eligibleTabs(in: tabs).isEmpty,
+           delegate?.tabSwitcherSupportsAIChatDrafts == true {
+            onAskDuckAI = { [weak self] in self?.openAIChatWithTabs(tabs) }
+        } else {
+            onAskDuckAI = nil
+        }
+
         return menuBuilder.longPressMenu(state: state, actions: TabSwitcherLongPressMenuActions(
             onShare: { [weak self] in self?.longPressMenuShareLinks(tabs: tabs) },
             onBookmark: { [weak self] in self?.longPressMenuBookmarkTabs(indexPaths: indexPaths) },
             onSelect: { [weak self] in self?.longPressMenuSelectTabs(indexPaths: indexPaths) },
             onClose: { [weak self] in self?.longPressMenuCloseTabs(indexPaths: indexPaths) },
-            onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) }
+            onCloseOther: { [weak self] in self?.longPressMenuCloseOtherTabs(retainingIndexPaths: indexPaths) },
+            onAskDuckAI: onAskDuckAI
         ))
     }
 
@@ -383,6 +402,22 @@ extension TabSwitcherViewController {
 extension TabSwitcherViewController {
     // Button configuration is now handled in TabSwitcherBarsStateHandler
     // via the chrome's actions, configured in viewDidLoad() through makeChromeActions()
+}
+
+extension TabSwitcherViewController {
+
+    var aiChatMenusFeature: AIChatTabSwitcherMenusFeature {
+        AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
+    }
+
+    func openAIChatWithTabs(_ tabs: [Tab]) {
+        guard !isProcessingUpdates, !isBeingDismissed, presentedViewController == nil,
+              aiChatMenusFeature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true,
+              tabs.allSatisfy({ tab in tabsModel.tabs.contains(where: { $0 === tab }) }) else { return }
+        let eligibleTabs = aiChatMenusFeature.eligibleTabs(in: tabs)
+        guard !eligibleTabs.isEmpty else { return }
+        delegate?.tabSwitcher(self, didRequestAIChatWith: eligibleTabs)
+    }
 }
 
 // MARK: Edit menu actions

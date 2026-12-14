@@ -24,13 +24,27 @@ import AIChat
 import AIChatDebugServer
 import os.log
 import DebugServer
+import PrivacyConfig
 
 struct AIChatDebugView: View {
     @StateObject private var viewModel = AIChatDebugViewModel()
     private let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
+    private let aiChatBonusMessageLog: AIChatBonusMessageLog?
+    private let featureFlagger: FeatureFlagger?
+    private let tabManager: TabManager?
+    private let aiChatLocalModel: AIChatLocalModelDependencies?
+    @State private var localModelEngine = LocalModelEngineOverridePersistor().current
 
-    init(duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil) {
+    init(duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
+         aiChatBonusMessageLog: AIChatBonusMessageLog? = nil,
+         featureFlagger: FeatureFlagger? = nil,
+         tabManager: TabManager? = nil,
+         aiChatLocalModel: AIChatLocalModelDependencies? = nil) {
         self.duckAiNativeStorageHandler = duckAiNativeStorageHandler
+        self.aiChatBonusMessageLog = aiChatBonusMessageLog
+        self.featureFlagger = featureFlagger
+        self.tabManager = tabManager
+        self.aiChatLocalModel = aiChatLocalModel
     }
 
     var body: some View {
@@ -38,19 +52,70 @@ struct AIChatDebugView: View {
             AIChatStorageServerSection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
 
 #if DEBUG || ALPHA
-            AIChatAttachmentPrivacySection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
-            AIChatMultiTabPromotionSection()
-            AIChatUsageWarningsSection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
-            AIChatTermsOfServiceSection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+            Section(header: Text(verbatim: "Footer Messages")) {
+                NavigationLink(destination: AIChatInputFooterDebugView(duckAiNativeStorageHandler: duckAiNativeStorageHandler)) {
+                    Text(verbatim: "Native Input Footer Messages")
+                }
+                NavigationLink(destination: AIChatUsageWarningsDebugView(duckAiNativeStorageHandler: duckAiNativeStorageHandler)) {
+                    Text(verbatim: "Duck.ai Usage Warnings")
+                }
+            }
+
+            Section(header: Text(verbatim: "Boost Offer")) {
+                NavigationLink(destination: AIChatBoostOfferDebugView(featureFlagger: featureFlagger, messageLog: aiChatBonusMessageLog)) {
+                    Text(verbatim: "Duck.ai Boost Offer")
+                }
+            }
+            if let tabManager {
+                Section(header: Text(verbatim: "Browser Tools")) {
+                    NavigationLink(destination: BrowserToolsDebugView(tabManager: tabManager)) {
+                        Text(verbatim: "Browser Tools")
+                    }
+                }
+            }
 #endif
 
-            Section(footer: Text("Stored Hostname: \(viewModel.enteredHostname)")) {
+            if let aiChatLocalModel {
+                // Shows the prompt without needing a Duck.ai page that asks for access.
+                Section(header: Text(verbatim: "Local Model")) {
+                    // Back to a device that never set up local summaries, so the pop-up shows again whichever engine is active.
+                    Button {
+                        aiChatLocalModel.service.optOut()
+                        aiChatLocalModel.service.uninstallDownloadableModel()
+                    } label: {
+                        Text(verbatim: "Reset Local Summaries Opt-In")
+                    }
+                    // The active engine's pop-up, Turn On or Install, and nothing once that engine is set up.
+                    Button {
+                        showLocalModelAccessPrompt(aiChatLocalModel)
+                    } label: {
+                        Text(verbatim: "Show Local Model Access Pop-Up")
+                    }
+                    // The downloaded model stays when switching away, so switching back is instant.
+                    Picker(selection: localModelEngineBinding) {
+                        ForEach(LocalModelEngineOverride.allCases, id: \.self) { engine in
+                            Text(verbatim: engine.title).tag(engine)
+                        }
+                    } label: {
+                        Text(verbatim: "On-Device Model Engine")
+                    }
+                    Button(role: .destructive) {
+                        aiChatLocalModel.service.uninstallDownloadableModel()
+                    } label: {
+                        Text(verbatim: "Delete Downloaded Model")
+                    }
+                }
+            }
+
+            Section(header: Text(verbatim: "Message Policy Hostname"),
+                    footer: Text(verbatim: "Stored Hostname: \(viewModel.enteredHostname)")) {
                 NavigationLink(destination: AIChatDebugHostnameEntryView(viewModel: viewModel)) {
                     Text("Message policy hostname")
                 }
             }
             
-            Section(footer: Text("Custom URL: \(viewModel.customURL.isEmpty ? "Default" : viewModel.customURL)")) {
+            Section(header: Text(verbatim: "Custom URLs"),
+                    footer: Text("Custom URL: \(viewModel.customURL.isEmpty ? "Default" : viewModel.customURL)")) {
                 NavigationLink(destination: AIChatDebugURLEntryView(viewModel: viewModel)) {
                     Text("Set Custom AI Chat URL")
                 }
@@ -96,6 +161,23 @@ struct AIChatDebugView: View {
             }
         }
         .navigationTitle("AI Chat")
+    }
+
+    private var localModelEngineBinding: Binding<LocalModelEngineOverride> {
+        Binding(get: { localModelEngine },
+                set: { engine in
+                    localModelEngine = engine
+                    LocalModelEngineOverridePersistor().current = engine
+                })
+    }
+
+    private func showLocalModelAccessPrompt(_ localModel: AIChatLocalModelDependencies) {
+        Task { @MainActor in
+            let window = UIApplication.shared.firstKeyWindow
+            _ = try? await localModel.service.requestAccess { request in
+                await localModel.accessPrompt.ask(in: window, request: request)
+            }
+        }
     }
 }
 
@@ -312,6 +394,31 @@ private struct AIChatDebugSessionTimerEntryView: View {
 }
 
 #if DEBUG || ALPHA
+private struct AIChatInputFooterDebugView: View {
+    let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
+
+    var body: some View {
+        List {
+            AIChatAttachmentPrivacySection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+            AIChatMultiTabPromotionSection()
+            AIChatNewChatHintsSection()
+            AIChatTermsOfServiceSection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+        }
+        .navigationTitle("Native Input Footer Messages")
+    }
+}
+
+private struct AIChatUsageWarningsDebugView: View {
+    let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
+
+    var body: some View {
+        List {
+            AIChatUsageWarningsSection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+        }
+        .navigationTitle("Duck.ai Usage Warnings")
+    }
+}
+
 private struct AIChatTermsOfServiceSection: View {
 
     let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
@@ -321,6 +428,7 @@ private struct AIChatTermsOfServiceSection: View {
     private var defaultFooter: String {
         "Resetting native acceptance brings the native input's disclaimer back. The web app keeps its own "
         + "acceptance in \(DuckAiNativeStorageConsent.termsOfServiceEntryKey): clear it to see the web card again. "
+        + "With duckAITermsOfServiceRecordRestore on, the app writes it back at load: reset native acceptance first. "
         + "While any chat exists, both come back on the next launch: delete all chats first. "
         + "Needs the duckAINativeTermsOfService flag on."
     }
@@ -609,7 +717,7 @@ private struct AIChatMultiTabPromotionSection: View {
             Button {
                 AIChatContextualAttachMoreTabsFeature.resetDrawerPromoForDebugging()
                 displayCount = displayStore.displayCount
-                status = "Promotion reset. Open a new contextual chat to see it again."
+                status = "Promotion reset. Open a new input in Duck.ai mode to see it again."
             } label: {
                 Text(verbatim: "Reset promotion")
             }
@@ -622,6 +730,30 @@ private struct AIChatMultiTabPromotionSection: View {
             Text(verbatim: "Chat across multiple tabs")
         } footer: {
             Text(verbatim: "Clears the display count, dismissal, and feature usage. The feature flag and promotion dates still apply.")
+        }
+    }
+}
+
+private struct AIChatNewChatHintsSection: View {
+    @State private var ignoredChats = 0
+    private let capStore = NewChatHintsCapStore()
+
+    var body: some View {
+        Section {
+            Button {
+                capStore.reset()
+                ignoredChats = capStore.ignoredChats
+            } label: {
+                Text(verbatim: "Reset hints cap")
+            }
+            Text(verbatim: "Ignored new chats: \(ignoredChats) of \(NewChatHintsCapStore.hideAfterIgnoredChats)")
+                .onAppear {
+                    ignoredChats = capStore.ignoredChats
+                }
+        } header: {
+            Text(verbatim: "New chat hints")
+        } footer: {
+            Text(verbatim: "Hints stop after this many new chats where a prompt was sent without tapping one. Resetting brings them back.")
         }
     }
 }
@@ -644,7 +776,7 @@ private struct AIChatAttachmentPrivacySection: View {
             }
             if !status.isEmpty { Text(verbatim: status) }
         } header: {
-            Text(verbatim: DevicePlatform.isIphone ? "Unified input footer" : "iPad attachment disclosure")
+            Text(verbatim: DevicePlatform.isIphone ? "Attachment disclosure" : "iPad attachment disclosure")
         } footer: {
             Text(verbatim: "Resets the attachment disclosure so it shows once more, in any tab.")
         }

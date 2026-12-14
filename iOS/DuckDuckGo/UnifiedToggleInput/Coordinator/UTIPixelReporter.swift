@@ -53,6 +53,9 @@ struct UTIPixelContext {
     let isToggleVisible: Bool
     let pageType: UnifiedToggleInputPromptPageType
     let duckAIEntrySource: AIChatEntryPointSource?
+    var addressBarPosition: AddressBarPosition?
+    /// Whether the simplified prompt box is showing; sent as the temporary `simplified_prompt_box` param.
+    var usesSimplifiedPromptBox = false
 }
 
 /// Owns the omnibar UTI's pixel firing. Resolves the surface (and the other live inputs) through a
@@ -61,6 +64,8 @@ struct UTIPixelContext {
 /// `UnifiedToggleInputCoordinatorPixelHelper` for the pixels also fired from other surfaces (iPad).
 @MainActor
 final class UTIPixelReporter {
+
+    private typealias PixelKeys = UnifiedToggleInputCoordinatorPixelHelper
 
     private let firing: UTIPixelFiring
     private let context: () -> UTIPixelContext?
@@ -92,15 +97,28 @@ final class UTIPixelReporter {
     func reportModeSwitched(to mode: TextEntryMode, currentText: String, defaultOmnibarMode: DefaultOmnibarMode) {
         let direction = mode == .search ? "to_search" : "to_duckai"
         let hadText = !currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        firing.fire(.aiChatExperimentalOmnibarModeSwitched, [
+        var parameters = [
             "direction": direction,
             "had_text": String(hadText),
             "default_position": defaultOmnibarMode.rawValue
-        ])
+        ]
+        parameters[PixelKeys.addressBarPositionKey] = context()?.addressBarPosition?.rawValue
+        firing.fire(.aiChatExperimentalOmnibarModeSwitched, parameters)
     }
 
     func reportStopGenerationTapped() {
-        withContext { firing.fire(.unifiedToggleInputStopGenerationTapped, ["surface": $0.surface.rawValue]) }
+        withContext {
+            var parameters = ["surface": $0.surface.rawValue]
+            parameters[PixelKeys.addressBarPositionKey] = $0.addressBarPosition?.rawValue
+            firing.fire(.unifiedToggleInputStopGenerationTapped, parameters)
+        }
+    }
+
+    func reportSearchDuckDuckGoRowSelected(resubmitDelay: CrossModeResubmitDetector.DelayBucket?) {
+        var parameters: [String: String] = [:]
+        parameters[PixelKeys.addressBarPositionKey] = context()?.addressBarPosition?.rawValue
+        parameters[PixelKeys.resubmitOfPromptKey] = resubmitDelay?.rawValue
+        firing.fire(.autocompleteDuckAIClickSearchDuckDuckGo, parameters)
     }
 
     // MARK: - Message edit
@@ -132,7 +150,17 @@ final class UTIPixelReporter {
         }
     }
 
+    func reportVoiceInChatUnavailableTapped(reason: AIChatVoiceInChatAvailability.Reason) {
+        firing.fire(AIChatVoiceInChatPixel.unavailableTapped(reason: reason), frequency: .dailyAndCount)
+    }
+
     // MARK: - Attachments
+
+    func reportDefaultModelNudgeSettingsTapped() {
+        withContext {
+            firing.fire(DefaultModelNudgePixel(surface: $0.surface), frequency: .dailyAndCount)
+        }
+    }
 
     func reportAttachmentPrivacy(_ action: AttachmentPrivacyPixel.Action, kind: AttachmentPrivacyPixel.Kind) {
         withContext {
@@ -140,24 +168,31 @@ final class UTIPixelReporter {
         }
     }
 
-    func reportFileValidationFailed(reason: UTIAttachmentPolicy.FileValidationFailureReason, source: String) {
-        reportFileValidationFailed(reason: reason.rawValue, source: source)
+    /// `entryPoint` names the route that opened the file picker, as Android's `entry_point`; nil for pasted files.
+    func reportFileValidationFailed(reason: UTIAttachmentPolicy.FileValidationFailureReason, source: String, entryPoint: String? = nil) {
+        reportFileValidationFailed(reason: reason.rawValue, source: source, entryPoint: entryPoint)
     }
 
     /// Raw-reason variant for the paste-rejection path, which derives its reason outside the policy's `FileValidationFailureReason`.
-    func reportFileValidationFailed(reason: String, source: String) {
+    func reportFileValidationFailed(reason: String, source: String, entryPoint: String? = nil) {
         withContext {
-            firing.fireDailyAndCount(.unifiedToggleInputFileValidationFailed, [
+            var parameters = [
                 "reason": reason,
                 "surface": $0.surface.rawValue,
                 "source": source
-            ])
+            ]
+            parameters[Self.entryPointKey] = entryPoint
+            firing.fireDailyAndCount(.unifiedToggleInputFileValidationFailed, parameters)
         }
     }
 
-    func reportFileAttached(source: String) {
-        withContext { firing.fireDailyAndCount(.unifiedToggleInputFileAttached, ["surface": $0.surface.rawValue, "source": source]) }
+    func reportFileAttached(source: String, entryPoint: String? = nil) {
+        var extra = ["source": source]
+        extra[Self.entryPointKey] = entryPoint
+        withContext { firing.fireDailyAndCount(.unifiedToggleInputFileAttached, Self.parameters($0, extra)) }
     }
+
+    private static let entryPointKey = "entry_point"
 
     func reportImageValidationFailed(reason: String, source: String) {
         withContext {
@@ -170,31 +205,52 @@ final class UTIPixelReporter {
     }
 
     func reportImageAttached(source: String) {
-        withContext { firing.fireDailyAndCount(.unifiedToggleInputImageAttached, ["surface": $0.surface.rawValue, "source": source]) }
+        withContext { firing.fireDailyAndCount(.unifiedToggleInputImageAttached, Self.parameters($0, ["source": source])) }
+    }
+
+    func reportAttachMenuShown() {
+        withContext { firing.fire(UnifiedToggleInputAttachMenuPixel.shown(surface: $0.surface, simplifiedPromptBox: $0.usesSimplifiedPromptBox), frequency: .dailyAndCount) }
+    }
+
+    func reportAttachMenuItemSelected(_ item: UnifiedToggleInputAttachMenuItem) {
+        withContext { firing.fire(UnifiedToggleInputAttachMenuPixel.itemSelected(item, surface: $0.surface,
+                                                                         simplifiedPromptBox: $0.usesSimplifiedPromptBox), frequency: .dailyAndCount) }
     }
 
     func reportTabAttachment(_ action: MultiTabAttachmentPixel.Action, source: TabAttachmentOrigin,
-                             surface: UnifiedToggleInputPixelSurface? = nil) {
-        guard let surface = surface ?? context()?.surface else { return }
-        firing.fire(MultiTabAttachmentPixel(action: action, source: source, surface: surface), frequency: .dailyAndCount)
+                             attribution: MultiTabPixelAttribution? = nil) {
+        guard let attribution = attribution ?? currentTabPixelAttribution() else { return }
+        firing.fire(MultiTabAttachmentPixel(action: action, source: source, attribution: attribution), frequency: .dailyAndCount)
+    }
+
+    func currentTabPixelAttribution() -> MultiTabPixelAttribution? {
+        guard let context = context() else { return nil }
+        return MultiTabPixelAttribution(surface: context.surface, pageType: context.pageType)
     }
 
     /// Snapshot attribution before asynchronous collection; delivery must outlive the input coordinator.
     func makeTabSubmissionReporter(requestedTabCount: Int) -> (MultiTabAttachmentRequest.SubmissionResult) -> Void {
-        guard requestedTabCount > 0, let surface = context()?.surface else { return { _ in } }
+        guard requestedTabCount > 0, let attribution = currentTabPixelAttribution() else { return { _ in } }
         return { [firing] result in
-            if result.additionalTabCount > 0 {
-                firing.fire(MultiTabSentPixel(count: result.totalTabCount, surface: surface), frequency: .dailyAndCount)
+            if result.deliveredAttachmentCount > 0 {
+                firing.fire(MultiTabSentPixel(count: result.totalTabCount, attribution: attribution), frequency: .dailyAndCount)
             }
-            if result.additionalTabCount < requestedTabCount {
-                let outcome: MultiTabSubmissionIncompletePixel.Outcome = result.additionalTabCount == 0 ? .all : .partial
-                firing.fire(MultiTabSubmissionIncompletePixel(outcome: outcome, surface: surface), frequency: .dailyAndCount)
+            if result.deliveredAttachmentCount < requestedTabCount {
+                let outcome: MultiTabSubmissionIncompletePixel.Outcome = result.deliveredAttachmentCount == 0 ? .all : .partial
+                firing.fire(MultiTabSubmissionIncompletePixel(outcome: outcome, attribution: attribution), frequency: .dailyAndCount)
             }
         }
     }
 
     func reportAttachmentRemoved(_ attachment: UnifiedToggleInputAttachment) {
-        withContext { UnifiedToggleInputCoordinatorPixelHelper.fireAttachmentRemovedPixel(for: attachment, surface: $0.surface, firing: firing) }
+        withContext {
+            UnifiedToggleInputCoordinatorPixelHelper.fireAttachmentRemovedPixel(
+                for: attachment, surface: $0.surface, pageType: $0.pageType, firing: firing)
+        }
+    }
+
+    func reportPastedText(_ action: UnifiedToggleInputPastedTextPixel.Action) {
+        withContext { firing.fire(UnifiedToggleInputPastedTextPixel(action: action, surface: $0.surface), frequency: .dailyAndCount) }
     }
 
     // MARK: - Model / reasoning / tools
@@ -233,7 +289,10 @@ final class UTIPixelReporter {
     }
 
     func reportToolSelected(_ tool: AIChatRAGTool) {
-        withContext { UnifiedToggleInputCoordinatorPixelHelper.fireToolSelectedPixel(for: tool, surface: $0.surface, firing: firing) }
+        withContext {
+            UnifiedToggleInputCoordinatorPixelHelper.fireToolSelectedPixel(
+                for: tool, surface: $0.surface, simplifiedPromptBox: $0.usesSimplifiedPromptBox, firing: firing)
+        }
     }
 
     func reportToolDeselected(_ tool: AIChatRAGTool) {
@@ -241,7 +300,7 @@ final class UTIPixelReporter {
     }
 
     func reportCustomizeResponsesSelected() {
-        withContext { firing.fireDailyAndCount(.unifiedToggleInputCustomizeResponsesSelected, ["surface": $0.surface.rawValue]) }
+        withContext { firing.fireDailyAndCount(.unifiedToggleInputCustomizeResponsesSelected, Self.parameters($0)) }
     }
 
     // MARK: - Submission
@@ -252,7 +311,9 @@ final class UTIPixelReporter {
                                reasoningMode: AIChatReasoningMode?,
                                modelId: String?,
                                defaultOmnibarMode: DefaultOmnibarMode,
-                               isFirstPromptNewInstall: Bool) {
+                               isFirstPromptNewInstall: Bool,
+                               resubmitDelay: CrossModeResubmitDetector.DelayBucket? = nil,
+                               modelSource: DuckAINewChatModelSource? = nil) {
         withContext {
             UnifiedToggleInputCoordinatorPixelHelper.fireUnifiedPromptSubmittedPixel(
                 hasText: hasText,
@@ -265,18 +326,27 @@ final class UTIPixelReporter {
                 origin: Self.promptOrigin(for: $0),
                 defaultMode: defaultOmnibarMode,
                 isFirstPromptNewInstall: isFirstPromptNewInstall,
+                addressBarPosition: $0.addressBarPosition,
+                resubmitOfSearch: resubmitDelay,
+                simplifiedPromptBox: $0.usesSimplifiedPromptBox,
+                modelSource: modelSource,
                 firing: firing
             )
         }
     }
 
-    func reportQuerySubmitted(defaultOmnibarMode: DefaultOmnibarMode) {
+    func reportQuerySubmitted(defaultOmnibarMode: DefaultOmnibarMode,
+                              queryType: UnifiedToggleInputQueryType,
+                              resubmitDelay: CrossModeResubmitDetector.DelayBucket? = nil) {
         withContext {
             UnifiedToggleInputCoordinatorPixelHelper.fireUnifiedQuerySubmittedPixel(
                 surface: $0.surface,
                 pageType: $0.pageType,
                 isToggleVisible: $0.isToggleVisible,
                 defaultMode: defaultOmnibarMode,
+                queryType: queryType,
+                addressBarPosition: $0.addressBarPosition,
+                resubmitOfPrompt: resubmitDelay,
                 firing: firing
             )
         }
@@ -307,6 +377,14 @@ final class UTIPixelReporter {
     }
 
     // MARK: - Context resolution
+
+    /// `surface` plus the temporary `simplified_prompt_box` param, merged over `extra`.
+    private static func parameters(_ context: UTIPixelContext, _ extra: [String: String] = [:]) -> [String: String] {
+        var parameters = extra
+        parameters["surface"] = context.surface.rawValue
+        parameters[PixelKeys.simplifiedPromptBoxKey] = PixelKeys.simplifiedPromptBoxValue(context.usesSimplifiedPromptBox)
+        return parameters
+    }
 
     /// Resolves the live context and runs `body`; a nil context (coordinator gone) fires nothing.
     private func withContext(_ body: (UTIPixelContext) -> Void) {

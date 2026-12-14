@@ -16,6 +16,12 @@
 /* The title of the notification shown when DuckDuckGo VPN's connection is interrupted */
 "vpn.interrupted.notification.title" = "DuckDuckGo VPN wurde unterbrochen";
 
+/* The body of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"vpn.signed.out.notification.body" = "Öffne DuckDuckGo, um die VPN-Verbindung wiederherzustellen.";
+
+/* The title of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"vpn.signed.out.notification.title" = "DuckDuckGo VPN ist getrennt";
+
 /* The subtitle of the notification reminding the user to turn the VPN Strict routing setting back on */
 "vpn.strict.routing.reminder.notification.subtitle" = "Ein Teil des Datenverkehrs könnte das VPN umgehen, während es deaktiviert ist. Striktes Routing wird für öffentliche Netzwerke empfohlen.";
 

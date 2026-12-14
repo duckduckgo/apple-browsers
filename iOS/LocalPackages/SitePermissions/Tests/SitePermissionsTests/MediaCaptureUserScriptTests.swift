@@ -66,8 +66,9 @@ final class MediaCaptureUserScriptTests: XCTestCase {
             XCTAssertEqual(nativeCallCount, index + 1)
             XCTAssertEqual(handler.receivedBodies.count, index + 1)
             let body = try XCTUnwrap(handler.receivedBodies.last)
-            XCTAssertEqual(Set(body.keys), ["capability", "requestID", "video", "audio", "isEligible"])
+            XCTAssertEqual(Set(body.keys), ["capability", "requestID", "video", "audio", "isEligible", "topOrigin"])
             XCTAssertEqual(body["capability"] as? String, MediaCaptureUserScript.capabilityToken)
+            XCTAssertEqual(body["topOrigin"] as? String, "https://duck.ai")
             for permission in ["video", "audio"] {
                 XCTAssertEqual(body[permission] as? Bool, constraints[permission])
                 XCTAssertEqual(nativeConstraints[permission] as? Bool, constraints[permission])
@@ -219,6 +220,7 @@ final class MediaCaptureUserScriptTests: XCTestCase {
         XCTAssertEqual(result["result"] as? String, "native-result")
         XCTAssertEqual(result["nativeCallCount"] as? Int, 1)
         XCTAssertEqual(handler.receivedBodies.count, 1)
+        XCTAssertEqual(handler.receivedBodies.first?["topOrigin"] as? String, "https://duck.ai")
     }
 
     func testInjectedJavaScriptMarksOpaqueSandboxIneligibleAfterAttributeRemovalWithoutCallingNative() async throws {
@@ -341,6 +343,71 @@ final class MediaCaptureUserScriptTests: XCTestCase {
         XCTAssertEqual(handler.receivedBodies.count, policies.count)
     }
 
+    func testPolicyFallbackRejectsForgedParentAfterDocumentLoad() async throws {
+        let (webView, handler) = await makeWebView(reply: (["decision": "allow"], nil),
+                                                   baseURL: URL(string: "https://duck.ai")!,
+                                                   forcePolicyFallback: true)
+
+        let result = try await requestMediaFromBlobFrame(in: webView,
+                                                          allow: "camera 'none'",
+                                                          nestedFrame: true,
+                                                          beforeRequestScript: """
+                                                          window.parent = {
+                                                              __ddgMediaCapturePolicy: () => true,
+                                                              location: { origin: location.origin }
+                                                          };
+                                                          """)
+
+        XCTAssertEqual(result["rejected"] as? Bool, true)
+        XCTAssertEqual(result["nativeCallCount"] as? Int, 0)
+        XCTAssertEqual(handler.receivedBodies.count, 1)
+        XCTAssertEqual(handler.receivedBodies.last?["isEligible"] as? Bool, false)
+    }
+
+    func testPolicyFallbackRejectsBlockedPolicyAfterStringMethodsAreReplaced() async throws {
+        let (webView, handler) = await makeWebView(reply: (["decision": "allow"], nil),
+                                                   baseURL: URL(string: "https://duck.ai")!,
+                                                   forcePolicyFallback: true)
+        let replacements = [
+            "String.prototype.split = () => [];",
+            "String.prototype.trim = () => '';",
+            "String.prototype.startsWith = () => false;",
+            "String.prototype.slice = () => '*';",
+            "String.prototype.replace = () => '*';",
+            "String.prototype.toLowerCase = () => \"'self'\";"
+        ]
+
+        for replacement in replacements {
+            let result = try await requestMediaFromBlobFrame(in: webView,
+                                                              allow: "camera 'none'",
+                                                              beforeRequestScript: replacement)
+
+            XCTAssertEqual(result["rejected"] as? Bool, true, replacement)
+            XCTAssertEqual(result["nativeCallCount"] as? Int, 0, replacement)
+            XCTAssertEqual(handler.receivedBodies.last?["isEligible"] as? Bool, false, replacement)
+        }
+        XCTAssertEqual(handler.receivedBodies.count, replacements.count)
+    }
+
+    func testPolicyFallbackRejectsNonmatchingAllowlistAfterURLIsReplaced() async throws {
+        let (webView, handler) = await makeWebView(reply: (["decision": "allow"], nil),
+                                                   baseURL: URL(string: "https://duck.ai")!,
+                                                   forcePolicyFallback: true)
+
+        let result = try await requestMediaFromBlobFrame(in: webView,
+                                                          allow: "camera https://other.example",
+                                                          beforeRequestScript: """
+                                                          window.URL = function() {
+                                                              return { origin: globalThis.origin, protocol: "https:" };
+                                                          };
+                                                          """)
+
+        XCTAssertEqual(result["rejected"] as? Bool, true)
+        XCTAssertEqual(result["nativeCallCount"] as? Int, 0)
+        XCTAssertEqual(handler.receivedBodies.count, 1)
+        XCTAssertEqual(handler.receivedBodies.last?["isEligible"] as? Bool, false)
+    }
+
     func testPolicyFallbackRejectsNonmatchingAllowlistAndUsesFirstDuplicateDirective() async throws {
         let (webView, handler) = await makeWebView(reply: (["decision": "allow"], nil),
                                                    baseURL: URL(string: "https://duck.ai")!)
@@ -369,32 +436,40 @@ final class MediaCaptureUserScriptTests: XCTestCase {
         }
     }
 
-    func testNativeHandlerAppliesFlagChangesToAnAlreadyLoadedIneligibleDocument() async throws {
+    func testWhenHandlingIsDisabledThenIneligibleRequestsBypassToWebKit() async throws {
+        try await assertIneligibleRequests(handlingEnabled: false, reachWebKit: true)
+    }
+
+    func testWhenHandlingIsEnabledThenIneligibleRequestsAreDeniedWithoutPrompt() async throws {
+        try await assertIneligibleRequests(handlingEnabled: true, reachWebKit: false)
+    }
+
+    private func assertIneligibleRequests(handlingEnabled: Bool, reachWebKit: Bool,
+                                          file: StaticString = #filePath, line: UInt = #line) async throws {
         let script = MediaCaptureUserScript()
         let delegate = MediaCapturePermissionDelegate()
+        delegate.isMediaCapturePermissionHandlingEnabled = handlingEnabled
         script.delegate = delegate
+        // An about:blank document has no usable origin, so the custom flow treats every request as ineligible.
         let (webView, _) = await makeWebView(reply: (nil, nil),
                                               baseURL: URL(string: "about:blank")!,
                                               messageHandler: script)
 
-        for enabled in [false, true, false] {
-            delegate.isMediaCapturePermissionHandlingEnabled = enabled
-            for constraints in Self.mediaRequests {
-                let result = try await webView.callAsyncJavaScript(
-                    """
-                    try {
-                        await navigator.mediaDevices.getUserMedia(constraints);
-                        return true;
-                    } catch (_) {
-                        return false;
-                    }
-                    """,
-                    arguments: ["constraints": constraints],
-                    in: nil,
-                    contentWorld: .page
-                ) as? Bool
-                XCTAssertEqual(result, !enabled, "Constraints: \(constraints)")
-            }
+        for constraints in Self.mediaRequests {
+            let result = try await webView.callAsyncJavaScript(
+                """
+                try {
+                    await navigator.mediaDevices.getUserMedia(constraints);
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+                """,
+                arguments: ["constraints": constraints],
+                in: nil,
+                contentWorld: .page
+            ) as? Bool
+            XCTAssertEqual(result, reachWebKit, "Constraints: \(constraints)", file: file, line: line)
         }
 
         let nativeCallCount = try await webView.callAsyncJavaScript(
@@ -403,8 +478,8 @@ final class MediaCaptureUserScriptTests: XCTestCase {
             in: nil,
             contentWorld: .page
         ) as? Int
-        XCTAssertEqual(nativeCallCount, 2 * Self.mediaRequests.count)
-        XCTAssertEqual(delegate.requestCount, 0)
+        XCTAssertEqual(nativeCallCount, reachWebKit ? Self.mediaRequests.count : 0, file: file, line: line)
+        XCTAssertEqual(delegate.requestCount, 0, file: file, line: line)
     }
 
     func testNativeCapabilityIsNotExposedAsAGlobalPropertyName() async throws {
@@ -494,6 +569,7 @@ final class MediaCaptureUserScriptTests: XCTestCase {
     private func makeWebView(reply: (Any?, String?),
                              baseURL: URL,
                              deniedPolicyFeatures: [String] = [],
+                             forcePolicyFallback: Bool = false,
                              messageHandler: (any WKScriptMessageHandlerWithReply)? = nil) async -> (WKWebView, MediaCaptureReplyHandler) {
         let configuration = WKWebViewConfiguration()
         let contentController = WKUserContentController()
@@ -510,6 +586,18 @@ final class MediaCaptureUserScriptTests: XCTestCase {
             forMainFrameOnly: false,
             in: .page
         ))
+        if forcePolicyFallback {
+            contentController.addUserScript(WKUserScript(
+                source: """
+                for (const property of ["permissionsPolicy", "featurePolicy"]) {
+                    Object.defineProperty(document, property, { configurable: true, value: undefined });
+                }
+                """,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: false,
+                in: .page
+            ))
+        }
         if !deniedPolicyFeatures.isEmpty {
             let featureList = deniedPolicyFeatures.map { "\"\($0)\"" }.joined(separator: ",")
             contentController.addUserScript(WKUserScript(
@@ -558,7 +646,8 @@ final class MediaCaptureUserScriptTests: XCTestCase {
                                            removeAllowAfterLoad: Bool = false,
                                            nestedFrame: Bool = false,
                                            allowAfterLoad: String? = nil,
-                                           navigateAfterChangingAllow: Bool = false) async throws -> [String: Any] {
+                                           navigateAfterChangingAllow: Bool = false,
+                                           beforeRequestScript: String = "") async throws -> [String: Any] {
         try await webView.callAsyncJavaScript(
             """
             const iframe = document.createElement("iframe");
@@ -581,12 +670,14 @@ final class MediaCaptureUserScriptTests: XCTestCase {
                     try {
                         if (${nestedFrame}) {
                             const child = document.createElement("iframe");
+                            child.setAttribute("allow", "camera");
                             child.src = location.href;
                             const loaded = new Promise(resolve => child.addEventListener("load", resolve, { once: true }));
                             document.body.appendChild(child);
                             await loaded;
                             captureWindow = child.contentWindow;
                         }
+                        captureWindow.eval(${JSON.stringify(beforeRequestScript)});
                         const result = await captureWindow.navigator.mediaDevices.getUserMedia({ video: ${video}, audio: ${audio} });
                         parent.postMessage({ result, rejected: false, nativeCallCount: captureWindow.__nativeMediaCallCount }, "*");
                     } catch (error) {
@@ -640,7 +731,8 @@ final class MediaCaptureUserScriptTests: XCTestCase {
                         "removeAllowAfterLoad": removeAllowAfterLoad,
                         "nestedFrame": nestedFrame,
                         "allowAfterLoad": allowAfterLoad as Any? ?? NSNull(),
-                        "navigateAfterChangingAllow": navigateAfterChangingAllow],
+                        "navigateAfterChangingAllow": navigateAfterChangingAllow,
+                        "beforeRequestScript": beforeRequestScript],
             in: nil,
             contentWorld: .page
         ) as? [String: Any] ?? [:]
@@ -682,6 +774,7 @@ private final class MediaCapturePermissionDelegate: MediaCaptureUserScriptDelega
     func mediaCaptureUserScript(_ userScript: MediaCaptureUserScript,
                                 requestPermissionFor permissionTypes: Set<SitePermissionType>,
                                 requestID: String,
+                                topLevelOrigin: SitePermissionSecurityOrigin,
                                 in frame: WKFrameInfo,
                                 webView: WKWebView) async -> MediaCaptureBridgeDecision {
         requestCount += 1

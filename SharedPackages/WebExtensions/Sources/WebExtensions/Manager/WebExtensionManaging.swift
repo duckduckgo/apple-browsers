@@ -20,7 +20,7 @@ import Foundation
 import WebKit
 
 /// Protocol defining the interface for managing web extensions.
-public protocol WebExtensionManaging: AnyObject {
+public protocol WebExtensionManaging: AnyObject, NativeMessagingLimitationProviding {
 
     /// Shared Chrome Web Store service, available only when installation is supported.
     @available(macOS 15.4, iOS 18.4, *)
@@ -30,6 +30,11 @@ public protocol WebExtensionManaging: AnyObject {
     @available(macOS 15.4, iOS 18.4, *)
     var loadedExtensions: Set<WKWebExtensionContext> { get }
 
+    /// Records genuine browser UI interaction with an extension, for app permission requests.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func recordUserGesture(for context: WKWebExtensionContext)
+
     /// The set of embedded extension types currently loaded into the controller.
     @available(macOS 15.4, iOS 18.4, *)
     var loadedEmbeddedExtensionTypes: Set<DuckDuckGoWebExtensionType> { get }
@@ -38,9 +43,10 @@ public protocol WebExtensionManaging: AnyObject {
     @available(macOS 15.4, iOS 18.4, *)
     var webExtensionIdentifiers: [String] { get }
 
-    /// The web extension controller.
+    /// Lets web views created with `configuration` run the loaded web
+    /// extensions.
     @available(macOS 15.4, iOS 18.4, *)
-    var controller: WKWebExtensionController { get }
+    func attachExtensions(to configuration: WKWebViewConfiguration)
 
     /// The events listener for web extension events.
     @available(macOS 15.4, iOS 18.4, *)
@@ -68,6 +74,20 @@ public protocol WebExtensionManaging: AnyObject {
     @available(macOS 15.4, iOS 18.4, *)
     var cpmMessagingHealthMonitor: CPMMessagingHealthMonitoring { get }
 
+    /// The badge colors extensions set, which WebKit doesn't pass to the app.
+    @available(macOS 15.4, iOS 18.4, *)
+    var badgeColors: WebExtensionBadgeColorStore { get }
+
+    /// CPM launch policy captured at manager creation. Disabling restores load-before-sync and fresh upgrade origins.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var isCPMUpgradeBeforeLoadEnabled: Bool { get }
+
+    /// Installs/upgrades or removes only CPM before the full load, without starting scriptlet downloads.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func syncCPMExtensionBeforeLoad(isEnabled: Bool) async
+
     /// Loads all installed extensions.
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor
@@ -78,6 +98,11 @@ public protocol WebExtensionManaging: AnyObject {
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor
     func loadEmbeddedExtensionBackgroundContent() async
+
+    /// Repairs a background whose service worker belonged to a replaced Network process.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func recoverEmbeddedBackgroundAfterNetworkProcessReplacement()
 
     /// Reloads the extensions removed by the most recent `unloadAllExtensions()` using the parsed
     /// extensions captured at unload time, skipping the disk re-parsing, installed-store reads and
@@ -145,6 +170,47 @@ public protocol WebExtensionManaging: AnyObject {
     @MainActor
     func reloadExtension(identifier: String) async throws
 
+    /// Disables an installed extension: unloads it and remembers it, so it stays disabled after relaunch.
+    /// The extension keeps its files and permissions. Embedded extensions cannot be disabled.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func disableExtension(identifier: String) async throws
+
+    /// Enables a disabled extension and loads it with its saved permissions.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func enableExtension(identifier: String) async throws
+
+    /// Returns the installed extension record for the given identifier, loaded or not.
+    @available(macOS 15.4, iOS 18.4, *)
+    func installedExtension(identifier: String) -> InstalledWebExtension?
+
+    /// The extensions an update turned off because it needs more access, by identifier. They are not loaded.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var updateDisabledExtensions: [String: WKWebExtension] { get }
+
+    /// The loaded extensions plus the ones an update turned off, by identifier.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    var loadedAndUpdateDisabledExtensions: [String: WKWebExtension] { get }
+
+    /// The access an update-disabled extension needs beyond what the user approved, or nil if it isn't update-disabled.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func updatePermissionRequest(for identifier: String) -> WebExtensionPermissionRequest?
+
+    /// Approves `request`, the access the user was shown, and turns the update-disabled extension back on.
+    /// Throws `WebExtensionError.updatePermissionsChanged` when the extension no longer needs exactly that access.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func acceptUpdatePermissions(_ request: WebExtensionPermissionRequest, identifier: String) async throws
+
+    /// Whether remote configuration disables the installed extension, so the user can't enable it.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func isRemotelyDisabled(identifier: String) -> Bool
+
     /// Returns the extension name for the given identifier.
     @available(macOS 15.4, iOS 18.4, *)
     func extensionName(for identifier: String) -> String?
@@ -152,6 +218,24 @@ public protocol WebExtensionManaging: AnyObject {
     /// Returns the extension version for the given identifier.
     @available(macOS 15.4, iOS 18.4, *)
     func extensionVersion(for identifier: String) -> String?
+
+    /// Returns the manifest permissions for the given identifier.
+    @available(macOS 15.4, iOS 18.4, *)
+    func extensionPermissions(for identifier: String) -> [String]
+
+    /// Returns the website patterns the manifest requests for the given identifier.
+    @available(macOS 15.4, iOS 18.4, *)
+    func extensionMatchPatterns(for identifier: String) -> [String]
+
+    /// Returns whether the extension runs in private windows, or nil when permissions aren't managed.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func hasAccessToPrivateData(for identifier: String) -> Bool?
+
+    /// Allows or denies the extension in private windows.
+    @available(macOS 15.4, iOS 18.4, *)
+    @MainActor
+    func setHasAccessToPrivateData(_ allowed: Bool, for identifier: String) throws
 
     /// Returns the extension context for the given URL.
     @available(macOS 15.4, iOS 18.4, *)
@@ -171,18 +255,39 @@ public protocol WebExtensionManaging: AnyObject {
     @MainActor
     func scriptletDebugInfo() -> [ScriptletDebugInfo]
 
-    /// Wakes the search-token extension's background worker so it re-pulls the live token
-    /// and refreshes its DNR session rule. No-op when the extension isn't loaded.
+    /// Returns the shared startup task before a main-frame navigation, including idle wakes.
+    /// Its identity stays stable while the same WebKit operation is pending.
     @available(macOS 15.4, iOS 18.4, *)
     @MainActor
-    func performSearchTokenRefresh()
+    func prepareEmbeddedBackgroundForNavigation() -> Task<Void, Never>?
+
+    /// The already running startup, without waking background content or recording a navigation.
+    @MainActor
+    var pendingEmbeddedBackgroundStartup: Task<Void, Never>? { get }
 }
 
 @available(macOS 15.4, iOS 18.4, *)
 public extension WebExtensionManaging {
+    @MainActor
+    func recordUserGesture(for context: WKWebExtensionContext) {}
+
     // Preserve lightweight test and platform-specific conformers that do not own embedded content.
     @MainActor
+    var isCPMUpgradeBeforeLoadEnabled: Bool { false }
+
+    @MainActor
+    func syncCPMExtensionBeforeLoad(isEnabled: Bool) async {}
+
+    @MainActor
     func loadEmbeddedExtensionBackgroundContent() async {}
+
+    @MainActor
+    func recoverEmbeddedBackgroundAfterNetworkProcessReplacement() {}
+
+    func prepareEmbeddedBackgroundForNavigation() -> Task<Void, Never>? { nil }
+
+    @MainActor
+    var pendingEmbeddedBackgroundStartup: Task<Void, Never>? { nil }
 }
 
 @available(macOS 15.4, iOS 18.4, *)
@@ -227,13 +332,6 @@ public extension WebExtensionManaging {
             .first { $0.extensionType == .adBlockingExtension }?
             .cachedVersion
     }
-
-    @MainActor
-    func performSearchTokenRefresh() {
-        guard let context = loadedExtensions.first(where: { $0.duckDuckGoWebExtensionType == .searchToken }),
-              let command = context.commands.first(where: { $0.id == "refresh-token" }) else { return }
-        context.performCommand(command)
-    }
 }
 
 #if os(macOS)
@@ -246,6 +344,7 @@ public extension WebExtensionManaging {
             .filter(\.needsChromeCompatibility)
             .sorted(by: { $0.uniqueIdentifier < $1.uniqueIdentifier })
         for context in contexts where context.performCommand(for: event) {
+            recordUserGesture(for: context)
             return true
         }
         return false

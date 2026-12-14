@@ -127,6 +127,25 @@ final class WebExtensionImportScriptsShimTests: XCTestCase {
         try assertTrue("pushedEntries[0] === capturedChunk")
     }
 
+    // A preloaded page chunk that starts an entry point carries a third, runtime element; replaying it
+    // would run that page's code in the background.
+    func testWhenACapturedChunkCarriesAnEntryRuntime_ThenItIsNotReplayed() throws {
+        context.evaluateScript("""
+        var entryStarted = false;
+        var entryChunk = [["popup"], {}, function() { entryStarted = true; }];
+        globalThis.webpackChunk_test.push(entryChunk);
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('719.background.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+        try assertTrue("pushedEntries[0] === capturedChunk")
+        try assertTrue("entryStarted === false")
+    }
+
     // MARK: - Missing Preload
 
     func testWhenTheRequestedScriptWasNotPreloaded_ThenImportScriptsThrows() throws {
@@ -145,6 +164,119 @@ final class WebExtensionImportScriptsShimTests: XCTestCase {
 
         try assertTrue("thrownError instanceof Error")
         try assertTrue("thrownError.message.indexOf('404.background.js') !== -1")
+        try assertTrue("pushedEntries.length === 0")
+    }
+
+    // The bundle's chunk loader can swallow the error, so it is also logged where Web Inspector shows it.
+    func testWhenTheRequestedScriptWasNotPreloaded_ThenTheFailureIsLoggedAsAnError() throws {
+        try evaluateShim()
+        try installRuntimePush()
+        context.evaluateScript("""
+        var errors = [];
+        console.error = function(message) { errors.push(String(message)); };
+        try { importScripts('/chunk.pass-core.main.js'); } catch (error) {}
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("errors.length === 1")
+        try assertTrue("errors[0].indexOf('/chunk.pass-core.main.js was not preloaded') !== -1")
+    }
+
+    // MARK: - Forwarders
+
+    // Dashlane's worker calls `importScripts("preload-async-chunks.js")`, which the page lists on the
+    // shim's tag instead of loading.
+    func testWhenTheRequestedScriptIsAListedForwarder_ThenCapturedChunksAreReplayed() throws {
+        context.evaluateScript("""
+        document.currentScript = {
+            getAttribute: function(name) {
+                return name === "data-forwarders" ? "/preload-async-chunks.js /other/forwarder.js" : null;
+            }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('preload-async-chunks.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+        try assertTrue("pushedEntries[0] === capturedChunk")
+    }
+
+    func testWhenForwardersAreListed_ThenAScriptNeitherListedNorPreloadedStillThrows() throws {
+        context.evaluateScript("""
+        document.currentScript = { getAttribute: function() { return "/preload-async-chunks.js"; } };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("""
+        var thrownError = null;
+        try { importScripts('404.background.js'); } catch (error) { thrownError = error; }
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("thrownError instanceof Error")
+        try assertTrue("pushedEntries.length === 0")
+    }
+
+    // MARK: - Workers in a Subfolder
+
+    // A worker at `background/worker.js` calling `importScripts('preload.js')` means
+    // `background/preload.js`, not a file next to the page.
+    func testWhenTheWorkerIsInASubfolder_ThenAForwarderNextToItIsServed() throws {
+        context.evaluateScript("""
+        document.currentScript = {
+            getAttribute: function(name) {
+                if (name === "data-worker") { return "/background/worker.js"; }
+                return name === "data-forwarders" ? "/background/preload.js" : null;
+            }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('preload.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+        try assertTrue("pushedEntries[0] === capturedChunk")
+    }
+
+    func testWhenTheWorkerIsInASubfolder_ThenAChunkNextToItIsServed() throws {
+        context.evaluateScript("""
+        document.scripts = [{ src: "chrome-extension://abc/background/719.background.js" }];
+        document.currentScript = {
+            getAttribute: function(name) { return name === "data-worker" ? "/background/worker.js" : null; }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        context.evaluateScript("importScripts('719.background.js');")
+        try assertNoExceptions()
+
+        try assertTrue("pushedEntries.length === 1")
+    }
+
+    func testWhenTheWorkerIsInASubfolder_ThenAFileNextToThePageIsNotServed() throws {
+        context.evaluateScript("""
+        document.currentScript = {
+            getAttribute: function(name) { return name === "data-worker" ? "/background/worker.js" : null; }
+        };
+        """)
+        try evaluateShim()
+        try installRuntimePush()
+
+        // The preloaded `/719.background.js` is next to the page, not next to the worker.
+        context.evaluateScript("""
+        var thrownError = null;
+        try { importScripts('719.background.js'); } catch (error) { thrownError = error; }
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("thrownError instanceof Error")
         try assertTrue("pushedEntries.length === 0")
     }
 

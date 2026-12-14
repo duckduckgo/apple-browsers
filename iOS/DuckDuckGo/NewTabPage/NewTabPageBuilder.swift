@@ -47,23 +47,18 @@ struct NewTabPageBuilder {
     let internalUserCommands: URLBasedDebugCommands
     let floatingUIManager: FloatingUIManaging
     let redesignFeature: NewTabPageRedesignFeatureProviding
-    let toggleModeStorage: ToggleModeStoring
-    let voiceSearchHelper: VoiceSearchHelperProtocol
     let daxGreetingProvider: DaxGreetingProviding
     let daxGreetingChanges: AnyPublisher<Void, Never>
-    let updateDaxGreetingAppearance: (DaxGreetingContext.Appearance) -> Void
+    let returnSettings: NewTabPageReturnSettings
 
     /// `daxDialogFactory` is supplied per page rather than stored.
     func makeNewTabPage(tab: Tab,
-                        openedAfterIdle: Bool,
                         daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         if usesRedesignedPage(for: tab) {
-            return makeRedesignedNewTabPage(tab: tab, openedAfterIdle: openedAfterIdle, daxDialogFactory: daxDialogFactory)
+            return makeRedesignedNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
         }
 
-        return makeCurrentNewTabPage(tab: tab,
-                                     openedAfterIdle: openedAfterIdle,
-                                     daxDialogFactory: daxDialogFactory)
+        return makeCurrentNewTabPage(tab: tab, daxDialogFactory: daxDialogFactory)
     }
 
     func usesRedesignedPage(for tab: Tab) -> Bool {
@@ -72,36 +67,16 @@ struct NewTabPageBuilder {
     }
 
     private func makeRedesignedNewTabPage(tab: Tab,
-                                          openedAfterIdle: Bool,
                                           daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         // The callbacks are created before their owning page; keep the back-reference weak.
         weak var newTabPage: RedesignedNewTabPageViewController?
-        let searchInputModel = NewTabPageSearchInputModel(readSettings: { [aiChatSettings, toggleModeStorage, voiceSearchHelper] in
-            NewTabPageSearchInputModel.Settings(
-                isModeToggleShown: aiChatSettings.isAIChatSearchInputUserSettingsEnabled,
-                isAIChatEnabled: aiChatSettings.isAIChatEnabled,
-                isVoiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled,
-                // Must match the address bar's home-tab mode resolution.
-                defaultTextEntryMode: aiChatSettings.defaultOmnibarMode.resolvedTextEntryMode { toggleModeStorage.restore() })
-        })
-        let searchInputView = NewTabPageSearchInputView(
-            model: searchInputModel,
-            onActivate: { textEntryMode in
-                newTabPage?.beginSearch(textEntryMode: textEntryMode)
-            },
-            onVoiceSearch: { textEntryMode in
-                newTabPage?.beginVoiceSearch(textEntryMode: textEntryMode)
-            })
-
         let pageModel = NewTabPageViewModel(fireTab: false)
-        pageModel.openedAfterIdle = openedAfterIdle
         let messagesModel = NewTabPageMessagesModel(
             homePageMessagesConfiguration: homePageMessagesConfiguration,
             subscriptionDataReporter: subscriptionDataReporting,
             messageActionHandler: remoteMessagingActionHandler,
             imageLoader: remoteMessagingImageLoader,
-            pixelReporter: remoteMessagingPixelReporter,
-            isOpenedAfterIdle: { [weak pageModel] in pageModel?.openedAfterIdle ?? false })
+            pixelReporter: remoteMessagingPixelReporter)
         messagesModel.onMessageInteraction = { interaction in
             guard let newTabPage else { return }
             newTabPage.delegate?.newTabPage(newTabPage, didInteractWithMessage: interaction)
@@ -128,24 +103,28 @@ struct NewTabPageBuilder {
             guard let newTabPage else { return }
             newTabPage.delegate?.newTabPageDidRequestFaviconsFetcherOnboarding(newTabPage)
         }
+        favoritesModel.onUserChangedExpansion = {
+            guard let newTabPage else { return }
+            newTabPage.delegate?.newTabPageDidChangeFavoritesExpansion(newTabPage)
+        }
 
         let page = RedesignedNewTabPageViewController(blocks: [
             NewTabPageSwiftUIBlock(id: .welcome, rootView: NewTabPageWelcomeView(
                 model: NewTabPageWelcomeModel(greetingProvider: daxGreetingProvider,
-                                             contextChanges: daxGreetingChanges,
-                                             updateAppearance: updateDaxGreetingAppearance))),
-            NewTabPageSwiftUIBlock(id: .searchInput, rootView: searchInputView),
+                                             contextChanges: daxGreetingChanges))),
+            NewTabPageInputSlotBlock(),
+            NewTabPageSwiftUIBlock(id: .escapeHatch,
+                                  rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),
             NewTabPageSwiftUIBlock(id: .favorites, rootView: RedesignedNewTabPageModulesView(
                 favoritesModel: favoritesModel,
                 onAddFavorite: {
                     guard let newTabPage else { return }
                     newTabPage.delegate?.newTabPageDidRequestAddFavorite(newTabPage)
                 })),
-            NewTabPageSwiftUIBlock(id: .escapeHatch,
-                                  rootView: RedesignedNewTabPageEscapeHatchView(pageModel: pageModel)),
             NewTabPageSwiftUIBlock(id: .messages,
                                   rootView: RedesignedNewTabPageMessagesView(messagesModel: messagesModel))
-        ], favoritesModel: favoritesModel, pageModel: pageModel, messagesModel: messagesModel, searchInputModel: searchInputModel,
+        ], favoritesModel: favoritesModel, pageModel: pageModel, messagesModel: messagesModel,
+           returnSettings: returnSettings,
            onboardingCoordinator: NewTabPageOnboardingCoordinator(newTabDialogFactory: daxDialogFactory,
                                                                   daxDialogsManager: daxDialogsManager,
                                                                   onboardingFlowProvider: onboardingFlowProvider,
@@ -155,11 +134,8 @@ struct NewTabPageBuilder {
     }
 
     private func makeCurrentNewTabPage(tab: Tab,
-                                       openedAfterIdle: Bool,
                                        daxDialogFactory: any NewTabDaxDialogProviding) -> any NewTabPage {
         NewTabPageViewController(isFocussedState: false,
-                                 openedAfterIdle: openedAfterIdle,
-                                 dismissKeyboardOnScroll: true,
                                  tab: tab,
                                  interactionModel: favoritesInteractionModel,
                                  homePageMessagesConfiguration: homePageMessagesConfiguration,

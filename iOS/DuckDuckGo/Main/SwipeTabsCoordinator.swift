@@ -71,6 +71,154 @@ enum LiveTabSwipePolicy {
     }
 }
 
+/// The rubber band `UIScrollView` gives drags past its content, for drags it doesn't own.
+enum SwipeTabsEdgeResistance {
+
+    private static let coefficient: CGFloat = 0.55
+
+    static func offset(for proposed: CGFloat, limits: ClosedRange<CGFloat>, dimension: CGFloat) -> CGFloat {
+        if proposed > limits.upperBound {
+            return limits.upperBound + damped(proposed - limits.upperBound, dimension: dimension)
+        }
+        if proposed < limits.lowerBound {
+            return limits.lowerBound - damped(limits.lowerBound - proposed, dimension: dimension)
+        }
+        return proposed
+    }
+
+    private static func damped(_ overshoot: CGFloat, dimension: CGFloat) -> CGFloat {
+        (1 - 1 / (overshoot * coefficient / dimension + 1)) * dimension
+    }
+}
+
+/// How swipe chrome copies move between two tabs.
+enum SwipeChromeTransition: Equatable {
+    /// Copies slide with the pages.
+    case slide
+    /// Copies stay in place and cross-fade, with the toolbar's embedded omnibar row growing or shrinking.
+    case crossFade(leavingNewTabPage: Bool)
+}
+
+enum SwipeChromeTransitionPolicy {
+
+    /// Chooses the transition for a swipe between `current` and `destination`.
+    static func transition(currentHasInlineSearchInput: Bool,
+                           destinationHasInlineSearchInput: Bool,
+                           currentIsAITab: Bool,
+                           destinationIsAITab: Bool,
+                           usesMinimalChromeForWebPages: Bool) -> SwipeChromeTransition {
+        guard !usesMinimalChromeForWebPages,
+              !currentIsAITab,
+              !destinationIsAITab,
+              currentHasInlineSearchInput != destinationHasInlineSearchInput else {
+            return .slide
+        }
+        return .crossFade(leavingNewTabPage: currentHasInlineSearchInput)
+    }
+
+    /// Alpha of the outgoing chrome copy at `swipeProgress` (0...1).
+    static func outgoingAlpha(leavingNewTabPage: Bool, swipeProgress: CGFloat) -> CGFloat {
+        let fadeRange = leavingNewTabPage ? newTabPageToolbarClearsEarly : bothCopiesFadeLate
+        return 1 - normalized(swipeProgress, over: fadeRange)
+    }
+
+    /// Alpha of the incoming chrome copy at `swipeProgress` (0...1).
+    static func incomingAlpha(leavingNewTabPage: Bool, swipeProgress: CGFloat) -> CGFloat {
+        let fadeRange = leavingNewTabPage ? webPageToolbarAppearsAtOnce : bothCopiesFadeLate
+        return normalized(swipeProgress, over: fadeRange)
+    }
+
+    private static let newTabPageToolbarClearsEarly: ClosedRange<CGFloat> = 0...0.2
+    private static let webPageToolbarAppearsAtOnce: ClosedRange<CGFloat> = 0...0.1
+    private static let bothCopiesFadeLate: ClosedRange<CGFloat> = 0.7...1
+
+    private static func normalized(_ value: CGFloat, over range: ClosedRange<CGFloat>) -> CGFloat {
+        ((value - range.lowerBound) / (range.upperBound - range.lowerBound)).clamped(to: 0...1)
+    }
+}
+
+/// Drives a cross-fade between the outgoing and incoming chrome copies during one swipe.
+/// The coordinator owns and removes the copies.
+final class SwipeChromeCrossFade {
+
+    let leavesNewTabPage: Bool
+    private weak var outgoingToolbar: BrowserToolbarView?
+    private weak var incomingToolbar: BrowserToolbarView?
+    private var capturedInsets: (outgoing: CGFloat, incoming: CGFloat)?
+
+    init(leavesNewTabPage: Bool) {
+        self.leavesNewTabPage = leavesNewTabPage
+    }
+
+    /// Records the outgoing copy's toolbar, whose omnibar row shrinks as the swipe progresses.
+    func attachOutgoingToolbar(_ toolbar: BrowserToolbarView?) {
+        outgoingToolbar = toolbar
+    }
+
+    /// Records the incoming copy's toolbar and collapses its omnibar row to start hidden.
+    func attachIncomingToolbar(_ toolbar: BrowserToolbarView?) {
+        incomingToolbar = toolbar
+        toolbar?.setEmbeddedOmnibarExpansion(0)
+    }
+
+    /// Applies alpha, omnibar row expansion, and blended side insets for `progress` (0...1).
+    func update(progress: CGFloat, outgoingChrome: UIView?, incomingChrome: UIView?) {
+        if let incomingChrome {
+            incomingChrome.alpha = SwipeChromeTransitionPolicy.incomingAlpha(leavingNewTabPage: leavesNewTabPage, swipeProgress: progress)
+            incomingToolbar?.setEmbeddedOmnibarExpansion(progress)
+            blendInsets(progress: progress)
+        }
+        outgoingChrome?.alpha = SwipeChromeTransitionPolicy.outgoingAlpha(leavingNewTabPage: leavesNewTabPage, swipeProgress: progress)
+        outgoingToolbar?.setEmbeddedOmnibarExpansion(1 - progress)
+    }
+
+    private func blendInsets(progress: CGFloat) {
+        guard let outgoingToolbar, let incomingToolbar else { return }
+        let insets = capturedInsets ?? (outgoing: outgoingToolbar.restingHorizontalOuterInset,
+                                        incoming: incomingToolbar.restingHorizontalOuterInset)
+        capturedInsets = insets
+        let blendedInset = insets.outgoing + (insets.incoming - insets.outgoing) * progress
+        outgoingToolbar.setHorizontalOuterInsetsOverride((left: blendedInset, right: blendedInset))
+        incomingToolbar.setHorizontalOuterInsetsOverride((left: blendedInset, right: blendedInset))
+    }
+}
+
+/// Where a live destination page waits while a swipe slides it in, and the safe area it had before.
+struct LiveDestinationParking {
+    let parkingOffset: CGFloat
+    let originalAdditionalSafeAreaInsets: UIEdgeInsets
+
+    /// Additional safe area insets that keep the landing-position safe area on a page translated by `translation`.
+    static func landingSafeAreaInsets(original: UIEdgeInsets,
+                                      translation: CGFloat,
+                                      landingInsets: UIEdgeInsets) -> UIEdgeInsets {
+        // The safe area follows the page's on-screen position, so a sliding page loses the part of the camera
+        // cutout inset it has moved past, and its content would reflow twice. Add exactly that part back.
+        var insets = original
+        insets.left += translation.clamped(to: 0...landingInsets.left)
+        insets.right += (-translation).clamped(to: 0...landingInsets.right)
+        return insets
+    }
+
+    /// Translates `controller`'s view by the parking offset plus `swipeTranslation` and holds its safe area.
+    func move(_ controller: UIViewController, by swipeTranslation: CGFloat, landingSafeAreaInsets: UIEdgeInsets) {
+        let translation = parkingOffset + swipeTranslation
+        controller.view.transform = CGAffineTransform(translationX: translation, y: 0)
+        let insets = Self.landingSafeAreaInsets(original: originalAdditionalSafeAreaInsets,
+                                                translation: translation,
+                                                landingInsets: landingSafeAreaInsets)
+        if controller.additionalSafeAreaInsets != insets {
+            controller.additionalSafeAreaInsets = insets
+        }
+    }
+
+    /// Returns `controller` to its resting transform and safe area.
+    func restore(_ controller: UIViewController) {
+        controller.view.transform = .identity
+        controller.additionalSafeAreaInsets = originalAdditionalSafeAreaInsets
+    }
+}
+
 struct SwipeChromeSnapshot {
     let image: UIImage
     let captureRect: CGRect
@@ -87,12 +235,15 @@ class SwipeTabsCoordinator: NSObject {
     weak var tabPreviewsSource: TabPreviewsSource!
     weak var appSettings: AppSettings!
     private let omnibarDependencies: OmnibarDependencyProvider
+    private var isSwipeChromeRefinementsEnabled: Bool { omnibarDependencies.featureFlagger.isAIChatSwipeChromeRefinementsEnabled }
     private let floatingUIManager: FloatingUIManaging
     private let liveTabControllerProvider: (Tab) -> TabViewController?
     private let inputStateProvider: (Tab) -> TabInputState
+    private let placeholderStateProvider: (Tab) -> AIChatPlaceholderState
     private let isPaidAIChatEnabledProvider: () -> Bool
     private let allowsSubscriptionUpsellProvider: () -> Bool
     private let hasInlineSearchInput: (Tab?) -> Bool
+    private let usesMinimalChromeForWebPages: () -> Bool
     private let pixelFiring: PixelFiring?
 
     let selectTab: (Tab) -> Void
@@ -104,6 +255,13 @@ class SwipeTabsCoordinator: NSObject {
         generator.prepare()
         return generator
     }()
+
+    private let edgeFeedbackGenerator = UIImpactFeedbackGenerator(style: .rigid)
+    private var lastEdgeTickOverscroll: CGFloat = 0
+    private var isExternalPanDragging = false
+
+    /// Off in this release: swiping past the last tab still opens a new tab.
+    private let bouncesAtEdges = false
     
     var isEnabled = false {
         didSet {
@@ -126,9 +284,11 @@ class SwipeTabsCoordinator: NSObject {
          floatingUIManager: FloatingUIManaging,
          liveTabControllerProvider: @escaping (Tab) -> TabViewController?,
          inputStateProvider: @escaping (Tab) -> TabInputState,
+         placeholderStateProvider: @escaping (Tab) -> AIChatPlaceholderState,
          isPaidAIChatEnabledProvider: @escaping () -> Bool,
          allowsSubscriptionUpsellProvider: @escaping () -> Bool,
          hasInlineSearchInput: @escaping (Tab?) -> Bool = { _ in false },
+         usesMinimalChromeForWebPages: @escaping () -> Bool = { false },
          pixelFiring: PixelFiring? = PixelKit.shared,
          selectTab: @escaping (Tab) -> Void,
          newTab: @escaping () -> Void,
@@ -141,9 +301,11 @@ class SwipeTabsCoordinator: NSObject {
         self.floatingUIManager = floatingUIManager
         self.liveTabControllerProvider = liveTabControllerProvider
         self.inputStateProvider = inputStateProvider
+        self.placeholderStateProvider = placeholderStateProvider
         self.isPaidAIChatEnabledProvider = isPaidAIChatEnabledProvider
         self.allowsSubscriptionUpsellProvider = allowsSubscriptionUpsellProvider
         self.hasInlineSearchInput = hasInlineSearchInput
+        self.usesMinimalChromeForWebPages = usesMinimalChromeForWebPages
         self.pixelFiring = pixelFiring
         self.selectTab = selectTab
         self.newTab = newTab
@@ -196,6 +358,10 @@ class SwipeTabsCoordinator: NSObject {
     /// blur and exposes nested shadow/card layers as "stacked screens." See
     /// `prepareAuxiliarySwipeSnapshots` for the snapshot path.
     var auxiliarySwipeViews: [UIView] = []
+    /// The live views of `auxiliarySwipeViews`, moved in place while a drag bounces past the first or last tab.
+    private var edgePulledChromeViews: [UIView] = []
+    /// Called once a released swipe is known to land on another tab, before it settles there.
+    var onSwipeWillLand: ((Tab) -> Void)?
     var liveSwipeChromeViews: [UIView] = []
 
     /// Active snapshot views of `auxiliarySwipeViews` during a swipe, parked in the superview
@@ -219,9 +385,13 @@ class SwipeTabsCoordinator: NSObject {
     private var overlayActive = false
     private var floatingIncomingOmnibarController: OmniBarViewController?
     private var liveDestinationController: TabViewController?
+    private var liveDestinationParking: LiveDestinationParking?
     private var liveChromeControllers: [UIViewController] = []
     private weak var liveSourceChromeView: UIView?
     private var hiddenLiveSourceChromeViews: [(view: UIView, alpha: CGFloat)] = []
+
+    /// Set while a swipe cross-fades the chrome copies instead of sliding them.
+    private var chromeCrossFade: SwipeChromeCrossFade?
 
     /// Off-screen snapshot of the destination tab's chrome (omnibar / AI header) that slides in
     /// from the lead edge alongside the webview preview. Built only when crossing the
@@ -281,25 +451,15 @@ class SwipeTabsCoordinator: NSObject {
 extension SwipeTabsCoordinator: UICollectionViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        signalEdgeIfDraggedPastIt(scrollView)
 
         switch state {
-        case .idle: break
+        case .idle: return
 
         case .starting(let startPosition):
             let offset = startPosition.x - scrollView.contentOffset.x
             if floatingUIManager.isFloatingUIEnabled {
-                prepareCurrentView()
-                let didPrepareLiveDestination = prepareLiveDestination(offset: offset)
-                if !didPrepareLiveDestination {
-                    preparePreview(offset)
-                }
-                if isCrossingChromeBoundary(offset: offset) {
-                    if !didPrepareLiveDestination {
-                        prepareLiveDestinationChrome(offset: offset)
-                    }
-                    prepareLiveOutgoingChrome()
-                }
-                prepareFloatingBottomOmnibarSwipe(offset: offset)
+                prepareFloatingSwipe(offset: offset)
             } else if !activateSwipeOverlay() {
                 // Fallback: legacy visual prep when the overlay isn't installed yet.
                 prepareCurrentView()
@@ -321,19 +481,49 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             } else if offset.sign == sign {
                 let modifier = sign == .plus ? -1.0 : 1.0
                 swipePreviewProportionally(offset: offset, modifier: modifier)
-                swipeChromePreviewProportionally(offset: offset, modifier: modifier)
+                if let chromeCrossFade {
+                    chromeCrossFade.update(progress: swipeProgress(offset: offset),
+                                           outgoingChrome: liveSourceChromeView,
+                                           incomingChrome: chromePreview)
+                } else {
+                    swipeChromePreviewProportionally(offset: offset, modifier: modifier)
+                    liveSourceChromeView?.transform.tx = offset
+                }
                 swipeCurrentViewProportionally(offset: offset)
                 currentView?.transform.tx = offset
                 for snapshot in auxiliarySwipeViewSnapshots {
                     snapshot.transform.tx = offset
                 }
-                liveSourceChromeView?.transform.tx = offset
+                edgePulledChromeViews.forEach { $0.transform.tx = offset }
                 updateFloatingBottomOmnibarSwipe(offset: offset)
             } else {
                 cleanUpViews()
                 state = .starting(startPosition)
             }
         }
+        if let tab = tabsModel?.currentTab, tab.link != nil {
+            liveTabControllerProvider(tab)?.updateSitePermissionDialogVisibility()
+        }
+        liveDestinationController?.updateSitePermissionDialogVisibility()
+    }
+
+    private func prepareFloatingSwipe(offset: CGFloat) {
+        chromeCrossFade = makeChromeCrossFade(offset: offset)
+        prepareCurrentView()
+        let didPrepareLiveDestination = prepareLiveDestination(offset: offset)
+        if !didPrepareLiveDestination {
+            preparePreview(offset)
+        }
+        if isCrossingChromeBoundary(offset: offset) {
+            if !didPrepareLiveDestination {
+                prepareLiveDestinationChrome(offset: offset)
+            }
+            prepareLiveOutgoingChrome()
+        } else if bouncesAtEdges, destinationIndex(offset: offset) == nil {
+            // Same tab, nothing to swap in: the chrome outside the strip just rides along.
+            edgePulledChromeViews = auxiliarySwipeViews.filter { !$0.isHidden }
+        }
+        prepareFloatingBottomOmnibarSwipe(offset: offset)
     }
 
     /// Sets up `swipeOverlayView` with per-tab snapshots and shows it on top of the live views.
@@ -362,7 +552,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         }
 
         // Include the trailing "new tab" cell so swiping past the last tab works.
-        let extras = tabs.last?.link != nil ? 1 : 0
+        let extras = hasNewTabDestination(after: tabs) ? 1 : 0
         let pageCount = tabs.count + extras
         // A single swipe can only reach an adjacent page, so we only need snapshots for
         // current ± 1. Non-adjacent pages stay nil — the overlay skips view creation for them.
@@ -395,14 +585,20 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
     }
 
     func updateFullScreenSnapshotForCurrentTab() {
-        guard !floatingUIManager.isFloatingUIEnabled,
-              let tab = tabsModel.currentTab else { return }
+        guard let tab = tabsModel.currentTab else { return }
+        updateFullScreenSnapshot(forTab: tab)
+    }
+
+    /// Captures the screen as `tab`'s swipe-back snapshot; call while `tab` is still the one on screen.
+    func updateFullScreenSnapshot(forTab tab: Tab) {
+        guard !floatingUIManager.isFloatingUIEnabled else { return }
         // Tab-switcher entry can dismiss editing synchronously in the same run loop.
         // Capture the restored layout rather than the last rendered focused frame.
         coordinator.superview.layoutIfNeeded()
         guard let snapshot = makeFullScreenSnapshot(afterScreenUpdates: true) else { return }
         tabPreviewsSource.updateFullScreenSnapshot(snapshot, forTab: tab)
     }
+
 
     /// Renders the live `MainViewController.view` (`coordinator.superview`) into a `UIImage`,
     /// transiently zeroing the overlay's alpha so the overlay doesn't appear in its own
@@ -501,7 +697,11 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         let percent = offset / width
         let swipeWidth = width + Self.tabGap
         let x = (swipeWidth * percent) + (Self.tabGap * modifier)
-        preview?.transform.tx = x
+        if let liveDestinationController, preview === liveDestinationController.view {
+            liveDestinationParking?.move(liveDestinationController, by: x, landingSafeAreaInsets: coordinator.superview.safeAreaInsets)
+        } else {
+            preview?.transform.tx = x
+        }
     }
     
     private func prepareCurrentView() {
@@ -520,21 +720,14 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         let modifier = (offset > 0 ? -1 : 1)
         let nextIndex = index + modifier
 
-        guard tabsModel.tabs.indices.contains(nextIndex) || tabsModel.tabs.last?.link != nil else {
+        guard tabsModel.tabs.indices.contains(nextIndex) || hasNewTabDestination(after: tabsModel.tabs) else {
             return
         }
 
         let tab = tabsModel.get(tabAt: nextIndex)
         let targetFrame: CGRect
         if floatingUIManager.isFloatingUIEnabled {
-            targetFrame = FloatingSwipePreviewGeometry.destinationFrame(
-                isAITab: tab?.isAITab == true,
-                superviewBounds: coordinator.superview.bounds,
-                contentContainerFrame: coordinator.contentContainer.frame,
-                safeAreaInsets: coordinator.superview.safeAreaInsets,
-                aiHeaderHeight: max(coordinator.aiChatTabChatHeaderContainer.bounds.height, 60),
-                aiInputHeight: DefaultOmniBarView.expectedHeight
-            )
+            targetFrame = floatingDestinationFrame(for: tab)
         } else {
             targetFrame = coordinator.contentContainer.bounds
         }
@@ -571,6 +764,21 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         preview?.frame.origin.x += coordinator.contentContainer.frame.width * CGFloat(modifier)
     }
 
+    /// Duck.ai tabs share their chrome, so between two of them the destination lands exactly where the current content is.
+    private func floatingDestinationFrame(for destinationTab: Tab?) -> CGRect {
+        if isSwipeChromeRefinementsEnabled, destinationTab?.isAITab == true, tabsModel.currentTab?.isAITab == true {
+            return coordinator.contentContainer.bounds
+        }
+        return FloatingSwipePreviewGeometry.destinationFrame(
+            isAITab: destinationTab?.isAITab == true,
+            superviewBounds: coordinator.superview.bounds,
+            contentContainerFrame: coordinator.contentContainer.frame,
+            safeAreaInsets: coordinator.superview.safeAreaInsets,
+            aiHeaderHeight: max(coordinator.aiChatTabChatHeaderContainer.bounds.height, 60),
+            aiInputHeight: DefaultOmniBarView.expectedHeight
+        )
+    }
+
     private func prepareLiveDestination(offset: CGFloat) -> Bool {
         guard let currentIndex = tabsModel.currentIndex else { return false }
         let modifier = offset > 0 ? -1 : 1
@@ -591,20 +799,14 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             return false
         }
 
-        let frame = FloatingSwipePreviewGeometry.destinationFrame(
-            isAITab: tab.isAITab,
-            superviewBounds: coordinator.superview.bounds,
-            contentContainerFrame: coordinator.contentContainer.frame,
-            safeAreaInsets: coordinator.superview.safeAreaInsets,
-            aiHeaderHeight: max(coordinator.aiChatTabChatHeaderContainer.bounds.height, 60),
-            aiInputHeight: DefaultOmniBarView.expectedHeight
-        )
+        let frame = floatingDestinationFrame(for: tab)
 
         coordinator.parentController?.addChild(controller)
-        controller.view.frame = frame.offsetBy(
-            dx: CGFloat(modifier) * coordinator.contentContainer.bounds.width,
-            dy: 0
-        )
+        controller.view.frame = frame
+        let parking = LiveDestinationParking(parkingOffset: CGFloat(modifier) * coordinator.contentContainer.bounds.width,
+                                             originalAdditionalSafeAreaInsets: controller.additionalSafeAreaInsets)
+        parking.move(controller, by: 0, landingSafeAreaInsets: coordinator.superview.safeAreaInsets)
+        liveDestinationParking = parking
         controller.view.isUserInteractionEnabled = false
         coordinator.contentContainer.addSubview(controller.view)
         controller.didMove(toParent: coordinator.parentController)
@@ -622,19 +824,23 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
 
         let superview = coordinator.superview
         let container = UIView(frame: CGRect(
-            x: CGFloat(modifier) * superview.bounds.width,
+            x: chromeCrossFade == nil ? CGFloat(modifier) * superview.bounds.width : 0,
             y: 0,
             width: superview.bounds.width,
             height: superview.bounds.height
         ))
+        container.alpha = chromeCrossFade == nil ? 1 : 0
         container.isUserInteractionEnabled = false
         container.overrideUserInterfaceStyle = superview.traitCollection.userInterfaceStyle
         superview.addSubview(container)
 
-        if let destinationTab, destinationTab.isAITab {
-            addLiveAIChrome(for: destinationTab, to: container)
-        } else {
-            addLiveRegularChrome(for: destinationTab, to: container)
+        buildChromeCopyOutsideRunningAnimation(in: container) {
+            if let destinationTab, destinationTab.isAITab {
+                addLiveAIChrome(for: destinationTab, to: container)
+            } else {
+                let toolbar = addLiveRegularChrome(for: destinationTab, to: container)
+                chromeCrossFade?.attachIncomingToolbar(toolbar)
+            }
         }
 
         chromePreview = container
@@ -652,7 +858,10 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         let state = inputStateProvider(tab)
         let header = AIChatTabChatHeaderView(
             isFireModeEnabled: true,
-            shouldShowImageGeneration: omnibarDependencies.featureFlagger.isFeatureOn(.aiChatNativeSidebar)
+            shouldShowImageGeneration: omnibarDependencies.featureFlagger.isFeatureOn(.aiChatNativeSidebar),
+            usesFloatingAIChrome: floatingUIManager.isDuckAIAndInputLiquidGlassEnabled,
+            layout: AIChatTabChatHeaderView.Layout(featureFlagger: omnibarDependencies.featureFlagger,
+                                                   homeButton: AIChatTabHomeButtonFeature(featureFlagger: omnibarDependencies.featureFlagger))
         )
         header.isUserInteractionEnabled = false
 
@@ -679,23 +888,27 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         let inputController = UnifiedToggleInputViewController(
             isToggleEnabled: true,
             isFireTab: tab.fireTab,
-            usesCompactAttachmentLayout: attachMoreTabsFeature.usesCompactAttachmentLayout)
+            usesCompactAttachmentLayout: attachMoreTabsFeature.usesCompactAttachmentLayout,
+            usesFloatingUI: floatingUIManager.isDuckAIAndInputLiquidGlassEnabled)
         inputController.loadViewIfNeeded()
         inputController.view.isUserInteractionEnabled = false
 
         let inputHeight = DefaultOmniBarView.expectedHeight
         inputController.view.frame = CGRect(
             x: 0,
-            y: container.bounds.height - coordinator.superview.safeAreaInsets.bottom - inputHeight,
+            y: container.bounds.height - coordinator.superview.safeAreaInsets.bottom - inputHeight + coordinator.aiTabCollapsedBarFloatingOffset,
             width: container.bounds.width,
             height: inputHeight
         )
         coordinator.parentController?.addChild(inputController)
         container.addSubview(inputController.view)
         inputController.didMove(toParent: coordinator.parentController)
+        let placeholderState = placeholderStateProvider(tab)
+        inputController.handler.hasSubmittedPrompt = placeholderState.hasSubmittedPrompt
+        inputController.handler.isImageGenerationSelected = placeholderState.isImageGenerationSelected
         inputController.apply(
             UTIViewConfig(
-                cardLayout: .flanked,
+                cardLayout: .flanked(.all),
                 cardPosition: .bottom,
                 usesOmnibarMargins: false,
                 inactiveAppearance: false,
@@ -707,75 +920,169 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             animated: false
         )
         inputController.text = state.text
-        inputController.setAITabCollapsedFooterPoseActive(true)
+        inputController.refreshPlaceholderForCurrentMode()
+        inputController.setFlankingAccessoriesVisible(.all)
+        inputController.concentricHost = coordinator.aiTabCollapsedBarConcentricHost
         liveChromeControllers.append(inputController)
     }
 
-    private func addLiveRegularChrome(for tab: Tab?, to container: UIView) {
-        if hasInlineSearchInput(tab) {
-            let toolbar = makeReadOnlyToolbar()
-            let height = BrowserToolbarView.floatingButtonsHeight
-            toolbar.frame = CGRect(x: 0,
-                                   y: container.bounds.height - coordinator.superview.safeAreaInsets.bottom - height,
-                                   width: container.bounds.width,
-                                   height: height)
-            container.addSubview(toolbar)
-            return
+    /// Adds a copy of the chrome `tab` shows at rest and returns its toolbar, if it has one.
+    private func addLiveRegularChrome(for tab: Tab?, to container: UIView) -> BrowserToolbarView? {
+        let usesMinimalChrome = usesMinimalChromeForWebPages()
+        return hasInlineSearchInput(tab)
+            ? addNewTabPageToolbarCopy(for: tab, to: container, isCompact: usesMinimalChrome)
+            : addWebPageChromeCopy(for: tab, to: container, usesMinimalChrome: usesMinimalChrome)
+    }
+
+    /// Adds the NTP's buttons-only toolbar copy, compact in minimal chrome layouts.
+    private func addNewTabPageToolbarCopy(for tab: Tab?, to container: UIView, isCompact: Bool) -> BrowserToolbarView {
+        let toolbar = makeReadOnlyToolbar(for: tab)
+        toolbar.usesRedesignedNewTabPageLayout = true
+        if !isSwipeChromeRefinementsEnabled {
+            pinToLiveSideInsets(toolbar)
         }
+        toolbar.setCompactStandaloneHeight(isCompact)
+        let height = BrowserToolbarView.totalHeight(withOmnibarHeight: 0, isFloating: true, isCompact: isCompact)
+        toolbar.frame = CGRect(x: 0,
+                               y: liveToolbarBottomEdge(in: container) - height,
+                               width: container.bounds.width,
+                               height: height)
+        container.addSubview(toolbar)
+        return toolbar
+    }
+
+    /// Adds a web page's omnibar copy, plus its toolbar copy unless minimal chrome draws the bar alone.
+    private func addWebPageChromeCopy(for tab: Tab?, to container: UIView, usesMinimalChrome: Bool) -> BrowserToolbarView? {
         let index = tab.flatMap { tab in tabsModel.tabs.firstIndex { $0 === tab } } ?? tabsModel.count
         let omnibarController = makeSwipeTemplateController()
-        configureSwipeTemplate(omnibarController, at: index)
+        configureSwipeTemplate(omnibarController, at: index, forcesMinimalChrome: usesMinimalChrome)
         omnibarController.barView.isUserInteractionEnabled = false
         coordinator.parentController?.addChild(omnibarController)
         liveChromeControllers.append(omnibarController)
 
-        let toolbar = makeReadOnlyToolbar()
-        let omnibarHeight = omnibarController.barView.expectedHeight
+        let barView = omnibarController.barView
+        let omnibarHeight = barView.expectedHeight
+        let isBottomAddressBar = appSettings.currentAddressBarPosition.isBottom
+        let toolbar = usesMinimalChrome ? nil : makeReadOnlyToolbar(for: tab)
         let toolbarHeight: CGFloat
-        if appSettings.currentAddressBarPosition.isBottom {
-            toolbar.setOmnibarView(omnibarController.barView, height: omnibarHeight)
+        if let toolbar, isBottomAddressBar {
+            toolbar.setOmnibarView(barView, height: omnibarHeight)
             toolbarHeight = BrowserToolbarView.totalHeight(withOmnibarHeight: omnibarHeight, isFloating: true)
         } else {
-            let barView = omnibarController.barView
-            barView.frame = CGRect(
-                x: 0,
-                y: coordinator.superview.safeAreaInsets.top,
-                width: container.bounds.width,
-                height: omnibarHeight
-            )
+            let safeAreaInsets = coordinator.superview.safeAreaInsets
+            let barY = isBottomAddressBar
+                ? container.bounds.height - safeAreaInsets.bottom - omnibarHeight
+                : safeAreaInsets.top
+            barView.frame = CGRect(x: 0, y: barY, width: container.bounds.width, height: omnibarHeight)
             container.addSubview(barView)
             toolbarHeight = BrowserToolbarView.floatingButtonsHeight
         }
         omnibarController.didMove(toParent: coordinator.parentController)
 
+        guard let toolbar else { return nil }
         toolbar.frame = CGRect(
             x: 0,
-            y: container.bounds.height - coordinator.superview.safeAreaInsets.bottom - toolbarHeight,
+            y: liveToolbarBottomEdge(in: container) - toolbarHeight,
             width: container.bounds.width,
             height: toolbarHeight
         )
         container.addSubview(toolbar)
+        return toolbar
     }
 
-    private func makeReadOnlyToolbar() -> BrowserToolbarView {
+    private func liveToolbarBottomEdge(in container: UIView) -> CGFloat {
+        if #available(iOS 26.0, *), floatingUIManager.isFloatingUIEnabled {
+            let layoutFrame = coordinator.superview.layoutGuide(for: .safeArea(cornerAdaptation: .vertical)).layoutFrame
+            if !layoutFrame.isEmpty {
+                return layoutFrame.maxY
+            }
+        }
+        return container.bounds.height - coordinator.superview.safeAreaInsets.bottom
+    }
+
+    private func pinToLiveSideInsets(_ toolbar: BrowserToolbarView) {
+        // A copy parked off screen resolves the camera cutout from where it is rather than from where it
+        // will land, so its own inset would differ from the live toolbar it hands over to.
+        guard #available(iOS 26.0, *) else { return }
+        let insets = BrowserToolbarView.floatingStandaloneOuterInsets(in: coordinator.superview)
+        toolbar.setHorizontalOuterInsetsOverride((left: insets.left, right: insets.right))
+    }
+
+    private func makeReadOnlyToolbar(for tab: Tab?) -> BrowserToolbarView {
         let toolbar = BrowserToolbarView()
+        if isSwipeChromeRefinementsEnabled {
+            // A copy parked off screen would otherwise fit the screen corners from where it is, not where it lands.
+            toolbar.layoutReferenceView = coordinator.superview
+        }
         toolbar.setFloatingStyleEnabled(true)
         toolbar.isUserInteractionEnabled = false
-        let buttons = coordinator.toolbar.arrangedToolbarButtonViews.map { sourceView -> UIView in
-            guard let sourceButton = sourceView as? UIButton else {
-                let spacer = UIView()
-                spacer.frame.size = sourceView.bounds.size
-                return spacer
-            }
-            let button = UIButton(type: .system)
-            button.configuration = sourceButton.configuration
-            button.setImage(sourceButton.image(for: .normal), for: .normal)
-            button.tintColor = sourceButton.tintColor
-            button.isUserInteractionEnabled = false
-            return button
+        let showsNewTabPage = tab?.link == nil
+        let sourceViews = coordinator.toolbarHandler.toolbarButtonViews(showsNewTabPage: showsNewTabPage)
+        let buttons = sourceViews.map { sourceView in
+            makeReadOnlyButton(from: sourceView, isEnabled: isToolbarButtonEnabled(sourceView, for: tab))
         }
         toolbar.setToolbarButtons(buttons)
         return toolbar
+    }
+
+    private func isToolbarButtonEnabled(_ sourceView: UIView, for tab: Tab?) -> Bool {
+        let isBackButton = sourceView === coordinator.toolbarBackButton
+        let isForwardButton = sourceView === coordinator.toolbarForwardButton
+        guard isBackButton || isForwardButton else { return true }
+
+        if tab === tabsModel.currentTab {
+            return (sourceView as? UIControl)?.isEnabled ?? true
+        }
+        guard let destinationController = liveDestinationController, destinationController.tabModel === tab else {
+            return false
+        }
+        return isBackButton ? destinationController.canGoBack : destinationController.canGoForward
+    }
+
+    private func makeReadOnlyButton(from sourceView: UIView, isEnabled: Bool) -> UIView {
+        if let tabSwitcher = sourceView as? TabSwitcherStaticButton,
+           let snapshot = makeSnapshotOfTabSwitcherDrawnInSubview(tabSwitcher) {
+            return snapshot
+        }
+        guard let sourceButton = sourceView as? UIButton else {
+            let spacer = UIView()
+            spacer.frame.size = sourceView.bounds.size
+            return spacer
+        }
+        let button = UIButton(type: .system)
+        button.configuration = sourceButton.configuration
+        button.setImage(sourceButton.image(for: .normal), for: .normal)
+        button.tintColor = sourceButton.tintColor
+        button.isEnabled = isEnabled
+        button.isUserInteractionEnabled = false
+        matchLiveToolbarButtonSpacing(button)
+        return button
+    }
+
+    private func matchLiveToolbarButtonSpacing(_ button: UIButton) {
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: BrowserChromeButton.toolbarButtonSize),
+            button.heightAnchor.constraint(equalToConstant: BrowserChromeButton.toolbarButtonSize),
+        ])
+    }
+
+    private func makeSnapshotOfTabSwitcherDrawnInSubview(_ tabSwitcher: TabSwitcherStaticButton) -> UIView? {
+        guard let snapshot = tabSwitcher.snapshotView(afterScreenUpdates: false) else { return nil }
+        snapshot.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            snapshot.widthAnchor.constraint(equalToConstant: tabSwitcher.bounds.width),
+            snapshot.heightAnchor.constraint(equalToConstant: tabSwitcher.bounds.height),
+        ])
+        return snapshot
+    }
+
+    /// Builds a chrome copy and lays it out at its final size at once.
+    private func buildChromeCopyOutsideRunningAnimation(in container: UIView, _ build: () -> Void) {
+        UIView.performWithoutAnimation {
+            build()
+            container.layoutIfNeeded()
+        }
     }
 
     private func prepareLiveOutgoingChrome() {
@@ -790,10 +1097,13 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         container.isUserInteractionEnabled = false
         container.overrideUserInterfaceStyle = superview.traitCollection.userInterfaceStyle
         superview.addSubview(container)
-        if currentTab.isAITab {
-            addLiveAIChrome(for: currentTab, to: container)
-        } else {
-            addLiveRegularChrome(for: currentTab, to: container)
+        buildChromeCopyOutsideRunningAnimation(in: container) {
+            if currentTab.isAITab {
+                addLiveAIChrome(for: currentTab, to: container)
+            } else {
+                let toolbar = addLiveRegularChrome(for: currentTab, to: container)
+                chromeCrossFade?.attachOutgoingToolbar(toolbar)
+            }
         }
         liveSourceChromeView = container
 
@@ -819,7 +1129,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             if preview === liveDestinationController.view {
                 preview = nil
             }
-            liveDestinationController.view.transform = .identity
+            liveDestinationParking?.restore(liveDestinationController)
             liveDestinationController.willMove(toParent: nil)
             if !keepDestinationView {
                 liveDestinationController.view.removeFromSuperview()
@@ -828,6 +1138,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             liveDestinationController.view.isUserInteractionEnabled = true
         }
         liveDestinationController = nil
+        liveDestinationParking = nil
 
         for controller in liveChromeControllers {
             controller.willMove(toParent: nil)
@@ -845,9 +1156,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
             return
         }
 
-        let destinationIndex = currentIndex + (offset > 0 ? -1 : 1)
-        let hasNewTabDestination = destinationIndex == tabsModel.count && tabsModel.tabs.last?.link != nil
-        guard tabsModel.tabs.indices.contains(destinationIndex) || hasNewTabDestination else { return }
+        guard let destinationIndex = destinationIndex(offset: offset) else { return }
         let currentTab = tabsModel.get(tabAt: currentIndex)
         let destinationTab = tabsModel.get(tabAt: destinationIndex)
         guard currentTab?.isAITab != true, destinationTab?.isAITab != true else { return }
@@ -884,14 +1193,81 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         floatingIncomingOmnibarController = nil
     }
 
+    /// Released past the first or last tab, the strip springs back like a scroll view's bounce.
+    private func animateExternalPanSettle(to targetOffset: CGPoint, completion: @escaping (Bool) -> Void) {
+        let maxX = max(collectionView.contentSize.width - collectionView.frame.width, 0)
+        let isPastAnEdge = collectionView.contentOffset.x < 0 || collectionView.contentOffset.x > maxX
+        let animations = { self.collectionView.contentOffset = targetOffset }
+        if isPastAnEdge {
+            UIView.animate(withDuration: 0.45, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0,
+                           options: .curveEaseOut, animations: animations, completion: completion)
+        } else {
+            UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseOut, animations: animations, completion: completion)
+        }
+    }
+
+    /// Ticks while a finger pulls past the first or last tab, firmer the further it pulls; none on release.
+    private func signalEdgeIfDraggedPastIt(_ scrollView: UIScrollView) {
+        guard scrollView.isDragging || isExternalPanDragging, bouncesAtEdges else { return }
+        let maxOffsetX = scrollView.contentSize.width - scrollView.bounds.width
+        let overscroll = max(-scrollView.contentOffset.x, scrollView.contentOffset.x - maxOffsetX, 0)
+        guard abs(overscroll - lastEdgeTickOverscroll) >= EdgeHaptics.tickSpacing else { return }
+        lastEdgeTickOverscroll = overscroll
+        guard overscroll > 0 else { return }
+        let tension = min(overscroll / max(scrollView.bounds.width, 1) * EdgeHaptics.tensionGain, 1)
+        edgeFeedbackGenerator.impactOccurred(intensity: EdgeHaptics.minimumIntensity + (1 - EdgeHaptics.minimumIntensity) * tension)
+        edgeFeedbackGenerator.prepare()
+    }
+
+    private enum EdgeHaptics {
+        static let tickSpacing: CGFloat = 4
+        static let minimumIntensity: CGFloat = 0.35
+        static let tensionGain: CGFloat = 4
+    }
+
+    /// Swiping past a last tab with content opens a new tab, unless the swipe should bounce there instead.
+    private func hasNewTabDestination(after tabs: [Tab]) -> Bool {
+        tabs.last?.link != nil && !bouncesAtEdges
+    }
+
+    /// The page a swipe in this direction lands on; `nil` past the first or last tab, where it can only bounce.
+    private func destinationIndex(offset: CGFloat) -> Int? {
+        guard let currentIndex = tabsModel.currentIndex else { return nil }
+        let destinationIndex = currentIndex + (offset > 0 ? -1 : 1)
+        let isNewTabDestination = destinationIndex == tabsModel.count && hasNewTabDestination(after: tabsModel.tabs)
+        return tabsModel.tabs.indices.contains(destinationIndex) || isNewTabDestination ? destinationIndex : nil
+    }
+
+    /// Returns the cross-fade for a swipe at `offset`, or nil when the chrome copies slide.
+    private func makeChromeCrossFade(offset: CGFloat) -> SwipeChromeCrossFade? {
+        guard isCrossingChromeBoundary(offset: offset),
+              let currentIndex = tabsModel.currentIndex,
+              let currentTab = tabsModel.get(tabAt: currentIndex) else {
+            return nil
+        }
+        let destinationTab = tabsModel.get(tabAt: currentIndex + (offset > 0 ? -1 : 1))
+        let transition = SwipeChromeTransitionPolicy.transition(
+            currentHasInlineSearchInput: hasInlineSearchInput(currentTab),
+            destinationHasInlineSearchInput: hasInlineSearchInput(destinationTab),
+            currentIsAITab: currentTab.isAITab,
+            destinationIsAITab: destinationTab?.isAITab == true,
+            usesMinimalChromeForWebPages: usesMinimalChromeForWebPages())
+        guard case .crossFade(let leavingNewTabPage) = transition else { return nil }
+        return SwipeChromeCrossFade(leavesNewTabPage: leavingNewTabPage)
+    }
+
+    private func swipeProgress(offset: CGFloat) -> CGFloat {
+        let width = coordinator.superview.bounds.width
+        guard width > 0 else { return 0 }
+        return min(abs(offset) / width, 1)
+    }
+
     private func isCrossingChromeBoundary(offset: CGFloat) -> Bool {
         guard let currentIndex = tabsModel.currentIndex,
               let currentTab = tabsModel.get(tabAt: currentIndex) else {
             return false
         }
-        let destinationIndex = currentIndex + (offset > 0 ? -1 : 1)
-        let isNewTabDestination = destinationIndex == tabsModel.count && tabsModel.tabs.last?.link != nil
-        guard tabsModel.tabs.indices.contains(destinationIndex) || isNewTabDestination else { return false }
+        guard let destinationIndex = destinationIndex(offset: offset) else { return false }
         let destinationTab = tabsModel.get(tabAt: destinationIndex)
         if hasInlineSearchInput(currentTab) != hasInlineSearchInput(destinationTab) {
             return true
@@ -938,6 +1314,10 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
     }
     
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        lastEdgeTickOverscroll = 0
+        if bouncesAtEdges {
+            edgeFeedbackGenerator.prepare()
+        }
         switch state {
         case .idle:
             if floatingUIManager.isFloatingUIEnabled {
@@ -947,6 +1327,19 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
 
         default: break
         }
+    }
+
+    func scrollViewWillEndDragging(_ scrollView: UIScrollView,
+                                   withVelocity velocity: CGPoint,
+                                   targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        let pageWidth = scrollView.bounds.width
+        guard pageWidth > 0 else { return }
+        announceLanding(onPage: Int((targetContentOffset.pointee.x / pageWidth).rounded()))
+    }
+
+    private func announceLanding(onPage page: Int) {
+        guard isSwipeChromeRefinementsEnabled, page != tabsModel.currentIndex, let tab = tabsModel.get(tabAt: page) else { return }
+        onSwipeWillLand?(tab)
     }
 
     // A drag released on a page boundary with no velocity (e.g. dragged back to the start)
@@ -1008,15 +1401,21 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
     }
 
     private func cleanUpViews() {
+        chromeCrossFade = nil
         deactivateSwipeOverlay()
         tearDownLiveSwipeViews()
         cleanUpFloatingBottomOmnibarSwipe()
         currentView?.transform = .identity
         currentView = nil
+        edgePulledChromeViews.forEach { $0.transform.tx = 0 }
+        edgePulledChromeViews = []
         preview?.removeFromSuperview()
         chromePreview?.removeFromSuperview()
         chromePreview = nil
         teardownAuxiliarySwipeSnapshots()
+        if let tab = tabsModel?.currentTab, tab.link != nil {
+            liveTabControllerProvider(tab)?.updateSitePermissionDialogVisibility()
+        }
     }
 
 }
@@ -1078,15 +1477,20 @@ extension SwipeTabsCoordinator {
             state = .idle
             scrollViewWillBeginDragging(collectionView)
             externalPanStartOffset = collectionView.contentOffset
+            isExternalPanDragging = true
 
         case .changed:
             let translation = gesture.translation(in: panView).x
             let pageWidth = collectionView.frame.width
             let proposedX = externalPanStartOffset.x - translation
             let maxX = max(collectionView.contentSize.width - pageWidth, 0)
-            collectionView.contentOffset = CGPoint(x: max(0, min(proposedX, maxX)), y: 0)
+            let x = bouncesAtEdges
+                ? SwipeTabsEdgeResistance.offset(for: proposedX, limits: 0...maxX, dimension: pageWidth)
+                : max(0, min(proposedX, maxX))
+            collectionView.contentOffset = CGPoint(x: x, y: 0)
 
         case .ended, .cancelled, .failed:
+            isExternalPanDragging = false
             let pageWidth = collectionView.frame.width
             guard pageWidth > 0 else {
                 scrollViewDidEndDecelerating(collectionView)
@@ -1110,6 +1514,7 @@ extension SwipeTabsCoordinator {
                 targetPage += translation < 0 ? 1 : -1
             }
             targetPage = max(0, min(targetPage, max(totalPages - 1, 0)))
+            announceLanding(onPage: targetPage)
 
             let targetOffset = CGPoint(x: CGFloat(targetPage) * pageWidth, y: 0)
             pendingSnapCommit?.cancel()
@@ -1119,9 +1524,7 @@ extension SwipeTabsCoordinator {
                 self.scrollViewDidEndDecelerating(self.collectionView)
             }
             pendingSnapCommit = commit
-            UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseOut, animations: {
-                self.collectionView.contentOffset = targetOffset
-            }, completion: { [weak self] finished in
+            animateExternalPanSettle(to: targetOffset, completion: { [weak self] finished in
                 guard let self else { return }
                 if finished {
                     commit.perform()
@@ -1149,8 +1552,9 @@ private extension SwipeTabsCoordinator {
         )
     }
 
-    func configureSwipeTemplate(_ omniBar: OmniBar, at index: Int) {
+    func configureSwipeTemplate(_ omniBar: OmniBar, at index: Int, forcesMinimalChrome: Bool = false) {
         let tab = tabsModel?.get(tabAt: index)
+        let isExpandedPhone = coordinator.omniBar.isExpandedPhone || forcesMinimalChrome
         let url = tab?.link?.url
 
         omniBar.showSeparator()
@@ -1159,11 +1563,11 @@ private extension SwipeTabsCoordinator {
             omniBar.barView.makeGlass()
         }
         omniBar.configureForSwipeTemplate(
-            isExpandedPhone: coordinator.omniBar.isExpandedPhone,
+            isExpandedPhone: isExpandedPhone,
             tabCount: tabsModel.count
         )
         omniBar.barView.setFloatingMinimalChromeBar(
-            coordinator.omniBar.isExpandedPhone && floatingUIManager.isFloatingUIEnabled
+            isExpandedPhone && floatingUIManager.isFloatingUIEnabled
         )
 
         if tab?.isAITab == true {
@@ -1186,7 +1590,7 @@ extension SwipeTabsCoordinator: UICollectionViewDataSource {
     
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         guard isEnabled, let tabsModel else { return 1 }
-        let extras = tabsModel.tabs.last?.link != nil ? 1 : 0 // last tab is not a home page, so let's add one
+        let extras = hasNewTabDestination(after: tabsModel.tabs) ? 1 : 0
         let count = tabsModel.count + extras
         return count
     }

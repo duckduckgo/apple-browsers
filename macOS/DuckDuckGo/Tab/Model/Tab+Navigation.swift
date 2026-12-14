@@ -41,7 +41,7 @@ extension Tab: NavigationResponder {
 
             // Pop-ups and Navigation Key Modifiers handling
             .weak(nullable: self.popupHandling),
-            .strong(NavigationPixelNavigationResponder(featureFlagger: featureFlagger)),
+            .strong(NavigationPixelNavigationResponder()),
             .weak(nullable: self.brokenSiteInfo),
             .weak(nullable: self.pageSignals),
 
@@ -89,6 +89,12 @@ extension Tab: NavigationResponder {
             // Find In Page
             .weak(nullable: self.findInPage),
 
+            // Hovered link: forget it when a new document is committed
+            .weak(nullable: self.hoveredLinks),
+
+            // Selection tools: forget the selection when the page is left
+            .weak(nullable: self.selectionTools),
+
             // Tab Snapshots
             .weak(nullable: self.tabSnapshots),
 
@@ -118,7 +124,7 @@ extension Tab: NavigationResponder {
                 .registerCustomDelegateMethodHandler(.weak(downloadsExtension), forSelectorNamed: "_webView:contextMenuDidCreateDownload:")
         }
 
-        if featureFlagger.isFeatureOn(.pageSignals), let pageSignals = self.pageSignals {
+        if let pageSignals = self.pageSignals {
             navigationDelegate
                 .registerCustomDelegateMethodHandler(.weak(pageSignals), forSelectorNamed: PageSignalsTabExtension.contentRuleListActionSelectorName)
         }

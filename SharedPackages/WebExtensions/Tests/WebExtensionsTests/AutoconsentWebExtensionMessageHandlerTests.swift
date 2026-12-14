@@ -108,7 +108,7 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenRefreshCpmDashboardStateThenForwardsTabIdentifierAndURLToHealthMonitor() async {
+    func testWhenRefreshCpmDashboardStateThenForwardsURLAndExtensionToHealthMonitor() async {
         let monitor = RecordingCPMMessagingHealthMonitor()
         let handler = AutoconsentWebExtensionMessageHandler(
             privacyConfigurationManager: mockPrivacyConfigurationManager,
@@ -121,8 +121,7 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
             "optoutFailed": false,
             "consentReloadLoop": false,
             "consentHeuristicEnabled": true,
-            "cpmStage": "popup_found",
-            "cpmQueueSize": 0
+            "cpmStage": "popup_found"
         ]
         let message = createMessage(method: "refreshCpmDashboardState", params: [
             "tabId": NSNumber(value: 42),
@@ -132,8 +131,50 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
 
         _ = await handler.handleMessage(message)
 
-        XCTAssertEqual(monitor.extensionTabIdentifier, 42)
+        XCTAssertEqual(monitor.extensionIdentifier, message.extensionIdentifier)
         XCTAssertEqual(monitor.url, URL(string: "https://example.com/article"))
+    }
+
+    @MainActor
+    func testWhenCpmStageMeansNoAnswerWillComeThenTheRefreshIsNotAnAnswer() async {
+        for stage in ["config_unavailable", "settings_missing"] {
+            let monitor = RecordingCPMMessagingHealthMonitor()
+            let handler = AutoconsentWebExtensionMessageHandler(
+                privacyConfigurationManager: mockPrivacyConfigurationManager,
+                autoconsentPreferences: mockAutoconsentPreferences,
+                cpmMessagingHealthMonitor: monitor
+            )
+            let message = createMessage(method: "refreshCpmDashboardState", params: [
+                "tabId": NSNumber(value: 7),
+                "url": "https://example.com/article",
+                "consentStatus": ["consentManaged": false, "cpmStage": stage]
+            ])
+
+            _ = await handler.handleMessage(message)
+
+            XCTAssertEqual(monitor.url, URL(string: "https://example.com/article"))
+            XCTAssertEqual(monitor.isAnswer, false, "\(stage) must not count as the page's answer")
+        }
+    }
+
+    @MainActor
+    func testWhenCpmStageIsOrdinaryThenTheRefreshIsAResponse() async {
+        let monitor = RecordingCPMMessagingHealthMonitor()
+        let handler = AutoconsentWebExtensionMessageHandler(
+            privacyConfigurationManager: mockPrivacyConfigurationManager,
+            autoconsentPreferences: mockAutoconsentPreferences,
+            cpmMessagingHealthMonitor: monitor
+        )
+        let message = createMessage(method: "refreshCpmDashboardState", params: [
+            "tabId": NSNumber(value: 7),
+            "url": "https://example.com/article",
+            "consentStatus": ["consentManaged": false, "cpmStage": "site_disabled"]
+        ])
+
+        _ = await handler.handleMessage(message)
+
+        XCTAssertEqual(monitor.url, URL(string: "https://example.com/article"))
+        XCTAssertEqual(monitor.isAnswer, true)
     }
 
     // MARK: - showCpmAnimation
@@ -407,6 +448,65 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
         }
     }
 
+    // MARK: - isSubFeatureEnabled: trackerProtection.appleSurrogateRedirection
+
+    private func appleSurrogateRedirectionResponse(isEnabled: Bool, subfeatureName: String = "appleSurrogateRedirection") async -> Bool? {
+        let handler = AutoconsentWebExtensionMessageHandler(
+            privacyConfigurationManager: mockPrivacyConfigurationManager,
+            autoconsentPreferences: mockAutoconsentPreferences,
+            isAppleSurrogateRedirectionEnabled: { isEnabled }
+        )
+        let message = createMessage(
+            method: "isSubFeatureEnabled",
+            params: ["featureName": "trackerProtection", "subfeatureName": subfeatureName]
+        )
+
+        guard case .success(let response) = await handler.handleMessage(message) else { return nil }
+        return (response as? [String: Bool])?["enabled"]
+    }
+
+    func testWhenAppleSurrogateRedirectionIsEnabledThenReturnsEnabled() async {
+        let enabled = await appleSurrogateRedirectionResponse(isEnabled: true)
+        XCTAssertEqual(enabled, true)
+    }
+
+    func testWhenAppleSurrogateRedirectionIsDisabledThenReturnsDisabled() async {
+        let enabled = await appleSurrogateRedirectionResponse(isEnabled: false)
+        XCTAssertEqual(enabled, false)
+    }
+
+    // The app's answer reads WKWebExtensionController state, which is main-actor only, so it must be read there even
+    // when the message is handled off the main thread. The stub answers `true` only when it runs on the main thread.
+    func testWhenMessageArrivesOffMainThreadThenAppleSurrogateRedirectionIsReadOnMainThread() async {
+        let handler = AutoconsentWebExtensionMessageHandler(
+            privacyConfigurationManager: mockPrivacyConfigurationManager,
+            autoconsentPreferences: mockAutoconsentPreferences,
+            isAppleSurrogateRedirectionEnabled: { Thread.isMainThread }
+        )
+        let message = createMessage(
+            method: "isSubFeatureEnabled",
+            params: ["featureName": "trackerProtection", "subfeatureName": "appleSurrogateRedirection"]
+        )
+
+        let result = await Task.detached { await handler.handleMessage(message) }.value
+
+        guard case .success(let response) = result else { return XCTFail("Expected success result") }
+        XCTAssertEqual((response as? [String: Bool])?["enabled"], true)
+    }
+
+    func testWhenAppleSurrogateRedirectionAnswerComesFromAppNotRawConfig() async {
+        // The raw subfeature being on must not be enough: the app's check also covers OS version and the embedded flag.
+        mockPrivacyConfiguration.isSubfeatureEnabledCheck = { _, _ in true }
+        let enabled = await appleSurrogateRedirectionResponse(isEnabled: false)
+        XCTAssertEqual(enabled, false)
+    }
+
+    func testWhenOtherTrackerProtectionSubfeatureIsQueriedThenReturnsDisabled() async {
+        mockPrivacyConfiguration.isSubfeatureEnabledCheck = { _, _ in true }
+        let enabled = await appleSurrogateRedirectionResponse(isEnabled: true, subfeatureName: "somethingElse")
+        XCTAssertEqual(enabled, false)
+    }
+
     func testWhenIsSubFeatureEnabledWithUnknownSubfeatureThenReturnsDisabled() async {
         let message = createMessage(
             method: "isSubFeatureEnabled",
@@ -466,6 +566,7 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
     // MARK: - getResourceIfNew
 
     func testWhenGetResourceIfNewWithSameVersionThenReturnsNotUpdated() async {
+        mockPrivacyConfiguration.version = "1.0.0"
         mockPrivacyConfigurationManager.currentConfigString = """
         {
             "version": "1.0.0",
@@ -485,6 +586,26 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
             XCTAssertEqual(dict?["updated"] as? Bool, false)
             XCTAssertNil(dict?["data"])
             XCTAssertNil(dict?["version"])
+        } else {
+            XCTFail("Expected success result")
+        }
+    }
+
+    func testWhenGetResourceIfNewWithSameVersionThenDoesNotParseRawConfig() async {
+        mockPrivacyConfiguration.version = "1.0.0"
+        mockPrivacyConfigurationManager.currentConfigString = "invalid json"
+
+        let message = createMessage(
+            method: "getResourceIfNew",
+            params: ["name": "config", "version": "1.0.0"]
+        )
+
+        let result = await handler.handleMessage(message)
+
+        if case .success(let response) = result {
+            let dict = response as? [String: Any]
+            XCTAssertEqual(dict?["updated"] as? Bool, false)
+            XCTAssertNil(dict?["data"])
         } else {
             XCTFail("Expected success result")
         }
@@ -826,13 +947,15 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
 @available(macOS 15.4, iOS 18.4, *)
 @MainActor
 private final class RecordingCPMMessagingHealthMonitor: CPMMessagingHealthMonitoring {
-    private(set) var extensionTabIdentifier: Int?
+    private(set) var extensionIdentifier: String?
     private(set) var url: URL?
+    private(set) var isAnswer: Bool?
 
     func handle(_ event: CPMMessagingHealthEvent) {
-        guard case .dashboardResponse(let extensionTabIdentifier, let url) = event else { return }
-        self.extensionTabIdentifier = extensionTabIdentifier
+        guard case .dashboardResponse(let url, let extensionIdentifier, let isAnswer) = event else { return }
+        self.extensionIdentifier = extensionIdentifier
         self.url = url
+        self.isAnswer = isAnswer
     }
 }
 

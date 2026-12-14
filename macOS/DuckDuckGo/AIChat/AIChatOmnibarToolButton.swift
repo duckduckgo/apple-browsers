@@ -149,7 +149,7 @@ final class AIChatOmnibarToolButton: NSView {
     }
 
     /// Stroke colour for the keyboard-focus ring. Defaults to the design-system primary
-    /// accent; the container VC re-assigns this from `theme.colorsProvider.accentPrimaryColor`
+    /// accent; the container VC re-assigns this from `theme.colorsProvider.addressBarActiveBorderColor(isBurner:)`
     /// via `applyTheme(theme:)` so the ring follows in-app theme switches (Pink, Blue, etc.).
     var focusRingColor: NSColor = NSColor(designSystemColor: .accentPrimary) {
         didSet { updateFocusRingStrokeColor() }
@@ -584,6 +584,12 @@ final class AIChatOmnibarToolButton: NSView {
         default:
             super.keyDown(with: event)
         }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard isEnabled, let action, let target else { return false }
+        NSApp.sendAction(action, to: target, from: self)
+        return true
     }
 
     override func viewDidChangeEffectiveAppearance() {

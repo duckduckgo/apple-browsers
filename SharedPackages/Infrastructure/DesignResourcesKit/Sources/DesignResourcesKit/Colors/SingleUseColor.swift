@@ -25,10 +25,17 @@ public enum SingleUseColor {
     case fireModeAccent
 
 #if os(iOS)
-    /// Background for grouped-list rows and visually associated inline cards.
-    /// Temporary compatibility token; replace with `.surfaceTertiary` when the
-    /// legacy palette and app-rebranding feature flag are removed.
-    case groupedListContentBackground
+    /// Background of a selected (copied) row in the Autofill login details list.
+    case autofillSelectedRowBackground
+
+    /// Fixed screen background for the Sync pairing screens, which are always presented in dark appearance.
+    case syncScreenBackground
+
+    /// Shadow for the purchase-progress card, preserving its light and dark appearance across palettes.
+    case purchaseProgressShadow
+
+    /// Fixed background for rasterized fallback favicons, independent of appearance and palette.
+    case fallbackFaviconBackground
 
     case controlWidgetBackground
     case unifiedFeedbackFieldBackground
@@ -43,8 +50,8 @@ public enum SingleUseColor {
     /// Flat fill for the address field embedded in the bottom floating chrome (no glass highlights).
     case floatingEmbeddedAddressBarBackground
 
-    /// Color used for what's New background
-    case whatsNewBackground
+    /// Fill behind section badges such as DuckDuckTip on What’s New.
+    case whatsNewSectionBadgeBackground
 
     /// Duck.ai contextual background color
     case duckAIContextualSheetBackground
@@ -61,11 +68,8 @@ public enum SingleUseColor {
     /// Stop-generating button background in the unified toggle input bar: translucent overlay on the card (6% black in light, 12% white in dark).
     case unifiedToggleInputStopButtonBackground
 
-    /// Tab switcher tracker count info panel background color
-    case tabSwitcherTrackerCountBackground
-
-    /// Color used for 2026 Rebranding. Currently used only in Onboarding, hence they're isolated to avoid bleeding in other parts of the App.
-    /// DefaultColorPalette should be updated with new colors when the time comes.
+    /// Colors introduced for the 2026 rebrand. Some have the same value as a `DesignSystemColor` (e.g. `accentPrimary`,
+    /// `destructivePrimary`) – for new code, prefer using the `DesignSystemColor` instead.
     case rebranding(Rebranding)
 
     /// On iOS 26 toolbar buttons get some effect applied to them which affects the lightness of the color.  This is temporary
@@ -116,6 +120,18 @@ public enum SingleUseColor {
     case fireDialogTabBackgroundSelected
     case fireDialogTabShadowPrimary
     case fireDialogTabShadowSecondary
+
+    case spinnerStart
+    case spinnerFinal
+
+    case defaultBrowserAndDockPromptBackground
+    case defaultBrowserAndDockPromptChartRowBackground
+    case defaultBrowserAndDockPromptStatusAvailable
+    case defaultBrowserAndDockPromptStatusPartiallyAvailable
+    case defaultBrowserAndDockPromptStatusUnavailable
+
+    /// Duck.ai web view background color (#FFFFFF light / #111111 dark)
+    case duckAIWebViewBackground
 
 #endif
 

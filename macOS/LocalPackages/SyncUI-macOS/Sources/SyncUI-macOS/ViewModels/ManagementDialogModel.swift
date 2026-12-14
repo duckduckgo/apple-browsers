@@ -21,16 +21,15 @@ import Combine
 
 @MainActor
 public protocol ManagementDialogModelDelegate: AnyObject {
-    func turnOffSync()
     func updateDeviceName(_ name: String)
-    func removeDevice(_ device: SyncDevice)
     func presentRemoveDeviceConfirmation(_ device: SyncDevice)
     func removeDeviceConfirmed(_ device: SyncDevice)
-    func deleteAccount()
+    func turnOffSyncRemoveDeviceSelected()
+    func turnOffSyncDeleteServerDataSelected()
+    func turnOffSyncDeleteServerDataConfirmed()
+    func turnOffSyncDeleteServerDataCancelled()
     func recoveryCodePasted(_ code: String, fromRecoveryScreen: Bool)
     func saveRecoveryPDF(requiresAuthentication: Bool)
-    func recoveryCodeNextPressed()
-    func turnOnSync()
     func enterRecoveryCodePressed() async
     func copyCode(_ code: String)
     func syncAnotherDevicePromptDidAppear()
@@ -55,19 +54,15 @@ public protocol ManagementDialogModelDelegate: AnyObject {
 public final class ManagementDialogModel: ObservableObject {
 
     @Published public var currentDialog: ManagementDialogKind?
-    public var codeForQR: String?
 
     @Published public var shouldShowErrorMessage: Bool = false
     @Published public var syncErrorMessage: SyncErrorMessage?
-    @Published public var isAIChatSyncEnabled: Bool = false
-    @Published public var shouldShowSingleDeviceSyncPromoOnSyncWithAnotherDeviceScreen: Bool = false
     @Published public var shouldShowSwitchAccountsMessage: Bool = false
-    @Published public var isSimplifiedSyncSetupV2Enabled: Bool = false
     @Published public var isPreparingToSyncAnimationPaused: Bool = false
     @Published public var isConnectingThisDeviceOnly: Bool = false
     @Published public var isConnectingAnotherDevice: Bool = false
     @Published public var isAuthenticating: Bool = false
-    @Published public var isImprovedPairingFlowEnabled: Bool = false
+    @Published public var isSyncPairingUrlEnabled: Bool = false
     @Published public var authenticationCancelledPromptOffersRetry: Bool = false
 
     public var thisDeviceName: String?
@@ -111,6 +106,7 @@ public final class ManagementDialogModel: ObservableObject {
     @MainActor
     public func endFlow() {
         if shouldShowSwitchAccountsMessage {
+            shouldShowSwitchAccountsMessage = false
             delegate?.switchAccountsCancelled()
         }
         doEndFlow()
@@ -118,6 +114,7 @@ public final class ManagementDialogModel: ObservableObject {
 
     @MainActor
     public func userConfirmedSwitchAccounts(recoveryCode: String) {
+        shouldShowSwitchAccountsMessage = false
         delegate?.userConfirmedSwitchAccounts(recoveryCode: recoveryCode)
     }
 

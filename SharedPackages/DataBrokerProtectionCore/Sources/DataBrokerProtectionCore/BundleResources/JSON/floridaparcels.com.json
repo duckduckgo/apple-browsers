@@ -1,0 +1,168 @@
+{
+  "name": "FloridaParcels",
+  "url": "floridaparcels.com",
+  "version": "0.3.0",
+  "addedDatetime": 1791331200000,
+  "optOutUrl": "https://floridaparcels.com/redaction/",
+  "steps": [
+    {
+      "stepType": "scan",
+      "scanType": "templatedUrl",
+      "actions": [
+        {
+          "_comment": "Property owner search. Owners are indexed last name first. Voter name search was rate-limited to 1 request per hour for everyone. A common name returns about 975 rows on one page.",
+          "actionType": "navigate",
+          "url": "https://floridaparcels.com/search/owner/?s_ownn=${lastName|upcase}%2C+${firstName|upcase}&v=",
+          "id": "a78dae8f-27f5-43c7-bb80-4b4c86c208f9"
+        },
+        {
+          "_comment": "The results table renders on a hit and on a miss; a miss has no data rows.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//table[@id='property_listing']"
+            }
+          ],
+          "id": "0e3f3a6d-8a99-405a-a3a9-bcd8be588588"
+        },
+        {
+          "_comment": "Owners read 'LAST FIRST' with joint owners joined by '&', and addresses span several lines. Add hidden first-last name and one-line address spans for the extract.",
+          "actionType": "executeScript",
+          "script": "// Rewrites floridaparcels.com owner search rows into fields C-S-S can match.\n// Each row carries the owners as \"LAST FIRST MIDDLE\", joint owners joined by\n// \"&\" (a later owner may drop the shared last name: \"SMITH JOHN A & MARY B\"),\n// followed by the mailing address on separate lines. The physical address is\n// a street link plus a \"CITY, ST ZIP\" line. C-S-S reads names first-last and\n// addresses as one \"STREET, CITY, ST ZIP\" string, so this appends hidden\n// spans carrying those forms for the extract to read.\n//\n// Called as function (userProfile, root).\n\n// Words that follow an owner's name but are not part of it.\nconst NON_NAME_WORDS = new Set([\n  \"TR\",\n  \"TRS\",\n  \"TRUSTEE\",\n  \"TRUSTEES\",\n  \"ETAL\",\n  \"ET\",\n  \"AL\",\n  \"LE\",\n  \"JTWROS\",\n  \"H/W\",\n  \"H/E\",\n  \"W/H\",\n  \"EST\",\n  \"ESTATE\",\n  \"REV\",\n  \"LIV\",\n  \"TRUST\",\n]);\nconst SUFFIXES = new Set([\"JR\", \"SR\", \"II\", \"III\", \"IV\", \"V\"]);\n\nfunction words(text) {\n  return text\n    .toUpperCase()\n    .replace(/[.,]/g, \" \")\n    .trim()\n    .split(/\\s+/)\n    .filter(Boolean);\n}\n\n// The cell's text split at <br>, trimmed, empty lines dropped.\nfunction lines(cell) {\n  return cell.innerHTML\n    .split(/<br\\s*\\/?>/i)\n    .map((html) => {\n      const div = root.createElement(\"div\");\n      div.innerHTML = html;\n      return div.textContent.replace(/\\s+/g, \" \").trim();\n    })\n    .filter(Boolean);\n}\n\n// Turns one owner segment into \"FIRST MIDDLE LAST SUFFIX\". A segment that\n// starts with the user's first name is taken to share the first owner's last\n// name; any other segment is read last name first.\nfunction ownerName(segment, sharedLast, userFirst, userLast) {\n  const tokens = words(segment).filter((w) => !NON_NAME_WORDS.has(w));\n  if (!tokens.length) return \"\";\n  const suffix = SUFFIXES.has(tokens[tokens.length - 1]) ? tokens.pop() : \"\";\n  let last;\n  let rest;\n  if (userLast && tokens.join(\" \").indexOf(userLast + \" \") === 0) {\n    last = userLast;\n    rest = tokens.slice(userLast.split(\" \").length);\n  } else if (sharedLast && userFirst && tokens[0] === userFirst) {\n    last = sharedLast;\n    rest = tokens;\n  } else {\n    last = tokens[0];\n    rest = tokens.slice(1);\n  }\n  return [...rest, last, suffix].filter(Boolean).join(\" \");\n}\n\n// Picks the owner whose first name matches the user's, else the first owner.\nfunction bestOwner(ownerLine) {\n  const userFirst = ((userProfile && userProfile.firstName) || \"\")\n    .toUpperCase()\n    .trim();\n  const userLast = ((userProfile && userProfile.lastName) || \"\")\n    .toUpperCase()\n    .trim();\n  const segments = ownerLine\n    .split(\"&\")\n    .map((s) => s.trim())\n    .filter(Boolean);\n  const sharedLast = segments.length ? words(segments[0])[0] : \"\";\n  const names = segments\n    .map((s) => ownerName(s, sharedLast, userFirst, userLast))\n    .filter(Boolean);\n  const match = names.find((n) => userFirst && words(n).includes(userFirst));\n  return match || names[0] || \"\";\n}\n\n// \"STREET\" plus \"CITY, ST ZIP\" as one address. Extra leading lines (c/o and\n// the like) are dropped, since the street is the line before the city line.\nfunction address(addressLines) {\n  if (addressLines.length < 2) return \"\";\n  const cityLine = addressLines[addressLines.length - 1];\n  const street = addressLines[addressLines.length - 2];\n  return street + \", \" + cityLine;\n}\n\nfunction hiddenSpan(field, text) {\n  const span = root.createElement(\"span\");\n  span.setAttribute(\"data-pir\", field);\n  span.style.display = \"none\";\n  span.textContent = text;\n  return span;\n}\n\nfor (const row of root.querySelectorAll(\"#property_listing tr[data-url]\")) {\n  const physical = row.cells[1];\n  const owner = row.cells[2];\n  if (!physical || !owner) continue;\n\n  const ownerLines = lines(owner);\n  if (!ownerLines.length) continue;\n\n  const holder = root.createElement(\"div\");\n  holder.appendChild(hiddenSpan(\"name\", bestOwner(ownerLines[0])));\n  const physicalAddress = address(lines(physical));\n  if (physicalAddress)\n    holder.appendChild(hiddenSpan(\"address\", physicalAddress));\n  const mailingAddress = address(ownerLines.slice(1));\n  if (mailingAddress && mailingAddress !== physicalAddress) {\n    holder.appendChild(hiddenSpan(\"address\", mailingAddress));\n  }\n  owner.appendChild(holder);\n}\n",
+          "id": "6e14f139-03e0-4879-a392-67fa765615a8"
+        },
+        {
+          "actionType": "extract",
+          "selector": "//table[@id='property_listing']//tr[@data-url]",
+          "noResultsSelector": "//table[@id='property_listing'][not(.//tr[@data-url])]",
+          "profile": {
+            "name": {
+              "selector": ".//span[@data-pir='name']"
+            },
+            "addressFullList": {
+              "selector": ".//span[@data-pir='address']",
+              "findElements": true
+            },
+            "profileUrl": {
+              "selector": ".//td[1]//a",
+              "identifierType": "path",
+              "identifier": "https://floridaparcels.com/property/${county}/${id}"
+            }
+          },
+          "id": "77f895b4-5857-43e0-9b7a-bfd87980271d"
+        }
+      ]
+    },
+    {
+      "stepType": "optOut",
+      "optOutType": "formOptOut",
+      "actions": [
+        {
+          "actionType": "navigate",
+          "url": "https://floridaparcels.com/redaction/",
+          "id": "ad377858-d95d-4fac-8bae-9220151001a0"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//form[@name='redaction']//input[@id='request_page']"
+            }
+          ],
+          "id": "993dfd2e-0387-4b5a-9c37-97081bb47862"
+        },
+        {
+          "_comment": "Redaction is per page and needs a valid email address.",
+          "actionType": "generateEmail",
+          "id": "35b0b8ef-0251-49ba-a454-f9e32502d780"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": "//form[@name='redaction']",
+          "dataSource": "fetchedEmail",
+          "elements": [
+            {
+              "type": "email",
+              "selector": ".//input[@id='request_email']"
+            }
+          ],
+          "id": "26c229bd-bcab-4c59-8b75-5b7f778b6252"
+        },
+        {
+          "_comment": "The page URL must be the property page itself. Its change handler fetches it and only then can the submit button enable.",
+          "actionType": "fillForm",
+          "selector": "//form[@name='redaction']",
+          "dataSource": "extractedProfile",
+          "elements": [
+            {
+              "type": "profileUrl",
+              "selector": ".//input[@id='request_page']"
+            },
+            {
+              "type": "fullName",
+              "selector": ".//input[@id='request_name']"
+            }
+          ],
+          "id": "ac0308e3-56e5-4cde-980b-92c4ec5dcc74"
+        },
+        {
+          "_comment": "No fillForm type carries free text, so set the reason directly.",
+          "actionType": "executeScript",
+          "script": "var r=root.getElementById('request_reason');if(r){r.value='Personal privacy. Please remove my name and address from this page.';r.dispatchEvent(new Event('input',{bubbles:true}));r.dispatchEvent(new Event('change',{bubbles:true}));}",
+          "id": "e5fce39f-5d21-47d6-9807-5b2ad0dc30ff"
+        },
+        {
+          "_comment": "Ticking the box re-runs validation, which enables submit once the page URL has resolved.",
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "checkbox",
+              "selector": "//input[@id='request_confirm']"
+            }
+          ],
+          "id": "84311585-980c-43c7-af36-0438c8f6a35a"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//button[@id='form_submit_btn' and not(@disabled)]"
+            }
+          ],
+          "id": "5cbaa910-31ae-45c2-b897-73130686a2e8"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": "//button[@id='form_submit_btn']"
+            }
+          ],
+          "id": "29a5936f-73d1-4846-af2c-621b95e5452d"
+        },
+        {
+          "_comment": "Shown after a successful submission, with the request summary. Approval is manual and takes up to 72 hours.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//h1[contains(., 'Redaction Submission')]"
+            }
+          ],
+          "id": "9bfe4c9d-ecef-4b52-a76f-66570191a5bc"
+        }
+      ]
+    }
+  ],
+  "schedulingConfig": {
+    "retryError": 168,
+    "confirmOptOutScan": 72,
+    "maintenanceScan": 720,
+    "maxAttempts": -1
+  },
+  "removedAt": null
+}

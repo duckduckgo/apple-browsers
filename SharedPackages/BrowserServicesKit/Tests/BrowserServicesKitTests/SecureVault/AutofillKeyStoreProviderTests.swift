@@ -17,11 +17,10 @@
 //
 
 import Common
-import SecureStorage
-import SecureStorageTestsUtils
 import XCTest
 
 @testable import BrowserServicesKit
+@_spi(Testing) import SecureStorage
 
 final class AutofillKeyStoreProviderTests: XCTestCase {
 

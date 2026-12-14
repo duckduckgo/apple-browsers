@@ -24,6 +24,7 @@ import PixelKit
 
 protocol AIChatDeepLinkPresenting: UIViewController {
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource)
+    func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource)
     func openAIChat(
         source: AIChatEntryPointSource,
         _ query: String?,
@@ -33,12 +34,12 @@ protocol AIChatDeepLinkPresenting: UIViewController {
         tools: [AIChatRAGTool]?,
         modelId: String?,
         reasoningEffort: AIChatReasoningEffort?,
-        images: [AIChatNativePrompt.NativePromptImage]?,
-        files: [AIChatNativePrompt.NativePromptFile]?,
+        attachments: AIChatPromptAttachments,
         reportsNewTab: Bool?,
         forcesNewTab: Bool,
         fromDeepLink: Bool,
-        termsAccepted: Bool
+        termsAccepted: Bool,
+        nativePromptFlow: DuckAIPromptFlowStart?
     )
 }
 
@@ -54,12 +55,12 @@ extension AIChatDeepLinkPresenting {
             tools: nil,
             modelId: nil,
             reasoningEffort: nil,
-            images: nil,
-            files: nil,
+            attachments: .none,
             reportsNewTab: nil,
             forcesNewTab: false,
             fromDeepLink: fromDeepLink,
-            termsAccepted: false
+            termsAccepted: false,
+            nativePromptFlow: nil
         )
     }
     
@@ -78,8 +79,11 @@ struct AIChatDeepLinkHandler {
         // Widget, Control Center and lock-screen entries carry their own source, so they land on
         // `m_aichat_entry_point` as themselves rather than collapsing into `deep_link_other`.
         let source = AIChatEntryPointSource.forDeepLink(url)
+        let sharedContentID = voiceMode ? nil : AIChatShareDeepLink.contentID(from: url)
         mainViewController.dismiss(animated: true) {
-            if voiceMode {
+            if let sharedContentID {
+                mainViewController.openAIChat(sharedContentID: sharedContentID, source: source)
+            } else if voiceMode {
                 mainViewController.openAIVoiceChatFromDeepLink(source: source)
             } else {
                 mainViewController.openAIChat(fromDeepLink: true, source: source)

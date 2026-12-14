@@ -46,6 +46,11 @@ public final class DBPUIViewModel {
     private let webUISettings: DataBrokerProtectionWebUIURLSettingsRepresentable
     private let pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>
     private let freeScanEntryPoint: FreemiumDBPEntryPoint?
+    private let emailOptOutFeatureFlagger: EmailOptOutFeatureFlagging
+    private let emailComposer: DBPOptOutEmailComposing
+#if DBP_DEBUG_TOOLS
+    var emailOptOutDebugSettings = DBPEmailOptOutDebugSettings()
+#endif
 
     private var editablePartialProfile: DBPUIEditablePartialProfile
 
@@ -57,6 +62,8 @@ public final class DBPUIViewModel {
                 pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>,
                 privacyConfigManager: PrivacyConfigurationManaging,
                 contentScopeProperties: ContentScopeProperties,
+                emailOptOutFeatureFlagger: EmailOptOutFeatureFlagging,
+                emailComposer: DBPOptOutEmailComposing,
                 freeScanEntryPoint: FreemiumDBPEntryPoint? = nil) {
         self.authenticationDelegate = authenticationDelegate
         self.databaseDelegate = databaseDelegate
@@ -67,6 +74,8 @@ public final class DBPUIViewModel {
         self.privacyConfigManager = privacyConfigManager
         self.contentScopeProperties = contentScopeProperties
         self.freeScanEntryPoint = freeScanEntryPoint
+        self.emailOptOutFeatureFlagger = emailOptOutFeatureFlagger
+        self.emailComposer = emailComposer
 
         self.editablePartialProfile = .init()
     }
@@ -79,7 +88,8 @@ public final class DBPUIViewModel {
                                                       delegate: self,
                                                       handshakeDelegate: self,
                                                       webUISettings: webUISettings,
-                                                      vpnBypassService: nil)
+                                                      vpnBypassService: nil,
+                                                      dbpSettings: DataBrokerProtectionSettings(defaults: .dbp))
             configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
 
             if let dbpUIContentController = configuration.userContentController as? DBPUIUserContentController {
@@ -257,5 +267,45 @@ extension DBPUIViewModel: DBPUICommunicationDelegate, DBPUIHandshakeDelegate {
         guard let url = URL(string: UIApplication.openSettingsURLString),
               UIApplication.shared.canOpenURL(url) else { return }
         await UIApplication.shared.open(url)
+    }
+
+    public func isEmailOptOutEnabled() -> Bool {
+        emailOptOutFeatureFlagger.isEmailOptOutEnabled
+    }
+
+    @MainActor
+    public func canSendEmail() async -> Bool {
+        emailComposer.canSendMail || isCanSendEmailForcedForDebug
+    }
+
+    @MainActor
+    public func openOptOutEmail(_ request: DBPUIOpenOptOutEmailRequest) async -> DBPUIOpenOptOutEmailResult {
+        guard isEmailOptOutEnabled() else { return DBPUIOpenOptOutEmailResult(sent: false) }
+
+#if DBP_DEBUG_TOOLS
+        if !emailComposer.canSendMail, isCanSendEmailForcedForDebug {
+            return DBPUIOpenOptOutEmailResult(sent: await emailComposer.simulateSend(request))
+        }
+#endif
+        let result = await emailComposer.compose(request)
+        return DBPUIOpenOptOutEmailResult(sent: result == .sent)
+    }
+
+    public func confirmOptOutEmailSent(recordIds: [Int64]) async {
+        guard isEmailOptOutEnabled() else { return }
+
+        do {
+            try databaseDelegate?.confirmOptOutEmailSent(recordIds: recordIds)
+        } catch {
+            Logger.dataBrokerProtection.error("Failed to record the user-sent opt-out email: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private var isCanSendEmailForcedForDebug: Bool {
+#if DBP_DEBUG_TOOLS
+        privacyConfigManager.internalUserDecider.isInternalUser && emailOptOutDebugSettings.isCanSendEmailForced
+#else
+        false
+#endif
     }
 }

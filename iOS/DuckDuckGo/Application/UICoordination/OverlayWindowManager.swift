@@ -24,59 +24,118 @@ import FeatureFlags_iOS
 
 protocol OverlayWindowManaging {
 
-    func prepareBlankSnapshotWindow()
-    func displayBlankSnapshotWindow(for reason: BlankSnapshotOverlayReason)
-    func removeBlankSnapshotWindow(for reason: BlankSnapshotOverlayReason)
+    func displayBlankSnapshotWindow()
+    func removeBlankSnapshotWindow()
 
-    func displayOverlay(with viewController: UIViewController)
-    func removeAnyOverlay()
+    func showAuthenticationCover(_ cover: AuthenticationViewController, mode: AuthenticationCoverMode)
+    func removeAuthenticationCover()
 
 }
 
-struct BlankSnapshotOverlayReason: OptionSet {
-
-    let rawValue: Int
-
-    static let autoClearing   = BlankSnapshotOverlayReason(rawValue: 1 << 0)
-    static let authentication = BlankSnapshotOverlayReason(rawValue: 1 << 1)
-
+enum AuthenticationCoverMode: Equatable {
+    case interruption
+    case locked
+    case interactive
 }
 
 final class OverlayWindowPresenter {
 
     private let mainWindow: UIWindow
+    private var didChangeKeyWindow = false
     private var didHideMainWindow = false
+    private let afterNextFrames: (@escaping () -> Void) -> Void
+    /// A removed overlay kept on screen until the main window has drawn under it.
+    private weak var windowAwaitingHide: UIWindow?
 
-    init(mainWindow: UIWindow) {
+    init(mainWindow: UIWindow,
+         afterNextFrames: @escaping (@escaping () -> Void) -> Void = { FrameWaiter.run(afterFrames: 2, $0) }) {
         self.mainWindow = mainWindow
+        self.afterNextFrames = afterNextFrames
     }
 
-    func revealBlankSnapshotWindow(_ overlayWindow: UIWindow) {
+    func revealPassiveWindow(_ overlayWindow: UIWindow) {
+        finishPendingHide()
         overlayWindow.isHidden = false
     }
 
-    func revealInteractiveWindow(_ overlayWindow: UIWindow) {
+    func revealAuthenticationWindow(_ overlayWindow: UIWindow, hideMainWindow: Bool) {
+        finishPendingHide()
         overlayWindow.makeKeyAndVisible()
-        mainWindow.isHidden = true
-        didHideMainWindow = true
+        didChangeKeyWindow = true
+        if hideMainWindow {
+            mainWindow.isHidden = true
+            didHideMainWindow = true
+        }
     }
 
     func removeWindow(_ overlayWindow: UIWindow) {
-        overlayWindow.isHidden = true
-        if didHideMainWindow {
-            didHideMainWindow = false
+        finishPendingHide()
+        let needsRedraw = didHideMainWindow
+        didHideMainWindow = false
+        if didChangeKeyWindow {
+            didChangeKeyWindow = false
             mainWindow.makeKeyAndVisible()
         }
+        guard needsRedraw else {
+            overlayWindow.isHidden = true
+            return
+        }
+        // A hidden window takes a frame or more to draw again. Show it under the overlay first,
+        // so hiding the overlay doesn't reveal a black screen.
+        windowAwaitingHide = overlayWindow
+        afterNextFrames { [weak self] in
+            guard self?.windowAwaitingHide === overlayWindow else { return }
+            self?.finishPendingHide()
+        }
+    }
+
+    /// Frames don't draw in the background, so a hide can still be pending when the next overlay appears.
+    private func finishPendingHide() {
+        windowAwaitingHide?.isHidden = true
+        windowAwaitingHide = nil
+    }
+
+}
+
+/// Runs a handler once the screen has drawn the given number of frames.
+private final class FrameWaiter {
+
+    private var framesLeft: Int
+    private let handler: () -> Void
+    private var displayLink: CADisplayLink?
+
+    private init(framesLeft: Int, handler: @escaping () -> Void) {
+        self.framesLeft = framesLeft
+        self.handler = handler
+    }
+
+    static func run(afterFrames frames: Int, _ handler: @escaping () -> Void) {
+        let waiter = FrameWaiter(framesLeft: frames, handler: handler)
+        // The display link keeps the waiter alive until it is invalidated.
+        let displayLink = CADisplayLink(target: waiter, selector: #selector(frameDidDraw))
+        waiter.displayLink = displayLink
+        displayLink.add(to: .main, forMode: .common)
+    }
+
+    @objc private func frameDidDraw() {
+        framesLeft -= 1
+        guard framesLeft <= 0 else { return }
+        displayLink?.invalidate()
+        displayLink = nil
+        handler()
     }
 
 }
 
 final class OverlayWindowManager: OverlayWindowManaging {
 
+    private enum Reason {
+        case autoClearing
+        case authentication
+    }
+
     private var overlayWindow: UIWindow?
-    /// Pre-built, hidden blank-snapshot window kept ready so backgrounding doesn't build the chrome on the watchdog path.
-    private var preparedOverlayWindow: UIWindow?
-    private var activeReasons: BlankSnapshotOverlayReason = []
+    private var activeReasons: Set<Reason> = []
 
     private let window: UIWindow
     private let appSettings: AppSettings
@@ -86,7 +145,6 @@ final class OverlayWindowManager: OverlayWindowManaging {
     private let aiChatSettings: AIChatSettings
     private let aiChatAddressBarExperience: AIChatAddressBarExperienceProviding
     private let mobileCustomization: MobileCustomization
-    private let privacyStore: PrivacyStore
     private let windowPresenter: OverlayWindowPresenter
 
     init(window: UIWindow,
@@ -96,8 +154,7 @@ final class OverlayWindowManager: OverlayWindowManaging {
          isFloatingUIFeatureEnabledForCurrentLaunch: Bool,
          aiChatSettings: AIChatSettings,
          aiChatAddressBarExperience: AIChatAddressBarExperienceProviding,
-         mobileCustomization: MobileCustomization,
-         privacyStore: PrivacyStore = PrivacyUserDefaults()) {
+         mobileCustomization: MobileCustomization) {
         self.window = window
         self.appSettings = appSettings
         self.voiceSearchHelper = voiceSearchHelper
@@ -106,71 +163,55 @@ final class OverlayWindowManager: OverlayWindowManaging {
         self.aiChatSettings = aiChatSettings
         self.aiChatAddressBarExperience = aiChatAddressBarExperience
         self.mobileCustomization = mobileCustomization
-        self.privacyStore = privacyStore
         self.windowPresenter = OverlayWindowPresenter(mainWindow: window)
-
-        registerForCacheInvalidationNotifications()
-        // Seed the cache off the critical path so the first background doesn't build the chrome.
-        DispatchQueue.main.async { [weak self] in
-            self?.prepareBlankSnapshotWindow()
-        }
     }
 
-    deinit {
-        NotificationCenter.default.removeObserver(self)
-        UIDevice.current.endGeneratingDeviceOrientationNotifications()
-    }
-
-    /// Caching is only worthwhile when app lock is on (the overlay is shown until authentication).
-    private var isCachingEnabled: Bool {
-        privacyStore.authenticationEnabled
-    }
-
-    func prepareBlankSnapshotWindow() {
-        guard isCachingEnabled else {
-            preparedOverlayWindow = nil
-            return
-        }
-        guard overlayWindow == nil, preparedOverlayWindow == nil else { return }
-        // Setting rootViewController triggers the heavy viewDidLoad now, off the suspend path.
-        preparedOverlayWindow = makeOverlayWindow(with: makeBlankSnapshotViewController())
-    }
-
-    func displayBlankSnapshotWindow(for reason: BlankSnapshotOverlayReason) {
-        activeReasons.insert(reason)
+    func displayBlankSnapshotWindow() {
+        activeReasons.insert(.autoClearing)
         guard overlayWindow == nil else { return }
-        let windowToReveal: UIWindow
-        if isCachingEnabled, let preparedOverlayWindow {
-            windowToReveal = preparedOverlayWindow
-        } else {
-            windowToReveal = makeOverlayWindow(with: makeBlankSnapshotViewController())
+        let snapshotWindow = makeOverlayWindow(with: makeBlankSnapshotViewController())
+        overlayWindow = snapshotWindow
+        ThemeManager.shared.updateUserInterfaceStyle(window: snapshotWindow)
+        windowPresenter.revealPassiveWindow(snapshotWindow)
+    }
+
+    func showAuthenticationCover(_ cover: AuthenticationViewController, mode: AuthenticationCoverMode) {
+        if mode != .interruption {
+            UIView.performWithoutAnimation { _ = window.endEditing(true) }
         }
-        preparedOverlayWindow = nil
-        revealBlankSnapshotWindow(windowToReveal)
+        activeReasons.insert(.authentication)
+        let coverWindow = overlayWindow ?? obtainBlankSnapshotWindow() ?? makeOverlayWindow(with: cover)
+        overlayWindow = coverWindow
+        if coverWindow.rootViewController !== cover {
+            coverWindow.overrideUserInterfaceStyle = .unspecified
+            coverWindow.rootViewController = cover
+        }
+
+        switch mode {
+        case .interruption:
+            // Hide the keyboard without ending the browser's editing session.
+            windowPresenter.revealAuthenticationWindow(coverWindow, hideMainWindow: false)
+        case .locked:
+            windowPresenter.revealPassiveWindow(coverWindow)
+        case .interactive:
+            windowPresenter.revealAuthenticationWindow(coverWindow, hideMainWindow: true)
+        }
     }
 
-    func displayOverlay(with viewController: UIViewController) {
-        guard overlayWindow == nil else { return }
-        revealInteractiveWindow(makeOverlayWindow(with: viewController))
+    func removeBlankSnapshotWindow() {
+        activeReasons.remove(.autoClearing)
+        hideOverlayWhenUnneeded()
     }
 
-    func removeAnyOverlay() {
-        guard let overlay = overlayWindow ?? obtainOverlayWindow() else { return }
+    func removeAuthenticationCover() {
+        activeReasons.remove(.authentication)
+        hideOverlayWhenUnneeded()
+    }
+
+    private func hideOverlayWhenUnneeded() {
+        guard activeReasons.isEmpty, let overlay = overlayWindow ?? obtainBlankSnapshotWindow() else { return }
         windowPresenter.removeWindow(overlay)
         overlayWindow = nil
-        activeReasons = []
-        // Re-arm the cache for the next background, off the critical path.
-        DispatchQueue.main.async { [weak self] in
-            self?.prepareBlankSnapshotWindow()
-        }
-    }
-
-    func removeBlankSnapshotWindow(for reason: BlankSnapshotOverlayReason) {
-        guard !(overlayWindow?.rootViewController is AuthenticationViewController) else { return }
-        activeReasons.remove(reason)
-        if activeReasons.isEmpty {
-            removeAnyOverlay()
-        }
     }
 
     private func makeBlankSnapshotViewController() -> BlankSnapshotViewController {
@@ -202,53 +243,9 @@ final class OverlayWindowManager: OverlayWindowManaging {
         return newWindow
     }
 
-    private func revealBlankSnapshotWindow(_ windowToReveal: UIWindow) {
-        overlayWindow = windowToReveal
-        ThemeManager.shared.updateUserInterfaceStyle(window: windowToReveal)
-        windowPresenter.revealBlankSnapshotWindow(windowToReveal)
-    }
-
-    private func revealInteractiveWindow(_ windowToReveal: UIWindow) {
-        overlayWindow = windowToReveal
-        windowPresenter.revealInteractiveWindow(windowToReveal)
-        ThemeManager.shared.updateUserInterfaceStyle(window: windowToReveal)
-    }
-
-    private func obtainOverlayWindow() -> UIWindow? {
-        UIApplication.shared.foregroundSceneWindows.first {
-            $0 !== preparedOverlayWindow
-                && !$0.isHidden
-                && $0.rootViewController is BlankSnapshotViewController
-        }
-    }
-
-    // MARK: - Cache invalidation
-
-    private func registerForCacheInvalidationNotifications() {
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(authenticationEnabledDidChange),
-                                               name: PrivacyUserDefaults.Notifications.authenticationEnabledChanged,
-                                               object: nil)
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(cachedOverlayInputsDidChange),
-                                               name: AppUserDefaults.Notifications.addressBarPositionChanged,
-                                               object: nil)
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(cachedOverlayInputsDidChange),
-                                               name: UIDevice.orientationDidChangeNotification,
-                                               object: nil)
-    }
-
-    @objc private func authenticationEnabledDidChange() {
-        preparedOverlayWindow = nil
-        prepareBlankSnapshotWindow()
-    }
-
-    @objc private func cachedOverlayInputsDidChange() {
-        preparedOverlayWindow = nil
-        DispatchQueue.main.async { [weak self] in
-            self?.prepareBlankSnapshotWindow()
+    private func obtainBlankSnapshotWindow() -> UIWindow? {
+        window.windowScene?.windows.first {
+            !$0.isHidden && $0.rootViewController is BlankSnapshotViewController
         }
     }
 
@@ -257,7 +254,8 @@ final class OverlayWindowManager: OverlayWindowManaging {
 extension OverlayWindowManager: BlankSnapshotViewRecoveringDelegate {
 
     func recoverFromPresenting(controller: BlankSnapshotViewController) {
-        removeAnyOverlay()
+        guard (overlayWindow ?? obtainBlankSnapshotWindow())?.rootViewController === controller else { return }
+        removeBlankSnapshotWindow()
     }
 
 }

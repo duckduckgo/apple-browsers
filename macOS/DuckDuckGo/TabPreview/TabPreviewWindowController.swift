@@ -81,8 +81,7 @@ final class TabPreviewWindowController: NSWindowController {
         if isAccessibilityEnabled {
             window.setAccessibilityIdentifier(uiTestsAccessibilityIdentifier)
         } else {
-            window.setAccessibilityEnabled(false)
-            window.setAccessibilityElement(false)
+            window.setAccessibilityExposed(false)
         }
 
         return window

@@ -40,6 +40,12 @@ enum DuckAIPanelAttachmentReconciler {
                    matchesKind: { if case .file = $0 { true } else { false } })
     }
 
+    static func reconciled(_ current: [AIChatPanelAttachment], replacingPastedTextsWith pastedTexts: [AIChatPastedText]) -> [AIChatPanelAttachment] {
+        reconciled(current,
+                   replacingKindWith: pastedTexts.map(AIChatPanelAttachment.pastedText),
+                   matchesKind: { if case .pastedText = $0 { true } else { false } })
+    }
+
     /// Entries of other kinds keep their positions; entries of the replaced kind are taken from
     /// `updatedOfKind` (dropping removed ids), and genuinely new ids are appended.
     private static func reconciled(

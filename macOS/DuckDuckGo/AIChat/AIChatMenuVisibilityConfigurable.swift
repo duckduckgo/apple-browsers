@@ -94,6 +94,8 @@ protocol AIChatMenuVisibilityConfigurable {
     /// - Returns: `true` if the attach-selection menu action should be displayed; otherwise, `false`.
     var shouldDisplaySelectionContextMenuItem: Bool { get }
 
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool
+
     /// A publisher that emits a value when either the `shouldDisplayApplicationMenuShortcut`  settings, backed by storage, are changed.
     ///
     /// This allows subscribers to react to changes in the visibility settings of the application menu
@@ -140,6 +142,12 @@ final class AIChatMenuConfiguration: AIChatMenuVisibilityConfigurable {
         shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatSelectionContext)
     }
 
+    func shouldDisplayAskAboutLinkMenuItem(onSERP: Bool) -> Bool {
+        shouldDisplayAnyAIChatFeature
+            && featureFlagger.isFeatureOn(.aiChatPageContext)
+            && featureFlagger.isFeatureOn(onSERP ? .aiChatAskAboutSerpPage : .aiChatAskAboutLinkedPage)
+    }
+
     var shouldDisplayApplicationMenuShortcut: Bool {
         return shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatMainMenuShortcut)
     }
@@ -161,7 +169,10 @@ final class AIChatMenuConfiguration: AIChatMenuVisibilityConfigurable {
     }
 
     var shouldAutomaticallySendPageContext: Bool {
-        shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatPageContext) && storage.shouldAutomaticallySendPageContext
+        guard shouldDisplayAnyAIChatFeature, featureFlagger.isFeatureOn(.aiChatPageContext) else {
+            return false
+        }
+        return featureFlagger.isFeatureOn(.aiChatPageContextAutoAttach) || storage.shouldAutomaticallySendPageContext
     }
 
     var shouldAutomaticallySendPageContextTelemetryValue: Bool? {

@@ -22,6 +22,33 @@ import Testing
 
 struct AIChatNativePromptTests {
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A summary from the native chip says so, and other prompts leave the key out", .timeLimit(.minutes(1)))
+    func localTaskIsSentOnlyWhenSet() throws {
+        let summary = try queryJSON(AIChatNativePrompt.queryPrompt("Summarize this page.", autoSubmit: true, suggestionId: "summarize-page"))
+        #expect(summary["localTask"] as? String == "summarize")
+        #expect(summary["suggestionId"] as? String == "summarize-page")
+
+        let typed = try queryJSON(AIChatNativePrompt.queryPrompt("Summarize this page.", autoSubmit: true))
+        #expect(typed["localTask"] == nil)
+        #expect(typed["suggestionId"] == nil)
+    }
+
+    /// Duck.ai builds that don't read `suggestionId` would run a chip marked `summarize` as a plain page summary.
+    @available(iOS 16, macOS 13, *)
+    @Test("Another chip sends its id without the summarize task", .timeLimit(.minutes(1)))
+    func otherChipsSendTheirIdOnly() throws {
+        let chip = try queryJSON(AIChatNativePrompt.queryPrompt("What are the key takeaways?", autoSubmit: true, suggestionId: "key-takeaways"))
+        #expect(chip["suggestionId"] as? String == "key-takeaways")
+        #expect(chip["localTask"] == nil)
+    }
+
+    private func queryJSON(_ prompt: AIChatNativePrompt) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(prompt)
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return try #require(object["query"] as? [String: Any])
+    }
+
     @Test
     func decodingQuery() throws {
         let json = """
@@ -37,6 +64,25 @@ struct AIChatNativePromptTests {
 
         let prompt = try decodePrompt(from: json)
         #expect(prompt == AIChatNativePrompt.queryPrompt("hello", autoSubmit: true))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A query decodes the chip it came from", .timeLimit(.minutes(1)))
+    func decodingQueryWithSuggestionId() throws {
+        let json = """
+            {
+                "platform": "\(Platform.name)",
+                "tool": "query",
+                "query": {
+                    "prompt": "What are the key takeaways?",
+                    "autoSubmit": true,
+                    "suggestionId": "key-takeaways"
+                }
+            }
+            """
+
+        let prompt = try decodePrompt(from: json)
+        #expect(prompt == AIChatNativePrompt.queryPrompt("What are the key takeaways?", autoSubmit: true, suggestionId: "key-takeaways"))
     }
 
     @Test
@@ -354,7 +400,7 @@ struct AIChatNativePromptTests {
         let images = [
             AIChatNativePrompt.NativePromptImage(data: "base64data", format: "png")
         ]
-        let prompt = AIChatNativePrompt.queryPrompt("Describe this", autoSubmit: true, images: images, modelId: "gpt-4o")
+        let prompt = AIChatNativePrompt.queryPrompt("Describe this", autoSubmit: true, attachments: AIChatPromptAttachments(images: images), modelId: "gpt-4o")
         let jsonDict = try encodePrompt(prompt)
 
         let queryDict = try #require(jsonDict["query"] as? [String: Any])
@@ -427,7 +473,7 @@ struct AIChatNativePromptTests {
         let prompt = try decodePrompt(from: json)
 
         let images = [AIChatNativePrompt.NativePromptImage(data: "base64data", format: "png")]
-        let expected = AIChatNativePrompt.queryPrompt("Describe this", autoSubmit: true, images: images, modelId: "gpt-4o")
+        let expected = AIChatNativePrompt.queryPrompt("Describe this", autoSubmit: true, attachments: AIChatPromptAttachments(images: images), modelId: "gpt-4o")
         #expect(prompt == expected)
     }
 
@@ -495,7 +541,7 @@ struct AIChatNativePromptTests {
             AIChatNativePrompt.NativePromptImage(data: "img1", format: "png"),
             AIChatNativePrompt.NativePromptImage(data: "img2", format: "png"),
         ]
-        let prompt = AIChatNativePrompt.queryPrompt("Compare these", autoSubmit: true, images: images)
+        let prompt = AIChatNativePrompt.queryPrompt("Compare these", autoSubmit: true, attachments: AIChatPromptAttachments(images: images))
         let jsonDict = try encodePrompt(prompt)
 
         let queryDict = try #require(jsonDict["query"] as? [String: Any])
@@ -510,7 +556,7 @@ struct AIChatNativePromptTests {
         let files = [
             AIChatNativePrompt.NativePromptFile(data: "base64pdf", fileName: "test.pdf", mimeType: "application/pdf")
         ]
-        let prompt = AIChatNativePrompt.queryPrompt("Summarize this file", autoSubmit: true, files: files, modelId: "gpt-4o")
+        let prompt = AIChatNativePrompt.queryPrompt("Summarize this file", autoSubmit: true, attachments: AIChatPromptAttachments(files: files), modelId: "gpt-4o")
         let jsonDict = try encodePrompt(prompt)
 
         let queryDict = try #require(jsonDict["query"] as? [String: Any])
@@ -529,7 +575,7 @@ struct AIChatNativePromptTests {
         let files = [
             AIChatNativePrompt.NativePromptFile(data: "base64pdf", fileName: "test.pdf", mimeType: "application/pdf")
         ]
-        let prompt = AIChatNativePrompt.queryPrompt("Compare these attachments", autoSubmit: true, images: images, files: files, modelId: "gpt-5-mini")
+        let prompt = AIChatNativePrompt.queryPrompt("Compare these attachments", autoSubmit: true, attachments: AIChatPromptAttachments(images: images, files: files), modelId: "gpt-5-mini")
         let jsonDict = try encodePrompt(prompt)
 
         let queryDict = try #require(jsonDict["query"] as? [String: Any])
@@ -563,7 +609,7 @@ struct AIChatNativePromptTests {
 
         let prompt = try decodePrompt(from: json)
         let files = [AIChatNativePrompt.NativePromptFile(data: "base64pdf", fileName: "test.pdf", mimeType: "application/pdf")]
-        let expected = AIChatNativePrompt.queryPrompt("Summarize this file", autoSubmit: true, files: files)
+        let expected = AIChatNativePrompt.queryPrompt("Summarize this file", autoSubmit: true, attachments: AIChatPromptAttachments(files: files))
         #expect(prompt == expected)
     }
 

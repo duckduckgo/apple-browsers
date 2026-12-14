@@ -79,6 +79,27 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
     }
 
     @MainActor
+    func testGetConfigCarriesPromptSuggestionsWhenProviderHasThem() async throws {
+        let suggestions = NewTabPageDataModel.OmnibarPromptSuggestions(
+            image: [.init(id: "describe", label: "Describe", text: "Describe")],
+            file: [],
+            createImage: [.init(id: "sticker", label: "Sticker", text: "Draw a duck", selection: .init(start: 7, length: 4))]
+        )
+        configProvider.promptSuggestions = suggestions
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertEqual(config.promptSuggestions, suggestions)
+    }
+
+    @MainActor
+    func testGetConfigOmitsPromptSuggestionsWhenProviderHasNone() async throws {
+        configProvider.promptSuggestions = nil
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertNil(config.promptSuggestions)
+    }
+
+    @MainActor
     func testGetConfigIncludesCustomizeResponsesStateFromProvider() async throws {
         configProvider.customizeResponsesStateResult = .init(subLabel: "Professional", hasCustomization: true, active: true)
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
@@ -887,7 +908,7 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         try await messageHelper.handleMessageExpectingNilResponse(named: .setImageGenerationActive, parameters: request)
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
 
-        XCTAssertEqual(configProvider.activateImageGenerationCallCount, 1)
+        XCTAssertEqual(configProvider.activateImageGenerationFromModelIds, [nil])
         XCTAssertEqual(config.createImageModelSwitch, notice)
     }
 
@@ -904,6 +925,71 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
 
         XCTAssertNil(config.createImageModelSwitch)
+    }
+
+    // MARK: - per-tab model pick
+
+    @MainActor
+    func testWhenModelPickIsPerTabThenGetConfigSaysSoAndSendsThePreferredImageModel() async throws {
+        configProvider.isModelPickPerTab = true
+        configProvider.preferredImageGenerationModelId = "luna"
+
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertEqual(config.enablePerTabModelPick, true)
+        XCTAssertEqual(config.imageGenerationModelId, "luna")
+    }
+
+    @MainActor
+    func testWhenModelPickIsSharedThenGetConfigSendsNoPreferredImageModel() async throws {
+        configProvider.preferredImageGenerationModelId = "luna"
+
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertEqual(config.enablePerTabModelPick, false)
+        XCTAssertNil(config.imageGenerationModelId)
+    }
+
+    @MainActor
+    func testWhenModelPickIsPerTabThenSetConfigLeavesTheModelAndEffortAlone() async throws {
+        configProvider.isModelPickPerTab = true
+        configProvider.isReasoningEffortEnabled = true
+        configProvider.selectedModelId = "terra"
+        configProvider.selectedReasoningEffort = "none"
+        let newConfig = NewTabPageDataModel.OmnibarConfig(mode: .ai, enableAi: true, showAiSetting: nil, showCustomizePopover: nil, enableRecentAiChats: nil, showViewAllAiChats: nil, enableAiChatTools: nil, enableImageGeneration: nil, enableWebSearch: nil, enableCustomizeResponses: nil, customizeSubLabel: nil, hasCustomization: nil, customizationActive: nil, enableVoiceChatAccess: nil, enableAskAiSuggestion: nil, selectedModelId: "luna", aiModelSections: nil, selectedReasoningEffort: nil, enableAttachTabs: nil, attachmentLimits: nil, isEligibleForFreeTrial: nil, enableAiChatDeletion: nil, enableSearchSuggestionDeletion: nil)
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .setConfig, parameters: newConfig)
+
+        XCTAssertEqual(configProvider.mode, .ai)
+        XCTAssertEqual(configProvider.selectedModelId, "terra")
+        XCTAssertEqual(configProvider.selectedReasoningEffort, "none")
+    }
+
+    @MainActor
+    func testSelectModelIsForwardedToTheProvider() async throws {
+        let action = NewTabPageDataModel.OmnibarSelectModelAction(modelId: "luna", previousModelId: "terra")
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .selectModel, parameters: action)
+
+        XCTAssertEqual(configProvider.pickedModels, [.init(modelId: "luna", previousModelId: "terra")])
+    }
+
+    @MainActor
+    func testSelectReasoningEffortIsForwardedToTheProvider() async throws {
+        let action = NewTabPageDataModel.OmnibarSelectReasoningEffortAction(reasoningEffort: "high")
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .selectReasoningEffort, parameters: action)
+
+        XCTAssertEqual(configProvider.pickedReasoningEfforts, ["high"])
+    }
+
+    func testWhenImageGenerationIsActivatedFromATabModelThenTheProviderSwitchesFromIt() async throws {
+        configProvider.isUpdatedCreateImageEnabled = true
+
+        let request = NewTabPageDataModel.OmnibarSetImageGenerationActive(active: true, modelId: "mistral")
+        try await messageHelper.handleMessageExpectingNilResponse(named: .setImageGenerationActive, parameters: request)
+
+        XCTAssertEqual(configProvider.activateImageGenerationFromModelIds, ["mistral"])
     }
 
     // MARK: - attachment privacy disclaimer
@@ -1027,6 +1113,71 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
 
         XCTAssertEqual(configProvider.launcherPromoIgnoredCallCount, 0)
+    }
+
+    // MARK: - Suggested prompts
+
+    @MainActor
+    func testGetConfigIncludesShowSuggestedPromptsFromProvider() async throws {
+        configProvider.showSuggestedPrompts = true
+
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+
+        XCTAssertEqual(config.showSuggestedPrompts, true)
+    }
+
+    @MainActor
+    func testWhileChipsAreShownEverySubmittedPromptIsCounted() async throws {
+        configProvider.showSuggestedPrompts = true
+        var chipPrompt = NewTabPageDataModel.SubmitChatAction(chat: "Hi", target: .sameTab, modelId: nil, images: nil, mode: nil, toolChoice: nil, reasoningEffort: nil, pageContext: nil, files: nil)
+        chipPrompt.suggestedPromptId = "jobapplication"
+        let typedPrompt = NewTabPageDataModel.SubmitChatAction(chat: "pizza", target: .sameTab, modelId: nil, images: nil, mode: nil, toolChoice: nil, reasoningEffort: nil, pageContext: nil, files: nil)
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: chipPrompt)
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: typedPrompt)
+
+        XCTAssertEqual(configProvider.suggestedPromptsPromptCount, 2)
+    }
+
+    @MainActor
+    func testWhenChipsAreNotShownPromptsAreNotCounted() async throws {
+        configProvider.showSuggestedPrompts = false
+        let action = NewTabPageDataModel.SubmitChatAction(chat: "pizza", target: .sameTab, modelId: nil, images: nil, mode: nil, toolChoice: nil, reasoningEffort: nil, pageContext: nil, files: nil)
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertEqual(configProvider.suggestedPromptsPromptCount, 0)
+    }
+
+    @MainActor
+    func testVoiceChatIsNotCounted() async throws {
+        configProvider.showSuggestedPrompts = true
+        let action = NewTabPageDataModel.SubmitChatAction(chat: "", target: .sameTab, modelId: nil, images: nil, mode: AIChatNativePrompt.voiceMode, toolChoice: nil, reasoningEffort: nil, pageContext: nil, files: nil)
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertEqual(configProvider.suggestedPromptsPromptCount, 0)
+    }
+
+    @MainActor
+    func testSubmissionFromASuggestedPromptIsReported() async throws {
+        var action = NewTabPageDataModel.SubmitChatAction(chat: "Hi", target: .sameTab, modelId: nil, images: nil, mode: nil, toolChoice: nil, reasoningEffort: nil, pageContext: nil, files: nil)
+        action.suggestedPromptId = "jobapplication"
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        let handler = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+        XCTAssertEqual(handler.suggestedPromptSubmittedIds, ["jobapplication"])
+    }
+
+    @MainActor
+    func testTypedSubmissionIsNotReportedAsASuggestedPrompt() async throws {
+        let action = NewTabPageDataModel.SubmitChatAction(chat: "Hi", target: .sameTab, modelId: nil, images: nil, mode: nil, toolChoice: nil, reasoningEffort: nil, pageContext: nil, files: nil)
+
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        let handler = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+        XCTAssertEqual(handler.suggestedPromptSubmittedIds, [])
     }
 
     @MainActor
@@ -1311,6 +1462,197 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         try await messageHelper.handleMessageExpectingNilResponse(named: .removeSuggestion, parameters: action)
 
         XCTAssertFalse(handlerCalled)
+    }
+
+    // MARK: - screenshots
+
+    private var retainedScreenshotClient: NewTabPageOmnibarClient?
+
+    private func makeScreenshotClient(_ provider: MockNewTabPageOmnibarScreenshotProvider) -> MessageHelper<NewTabPageOmnibarClient.MessageName> {
+        let screenshotClient = NewTabPageOmnibarClient(configProvider: configProvider,
+                                                       suggestionsProvider: suggestionsProvider,
+                                                       aiChatsProvider: aiChatsProvider,
+                                                       modelsProvider: modelsProvider,
+                                                       actionHandler: actionHandler,
+                                                       tabsProvider: tabsProvider,
+                                                       subscriptionDialogPresenter: subscriptionDialogPresenter,
+                                                       screenshotProvider: provider)
+        let screenshotUserScript = NewTabPageUserScript()
+        screenshotClient.registerMessageHandlers(for: screenshotUserScript)
+        retainedScreenshotClient = screenshotClient
+        return MessageHelper(userScript: screenshotUserScript)
+    }
+
+    @MainActor
+    func testGetConfigOmitsScreenshotModesWithoutAProvider() async throws {
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertNil(config.screenshotModes)
+    }
+
+    @MainActor
+    func testGetConfigPassesScreenshotModesThrough() async throws {
+        let provider = MockNewTabPageOmnibarScreenshotProvider()
+        provider.screenshotModes = ["dragToSelect", "selectWindowOrDisplay"]
+        let helper = makeScreenshotClient(provider)
+
+        let config: NewTabPageDataModel.OmnibarConfig = try await helper.handleMessage(named: .getConfig)
+        XCTAssertEqual(config.screenshotModes, ["dragToSelect", "selectWindowOrDisplay"])
+    }
+
+    @MainActor
+    func testGetConfigOmitsEnablePastedAttachmentsWithoutAProvider() async throws {
+        let config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertNil(config.enablePastedAttachments)
+    }
+
+    @MainActor
+    func testGetConfigPassesEnablePastedAttachmentsThrough() async throws {
+        let provider = MockNewTabPageOmnibarScreenshotProvider()
+        let helper = makeScreenshotClient(provider)
+
+        let off: NewTabPageDataModel.OmnibarConfig = try await helper.handleMessage(named: .getConfig)
+        XCTAssertEqual(off.enablePastedAttachments, false)
+
+        provider.enablePastedAttachments = true
+        let on: NewTabPageDataModel.OmnibarConfig = try await helper.handleMessage(named: .getConfig)
+        XCTAssertEqual(on.enablePastedAttachments, true)
+    }
+
+    @MainActor
+    func testGetConfigPassesPastedTextAndPromptLimitsThrough() async throws {
+        let off: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(off.enablePastedText, false)
+        XCTAssertNil(off.pastedTextLimits)
+
+        configProvider.isPastedTextEnabled = true
+        configProvider.pastedTextLimits = .init(pasteConversionThreshold: 2_000, maxCharacters: 8_000)
+        let on: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(on.enablePastedText, true)
+        XCTAssertEqual(on.pastedTextLimits, .init(pasteConversionThreshold: 2_000, maxCharacters: 8_000))
+    }
+
+    @MainActor
+    func testSubmitChatForwardsPastedTextWhenEnabled() async throws {
+        configProvider.isPastedTextEnabled = true
+        let mock = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+
+        let action: [String: Any] = ["chat": "Summarize", "target": "same-tab", "textPasted": [["content": "long paste"]]]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertEqual(mock.lastSubmitChatTextPasted, [.init(content: "long paste")])
+    }
+
+    @MainActor
+    func testSubmitChatDropsPastedTextWhenDisabled() async throws {
+        let mock = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+
+        let action: [String: Any] = ["chat": "Summarize", "target": "same-tab", "textPasted": [["content": "long paste"]]]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertNil(mock.lastSubmitChatTextPasted)
+    }
+
+    @MainActor
+    func testPromptSuggestionsShownMessageIsReported() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionsShown, parameters: ["set": "createImage"])
+
+        XCTAssertEqual(configProvider.promptSuggestionsShownSets, [.createImage])
+    }
+
+    @MainActor
+    func testPromptSuggestionClickedMessageIsReported() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionClicked, parameters: ["set": "file", "id": "summarize"])
+
+        XCTAssertEqual(configProvider.promptSuggestionClickedRefs, [.init(set: "file", id: "summarize")])
+    }
+
+    @MainActor
+    func testPromptSuggestionMessageWithUnknownSetIsIgnored() async throws {
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionsShown, parameters: ["set": "video"])
+        try await messageHelper.handleMessageExpectingNilResponse(named: .promptSuggestionClicked, parameters: ["set": "video", "id": "x"])
+
+        XCTAssertTrue(configProvider.promptSuggestionsShownSets.isEmpty)
+        XCTAssertTrue(configProvider.promptSuggestionClickedRefs.isEmpty)
+    }
+
+    @MainActor
+    func testSubmitChatWithPromptSuggestionReportsIt() async throws {
+        let action: [String: Any] = ["chat": "Summarize this file", "target": "same-tab", "promptSuggestion": ["set": "file", "id": "summarize"]]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertEqual(configProvider.promptSuggestionSentRefs, [.init(set: "file", id: "summarize")])
+    }
+
+    @MainActor
+    func testSubmitChatWithMalformedPromptSuggestionStillSends() async throws {
+        let mock = try XCTUnwrap(actionHandler as? MockNewTabPageOmnibarActionsHandler)
+        let sent = expectation(description: "chat sent")
+        sent.expectedFulfillmentCount = 4
+        mock.submitChatHandler = { chat, _, _, _, _, _, _, _, _ in
+            XCTAssertEqual(chat, "Hello")
+            sent.fulfill()
+        }
+
+        for suggestion: Any in [["set": "video", "id": "x"], ["set": "file"], ["set": 3, "id": 4], "file"] {
+            let action: [String: Any] = ["chat": "Hello", "target": "same-tab", "promptSuggestion": suggestion]
+            try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+        }
+
+        await fulfillment(of: [sent], timeout: 1)
+        XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)
+    }
+
+    @MainActor
+    func testSubmitChatWithoutPromptSuggestionReportsNothing() async throws {
+        let action: [String: Any] = ["chat": "Hello", "target": "same-tab"]
+        try await messageHelper.handleMessageExpectingNilResponse(named: .submitChat, parameters: action)
+
+        XCTAssertTrue(configProvider.promptSuggestionSentRefs.isEmpty)
+    }
+
+    func testSubmitChatDecodesWithAndWithoutPastedText() throws {
+        let withPaste = Data(#"{"chat":"Hi","target":"same-tab","textPasted":[{"content":"a"},{"content":"b"}]}"#.utf8)
+        let decoded = try JSONDecoder().decode(NewTabPageDataModel.SubmitChatAction.self, from: withPaste)
+        XCTAssertEqual(decoded.textPasted, [.init(content: "a"), .init(content: "b")])
+
+        let withoutPaste = Data(#"{"chat":"Hi","target":"same-tab"}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(NewTabPageDataModel.SubmitChatAction.self, from: withoutPaste).textPasted)
+    }
+
+    @MainActor
+    func testCaptureScreenshotReturnsTheProvidersResponse() async throws {
+        let provider = MockNewTabPageOmnibarScreenshotProvider()
+        provider.captureResponse = .init(image: .init(data: "AAAA", format: "png", kind: "window"))
+        let helper = makeScreenshotClient(provider)
+
+        let response: NewTabPageDataModel.OmnibarCaptureScreenshotResponse = try await helper.handleMessage(named: .captureScreenshot,
+                                                                                                             parameters: ["mode": "selectWindowOrDisplay"])
+        XCTAssertEqual(response, provider.captureResponse)
+        XCTAssertEqual(provider.requestedModes, ["selectWindowOrDisplay"])
+    }
+
+    @MainActor
+    func testCaptureScreenshotWithBadParamsIsACancel() async throws {
+        let provider = MockNewTabPageOmnibarScreenshotProvider()
+        let helper = makeScreenshotClient(provider)
+
+        let response: NewTabPageDataModel.OmnibarCaptureScreenshotResponse = try await helper.handleMessage(named: .captureScreenshot,
+                                                                                                             parameters: ["unexpected": 1])
+        XCTAssertEqual(response, .cancelled)
+        XCTAssertTrue(provider.requestedModes.isEmpty)
+    }
+
+    @MainActor
+    func testCaptureScreenshotWithoutAProviderIsACancel() async throws {
+        let response: NewTabPageDataModel.OmnibarCaptureScreenshotResponse = try await messageHelper.handleMessage(named: .captureScreenshot,
+                                                                                                                    parameters: ["mode": "dragToSelect"])
+        XCTAssertEqual(response, .cancelled)
+    }
+
+    func testCancelledAndFailedResponsesEncodeAsThePageExpects() throws {
+        XCTAssertEqual(try JSONEncoder().encode(NewTabPageDataModel.OmnibarCaptureScreenshotResponse.cancelled), Data("{}".utf8))
+        let failed = try JSONSerialization.jsonObject(with: JSONEncoder().encode(NewTabPageDataModel.OmnibarCaptureScreenshotResponse.failed)) as? [String: String]
+        XCTAssertEqual(failed, ["error": "screenshotFailed"])
     }
 
     // MARK: - Helpers

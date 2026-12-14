@@ -36,6 +36,12 @@ protocol AIChatUserScriptProviding: AnyObject {
     var webView: WKWebView? { get set }
     var canDispatchBridgeMessages: Bool { get }
     func setPayloadHandler(_ payloadHandler: any AIChatConsumableDataHandling)
+    /// The payload this page will ask for once it loads.
+    @MainActor func willHandOff(_ payload: AIChatPayload)
+    /// Whether the page holds a handed-off prompt behind its own Terms of Service card.
+    @MainActor var isTermsOfServiceShownOnPage: Bool { get set }
+    @MainActor var isAIChatPromoVisible: Bool? { get set }
+    @MainActor var aiChatStatusOnPage: AIChatStatusValue? { get set }
     func setOpenLinkHandler(_ openLinkHandler: ((URL) -> Void)?)
     func setPageContextProvider(_ provider: PageContextAsyncProvider?)
     func setAttachedSelectionsProvider(_ provider: (() -> [AIChatSelectionContextData])?)
@@ -43,10 +49,11 @@ protocol AIChatUserScriptProviding: AnyObject {
     func setChatStatusHandler(_ handler: (@MainActor (AIChatStatusValue) -> Void)?)
     func setContextualModePixelHandler(_ pixelHandler: AIChatContextualModePixelFiring)
     func setDisplayMode(_ displayMode: AIChatDisplayMode)
+    @MainActor
     func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool)
+    @MainActor
     func submitPrompt(_ prompt: String,
-                      images: [AIChatNativePrompt.NativePromptImage]?,
-                      files: [AIChatNativePrompt.NativePromptFile]?,
+                      attachments: AIChatPromptAttachments,
                       modelId: String?,
                       tools: [AIChatRAGTool]?,
                       pageContext: AIChatPageContextData?,
@@ -54,32 +61,42 @@ protocol AIChatUserScriptProviding: AnyObject {
                       tabAttachmentRequest: MultiTabAttachmentRequest?,
                       termsAccepted: Bool,
                       onPromptDispatched: (() -> Void)?)
+    @MainActor
     func submitStartChatAction()
+    @MainActor
     func cancelPendingTabContextSubmission()
+    @MainActor func cleanUpForReplacement()
+    @MainActor
     func submitOpenSettingsAction()
     func submitPageContext(_ context: AIChatPageContextData?)
+    @MainActor
     func submitToggleSidebarAction()
+    @MainActor
     func submitOpenChatProtectionAction()
+    @MainActor
+    func openChat(chatId: String) async -> AIChatOpenChatOutcome?
 }
 
 extension AIChatUserScriptProviding {
+    @MainActor
     func submitPrompt(_ prompt: String,
-                      images: [AIChatNativePrompt.NativePromptImage]?,
-                      files: [AIChatNativePrompt.NativePromptFile]?,
+                      attachments: AIChatPromptAttachments,
                       modelId: String?,
                       tools: [AIChatRAGTool]?,
                       pageContext: AIChatPageContextData?,
                       reasoningEffort: AIChatReasoningEffort?,
                       tabAttachmentRequest: MultiTabAttachmentRequest? = nil) {
-        submitPrompt(prompt, images: images, files: files, modelId: modelId, tools: tools,
+        submitPrompt(prompt, attachments: attachments, modelId: modelId, tools: tools,
                      pageContext: pageContext, reasoningEffort: reasoningEffort,
                      tabAttachmentRequest: tabAttachmentRequest, termsAccepted: false, onPromptDispatched: nil)
     }
 
+    @MainActor
     func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData?) {
         submitPrompt(prompt, pageContext: pageContext, termsAccepted: false)
     }
 
+    @MainActor
     func submitPrompt(_ prompt: String) {
         submitPrompt(prompt, pageContext: nil)
     }
@@ -121,9 +138,11 @@ protocol AIChatContentHandling: AnyObject {
     var delegate: AIChatContentHandlingDelegate? { get set }
 
     /// Configures the user script, WebView and display mode for AIChat interaction.
+    @MainActor
     func setup(with userScript: AIChatUserScriptProviding, webView: WKWebView, displayMode: AIChatDisplayMode)
 
     /// Sets the initial payload data for the AIChat session.
+    @MainActor
     func setPayload(payload: Any?)
 
     /// Builds a query URL with optional prompt, auto-submit, onboarding flow and RAG tools.
@@ -133,12 +152,13 @@ protocol AIChatContentHandling: AnyObject {
     func buildVoiceModeURL() -> URL
 
     /// Submits a prompt to the AI Chat with optional page context. `termsAccepted` is `true` only for a prompt sent with Ask.
+    @MainActor
     func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool)
 
     /// Submits a rich native prompt to the AI Chat.
+    @MainActor
     func submitPrompt(_ prompt: String,
-                      images: [AIChatNativePrompt.NativePromptImage]?,
-                      files: [AIChatNativePrompt.NativePromptFile]?,
+                      attachments: AIChatPromptAttachments,
                       modelId: String?,
                       tools: [AIChatRAGTool]?,
                       pageContext: AIChatPageContextData?,
@@ -148,18 +168,28 @@ protocol AIChatContentHandling: AnyObject {
                       onPromptDispatched: (() -> Void)?)
 
     /// Submits a start chat action to initiate a new AI Chat conversation.
+    @MainActor
     func submitStartChatAction() async
 
+    @MainActor
     func cancelPendingTabContextSubmission()
 
     /// Submits an open settings action to open the AI Chat settings.
+    @MainActor
     func submitOpenSettingsAction()
 
     /// Submits a toggle sidebar action to open/close the sidebar.
+    @MainActor
     func submitToggleSidebarAction()
 
     /// Submits a chat-protection action, opening the "All chats are private" page.
+    @MainActor
     func submitOpenChatProtectionAction()
+
+    /// Asks the page to open a chat in place, without a reload.
+    /// - Returns: the page's answer, or `nil` when it can't take the request or doesn't answer in time.
+    @MainActor
+    func openChat(chatId: String) async -> AIChatOpenChatOutcome?
 
     /// Pushes page context to the frontend (for context updates during navigation).
     func submitPageContext(_ context: AIChatPageContextData?)
@@ -180,23 +210,25 @@ protocol AIChatContentHandling: AnyObject {
 }
 
 extension AIChatContentHandling {
+    @MainActor
     func submitPrompt(_ prompt: String,
-                      images: [AIChatNativePrompt.NativePromptImage]?,
-                      files: [AIChatNativePrompt.NativePromptFile]?,
+                      attachments: AIChatPromptAttachments,
                       modelId: String?,
                       tools: [AIChatRAGTool]?,
                       pageContext: AIChatPageContextData?,
                       reasoningEffort: AIChatReasoningEffort?,
                       tabAttachmentRequest: MultiTabAttachmentRequest? = nil) {
-        submitPrompt(prompt, images: images, files: files, modelId: modelId, tools: tools,
+        submitPrompt(prompt, attachments: attachments, modelId: modelId, tools: tools,
                      pageContext: pageContext, reasoningEffort: reasoningEffort,
                      tabAttachmentRequest: tabAttachmentRequest, termsAccepted: false, onPromptDispatched: nil)
     }
 
+    @MainActor
     func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData?) {
         submitPrompt(prompt, pageContext: pageContext, termsAccepted: false)
     }
 
+    @MainActor
     func submitPrompt(_ prompt: String) {
         submitPrompt(prompt, pageContext: nil)
     }
@@ -219,6 +251,7 @@ final class AIChatContentHandler: AIChatContentHandling {
     private let productSurfaceTelemetry: ProductSurfaceTelemetry
     private let freeTrialConversionService: FreeTrialConversionInstrumentationService
     private let onboardingActivationRecorder: SubscriptionOnboardingActivationRecording
+    private let onboardingExperimentMetricStore: SubscriptionOnboardingExperimentMetricStoring
     private let subscriptionManager: any SubscriptionManager
     private let statisticsLoader: StatisticsLoader
     private let unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding
@@ -236,6 +269,9 @@ final class AIChatContentHandler: AIChatContentHandling {
     private var getAttachedSelections: (() -> [AIChatSelectionContextData])?
     private var onAttachedSelectionsConsumed: (([String]) -> Void)?
 
+    /// A new tab is given its payload before its user scripts are installed.
+    private var unannouncedHandoff: AIChatPayload?
+
     weak var delegate: AIChatContentHandlingDelegate?
 
     init(aiChatSettings: AIChatSettingsProvider,
@@ -245,6 +281,7 @@ final class AIChatContentHandler: AIChatContentHandling {
          productSurfaceTelemetry: ProductSurfaceTelemetry,
          freeTrialConversionService: FreeTrialConversionInstrumentationService = AppDependencyProvider.shared.freeTrialConversionService,
          onboardingActivationRecorder: SubscriptionOnboardingActivationRecording,
+         onboardingExperimentMetricStore: SubscriptionOnboardingExperimentMetricStoring,
          subscriptionManager: any SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          statisticsLoader: StatisticsLoader = .shared,
          unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature(),
@@ -259,6 +296,7 @@ final class AIChatContentHandler: AIChatContentHandling {
         self.productSurfaceTelemetry = productSurfaceTelemetry
         self.freeTrialConversionService = freeTrialConversionService
         self.onboardingActivationRecorder = onboardingActivationRecorder
+        self.onboardingExperimentMetricStore = onboardingExperimentMetricStore
         self.subscriptionManager = subscriptionManager
         self.statisticsLoader = statisticsLoader
         self.unifiedToggleInputFeature = unifiedToggleInputFeature
@@ -268,8 +306,12 @@ final class AIChatContentHandler: AIChatContentHandling {
         self.getPageContext = getPageContext
     }
 
+    @MainActor
     func setup(with userScript: AIChatUserScriptProviding, webView: WKWebView, displayMode: AIChatDisplayMode) {
-        self.userScript?.cancelPendingTabContextSubmission()
+        let replacedTermsOfServiceState = self.userScript?.isTermsOfServiceShownOnPage
+        let replacedPromoVisibility = self.userScript?.isAIChatPromoVisible
+        let replacedStatus = self.userScript?.aiChatStatusOnPage
+        self.userScript?.cleanUpForReplacement()
         self.userScript = userScript
         self.userScript?.delegate = self
         self.userScript?.setDisplayMode(displayMode)
@@ -286,12 +328,37 @@ final class AIChatContentHandler: AIChatContentHandling {
         self.userScript?.setPageContextProvider(getPageContext)
         self.userScript?.setAttachedSelectionsProvider(getAttachedSelections)
         self.userScript?.setAttachedSelectionsConsumedHandler(onAttachedSelectionsConsumed)
+        // Rebuilt user scripts replace this one under a page that already took its handoff and won't ask again.
+        if let replacedTermsOfServiceState {
+            userScript.isTermsOfServiceShownOnPage = replacedTermsOfServiceState
+        }
+        if let replacedPromoVisibility {
+            userScript.isAIChatPromoVisible = replacedPromoVisibility
+        }
+        if let replacedStatus {
+            userScript.aiChatStatusOnPage = replacedStatus
+        }
+        if let unannouncedHandoff {
+            announceHandoff(unannouncedHandoff)
+        }
     }
-    
+
     /// Sets the initial payload data for the AIChat session.
+    @MainActor
     func setPayload(payload: Any?) {
         guard let payload = payload as? AIChatPayload else { return }
         payloadHandler.setData(payload)
+        announceHandoff(payload)
+    }
+
+    @MainActor
+    private func announceHandoff(_ payload: AIChatPayload) {
+        guard let userScript else {
+            unannouncedHandoff = payload
+            return
+        }
+        unannouncedHandoff = nil
+        userScript.willHandOff(payload)
     }
     
     /// Builds a query URL with optional prompt, auto-submit, onboarding flow and RAG tools.
@@ -350,6 +417,7 @@ final class AIChatContentHandler: AIChatContentHandling {
         userScript?.canDispatchBridgeMessages ?? false
     }
 
+    @MainActor
     func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool) {
         if let context = pageContext {
             Logger.aiChat.debug("[PageContext] Prompt submitted with context - title: \(context.title.prefix(50))")
@@ -359,9 +427,9 @@ final class AIChatContentHandler: AIChatContentHandling {
         userScript?.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
     }
 
+    @MainActor
     func submitPrompt(_ prompt: String,
-                      images: [AIChatNativePrompt.NativePromptImage]?,
-                      files: [AIChatNativePrompt.NativePromptFile]?,
+                      attachments: AIChatPromptAttachments,
                       modelId: String?,
                       tools: [AIChatRAGTool]?,
                       pageContext: AIChatPageContextData?,
@@ -370,10 +438,10 @@ final class AIChatContentHandler: AIChatContentHandling {
                       termsAccepted: Bool,
                       onPromptDispatched: (() -> Void)?) {
         guard let userScript else {
-            Task { @MainActor in tabAttachmentRequest?.cancel() }
+            tabAttachmentRequest?.cancel()
             return
         }
-        userScript.submitPrompt(prompt, images: images, files: files, modelId: modelId, tools: tools,
+        userScript.submitPrompt(prompt, attachments: attachments, modelId: modelId, tools: tools,
                                 pageContext: pageContext, reasoningEffort: reasoningEffort,
                                 tabAttachmentRequest: tabAttachmentRequest, termsAccepted: termsAccepted,
                                 onPromptDispatched: onPromptDispatched)
@@ -381,6 +449,7 @@ final class AIChatContentHandler: AIChatContentHandling {
 
     /// Submits a start chat action to initiate a new AI Chat conversation.
     /// Only pushes page context if auto-attach is enabled; manual attach goes through explicit pushPageContext calls.
+    @MainActor
     func submitStartChatAction() async {
         cancelPendingTabContextSubmission()
         if aiChatSettings.isAutomaticContextAttachmentEnabled, let context = await getPageContext?(.other) {
@@ -389,22 +458,31 @@ final class AIChatContentHandler: AIChatContentHandling {
         userScript?.submitStartChatAction()
     }
 
+    @MainActor
     func cancelPendingTabContextSubmission() {
         userScript?.cancelPendingTabContextSubmission()
     }
 
     /// Submits an open settings action to open the AI Chat settings.
+    @MainActor
     func submitOpenSettingsAction() {
         userScript?.submitOpenSettingsAction()
     }
 
     /// Submits a toggle sidebar action to open/close the sidebar.
+    @MainActor
     func submitToggleSidebarAction() {
         userScript?.submitToggleSidebarAction()
     }
 
+    @MainActor
     func submitOpenChatProtectionAction() {
         userScript?.submitOpenChatProtectionAction()
+    }
+
+    @MainActor
+    func openChat(chatId: String) async -> AIChatOpenChatOutcome? {
+        await userScript?.openChat(chatId: chatId)
     }
 
     func submitPageContext(_ context: AIChatPageContextData?) {
@@ -472,11 +550,11 @@ extension AIChatContentHandler: AIChatUserScriptDelegate {
             if let tier = metric.modelTier, case .plus = tier {
                 freeTrialConversionService.markDuckAIActivated()
                 // Also completes the subscription onboarding checklist's Duck.ai step
-                let wasAlreadyActivated = onboardingActivationRecorder.recordDuckAIActivatedIfNeeded()
+                onboardingActivationRecorder.recordDuckAIActivated()
                 Task {
                     SubscriptionOnboardingExperiment.fireDuckAIPaidUsedMetricIfNeeded(
                         isSubscriptionActive: await subscriptionManager.isActiveSubscription(),
-                        isAlreadyActivated: wasAlreadyActivated)
+                        metricStore: onboardingExperimentMetricStore)
                 }
             }
 

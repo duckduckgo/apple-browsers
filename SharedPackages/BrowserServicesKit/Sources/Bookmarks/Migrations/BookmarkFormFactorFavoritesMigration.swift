@@ -44,44 +44,25 @@ public class BookmarkFormFactorFavoritesMigration: BookmarkFormFactorFavoritesMi
 
         // Before migrating to latest scheme version, read order of favorites from DB
 
-        let oldBookmarksModel: NSManagedObjectModel = {
-            var mergedModel = NSManagedObjectModel.mergedModel(from: [Bookmarks.bundle], forStoreMetadata: metadata)
-#if DEBUG && os(macOS)
-            if mergedModel == nil {
-                /// Look for individual model files in the bundle because if they have just
-                /// been added there by `ModelAccessHelper.compileModel(from:named:)` in the same run,
-                /// they wouldn't be visible to `NSManagedObjectModel.mergedModel(from:forStoreMetadata:)`.
-                let modelURLs = Bookmarks.bundle.urls(forResourcesWithExtension: "mom", subdirectory: "BookmarksModel.momd") ?? []
-                let models = modelURLs.compactMap(NSManagedObjectModel.init(contentsOf:))
-                mergedModel = NSManagedObjectModel(byMerging: models, forStoreMetadata: metadata)
-            }
-#endif
-            return mergedModel!
-        }()
+        let oldBookmarksModel = NSManagedObjectModel.mergedModel(from: [Bookmarks.bundle], forStoreMetadata: metadata)!
 
         let oldDB = CoreDataDatabase(name: dbFileURL.deletingPathExtension().lastPathComponent,
                                      containerLocation: dbContainerLocation,
                                      model: oldBookmarksModel)
 
-        var oldFavoritesOrder: [String]?
-
-        var loadError: Error?
+        let order = Locked<Result<[String]?, Error>>(wrappedValue: .success(nil))
         oldDB.loadStore { context, error in
             guard let context = context else {
-                loadError = error
+                if let error { order.wrappedValue = .failure(error) }
                 return
             }
 
             let favs = BookmarkUtils.fetchLegacyFavoritesFolder(context)
             let orderedFavorites = favs?.favorites?.array as? [BookmarkEntity] ?? []
-            oldFavoritesOrder = orderedFavorites.compactMap { $0.uuid }
+            order.wrappedValue = .success(orderedFavorites.compactMap { $0.uuid })
         }
 
-        if let loadError {
-            throw loadError
-        }
-
-        return oldFavoritesOrder
+        return try order.wrappedValue.get()
     }
 
     public static func migrateToFormFactorSpecificFavorites(byCopyingExistingTo folderID: FavoritesFolderID,

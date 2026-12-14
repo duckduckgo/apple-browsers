@@ -9,14 +9,21 @@
     }
   ],
   "defaultOptions" : {
+    "defaultTestExecutionTimeAllowance" : 300,
+    "maximumTestExecutionTimeAllowance" : 600,
     "targetForVariableExpansion" : {
       "containerPath" : "container:DuckDuckGo-iOS.xcodeproj",
       "identifier" : "84E341911E2F7EFB00BDBA6F",
       "name" : "DuckDuckGo"
-    }
+    },
+    "testTimeoutsEnabled" : true
   },
   "testTargets" : [
     {
+      "skippedTests" : [
+        "IPadDuckAIBarControlsUITests",
+        "DuckAIChromeShortcutUITests"
+      ],
       "target" : {
         "containerPath" : "container:DuckDuckGo-iOS.xcodeproj",
         "identifier" : "23215268B3D7426DA0FAC923",

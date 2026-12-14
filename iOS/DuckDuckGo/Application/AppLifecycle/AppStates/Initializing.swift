@@ -17,7 +17,9 @@
 //  limitations under the License.
 //
 
+import Core
 import UIKit
+import BrowserServicesKit
 
 /// The initial setup phase of the app, where basic services or components are initialized.
 /// This state can be invoked when the system prewarms the app but does not fully launch it.
@@ -35,8 +37,17 @@ struct Initializing: InitializingHandling {
 
 extension Initializing {
 
-    func makeLaunchingState() throws -> any LaunchingHandling {
-        try Launching()
+    func makeLaunchingState(startupFailureInstrumentation: any StartupFailureInstrumentation) throws -> any LaunchingHandling {
+        applyLaunchArguments()
+        return try Launching(startupFailureInstrumentation: startupFailureInstrumentation)
+    }
+
+    /// Runs before `Launching` builds any dependency, so every service starts from the state these arguments set.
+    private func applyLaunchArguments() {
+        LaunchOptionsHandler().resetAppStateIfNeeded()
+#if DEBUG || ALPHA
+        LaunchProfileStartup.applyIfNeeded()
+#endif
     }
 
 }

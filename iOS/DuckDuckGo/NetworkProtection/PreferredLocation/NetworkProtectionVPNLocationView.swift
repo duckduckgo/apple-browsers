@@ -19,6 +19,7 @@
 
 import Foundation
 import SwiftUI
+import DesignResourcesKitIcons
 
 struct NetworkProtectionVPNLocationView: View {
     @StateObject var model = NetworkProtectionVPNLocationViewModel()
@@ -62,7 +63,7 @@ struct NetworkProtectionVPNLocationView: View {
                 .daxFootnoteRegular()
                 .padding(.top, 6)
         }
-        .listRowBackground(Color(singleUseColor: .groupedListContentBackground))
+        .listRowBackground(Color(designSystemColor: .surfaceTertiary))
     }
 
     @ViewBuilder
@@ -90,7 +91,7 @@ struct NetworkProtectionVPNLocationView: View {
                 .foregroundStyle(Color(designSystemColor: .textPrimary))
         }
         .animation(.default, value: model.state.isLoading)
-        .listRowBackground(Color(singleUseColor: .groupedListContentBackground))
+        .listRowBackground(Color(designSystemColor: .surfaceTertiary))
     }
 }
 
@@ -130,10 +131,9 @@ private struct CountryItem: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .resizable()
+                        Image(uiImage: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal)
                             .frame(width: 22, height: 22)
-                            .tint(.init(designSystemColor: .textSecondary))
+                            .foregroundStyle(Color(designSystemColor: .textSecondary))
                     }
                 }
             }

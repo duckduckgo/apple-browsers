@@ -22,6 +22,7 @@ import PackageDescription
 
 let package = Package(
     name: "DataBrokerProtection-macOS",
+    defaultLocalization: "en",
     platforms: [ .macOS("12.3") ],
     products: [
         .library(
@@ -33,15 +34,18 @@ let package = Package(
         .package(path: "../../../SharedPackages/Persistence"),
         .package(path: "../../../SharedPackages/PixelKit"),
         .package(path: "../../../SharedPackages/BrowserServicesKit"),
+        .package(path: "../../../SharedPackages/Subscription"),
         .package(path: "../../../SharedPackages/Infrastructure/SystemFrameworksExtensions"),
         .package(path: "../../../SharedPackages/DataBrokerProtectionCore"),
+        .package(path: "../../../SharedPackages/Infrastructure/DesignResourcesKit"),
+        .package(path: "../../../SharedPackages/Infrastructure/DesignResourcesKitIcons"),
         .package(path: "../SwiftUIExtensions"),
         .package(path: "../AppKitExtensions"),
         .package(path: "../XPCHelper"),
         .package(path: "../Freemium"),
         .package(path: "../NetworkProtectionMac"),
         .package(path: "../FeatureFlags-macOS"),
-        .package(path: "../VPN"),
+        .package(path: "../../../SharedPackages/VPN"),
         .package(path: "../LoginItems"),
     ],
     targets: [
@@ -50,9 +54,11 @@ let package = Package(
             dependencies: [
                 .product(name: "WideEvent", package: "WideEvent"),
                 .product(name: "BrowserServicesKit", package: "BrowserServicesKit"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "DataBrokerProtectionCore", package: "DataBrokerProtectionCore"),
                 .product(name: "DataBrokerProtectionDebugServer", package: "DataBrokerProtectionCore"),
+                .product(name: "DesignResourcesKit", package: "DesignResourcesKit"),
+                .product(name: "DesignResourcesKitIcons", package: "DesignResourcesKitIcons"),
                 .product(name: "SwiftUIExtensions", package: "SwiftUIExtensions"),
                 .product(name: "AppKitExtensions", package: "AppKitExtensions"),
                 .byName(name: "XPCHelper"),
@@ -66,7 +72,10 @@ let package = Package(
                 .product(name: "NetworkProtectionProxy", package: "NetworkProtectionMac"),
                 .product(name: "LoginItems", package: "LoginItems"),
                 .product(name: "PrivacyConfig", package: "BrowserServicesKit"),
+                .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
+                .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
             ]
@@ -81,7 +90,7 @@ let package = Package(
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
                 "Freemium",
                 .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SubscriptionTestingUtilities", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "FeatureFlags-macOS", package: "FeatureFlags-macOS"),
             ]

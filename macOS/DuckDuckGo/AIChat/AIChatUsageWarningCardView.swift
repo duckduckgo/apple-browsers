@@ -139,6 +139,9 @@ final class AIChatUsageWarningCardView: NSView {
     /// So a reopen on the same message doesn't replay the fill animation.
     private var lastShownApproachingPercent: Int?
 
+    /// Set while the over-limit error shows, so a palette switch can repaint its red.
+    private var shownError: String?
+
     private let ringView: AIChatUsageWarningRingView = {
         let view = AIChatUsageWarningRingView()
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -254,23 +257,44 @@ final class AIChatUsageWarningCardView: NSView {
     var onLearnMore: (() -> Void)?
     var onTermsOfServiceLink: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onOpenDefaultModelSettings: (() -> Void)?
 
     /// The sentence-with-a-link messages, which route their link to their own callback.
     private enum Disclosure {
         case attachmentPrivacy
         case termsOfService
         case launcherIntroduction
+        case defaultModelNudge
     }
 
     private var shownDisclosure: Disclosure?
-    private var isAttachmentPrivacyStacked = false
+    private var isRowStacked = false
+    private var stackedError: String?
+
+    /// The row under the Terms of Service disclaimer. Both attachment notices are required reading and
+    /// an error is the newest news, so each takes the one row.
+    enum StackedLine: Equatable {
+        case attachmentPrivacy
+        case error(String)
+
+        /// With the flag on, a temporary error is the newest news and takes the row. The privacy check is a
+        /// closure because asking the attachment privacy gate to show claims its one display.
+        static func underTermsOfService(pageContextErrorsEnabled: Bool,
+                                        temporaryError: String?,
+                                        showsAttachmentPrivacy: () -> Bool) -> StackedLine? {
+            if pageContextErrorsEnabled, let temporaryError { return .error(temporaryError) }
+            return showsAttachmentPrivacy() ? .attachmentPrivacy : nil
+        }
+    }
 
     /// Whether the card's message is the Terms of Service disclaimer, which an Ask click accepts.
     var isShowingTermsOfService: Bool { shownDisclosure == .termsOfService }
 
+    var isShowingDefaultModelNudge: Bool { shownDisclosure == .defaultModelNudge }
+
     /// The exposed band a host reserves: one row per message.
     var bandHeight: CGFloat {
-        Constants.contentHeight * (isAttachmentPrivacyStacked ? 2 : 1)
+        Constants.contentHeight * (isRowStacked ? 2 : 1)
     }
 
     /// The `>`, so a menu opens against the control the user actually clicked.
@@ -432,15 +456,15 @@ final class AIChatUsageWarningCardView: NSView {
     func updateForAttachmentPrivacy() {
         applyGlyph(DesignSystemImages.Glyphs.Size16.info)
         showDisclosure(.attachmentPrivacy, text: Self.attributedAttachmentPrivacyDisclosure())
-        applyStackedAttachmentPrivacy(false)
+        applyStackedLine(nil)
     }
 
     /// Names the button that accepts, which reads "Create" while Create Image is selected. The
     /// attachment notice is required too, so it stacks underneath rather than waiting its turn.
-    func updateForTermsOfService(sendButton: DuckAiTermsOfServiceSendButton, stackingAttachmentPrivacy: Bool) {
+    func updateForTermsOfService(sendButton: DuckAiTermsOfServiceSendButton, stacking line: StackedLine?) {
         applyGlyph(DesignSystemImages.Glyphs.Size16.shieldCheck)
         showDisclosure(.termsOfService, text: Self.attributedTermsOfServiceDisclaimer(sendButton: sendButton))
-        applyStackedAttachmentPrivacy(stackingAttachmentPrivacy)
+        applyStackedLine(line)
     }
 
     func updateForLauncherIntroduction(shortcut: String) {
@@ -451,7 +475,17 @@ final class AIChatUsageWarningCardView: NSView {
         showDisclosure(.launcherIntroduction, text: Self.attributedDisclosure(format: format,
                                                                              linkText: UserText.duckAiLauncherIntroductionSettings,
                                                                              url: URL.settings))
-        applyStackedAttachmentPrivacy(false)
+        applyStackedLine(nil)
+        applyCloseButton(isVisible: true)
+    }
+
+    /// A suggestion rather than required reading, so unlike the other disclosures it can be closed.
+    func updateForDefaultModelNudge() {
+        applyGlyph(DesignSystemImages.Glyphs.Size16.info)
+        showDisclosure(.defaultModelNudge, text: Self.attributedDisclosure(format: UserText.aiChatDefaultModelNudgeFormat,
+                                                                          linkText: UserText.aiChatDefaultModelNudgeSettingsLink,
+                                                                          url: URL.duckAi))
+        applyStackedLine(nil)
         applyCloseButton(isVisible: true)
     }
 
@@ -461,17 +495,36 @@ final class AIChatUsageWarningCardView: NSView {
         showDisclosure(.termsOfService, text: Self.attributedTermsOfServiceDisclaimer(sendButton: sendButton))
     }
 
-    private func applyStackedAttachmentPrivacy(_ isStacked: Bool) {
-        isAttachmentPrivacyStacked = isStacked
+    private func applyStackedLine(_ line: StackedLine?) {
+        let isStacked = line != nil
+        isRowStacked = isStacked
         stackedIconImageView.isHidden = !isStacked
         stackedDisclosureTextView.isHidden = !isStacked
         contentGuideBottomConstraint?.constant = isStacked ? -Constants.contentHeight : 0
-        guard isStacked else { return }
-
-        NSAppearance.withAppearance(appearance) {
-            stackedIconImageView.contentTintColor = NSColor(designSystemColor: .iconsPrimary)
+        guard let line else {
+            stackedError = nil
+            return
         }
-        let text = Self.attributedAttachmentPrivacyDisclosure()
+
+        let text: NSAttributedString
+        let glyph: NSImage
+        let tint: DesignSystemColor
+        switch line {
+        case .attachmentPrivacy:
+            stackedError = nil
+            glyph = DesignSystemImages.Glyphs.Size16.info
+            tint = .iconsPrimary
+            text = Self.attributedAttachmentPrivacyDisclosure()
+        case .error(let message):
+            stackedError = message
+            glyph = DesignSystemImages.Glyphs.Size16.alertRecolorable
+            tint = .destructivePrimary
+            text = NSAttributedString(string: message, attributes: Self.textAttributes(weight: .regular, color: .destructivePrimary))
+        }
+        stackedIconImageView.image = glyph
+        NSAppearance.withAppearance(appearance) {
+            stackedIconImageView.contentTintColor = NSColor(designSystemColor: tint)
+        }
         stackedDisclosureTextView.textStorage?.setAttributedString(text)
         stackedDisclosureTextView.setAccessibilityLabel(text.string)
     }
@@ -479,6 +532,7 @@ final class AIChatUsageWarningCardView: NSView {
     /// Both are required reading, so neither carries a close button.
     private func showDisclosure(_ disclosure: Disclosure, text: NSAttributedString) {
         shownDisclosure = disclosure
+        shownError = nil
         titleLabel.isHidden = true
         disclosureTextView.isHidden = false
         disclosureTextView.textStorage?.setAttributedString(text)
@@ -493,17 +547,11 @@ final class AIChatUsageWarningCardView: NSView {
     /// Lays the row out for the high-usage model notice: no reset detail and no CTA, since it is
     /// about which model is selected rather than about an allowance running out.
     func update(with notice: DuckAiHighUsageModelNotice) {
-        showTitleLabel()
-        let text = UserText.aiChatUsageWarningsHighUsageModel(notice.modelShortName)
-        applyGlyph(DesignSystemImages.Glyphs.Size16.info)
-        titleLabel.maximumNumberOfLines = 1
-        titleLabel.attributedStringValue = Self.attributedNotice(text)
-        titleLabel.setAccessibilityLabel(text)
-
-        actionButton.isHidden = true
-        actionButton.collapse()
-
-        applyCloseButton(isVisible: true)
+        showNotice(UserText.aiChatUsageWarningsHighUsageModel(notice.modelShortName),
+                   glyph: DesignSystemImages.Glyphs.Size16.info,
+                   glyphTint: .iconsPrimary,
+                   textColor: .textPrimary,
+                   isDismissible: true)
     }
 
     /// Lays the row out for `warning`. Whether the card shows at all is the host's call.
@@ -526,6 +574,38 @@ final class AIChatUsageWarningCardView: NSView {
         }
 
         applyCloseButton(isVisible: warning.isDismissible)
+    }
+
+    /// Stays up until the prompt fits again, so there is nothing to dismiss or act on.
+    func updateForPromptOverLimit(excess: Int) {
+        updateForError(UserText.aiChatPromptOverLimitError(excess))
+    }
+
+    /// Nothing to dismiss or act on: the host clears it once the cause is fixed or its time is up.
+    func updateForError(_ text: String) {
+        showNotice(text,
+                   glyph: DesignSystemImages.Glyphs.Size16.alertRecolorable,
+                   glyphTint: .destructivePrimary,
+                   textColor: .destructivePrimary,
+                   isDismissible: false)
+        // Wraps rather than truncates: it is the only explanation of why Send is disabled.
+        titleLabel.maximumNumberOfLines = 2
+        titleLabel.lineBreakMode = .byWordWrapping
+        shownError = text
+    }
+
+    /// A sentence with nothing to act on, in regular weight throughout.
+    private func showNotice(_ text: String, glyph: NSImage, glyphTint: DesignSystemColor, textColor: DesignSystemColor, isDismissible: Bool) {
+        showTitleLabel()
+        applyGlyph(glyph, tint: glyphTint)
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.attributedStringValue = NSAttributedString(string: text, attributes: Self.textAttributes(weight: .regular, color: textColor))
+        titleLabel.setAccessibilityLabel(text)
+
+        actionButton.isHidden = true
+        actionButton.collapse()
+
+        applyCloseButton(isVisible: isDismissible)
     }
 
     /// Collapses the close button's footprint when there is none, which drops the CTA into the
@@ -585,13 +665,13 @@ final class AIChatUsageWarningCardView: NSView {
         applyCloseButton(isVisible: true)
     }
 
-    private func applyGlyph(_ image: NSImage) {
+    private func applyGlyph(_ image: NSImage, tint: DesignSystemColor = .iconsPrimary) {
         ringView.isHidden = true
         iconImageView.isHidden = false
         lastShownApproachingPercent = nil
         iconImageView.image = image
         NSAppearance.withAppearance(appearance) {
-            iconImageView.contentTintColor = NSColor(designSystemColor: .iconsPrimary)
+            iconImageView.contentTintColor = NSColor(designSystemColor: tint)
         }
     }
 
@@ -609,11 +689,6 @@ final class AIChatUsageWarningCardView: NSView {
         let animated = lastShownApproachingPercent != nil && lastShownApproachingPercent != warning.percent
         lastShownApproachingPercent = warning.percent
         ringView.setProgress(Double(warning.percent) / 100, severity: warning.severity, animated: animated)
-    }
-
-    /// Regular weight throughout: the notice is a sentence, where the warnings lead with a headline.
-    private static func attributedNotice(_ text: String) -> NSAttributedString {
-        NSAttributedString(string: text, attributes: textAttributes(weight: .regular))
     }
 
     private static func attributedTermsOfServiceDisclaimer(sendButton: DuckAiTermsOfServiceSendButton) -> NSAttributedString {
@@ -672,7 +747,9 @@ final class AIChatUsageWarningCardView: NSView {
 
     private func showTitleLabel() {
         shownDisclosure = nil
-        applyStackedAttachmentPrivacy(false)
+        shownError = nil
+        titleLabel.lineBreakMode = .byTruncatingTail
+        applyStackedLine(nil)
         disclosureTextView.isHidden = true
         titleLabel.isHidden = false
     }
@@ -702,9 +779,9 @@ final class AIChatUsageWarningCardView: NSView {
 
     /// No forced line height: it is a single line, and squeezing the line box to the font's own size
     /// leaves the glyphs sitting off-centre in the band.
-    private static func textAttributes(weight: NSFont.Weight) -> [NSAttributedString.Key: Any] {
+    private static func textAttributes(weight: NSFont.Weight, color: DesignSystemColor = .textPrimary) -> [NSAttributedString.Key: Any] {
         [.font: NSFont.systemFont(ofSize: Constants.fontSize, weight: weight),
-         .foregroundColor: NSColor(designSystemColor: .textPrimary)]
+         .foregroundColor: NSColor(designSystemColor: color)]
     }
 
     // MARK: - Appearance
@@ -714,6 +791,13 @@ final class AIChatUsageWarningCardView: NSView {
         NSAppearance.withAppearance(appearance) {
             tintView.backgroundColor = NSColor(designSystemColor: .surfacePrimary)
                 .withAlphaComponent(Constants.tintAlpha)
+            ringView.trackColor = NSColor(designSystemColor: .surfaceDecorationPrimary)
+        }
+        if let shownError {
+            updateForError(shownError)
+        }
+        if let stackedError {
+            applyStackedLine(.error(stackedError))
         }
         // Re-assert last, or an appearance change repaints a fill the style had hidden.
         apply(backgroundStyle)
@@ -991,7 +1075,7 @@ final class AIChatUsageWarningActionButton: NSView {
         CATransaction.setDisableActions(true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             backgroundLayer.backgroundColor = fill.cgColor
-            dividerView.backgroundColor = NSColor(designSystemColor: .lines)
+            dividerView.backgroundColor = NSColor(designSystemColor: .surfaceDecorationPrimary)
             applyTitleStyling()
             iconImageView.contentTintColor = NSColor(designSystemColor: .textPrimary)
             chevronImageView.contentTintColor = NSColor(designSystemColor: .textPrimary)
@@ -1044,6 +1128,8 @@ extension AIChatUsageWarningCardView: NSTextViewDelegate {
             onTermsOfServiceLink?()
         } else if textView !== stackedDisclosureTextView, shownDisclosure == .launcherIntroduction {
             onOpenSettings?()
+        } else if textView !== stackedDisclosureTextView, shownDisclosure == .defaultModelNudge {
+            onOpenDefaultModelSettings?()
         } else {
             onLearnMore?()
         }

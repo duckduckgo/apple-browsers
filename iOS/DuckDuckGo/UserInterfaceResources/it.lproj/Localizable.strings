@@ -1,4 +1,7 @@
 /* No comment provided by engineer. */
+" " = " ";
+
+/* No comment provided by engineer. */
 "-config.rollout.<parent>.<subfeature> true/false" = "-config.rollout.<parent>.<subfeature> true/false";
 
 /* No comment provided by engineer. */
@@ -226,11 +229,11 @@
 /* Badge on the VPN browsing menu item promoting the Subscription free trial. Displayed uppercased. */
 "action.title.vpn.free-trial-badge" = "Provalo gratuitamente";
 
-/* Description of the Ad Blocking feature in settings */
-"ad.blocking.description" = "Blocca i sistemi di tracciamento prima che vengano caricati, eliminando di fatto gli annunci che si basano sul tracciamento.";
+/* Description of the Ad Blocking feature at the top of the Ad Blocking settings page, followed by a Learn More link */
+"ad.blocking.header.description" = "Blocca i sistemi di tracciamento prima che vengano caricati, eliminando di fatto gli annunci che si basano sul tracciamento. DuckDuckGo non vede mai i video o i siti che visiti.";
 
-/* Section header for YouTube-specific ad blocking settings */
-"ad.blocking.youtube.section.header" = "Blocco degli annunci su YouTube";
+/* Section header for YouTube-specific settings on the Ad Blocking settings page */
+"ad.blocking.youtube.section.title" = "YouTube";
 
 /* Settings label for bottom position for the address bar */
 "address.bar.bottom" = "Parte inferiore";
@@ -295,6 +298,12 @@
 /* Error message displayed when the user has attached more images than are allowed in one message. Parameter is the backend-provided maximum number of images per message. */
 "aichat.attachment.image.turn.limit" = "Puoi allegare solo %d immagini alla volta.";
 
+/* Attachment menu option to add one or more files to a Duck.ai message */
+"aichat.attachment.option.add.files" = "Aggiungi file";
+
+/* Attachment menu option to add one or more images to a Duck.ai message */
+"aichat.attachment.option.add.images" = "Aggiungi immagini";
+
 /* attachment-menu option that opens the Choose Tabs picker */
 "aichat.attachment.option.add.tabs" = "Aggiungi schede";
 
@@ -340,6 +349,12 @@
 /* Error message displayed when the user tries to upload an unsupported file type and we know which type is accepted. Parameter is a single accepted type. E.g. This file type is not supported, please attach a PDF. */
 "aichat.attachment.unsupported.file.type.single" = "Questo tipo di file non è supportato, allega un %@.";
 
+/* accessibility label for closing the tab attachment picker without applying changes */
+"aichat.choose-tabs.close.accessibility-label" = "Chiudi";
+
+/* accessibility label for applying the tab attachment selection */
+"aichat.choose-tabs.confirm.accessibility-label" = "Allega schede selezionate";
+
 /* empty state shown when no tabs match the search query */
 "aichat.choose-tabs.no-matches" = "Nessuna scheda corrispondente";
 
@@ -361,11 +376,26 @@
 /* Title of the Duck.ai input footer card shown after the app switched the model so the user can generate images. %@ is the short name of the model now in use, such as '5.6 Luna' */
 "aichat.createImage.modelSwitch.title" = "Ora usi %@";
 
+/* Duck.ai input footer shown to someone who keeps picking a model other than the default. %@ is the localized Settings link; keep the placeholder. */
+"aichat.defaultModelNudge.format" = "Puoi cambiare il modello predefinito per tutte le nuove chat in %@.";
+
+/* Link label inserted into the %@ placeholder in aichat.defaultModelNudge.format. Opens Duck.ai settings at the default model picker. */
+"aichat.defaultModelNudge.settings" = "Impostazioni";
+
 /* Caption shown below the input while editing a message, warning that submitting the edit replaces the existing response */
 "aichat.edit.replaceResponseDisclaimer" = "Con la modifica la risposta verrà sostituita da una nuova risposta.";
 
+/* Accessibility label for the close-tab button in the Duck.ai tab header */
+"aichat.header.closeTab.a11y" = "Chiudi scheda";
+
 /* Title shown in the Duck.ai tab header while editing a previously sent message */
 "aichat.header.editMessage" = "Modifica messaggio";
+
+/* Label shown in the Duck.ai tab header for free plan users */
+"aichat.header.freePlan" = "Piano gratuito";
+
+/* Label shown in the Duck.ai tab header for paid subscribers */
+"aichat.header.paidTitle" = "Duck.ai";
 
 /* Accessibility label for the Plus (+) button in the Duck.ai tab header that opens a menu of new-chat and new-tab actions */
 "aichat.header.plusMenu.a11y" = "Nuova";
@@ -382,8 +412,32 @@
 /* Title for the New Tab row in the Duck.ai tab header Plus (+) menu */
 "aichat.header.plusMenu.newTab" = "Nuova scheda";
 
+/* Section header in the Duck.ai tab header Plus (+) menu; every row below it opens a new tab */
+"aichat.header.plusMenu.newTabSection" = "Nuova scheda";
+
+/* Row in the New Tab section of the Duck.ai tab header Plus (+) menu — opens a new Duck.ai chat in a new tab */
+"aichat.header.plusMenu.newTabSection.chat" = "Chat";
+
+/* Row in the New Tab section of the Duck.ai tab header Plus (+) menu — opens Duck.ai in image generation mode in a new tab */
+"aichat.header.plusMenu.newTabSection.image" = "Immagine";
+
+/* Row in the Duck.ai tab header Plus (+) menu — opens a new tab in search mode */
+"aichat.header.plusMenu.newTabSection.search" = "Cerca";
+
+/* Row in the New Tab section of the Duck.ai tab header Plus (+) menu — opens a new Duck.ai voice chat in a new tab */
+"aichat.header.plusMenu.newTabSection.voiceChat" = "Chat vocale";
+
 /* Title for the New Voice Chat row in the Duck.ai tab header Plus (+) menu */
 "aichat.header.plusMenu.newVoiceChat" = "Nuova chat vocale";
+
+/* Accessibility label for the chat-list / recent-chats button in the Duck.ai tab header */
+"aichat.header.recentChats.a11y" = "Chat recenti";
+
+/* Label shown in the Duck.ai tab header prompting free users to upgrade */
+"aichat.header.upgrade" = "Effettua l'upgrade";
+
+/* Toast shown after the user deletes all Duck.ai chats from the chat history sheet opened over a Duck.ai chat. */
+"aiChat.history.allChatsDeleted.message" = "Tutte le chat sono state eliminate";
 
 /* Error toast shown when a Duck.ai chat download fails and nothing was saved. */
 "aiChat.history.download.failed.message" = "Impossibile scaricare. Riprova.";
@@ -393,6 +447,9 @@
 
 /* Title shown when the user has no Duck.ai chat history yet. */
 "aiChat.history.emptyState.title" = "Nessuna chat recente";
+
+/* Accessibility label for the fire button that deletes every Duck.ai chat from the chats list. */
+"aiChat.history.fireAll.a11y" = "Elimina tutte le chat";
 
 /* Message of the alert shown when Duck.ai chat history fails to load. */
 "aiChat.history.loadError.message" = "Si è verificato un errore durante il caricamento delle chat di Duck.ai. Riprova in seguito.";
@@ -442,6 +499,12 @@
 /* Multi-select toolbar button that deletes all chats when none are individually selected. */
 "aiChat.history.selection.deleteAll" = "Elimina tutto";
 
+/* Accessibility label for the close button of the iPad Duck.ai chats sidebar. */
+"aiChat.history.sidebar.hide.a11y" = "Nascondi chat";
+
+/* Accessibility label for the iPad Duck.ai button that opens the chats sidebar. */
+"aiChat.history.sidebar.show.a11y" = "Mostra chat";
+
 /* Accessibility label for the delete action revealed by swiping a Duck.ai chat row. */
 "aiChat.history.swipe.delete.a11y" = "Elimina chat";
 
@@ -458,7 +521,7 @@
 "aichat.model-picker.pro-plan-exclusive" = "Esclusiva del piano Pro";
 
 /* Section header for subscription models shown to users who are not eligible for a free trial */
-"aichat.model-picker.subscriber-exclusive" = "Esclusiva per abbonati";
+"aichat.model-picker.subscriber-exclusive" = "Sblocca con un abbonamento";
 
 /* Section header for subscription models shown to free users */
 "aichat.model-picker.try-free" = "Provalo gratuitamente";
@@ -468,6 +531,36 @@
 
 /* Spoken name of the inline attachment icon in the multi-tab feature promotion, used in the VoiceOver accessibility label. */
 "aichat.multiTab.promotion.attachment" = "allegato";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the file picker so the user can attach a PDF or other document for Duck.ai to summarize. */
+"aichat.new-chat-hint.documents" = "Riassumi un PDF";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it selects the image generation tool. */
+"aichat.new-chat-hint.image-generation" = "Crea un'immagine";
+
+/* Suggestion chip above the Duck.ai input on a new chat. Tapping it opens the photo library so the user can ask about a photo. */
+"aichat.new-chat-hint.photo" = "Chiedi informazioni sulle foto";
+
+/* VoiceOver label of the Duck.ai attachment chip holding a long block of text the user pasted */
+"aichat.pasted.text.accessibility.label" = "Testo incollato";
+
+/* Character counter under the title of the Duck.ai pasted-text sheet, e.g. 923/16,000. %1$d is the number of characters in the pasted text, %2$d is the most it may hold. Keep both numbers; change the slash only if your language writes this kind of counter differently. */
+"aichat.pasted.text.count" = "%1$d/%2$d";
+
+/* What VoiceOver reads for the character counter in the Duck.ai pasted-text sheet, e.g. 923 of 16,000 characters. %1$d is the number of characters in the pasted text, %2$d is the most it may hold */
+"aichat.pasted.text.count.accessibility" = "%1$d di %2$d caratteri";
+
+/* Title of the sheet that edits a long block of text the user pasted into Duck.ai */
+"aichat.pasted.text.edit.sheet.title" = "Modifica testo";
+
+/* VoiceOver action on a Duck.ai pasted-text attachment chip that removes it from the message */
+"aichat.pasted.text.remove" = "Rimuovi";
+
+/* Title of the sheet that shows a long block of text the user pasted into a Duck.ai message that was already sent */
+"aichat.pasted.text.sheet.title" = "Testo incollato";
+
+/* Error shown below the Duck.ai input while the message is longer than allowed, e.g. Please try a shorter message. 17002/16000. %1$d is the number of characters in the message, %2$d is the most characters allowed */
+"aichat.prompt.too.long.format" = "Prova a scrivere un messaggio più breve. %1$d/%2$d";
 
 /* Subtitle for the extended reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.extended.subtitle" = "Per attività analitiche";
@@ -529,6 +622,30 @@
 /* Link inside the Duck.ai Terms of Service disclaimer that opens the Duck.ai Privacy Policy and Terms of Service page */
 "aichat.termsOfService.disclaimer.link" = "Privacy policy e Termini del servizio";
 
+/* Accessibility label for the circled-plus button that opens the attach and tools menu in the Duck.ai native input toolbar */
+"aichat.toolbar.add.button.accessibility.label" = "Aggiungi";
+
+/* Accessibility label for the attachment button in the Duck.ai native input toolbar */
+"aichat.toolbar.attach.button.accessibility.label" = "Allega";
+
+/* Accessibility label for the reasoning mode button in the Duck.ai native input toolbar */
+"aichat.toolbar.reasoning.button.accessibility.label" = "Modalità di ragionamento";
+
+/* Accessibility label for the return/new-line button in the Duck.ai native input toolbar */
+"aichat.toolbar.returnkey.button.accessibility.label" = "Inserisci una nuova riga";
+
+/* Accessibility label for the stop generating button in the Duck.ai native input toolbar */
+"aichat.toolbar.stop.button.accessibility.label" = "Interrompi la generazione";
+
+/* Accessibility label for the submit button in the Duck.ai native input toolbar */
+"aichat.toolbar.submit.button.accessibility.label" = "Invia";
+
+/* Accessibility label for the tools button in the unified input toolbar */
+"aichat.toolbar.tools.button.accessibility.label" = "Strumenti";
+
+/* Accessibility label for the button that clears the selected Duck.ai tool in unified input */
+"aichat.toolbar.tools.clear.button.accessibility.label" = "Deseleziona lo strumento selezionato";
+
 /* Subtitle for the customize responses action in the unified input tools menu */
 "aichat.toolbar.tools.customizeResponses.subtitle" = "Imposta tono, lunghezza e comportamento";
 
@@ -585,6 +702,15 @@
 
 /* Title of the Duck.ai input footer warning, telling the user what share of their weekly message limit is used. %d is a percentage */
 "aichat.usageWarnings.weeklyUsage.title" = "%d%% del limite settimanale";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat on a model whose provider can't see the conversation: voice chat can't continue this chat */
+"aichat.voice.unavailable.encrypted.model" = "Non disponibile per i modelli con visibilità zero lato provider";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat that has an uploaded image or file: voice chat can't continue this chat */
+"aichat.voice.unavailable.files" = "Non disponibile nelle chat con file";
+
+/* Shown below the Duck.ai input after the user taps the greyed-out voice button in a chat with content voice can't use, such as a web page attached as context: voice chat can't continue this chat */
+"aichat.voice.unavailable.unsupported.content" = "Non disponibile in questa chat";
 
 /* No comment provided by engineer. */
 "alert.message.bookmarkAll" = "I segnalibri già presenti non saranno duplicati.";
@@ -1072,12 +1198,6 @@
 /* Login name label for login details on autofill */
 "autofill.logins.details.login-name" = "Titolo";
 
-/* Message for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.message" = "Per salvare questa password, inserisci un sito web o un nome utente.";
-
-/* Title for alert when attempting to save a password that has neither a website nor a username */
-"autofill.logins.details.missing-website-or-username-alert.title" = "Sito web o nome utente richiesto";
-
 /* Title when adding new autofill login */
 "autofill.logins.details.new-title" = "Aggiungi password";
 
@@ -1089,15 +1209,6 @@
 
 /* Password label for login details on autofill */
 "autofill.logins.details.password" = "Password";
-
-/* Action text for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.action" = "OK";
-
-/* Message for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.message" = "Hai già salvato una password per questo nome utente e questo sito web.";
-
-/* Title for alert when attempting to save a duplicate login */
-"autofill.logins.details.save-duplicate-alert.title" = "Password duplicata";
 
 /* Username label for login details on autofill */
 "autofill.logins.details.username" = "Nome utente";
@@ -1203,9 +1314,6 @@
 
 /* Description of autofill onboarding prompt's secure storage feature with a string describing the available biometry + passcode as a parameter */
 "autofill.onboarding.key-features.secure-storage.biometric.description" = "Le password sono crittografate, archiviate sul dispositivo e bloccate con %@.";
-
-/* Description of autofill onboarding prompt's secure storage feature */
-"autofill.onboarding.key-features.secure-storage.description" = "Passwords are encrypted, stored on device, and locked with Face ID or passcode.";
 
 /* Parameter for the description of autofill onboarding prompt's secure storage feature describing Face ID biometry + passcode */
 "autofill.onboarding.key-features.secure-storage.description.parameter.face-id" = "Face ID o passcode";
@@ -1483,6 +1591,117 @@
 /* No comment provided by engineer. */
 "Brokers" = "Broker";
 
+/* Title of the prompt asking to let Duck.ai bookmark a tab */
+"browser-tool.permission.title.bookmark-tab" = "Consentire a Duck.ai di aggiungere una scheda ai segnalibri?";
+
+/* Title of the prompt asking to let Duck.ai close tabs */
+"browser-tool.permission.title.close-tabs" = "Consentire a Duck.ai di chiudere le schede?";
+
+/* Title of the prompt asking to let Duck.ai open a new tab */
+"browser-tool.permission.title.open-tab" = "Consentire a Duck.ai di aprire una nuova scheda?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-bookmarks" = "Consentire a Duck.ai di cercare nei tuoi segnalibri?";
+
+/* Duck.ai browser tool permission prompt title */
+"browser-tool.permission.title.search-downloads" = "Consentire a Duck.ai di cercare nei tuoi download?";
+
+/* Title of the prompt asking to let Duck.ai switch tabs */
+"browser-tool.permission.title.switch-to-tab" = "Consentire a Duck.ai di passare a un'altra scheda?";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.bookmark-tab.detail" = "Aggiungere pagine ai segnalibri e creare cartelle di segnalibri.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.bookmark-tab.title" = "Aggiungi la pagina ai segnalibri";
+
+/* Heading for Duck.ai browser tools that perform actions */
+"browser-tool.settings.can-do" = "Cosa può fare Duck.ai";
+
+/* Heading for read-only Duck.ai browser tools */
+"browser-tool.settings.can-see" = "Cosa può vedere Duck.ai";
+
+/* Explains the scope of Duck.ai browser tool permissions in Settings */
+"browser-tool.settings.caption" = "Scegli quali azioni può eseguire Duck.ai nel browser e se può agire senza chiedere il permesso ogni volta. Queste impostazioni si applicano a tutti i siti e a tutte le chat.";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.close-tabs.detail" = "Chiudere le schede quando richiesto.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.close-tabs.title" = "Chiudi schede";
+
+/* Description of Duck.ai's Find in Page browser tool */
+"browser-tool.settings.find-in-page.detail" = "Cercare testo in una pagina e vedere brevi estratti intorno a ogni corrispondenza.";
+
+/* Description of Duck.ai's List Open Tabs browser tool */
+"browser-tool.settings.list-open-tabs.detail" = "Vedere il titolo e l’indirizzo di ogni scheda aperta.";
+
+/* Name of Duck.ai's browser tool for listing open tabs */
+"browser-tool.settings.list-open-tabs.title" = "Elenca schede aperte";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.open-tab.detail" = "Aprire una pagina in una nuova scheda.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.open-tab.title" = "Apri scheda";
+
+/* Description of Duck.ai's Read Tab Content browser tool */
+"browser-tool.settings.read-tab-content.detail" = "Leggere il titolo, l’indirizzo e il testo di una scheda.";
+
+/* Name of Duck.ai's browser tool for reading a tab */
+"browser-tool.settings.read-tab-content.title" = "Leggi il contenuto della scheda";
+
+/* Destructive button in the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.confirm" = "Ripristina";
+
+/* Message of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.message" = "Tutto ciò che Duck.ai può usare nel browser tornerà alle impostazioni predefinite. Le autorizzazioni dei siti non verranno modificate.";
+
+/* Title of the confirmation alert for resetting all Duck.ai browser tool permissions */
+"browser-tool.settings.reset-alert.title" = "Reimpostare l’accesso al browser?";
+
+/* Button that restores the default permission for every Duck.ai browser tool */
+"browser-tool.settings.reset-all" = "Ripristina tutto";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-bookmarks.detail" = "Cercare nei segnalibri e nelle relative cartelle.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-bookmarks.title" = "Cerca segnalibri";
+
+/* What a browser tool lets Duck.ai do, in settings */
+"browser-tool.settings.search-downloads.detail" = "Cercare i nomi e le origini dei file che hai scaricato.";
+
+/* Name of a browser tool Duck.ai can use, in settings */
+"browser-tool.settings.search-downloads.title" = "Cerca nei download";
+
+/* Description of Duck.ai's Search Browsing History browser tool */
+"browser-tool.settings.search-history.detail" = "Cerca in tutta la cronologia di navigazione.";
+
+/* Name of Duck.ai's browser tool for searching browsing history */
+"browser-tool.settings.search-history.title" = "Cerca nella cronologia di navigazione";
+
+/* Browser tool permission option that lets Duck.ai act without asking */
+"browser-tool.settings.state.allow" = "Consenti sempre";
+
+/* Browser tool permission option that asks the user before acting */
+"browser-tool.settings.state.ask" = "Chiedi sempre";
+
+/* Browser tool permission option that denies access */
+"browser-tool.settings.state.deny" = "Non consentire mai";
+
+/* Description of Duck.ai's Switch to Tab browser tool */
+"browser-tool.settings.switch-to-tab.detail" = "Portare in primo piano una delle tue schede aperte.";
+
+/* Name of Duck.ai's browser tool for bringing an open tab forward */
+"browser-tool.settings.switch-to-tab.title" = "Passa alla scheda";
+
+/* Settings screen and navigation row for Duck.ai browser tool permissions */
+"browser-tool.settings.title" = "Accesso al browser";
+
+/* Do not translate - stringsdict entry */
+"browsing.menu.item.with.new.count" = "browsing.menu.item.with.new.count";
+
 /* No comment provided by engineer. */
 "Cancel is not allowed more than once" = "Non puoi annullare più di una volta";
 
@@ -1542,6 +1761,21 @@
 
 /* Parameter is domain name (string) */
 "contextual.onboarding.browsing.one.tracker" = "*%1$@* stava cercando di tracciare la tua attività qui. L'ho bloccato!\n\n☝️ Tocca lo scudo per maggiori informazioni.";
+
+/* Body of the alternative onboarding end-of-journey dialog promoting Duck.ai. */
+"contextual.onboarding.eoj-try-ai.message" = "Le chat sono anonime e non è necessario un account. Ed è gratis!";
+
+/* Primary button on the alternative onboarding end-of-journey dialog; opens Duck.ai. 'Duck.ai' is a brand name and should not be translated. */
+"contextual.onboarding.eoj-try-ai.primary-button" = "Prova Duck.ai";
+
+/* Secondary button on the alternative onboarding end-of-journey dialog; skips to the new tab page. */
+"contextual.onboarding.eoj-try-ai.secondary-button" = "Salta";
+
+/* Title of the alternative onboarding end-of-journey dialog promoting Duck.ai. 'Duck.ai' is a brand name and should not be translated. */
+"contextual.onboarding.eoj-try-ai.title" = "Chatta in privato con le AI più popolari su Duck.ai";
+
+/* Body of the onboarding end-of-journey dialog for users who chose the AI-chat download reason. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. 'Duck.ai' is a brand name and should not be translated. */
+"contextual.onboarding.eoj.private-ai-chat.message" = "Avvia una chat privata con l'AI con Duck.ai oppure attiva la Ricerca per navigazione protetta.";
 
 /* Button on the last screen of the onboarding, it will dismiss the onboarding screen. */
 "contextual.onboarding.final-screen.button" = "Batti cinque!";
@@ -1661,7 +1895,7 @@
 "crash.report.dialog.title" = "Inviare automaticamente le segnalazioni di arresto anomalo?";
 
 /* No comment provided by engineer. */
-"Current Dismiss Count: %@" = "Current Dismiss Count: %@";
+"Current Dismiss Count: %@" = "Numero attuale degli ignora: %@";
 
 /* No comment provided by engineer. */
 "Current Subscriptions" = "Abbonamenti attuali";
@@ -2044,6 +2278,24 @@
 /* Navigation bar title for Duck.ai Control Center education screen */
 "duckai.control.center.education.navBar.title" = "Aggiungi la scorciatoia Duck.ai Voice al centro di controllo";
 
+/* Button that declines using the on-device model. Duck.ai uses its cloud model instead. */
+"duckai.local-model-access.no-thanks" = "No, grazie";
+
+/* Body of the pop-up asking whether Duck.ai may use the on-device model. %@ is the model's name, for example Apple Intelligence. */
+"duckai.local-model-access.prompt.message" = "Usa %@ per alcune attività, come i riepiloghi dei contenuti delle pagine. La chat non lascia mai il tuo dispositivo e ti fa risparmiare sulla quota del tuo piano Duck.ai.";
+
+/* Title of the pop-up asking whether Duck.ai may use the on-device model. */
+"duckai.local-model-access.prompt.title" = "Duck.ai vuole usare il modello sul dispositivo per una maggiore privacy";
+
+/* Button that lets Duck.ai use the on-device model. */
+"duckai.local-model-access.turn-on" = "Attiva";
+
+/* Button that downloads the on-device model for Duck.ai page summaries. %@ is the download size, such as 975 MB. */
+"duckai.local-model-install.install" = "Installa %@";
+
+/* Second paragraph of the pop-up that offers to download an on-device AI for Duck.ai page summaries. */
+"duckai.local-model-install.prompt.future-use" = "Dopo l'installazione, per i riepiloghi delle pagine successivi sarà usata l'AI sul dispositivo.";
+
 /* AI features settings explanation */
 "duckai.preferences.text.markdown" = "Le funzionalità AI di DuckDuckGo sono private e opzionali. I tuoi dati non vengono usati per addestrare l'IA.";
 
@@ -2061,9 +2313,6 @@
 
 /* Destructive button confirming deletion of a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.button" = "Elimina";
-
-/* Message of the confirmation alert shown before deleting a recent Duck.ai chat. %@ is the chat title. */
-"duckai.recent.chat.remove.confirmation.message" = "\"%@\" sarà eliminata definitivamente ovunque.";
 
 /* Title of the confirmation alert shown before deleting a recent Duck.ai chat */
 "duckai.recent.chat.remove.confirmation.title" = "Eliminare questa chat?";
@@ -2109,6 +2358,57 @@
 
 /* Used in the link to learn more about the AI features. */
 "duckai.settings.learn.more" = "Ulteriori informazioni";
+
+/* Footer of the On-Device Model section in AI Features settings. It explains the toggle above it. */
+"duckai.settings.local-model-access.footer" = "I modelli sul dispositivo aiutano a mantenere i contenuti delle pagine in locale e a ridurre il consumo del tuo piano. Il modello sul dispositivo verrà usato per azioni come Riassumi pagina.";
+
+/* Section title in AI Features settings for on-device models Duck.ai may use. */
+"duckai.settings.local-model-access.title" = "Modello sul dispositivo";
+
+/* Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPad. */
+"duckai.settings.local-model-access.turn-on-confirmation.message.ipad" = "Duck.ai userà Apple Intelligence su questo iPad per riassumere le pagine. Le pagine vengono elaborate sul tuo iPad, non viene inviato nulla a un modello cloud e si consuma meno della tua quota Duck.ai.";
+
+/* Message of the alert shown before turning on Apple Intelligence for Duck.ai page summaries, on iPhone. */
+"duckai.settings.local-model-access.turn-on-confirmation.message.iphone" = "Duck.ai userà Apple Intelligence su questo iPhone per riassumere le pagine. Le pagine vengono elaborate sul tuo iPhone, non viene inviato nulla a un modello cloud e si consuma meno della tua quota Duck.ai.";
+
+/* Title of the alert shown before turning on Apple Intelligence for Duck.ai page summaries. */
+"duckai.settings.local-model-access.turn-on-confirmation.title" = "Attivare Apple Intelligence?";
+
+/* Title of the toggle in AI Features settings that lets Duck.ai use the on-device model. %@ is the model's name, for example Apple Intelligence. */
+"duckai.settings.local-model-access.use-model.title" = "Usa %@";
+
+/* Accessibility label of the button in AI Features settings that stops downloading the on-device model. */
+"duckai.settings.local-model.cancel-download" = "Annulla il download";
+
+/* Shown in AI Features settings on iPad when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.ipad" = "Non c’è abbastanza spazio sul tuo iPad per il modello.";
+
+/* Shown in AI Features settings on iPhone when there isn't enough storage to download the on-device model. */
+"duckai.settings.local-model.disk-full.iphone" = "Non c’è abbastanza spazio sul tuo iPhone per il modello.";
+
+/* Shown in AI Features settings when downloading the on-device model failed. */
+"duckai.settings.local-model.download-failed" = "Impossibile scaricare il modello. Controlla la connessione e riprova.";
+
+/* Button in AI Features settings that downloads the on-device model for Duck.ai page summaries. */
+"duckai.settings.local-model.install" = "Installa";
+
+/* Name of the row for the downloadable on-device AI in the On-Device Model section of AI Features settings, on devices without Apple Intelligence. */
+"duckai.settings.local-model.local-ai.title" = "AI locale";
+
+/* Caption under the downloadable on-device AI in AI Features settings. %@ is the AI's name, such as Granite 4.0 1B. */
+"duckai.settings.local-model.model.caption" = "Usa %@ per attività come i riepiloghi delle pagine.";
+
+/* Download progress next to the on-device model's name in AI Features settings. %1$@ is how much has downloaded and %2$@ the total, such as (400 MB/975 MB). */
+"duckai.settings.local-model.progress" = "(%1$@/%2$@)";
+
+/* The on-device model's download size next to its name in AI Features settings, such as (975 MB). */
+"duckai.settings.local-model.size" = "(%@)";
+
+/* Button in AI Features settings that retries downloading the on-device model. */
+"duckai.settings.local-model.try-again" = "Riprova";
+
+/* Button in AI Features settings that deletes the downloaded on-device model. */
+"duckai.settings.local-model.uninstall" = "Disinstalla";
 
 /* Accessibility label for Duck.ai */
 "duckai.settings.title" = "Duck.ai";
@@ -2389,6 +2689,9 @@
 /* Suggested prompt submitted text: is a movie/show worth watching */
 "duckai.suggestion.worth-watching.prompt" = "Vale la pena guardarlo? Dammi un parere senza spoiler.";
 
+/* Caption under the compose button that appears when the user pulls up past the bottom of a Duck.ai chat; releasing opens a new chat. */
+"duckai.swipe.new-chat.label" = "Nuova chat";
+
 /* Generic title sent to Duck.ai for an attached text selection rather than a full web page */
 "duckai.text-selection.context-title" = "Selezione del testo";
 
@@ -2430,6 +2733,9 @@
 
 /* Text displayed when DuckPlayer is in 'Ask' mode. */
 "duckPlayer.ask.label" = "Chiedi ogni volta";
+
+/* Button text to play a video in Duck Player */
+"duckplayer.floating.pill.title" = "Riproduci in Duck Player";
 
 /* Text displayed when DuckPlayer is in off. */
 "duckPlayer.never.label" = "Mai";
@@ -2645,7 +2951,7 @@
 "Enter duration in seconds. Examples: 30, 60, 300" = "Enter duration in seconds. Examples: 30, 60, 300";
 
 /* No comment provided by engineer. */
-"Entry Pill" = "Entry Pill";
+"Entry Pill" = "Pillola d'ingresso";
 
 /* Button title to Sign In */
 "error.email-protection-sign-in.action" = "Accedi";
@@ -2704,8 +3010,14 @@
 /* Label shown on the escape hatch card above the tab title */
 "escapeHatch.returnTo.label" = "Torna a…";
 
+/* Label shown on the redesigned New Tab Page escape hatch card above the tab title */
+"escapeHatch.returnTo.redesigned.label" = "Torna a";
+
 /* Accessibility label for escape hatch card; first %@ is tab title, second %@ is subtitle/domain */
 "escapeHatch.returnTo.withSubtitle.accessibility.label" = "Torna a %1$@, %2$@";
+
+/* Button in the Return to module header that opens the tab switcher */
+"escapeHatch.showAllTabs.label" = "Mostra tutte le schede";
 
 /* Swipe action that closes the open tab referenced by the escape hatch card */
 "escapeHatch.swipeAction.closeTab" = "Chiudi scheda";
@@ -2989,6 +3301,9 @@
 /* No comment provided by engineer. */
 "feedback.websiteLoading.form.urlPlaceholder" = "Quale sito web presenta problemi?";
 
+/* Clear Find in Page query */
+"findInPage.clear" = "Cancella ricerca";
+
 /* Used to indicate number of entries found and position of the currently viewed one: e.g. 1 of 10 */
 "findinpage.count" = "%1$d di %2$d";
 
@@ -3117,6 +3432,9 @@
 
 /* Placeholder text for the duck.ai input field when a chat is already active */
 "input.field.placeholder.duckai.followup" = "Rispondi...";
+
+/* Placeholder text for the duck.ai input field when the image generation tool is selected */
+"input.field.placeholder.duckai.imageGeneration" = "Crea immagini privatamente";
 
 /* No comment provided by engineer. */
 "Install Extension" = "Installa estensione";
@@ -3280,6 +3598,126 @@
 /* No comment provided by engineer. */
 "menu.button.hint" = "Menu di navigazione";
 
+/* iPad menu bar command */
+"menuActualSize" = "Dimensione effettiva";
+
+/* iPad menu bar command */
+"menuAddToDock" = "Aggiungi DuckDuckGo al Dock...";
+
+/* iPad menu bar command */
+"menuAddWidget" = "Aggiungi widget alla schermata iniziale...";
+
+/* iPad menu bar command */
+"menuBack" = "Indietro";
+
+/* iPad menu bar title */
+"menuBookmarks" = "Segnalibri";
+
+/* iPad menu bar command */
+"menuClearTabsAndData" = "Cancella schede e dati";
+
+/* iPad Duck.ai menu bar command */
+"menuDeleteAllChats" = "Elimina tutte le chat...";
+
+/* iPad menu bar command */
+"menuDuplicateTab" = "Duplica scheda";
+
+/* iPad menu bar command */
+"menuExportBookmarks" = "Esporta segnalibri…";
+
+/* iPad menu bar submenu */
+"menuFavorites" = "Preferiti";
+
+/* iPad menu bar command */
+"menuFeedback" = "Condividi feedback";
+
+/* iPad menu bar command */
+"menuForward" = "Avanti";
+
+/* iPad menu bar command */
+"menuHideBookmarks" = "Nascondi segnalibri";
+
+/* iPad menu bar command */
+"menuHideDownloads" = "Nascondi download";
+
+/* iPad menu bar command */
+"menuHideDuckAIButton" = "Nascondi il pulsante Duck.ai";
+
+/* iPad menu bar command */
+"menuHidePasswords" = "Nascondi password";
+
+/* iPad menu bar command */
+"menuHideTabs" = "Nascondi schede";
+
+/* iPad menu bar command */
+"menuImportBookmarks" = "Importa segnalibri...";
+
+/* iPad menu bar command */
+"menuImportBookmarksAndPasswords" = "Importa segnalibri e password…";
+
+/* iPad menu bar command */
+"menuLastTab" = "Ultima scheda";
+
+/* iPad Duck.ai menu bar command */
+"menuNewChat" = "Nuova chat";
+
+/* iPad Duck.ai menu bar command */
+"menuNewImageChat" = "Nuova chat con immagini";
+
+/* iPad menu bar command */
+"menuNewTabOnRight" = "Nuova scheda a destra";
+
+/* iPad Duck.ai menu bar command */
+"menuNewVoiceChat" = "Nuova chat vocale";
+
+/* iPad menu bar command */
+"menuNextTab" = "Mostra scheda successiva";
+
+/* iPad Duck.ai menu bar command */
+"menuOpenDuckAI" = "Apri Duck.ai";
+
+/* iPad menu bar command */
+"menuOpenLocation" = "Apri la località...";
+
+/* iPad menu bar command */
+"menuPreviousTab" = "Mostra scheda precedente";
+
+/* iPad menu bar command */
+"menuPrint" = "Stampa...";
+
+/* iPad Duck.ai menu bar section header */
+"menuRecentChats" = "Chat recenti";
+
+/* iPad menu bar command selecting a numbered tab */
+"menuSelectTab" = "Seleziona scheda %d";
+
+/* iPad menu bar command */
+"menuSetDefaultBrowser" = "Imposta DuckDuckGo come browser predefinito...";
+
+/* iPad menu bar command */
+"menuSettings" = "Impostazioni DuckDuckGo...";
+
+/* iPad menu bar command */
+"menuShowBookmarks" = "Mostra segnalibri";
+
+/* iPad menu bar command */
+"menuShowDownloads" = "Mostra Download";
+
+/* iPad menu bar command */
+"menuShowDuckAIButton" = "Mostra il pulsante Duck.ai";
+
+/* iPad menu bar command */
+"menuShowPasswords" = "Mostra password";
+
+/* iPad menu bar command */
+"menuShowTabs" = "Mostra schede";
+
+/* iPad menu bar command */
+"menuStop" = "Interrompi";
+
+/* iPad menu bar command */
+"menuVoiceSearch" = "Ricerca vocale privata";
+
 /* No comment provided by engineer. */
 "Message" = "Messaggio";
 
@@ -3390,6 +3828,12 @@
 
 /* Title text for an iOS quick action that opens VPN settings */
 "network.protection.quick-action.open-vpn" = "Apri VPN";
+
+/* The body of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.body" = "Apri DuckDuckGo per ripristinare la connessione VPN.";
+
+/* The title of the notification shown when the VPN stops reconnecting automatically because the subscription sign-in is missing */
+"network.protection.signed.out.notification.title" = "La VPN di DuckDuckGo si è disconnessa";
 
 /* Button title for tooltip about VPN snooze mode */
 "network.protection.snooze.tip.action" = "Ulteriori informazioni";
@@ -3604,6 +4048,93 @@
 /* Title for the Strict Routing setting item. */
 "network.protection.vpn.strict.routing.setting.title" = "Applica routing rigido (consigliato)";
 
+/* Opens the app settings from the New Tab Page customization sheet */
+"new-tab-page.customization.all-settings" = "Tutte le impostazioni";
+
+/* Setting to always show the keyboard when a new tab is opened */
+"new-tab-page.customization.always-show-keyboard" = "Mostra sempre la tastiera";
+
+/* Name of the New Tab Page section showing messages, in the customization sheet */
+"new-tab-page.customization.messages" = "Messaggi";
+
+/* Accessibility label of the blue illustrated theme option in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-blue" = "Blu";
+
+/* Accessibility label of the plain theme option, without an illustration, in the New Tab Page customization sheet */
+"new-tab-page.customization.theme-plain" = "Semplice";
+
+/* Title of the sheet for customizing the New Tab Page */
+"new-tab-page.customization.title" = "Personalizza la pagina iniziale";
+
+/* Dax greeting on the New Tab page. Refers to private AI chat. */
+"new-tab-page.dax-greeting.askMe" = "Chiedimi qualsiasi cosa.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.duckDuckHello" = "Duck Duck ciao.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.friday" = "Manca poco al weekend.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.goodbyeAds" = "Addio agli annunci inquietanti!";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.heyThere" = "Ciao!";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.letsDoThis" = "Facciamolo!";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.letsExplore" = "Esploriamo.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.monday" = "È lunedì. Facciamolo.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.morning" = "Buongiorno, raggio di sole.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.newDayNewTabs" = "Nuovo giorno, nuove schede.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.niceToSeeYou" = "È bello vederti.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.nightOwl" = "Sono proprio un nottambulo.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.readyToSearchPrivately" = "Pronto a cercare privatamente?";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.readyWhenYouAre" = "Ci sono, quando vuoi.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.stillAwake" = "Non dormo mai.";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.whatsOnYourMind" = "A cosa stai pensando?";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.whereShouldWeStart" = "Da dove cominciamo?";
+
+/* Dax greeting on the New Tab page. */
+"new-tab-page.dax-greeting.whereToToday" = "Dove si va oggi?";
+
+/* Name field placeholder in the Add Favorite sheet */
+"new-tab-page.favorite.name" = "Nome e cognome";
+
+/* Error shown when saving a favorite fails */
+"new-tab-page.favorite.save-failed" = "Impossibile salvare il preferito.";
+
+/* URL field placeholder in the Add Favorite sheet */
+"new-tab-page.favorite.url" = "URL";
+
+/* Button that expands the New Tab Page favorites grid to show all favorites */
+"new-tab-page.favorites.see-all" = "Vedi tutti";
+
+/* Button that collapses the New Tab Page favorites grid to show fewer favorites */
+"new-tab-page.favorites.see-less" = "Mostra meno";
+
 /* Confirm button for the new address bar picker */
 "new.address.bar.picker.confirm" = "Conferma";
 
@@ -3682,8 +4213,41 @@
 /* Button on the Add to Dock tutorial screen of the onboarding, it will proceed to the next step of the onboarding. */
 "onboarding.addToDock.buttons.gotIt" = "Fatto";
 
+/* The message of the onboarding dialog popup that promotes adding the DDG browser icon to the dock. */
+"onboarding.addToDock.promo.intro.message" = "Sarò a portata di mano per un accesso rapido.";
+
 /* Button to change the default browser */
 "onboarding.browsers.cta" = "Scegli il tuo browser";
+
+/* Label for the option to set up the app to block ads and pop-ups. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.blockAds" = "Blocca annunci\ne pop-up";
+
+/* Label for the option to set up the app for private searching and browsing. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.browsePrivately" = "Cerca e\nnaviga in privato";
+
+/* Label for the option to set up the app for private AI chat. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.chatWithAI" = "Chatta in privato\ncon l'AI";
+
+/* Heading shown above the browser comparison chart during onboarding for users who chose to search and browse privately or to chat with AI privately. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.comparison.title-generic" = "Sei nel\nposto giusto!\nProtezioni\nattivate.";
+
+/* Heading shown above the browser comparison chart during onboarding for users who chose to block ads and pop-ups. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.comparison.title-no-ads" = "Sei nel\nposto giusto!\nBlocco annunci\nattivato.";
+
+/* Heading shown above the browser comparison chart during onboarding for users who chose to disable AI features. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.comparison.title-no-ai" = "Sei nel\nposto giusto!\nFunzionalità AI\ndisattivate.";
+
+/* Button to continue to the next onboarding screen after choosing a reason. */
+"onboarding.downloadReason.cta" = "Successivo";
+
+/* Subtitle of the onboarding screen asking why the user downloaded the app. */
+"onboarding.downloadReason.message" = "Scegli ciò che ti interessa di più e inizieremo da lì.";
+
+/* Label for the option to set up the app without AI features in search results. The text is split over two lines; keep a line break at a natural position in the translation. */
+"onboarding.downloadReason.removeAI" = "Disattiva\nle funzionalità AI";
+
+/* Title of the onboarding screen asking why the user downloaded the app. */
+"onboarding.downloadReason.title" = "Configura tutto a modo tuo";
 
 /* Message in the onboarding dialog popup that promotes adding the DuckDuckGo browser icon to the iPhone dock, shown during the Duck.ai onboarding flow. */
 "onboarding.duckai.addToDock.promo.message" = "Sarò a portata di mano per tutte le tue chat AI quotidiane e la navigazione.";
@@ -3712,8 +4276,8 @@
 /* Title of the dialog in the Duck.ai onboarding flow asking the user if they want to set DuckDuckGo as their default browser. */
 "onboarding.duckai.browser.title" = "Vuoi impostare DuckDuckGo come browser predefinito?";
 
-/* Message of the last screen of the onboarding to the browser app for the Duck.ai flow. 'Duck.ai' is a brand name and should not be translated. '[[chat_icon]]' is a placeholder and should not be translated. */
-"onboarding.duckai.contextual.end-of-journey.message" = "Avvia una chat privata con l'AI con Duck.ai oppure attiva la Ricerca per navigazione protetta.\n\nPuoi utilizzare Duck.ai da qualsiasi luogo in cui vedi l'icona della chat [[chat_icon]]";
+/* Message of the last screen of the onboarding to the browser app for the Duck.ai flow. */
+"onboarding.duckai.contextual.end-of-journey.message" = "Avvia una chat privata con l'AI con Duck.ai oppure attiva la Ricerca per navigazione protetta.";
 
 /* Body text of the subscription promo shown at the end of the Duck.ai onboarding flow. Describes the paid Duck.ai subscription. 'GPT', 'Claude' are brand names and should not be translated. */
 "onboarding.duckai.contextual.subscription.message" = "Offriamo anche un abbonamento a pagamento che include modelli avanzati di AI con limiti di chat più elevati per GPT e Claude, una VPN sicura e molto altro ancora.";
@@ -3838,6 +4402,84 @@
 /* Button to skip the onboarding process */
 "onboarding.intro.cta.skip" = "Sono già stato qui prima";
 
+/* Subtitle for the accept-other-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.acceptOtherCookies.subtitle" = "Nasconde più pop-up accettando i cookie che non prevedono il rifiuto";
+
+/* Title for the accept-other-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.acceptOtherCookies.title" = "Accetta alcuni cookie";
+
+/* Button to continue to the next onboarding screen from the ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.cta" = "Successivo";
+
+/* Footer text shown above the button on the ad-blocking personalization screen, reassuring the user the choices can be changed later. */
+"onboarding.personalization.adBlocking.footer" = "Puoi sempre modificare questa scelta in un secondo momento in Impostazioni.";
+
+/* Subtitle for the reject-optional-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.rejectOptionalCookies.subtitle" = "Massimizza la privacy e chiude i pop-up dei cookie";
+
+/* Title for the reject-optional-cookies option on the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.rejectOptionalCookies.title" = "Rifiuta i cookie opzionali";
+
+/* Title of the onboarding ad-blocking personalization screen. */
+"onboarding.personalization.adBlocking.title" = "Internet, senza rumore.";
+
+/* Title for the YouTube ad blocking option on the onboarding ad-blocking personalization screen. 'YouTube' is a brand name and should not be translated. */
+"onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Blocca gli annunci video su YouTube";
+
+/* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
+"onboarding.personalization.addressBarToggle.cta.primary" = "Apri schede con la chat AI";
+
+/* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
+"onboarding.personalization.addressBarToggle.cta.secondary" = "Non adesso";
+
+/* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
+"onboarding.personalization.addressBarToggle.footer" = "Puoi passare a Cerca con un tocco";
+
+/* Title of the onboarding address bar toggle mode personalization screen. */
+"onboarding.personalization.addressBarToggle.title" = "Vuoi che le nuove schede si aprano con la chat AI?";
+
+/* Button to continue to the next onboarding screen from the AI model personalization screen. */
+"onboarding.personalization.aiModel.cta" = "Successivo";
+
+/* Message of the onboarding AI model personalization screen. Duck.ai is a brand name and should not be translated */
+"onboarding.personalization.aiModel.message" = "Con Duck.ai, puoi cambiare in qualsiasi momento.";
+
+/* Title of the onboarding AI model personalization screen. */
+"onboarding.personalization.aiModel.title" = "Scegli un'AI da provare per prima";
+
+/* Button to continue to the next onboarding screen from the AI search personalization screen. */
+"onboarding.personalization.aiSearch.cta" = "Successivo";
+
+/* Subtitle for the hide AI-generated images option on the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.hideAIGeneratedImages.subtitle" = "Filtra i siti di spam AI noti dai risultati di ricerca delle immagini";
+
+/* Title for the hide AI-generated images option on the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.hideAIGeneratedImages.title" = "Nascondi le immagini generate dall'AI";
+
+/* Subtitle for the Search Assist option on the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.searchAssist.subtitle" = "Includi le risposte generate dall’AI nei risultati di ricerca";
+
+/* Title for the Search Assist option on the onboarding AI search personalization screen. 'Search Assist' is a DuckDuckGo product name and should not be translated. */
+"onboarding.personalization.aiSearch.searchAssist.title" = "Search Assist";
+
+/* Title of the onboarding AI search personalization screen. */
+"onboarding.personalization.aiSearch.title" = "Cerca senza AI";
+
+/* Primary button to turn Duck.ai on from the onboarding Duck.ai enabled personalization screen. 'Duck.ai' is a brand name and should not be translated. */
+"onboarding.personalization.duckAIEnabled.cta.primary" = "Attiva Duck.ai";
+
+/* Secondary button to keep Duck.ai off from the onboarding Duck.ai enabled personalization screen. 'Duck.ai' is a brand name and should not be translated. */
+"onboarding.personalization.duckAIEnabled.cta.secondary" = "Mantieni Duck.ai disattivato";
+
+/* Message of the onboarding Duck.ai enabled personalization screen. 'Duck.ai' is a brand name and should not be translated. */
+"onboarding.personalization.duckAIEnabled.message" = "Su Duck.ai, le tue chat vengono rese anonime da noi e non vengono mai utilizzate per addestrare l'AI.";
+
+/* Title of the onboarding Duck.ai enabled personalization screen. */
+"onboarding.personalization.duckAIEnabled.title" = "Vuoi avere la possibilità di chattare in privato con le AI più popolari?";
+
+/* Title for the private search Duck.ai query onboarding screen. */
+"onboarding.personalization.duckAIQuery.privateSearch.title" = "Ora prova la ricerca privata!";
+
 /* Button on the Privacy Pro promotion onboarding step. Tapping the button navigates to the Privacy Pro paywall. */
 "onboarding.privacypro.promo.buttons.learnMore" = "Ulteriori informazioni";
 
@@ -3894,15 +4536,6 @@
 
 /* Button on the Subscription promotion onboarding step when the user is eligible for a free trial. Tapping the button navigates to the Subscription paywall. */
 "onboarding.subscription.promo.buttons.tryItForFree" = "Prova gratuitamente!";
-
-/* Full message with placeholders: %1$@ will be replaced with 'VPN + 2 more premium protections' (bold), %2$@ will be replaced with 'optional paid subscription' (bold). */
-"onboarding.subscription.promo.message" = "DuckDuckGo ha anche %1$@ sicure, disponibile con un %2$@.";
-
-/* Bold text 'paid Privacy Pro subscription'. This will replace the second placeholder (%2$@) in the following string - onboarding.subscription.promo.message. */
-"onboarding.subscription.promo.message.optional-subscription-bold" = "abbonamento opzionale a pagamento";
-
-/* Bold text 'VPN + 2 more premium protections'. This will replace the first placeholder (%1$@) in the following string - onboarding.subscription.promo.messag. */
-"onboarding.subscription.promo.message.vpn-two-more-bold" = "VPN + altre 2 protezioni premium";
 
 /* No comment provided by engineer. */
 "onboarding.widgets.continueButton" = "Aggiungi widget";
@@ -4078,11 +4711,17 @@
 /* Description of too many requests error when syncing. */
 "prefrences.sync.too-many-requests.description" = "Sync & Backup non è temporaneamente disponibile.";
 
+/* Fireproofing setting toggle label */
+"preserveLogins.askOnSignIn" = "Chiedi di proteggere i siti all'accesso";
+
 /* No comment provided by engineer. */
 "preserveLogins.domain.list.footer" = "Per mantenere l'accesso degli utenti, i siti web si affidano ai cookie. Quando attivi la Protezione dal fuoco per un sito, i cookie non verranno cancellati e manterrai l'accesso, anche dopo aver usato il Fire Button (icona del fuoco). Continueremo a bloccare i tracker di terze parti anche sui siti ignifughi.";
 
 /* Section header above Fireproofed websites list */
 "preserveLogins.domain.list.title" = "Siti a prova di fuoco";
+
+/* Empty Fireproof sites list */
+"preserveLogins.emptyState" = "Non vi sono ancora siti protetti";
 
 /* Alert message explaining to users that the benefit of fireproofing a site is that they will be kept signed in */
 "preserveLogins.fireproof.message" = "Proteggere dal fuoco questo sito manterrà valido l'accesso dopo aver utilizzato il Fire Button (icona del fuoco).";
@@ -4114,6 +4753,9 @@
 /* Confirmation button in alert */
 "preserveLogins.remove.all.ok" = "OK";
 
+/* Button to remove all Fireproof sites */
+"preserveLogins.removeAllSites" = "Rimuovi tutti i siti protetti";
+
 /* No comment provided by engineer. */
 "Previews" = "Anteprime";
 
@@ -4121,7 +4763,7 @@
 "Primary / First Action" = "Azione principali/prima azione";
 
 /* No comment provided by engineer. */
-"Priming Modal" = "Priming Modal";
+"Priming Modal" = "Modale priming";
 
 /* No comment provided by engineer. */
 "Privacy Protections" = "Protezioni della Privacy";
@@ -4184,10 +4826,10 @@
 "Reset" = "Ripristina";
 
 /* No comment provided by engineer. */
-"Reset Pill Dismiss Count" = "Reset Pill Dismiss Count";
+"Reset Pill Dismiss Count" = "Reimposta numero delle pillole ignorate";
 
 /* No comment provided by engineer. */
-"Reset Priming Modal State" = "Reset Priming Modal State";
+"Reset Priming Modal State" = "Ripristina lo stato modale di priming";
 
 /* No comment provided by engineer. */
 "Reset to Default" = "Reset to Default";
@@ -4216,6 +4858,12 @@
 /* Title for scoped fire confirmation dialog when AI chat clearing is enabled */
 "scoped.fire.confirmation.alert.title.with.aichat" = "Eliminare schede, dati del sito e chat?";
 
+/* Message in the fire confirmation dialog explaining that Duck.ai chats are kept. %@ is replaced with the icon of the dialog's settings button, which opens Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint" = "Le chat di Duck.ai non verranno eliminate. Tocca %@ per modificare.";
+
+/* VoiceOver text for the fire confirmation dialog message explaining that Duck.ai chats are kept, and that this can be changed in Data Clearing settings */
+"scoped.fire.confirmation.chats.not.deleted.hint.accessibility" = "Le chat di Duck.ai non verranno eliminate. Modifica questa impostazione in Impostazioni cancellazione dati.";
+
 /* Button to delete all tabs and data in scoped fire confirmation dialog */
 "scoped.fire.confirmation.delete.all.button" = "Elimina tutto";
 
@@ -4240,8 +4888,14 @@
 /* Informational message explaining that new tabs can also be deleted individually */
 "scoped.fire.confirmation.new.tabs.info" = "Le nuove schede create si possono anche eliminare singolarmente.";
 
+/* Accessibility label for the button in the fire confirmation dialog that opens Data Clearing settings */
+"scoped.fire.confirmation.settings.button" = "Impostazioni cancellazione dati";
+
 /* Warning message explaining that deleting site data may sign users out of accounts */
 "scoped.fire.confirmation.sign.out.warning" = "L'eliminazione dei dati del sito può comportare la disconnessione dagli account.";
+
+/* Slider to delete all tabs and site data in the fire confirmation dialog */
+"scoped.fire.confirmation.slide.to.delete.all" = "Scorri per eliminare tutto";
 
 /* No comment provided by engineer. */
 "search.hint.duckduckgo" = "Cerca o digita l'indirizzo";
@@ -4260,6 +4914,24 @@
 
 /* No comment provided by engineer. */
 "section.title.favorites" = "Preferiti";
+
+/* Description below the Skip Sponsored Content setting */
+"segment.skip.description" = "Salta le promozioni a pagamento all'interno dei video di YouTube.";
+
+/* Disclaimer below the Skip Sponsored Content setting */
+"segment.skip.disclaimer" = "Quando è attiva, DuckDuckGo rileverà in modo anonimo le interferenze nel blocco dei contenuti sponsorizzati per migliorare l'esperienza di tutti.";
+
+/* Skip Sponsored Content option: always skip sponsored segments automatically */
+"segment.skip.option.always" = "Sempre";
+
+/* Skip Sponsored Content option: show a Skip button on sponsored segments */
+"segment.skip.option.ask-to-skip" = "Chiedi prima di saltare";
+
+/* Skip Sponsored Content option: never skip sponsored segments */
+"segment.skip.option.never" = "Mai";
+
+/* Label of the setting that skips sponsored segments in YouTube videos */
+"segment.skip.title" = "Salta i contenuti sponsorizzati";
 
 /* Name of the option the user can chose to give general browser feedback */
 "send.browser.feedback.general-feedback" = "Feedback generale";
@@ -4416,6 +5088,12 @@
 
 /* Footnote for the hide AI-generated images setting; ends with a Learn more link to the help page (do not remove the link) */
 "settings.aifeatures.hide.ai.generated.images.subtitle" = "Filtra i siti di spam AI noti dai risultati di ricerca delle immagini. [Scopri di più](ddgQuickLink://duckduckgo.com/duckduckgo-help-pages/results/how-to-filter-out-ai-images-in-duckduckgo-search-results)";
+
+/* Settings screen description for the Duck.ai keyboard animation toggle */
+"settings.aifeatures.keyboard.animation.subtitle" = "Mostra un'animazione intorno alla tastiera quando passi a Duck.ai o digiti con Duck.ai.";
+
+/* Settings screen toggle title for the Duck.ai keyboard animation */
+"settings.aifeatures.keyboard.animation.title" = "Animazione della tastiera di Duck.ai";
 
 /* Label describing a feature which is turned on always */
 "settings.always.on" = "Sempre attiva";
@@ -4584,6 +5262,12 @@
 
 /* Option to always default the omnibar toggle to Search */
 "settings.default.omnibar.mode.search" = "Ricerca";
+
+/* Settings screen toggle text for the option that makes the Fire Button's Delete All also delete Duck.ai chats */
+"settings.delete.all.includes.duckai.chats" = "“Elimina tutto” include le chat di Duck.ai";
+
+/* Settings screen footer text explaining that the Fire Button's Delete All also deletes Duck.ai chats when the toggle is on */
+"settings.delete.all.includes.duckai.chats.footer" = "Quando è attiva, scegliendo Elimina tutto con Fire Button vengono eliminate anche le tue chat di Duck.ai, incluse quelle fissate.";
 
 /* Settings screen cell text for option to delete Duck.ai chats when using scoped fire */
 "settings.delete.duckai.chats" = "Elimina le chat di Duck.ai";
@@ -4805,12 +5489,6 @@
 "settings.subscription.DBP.title" = "Personal Information Removal";
 
 /* Privacy pro description subtitle in settings */
-"settings.subscription.description.no.duck.ai.row" = "Gli abbonati ricevono i nostri servizi di VPN e Identity Theft Restoration.";
-
-/* Privacy pro description subtitle in settings */
-"settings.subscription.description.no.duck.ai.us" = "Gli abbonati ricevono la nostra VPN, Personal Information Removal e Identity Theft Restoration.";
-
-/* Privacy pro description subtitle in settings */
 "settings.subscription.description.row" = "Gli abbonati ricevono la nostra VPN, modelli avanzati di intelligenza artificiale in Duck.ai e Identity Theft Restoration.";
 
 /* Privacy pro description subtitle in settings */
@@ -4839,9 +5517,6 @@
 
 /* Call to action title for Privacy Pro settings */
 "settings.subscription.subscribe.title" = "Proteggi la rete Wi-Fi e chatta privatamente con modelli AI avanzati";
-
-/* Call to action title for Privacy Pro settings */
-"settings.subscription.subscribe.title.no.ai.chat" = "Proteggi il tuo Wi-Fi e l'identità";
 
 /* Try DuckDuckGo Subscription Free button text */
 "settings.subscription.try.free.button" = "Prova gratis";
@@ -4936,6 +5611,30 @@
 /* Title for third-party tracker blocking feature */
 "settings.tracking.protection.third.party.trackers.title" = "Blocca i sistemi di tracciamento di terze parti";
 
+/* Settings row and page title for web page translation */
+"settings.translations" = "Traduzioni";
+
+/* Translations settings toggle that shows the offer to translate a page */
+"settings.translations.ask.to.translate" = "Chiedi di tradurre le pagine";
+
+/* Footer below the Ask to Translate Pages toggle */
+"settings.translations.ask.to.translate.footer" = "Puoi anche tradurre le pagine dal menu del browser.";
+
+/* Translations settings header description */
+"settings.translations.description.accuracy" = "DuckDuckGo traduce le pagine in modo privato sul tuo dispositivo in alcune lingue. Le traduzioni potrebbero non essere sempre precise.";
+
+/* Translations settings section header listing downloaded language packs */
+"settings.translations.language.packs" = "Pacchetti linguistici";
+
+/* Shown in the Language Packs section when none are downloaded */
+"settings.translations.no.language.packs" = "Non è ancora stato scaricato nessun pacchetto linguistico";
+
+/* Toast when deleting a language pack failed, so it's still installed */
+"settings.translations.pack.delete-failed" = "Impossibile eliminare il pacchetto linguistico";
+
+/* Toast after deleting a language pack, with Undo */
+"settings.translations.pack.deleted" = "Pacchetto linguistico eliminato";
+
 /* Settings screen cell text for Unprotected Sites */
 "settings.unprotected.sites" = "Siti non protetti";
 
@@ -5014,9 +5713,6 @@
 /* No comment provided by engineer. */
 "Status:" = "Status:";
 
-/* No comment provided by engineer. */
-"Stored Hostname: %@" = "Nome host salvato: %@";
-
 /* Button for adding this subscription to another device */
 "subscription.activate.add.to.device.button" = "Aggiungi al dispositivo";
 
@@ -5071,9 +5767,6 @@
 /* Pending downgrade info for monthly plan. Parameters are tier name and effective date. This reads as 'Your plan will downgrade to Plus on (date).' */
 "subscription.cancel.pending.downgrade.banner.caption" = "Il tuo piano sarà declassato a %1$@ il giorno %2$@.";
 
-/* Change plan or cancel title */
-"subscription.change.plan" = "Aggiorna o annulla il piano";
-
 /* Navigation Button for closing subscription view */
 "subscription.close" = "Chiudi";
 
@@ -5107,6 +5800,9 @@
 /* Alert content for not found subscription */
 "subscription.expired.alert.message" = "L'abbonamento associato a questo account Apple non è più attivo.";
 
+/* Subtitle in header when the subscription has been cancelled but is still active until it expires */
+"subscription.expiring" = "In scadenza";
+
 /* FAQ Button */
 "subscription.faq" = "Domande frequenti e assistenza";
 
@@ -5136,6 +5832,9 @@
 
 /* Header for the subscription section */
 "subscription.manage.title" = "Abbonamento";
+
+/* Subscription status shown after the user withdrew from the subscription contract */
+"subscription.not.subscribed" = "Non iscritto";
 
 /* Alert content for not found subscription */
 "subscription.notFound.alert.message" = "Non esiste alcun abbonamento associato a questo account Apple.";
@@ -5178,6 +5877,9 @@
 
 /* Progress view title when restoring past subscription purchase */
 "subscription.progress.view.restoring.subscription" = "Stiamo ripristinando l'abbonamento...";
+
+/* Progress view title while withdrawing from the subscription contract */
+"subscription.progress.view.withdraw.in.progress" = "Recesso in corso…";
 
 /* Dismiss button on the reinstaller subscription promo. */
 "subscription.promo.reinstaller.buttons.notNow" = "Non adesso";
@@ -5284,11 +5986,62 @@
 /* View All Plans button to see available subscription tiers */
 "subscription.view.all.plans" = "Visualizza tutti i piani";
 
+/* Button that confirms withdrawal from the subscription contract */
+"subscription.withdraw.confirm.button" = "Conferma recesso";
+
+/* Duck.ai item in the list of features that stop working after withdrawing from the subscription contract, e.g. VPN, Personal Information Removal and advanced Duck.ai models */
+"subscription.withdraw.confirm.feature.advanced.duckai" = "modelli avanzati di Duck.ai";
+
+/* VPN item in the list of features the user loses access to after withdrawing from the subscription contract, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models */
+"subscription.withdraw.confirm.feature.vpn" = "la VPN";
+
+/* Second paragraph of the alert confirming withdrawal from the subscription contract. Parameter is a localized list of features, e.g. the VPN, Identity Theft Restoration and advanced Duck.ai models. */
+"subscription.withdraw.confirm.lose.access.message" = "Una volta confermato, perderai l'accesso a %@.";
+
+/* Message of the alert confirming withdrawal from the subscription contract. Parameters are the tier name (e.g. Plus) and the refund amount with currency. */
+"subscription.withdraw.confirm.message" = "Il tuo abbonamento %1$@ terminerà immediatamente e riceverai un rimborso di %2$@ sul metodo di pagamento originale entro 14 giorni.";
+
+/* Message of the alert confirming withdrawal from the subscription contract, used when the refund amount is unknown. Parameter is the tier name (e.g. Plus). */
+"subscription.withdraw.confirm.message.no.amount" = "Il tuo abbonamento %@ terminerà immediatamente e riceverai un rimborso completo sul metodo di pagamento originale entro 14 giorni.";
+
+/* Title of the alert confirming withdrawal from the subscription contract */
+"subscription.withdraw.confirm.title" = "Vuoi recedere dall'abbonamento?";
+
+/* Button that opens the help page to complete a failed subscription withdrawal */
+"subscription.withdraw.error.button" = "Visita la pagina di assistenza";
+
+/* Message of the alert shown when withdrawing from the subscription contract fails */
+"subscription.withdraw.error.message" = "Non siamo riusciti a elaborare automaticamente la tua richiesta di recesso. Visita la nostra pagina di assistenza per completare la procedura di recesso.";
+
+/* Action title that starts withdrawing from the subscription contract with a full refund */
+"subscription.withdraw.from.contract" = "Recedi dal contratto";
+
+/* Subtitle of the Withdraw from Contract action. Parameter is the last date the user can withdraw. */
+"subscription.withdraw.from.contract.subtitle" = "Puoi recedere e ottenere un rimborso completo fino al %@";
+
+/* Button that dismisses the withdrawal confirmation and keeps the subscription */
+"subscription.withdraw.keep.button" = "Mantieni l'abbonamento";
+
+/* Confirmation shown after withdrawing from the subscription contract. Parameter is the withdrawal date. */
+"subscription.withdrawn.info" = "Hai receduto il %@.";
+
+/* Shown below the withdrawal confirmation. Parameter is the refunded amount with currency. */
+"subscription.withdrawn.refund.info" = "Il rimborso di %@ è in fase di elaborazione.";
+
 /* No comment provided by engineer. */
 "SwiftUI Alert" = "Avviso SwiftUI";
 
 /* Caption for a button to delete Sync server data */
 "sync.delete.all.confirm.action" = "Eliminare i dati del server";
+
+/* Notification for one new Sync login */
+"sync.login-notification.body" = "Un nuovo dispositivo è stato aggiunto a Sync & Backup.";
+
+/* Notification for multiple new Sync logins in one poll */
+"sync.login-notification.plural-body" = "Sono stati aggiunti nuovi dispositivi a Sync & Backup.";
+
+/* Title of the local notification for new Sync logins */
+"sync.login-notification.title" = "Attività di Sync & Backup";
 
 /* Caption for a button to confirm sync setup with another device */
 "sync.pairing-v2.confirmation.action" = "Sincronizza adesso";
@@ -5305,11 +6058,29 @@
 /* Fallback device name for confirmation dialogs */
 "sync.pairing-v2.unknown-peer-name" = "l'altro dispositivo";
 
+/* Title for a button in the Sync Promotion banner on the Bookmarks or Passwords screen that opens Sync settings to connect another device */
+"sync.promo.another-device.connect.action" = "Connettiti";
+
+/* Message for the Sync Promotion banner on the Bookmarks or Passwords screen, shown when Sync is on but only this device is connected */
+"sync.promo.another-device.message" = "Sync & Backup è attivo su questo dispositivo.";
+
+/* Title for a button in the Sync Promotion banner on the Bookmarks or Passwords screen that opens a screen with links to get DuckDuckGo on other platforms */
+"sync.promo.bookmarks.another-device.get-desktop-app.action" = "Scarica l'app";
+
+/* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
+"sync.promo.bookmarks.another-device.title" = "Sincronizzare i segnalibri anche con la tua app desktop?";
+
 /* Message for the Sync Promotion banner when user has bookmarks that can be synced */
 "sync.promo.bookmarks.message" = "Non è necessario un account. Con la crittografia end-to-end, nessuno, a parte te, può vedere i tuoi segnalibri, nemmeno noi.";
 
+/* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
+"sync.promo.bookmarks.redesign.message" = "Crittografato end-to-end. Nessuno può vedere i tuoi segnalibri, nemmeno noi.";
+
 /* Title for the Sync Promotion banner */
 "sync.promo.bookmarks.title" = "Sincronizza ed esegui il backup dei tuoi segnalibri";
+
+/* Accessibility label for the close button on the Sync Promotion banner */
+"sync.promo.close.accessibility.label" = "Ignora la promozione della sincronizzazione";
 
 /* Title for a button in the Sync Promotion banner to set up Sync */
 "sync.promo.confirm.action" = "Configura la sincronizzazione";
@@ -5323,11 +6094,20 @@
 /* Title for a button in the Sync Promotion banner to dismiss Sync promotion banner */
 "sync.promo.dismiss.action" = "No, grazie";
 
+/* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
+"sync.promo.passwords.another-device.title" = "Sincronizzare le password anche con la tua app desktop?";
+
 /* Message for the Sync Promotion banner when user has passwords that can be synced */
 "sync.promo.passwords.message" = "Non è necessario un account. Con la crittografia end-to-end, nessuno a parte te può vedere le tue password, nemmeno noi.";
 
+/* Message for the redesigned Sync Promotion banner on the Passwords screen */
+"sync.promo.passwords.redesign.message" = "Crittografato end-to-end. Nessuno può vedere le tue password, nemmeno noi.";
+
 /* Title for the Sync Promotion banner */
 "sync.promo.passwords.title" = "Sincronizza e fai il backup delle password";
+
+/* Title for the button in the redesigned Sync Promotion banner and the Data Import summary Sync card that opens Sync settings and starts setting up Sync */
+"sync.promo.redesign.confirm.action" = "Avvia la sincronizzazione";
 
 /* Button title to start backup */
 "sync.recovery.alternative.prompt.backup.button" = "Sync & Backup di questo dispositivo";
@@ -5449,6 +6229,12 @@
 /* Bookmark all tabs menu item */
 "tab.switcher.bookmarkAll" = "Aggiungi ai preferiti tutte le schede";
 
+/* Menu item that switches the tab switcher to a grid layout */
+"tab.switcher.grid.view.menu.title" = "Griglia";
+
+/* Menu item that switches the tab switcher to a list layout */
+"tab.switcher.list.view.menu.title" = "Lista";
+
 /* Action button to hide tracker count banner */
 "tab.switcher.tracker.count.hide.action" = "Nascondi";
 
@@ -5511,6 +6297,69 @@
 
 /* No comment provided by engineer. */
 "Total stored: %@" = "Total stored: %@";
+
+/* Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. %1$@ is the languages, %2$@ is a formatted file size */
+"translation.banner.downloading-language-pack.subtitle" = "%1$@, %2$@";
+
+/* Title of the translation banner while the language pack needed to translate the page downloads */
+"translation.banner.downloading-language-pack.title" = "Download del pacchetto linguistico in corso…";
+
+/* Title of the banner offering to translate a web page that is in another language */
+"translation.banner.title" = "Tradurre questa pagina?";
+
+/* Button in the translation banner that translates the current web page */
+"translation.banner.translate" = "Traduci";
+
+/* Title of the translation banner once the whole web page has been translated */
+"translation.banner.translated.title" = "Pagina tradotta";
+
+/* Title of the translation banner while the current web page is being translated */
+"translation.banner.translating.title" = "Traduzione della pagina in corso…";
+
+/* Accessibility label of the button that closes the translation download sheet without downloading */
+"translation.download-sheet.close" = "Chiudi";
+
+/* Button in the translation sheet that downloads the language pack and translates the current web page */
+"translation.download-sheet.download" = "Scarica e traduci";
+
+/* Languages of the language pack in the translation sheet, shown above its size. %@ is the page's language and the language it's translated to, e.g. Spanish → English */
+"translation.download-sheet.language" = "Lingua: %@";
+
+/* Explains the language pack download in the translation sheet; the language is named on the line below */
+"translation.download-sheet.message.privately" = "Questo download una tantum ti consente di tradurre le pagine privatamente sul tuo dispositivo.";
+
+/* Size of the language pack download in the translation sheet. %@ is a formatted file size, e.g. 23 MB */
+"translation.download-sheet.size" = "Dimensione del download: %@";
+
+/* Title of the sheet asking to download what's needed to translate pages in a language on the device */
+"translation.download-sheet.title.language-pack" = "Scaricare il pacchetto linguistico?";
+
+/* Toast when a language pack couldn't be downloaded for a reason other than being offline or out of storage, with Retry */
+"translation.error.download-failed" = "Impossibile scaricare il pacchetto linguistico";
+
+/* Toast when a language pack couldn't be downloaded because there's no disk space left */
+"translation.error.not-enough-storage" = "Spazio di archiviazione insufficiente. Libera spazio e riprova.";
+
+/* Toast when a language pack couldn't be downloaded because the device is offline */
+"translation.error.offline" = "Connettiti a Internet per scaricare il pacchetto linguistico";
+
+/* Button in the toast after a language pack download failed that tries the download again */
+"translation.error.retry" = "Riprova";
+
+/* Toast when translating a web page failed before any of it was translated */
+"translation.error.translation-failed" = "Impossibile tradurre la pagina";
+
+/* Browsing menu item that reloads a translated web page in its original language */
+"translation.menu.show-original" = "Mostra la pagina originale";
+
+/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+"translation.menu.translate-page.language" = "Traduci la pagina (%@)";
+
+/* Browsing menu item shown, disabled, while the current web page is being translated */
+"translation.menu.translating" = "Traduzione in corso…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Traduci la pagina";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";
@@ -5860,9 +6709,6 @@
 /* Settings cell subtitle indicating YouTube ad blocking will re-enable on next app launch */
 "youtube.ad.blocking.disabled-until-relaunch" = "Disattivato fino al rilancio";
 
-/* Explanation text for YouTube Ad Blocking feature */
-"youtube.ad.blocking.explanation" = "DuckDuckGo blocca gli annunci video su YouTube, così puoi guardare video senza interruzioni.";
-
 /* Browsing menu row that turns YouTube ad blocking back on after the user has disabled it */
 "youtube.ad.blocking.menu.enable" = "Abilita il blocco degli annunci su YouTube";
 
@@ -5887,8 +6733,8 @@
 /* Toggle label for enabling/disabling YouTube ad blocking */
 "youtube.ad.blocking.toggle" = "Blocca gli annunci su YouTube";
 
-/* Description shown below the YouTube ad blocking toggle */
-"youtube.ad.blocking.toggle.footer" = "Quando questa opzione è attivata, DuckDuckGo rileverà in modo anonimo interferenze nel blocco degli annunci o errori di YouTube per migliorare l'esperienza di tutti. DuckDuckGo non vede mai quali video visualizzi né alcuna informazione di identificazione personale.";
+/* Disclaimer shown below the YouTube ad blocking toggle */
+"youtube.ad.blocking.toggle.disclaimer" = "Quando è attiva, DuckDuckGo rileverà in modo anonimo gli errori di YouTube per migliorare l'esperienza di tutti.";
 
 /* Learn More link appended after the YouTube ad blocking toggle description */
 "youtube.ad.blocking.toggle.footer.learn-more" = "Ulteriori informazioni";

@@ -186,8 +186,7 @@ final class PrivacyDashboardViewController: UIViewController {
 extension PrivacyDashboardViewController {
     
     private func decorate() {
-        // Enforce default color palette here until PrivacyDashboard can support different color sets
-        view.backgroundColor = UIColor(singleUseColor: .privacyDashboardBackground, palette: .default)
+        view.backgroundColor = UIColor(singleUseColor: .privacyDashboardBackground)
         privacyDashboardController.theme = .init(traitCollection)
     }
 
@@ -324,10 +323,10 @@ extension PrivacyDashboardViewController {
         let autoplayBlockingMode: String?
         let isAfterSuppressedXSafariRedirect: Bool
         let isAfterTabTermination: Bool
+        let isBlankFrameOptimized: Bool
         let loadedWebExtensions: String?
         let adBlockingExtensionScriptletsVersion: String?
         let cpmExtensionLoaded: Bool
-        let cpmExtensionDroppedCallbacks: Int
         let pageSignals: PageSignals?
     }
     
@@ -367,10 +366,7 @@ extension PrivacyDashboardViewController {
         let blockedTrackerDomains = privacyInfo.trackerInfo.trackersBlocked.compactMap { $0.domain }
         let protectionsState = privacyConfigurationManager.privacyConfig.isFeature(.contentBlocking,
                                                                                    enabledForDomain: breakageAdditionalInfo.currentURL.host)
-        let cookieConsentInfo = privacyInfo.cookieConsentManaged?.withCPMRuntimeInfo(
-            extensionLoaded: breakageAdditionalInfo.cpmExtensionLoaded,
-            droppedCallbacks: breakageAdditionalInfo.cpmExtensionDroppedCallbacks
-        )
+        let cookieConsentInfo = privacyInfo.cookieConsentManaged?.withCPMRuntimeInfo(extensionLoaded: breakageAdditionalInfo.cpmExtensionLoaded)
 
         var errors: [Error]?
         var statusCodes: [Int]?
@@ -417,6 +413,7 @@ extension PrivacyDashboardViewController {
                                 autoplayBlockingMode: breakageAdditionalInfo.autoplayBlockingMode,
                                 isAfterSuppressedXSafariRedirect: breakageAdditionalInfo.isAfterSuppressedXSafariRedirect,
                                 isAfterTabTermination: breakageAdditionalInfo.isAfterTabTermination,
+                                isBlankFrameOptimized: breakageAdditionalInfo.isBlankFrameOptimized,
                                 breakageData: breakageData,
                                 loadedWebExtensions: breakageAdditionalInfo.loadedWebExtensions,
                                 adBlockingExtensionScriptletsVersion: breakageAdditionalInfo.adBlockingExtensionScriptletsVersion,
@@ -427,9 +424,9 @@ extension PrivacyDashboardViewController {
                                 pageSignalsEntryLimit: pageSignalsEntryLimit)
     }
 
-    /// `nil` when page signals are disabled or the URL has no host.
+    /// `nil` when the URL has no host.
     private func resolveDNS(siteURL: URL) async -> DNSResolution? {
-        guard featureFlagger.isFeatureOn(.pageSignals), let host = siteURL.host else {
+        guard let host = siteURL.host else {
             return nil
         }
 

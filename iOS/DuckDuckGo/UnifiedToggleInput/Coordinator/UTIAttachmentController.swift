@@ -67,6 +67,12 @@ final class UTIAttachmentController {
         var tabAttachmentFeatureState: () -> AIChatContextualAttachMoreTabsState = { .unavailable }
         var pageContextRemoveHandler: () -> (() -> Void)? = { nil }
         var isFireTab: () -> Bool = { false }
+        var isAttachmentPasteEnabled: () -> Bool = { true }
+        var isEditing: () -> Bool = { false }
+        var isVoiceSessionActive: () -> Bool = { false }
+        var pastedTextSheetMode: (AIChatPastedText) -> PastedTextSheetMode = { _ in .editable(limit: 0) }
+        var usesSimplifiedAttachMenu: () -> Bool = { false }
+        var attachMenuTools: () -> UTIAttachMenuTools? = { nil }
     }
 
     /// Coordinator-owned effects an attachment mutation triggers.
@@ -75,6 +81,7 @@ final class UTIAttachmentController {
         let onExpandIfNeeded: () -> Void
         let updateFloatingReturnKey: () -> Void
         var onTabAttached: () -> Void = {}
+        var onPastedTextSheetDismissed: () -> Void = {}
     }
 
     let pasteHandler = UnifiedToggleInputPasteHandler()
@@ -107,16 +114,19 @@ final class UTIAttachmentController {
         presenter.isFireTabProvider = { [weak self] in
             self?.environment.isFireTab() ?? false
         }
-        presenter.tabPickerPixelSurfaceProvider = { [weak self] in
+        presenter.tabPickerPixelAttributionProvider = { [weak self] in
             guard let self, canUseTabAttachments else { return nil }
-            return environment.pixelSurface()
+            return pixelReporter.currentTabPixelAttribution()
         }
-        presenter.onTabPickerEvent = { [weak self] action, surface in
+        presenter.onTabPickerEvent = { [weak self] action, attribution in
             guard let self, case .available = environment.tabAttachmentFeatureState() else { return }
-            pixelReporter.reportTabAttachment(action, source: .tabPicker, surface: surface)
+            pixelReporter.reportTabAttachment(action, source: .tabPicker, attribution: attribution)
         }
         presenter.pixelSurfaceProvider = { [weak self] in
             self?.environment.pixelSurface() ?? .addressBar
+        }
+        presenter.simplifiedPromptBoxProvider = { [weak self] in
+            self?.environment.usesSimplifiedAttachMenu() ?? false
         }
         presenter.onExpandIfNeeded = { [weak self] in
             self?.callbacks.onExpandIfNeeded()
@@ -125,25 +135,30 @@ final class UTIAttachmentController {
             self?.addImageAttachment(image: image, fileName: fileName)
         }
         presenter.onFilePicked = { [weak self] attachment, metadata in
-            self?.addFileAttachment(attachment, sourceURL: metadata.url)
+            self?.addFileAttachment(attachment, sourceURL: metadata.url, entryPoint: .attachmentMenu)
         }
         presenter.onFileValidationFailed = { [weak self] message, metadata in
-            guard let self else { return }
-            let reason: UTIAttachmentPolicy.FileValidationFailureReason
-            if let metadataError = self.environment.policy()
-                .fileMetadataValidationError(mimeType: metadata.mimeType, fileSizeBytes: metadata.fileSizeBytes) {
-                reason = metadataError.reason
-            } else if message == UserText.aiChatAttachmentFileUnreadable {
-                reason = .unreadable
-            } else {
-                reason = .other
-            }
-            self.pixelReporter.reportFileValidationFailed(reason: reason, source: "file_picker")
-            self.addInvalidFileAttachment(metadata: metadata, validationMessage: message)
+            self?.handleFileValidationFailed(message: message, metadata: metadata, entryPoint: .attachmentMenu)
         }
         presenter.fileMetadataValidationMessage = { [weak self] metadata in
             self?.environment.policy().fileMetadataValidationError(mimeType: metadata.mimeType, fileSizeBytes: metadata.fileSizeBytes)?.message
         }
+    }
+
+    private func handleFileValidationFailed(message: String,
+                                            metadata: UnifiedToggleInputAttachmentPresenter.FileMetadata,
+                                            entryPoint: FilePickerEntryPoint) {
+        let reason: UTIAttachmentPolicy.FileValidationFailureReason
+        if let metadataError = environment.policy()
+            .fileMetadataValidationError(mimeType: metadata.mimeType, fileSizeBytes: metadata.fileSizeBytes) {
+            reason = metadataError.reason
+        } else if message == UserText.aiChatAttachmentFileUnreadable {
+            reason = .unreadable
+        } else {
+            reason = .other
+        }
+        pixelReporter.reportFileValidationFailed(reason: reason, source: "file_picker", entryPoint: entryPoint.rawValue)
+        addInvalidFileAttachment(metadata: metadata, validationMessage: message)
     }
 
     // MARK: - Image / file limits
@@ -167,9 +182,11 @@ final class UTIAttachmentController {
         updateAttachButtonPresentation()
     }
 
-    func addFileAttachment(_ fileAttachment: AIChatFileAttachment, sourceURL: URL? = nil, source: String = "file_picker") {
+    /// `entryPoint` is the route that opened the file picker; nil for files that didn't come through it (paste).
+    func addFileAttachment(_ fileAttachment: AIChatFileAttachment, sourceURL: URL? = nil, source: String = "file_picker",
+                           entryPoint: FilePickerEntryPoint? = nil) {
         if let validationError = environment.policy().fileValidationError(for: fileAttachment) {
-            pixelReporter.reportFileValidationFailed(reason: validationError.reason, source: source)
+            pixelReporter.reportFileValidationFailed(reason: validationError.reason, source: source, entryPoint: entryPoint?.rawValue)
             view.addAttachment(.invalidFile(
                 UnifiedToggleInputInvalidFileAttachment(
                     id: fileAttachment.id,
@@ -186,7 +203,7 @@ final class UTIAttachmentController {
             return
         }
 
-        pixelReporter.reportFileAttached(source: source)
+        pixelReporter.reportFileAttached(source: source, entryPoint: entryPoint?.rawValue)
         view.addAttachment(.file(fileAttachment))
         callbacks.onDraftChanged()
         clearValidationErrorIfPossible()
@@ -401,6 +418,7 @@ final class UTIAttachmentController {
         // Disable "Ask about page" for non-attachable pages (blocklisted media / special page).
         let canAttachPageContext = environment.isContextualChatState() && (environment.isPageContextAttachable() ?? true)
         let policy = environment.policy()
+        let tabSelectionContextIdentity = pasteContextIdentity
         var pageContextActionHandler = canAttachPageContext ? environment.pageContextAttachHandler() : nil
 
         if canUseTabAttachments {
@@ -421,6 +439,7 @@ final class UTIAttachmentController {
             presenterProvider: { [weak self] in
                 self?.environment.presenterViewController()
             },
+            onItemSelected: { [weak self] in self?.pixelReporter.reportAttachMenuItemSelected($0) },
             photoSelectionLimit: policy.canAttachImages ? policy.remainingImagesForPicker : 0,
             canAttachFile: canPresentFilePicker,
             allowedFileTypes: allowedFileUTTypes,
@@ -431,16 +450,25 @@ final class UTIAttachmentController {
             tabAttachmentLimit: policy.maximumTabAttachmentCount ?? 0,
             isTabSelectionAvailable: { [weak self] in
                 guard let self else { return false }
-                return self.canUseTabAttachments && !self.view.isGenerating()
+                return self.pasteContextIdentity == tabSelectionContextIdentity
+                    && self.canUseTabAttachments && !self.view.isGenerating()
             },
             tabActionHandler: { [weak self] candidate, isAttached, source in
-                self?.setTabAttachment(candidate, isAttached: isAttached, attachmentSource: source) ?? .rejected
-            }
+                guard let self, self.pasteContextIdentity == tabSelectionContextIdentity else { return .rejected }
+                return self.setTabAttachment(candidate, isAttached: isAttached, attachmentSource: source)
+            },
+            isSimplified: environment.usesSimplifiedAttachMenu(),
+            tools: simplifiedAttachMenuTools
         )
     }
 
+    private var simplifiedAttachMenuTools: UTIAttachMenuTools? {
+        environment.usesSimplifiedAttachMenu() ? environment.attachMenuTools() : nil
+    }
+
     var canUseTabAttachments: Bool {
-        guard environment.isContextualChatState(),
+        guard environment.inputMode() == .aiChat,
+              !environment.isEditing(), !environment.isVoiceSessionActive(),
               environment.tabAttachmentSource() != nil,
               case .available = environment.tabAttachmentFeatureState() else { return false }
         return true
@@ -449,7 +477,7 @@ final class UTIAttachmentController {
     var tabAttachmentCandidates: [MultiTabAttachmentCandidate] {
         guard canUseTabAttachments, let source = environment.tabAttachmentSource() else { return [] }
         return source.candidates().filter {
-            $0.tabId != source.currentTabID || environment.isPageContextAttachable() != false
+            !environment.isContextualChatState() || $0.tabId != source.currentTabID || environment.isPageContextAttachable() != false
         }
     }
 
@@ -481,7 +509,7 @@ final class UTIAttachmentController {
         if isAttached {
             guard policy.canAttachTab(withID: candidate.tabId),
                   let currentCandidate = tabAttachmentCandidates.first(where: { $0.tabId == candidate.tabId }) else { return .rejected }
-            if candidate.tabId == source.currentTabID {
+            if environment.isContextualChatState(), candidate.tabId == source.currentTabID {
                 guard let attach = environment.pageContextAttachHandler() else { return .rejected }
                 attach()
             } else {
@@ -496,7 +524,7 @@ final class UTIAttachmentController {
                 pixelReporter.reportTabAttachment(.attached, source: attachmentSource)
                 callbacks.onTabAttached()
             }
-        } else if candidate.tabId == source.currentTabID {
+        } else if environment.isContextualChatState(), candidate.tabId == source.currentTabID {
             guard let remove = environment.pageContextRemoveHandler() else { return .rejected }
             remove()
         } else {
@@ -511,12 +539,42 @@ final class UTIAttachmentController {
         return .changed
     }
 
-    /// Opens the system file picker directly for the promo "add file" CTA. No-ops when files can't be
-    /// attached to the active chat.
-    func presentFilePicker() {
+    /// The `entry_point` the file attachment pixels report for a file chosen in the system file picker: the route that
+    /// opened it. Matches Android's values.
+    enum FilePickerEntryPoint: String {
+        case attachmentMenu = "attachment_menu"
+        case newChatHint = "new_chat_hint"
+    }
+
+    /// Opens the system file picker directly, for the page's file picker request and the new chat hint. No-ops when
+    /// files can't be attached to the active chat. `entryPoint` and `onCancelled` apply to this picker only, so a
+    /// later pick from the attachment menu reports `attachment_menu` again.
+    func presentFilePicker(entryPoint: FilePickerEntryPoint = .attachmentMenu, onCancelled: (() -> Void)? = nil) {
         guard canPresentFilePicker, !allowedFileUTTypes.isEmpty, !view.isGenerating(),
               let presenterVC = environment.presenterViewController() else { return }
-        presenter.presentFilePicker(from: presenterVC, allowedFileTypes: allowedFileUTTypes)
+        let pickerCallbacks = UnifiedToggleInputAttachmentPresenter.PickerCallbacks(
+            onExpandIfNeeded: { [weak self] in self?.callbacks.onExpandIfNeeded() },
+            onFilePicked: { [weak self] attachment, metadata in
+                self?.addFileAttachment(attachment, sourceURL: metadata.url, entryPoint: entryPoint)
+            },
+            onFileValidationFailed: { [weak self] message, metadata in
+                self?.handleFileValidationFailed(message: message, metadata: metadata, entryPoint: entryPoint)
+            },
+            fileMetadataValidationMessage: { [weak self] metadata in
+                self?.environment.policy().fileMetadataValidationError(mimeType: metadata.mimeType,
+                                                                       fileSizeBytes: metadata.fileSizeBytes)?.message
+            },
+            onCancelled: onCancelled
+        )
+        presenter.presentFilePicker(from: presenterVC, allowedFileTypes: allowedFileUTTypes, callbacks: pickerCallbacks)
+    }
+
+    /// Opens the photo library directly, for the new chat hint. No-ops when the active chat can't take another image.
+    func presentPhotoPicker() {
+        let policy = environment.policy()
+        guard policy.canAttachImages, policy.remainingImagesForPicker > 0, !view.isGenerating(),
+              let presenterVC = environment.presenterViewController() else { return }
+        presenter.presentPhotoLibrary(from: presenterVC, selectionLimit: policy.remainingImagesForPicker)
     }
 
     func updateAttachButtonPresentation() {
@@ -527,9 +585,11 @@ final class UTIAttachmentController {
         let hasAvailableAttachmentAction = policy.canAttachImages || canPresentFilePicker || supportsPageContextAttachment || supportsTabAttachment
         let canAttachMore = hasAvailableAttachmentAction && !view.isGenerating()
         let showsUnavailableAttachmentButton = environment.hasSelectedModel() && environment.keepsUnavailableAttachmentButtonVisible()
-        view.setImageButtonHidden(!supportsAttachments && !showsUnavailableAttachmentButton)
-        view.setImageButtonEnabled(canAttachMore)
-        view.setAttachmentMenu(supportsAttachments && canAttachMore ? makeAttachmentMenu() : nil)
+        let hasEnabledTool = simplifiedAttachMenuTools?.menu.hasEnabledItem ?? false
+        let canUseTool = hasEnabledTool && !view.isGenerating()
+        view.setImageButtonHidden(!supportsAttachments && !hasEnabledTool && !showsUnavailableAttachmentButton)
+        view.setImageButtonEnabled(canAttachMore || canUseTool)
+        view.setAttachmentMenu((supportsAttachments && canAttachMore) || canUseTool ? makeAttachmentMenu() : nil)
     }
 
     // MARK: - Validation banner
@@ -543,7 +603,7 @@ final class UTIAttachmentController {
     var attachmentCount: Int {
         view.currentAttachments().filter {
             switch $0 {
-            case .image, .file, .tab: return true
+            case .image, .file, .tab, .pastedText: return true
             case .invalidFile: return false
             }
         }.count
@@ -568,7 +628,7 @@ final class UTIAttachmentController {
         view.showValidationError(message)
     }
 
-    func submissionValidationMessage(for text: String, mode: TextEntryMode) -> String? {
+    func submissionValidationMessage(mode: TextEntryMode) -> String? {
         guard mode == .aiChat else { return nil }
 
         let policy = environment.policy()
@@ -576,11 +636,7 @@ final class UTIAttachmentController {
             return validationMessage
         }
 
-        if let validationMessage = policy.fileSubmissionValidationMessage() {
-            return validationMessage
-        }
-
-        return policy.promptValidationMessage(for: text)
+        return policy.fileSubmissionValidationMessage()
     }
 
     private func syncValidationError() {
@@ -620,12 +676,14 @@ extension UTIAttachmentController: UnifiedToggleInputPasteDelegate {
     var pasteAttachmentSupport: UnifiedToggleInputPasteSupport {
         let policy = environment.policy()
         let limits = environment.attachmentLimits()
-        let fileTypes = limits == nil ? [] : allowedFileUTTypes.filter { !$0.conforms(to: .text) }
+        let acceptsImages = environment.isAttachmentPasteEnabled() && environment.supportsImageUpload()
+        let fileTypes = limits == nil || !environment.isAttachmentPasteEnabled() ? [] : allowedFileUTTypes.filter { !$0.conforms(to: .text) }
         return UnifiedToggleInputPasteSupport(
             isEnabled: environment.inputMode() == .aiChat && !view.isGenerating(),
-            acceptsImages: environment.supportsImageUpload(),
+            acceptsImages: acceptsImages,
             fileTypes: fileTypes,
-            maxImageCount: environment.supportsImageUpload() ? policy.remainingImagesForPicker : nil,
+            acceptsPastedText: !environment.isEditing(),
+            maxImageCount: acceptsImages ? policy.remainingImagesForPicker : nil,
             maxFileSizeBytes: limits.map { $0.files.maxFileSizeMB * 1_048_576 },
             remainingFileCount: fileTypes.isEmpty ? nil : policy.remainingFilesInConversation,
             remainingTotalFileBytes: fileTypes.isEmpty ? nil : policy.remainingFileSizeBytes
@@ -692,5 +750,39 @@ extension UTIAttachmentController: UnifiedToggleInputPasteDelegate {
 
     func presentPasteError(_ message: String) {
         presentTransientValidationError(message)
+    }
+
+    func addPastedText(_ text: String) {
+        callbacks.onExpandIfNeeded()
+        view.addAttachment(.pastedText(AIChatPastedText(content: text)))
+        pixelReporter.reportPastedText(.attached)
+        callbacks.onDraftChanged()
+        clearValidationErrorIfPossible()
+        updateAttachButtonPresentation()
+        callbacks.updateFloatingReturnKey()
+    }
+}
+
+extension UTIAttachmentController {
+
+    func presentPastedTextSheet(id: UUID) {
+        guard let pastedText = view.currentAttachments().first(where: { $0.id == id })?.pastedText,
+              let host = environment.presenterViewController() else { return }
+        let mode: PastedTextSheetMode = environment.isEditing() ? .viewOnly : environment.pastedTextSheetMode(pastedText)
+        pixelReporter.reportPastedText(.sheetOpened)
+        PastedTextSheetPresenter.present(pastedText, mode: mode, from: host) { [weak self] outcome in
+            guard let self else { return }
+            if case .saved(let edited) = outcome {
+                replacePastedText(id: id, with: edited)
+            }
+            callbacks.onPastedTextSheetDismissed()
+        }
+    }
+
+    private func replacePastedText(id: UUID, with pastedText: AIChatPastedText) {
+        guard view.currentAttachments().contains(where: { $0.id == id }) else { return }
+        view.replaceAttachment(id, .pastedText(pastedText))
+        pixelReporter.reportPastedText(.edited)
+        callbacks.onDraftChanged()
     }
 }

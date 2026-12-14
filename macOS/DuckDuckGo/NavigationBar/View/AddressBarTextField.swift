@@ -129,6 +129,11 @@ final class AddressBarTextField: NSTextField {
         allowsEditingTextAttributes = true
         super.delegate = self
 
+        // Without a content type, AppKit's AutoFill guesses the field may want a one-time code and flashes an empty panel on focus.
+        if #available(macOS 14.0, *) {
+            contentType = .URL
+        }
+
         registerForDraggedTypes([.string, .URL, .fileURL])
     }
 
@@ -472,6 +477,8 @@ final class AddressBarTextField: NSTextField {
     func addressBarEnterPressed() {
         let selectedRowContent = suggestionContainerViewModel?.selectedRowContent
         let selectedSuggestion = suggestionContainerViewModel?.selectedSuggestionViewModel?.suggestion
+        let isSuggestionSelected = selectedSuggestion != nil && suggestionContainerViewModel?.isSelectionAutocompleted != true
+        guard !openSyncPairingIfNeeded(for: stringValueWithoutSuffix, isSuggestionSelected: isSuggestionSelected) else { return }
         let selectedSuggestionCategory = selectedSuggestion.flatMap { SuggestionPixelCategory(from: $0) }
         suggestionContainerViewModel?.clearUserStringValue()
 
@@ -485,6 +492,17 @@ final class AddressBarTextField: NSTextField {
         navigate(suggestion: selectedSuggestion)
 
         hideSuggestionWindow()
+    }
+
+    private func openSyncPairingIfNeeded(for query: String, isSuggestionSelected: Bool) -> Bool {
+        DeviceSyncCoordinator.openPairingFromAddressBarIfNeeded(for: query, isSuggestionSelected: isSuggestionSelected) {
+            suggestionContainerViewModel?.clearUserStringValue()
+            suggestionContainerViewModel?.clearSelection()
+            hideSuggestionWindow()
+            tabCollectionViewModel?.selectedTabViewModel?.lastAddressBarTextFieldValue = nil
+            updateValue(selectedTabViewModel: nil, addressBarString: nil)
+            window?.makeFirstResponder(nil)
+        }
     }
 
     /// Called from MainViewController when user presses Shift/Control + Enter (keyboard shortcut)
@@ -917,6 +935,7 @@ final class AddressBarTextField: NSTextField {
             return
         }
 
+        guard !openSyncPairingIfNeeded(for: pasteboardString, isSuggestionSelected: false) else { return }
         tabCollectionViewModel?.selectedTabViewModel?.tab.setUrl(url, source: .userEntered(pasteboardString))
     }
 

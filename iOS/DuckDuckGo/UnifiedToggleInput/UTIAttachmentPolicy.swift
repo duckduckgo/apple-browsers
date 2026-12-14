@@ -128,7 +128,7 @@ struct UTIAttachmentPolicy {
 
     func isAttachmentSupported(_ attachment: UnifiedToggleInputAttachment) -> Bool {
         switch attachment {
-        case .tab:
+        case .tab, .pastedText:
             return true
         case .image:
             return model?.supportsImageUpload == true
@@ -137,10 +137,6 @@ struct UTIAttachmentPolicy {
         case .invalidFile(let fileAttachment):
             return model?.supportedFileTypes.contains(fileAttachment.mimeType) == true
         }
-    }
-
-    func promptValidationMessage(for text: String) -> String? {
-        validator.promptValidationMessage(for: text)
     }
 }
 

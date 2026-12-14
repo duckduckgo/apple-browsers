@@ -578,6 +578,7 @@ final class AddressBarSharedTextStateTests: XCTestCase {
             case .image(let a): return "image:\(a.id.uuidString)"
             case .tab(let a): return "tab:\(a.id)"
             case .file(let a): return "file:\(a.id.uuidString)"
+            case .pastedText(let a): return "pastedText:\(a.id.uuidString)"
             }
         }
         XCTAssertEqual(panelIds, [
@@ -619,6 +620,22 @@ final class AddressBarSharedTextStateTests: XCTestCase {
         }
     }
 
+    func testWhenPastedTextsAddedAndRemovedAmongOtherKinds_ThenPanelListKeepsInsertionOrder() {
+        let firstPaste = AIChatPastedText(content: "first paste")
+        let image1 = makeAttachment()
+        let secondPaste = AIChatPastedText(content: "second paste")
+        let file1 = makeFileAttachment()
+
+        sut.setAIChatPastedTexts([firstPaste])
+        sut.setAIChatAttachments([image1])
+        sut.setAIChatPastedTexts([firstPaste, secondPaste])
+        sut.setAIChatFileAttachments([file1])
+        sut.setAIChatPastedTexts([secondPaste])
+
+        XCTAssertEqual(sut.aiChatPastedTexts, [secondPaste])
+        XCTAssertEqual(sut.aiChatPanelAttachments, [.image(image1), .pastedText(secondPaste), .file(file1)])
+    }
+
     // MARK: - Selection Range Tests
 
     func testWhenInitialized_ThenSelectionRangeIsZero() {
@@ -656,6 +673,7 @@ final class AddressBarSharedTextStateTests: XCTestCase {
         sut.setAIChatAttachments([makeAttachment()])
         sut.setAIChatTabAttachments([makeTabAttachment()])
         sut.setAIChatFileAttachments([makeFileAttachment()])
+        sut.setAIChatPastedTexts([AIChatPastedText(content: "long paste")])
 
         sut.reset(clearingDuckAIState: true)
 
@@ -667,6 +685,7 @@ final class AddressBarSharedTextStateTests: XCTestCase {
         XCTAssertTrue(sut.aiChatAttachments.isEmpty)
         XCTAssertTrue(sut.aiChatTabAttachments.isEmpty)
         XCTAssertTrue(sut.aiChatFileAttachments.isEmpty)
+        XCTAssertTrue(sut.aiChatPastedTexts.isEmpty)
         XCTAssertTrue(sut.aiChatPanelAttachments.isEmpty)
     }
 
@@ -683,6 +702,8 @@ final class AddressBarSharedTextStateTests: XCTestCase {
         sut.setAIChatAttachments([attachment])
         let tabAttachment = makeTabAttachment()
         sut.setAIChatTabAttachments([tabAttachment])
+        let pastedText = AIChatPastedText(content: "long paste")
+        sut.setAIChatPastedTexts([pastedText])
 
         sut.reset(clearingDuckAIState: false)
 
@@ -695,6 +716,7 @@ final class AddressBarSharedTextStateTests: XCTestCase {
         XCTAssertEqual(sut.aiChatAttachments.first?.id, attachment.id)
         XCTAssertEqual(sut.aiChatTabAttachments.count, 1, "Tab attachments should survive a tab-switch reset")
         XCTAssertEqual(sut.aiChatTabAttachments.first?.id, tabAttachment.id)
+        XCTAssertEqual(sut.aiChatPastedTexts, [pastedText], "Pasted texts should survive a tab-switch reset")
     }
 
     func testWhenResetWithoutParameter_ThenBehavesAsClearingDuckAIStateTrue() {

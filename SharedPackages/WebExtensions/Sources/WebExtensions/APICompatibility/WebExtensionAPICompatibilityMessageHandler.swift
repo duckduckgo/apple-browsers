@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import Common
 import Foundation
 import WebKit
 
@@ -27,11 +28,13 @@ import WebKit
 @available(macOS 15.4, iOS 18.4, *)
 final class WebExtensionAPICompatibilityMessageHandler: NSObject, WKScriptMessageHandler {
 
-    private static let extensionScheme = "webkit-extension"
     private static let errorKind = "error"
 
     /// Name and version of the loaded extension that owns the given extension page URL.
     var resolveExtension: (URL) -> (name: String, version: String)? = { _ in nil }
+
+    /// Called with each issue the log takes, and the extension page URL it came from, for the gap counts.
+    var onIssue: (WebExtensionAPICompatibilityClassifier.Issue, URL) -> Void = { _, _ in }
 
     private let reporter: WebExtensionAPICompatibilityReporter
 
@@ -51,9 +54,9 @@ final class WebExtensionAPICompatibilityMessageHandler: NSObject, WKScriptMessag
     }
 
     func handle(body: Any, originProtocol: String, originHost: String) {
-        guard originProtocol == Self.extensionScheme,
+        guard URL.NavigationalScheme(rawValue: originProtocol).isWebExtension,
               !originHost.isEmpty,
-              let url = URL(string: "\(Self.extensionScheme)://\(originHost)/"),
+              let url = URL(string: "\(originProtocol)://\(originHost)/"),
               let owner = resolveExtension(url),
               let payload = body as? [String: Any],
               let kind = payload["kind"] as? String else {
@@ -73,5 +76,6 @@ final class WebExtensionAPICompatibilityMessageHandler: NSObject, WKScriptMessag
 
         guard let issue else { return }
         reporter.report(kind: issue.kind, api: issue.api, extensionName: owner.name, version: owner.version)
+        onIssue(issue, url)
     }
 }

@@ -4,12 +4,17 @@ defaults:
   run:
     working-directory: iOS
 
+env:
+  # Use the same workspace-relative path on macOS and Ubuntu for the size report cache.
+  IOS_SIZE_CACHE_PATH: .ios-app-size/size.json
+
 on:
   push:
     branches: [ main, "release/ios/**" ]
     paths:
       - 'SharedPackages/**'
       - 'iOS/**'
+      - 'scripts/check-swift-concurrency-warnings.py'
       - 'scripts/translation-pr-checks/**'
   pull_request:
     # opened, synchronize, reopened are the default triggering events for a pull request
@@ -42,10 +47,6 @@ on:
         required: true
       APPLE_GH_RO_PAT:
         required: true
-      BITRISE_BUILD_CACHE_AUTH_TOKEN:
-        required: true
-      BITRISE_BUILD_CACHE_WORKSPACE_ID:
-        required: true
       MATCH_PASSWORD:
         required: true
       SSH_PRIVATE_KEY_FASTLANE_MATCH:
@@ -54,7 +55,8 @@ on:
         required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Each nightly run checks for flaky tests, even when main hasn't changed.
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -63,10 +65,14 @@ jobs:
     uses: ./.github/workflows/should_run_pr_checks.yml
     with:
       paths: |
-        .github/**
+        .github/workflows/ios_pr_checks.yml
+        .github/workflows/ios_app_size.yml
+        .github/workflows/should_run_pr_checks.yml
+        .github/actions/**
         .xcode-version
         SharedPackages/**
         iOS/**
+        scripts/check-swift-concurrency-warnings.py
         scripts/translation-pr-checks/**
 
   shellcheck:
@@ -104,16 +110,12 @@ jobs:
     needs: should-run-checks
     if: needs.should-run-checks.outputs.should_run == 'true'
 
-    runs-on: [image:osx-tahoe-27, general-purpose]
+    runs-on: [image:osx-27-edge, general-purpose]
     timeout-minutes: 60 # temporary (vs original 20) to fix the issue with GHA slowness
 
     env:
-      RUNS_ON: image:osx-tahoe-27,general-purpose # keep this in sync with runs-on above
+      RUNS_ON: image:osx-27-edge,general-purpose # keep this in sync with runs-on above
       WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
-
-    outputs:
-      commit_author: ${{ steps.fetch_commit_author.outputs.commit_author }}
-      pr_reviewers: ${{ steps.fetch_commit_author.outputs.pr_reviewers }}
 
     steps:
 
@@ -179,8 +181,6 @@ jobs:
       uses: ./.github/actions/bitrise-build-cache
       with:
         enabled: ${{ vars.BITRISE_BUILD_CACHE_ENABLED }}
-        token: ${{ secrets.BITRISE_BUILD_CACHE_AUTH_TOKEN }}
-        workspace-id: ${{ secrets.BITRISE_BUILD_CACHE_WORKSPACE_ID }}
 
     - name: Select iOS Simulator
       id: select-simulator
@@ -230,7 +230,7 @@ jobs:
           DDG_SLOW_COMPILE_CHECK_THRESHOLD=250 \
           COMPILATION_CACHE_ENABLE_CACHING=YES \
           OTHER_CODE_SIGN_FLAGS=--timestamp=none \
-          | tee xcodebuild.log \
+          2>&1 | tee xcodebuild.log \
           | xcbeautify --report junit --report-path . --junit-report-filename unittests.xml
 
     - name: Compute Compilation Cache hash
@@ -251,6 +251,10 @@ jobs:
         path: iOS/DerivedData/CompilationCache.noindex
         key: xcode-compilation-cache-ios-unit-tests-${{ steps.compilation-cache-hash.outputs.hash }}
 
+    - name: Scan app build for strict concurrency warnings
+      if: ${{ !cancelled() && steps.run-unit-tests.outcome == 'success' }}
+      run: python3 ../scripts/check-swift-concurrency-warnings.py xcodebuild.log --package-roots LocalPackages ../SharedPackages
+
     - name: Process test results
       if: always()
       uses: ./.github/actions/process-test-results
@@ -259,6 +263,7 @@ jobs:
         junit-path: unittests.xml
         log-path: xcodebuild.log
         title: iOS PR Checks
+        report-retries: 'true'
         test-outcome: ${{ steps.run-unit-tests.outcome }}
 
     - name: Upload JUnit XML as artifact
@@ -338,13 +343,6 @@ jobs:
       with:
         pixel-name: m_ci_apple_status_ios_main_unit_tests_${{ steps.run-unit-tests.outcome }}
 
-    - name: Fetch latest commit author and PR reviewers
-      if: failure() && github.ref_name == 'main' && github.run_attempt == 1 && inputs.skip-asana != true
-      id: fetch_commit_author
-      uses: ./.github/actions/fetch-commit-info
-      with:
-        github-token: ${{ github.token }}
-
   release-build:
 
     name: Make Release Build
@@ -357,14 +355,25 @@ jobs:
       inputs.skip-release != true &&
       needs.should-run-checks.outputs.should_run == 'true'
 
-    runs-on: [image:osx-tahoe-27, general-purpose]
+    runs-on: [image:osx-27-edge, general-purpose]
     timeout-minutes: 60 # temporary (vs original 20) to fix the issue with GHA slowness
 
     env:
-      RUNS_ON: image:osx-tahoe-27,general-purpose # keep this in sync with runs-on above
+      RUNS_ON: image:osx-27-edge,general-purpose # keep this in sync with runs-on above
+      IOS_SIZE_ENABLED: >-
+        ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+             (github.ref == 'refs/heads/main' &&
+              (github.event_name == 'push' || (github.event_name == 'schedule' && !inputs.branch))))
+            && 'true' || 'false' }}
 
     outputs:
       changed_files: ${{ steps.changed-strings-files.outputs.changed_files }}
+      size-report: ${{ steps.measure-size.outputs.report }}
+      size-sha: ${{ steps.measure-size.outputs.sha }}
+      size-base-sha: ${{ steps.measure-size.outputs.base-sha }}
+      size-cache-identity: ${{ steps.measure-size.outputs.cache-identity }}
+      size-cache-key: ${{ steps.measure-size.outputs.cache-key }}
+      size-cache-path: ${{ env.IOS_SIZE_CACHE_PATH }}
 
     steps:
 
@@ -376,14 +385,13 @@ jobs:
           ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
 
     - name: Check out the code
-      if: github.event_name == 'pull_request' || github.event_name == 'push'
-      uses: actions/checkout@v6
-
-    - name: Check out the code
-      if: github.event_name != 'pull_request' && github.event_name != 'push'
       uses: actions/checkout@v6
       with:
-        ref: ${{ inputs.branch || github.ref_name }}
+        fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+        # An empty ref uses the event commit, so a scheduled build stays on the same SHA if main advances.
+        ref: >-
+          ${{ (github.event_name != 'pull_request' && github.event_name != 'push' &&
+               (inputs.branch || (github.event_name != 'schedule' && github.ref_name))) || '' }}
 
     - name: Print macOS version
       run: sw_vers
@@ -428,14 +436,6 @@ jobs:
       uses: ./.github/actions/bitrise-build-cache
       with:
         enabled: ${{ vars.BITRISE_BUILD_CACHE_ENABLED }}
-        token: ${{ secrets.BITRISE_BUILD_CACHE_AUTH_TOKEN }}
-        workspace-id: ${{ secrets.BITRISE_BUILD_CACHE_WORKSPACE_ID }}
-
-    - name: Select iOS Simulator
-      id: select-simulator
-      uses: ./.github/actions/select-ios-simulator
-      with:
-        preferred-versions: "27.0"
 
     - name: Setup Ruby and dependencies
       uses: ./.github/actions/setup-ruby
@@ -449,22 +449,21 @@ jobs:
         APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
         APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
         MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-      run: |
-        echo "Using iOS simulator: ${{ steps.select-simulator.outputs.ios-version }}"
-        echo "Destination: ${{ steps.select-simulator.outputs.destination }}"
+        IOS_SIZE_ARCHIVE_PATH: ${{ env.IOS_SIZE_ENABLED == 'true' && format('{0}/ios-app-size.xcarchive', runner.temp) || '' }}
+      run: bash scripts/build_release_app.sh "$IOS_SIZE_ARCHIVE_PATH"
 
-        bundle exec fastlane sync_signing
-
-        set -o pipefail && xcodebuild \
-        -scheme "iOS Browser" \
-        -destination "${{ steps.select-simulator.outputs.destination }}" \
-        -derivedDataPath "DerivedData" \
-        -configuration "Release" \
-        -skipPackagePluginValidation \
-        -skipMacroValidation \
-        COMPILATION_CACHE_ENABLE_CACHING=YES \
-        OTHER_CODE_SIGN_FLAGS=--timestamp=none \
-        | xcbeautify
+    - name: Measure the iOS app size
+      id: measure-size
+      if: env.IOS_SIZE_ENABLED == 'true'
+      uses: ./.github/actions/measure-ios-release-size
+      env:
+        APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+        APPLE_API_KEY_ISSUER: ${{ secrets.APPLE_API_KEY_ISSUER }}
+        MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      with:
+        archive-path: ${{ format('{0}/ios-app-size.xcarchive', runner.temp) }}
+        cache-path: ${{ env.IOS_SIZE_CACHE_PATH }}
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
@@ -502,6 +501,22 @@ jobs:
         echo "changed_files<<EOF" >> $GITHUB_OUTPUT
         echo "$changed_files" >> $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT
+
+  ios-app-size:
+    name: iOS App Size
+    needs: release-build
+    if: needs.release-build.outputs.size-report != ''
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/ios_app_size.yml
+    with:
+      report: ${{ needs.release-build.outputs.size-report }}
+      sha: ${{ needs.release-build.outputs.size-sha }}
+      base-sha: ${{ needs.release-build.outputs.size-base-sha }}
+      cache-identity: ${{ needs.release-build.outputs.size-cache-identity }}
+      cache-key: ${{ needs.release-build.outputs.size-cache-key }}
+      cache-path: ${{ needs.release-build.outputs.size-cache-path }}
 
   translation-check:
     name: Translated Strings
@@ -553,7 +568,9 @@ jobs:
         run: python3 scripts/translation-pr-checks/verify_string_extraction.py --platform iOS
 
       - name: Check translations
-        run: python3 scripts/translation-pr-checks/check_new_string_translations.py --platform iOS
+        # Fails on untranslated strings only for PRs into release/ios/* and hotfix/ios/*. PRs into any other base
+        # (main, or a stacked PR's parent branch) only warn: their strings reach main, and the nightly job sends them.
+        run: python3 scripts/translation-pr-checks/check_new_string_translations.py --platform iOS --base-ref "$GITHUB_BASE_REF"
 
       - name: Check markdown markers
         id: marker-check
@@ -583,6 +600,36 @@ jobs:
         if: steps.marker-check.outputs.has_issues == 'true'
         run: |
           echo "Markdown marker mismatches detected (see PR comment and output above)."
+          exit 1
+
+      - name: Check format specifiers, links and tags
+        id: format-check
+        run: |
+          output=$(python3 scripts/translation-pr-checks/check_format_consistency.py --platform iOS 2>&1) || format_failed=1
+          echo "$output"
+          if [ "${format_failed:-0}" = "1" ]; then
+            echo "has_issues=true" >> "$GITHUB_OUTPUT"
+            EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
+            echo "message<<$EOF" >> "$GITHUB_OUTPUT"
+            echo "$output" >> "$GITHUB_OUTPUT"
+            echo "$EOF" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment on PR with format mismatches
+        if: steps.format-check.outputs.has_issues == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORMAT_MESSAGE: ${{ steps.format-check.outputs.message }}
+        run: |
+          body=$(printf '## ⚠️ Translation Format Mismatches\n\nTranslations must keep the format specifiers, markdown links and HTML tags of the English source. Fix the affected translations in Smartling.\n\n```\n%s\n```' "$FORMAT_MESSAGE")
+          gh pr comment ${{ github.event.pull_request.number }} \
+            --repo ${{ github.repository }} \
+            --body "$body"
+
+      - name: Fail if format mismatches
+        if: steps.format-check.outputs.has_issues == 'true'
+        run: |
+          echo "Translation format mismatches detected (see PR comment and output above)."
           exit 1
 
       - name: Check for orphaned translations
@@ -627,8 +674,6 @@ jobs:
           action: create-task
           asana-access-token: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-section-id: ${{ vars.APPLE_CI_FAILING_TESTS_IOS_POST_MERGE_SECTION_ID }}
-          commit-author: ${{ needs.unit-tests.outputs.commit_author }}
-          pr-reviewers: ${{ needs.unit-tests.outputs.pr_reviewers }}
           github-token: ${{ secrets.APPLE_GH_RO_PAT }}
 
   close-asana-task:

@@ -27,4 +27,10 @@ public protocol WebExtensionAvailabilityProviding {
 
     /// Whether the embedded autoconsent web extension is loaded and active
     var isAutoconsentExtensionAvailable: Bool { get }
+
+    /// Whether the user can manage web extensions
+    var isExtensionManagementAvailable: Bool { get }
+
+    /// Whether the embedded web extension serves surrogates instead of content-scope-scripts.
+    var isAppleSurrogateRedirectionEnabled: Bool { get }
 }

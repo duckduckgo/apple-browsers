@@ -43,18 +43,24 @@ final class AIChatContextualWebViewController: UIViewController {
 
     private struct PendingRichPrompt {
         let prompt: String
-        let images: [AIChatNativePrompt.NativePromptImage]?
-        let files: [AIChatNativePrompt.NativePromptFile]?
+        let attachments: AIChatPromptAttachments
         let modelId: String?
         let tools: [AIChatRAGTool]?
         let pageContext: AIChatPageContextData?
         let reasoningEffort: AIChatReasoningEffort?
         let tabAttachmentRequest: MultiTabAttachmentRequest?
         let termsAccepted: Bool
+        let suggestionId: String?
     }
 
     // MARK: - Properties
 
+    weak var browserToolsOwner: Tab?
+    var browserToolsService: AIChatBrowserToolsService?
+    var browserToolsPermissionPresenter: (any AIChatNativePermissionPresenting)?
+
+    var browserToolScopeFactory: (@MainActor () -> BrowserToolScope?)?
+    private weak var browserToolsScript: AIChatUserScript?
     weak var delegate: AIChatContextualWebViewControllerDelegate?
 
     private let aiChatSettings: AIChatSettingsProvider
@@ -65,16 +71,21 @@ final class AIChatContextualWebViewController: UIViewController {
     private let unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding
     private let isFireTab: Bool
     private let duckAiFireModeStorageHandler: DuckAiNativeStorageHandling?
+    private let usageContextProvider: UsageContextProviding
     private var downloadHandler: DownloadHandling
     private let pixelHandler: AIChatContextualModePixelFiring
     private let debugSettings: AIChatDebugSettingsHandling
     private let userAgentManager: UserAgentManaging
     private let utiHostInstaller: ((AIChatContextualWebViewController) -> AIChatContextualUTIHost?)?
     private var utiHost: AIChatContextualUTIHost?
+    private var promptFlowReporter: ContextualDuckAIPromptFlowReporting?
     private var chatPersistenceCancellable: AnyCancellable?
     private var webViewBottomConstraint: NSLayoutConstraint?
+    private weak var floatingInputView: UIView?
+    private var floatingInputObscuredHeight: CGFloat = 0
 
     private(set) var aiChatContentHandler: AIChatContentHandling
+    private(set) weak var aiChatUserScript: AIChatUserScript?
 
     /// Passthrough delegate for the content handler. Set this to receive navigation callbacks.
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
@@ -86,7 +97,10 @@ final class AIChatContextualWebViewController: UIViewController {
     /// Page context bundled with a pending prompt submission (consumed together in `submitPromptNow`).
     private var pendingPageContext: AIChatPageContextData?
     private var pendingTermsAccepted = false
+    private var pendingSuggestionId: String?
     private var pendingRichPrompt: PendingRichPrompt?
+    /// Set only while `submitting(suggestionId:)` runs. A prompt that's queued keeps the id it was submitted with.
+    private var suggestionIdForSubmission: String?
     /// Selections as they were when a queued prompt was submitted, so editing chips while the frontend
     /// loads cannot change what that prompt carries.
     private var pendingSelections: [AIChatSelectionContextData]?
@@ -159,12 +173,14 @@ final class AIChatContextualWebViewController: UIViewController {
          unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature(),
          isFireTab: Bool = false,
          duckAiFireModeStorageHandler: DuckAiNativeStorageHandling? = nil,
+         usageContextProvider: UsageContextProviding,
          downloadHandler: DownloadHandling,
          getPageContext: PageContextAsyncProvider?,
          pixelHandler: AIChatContextualModePixelFiring,
          debugSettings: AIChatDebugSettingsHandling = AIChatDebugSettings(),
          userAgentManager: UserAgentManaging = DefaultUserAgentManager.shared,
          onboardingActivationRecorder: SubscriptionOnboardingActivationRecording,
+         onboardingExperimentMetricStore: SubscriptionOnboardingExperimentMetricStoring,
          utiHostInstaller: ((AIChatContextualWebViewController) -> AIChatContextualUTIHost?)? = nil) {
         self.aiChatSettings = aiChatSettings
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -174,6 +190,7 @@ final class AIChatContextualWebViewController: UIViewController {
         self.unifiedToggleInputFeature = unifiedToggleInputFeature
         self.isFireTab = isFireTab
         self.duckAiFireModeStorageHandler = duckAiFireModeStorageHandler
+        self.usageContextProvider = usageContextProvider
         self.downloadHandler = downloadHandler
         self.pixelHandler = pixelHandler
         self.debugSettings = debugSettings
@@ -183,9 +200,12 @@ final class AIChatContextualWebViewController: UIViewController {
         let productSurfaceTelemetry = PixelProductSurfaceTelemetry(featureFlagger: featureFlagger, pixelFiring: PixelKit.shared)
         self.aiChatContentHandler = AIChatContentHandler(
             aiChatSettings: aiChatSettings,
+            pixelMetricHandler: AIChatPixelMetricHandler(promptContextProvider: ContextualChatPromptPixelContext(),
+                                                         usageContextProvider: usageContextProvider),
             featureDiscovery: featureDiscovery,
             productSurfaceTelemetry: productSurfaceTelemetry,
             onboardingActivationRecorder: onboardingActivationRecorder,
+            onboardingExperimentMetricStore: onboardingExperimentMetricStore,
             unifiedToggleInputFeature: unifiedToggleInputFeature,
             debugSettings: debugSettings,
             getPageContext: getPageContext
@@ -207,6 +227,7 @@ final class AIChatContextualWebViewController: UIViewController {
         if shouldInstallUTIHost, let utiHostInstaller {
             utiHost = utiHostInstaller(self)
         }
+        promptFlowReporter = utiHost ?? makeStandalonePromptFlowReporter()
         aiChatContentHandler.fireAIChatTelemetry()
         setupURLObservation()
         setupDownloadHandler()
@@ -219,27 +240,68 @@ final class AIChatContextualWebViewController: UIViewController {
         }
     }
 
-    deinit {
-        let request = pendingRichPrompt?.tabAttachmentRequest
-        Task { @MainActor in
-            request?.cancel()
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFloatingInputInset()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if (parent as? AIChatContextualSheetViewController)?.isChangingSurface == true,
+           browserToolsPermissionPresenter?.preservesPermissionOnSurfaceChange == true {
+            return
         }
-        aiChatContentHandler.cancelPendingTabContextSubmission()
+        if browserToolsPermissionPresenter?.isPresentingPermission != true || parent?.isBeingDismissed == true || isMovingFromParent {
+            browserToolsWillLeaveScreen()
+        }
+    }
+
+    deinit {
+        let browserToolsScript = browserToolsScript
+        let request = pendingRichPrompt?.tabAttachmentRequest
+        let contentHandler = aiChatContentHandler
+        Task { @MainActor in
+            browserToolsScript?.detachBrowserTools()
+            request?.cancel()
+            contentHandler.cancelPendingTabContextSubmission()
+        }
         urlObservation?.invalidate()
     }
 
     // MARK: - Public Methods
 
+    /// Tags the prompts submitted inside `submit` with the suggestion chip they came from.
+    /// A prompt that's queued until the page is ready keeps the id and is delivered with it.
+    func submitting(suggestionId: String, _ submit: () -> Void) {
+        suggestionIdForSubmission = suggestionId
+        defer { suggestionIdForSubmission = nil }
+        deliver(suggestionId: suggestionId, submit)
+    }
+
+    /// The user script reads the id during the call that sends the prompt, so a prompt that goes out
+    /// later has to be sent inside the same kind of scope.
+    private func deliver(suggestionId: String?, _ send: () -> Void) {
+        guard let suggestionId, let aiChatUserScript else {
+            send()
+            return
+        }
+        aiChatUserScript.submitting(suggestionId: suggestionId, send)
+    }
+
     /// Queues prompt if web view not ready yet; otherwise submits immediately.
-    func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData? = nil, termsAccepted: Bool = false) {
+    /// `suggestionId` is for a caller that can't submit inside `submitting(suggestionId:)`.
+    func submitPrompt(_ prompt: String, pageContext: AIChatPageContextData? = nil, termsAccepted: Bool = false, suggestionId: String? = nil) {
         Logger.aiChat.debug("[ContextualWebVC] submitPrompt called - isPageReady: \(self.isPageReady), isContentHandlerReady: \(self.isContentHandlerReady)")
+        let suggestionId = suggestionId ?? suggestionIdForSubmission
         if pageContext != nil {
             utiHost?.notifyPromptDelivered()
         }
         if canDeliverPrompt {
             Logger.aiChat.debug("[ContextualWebVC] Submitting prompt immediately")
             let didSendBridgeMessage = aiChatContentHandler.canDispatchBridgeMessages
-            aiChatContentHandler.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
+            deliver(suggestionId: suggestionId) {
+                aiChatContentHandler.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
+            }
             utiHost?.promptDeliveryUpdated(wasQueued: false, didSendBridgeMessage: didSendBridgeMessage)
         } else {
             Logger.aiChat.debug("[ContextualWebVC] Queuing prompt as pending")
@@ -247,13 +309,13 @@ final class AIChatContextualWebViewController: UIViewController {
             pendingPrompt = prompt
             pendingPageContext = pageContext
             pendingTermsAccepted = termsAccepted
+            pendingSuggestionId = suggestionId
             pendingSelections = selectionsProvider?()
         }
     }
 
     func submitPrompt(_ prompt: String,
-                      images: [AIChatNativePrompt.NativePromptImage]?,
-                      files: [AIChatNativePrompt.NativePromptFile]?,
+                      attachments: AIChatPromptAttachments,
                       modelId: String?,
                       tools: [AIChatRAGTool]?,
                       pageContext: AIChatPageContextData? = nil,
@@ -261,29 +323,33 @@ final class AIChatContextualWebViewController: UIViewController {
                       tabAttachmentRequest: MultiTabAttachmentRequest? = nil,
                       termsAccepted: Bool = false) {
         Logger.aiChat.debug("[ContextualWebVC] submit rich prompt called - isPageReady: \(self.isPageReady), isContentHandlerReady: \(self.isContentHandlerReady)")
+        let suggestionId = suggestionIdForSubmission
         if canDeliverPrompt {
-            aiChatContentHandler.submitPrompt(prompt, images: images, files: files, modelId: modelId, tools: tools,
-                                             pageContext: pageContext, reasoningEffort: reasoningEffort,
-                                             tabAttachmentRequest: tabAttachmentRequest, termsAccepted: termsAccepted,
-                                             onPromptDispatched: { [weak self] in
-                self?.utiHost?.promptDeliveryUpdated(wasQueued: false, didSendBridgeMessage: true)
-            })
+            deliver(suggestionId: suggestionId) {
+                aiChatContentHandler.submitPrompt(prompt, attachments: attachments, modelId: modelId, tools: tools,
+                                                 pageContext: pageContext, reasoningEffort: reasoningEffort,
+                                                 tabAttachmentRequest: tabAttachmentRequest, termsAccepted: termsAccepted,
+                                                 onPromptDispatched: { [weak self] in
+                    self?.utiHost?.promptDeliveryUpdated(wasQueued: false, didSendBridgeMessage: true)
+                })
+            }
         } else {
             utiHost?.promptDeliveryUpdated(wasQueued: true, didSendBridgeMessage: nil)
             pendingRichPrompt?.tabAttachmentRequest?.cancel()
             pendingRichPrompt = PendingRichPrompt(prompt: prompt,
-                                                  images: images,
-                                                  files: files,
+                                                  attachments: attachments,
                                                   modelId: modelId,
                                                   tools: tools,
                                                   pageContext: pageContext,
                                                   reasoningEffort: reasoningEffort,
                                                   tabAttachmentRequest: tabAttachmentRequest,
-                                                  termsAccepted: termsAccepted)
+                                                  termsAccepted: termsAccepted,
+                                                  suggestionId: suggestionId)
             pendingSelections = selectionsProvider?()
             pendingPrompt = nil
             pendingPageContext = nil
             pendingTermsAccepted = false
+            pendingSuggestionId = nil
         }
     }
 
@@ -352,6 +418,37 @@ final class AIChatContextualWebViewController: UIViewController {
         webViewBottomConstraint = newConstraint
     }
 
+    func setFloatingInputView(_ inputView: UIView) {
+        if floatingInputView === inputView {
+            updateFloatingInputInset()
+            return
+        }
+        floatingInputView = inputView
+        if #available(iOS 26, *) {
+            let color = UIColor(singleUseColor: .duckAIWebViewBackground)
+            view.backgroundColor = color
+            webView.backgroundColor = color
+            webView.scrollView.backgroundColor = color
+            webView.underPageBackgroundColor = color
+            webView.isOpaque = false
+            webView.scrollView.bottomEdgeEffect.isHidden = true
+        }
+        view.setNeedsLayout()
+    }
+
+    private func updateFloatingInputInset() {
+        guard #available(iOS 26, *), let floatingInputView else { return }
+        let top = floatingInputView.convert(.zero, to: view).y
+        let height = max(0, view.bounds.maxY - top)
+        guard height != floatingInputObscuredHeight else { return }
+        floatingInputObscuredHeight = height
+        let insets = UIEdgeInsets(top: 0, left: 0, bottom: height, right: 0)
+        if webView.responds(to: #selector(setter: WKWebView.obscuredContentInsets)) {
+            webView.obscuredContentInsets = insets
+        }
+        DuckAIChatScrollInsetStyler.apply(insets, to: webView)
+    }
+
     func loadChatURL(_ url: URL) {
         cancelPendingTabAttachmentPrompt()
         let urlToLoad = chatURLForLoading(url)
@@ -361,6 +458,7 @@ final class AIChatContextualWebViewController: UIViewController {
         pendingPrompt = nil
         pendingPageContext = nil
         pendingTermsAccepted = false
+        pendingSuggestionId = nil
         pendingRichPrompt = nil
         pendingSelections = nil
         hasPendingChipContext = false
@@ -455,10 +553,12 @@ final class AIChatContextualWebViewController: UIViewController {
         } else if let prompt = pendingPrompt {
             let pageContext = pendingPageContext
             let termsAccepted = pendingTermsAccepted
+            let suggestionId = pendingSuggestionId
             pendingPrompt = nil
             pendingPageContext = nil
             pendingTermsAccepted = false
-            submitPromptNow(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
+            pendingSuggestionId = nil
+            submitPromptNow(prompt, pageContext: pageContext, termsAccepted: termsAccepted, suggestionId: suggestionId)
             pendingSelections = nil
         }
 
@@ -470,27 +570,30 @@ final class AIChatContextualWebViewController: UIViewController {
         }
     }
 
-    private func submitPromptNow(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool) {
+    private func submitPromptNow(_ prompt: String, pageContext: AIChatPageContextData?, termsAccepted: Bool, suggestionId: String?) {
         Logger.aiChat.debug("[ContextualWebVC] Submitting pending prompt now")
         let didSendBridgeMessage = aiChatContentHandler.canDispatchBridgeMessages
-        aiChatContentHandler.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
+        deliver(suggestionId: suggestionId) {
+            aiChatContentHandler.submitPrompt(prompt, pageContext: pageContext, termsAccepted: termsAccepted)
+        }
         utiHost?.promptDeliveryUpdated(wasQueued: nil, didSendBridgeMessage: didSendBridgeMessage)
     }
 
     private func submitPromptNow(_ richPrompt: PendingRichPrompt) {
         Logger.aiChat.debug("[ContextualWebVC] Submitting pending rich prompt now")
-        aiChatContentHandler.submitPrompt(richPrompt.prompt,
-                                         images: richPrompt.images,
-                                         files: richPrompt.files,
-                                         modelId: richPrompt.modelId,
-                                         tools: richPrompt.tools,
-                                         pageContext: richPrompt.pageContext,
-                                         reasoningEffort: richPrompt.reasoningEffort,
-                                         tabAttachmentRequest: richPrompt.tabAttachmentRequest,
-                                         termsAccepted: richPrompt.termsAccepted,
-                                         onPromptDispatched: { [weak self] in
-            self?.utiHost?.promptDeliveryUpdated(wasQueued: nil, didSendBridgeMessage: true)
-        })
+        deliver(suggestionId: richPrompt.suggestionId) {
+            aiChatContentHandler.submitPrompt(richPrompt.prompt,
+                                             attachments: richPrompt.attachments,
+                                             modelId: richPrompt.modelId,
+                                             tools: richPrompt.tools,
+                                             pageContext: richPrompt.pageContext,
+                                             reasoningEffort: richPrompt.reasoningEffort,
+                                             tabAttachmentRequest: richPrompt.tabAttachmentRequest,
+                                             termsAccepted: richPrompt.termsAccepted,
+                                             onPromptDispatched: { [weak self] in
+                self?.utiHost?.promptDeliveryUpdated(wasQueued: nil, didSendBridgeMessage: true)
+            })
+        }
     }
 
     // MARK: - URL Observation
@@ -547,7 +650,14 @@ extension AIChatContextualWebViewController: UserContentControllerDelegate {
     }
 
     func configureContentHandler(with userScript: AIChatUserScript) {
+        aiChatUserScript = userScript
         aiChatContentHandler.setup(with: userScript, webView: webView, displayMode: .contextual)
+        browserToolsScript = nil
+        if let browserToolsService, let browserToolsOwner, let browserToolScopeFactory {
+            browserToolsScript = userScript
+            userScript.bindBrowserTools(to: browserToolsService, owner: browserToolsOwner,
+                                       presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
+        }
         userScript.setContextualModePixelHandler(pixelHandler)
         utiHost?.bindToUserScript(userScript)
         isContentHandlerReady = true
@@ -555,9 +665,31 @@ extension AIChatContextualWebViewController: UserContentControllerDelegate {
     }
 }
 
+// MARK: - Browser Tools
+
+extension AIChatContextualWebViewController {
+    func browserToolsWillLeaveScreen() {
+        if let browserToolsScript { browserToolsService?.sourceWillDisappear(browserToolsScript) }
+    }
+
+    func detachBrowserTools() {
+        browserToolScopeFactory = nil
+        browserToolsOwner = nil
+        browserToolsService = nil
+        browserToolsScript?.detachBrowserTools()
+        browserToolsScript = nil
+    }
+}
+
 // MARK: - WKNavigationDelegate
 
 extension AIChatContextualWebViewController: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard webView === self.webView else { return }
+        browserToolsScript?.browserToolsDocumentDidCommit()
+        aiChatUserScript?.isAIChatPromoVisible = nil
+        aiChatUserScript?.aiChatStatusOnPage = nil
+    }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = navigationAction.request.url else { return .allow }
@@ -589,6 +721,12 @@ extension AIChatContextualWebViewController: WKNavigationDelegate {
         Logger.aiChat.debug("[ContextualWebVC] didFinish navigation - URL: \(webView.url?.shortDescription ?? "nil")")
         loadingView.stopAnimating()
         isPageReady = true
+        if #available(iOS 26, *), floatingInputView != nil {
+            DuckAIChatScrollInsetStyler.apply(
+                UIEdgeInsets(top: 0, left: 0, bottom: floatingInputObscuredHeight, right: 0),
+                to: webView
+            )
+        }
         submitPendingIfReady()
     }
 
@@ -605,7 +743,7 @@ extension AIChatContextualWebViewController: WKNavigationDelegate {
         let nsError = error as NSError
         guard nsError.code != NSURLErrorCancelled || nsError.domain != NSURLErrorDomain else { return }
 
-        utiHost?.pageLoadFailed(error: error)
+        promptFlowReporter?.pageLoadFailed(error: error)
     }
 }
 
@@ -614,14 +752,24 @@ extension AIChatContextualWebViewController: WKNavigationDelegate {
 extension AIChatContextualWebViewController {
 
     func notifySheetDismissed() {
-        utiHost?.sheetDismissed()
+        promptFlowReporter?.sheetDismissed()
     }
 
     func notifyInitialNativePromptSubmitted(hasPageContext: Bool) {
-        utiHost?.initialNativePromptSubmitted(hasPageContext: hasPageContext)
+        promptFlowReporter?.initialNativePromptSubmitted(hasPageContext: hasPageContext)
     }
 
     func notifyFrontendPromptSubmissionAcknowledged() {
-        utiHost?.frontendSubmissionAcknowledged()
+        promptFlowReporter?.frontendSubmissionAcknowledged()
+    }
+
+    func notifyChatStatusChanged(_ status: AIChatStatusValue) {
+        promptFlowReporter?.chatStatusChanged(status)
+    }
+
+    private func makeStandalonePromptFlowReporter() -> ContextualDuckAIPromptFlowReporting {
+        let instrumentation = DefaultDuckAIWideEventInstrumentation(wideEvent: AppDependencyProvider.shared.wideEvent,
+                                                                    usageContextProvider: usageContextProvider)
+        return ContextualDuckAIPromptFlowReporter(instrumentation: instrumentation, isFireMode: isFireTab)
     }
 }

@@ -81,6 +81,33 @@ final class SuggestionContainerViewModelTests: XCTestCase {
     // MARK: - Tests
 
     @MainActor
+    func testAutomaticCompletionIsDistinguishedFromSelectingTheSameRow() throws {
+        suggestionContainerViewModel.setUserStringValue("duck", userAppendedStringToTheEnd: true)
+        suggestionLoadingMock.completion?(SuggestionResult.aSuggestionResult, nil)
+
+        XCTAssertNotNil(suggestionContainerViewModel.selectedSuggestionViewModel)
+        XCTAssertTrue(suggestionContainerViewModel.isSelectionAutocompleted)
+
+        let row = try XCTUnwrap(suggestionContainerViewModel.selectedRowIndex)
+        suggestionContainerViewModel.selectRow(at: row)
+
+        XCTAssertNotNil(suggestionContainerViewModel.selectedSuggestionViewModel)
+        XCTAssertFalse(suggestionContainerViewModel.isSelectionAutocompleted)
+    }
+
+    @MainActor
+    func testClearingAutomaticCompletionResetsItsOrigin() {
+        suggestionContainerViewModel.setUserStringValue("duck", userAppendedStringToTheEnd: true)
+        suggestionLoadingMock.completion?(SuggestionResult.aSuggestionResult, nil)
+        XCTAssertTrue(suggestionContainerViewModel.isSelectionAutocompleted)
+
+        suggestionContainerViewModel.clearSelection()
+
+        XCTAssertFalse(suggestionContainerViewModel.isSelectionAutocompleted)
+        XCTAssertNil(suggestionContainerViewModel.selectedSuggestionViewModel)
+    }
+
+    @MainActor
     func testWhenSelectionIndexIsNilThenSelectedSuggestionViewModelIsNil() {
         let suggestionContainer = SuggestionContainer(
             historyProvider: HistoryProviderMock(),
@@ -209,6 +236,24 @@ final class SuggestionContainerViewModelTests: XCTestCase {
 
         suggestionContainerViewModel.selectPreviousIfPossible()
         XCTAssertNil(suggestionContainerViewModel.selectionIndex)
+    }
+
+    @MainActor
+    func testWhenSelectedSuggestionIsRemovedAndSameRowIsReselected_ThenSelectedSuggestionViewModelShowsNextSuggestion() {
+        let deleted = Suggestion.historyEntry(title: "Heyzine", url: URL(string: "https://heyzine.com")!, score: 2)
+        let next = Suggestion.historyEntry(title: "HackerRank", url: URL(string: "https://hackerrank.com")!, score: 1)
+        suggestionContainer.getSuggestions(for: "h")
+        suggestionLoadingMock.completion?(SuggestionResult(topHits: [deleted, next], duckduckgoSuggestions: [], localSuggestions: []), nil)
+        suggestionContainerViewModel.selectRow(at: 0)
+        XCTAssertEqual(suggestionContainerViewModel.selectedSuggestionViewModel?.suggestion, deleted)
+
+        suggestionContainerViewModel.isTopSuggestionSelectionExpected = false
+        suggestionContainer.getSuggestions(for: "h", useCachedData: true)
+        suggestionLoadingMock.completion?(SuggestionResult(topHits: [next], duckduckgoSuggestions: [], localSuggestions: []), nil)
+        suggestionContainerViewModel.selectRow(at: 0)
+
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 0)
+        XCTAssertEqual(suggestionContainerViewModel.selectedSuggestionViewModel?.suggestion, next)
     }
 
     @MainActor

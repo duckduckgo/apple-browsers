@@ -51,7 +51,7 @@ final class SiteBreakageDebugMenu: NSMenuItem {
             let signals = await networkSignalsProvider.currentSignals()
 
             let elapsedMilliseconds = Int(Date().timeIntervalSince(start) * 1000)
-            let details = signals.map(Self.description(for:)) ?? "Disabled: the `pageSignals` feature flag is off."
+            let details = Self.description(for: signals)
 
             showAlert(message: details + "\n• Generated in: \(elapsedMilliseconds) ms")
         }

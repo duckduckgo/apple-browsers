@@ -49,12 +49,12 @@ struct AutofillLoginDetailsView: View {
             switch viewModel.viewMode {
             case .edit:
                 editingContentView
-                    .listRowBackground(Color(singleUseColor: .groupedListContentBackground))
+                    .listRowBackground(Color(designSystemColor: .surfaceTertiary))
             case .view:
                 viewingContentView
             case .new:
                 editingContentView
-                    .listRowBackground(Color(singleUseColor: .groupedListContentBackground))
+                    .listRowBackground(Color(designSystemColor: .surfaceTertiary))
             }
         }
         .simultaneousGesture(
@@ -292,7 +292,7 @@ struct AutofillLoginDetailsView: View {
                 Text("Duck Address").label4Style()
                 Text(viewModel.privateEmailMessage)
                     .font(.footnote)
-                    .label4Style(design: .default, foregroundColorLight: Color(baseColor: .gray50), foregroundColorDark: Color(baseColor: .gray30))
+                    .modifier(Label4SubtitleStyle())
 
             }
             Spacer(minLength: Constants.textFieldImageSize)

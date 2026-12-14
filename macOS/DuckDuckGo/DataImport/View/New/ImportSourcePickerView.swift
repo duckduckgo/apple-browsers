@@ -27,6 +27,8 @@ import UIComponents
 struct ImportSourcePickerView: View {
     @StateObject private var viewModel: ImportSourcePickerViewModel
 
+    let availableSources: [DataImport.Source]
+    let selectedSource: DataImport.Source
     let selectedImportTypes: [DataImport.DataType]
     let selectableImportTypes: [DataImport.DataType]
 
@@ -39,9 +41,11 @@ struct ImportSourcePickerView: View {
          shouldShowSyncFeature: Bool,
          isPickerExpanded: Bool,
          onSourceSelected: @escaping (DataImport.Source) -> Void,
-         onTypeSelected: @escaping (DataImport.DataType, Bool) -> Void,
+         onTypesSelected: @escaping (Set<DataImport.DataType>) -> Void,
          onSyncSelected: @escaping () -> Void,
          onExpandedStateChanged: @escaping (Bool) -> Void) {
+        self.availableSources = availableSources
+        self.selectedSource = selectedSource
         self.selectedImportTypes = selectedImportTypes
         self.selectableImportTypes = selectableImportTypes
         self.onExpandedStateChanged = onExpandedStateChanged
@@ -53,7 +57,7 @@ struct ImportSourcePickerView: View {
             shouldShowSyncButton: shouldShowSyncFeature,
             initialPickerExpanded: isPickerExpanded,
             onSourceSelected: onSourceSelected,
-            onTypeSelected: onTypeSelected,
+            onTypesSelected: onTypesSelected,
             onSyncSelected: onSyncSelected
         ))
     }
@@ -83,6 +87,12 @@ struct ImportSourcePickerView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
+        .onChange(of: availableSources) { newValue in
+            viewModel.updateAvailableImportSources(newValue)
+        }
+        .onChange(of: selectedSource) { newValue in
+            viewModel.updateSelectedSource(newValue)
+        }
         .onChange(of: selectableImportTypes) { newValue in
             viewModel.updateSelectableImportTypes(newValue)
         }
@@ -100,13 +110,7 @@ struct ImportSourcePickerView: View {
             Text(UserText.importChooseSourceTitle)
                 .font(.title2.weight(.semibold))
                 .padding(.top, 20)
-            if viewModel.selectedSource.isSafari || viewModel.selectedSource.isBrowser == false {
-                Text(UserText.importDataImportTypeTitleSelected)
-                    .font(.body)
-                    .foregroundColor(Color(designSystemColor: .textSecondary))
-            } else {
-                typeSelectionButton
-            }
+            typeSelectionButton
         }
     }
 

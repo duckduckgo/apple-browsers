@@ -21,7 +21,6 @@ import SwiftUI
 import VPN
 import Subscription
 import Core
-import FeatureFlags_iOS
 import PixelKit
 
 struct NetworkProtectionRootView: View {
@@ -35,12 +34,7 @@ struct NetworkProtectionRootView: View {
         let tunnelController = AppDependencyProvider.shared.networkProtectionTunnelController
         _statusViewModel = StateObject(wrappedValue: NetworkProtectionStatusViewModel(
             tunnelController: tunnelController,
-            entryContextProvider: {
-                VPNConnectionWideEventData.EntryContext(
-                    source: source,
-                    localTokenState: subscriptionManager.localTokenState()
-                )
-            },
+            screenSource: source,
             settings: AppDependencyProvider.shared.vpnSettings,
             statusObserver: AppDependencyProvider.shared.connectionObserver,
             serverInfoObserver: AppDependencyProvider.shared.serverInfoObserver,
@@ -52,8 +46,6 @@ struct NetworkProtectionRootView: View {
             subscriptionManager: subscriptionManager,
             vpnMetadataCollector: DefaultVPNMetadataCollector(),
             dbpMetadataCollector: DefaultDBPMetadataCollector(),
-            isPaidAIChatFeatureEnabled: { AppDependencyProvider.shared.featureFlagger.isFeatureOn(.paidAIChat) },
-            isProTierPurchaseEnabled: { AppDependencyProvider.shared.featureFlagger.isFeatureOn(.allowProTierPurchase) },
             source: .vpn))
     }
 
@@ -64,26 +56,5 @@ struct NetworkProtectionRootView: View {
                 PixelKit.fire(Pixel.Event.subscriptionVPNSettings,
                               options: .parameters(self.statusViewModel.featureDiscovery.addToParams([:], forFeature: .vpn)))
             }
-    }
-}
-
-private extension VPNConnectionWideEventData.EntryContext {
-
-    init(source: VPNConnectionWideEventData.ScreenSource,
-         localTokenState: LocalSubscriptionTokenState) {
-        let tokenState: VPNConnectionWideEventData.TokenState
-        switch localTokenState {
-        case .present:
-            tokenState = .present
-        case .missing:
-            tokenState = .missing
-        case .readError:
-            tokenState = .readError
-        }
-
-        self.init(
-            source: source,
-            tokenState: tokenState
-        )
     }
 }

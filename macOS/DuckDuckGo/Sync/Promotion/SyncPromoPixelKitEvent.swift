@@ -61,4 +61,6 @@ enum SyncDeviceButtonTouchpoint: String {
     case dataImportFinish
     case aiChat
     case nextStepsCard
+    case typedURLDuckCom = "typed_url_duck_com"
+    case typedURLDuckAI = "typed_url_duck_ai"
 }

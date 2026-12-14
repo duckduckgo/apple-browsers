@@ -112,13 +112,11 @@ final class AutoconsentMessageHandlerDelegateTests: XCTestCase {
             "consentManaged": true,
             "cosmetic": false,
             "optoutFailed": false,
-            "selftestFailed": nil as Any?,
+            "selftestFailed": Optional<Any>.none as Any,
             "consentReloadLoop": false,
             "consentRule": "test-rule",
             "consentHeuristicEnabled": true,
             "cpmStage": "popup_found",
-            "cpmErrors": "multiple_cmps,tab_refreshDashboardState",
-            "cpmQueueSize": 2,
             "cpmConfigVersion": "123"
         ]
         let params: [String: Any] = [
@@ -146,41 +144,7 @@ final class AutoconsentMessageHandlerDelegateTests: XCTestCase {
             XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.cosmetic, false)
             XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.consentRule, "test-rule")
             XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.cpmStage, "popup_found")
-            XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.cpmErrors, "multiple_cmps,tab_refreshDashboardState")
-            XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.cpmQueueSize, 2)
             XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.cpmConfigVersion, "123")
-        case .failure(let error):
-            XCTFail("Expected success but got failure: \(error)")
-        case .noHandler:
-            XCTFail("Expected success but got noHandler")
-        }
-    }
-
-    func testRefreshDashboardStateCapsCPMErrors() async {
-        let longErrors = String(repeating: "a", count: 300)
-        let consentStatus: [String: Any] = [
-            "consentManaged": false,
-            "cpmErrors": longErrors
-        ]
-        let params: [String: Any] = [
-            "url": "https://example.com/articles/one",
-            "consentStatus": consentStatus
-        ]
-        let message = WebExtensionMessage(
-            featureName: Self.testFeatureName,
-            method: "refreshCpmDashboardState",
-            id: nil,
-            params: params,
-            context: nil,
-            extensionIdentifier: Self.testExtensionIdentifier
-        )
-
-        let result = await handler.handleMessage(message)
-
-        switch result {
-        case .success:
-            XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.cpmErrors?.count, 255)
-            XCTAssertEqual(mockDelegate.dashboardRefreshed?.1.cpmErrors, String(longErrors.prefix(255)))
         case .failure(let error):
             XCTFail("Expected success but got failure: \(error)")
         case .noHandler:
@@ -218,6 +182,61 @@ final class AutoconsentMessageHandlerDelegateTests: XCTestCase {
         case .noHandler:
             XCTFail("Expected success but got noHandler")
         }
+    }
+
+    func testReportCpmCoverage() async {
+        let message = WebExtensionMessage(
+            featureName: Self.testFeatureName,
+            method: "reportCpmCoverage",
+            id: nil,
+            params: ["unhandled": 3, "pages": 7, "siteRank": "top10k"],
+            context: nil,
+            extensionIdentifier: Self.testExtensionIdentifier
+        )
+
+        let result = await handler.handleMessage(message)
+
+        guard case .success(let response) = result else { return XCTFail("Expected success but got \(result)") }
+        XCTAssertEqual((response as? [String: Any])?["response"] as? String, "ok")
+        XCTAssertEqual(mockDelegate.coverageReported?.counts, CPMCoverageCounts(unhandled: 3, pages: 7))
+        XCTAssertEqual(mockDelegate.coverageReported?.siteRank, .top10k)
+    }
+
+    func testReportCpmCoverageWithoutSiteRankOrWithUnknownSiteRank() async {
+        for siteRank in [nil, "unexpected"] as [String?] {
+            var params: [String: Any] = ["unhandled": 0, "pages": 1]
+            params["siteRank"] = siteRank
+            let message = WebExtensionMessage(
+                featureName: Self.testFeatureName,
+                method: "reportCpmCoverage",
+                id: nil,
+                params: params,
+                context: nil,
+                extensionIdentifier: Self.testExtensionIdentifier
+            )
+
+            _ = await handler.handleMessage(message)
+
+            XCTAssertEqual(mockDelegate.coverageReported?.counts, CPMCoverageCounts(unhandled: 0, pages: 1))
+            XCTAssertNil(mockDelegate.coverageReported?.siteRank)
+            mockDelegate.coverageReported = nil
+        }
+    }
+
+    func testReportCpmCoverageFailsWhenCountsAreMissing() async {
+        let message = WebExtensionMessage(
+            featureName: Self.testFeatureName,
+            method: "reportCpmCoverage",
+            id: nil,
+            params: ["pages": 1],
+            context: nil,
+            extensionIdentifier: Self.testExtensionIdentifier
+        )
+
+        let result = await handler.handleMessage(message)
+
+        guard case .failure = result else { return XCTFail("Expected failure but got \(result)") }
+        XCTAssertNil(mockDelegate.coverageReported)
     }
 
     func testHandleCookiePopup() async {
@@ -261,6 +280,7 @@ final class MockAutoconsentDelegate: AutoconsentMessageHandlerDelegate {
     var dashboardRefreshed: (URL, ConsentStatusInfo)?
     var popupHandled: CookiePopupHandledInfo?
     var pixelSent: PixelInfo?
+    var coverageReported: (counts: CPMCoverageCounts, siteRank: CPMSiteRank?)?
 
     func showCookiePopupAnimation(topUrl: URL, isCosmetic: Bool) {
         animationShown = (topUrl, isCosmetic)
@@ -276,5 +296,9 @@ final class MockAutoconsentDelegate: AutoconsentMessageHandlerDelegate {
 
     func sendPixel(_ pixelInfo: PixelInfo) {
         pixelSent = pixelInfo
+    }
+
+    func reportCPMCoverage(counts: CPMCoverageCounts, siteRank: CPMSiteRank?) {
+        coverageReported = (counts, siteRank)
     }
 }

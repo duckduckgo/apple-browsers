@@ -21,7 +21,19 @@ import Foundation
 import PixelKit
 import QuartzCore
 
-final class DataClearingPixelsReporter {
+protocol DataClearingInstrumentation {
+    @MainActor func fireRetriggerPixelIfNeeded(request: FireRequest)
+    @MainActor func burnDidStart(request: FireRequest)
+    @MainActor func fireDroppedBurnPixel(request: FireRequest)
+    func fireUserActionBeforeCompletionPixel()
+    func fireSingleTabBurnRequested(dropped: Bool)
+    func fireSingleTabBurnFinished(measurement: DataClearingPixelsReporter.Measurement, tabClosure: TimeInterval?)
+    func beginMeasurement() -> DataClearingPixelsReporter.Measurement
+    func duration(of measurement: DataClearingPixelsReporter.Measurement) -> TimeInterval
+    func fireDataClearingCompletionPixel(_ pixel: DataClearingCompletionPixels)
+}
+
+final class DataClearingPixelsReporter: DataClearingInstrumentation {
 
     var timeProvider: () -> CFTimeInterval
     private let pixelFiring: PixelFiring?
@@ -61,8 +73,11 @@ final class DataClearingPixelsReporter {
 
     /// Marks the start of a burn, so `fireDroppedBurnPixel` can report how long it had been running.
     @MainActor
-    func burnDidStart() {
+    func burnDidStart(request: FireRequest) {
         currentBurnMeasurement = beginMeasurement()
+        if let confirmationUI = request.confirmationUI {
+            pixelFiring?.fire(DataClearingPixels.burnStarted(confirmationUI: confirmationUI), frequency: .standard)
+        }
     }
 
     /// Fires when a burn request is dropped because another burn is still in progress.
@@ -76,7 +91,17 @@ final class DataClearingPixelsReporter {
     }
 
     func fireUserActionBeforeCompletionPixel() {
-        pixelFiring?.fire(DataClearingPixels.userActionBeforeCompletion, frequency: .standard)
+        pixelFiring?.fire(DataClearingPixels.userActionBeforeCompletion, frequency: .dailyAndStandard)
+    }
+
+    func fireSingleTabBurnRequested(dropped: Bool) {
+        pixelFiring?.fire(SingleTabBurnPixels.requested(dropped: dropped), frequency: .standard)
+    }
+
+    func fireSingleTabBurnFinished(measurement: Measurement, tabClosure: TimeInterval?) {
+        pixelFiring?.fire(SingleTabBurnPixels.finished(duration: .init(seconds: duration(of: measurement)),
+                                                     tabClosure: tabClosure.map { .init(seconds: $0) }),
+                          frequency: .standard)
     }
 
     // MARK: - Data Clearing Completion

@@ -916,5 +916,45 @@
 			<string>%2$@ трекера</string>
 		</dict>
 	</dict>
+	<key>duckai.text-selection.word-count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@words@</string>
+		<key>words</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%1$d слово</string>
+			<key>few</key>
+			<string>%1$d слова</string>
+			<key>many</key>
+			<string>%1$d слов</string>
+			<key>other</key>
+			<string>%1$d сл.</string>
+		</dict>
+	</dict>
+	<key>browsing.menu.item.with.new.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@, %2$#@items@</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%2$d новая</string>
+			<key>few</key>
+			<string>%2$d новых</string>
+			<key>many</key>
+			<string>%2$d новых</string>
+			<key>other</key>
+			<string>%2$d новых</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

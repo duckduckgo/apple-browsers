@@ -26,7 +26,7 @@ public class VPNConnectionWideEventData: WideEventData {
         featureName: "vpn-connection",
         mobileMetaType: "ios-vpn-connection",
         desktopMetaType: "macos-vpn-connection",
-        version: "1.3.0"
+        version: "1.3.1"
     )
 
     public static let connectionTimeout: TimeInterval = .minutes(15)
@@ -165,6 +165,8 @@ extension VPNConnectionWideEventData {
         case widget
         case shortcut
         case notification
+        case subscriptionOnboarding = "subscription_onboarding"
+        case appOnboarding = "app_onboarding"
     }
 
     public enum TokenState: String, Codable, CaseIterable, Equatable {

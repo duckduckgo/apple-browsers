@@ -21,10 +21,9 @@ import AppKit
 import FeatureFlags_macOS
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 @MainActor
 final class AIChatOmnibarDuckAILogoLayoutTests: XCTestCase {
@@ -152,7 +151,7 @@ final class AIChatOmnibarDuckAILogoLayoutTests: XCTestCase {
             featureFlagger: featureFlagger,
             aiChatMenuConfig: MockAIChatConfig()
         )
-        let themeManager = ThemeManager(appearancePreferences: appearancePreferences, featureFlagger: featureFlagger)
+        let themeManager = ThemeManager(appearancePreferences: appearancePreferences)
 
         let omnibarController = AIChatOmnibarController(
             aiChatTabOpener: MockAIChatTabOpener(),

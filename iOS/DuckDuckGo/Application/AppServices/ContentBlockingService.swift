@@ -18,9 +18,11 @@
 //
 
 import AIChat
+import BrowserServicesKit
 import ContentBlocking
 import Persistence
 import PrivacyConfig
+import SegmentSkipPrefixList
 import Core
 import DDGSync
 import WebExtensions
@@ -30,6 +32,7 @@ final class ContentBlockingService {
     public let common: ContentBlocking
     public let updating: ContentBlockingUpdating
     public let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
+    public let segmentSkipPreferences: SegmentSkipPreferences
     public let duckAiNativeStorageHandler: DuckAiNativeStorageHandling?
     public let fireModeStorageController: FireModeNativeStorageController?
     public let adBlockingAvailability: AdBlockingAvailabilityProviding
@@ -37,16 +40,21 @@ final class ContentBlockingService {
 
     init(appSettings: AppSettings,
          contentBlocking: ContentBlocking,
+         featureFlagger: FeatureFlagger,
          sync: DDGSyncing,
          fireproofing: Fireproofing,
          contentScopeExperimentsManager: ContentScopeExperimentsManaging,
          internalUserDecider: InternalUserDecider,
          syncErrorHandler: SyncErrorHandler,
          keyValueStore: ThrowingKeyValueStoring,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager,
          webExtensionAvailability: WebExtensionAvailabilityProviding? = nil,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
          fireModeStorageController: FireModeNativeStorageController? = nil,
-         adBlockingAvailability: AdBlockingAvailabilityProviding) {
+         adBlockingAvailability: AdBlockingAvailabilityProviding,
+         aiChatBonusOffer: AIChatBonusOfferDependencies,
+         aiChatLocalModel: AIChatLocalModelDependencies? = nil,
+         isBlankFrameOptimizationEnabled: Bool) {
 
         self.duckAiNativeStorageHandler = duckAiNativeStorageHandler
         self.fireModeStorageController = fireModeStorageController
@@ -61,9 +69,16 @@ final class ContentBlockingService {
                                                                            contentScopeExperimentsManager: contentScopeExperimentsManager,
                                                                            internalUserDecider: internalUserDecider,
                                                                            syncErrorHandler: syncErrorHandler,
-                                                                           webExtensionAvailability: webExtensionAvailability)
+                                                                           webExtensionAvailability: webExtensionAvailability,
+                                                                           aiChatBonusOffer: aiChatBonusOffer,
+                                                                           aiChatLocalModel: aiChatLocalModel,
+                                                                           segmentSkipPrefixList: segmentSkipPrefixList,
+                                                                           isBlankFrameOptimizationEnabled: isBlankFrameOptimizationEnabled)
 
+        segmentSkipPreferences = SegmentSkipPreferences(store: keyValueStore)
         updating = ContentBlockingUpdating(userScriptsDependencies: userScriptsDependencies,
-                                           duckAiNativeStorageHandler: duckAiNativeStorageHandler)
+                                           featureFlagger: featureFlagger,
+                                           duckAiNativeStorageHandler: duckAiNativeStorageHandler,
+                                           segmentSkipPreferences: segmentSkipPreferences)
     }
 }

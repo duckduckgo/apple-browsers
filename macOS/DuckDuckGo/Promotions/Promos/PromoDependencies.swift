@@ -33,6 +33,8 @@ struct PromoDependencies {
     let isOnboardingCompletedProvider: () -> Bool
     let activeRemoteMessageModel: ActiveRemoteMessageModel
     let defaultBrowserAndDockPromptService: DefaultBrowserAndDockPromptService
+    let userChurnService: UserChurnStateProviding
+    let defaultBrowserWinBackConfirmationMonitor: DefaultBrowserConfirmationMonitoring
     let sessionRestoreCoordinator: SessionRestorePromptCoordinating
     let subscriptionPromoDelegate: FireWindowSubscriptionPromoDelegate
     let featureFlagger: FeatureFlagger
@@ -54,4 +56,6 @@ struct PromoDependencies {
     let syncSetupAutofillPromoManager: SyncPromoManager
     let bookmarksBarSyncPromoDelegate: BookmarksBarSyncPromoDelegate
     let bookmarkAddedSyncPromoDelegate: BookmarkAddedSyncPromoDelegate
+    let bookmarksEmptyStatePromoDelegate: BookmarksEmptyStatePromoDelegate
+    let autofillEmptyStatePromoDelegate: AutofillEmptyStatePromoDelegate
 }

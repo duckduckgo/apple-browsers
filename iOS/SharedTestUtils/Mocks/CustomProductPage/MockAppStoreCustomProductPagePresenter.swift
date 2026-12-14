@@ -25,6 +25,8 @@ final class MockAppStoreCustomProductPagePresenter: UIViewController, AppStoreCu
 
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource) {}
 
+    func openAIChat(sharedContentID: UUID, source: AIChatEntryPointSource) {}
+
     func openAIChat(
         source: AIChatEntryPointSource,
         _ query: String?,
@@ -34,11 +36,11 @@ final class MockAppStoreCustomProductPagePresenter: UIViewController, AppStoreCu
         tools: [AIChatRAGTool]?,
         modelId: String?,
         reasoningEffort: AIChat.AIChatReasoningEffort?,
-        images: [AIChatNativePrompt.NativePromptImage]?,
-        files: [AIChat.AIChatNativePrompt.NativePromptFile]?,
+        attachments: AIChatPromptAttachments,
         reportsNewTab: Bool?,
         forcesNewTab: Bool,
         fromDeepLink: Bool,
-        termsAccepted: Bool
+        termsAccepted: Bool,
+        nativePromptFlow: DuckAIPromptFlowStart?
     ) {}
 }

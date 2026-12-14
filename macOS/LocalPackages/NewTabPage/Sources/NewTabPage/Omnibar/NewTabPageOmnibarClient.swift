@@ -30,6 +30,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         case getSuggestions = "omnibar_getSuggestions"
         case submitSearch = "omnibar_submitSearch"
         case onConfigUpdate = "omnibar_onConfigUpdate"
+        case onUserDefaultModelChange = "omnibar_onUserDefaultModelChange"
         case openSuggestion = "omnibar_openSuggestion"
         case submitChat = "omnibar_submitChat"
         case getAiChats = "omnibar_getAiChats"
@@ -50,9 +51,14 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         case attachmentPrivacyDisclaimerShown = "omnibar_attachmentPrivacyDisclaimerShown"
         case openAttachmentPrivacyLearnMore = "omnibar_openAttachmentPrivacyLearnMore"
         case selectUsageLimitsCta = "omnibar_selectUsageLimitsCta"
+        case selectModel = "omnibar_selectModel"
+        case selectReasoningEffort = "omnibar_selectReasoningEffort"
         case launcherPromoShown = "omnibar_launcherPromoShown"
         case selectLauncherPromoCta = "omnibar_selectLauncherPromoCta"
         case dismissLauncherPromo = "omnibar_dismissLauncherPromo"
+        case captureScreenshot = "omnibar_captureScreenshot"
+        case promptSuggestionsShown = "omnibar_promptSuggestionsShown"
+        case promptSuggestionClicked = "omnibar_promptSuggestionClicked"
     }
 
     private let configProvider: NewTabPageOmnibarConfigProviding
@@ -62,6 +68,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
     private let actionHandler: NewTabPageOmnibarActionsHandling
     private let tabsProvider: NewTabPageOmnibarTabsProviding
     private let subscriptionDialogPresenter: NewTabPageOmnibarSubscriptionDialogPresenting?
+    private let screenshotProvider: NewTabPageOmnibarScreenshotProviding?
     private var createImageModelSwitch: NewTabPageDataModel.OmnibarCreateImageModelSwitch?
     private var cancellables = Set<AnyCancellable>()
 
@@ -72,7 +79,8 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
                 modelsProvider: NewTabPageOmnibarModelsProviding? = nil,
                 actionHandler: NewTabPageOmnibarActionsHandling,
                 tabsProvider: NewTabPageOmnibarTabsProviding,
-                subscriptionDialogPresenter: NewTabPageOmnibarSubscriptionDialogPresenting? = nil) {
+                subscriptionDialogPresenter: NewTabPageOmnibarSubscriptionDialogPresenting? = nil,
+                screenshotProvider: NewTabPageOmnibarScreenshotProviding? = nil) {
         self.configProvider = configProvider
         self.suggestionsProvider = suggestionsProvider
         self.aiChatsProvider = aiChatsProvider
@@ -80,6 +88,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         self.actionHandler = actionHandler
         self.tabsProvider = tabsProvider
         self.subscriptionDialogPresenter = subscriptionDialogPresenter
+        self.screenshotProvider = screenshotProvider
         super.init()
 
         Publishers.MergeMany(
@@ -98,7 +107,11 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             configProvider.usageLimitsPublisher.map { _ in () }.eraseToAnyPublisher(),
             configProvider.requiresAiTermsAcceptancePublisher.map { _ in () }.eraseToAnyPublisher(),
             configProvider.attachmentPrivacyDisclaimerPublisher.eraseToAnyPublisher(),
-            configProvider.launcherPromoPublisher.eraseToAnyPublisher()
+            configProvider.launcherPromoPublisher.eraseToAnyPublisher(),
+            configProvider.suggestedPromptsPublisher.eraseToAnyPublisher(),
+            configProvider.promptSuggestionsPublisher,
+            configProvider.pastedTextConfigPublisher,
+            screenshotProvider?.configChangesPublisher ?? Empty<Void, Never>().eraseToAnyPublisher()
         )
         .sink { [weak self] _ in
             Task { @MainActor in
@@ -112,6 +125,14 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             .sink { [weak self] _ in
                 Task { @MainActor in
                     await self?.refreshModelsAndNotify()
+                }
+            }
+            .store(in: &cancellables)
+
+        configProvider.userDefaultModelChangesPublisher
+            .sink { [weak self] in
+                Task { @MainActor in
+                    self?.pushMessage(named: MessageName.onUserDefaultModelChange.rawValue, params: nil)
                 }
             }
             .store(in: &cancellables)
@@ -151,9 +172,14 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             MessageName.attachmentPrivacyDisclaimerShown.rawValue: { [weak self] in try await self?.attachmentPrivacyDisclaimerShown(params: $0, original: $1) },
             MessageName.openAttachmentPrivacyLearnMore.rawValue: { [weak self] in try await self?.openAttachmentPrivacyLearnMore(params: $0, original: $1) },
             MessageName.selectUsageLimitsCta.rawValue: { [weak self] in try await self?.selectUsageLimitsCta(params: $0, original: $1) },
+            MessageName.selectModel.rawValue: { [weak self] in try await self?.selectModel(params: $0, original: $1) },
+            MessageName.selectReasoningEffort.rawValue: { [weak self] in try await self?.selectReasoningEffort(params: $0, original: $1) },
             MessageName.launcherPromoShown.rawValue: { [weak self] in try await self?.launcherPromoShown(params: $0, original: $1) },
             MessageName.selectLauncherPromoCta.rawValue: { [weak self] in try await self?.selectLauncherPromoCta(params: $0, original: $1) },
-            MessageName.dismissLauncherPromo.rawValue: { [weak self] in try await self?.dismissLauncherPromo(params: $0, original: $1) }
+            MessageName.dismissLauncherPromo.rawValue: { [weak self] in try await self?.dismissLauncherPromo(params: $0, original: $1) },
+            MessageName.captureScreenshot.rawValue: { [weak self] in try await self?.captureScreenshot(params: $0, original: $1) },
+            MessageName.promptSuggestionsShown.rawValue: { [weak self] in try await self?.promptSuggestionsShown(params: $0, original: $1) },
+            MessageName.promptSuggestionClicked.rawValue: { [weak self] in try await self?.promptSuggestionClicked(params: $0, original: $1) }
         ])
     }
 
@@ -161,9 +187,12 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
     private func getConfig(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         let aiModelSections = await modelsProvider?.fetchAIModelSections()
         let customize = configProvider.customizeResponsesState(requestingWebView: original.webView)
+        // A loading page starts a new prompt.
+        configProvider.defaultModelNudgeInputLeft()
         // An NTP that loads already in Duck.ai mode never sends `setConfig`, so it needs its own read.
         if configProvider.mode == .ai {
             configProvider.refreshUsageLimits(requestingWebView: original.webView)
+            configProvider.defaultModelNudgeInputShown(requestingWebView: original.webView)
         }
         return NewTabPageDataModel.OmnibarConfig(
             mode: configProvider.mode,
@@ -194,7 +223,15 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             createImageModelSwitch: createImageModelSwitch,
             usageLimits: configProvider.usageLimits(),
             requiresAiTermsAcceptance: configProvider.requiresAiTermsAcceptance,
-            launcherPromo: configProvider.launcherPromo()
+            launcherPromo: configProvider.launcherPromo(),
+            showSuggestedPrompts: configProvider.showSuggestedPrompts,
+            screenshotModes: screenshotProvider?.screenshotModes,
+            enablePastedAttachments: screenshotProvider?.enablePastedAttachments,
+            enablePastedText: configProvider.isPastedTextEnabled,
+            pastedTextLimits: configProvider.pastedTextLimits,
+            enablePerTabModelPick: configProvider.isModelPickPerTab,
+            imageGenerationModelId: perTabImageGenerationModelId,
+            promptSuggestions: configProvider.promptSuggestions
         )
     }
 
@@ -206,11 +243,24 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         configProvider.mode = config.mode
         if config.mode == .ai {
             configProvider.refreshUsageLimits(requestingWebView: original.webView)
+            configProvider.defaultModelNudgeInputShown(requestingWebView: original.webView)
+        } else {
+            configProvider.defaultModelNudgeInputLeft()
         }
         configProvider.isAIChatShortcutEnabled = config.enableAi
         if let showCustomizePopover = config.showCustomizePopover {
             configProvider.showCustomizePopover = showCustomizePopover
         }
+        // With per-tab picks the model fields only echo the default.
+        if !configProvider.isModelPickPerTab {
+            persistModelPick(from: config)
+        }
+        return nil
+    }
+
+    /// Web echoes the whole config, so a shared pick arrives here with every other setting.
+    @MainActor
+    private func persistModelPick(from config: NewTabPageDataModel.OmnibarConfig) {
         if let selectedModelId = config.selectedModelId {
             let item = matchedItem(forModelId: selectedModelId)
             // Reject a model we know is gated; an unmatched id (sections not fetched yet) passes through.
@@ -225,6 +275,29 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             }
         }
         persistReasoningEffort(from: config)
+    }
+
+    /// Only a page that keeps per-tab picks switches a tab's model for Create Image itself.
+    @MainActor
+    private var perTabImageGenerationModelId: String? {
+        configProvider.isModelPickPerTab ? configProvider.preferredImageGenerationModelId : nil
+    }
+
+    @MainActor
+    private func selectModel(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let action: NewTabPageDataModel.OmnibarSelectModelAction = DecodableHelper.decode(from: params) else {
+            return nil
+        }
+        configProvider.modelPicked(modelId: action.modelId, previousModelId: action.previousModelId)
+        return nil
+    }
+
+    @MainActor
+    private func selectReasoningEffort(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let action: NewTabPageDataModel.OmnibarSelectReasoningEffortAction = DecodableHelper.decode(from: params) else {
+            return nil
+        }
+        configProvider.reasoningEffortPicked(action.reasoningEffort)
         return nil
     }
 
@@ -283,7 +356,15 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             createImageModelSwitch: createImageModelSwitch,
             usageLimits: configProvider.usageLimits(),
             requiresAiTermsAcceptance: configProvider.requiresAiTermsAcceptance,
-            launcherPromo: configProvider.launcherPromo()
+            launcherPromo: configProvider.launcherPromo(),
+            showSuggestedPrompts: configProvider.showSuggestedPrompts,
+            screenshotModes: screenshotProvider?.screenshotModes,
+            enablePastedAttachments: screenshotProvider?.enablePastedAttachments,
+            enablePastedText: configProvider.isPastedTextEnabled,
+            pastedTextLimits: configProvider.pastedTextLimits,
+            enablePerTabModelPick: configProvider.isModelPickPerTab,
+            imageGenerationModelId: perTabImageGenerationModelId,
+            promptSuggestions: configProvider.promptSuggestions
         )
         pushMessage(named: MessageName.onConfigUpdate.rawValue, params: config)
     }
@@ -342,6 +423,9 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
         } else {
             action.toolChoice
         }
+        if !isUpdatedImageGenerationSubmission {
+            configProvider.defaultModelNudgeChatSubmitted(modelId: modelId)
+        }
         await actionHandler.submitChat(
             action.chat,
             target: action.target,
@@ -352,11 +436,42 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             reasoningEffort: isUpdatedImageGenerationSubmission ? nil : reasoningEffortForSubmission(action: action),
             pageContexts: action.pageContext,
             files: action.files,
+            textPasted: configProvider.isPastedTextEnabled ? action.textPasted : nil,
             aiTermsAccepted: action.aiTermsAccepted == true
         )
+        if let suggestedPromptId = action.suggestedPromptId {
+            actionHandler.suggestedPromptSubmitted(promptId: suggestedPromptId)
+        }
+        // Chip and typed prompts both count toward hiding the chips; voice chats don't. Only counted
+        // while the chips are on, so prompts sent with the feature off don't use them up.
+        if configProvider.showSuggestedPrompts, action.mode != AIChatNativePrompt.voiceMode {
+            configProvider.suggestedPromptsPromptCount += 1
+        }
         if action.launcherPromoVisible == true {
             configProvider.launcherPromoIgnored()
         }
+        if let promptSuggestion = action.promptSuggestion, let set = promptSuggestion.chipSet, let id = promptSuggestion.id {
+            configProvider.promptSuggestionSent(set: set, id: id)
+        }
+        return nil
+    }
+
+    @MainActor
+    private func promptSuggestionsShown(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let action: NewTabPageDataModel.OmnibarPromptSuggestionsShownAction = DecodableHelper.decode(from: params) else {
+            return nil
+        }
+        configProvider.promptSuggestionsShown(set: action.set)
+        return nil
+    }
+
+    @MainActor
+    private func promptSuggestionClicked(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let ref: NewTabPageDataModel.OmnibarPromptSuggestionRef = DecodableHelper.decode(from: params),
+              let set = ref.chipSet, let id = ref.id else {
+            return nil
+        }
+        configProvider.promptSuggestionClicked(set: set, id: id)
         return nil
     }
 
@@ -383,7 +498,7 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
               let request: NewTabPageDataModel.OmnibarSetImageGenerationActive = DecodableHelper.decode(from: params) else {
             return nil
         }
-        createImageModelSwitch = request.active ? configProvider.activateImageGeneration() : nil
+        createImageModelSwitch = request.active ? configProvider.activateImageGeneration(fromModelId: request.modelId) : nil
         notifyConfigUpdated()
         return nil
     }
@@ -464,6 +579,15 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: nil)
         }
         return NewTabPageDataModel.OmnibarGetTabContentResponse(pageContext: await tabsProvider.tabContent(tabId: request.tabId, requestingWebView: original.webView))
+    }
+
+    @MainActor
+    private func captureScreenshot(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let screenshotProvider,
+              let request: NewTabPageDataModel.OmnibarCaptureScreenshotRequest = DecodableHelper.decode(from: params) else {
+            return NewTabPageDataModel.OmnibarCaptureScreenshotResponse.cancelled
+        }
+        return await screenshotProvider.captureScreenshot(mode: request.mode, requestingWebView: original.webView)
     }
 
     /// `nil` if the feature is off, no value was sent, the model is gated, or the value isn't

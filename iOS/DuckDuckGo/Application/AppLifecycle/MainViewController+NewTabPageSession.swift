@@ -61,11 +61,7 @@ extension MainViewController {
         let isConnected = AppDependencyProvider.shared.connectionObserver.recentValue.isConnectedForSessionInstrumentation
         guard isConnected != wasConnected, isNewTabPageVisible else { return }
 
-        if isConnected {
-            newTabPageSessionInstrumentation.vpnOn()
-        } else {
-            newTabPageSessionInstrumentation.vpnOff()
-        }
+        newTabPageSessionInstrumentation.record(isConnected ? .vpnOn : .vpnOff)
     }
 
     /// Opens a visit when the app returns to a New Tab Page that is already on screen.
@@ -97,7 +93,7 @@ extension MainViewController {
     /// A visit stays open until something ends it, and not every way out of the New Tab Page has a
     /// terminal. Without this guard such a visit would keep collecting interactions belonging to
     /// whatever replaced it.
-    func recordNewTabPageSessionAction(_ record: (NewTabPageSessionInstrumentation) -> Void) {
+    func recordNewTabPageSessionAction(_ action: NewTabPageSessionWideEventData.Action) {
         guard isNewTabPageVisible else { return }
 
         // Acting with a screen still presented, such as picking a login in Passwords, happens
@@ -107,7 +103,7 @@ extension MainViewController {
         }
 
         recordNewTabPageSessionVPNChangeIfNeeded()
-        record(newTabPageSessionInstrumentation)
+        newTabPageSessionInstrumentation.record(action)
     }
 
     /// Records text entry from either the omnibar or the unified input.
@@ -117,7 +113,7 @@ extension MainViewController {
     /// putting a query in.
     func recordNewTabPageSessionTextEntry(_ text: String) {
         guard !text.isEmpty else { return }
-        recordNewTabPageSessionAction { $0.typeInInput() }
+        recordNewTabPageSessionAction(.typeInInput)
     }
 
     /// Ends the visit on a navigation the user asked for, splitting Duck.ai from search results
@@ -142,11 +138,17 @@ extension MainViewController {
 
     /// Records the user moving the Search / Duck.ai toggle, in whichever direction.
     func recordNewTabPageSessionToggleSwitch(to mode: TextEntryMode) {
-        recordNewTabPageSessionAction { instrumentation in
-            switch mode {
-            case .search: instrumentation.switchToggleToSearch()
-            case .aiChat: instrumentation.switchToggleToAiChat()
-            }
+        switch mode {
+        case .search: recordNewTabPageSessionAction(.switchToggleToSearch)
+        case .aiChat: recordNewTabPageSessionAction(.switchToggleToAiChat)
+        }
+    }
+
+    /// Records the user pressing a control of a New Tab Page message.
+    func recordNewTabPageSessionMessageInteraction(_ interaction: NewTabPageMessageInteraction) {
+        switch interaction {
+        case .callToAction: recordNewTabPageSessionAction(.clickMessageCta)
+        case .dismiss: recordNewTabPageSessionAction(.clickMessageDismiss)
         }
     }
 
@@ -155,8 +157,8 @@ extension MainViewController {
     /// The visit stays open: the menu takes the user somewhere else in the app, and they usually
     /// come back. Ending it here would lose everything they do next, including the selection the
     /// entry leads to.
-    func recordNewTabPageSessionMenuEntry(_ record: (NewTabPageSessionInstrumentation) -> Void) {
-        recordNewTabPageSessionAction(record)
+    func recordNewTabPageSessionMenuEntry(_ action: NewTabPageSessionWideEventData.Action) {
+        recordNewTabPageSessionAction(action)
         recordNewTabPageSessionDeparture()
     }
 
@@ -191,6 +193,13 @@ extension MainViewController {
         newTabPageSessionInstrumentation.noteUserLeftForAnotherScreen()
     }
 
+    /// Marks that a screen opened over the New Tab Page was dismissed, so inactivity is measured
+    /// from now rather than only from the user's next action.
+    func recordNewTabPageSessionReturn() {
+        guard isNewTabPageVisible else { return }
+        newTabPageSessionInstrumentation.noteUserReturnedFromAnotherScreen()
+    }
+
     /// Ends the visit on the customizable toolbar button doing something other than burning.
     ///
     /// Where it leads is deliberately not distinguished: the button is one slot the user has
@@ -215,7 +224,7 @@ extension MainViewController {
     /// not navigate leave the visit open: a bookmarklet runs against the current page, and Duck.ai
     /// reports its own terminal once the chat opens.
     func endNewTabPageSessionWithSuggestion(_ suggestion: Suggestion) {
-        recordNewTabPageSessionAction { $0.chooseSuggestion() }
+        recordNewTabPageSessionAction(.chooseSuggestion)
 
         let terminalAction: NewTabPageSessionWideEventData.TerminalAction?
         switch suggestion {
@@ -251,17 +260,37 @@ final class NewTabPagePresentationCoordinator {
     private var pendingFocus: (() -> Void)?
     private(set) var hasPresentedPage = false
 
+    /// Overlays drawn over the whole window, such as the burn animation, that hide the page.
+    /// The window stays visible and key underneath, so `isVisible` alone cannot tell.
+    private var covers: Set<UUID> = []
+    private var isCovered: Bool { !covers.isEmpty }
+
     init(notificationCenter: NotificationCenter = .default, isVisible: @escaping () -> Bool) {
         self.notificationCenter = notificationCenter
         self.isVisible = isVisible
-        for notification in [UIWindow.didBecomeKeyNotification, UIWindow.didBecomeHiddenNotification, UIApplication.didBecomeActiveNotification] {
+        // Settings can clear data and attach a page behind itself, so its dismissal must start that page's visit.
+        for notification in [UIWindow.didBecomeKeyNotification, UIWindow.didBecomeHiddenNotification, UIApplication.didBecomeActiveNotification,
+                             .settingsDidDisappear] {
             observers.append(notificationCenter.addObserver(forName: notification, object: nil, queue: .main) { [weak self] _ in
-                // Authentication replaces its blank snapshot within the same main-loop turn.
+                // Authentication replaces its blank snapshot within the same main-loop turn, and a dismissed sheet
+                // is still the presented view controller while it reports disappearing.
                 DispatchQueue.main.async {
                     self?.recordIfVisible()
                 }
             })
         }
+        // Dismissing any other sheet over the page, such as Bookmarks, posts none of the above. Until the app resigns,
+        // its window is still active and uncovered, so this is the last reliable check that the page was seen.
+        observers.append(notificationCenter.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
+            // Delivered synchronously so the check runs while the app is still active; skip rather than trap off-main.
+            guard Thread.isMainThread else {
+                assertionFailure("Expected lifecycle notification on the main thread")
+                return
+            }
+            MainActor.assumeIsolated {
+                self?.notePresentedIfVisible()
+            }
+        })
     }
 
     deinit {
@@ -279,12 +308,27 @@ final class NewTabPagePresentationCoordinator {
         recordIfVisible()
     }
 
+    /// Holds the visit, the shown report and the keyboard request until `endCovering(_:)`, so that a
+    /// visit starts when the user can see the page rather than while an overlay still hides it.
+    /// Pass the returned cover to `endCovering(_:)` once the overlay is gone; backgrounding releases every cover.
+    func beginCovering() -> UUID {
+        let cover = UUID()
+        covers.insert(cover)
+        return cover
+    }
+
+    /// Runs whatever was held while the page was covered, once the last overlay is gone and the page is visible.
+    func endCovering(_ cover: UUID) {
+        guard covers.remove(cover) != nil else { return }
+        recordIfVisible()
+    }
+
     func recordIfVisible() {
         guard page != nil else {
             cancel()
             return
         }
-        guard isVisible() else { return }
+        guard !isCovered, isVisible() else { return }
         let visit = pendingVisit
         let shown = pendingShown
         let focus = pendingFocus
@@ -297,10 +341,20 @@ final class NewTabPagePresentationCoordinator {
         focus?()
     }
 
+    /// Marks the page as seen without running pending callbacks: a visit or keyboard request must not start as the app leaves.
+    /// A pending `shown` stays queued, as it does across `backgrounded()`, and reports on the next visible presentation.
+    func notePresentedIfVisible() {
+        guard page != nil, !isCovered, isVisible() else { return }
+        hasPresentedPage = true
+    }
+
     func backgrounded() {
         pendingVisit = nil
         pendingFocus = nil
         hasPresentedPage = false
+        // An overlay that never reports its end must not hide every later page, so leaving the app releases it.
+        // A late `endCovering(_:)` for it is then ignored and cannot release a newer overlay.
+        covers.removeAll()
         // An unseen card remains installed across a cancelled unlock; report it when it is finally shown.
     }
 

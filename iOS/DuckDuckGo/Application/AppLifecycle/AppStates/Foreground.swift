@@ -18,6 +18,7 @@
 //
 
 import UIKit
+import BrowserServicesKit
 import Core
 import HangMetrics
 import Persistence
@@ -57,6 +58,7 @@ struct Foreground: ForegroundHandling {
             appDependencies: stateContext.appDependencies,
             sceneDependencies: stateContext.sceneDependencies,
             isFirstForeground: true,
+            drewIdleReturnNewTabPage: stateContext.drewIdleReturnNewTabPage,
             actionToHandle: actionToHandle,
             lastBackgroundDateStorage: lastBackgroundDateStorage
         )
@@ -68,6 +70,7 @@ struct Foreground: ForegroundHandling {
             appDependencies: stateContext.appDependencies,
             sceneDependencies: stateContext.sceneDependencies,
             isFirstForeground: stateContext.didTransitionFromLaunching,
+            drewIdleReturnNewTabPage: stateContext.drewIdleReturnNewTabPage,
             actionToHandle: actionToHandle,
             lastBackgroundDateStorage: lastBackgroundDateStorage
         )
@@ -76,6 +79,7 @@ struct Foreground: ForegroundHandling {
     private init(appDependencies: AppDependencies,
                  sceneDependencies: SceneDependencies,
                  isFirstForeground: Bool,
+                 drewIdleReturnNewTabPage: Bool,
                  actionToHandle: AppAction?,
                  lastBackgroundDateStorage: any ThrowingKeyedStoring<IdleReturnLastBackgroundDateKeys>) {
         self.appDependencies = appDependencies
@@ -86,21 +90,13 @@ struct Foreground: ForegroundHandling {
                                     lastBackgroundDate: (try? lastBackgroundDateStorage.lastBackgroundDate) ?? nil,
                                     isFirstForeground: isFirstForeground,
                                     hasCompletedAuthentication: sceneDependencies.authenticationService.hasCompletedAuthentication)
-        let daxDialogsManager = appDependencies.mainCoordinator.controller.daxDialogsManager
-        let idleReturnEligibilityManager = IdleReturnEligibilityManager(
-            featureFlagger: appDependencies.featureFlagger,
-            keyValueStore: appDependencies.services.keyValueFileStoreService.keyValueFilesStore,
-            privacyConfigurationManager: appDependencies.services.contentBlockingService.common.privacyConfigurationManager,
-            isStillOnboarding: { daxDialogsManager.isStillOnboarding() }
-        )
-        let idleReturnEvaluator = IdleReturnEvaluator(eligibilityManager: idleReturnEligibilityManager)
         appReturnInstrumentation = DefaultAppReturnInstrumentation(
-            eligibilityManager: idleReturnEligibilityManager,
+            eligibilityManager: appDependencies.idleReturnEligibilityManager,
             isToggleEnabled: { appDependencies.aiChatSettings.isAIChatSearchInputUserSettingsEnabled }
         )
         let keyboardPresenter = KeyboardPresenter(mainViewController: appDependencies.mainCoordinator.controller,
-                                                  featureFlagger: appDependencies.featureFlagger,
-                                                  runOnceModalPromptCloses: { appDependencies.mainCoordinator.runOnceModalPromptCloses(while: $0, $1) })
+                                                  foregroundScreen: appDependencies.mainCoordinator.captureIdleReturnForegroundScreen(),
+                                                  runOnceModalPromptCloses: { appDependencies.mainCoordinator.runOnceLaunchPromptCloses(while: $0, $1) })
         self.keyboardPresenter = keyboardPresenter
         launchActionHandler = LaunchActionHandler(
             urlHandler: appDependencies.mainCoordinator,
@@ -108,8 +104,8 @@ struct Foreground: ForegroundHandling {
             userActivityHandler: appDependencies.mainCoordinator,
             keyboardPresenter: keyboardPresenter,
             launchSourceService: appDependencies.launchSourceManager,
-            idleReturnEvaluator: idleReturnEvaluator,
-            featureFlagger: appDependencies.featureFlagger,
+            idleReturnOutcome: appDependencies.idleReturnEvaluator.evaluateReturn(),
+            drewNewTabPage: drewIdleReturnNewTabPage,
             idleReturnDelegate: appDependencies.mainCoordinator
         )
         interactionManager = UIInteractionManager(
@@ -157,12 +153,15 @@ struct Foreground: ForegroundHandling {
                 // Mark that the app has successfully launched at least once
                 // This helps distinguish database corruption from fresh installs/restores
                 BoolFileMarker(name: .hasSuccessfullyLaunchedBefore)?.mark()
+                appDependencies.startupFailureInstrumentation.recordSuccessfulStartup()
 
                 // A launch action may replace a restored NTP, so prepare only after that action has settled.
                 appDependencies.mainCoordinator.prepareHomePageMessagesForForegroundIfNeeded()
 
-                // Present any eligible modal prompt
-                appDependencies.mainCoordinator.presentModalPromptIfNeeded()
+                services.atRiskSegmentMonitor.evaluateIfNeeded()
+
+                // Present the age request, or failing that any eligible modal prompt
+                appDependencies.mainCoordinator.presentLaunchPromptsIfNeeded()
             }
         )
 
@@ -173,6 +172,7 @@ struct Foreground: ForegroundHandling {
         services.subscriptionService.resume()
         services.autofillService.resume()
         services.maliciousSiteProtectionService.resume()
+        services.segmentSkipPrefixListService.resume()
         services.syncService.resume()
         services.remoteMessagingService.resume()
         services.statisticsService.resume()
@@ -190,6 +190,7 @@ struct Foreground: ForegroundHandling {
         appDependencies.backgroundTaskManager.endBackgroundTask()
 
         fireAIFeaturesStateDailyPixel()
+        fireDuckAISettingsStateDailyPixel()
 
         appReturnInstrumentation.recordAppForeground(
             lastBackgroundDate: (try? lastBackgroundDateStorage.lastBackgroundDate) ?? nil,
@@ -216,6 +217,20 @@ struct Foreground: ForegroundHandling {
         ]))
     }
 
+    private func fireDuckAISettingsStateDailyPixel() {
+        let tabManager = appDependencies.mainCoordinator.tabManager
+        DuckAISettingsStatePixelReporter(
+            settings: appDependencies.aiChatSettings,
+            featureFlagger: appDependencies.featureFlagger,
+            openDuckAITabCount: { tabManager.allTabsModel.tabs.filter(\.isAITab).count }
+        ).fireDaily()
+    }
+
+    /// Sent on leaving the foreground, apart from the settings snapshot: the hardware keyboard only registers shortly after launch.
+    private func fireDuckAIUsageContextDailyPixel() {
+        DuckAIUsageContextPixelReporter(usageContextProvider: appDependencies.mainCoordinator.controller.usageContextProvider).fireDaily()
+    }
+
     private func configureAppearance() {
         UILabel.appearance(whenContainedInInstancesOf: [UIAlertController.self]).numberOfLines = 0
     }
@@ -235,7 +250,6 @@ struct Foreground: ForegroundHandling {
 
 // MARK: Handle application suspension (applicationWillResignActive(_:))
 
-/// No active use case currently, but could apply to scenarios like pausing/resuming a game or video during a system alert.
 extension Foreground {
 
     /// Called when the app is **briefly** paused due to user actions or system interruptions
@@ -248,9 +262,12 @@ extension Foreground {
     ///
     /// **Important note**
     /// By default, suspend any services in the `onTransition()` method of the `Background` state.
-    /// Use this method only to pause specific tasks, like video playback, when the app displays a system alert.
+    /// Show the App Lock cover here so the App Switcher can capture it before the app enters the background.
     func willLeave() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
+        let isSystemPromptInProgress = UserAuthenticator.isAuthenticationInProgress
+            || appDependencies.mainCoordinator.tabManager.isSitePermissionAuthorizationInProgress
+        sceneDependencies.authenticationService.showCoverBeforeBackgrounding(isSystemPromptInProgress: isSystemPromptInProgress)
         services.applicationShortcutItemsService.suspend()
     }
 
@@ -260,6 +277,7 @@ extension Foreground {
     /// Use this method to revert any actions performed in `willLeave()` (if applicable).
     func didReturn() {
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
+        sceneDependencies.authenticationService.removeCoverAfterInterruption()
         services.applicationShortcutItemsService.resume()
     }
 
@@ -277,6 +295,7 @@ extension Foreground {
     }
 
     func makeBackgroundState() -> any BackgroundHandling {
+        fireDuckAIUsageContextDailyPixel()
         keyboardPresenter.foregroundDidEnd()
         return Background(stateContext: StateContext(appDependencies: appDependencies,
                                                      sceneDependencies: sceneDependencies),
@@ -288,11 +307,11 @@ extension Foreground {
     /// If confirmed this scenario never occurs, this code should be removed.
     func makeConnectedState(window: UIWindow, actionToHandle: AppAction?) -> any ConnectedHandling {
         keyboardPresenter.foregroundDidEnd()
-        return Connected(stateContext: Launching.StateContext(didFinishLaunchingStartTime: 0,
-                                                              appDependencies: appDependencies),
+        return Connected(stateContext: Launching.StateContext(appDependencies: appDependencies),
                          actionToHandle: actionToHandle,
                          window: window,
-                         lastBackgroundDateStorage: lastBackgroundDateStorage)
+                         lastBackgroundDateStorage: lastBackgroundDateStorage,
+                         isReattachingWindow: true)
     }
 
 }

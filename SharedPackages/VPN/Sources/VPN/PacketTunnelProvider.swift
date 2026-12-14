@@ -26,11 +26,35 @@ import Foundation
 import FoundationExtensions
 import Network
 import NetworkExtension
+import Networking
 import os.log
+import Subscription
 import WideEvent
 import UserNotifications
 
 open class PacketTunnelProvider: NEPacketTunnelProvider {
+
+    struct PostWakeConnectivityFailures {
+        private let wakeDate: Date
+        private var failureCount: Int? = 0
+
+        init(wakeDate: Date) { self.wakeDate = wakeDate }
+
+        mutating func record(isConnected: Bool, localIsConnected: Bool, startedAt: Date) -> Bool {
+            guard let failureCount, startedAt >= wakeDate else { return false }
+            if isConnected {
+                self.failureCount = nil
+            } else if !localIsConnected {
+                return false
+            } else if failureCount + 1 == 3 {
+                self.failureCount = nil
+                return true
+            } else {
+                self.failureCount = failureCount + 1
+            }
+            return false
+        }
+    }
 
     public enum Event {
         case userBecameActive
@@ -134,12 +158,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     public enum TunnelError: LocalizedError, CustomNSError, SilentErrorConvertible {
         // Tunnel Setup Errors - 0+
-        case startingTunnelWithoutAuthToken(internalError: Error?)
+        case startingTunnelWithoutAuthToken(internalError: Error)
         case couldNotGenerateTunnelConfiguration(internalError: Error)
         case simulateTunnelFailureError
         case settingsMissing
         case simulateSubscriptionExpiration
         case tokenReset
+        case reconnectBlocked
+        case otherTunnelStartError(internalError: Error)
 
         // Subscription Errors - 100+
         case vpnAccessRevoked(_ underlyingError: Error)
@@ -158,6 +184,8 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
             case settingsMissing = 3
             case simulateSubscriptionExpiration = 4
             case tokenReset = 5
+            case reconnectBlocked = 6
+            case otherTunnelStartError = 7
             // Subscription Errors - 100+
             case vpnAccessRevoked = 100
             case vpnAccessRevokedDetectedByMonitorCheck = 101
@@ -181,8 +209,12 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 return nil
             case .tokenReset:
                 return "Abnormal situation caused the token to be reset"
+            case .reconnectBlocked:
+                return "Automatic reconnection is disabled. Connect again from the DuckDuckGo app."
             case .appRequestedCancellation:
                 return nil
+            case .otherTunnelStartError:
+                return "Failed to start the VPN"
             }
         }
 
@@ -195,9 +227,11 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
             case .settingsMissing: return .settingsMissing
             case .simulateSubscriptionExpiration: return .simulateSubscriptionExpiration
             case .tokenReset: return .tokenReset
+            case .reconnectBlocked: return .reconnectBlocked
             case .vpnAccessRevoked: return .vpnAccessRevoked
             case .vpnAccessRevokedDetectedByMonitorCheck: return .vpnAccessRevokedDetectedByMonitorCheck
             case .appRequestedCancellation: return .appRequestedCancellation
+            case .otherTunnelStartError: return .otherTunnelStartError
             }
         }
 
@@ -210,17 +244,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                     .vpnAccessRevokedDetectedByMonitorCheck,
                     .simulateSubscriptionExpiration,
                     .tokenReset,
+                    .reconnectBlocked,
                     .appRequestedCancellation:
                 return [:]
-            case .couldNotGenerateTunnelConfiguration(let underlyingError),
+            case .startingTunnelWithoutAuthToken(let underlyingError),
+                    .otherTunnelStartError(internalError: let underlyingError),
+                    .couldNotGenerateTunnelConfiguration(let underlyingError),
                     .vpnAccessRevoked(let underlyingError):
                 return [NSUnderlyingErrorKey: underlyingError]
-            case .startingTunnelWithoutAuthToken(let underlyingError):
-                if let underlyingError {
-                    return [NSUnderlyingErrorKey: underlyingError]
-                } else {
-                    return [:]
-                }
             }
         }
 
@@ -247,6 +278,8 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: - Status
 
+    @MainActor private var hasStartedSuccessfully = false
+
     @MainActor
     public override var reasserting: Bool {
         get {
@@ -270,17 +303,22 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 return
             }
 
+            switch connectionStatus {
+            case .connected, .reasserting: break
+            default: wakeConnectivityFailures = nil
+            }
+
             if case .connected = connectionStatus {
                 self.notificationsPresenter.showConnectedNotification(
                     serverLocation: lastSelectedServerInfo?.serverLocation,
-                    snoozeEnded: snoozeJustEnded
+                    snoozeEnded: snoozeController.snoozeJustEnded
                 )
 
                 if !isEnforceRoutesActive {
                     self.notificationsPresenter.showStrictRoutingReminderNotification()
                 }
 
-                snoozeJustEnded = false
+                snoozeController.tunnelDidConnect()
             }
 
             handleConnectionStatusChange(old: oldValue, new: connectionStatus)
@@ -311,6 +349,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     // MARK: - User Defaults
 
     private let defaults: UserDefaults
+    private let startupGuard: VPNStartupGuard
 
     // MARK: - Server Selection
 
@@ -354,8 +393,11 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     private var keyStore: NetworkProtectionKeyStore
 
     public let tokenHandlerProvider: any SubscriptionTokenHandling
+    private let tokenSource: StartupTokenSource
 
     private var keyRotator: KeyRotator!
+    private var tunnelShutdownCoordinator: TunnelShutdownCoordinator!
+    private var snoozeController: SnoozeController!
 
     @MainActor
     func resetRegistrationKey() {
@@ -365,7 +407,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     private func subscriptionAccessErrorHandler(_ error: Error) async {
         switch error {
         case TunnelError.vpnAccessRevoked:
-            await handleAccessRevoked(dueTo: error)
+            await shutdownRunningTunnel(dueTo: error, notification: .signedOut)
         default:
             break
         }
@@ -436,6 +478,8 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     public let loopDetector: ConnectionFailureLoopDetector
     private let heartbeatStore: TunnelHeartbeatStore?
     private let sessionHealth: VPNSessionHealthInstrumentation
+    private let reportWakeConnectivityFailure: (() -> Void)?
+    @MainActor private var wakeConnectivityFailures: PostWakeConnectivityFailures?
     private var sessionHealthStartAttemptID: UUID?
     private var heartbeatTask: Task<Never, Error>? {
         willSet { heartbeatTask?.cancel() }
@@ -452,6 +496,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 keychainType: KeychainType,
                 keyStore: NetworkProtectionKeyStore? = nil,
                 tokenHandlerProvider: any SubscriptionTokenHandling,
+                tokenSource: StartupTokenSource,
                 debugEvents: EventMapping<NetworkProtectionError>,
                 providerEvents: EventMapping<Event>,
                 settings: VPNSettings,
@@ -471,12 +516,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 entitlementCheck: (() async -> Result<Bool, Error>)?,
                 loopDetector: ConnectionFailureLoopDetector,
                 heartbeatStore: TunnelHeartbeatStore? = nil,
+                reportWakeConnectivityFailure: (() -> Void)? = nil,
                 sessionHealth: VPNSessionHealthInstrumentation) {
         Logger.networkProtectionMemory.log("[+] PacketTunnelProvider")
 
         self.notificationsPresenter = notificationsPresenter
         self.keychainType = keychainType
         self.tokenHandlerProvider = tokenHandlerProvider
+        self.tokenSource = tokenSource
         self.debugEvents = debugEvents
         self.providerEvents = providerEvents
         self.tunnelHealth = tunnelHealthStore
@@ -488,6 +535,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         self.wireGuardInterface = wireGuardInterface
         self.settings = settings
         self.defaults = defaults
+        self.startupGuard = VPNStartupGuard(defaults: defaults)
         self.bandwidthAnalyzer = bandwidthAnalyzer ?? NetworkProtectionConnectionBandwidthAnalyzer()
         self.latencyMonitor = latencyMonitor
         self.entitlementMonitor = entitlementMonitor
@@ -495,6 +543,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         self.loopDetector = loopDetector
         self.heartbeatStore = heartbeatStore
         self.sessionHealth = sessionHealth
+        self.reportWakeConnectivityFailure = reportWakeConnectivityFailure
 
         self.wideEvent = wideEvent ?? WideEvent(featureFlagProvider: WideEventFeatureFlagProvider(settings: settings))
 
@@ -504,21 +553,23 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         )
         self.keyStore = keyStore
 
+        let networkClient = NetworkProtectionBackendClient { settings.selectedEnvironment }
+
         self.deviceManager = deviceManager ?? NetworkProtectionDeviceManager(
-            environment: settings.selectedEnvironment,
+            networkClient: networkClient,
             tokenHandler: tokenHandlerProvider,
             keyStore: keyStore,
             errorEvents: debugEvents
         )
 
         self.serverStatusMonitor = serverStatusMonitor ?? NetworkProtectionServerStatusMonitor(
-            networkClient: NetworkProtectionBackendClient(environment: settings.selectedEnvironment),
+            networkClient: networkClient,
             tokenHandler: tokenHandlerProvider
         )
 
         self.serverSelectionResolver = serverSelectionResolver ?? {
             let locationRepository = NetworkProtectionLocationListCompositeRepository(
-                environment: settings.selectedEnvironment,
+                client: networkClient,
                 tokenHandler: tokenHandlerProvider,
                 errorEvents: debugEvents
             )
@@ -535,6 +586,12 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
         super.init()
 
+        (self.connectionTester as? NetworkProtectionConnectionTester)?.connectivityResultHandler = { [weak self] connected, localConnected, startedAt in
+            if self?.wakeConnectivityFailures?.record(isConnected: connected, localIsConnected: localConnected, startedAt: startedAt) == true {
+                self?.reportWakeConnectivityFailure?()
+            }
+        }
+
         self.adapter = adapter ?? WireGuardAdapter(
             with: self,
             wireGuardInterface: wireGuardInterface,
@@ -546,6 +603,8 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 Logger.networkProtectionWireGuard.log("Received message from adapter: \(message, privacy: .public)")
             }
         }
+
+        self.snoozeController = makeSnoozeController()
 
         self.keyRotator = KeyRotator(
             keyStore: keyStore,
@@ -560,6 +619,25 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                     reassert: false,
                     regenerateKey: true,
                     attemptSource: .rekey)
+            }
+        )
+
+        self.tunnelShutdownCoordinator = TunnelShutdownCoordinator(
+            defaults: defaults,
+            startupGuard: startupGuard,
+            notificationsPresenter: notificationsPresenter,
+            onDemandController: OnDemandController(),
+            cancelTunnel: { [weak self] error in
+                await self?.cancelTunnel(with: error)
+            },
+            hasStartedSuccessfully: { [weak self] in
+                self?.hasStartedSuccessfully ?? false
+            },
+            stopMonitors: { [weak self] in
+                await self?.stopMonitors()
+            },
+            enterReasserting: { [weak self] in
+                self?.reasserting = true
             }
         )
 
@@ -633,7 +711,8 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 try await self?.handleFailureRecoveryConfigUpdate(result: result)
             },
             onAccessRevoked: { @MainActor [weak self] in
-                await self?.handleAccessRevoked(dueTo: TunnelError.vpnAccessRevokedDetectedByMonitorCheck)
+                let error = TunnelError.vpnAccessRevokedDetectedByMonitorCheck
+                await self?.shutdownRunningTunnel(dueTo: error, notification: .subscriptionExpired)
             }
         )
 
@@ -660,6 +739,35 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     deinit {
         Logger.networkProtectionMemory.log("[-] PacketTunnelProvider")
+    }
+
+    @MainActor
+    private func makeSnoozeController() -> SnoozeController {
+        SnoozeController(
+            timingStore: snoozeTimingStore,
+            notificationsPresenter: notificationsPresenter,
+            prepareForSnooze: { [weak self] in
+                self?.wakeConnectivityFailures = nil
+                await self?.stopMonitors(isIntentional: true)
+            },
+            snoozeAdapter: { [adapter = self.adapter!] completion in
+                adapter.snooze { error in
+                    Task { @MainActor in completion(error) }
+                }
+            },
+            didStartSnooze: { [weak self] in
+                self?.connectionStatus = .snoozing
+                self?.sessionHealth.snoozeStarted()
+            },
+            didFailSnooze: { [weak self] in
+                self?.sessionHealth.monitoringStopped(isIntentional: false)
+            },
+            isSnoozing: { [weak self] in self?.connectionStatus == .snoozing },
+            restartTunnel: { [weak self] in
+                guard let self else { throw CancellationError() }
+                try await self.startTunnel(reason: .snoozeEnded)
+            }
+        )
     }
 
     private var tunnelProviderProtocol: NETunnelProviderProtocol? {
@@ -818,6 +926,66 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: - Tunnel Start
 
+    public enum StartupTokenSource {
+        case fromOptions
+        case fromKeychain
+    }
+
+    /// Loads the subscription environment from the VPN settings sent with `startupOptions`, when there are any,
+    /// and logs the environment the tunnel starts with. Call it before the token is loaded, so the token is read
+    /// and refreshed against that environment.
+    /// - Parameter startupOptions: The options the tunnel was started with.
+    @MainActor
+    private func loadSubscriptionEnvironment(from startupOptions: StartupOptions) {
+        let previousEnvironment = settings.selectedEnvironment
+        if Self.loadSubscriptionEnvironment(from: startupOptions, into: settings) {
+            Logger.networkProtection.log("Starting the tunnel with environment \(self.settings.selectedEnvironment.rawValue, privacy: .public), switched from \(previousEnvironment.rawValue, privacy: .public)")
+        } else {
+            Logger.networkProtection.log("Starting the tunnel with environment \(self.settings.selectedEnvironment.rawValue, privacy: .public)")
+        }
+    }
+
+    /// Sets the environment of `settings` to the one in the VPN settings snapshot in `options`, when there is one.
+    /// - Parameters:
+    ///   - options: The options the tunnel was started with.
+    ///   - settings: The settings to update.
+    /// - Returns: Whether the environment changed.
+    @discardableResult
+    static func loadSubscriptionEnvironment(from options: StartupOptions, into settings: VPNSettings) -> Bool {
+        switch options.vpnSettings {
+        case .set(let snapshot):
+            guard snapshot.selectedEnvironment != settings.selectedEnvironment else { return false }
+            settings.selectedEnvironment = snapshot.selectedEnvironment
+            return true
+        case .useExisting, .reset:
+            return false
+        }
+    }
+
+    @MainActor
+    private func loadToken(from source: StartupTokenSource, startupOptions: StartupOptions) async throws {
+        let tokenOption: StartupOptions.StoredOption<TokenContainer>
+        switch source {
+        case .fromOptions:
+            tokenOption = startupOptions.tokenContainer
+        case .fromKeychain:
+            tokenOption = .useExisting
+        }
+
+        switch tokenOption {
+        case .reset:
+            Logger.networkProtection.log("Reset token")
+            try await tokenHandlerProvider.removeToken()
+            throw TunnelError.tokenReset
+        case .set(let tokenContainer):
+            Logger.networkProtection.log("Set new token container")
+            try await tokenHandlerProvider.adoptToken(tokenContainer)
+        case .useExisting:
+            Logger.networkProtection.log("Use existing token container")
+            try await tokenHandlerProvider.getToken()
+        }
+    }
+
     @MainActor
     open override func startTunnel(options: [String: NSObject]? = nil) async throws {
         do {
@@ -846,21 +1014,52 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         self.snoozeTimingStore.reset()
 
         do {
+            if startupGuard.prepareForStartup(startupMethod: startupOptions.startupMethod) == .blocked {
+                throw TunnelError.reconnectBlocked
+            }
+            loadSubscriptionEnvironment(from: startupOptions)
+            try await loadToken(from: tokenSource, startupOptions: startupOptions)
             try await load(options: startupOptions)
             Logger.networkProtection.log("🟢 Startup options loaded correctly")
 
 #if os(iOS)
-            do {
-                _ = try await tokenHandlerProvider.getToken()
-            } catch {
-                throw TunnelError.startingTunnelWithoutAuthToken(internalError: error)
-            }
-
             // Load resources that require the device to be unlocked.
             // At this point, the token check has passed, so protected data is available.
             await loadProtectedResources()
 #endif
-        } catch {
+        } catch let internalError {
+            let error: Error
+            let needsBackoff: Bool
+
+            switch internalError {
+            case TunnelError.reconnectBlocked:
+                error = internalError
+
+                guard startupOptions.startupMethod == .automaticOnDemand else {
+                    needsBackoff = false
+                    break
+                }
+
+                let outcome = await tunnelShutdownCoordinator.handleFailedStart(dueTo: error)
+                needsBackoff = outcome == .onDemandDisableFailed
+            case SubscriptionManagerError.noTokenAvailable:
+                error = TunnelError.startingTunnelWithoutAuthToken(internalError: internalError)
+
+                switch startupOptions.startupMethod {
+                case .automaticOnDemand:
+                    let outcome = await tunnelShutdownCoordinator.handleFailedStart(dueTo: error, notification: .signedOut)
+                    needsBackoff = outcome == .onDemandDisableFailed
+                case .manualByTheSystem:
+                    _ = await tunnelShutdownCoordinator.handleFailedStart(dueTo: error, notification: .signedOut)
+                    needsBackoff = false
+                case .manualByMainApp:
+                    needsBackoff = false
+                }
+            default:
+                error = TunnelError.otherTunnelStartError(internalError: internalError)
+                needsBackoff = startupOptions.startupMethod == .automaticOnDemand
+            }
+
             if startupOptions.startupMethod == .automaticOnDemand {
                 if loopDetector.connectionFailed(isOnDemand: true) {
                     providerEvents.fire(.connectionFailureLoopDetected(error))
@@ -872,9 +1071,6 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 // expired.  In either case it should be enough to record the manual failures
                 // for these prerequisited to avoid flooding our metrics.
                 providerEvents.fire(.tunnelStartOnDemandWithoutAccessToken(error))
-                Logger.networkProtection.log("Going to sleep...")
-                try? await Task.sleep(interval: .seconds(15))
-                Logger.networkProtection.log("Waking up...")
             } else {
                 loopDetector.connectionFailed(isOnDemand: false)
 
@@ -886,7 +1082,11 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 providerEvents.fire(.reportConnectionAttempt(attempt: .failure, source: .start))
             }
 
-            Logger.networkProtection.error("🔴 Stopping VPN due to no auth token")
+            if needsBackoff {
+                await backOffBeforeFailingStartup()
+            }
+
+            Logger.networkProtection.error("🔴 Interrupting tunnel start as preconditions weren't met: \(error, privacy: .public)")
             completeAndCleanupConnectionWideEvent(with: error, description: error.contextualizedDescription())
             throw error
         }
@@ -901,6 +1101,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
             let reason: AdapterStartReason = startupOptions.startupMethod == .automaticOnDemand ? .onDemand : .manual
             try await startTunnel(reason: reason)
+            hasStartedSuccessfully = true
 
             providerEvents.fire(.tunnelStartAttempt(.success))
             providerEvents.fire(.reportConnectionAttempt(attempt: .success, source: .start))
@@ -920,9 +1121,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 // We add a delay when the VPN is started by
                 // on-demand and there's an error, to avoid frenetic ON/OFF
                 // cycling.
-                Logger.networkProtection.log("Going to sleep...")
-                try? await Task.sleep(interval: .seconds(15))
-                Logger.networkProtection.log("Waking up...")
+                await backOffBeforeFailingStartup()
             }
 
             let errorDescription = (error as? LocalizedError)?.localizedDescription ?? String(describing: error)
@@ -1014,6 +1213,12 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 }
             }
         }
+    }
+
+    private func backOffBeforeFailingStartup() async {
+        Logger.networkProtection.log("Waiting 15 seconds before failing VPN startup to limit automatic retries")
+        try? await Task.sleep(interval: .seconds(15))
+        Logger.networkProtection.log("VPN startup failure delay finished")
     }
 
     // MARK: - Tunnel Stop
@@ -1372,7 +1577,6 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                 .setRegistrationKeyValidity,
                 .setSelectedEnvironment,
                 .setShowInMenuBar,
-                .setSessionHealthTelemetryEnabled,
                 .setDisableRekeying:
             // Intentional no-op
             // Some of these don't require further action
@@ -1396,43 +1600,6 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
                                             reassert: false,
                                             regenerateKey: false,
                                             attemptSource: .adapterRestart)
-    }
-
-    /// Disables on-demand if the OS supports it.
-    ///
-    /// iOS 17+ supports it, but macOS does not - to the best of our knowledge.  Still, we encourage calling this method
-    /// in macOS too in case this feature is ever implemented.
-    ///
-    @MainActor
-    public func disableOnDemandIfSupportedByOS() async throws {
-        enum DisableOnDemandError: LocalizedError {
-            case notSupportedByOS
-
-            func localizedDescription(in locale: Locale = .current) -> String {
-                switch self {
-                case .notSupportedByOS:
-                    return "Disabling on-demand is not supported by the OS"
-                }
-            }
-        }
-
-#if os(iOS)
-        // Loading preferences from the extension on iOS 16 can raise an Objective-C exception.
-        guard #available(iOS 17.0, *) else {
-            throw DisableOnDemandError.notSupportedByOS
-        }
-#endif
-
-        Logger.networkProtection.log("🔴 Disabling Connect On Demand and shutting down the tunnel")
-        let managers = try await NETunnelProviderManager.loadAllFromPreferences()
-
-        guard let manager = managers.first else {
-            throw DisableOnDemandError.notSupportedByOS
-        }
-
-        manager.isOnDemandEnabled = false
-        try await manager.saveToPreferences()
-        try await manager.loadFromPreferences()
     }
 
     // MARK: - Adapter start completion handling
@@ -1533,48 +1700,13 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         try await updateTunnelConfiguration(updateMethod: .useConfiguration(tunnelConfiguration), reassert: true, attemptSource: .failureRecovery)
     }
 
+    typealias AuthNotification = TunnelShutdownCoordinator.AuthNotification
+
+    /// Delegates the complete running-tunnel shutdown, including cancellation on success.
+    /// Failed starts use the coordinator's separate entrypoint and never request explicit cancellation.
     @MainActor
-    func handleAccessRevoked(dueTo error: Error) async {
-        defaults.enableEntitlementMessaging()
-        notificationsPresenter.showEntitlementNotification()
-
-        // We add a delay here so the notification has a chance to show up
-        try? await Task.sleep(interval: .seconds(5))
-
-        do {
-            try await shutdown(dueTo: error)
-        } catch {
-            // If we can't cleanly shut the tunneldown, we'll do our best to
-            // shut it down even if the process keeps running.
-
-            // We don't want to be firing monitoring pixels for failures from this point onward...
-            await stopMonitors()
-
-            // If the extension process restarts we don't want it to attempt to reconnect
-            try? await self.tokenHandlerProvider.removeToken()
-
-            // We show some visual indication that something's off, so the user can chose to
-            // manually stop the VPN.
-            reasserting = true
-        }
-    }
-
-    /// Tries to shut down the tunnel disabling on-demand.
-    ///
-    /// Not all OS versions support disabling on-demand, so this method will throw an error in that case
-    /// to allow the caller to decide what to do next.
-    ///
-    @MainActor
-    private func shutdown(dueTo error: Error) async throws {
-        Logger.networkProtection.log("Shutting down due to: \(error.localizedDescription, privacy: .public)")
-
-        do {
-            try await disableOnDemandIfSupportedByOS()
-            await cancelTunnel(with: error)
-        } catch {
-            Logger.networkProtection.debug("Shutdown cancelled, probably because the OS does not support disabling on-demand: \(error.localizedDescription, privacy: .public)")
-            throw error
-        }
+    func shutdownRunningTunnel(dueTo error: Error, notification: AuthNotification) async {
+        await tunnelShutdownCoordinator.shutdownRunningTunnel(dueTo: error, notification: notification)
     }
 
     @MainActor
@@ -1630,6 +1762,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     @MainActor
     public override func sleep() async {
+        wakeConnectivityFailures = nil
         Logger.networkProtectionSleep.log("Sleep")
         stopHeartbeat()
         sessionHealth.deviceWentToSleep()
@@ -1638,15 +1771,19 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     @MainActor
     public override func wake() {
-        Logger.networkProtectionSleep.log("Wake up")
-
-        // macOS can launch the extension due to calls to `sendProviderMessage`, so there's
-        // a chance this is being called when the VPN isn't really meant to be connected or
-        // running.  We want to avoid firing pixels or handling adapter changes when this is
-        // the case.
-        guard connectionStatus != .disconnected else {
+        // The provider can be launched for IPC without ever starting a tunnel.
+        guard hasStartedSuccessfully else {
             return
         }
+
+        switch connectionStatus {
+        case .connected, .reasserting:
+            if reportWakeConnectivityFailure != nil, wakeConnectivityFailures == nil {
+                wakeConnectivityFailures = PostWakeConnectivityFailures(wakeDate: Date())
+            }
+        default: wakeConnectivityFailures = nil
+        }
+        Logger.networkProtectionSleep.log("Wake up")
 
         Task {
             providerEvents.fire(.tunnelWakeAttempt(.begin))
@@ -1678,84 +1815,14 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: - Snooze
 
-    private var snoozeTimerTask: Task<Never, Error>? {
-        willSet {
-            snoozeTimerTask?.cancel()
-        }
-    }
-
-    private var snoozeRequestProcessing: Bool = false
-    private var snoozeJustEnded: Bool = false
-
     @MainActor
     func startSnooze(duration: TimeInterval) async {
-        if snoozeRequestProcessing {
-            Logger.networkProtection.log("Rejecting start snooze request due to existing request processing")
-            return
-        }
-
-        snoozeRequestProcessing = true
-        Logger.networkProtection.log("Starting snooze mode with duration: \(duration, privacy: .public)")
-
-        await stopMonitors(isIntentional: true)
-
-        self.adapter.snooze { [weak self] error in
-            guard let self else {
-                assertionFailure("Failed to get strong self")
-                return
-            }
-
-            if error == nil {
-                self.connectionStatus = .snoozing
-                self.snoozeTimingStore.activeTiming = .init(startDate: Date(), duration: duration)
-                self.notificationsPresenter.showSnoozingNotification(duration: duration)
-
-                sessionHealth.snoozeStarted()
-
-                snoozeTimerTask = Task.periodic(interval: .seconds(1)) { [weak self] in
-                    guard let self else { return }
-
-                    if self.snoozeTimingStore.hasExpired {
-                        Task.detached {
-                            Logger.networkProtection.log("Snooze mode timer expired, canceling snooze now...")
-                            await self.cancelSnooze()
-                        }
-                    }
-                }
-            } else {
-                sessionHealth.monitoringStopped(isIntentional: false)
-                self.snoozeTimingStore.reset()
-            }
-
-            self.snoozeRequestProcessing = false
-        }
+        await snoozeController.startSnooze(duration: duration)
     }
 
     @MainActor
     func cancelSnooze() async {
-        if snoozeRequestProcessing {
-            Logger.networkProtection.log("Rejecting cancel snooze request due to existing request processing")
-            return
-        }
-
-        snoozeRequestProcessing = true
-        defer {
-            snoozeRequestProcessing = false
-        }
-
-        snoozeTimerTask?.cancel()
-        snoozeTimerTask = nil
-
-        guard connectionStatus == .snoozing, snoozeTimingStore.activeTiming != nil else {
-            Logger.networkProtection.error("Failed to cancel snooze mode as it was not active")
-            return
-        }
-
-        Logger.networkProtection.log("Canceling snooze mode")
-
-        snoozeJustEnded = true
-        try? await startTunnel(reason: .snoozeEnded)
-        snoozeTimingStore.reset()
+        await snoozeController.cancelSnooze()
     }
 
     // MARK: - Error Validation
@@ -1908,7 +1975,7 @@ extension PacketTunnelProvider: TunnelStateProviding {
 extension PacketTunnelProvider: TunnelLifecycleManaging {
     // cancelTunnel(with:) — already internal @MainActor
     // resetRegistrationKey() — already internal @MainActor
-    // handleAccessRevoked(dueTo:) — already internal @MainActor
+    // shutdownRunningTunnel(dueTo:notification:) — already internal @MainActor
 
     func updateTunnelConfiguration(updateMethod: TunnelUpdateMethod, reassert: Bool, attemptSource: ConnectionAttemptSource) async throws {
         try await updateTunnelConfiguration(updateMethod: updateMethod, reassert: reassert, regenerateKey: false, attemptSource: attemptSource)

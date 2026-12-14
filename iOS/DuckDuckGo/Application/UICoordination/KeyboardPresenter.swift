@@ -21,31 +21,31 @@ import Foundation
 import UIKit
 import Core
 import PixelKit
-import PrivacyConfig
-import FeatureFlags_iOS
 
 @MainActor
 protocol KeyboardPresenting {
 
     func showKeyboardOnLaunch(lastBackgroundDate: Date?, hasCompletedAuthentication: Bool, isAfterIdleReturn: Bool)
     func showKeyboardOnNewTabPageCreated()
+    func appOpenKeyboardDeclined()
 
 }
 
 @MainActor
 protocol AppOpenKeyboardHandling: AnyObject {
     var isNewTabPageVisible: Bool { get }
+    var hasInlineNewTabPageInput: Bool { get }
     var appOpenKeyboardRequestID: UUID { get }
     func runWhenAppOpenKeyboardWindowVisible(_ handler: @escaping () -> Void)
     var presentedViewController: UIViewController? { get }
     func closeScreensOverNewTabPageForIdleReturn(screenLeftOpen: UIViewController?, completion: @escaping () -> Void)
     func showKeyboardOnAppOpenIfAllowed(completion: @escaping (Bool) -> Void)
-    func enterSearchOnAppOpen()
+    func retractStagedNewTabPageFocus()
+    func retractAppOpenNewTabPageFocus()
 }
 
-/// Keyboard behavior on New Tab Pages behind `.alwaysShowKeyboardOnNewTabPage`: an NTP shows the keyboard
-/// when New Tab is on, unless the user dismissed it or onboarding is running.
-/// Callers check the flag and onboarding, which after Fire they pass in; flag-off paths keep their own conditions.
+/// Keyboard behavior on New Tab Pages: an NTP shows the keyboard when New Tab is on, unless the user
+/// dismissed it or onboarding is running. Callers check onboarding, which after Fire they pass in.
 struct NewTabPageKeyboardPolicy {
 
     private static let appOpenBackgroundThreshold = TimeInterval(20)
@@ -60,6 +60,16 @@ struct NewTabPageKeyboardPolicy {
         return now.timeIntervalSince(lastBackgroundDate) > appOpenBackgroundThreshold
     }
 
+    /// A return focuses its page when it counts as an app open, or when it drew the idle return page,
+    /// which takes New Tab behavior without the app-open time threshold.
+    static func focusesOnReturn(lastBackgroundDate: Date?,
+                                hasCompletedAuthentication: Bool,
+                                drewIdleReturnPage: Bool,
+                                now: Date = Date()) -> Bool {
+        drewIdleReturnPage
+            || isAppOpen(lastBackgroundDate: lastBackgroundDate, hasCompletedAuthentication: hasCompletedAuthentication, now: now)
+    }
+
     /// New Tab alone decides on an NTP; App Launch keeps its meaning for other tabs.
     func showsKeyboardOnAppOpen(onNewTabPage: Bool) -> Bool {
         onNewTabPage ? onNewTab : onAppLaunch
@@ -71,8 +81,19 @@ struct NewTabPageKeyboardPolicy {
     }
 
     /// A swipe preserves the page's previous focus without counting as a new keyboard landing.
-    func shouldRestoreInputFocusOnTabSwipe(on tab: Tab, isEnabled: Bool) -> Bool {
-        isEnabled && tab.isHomeTab && tab.wasInputFocusedBeforeTabSwitch
+    func shouldRestoreInputFocusOnTabSwipe(on tab: Tab) -> Bool {
+        tab.isHomeTab && tab.wasInputFocusedBeforeTabSwitch
+    }
+
+    /// Whether an inline New Tab Page is certain enough to take focus at app open to draw its focused layout
+    /// before the app-open keyboard flow runs. Launch actions and automatic clearing are decided later,
+    /// and clearing re-attaches the page, so they opt out.
+    func presentsFocusedLayoutBeforeAppOpen(hasInlineInput: Bool,
+                                            isHeldForOnboarding: Bool,
+                                            isBlockedByDialog: Bool,
+                                            isAutoClearEnabled: Bool,
+                                            hasLaunchAction: Bool) -> Bool {
+        hasInlineInput && onNewTab && !isHeldForOnboarding && !isBlockedByDialog && !isAutoClearEnabled && !hasLaunchAction
     }
 
     /// After Fire, New Tab decides unless onboarding is still running. A burned Duck.ai chat reopens
@@ -94,55 +115,47 @@ extension NewTabPageKeyboardPolicy {
 final class KeyboardPresenter: KeyboardPresenting {
 
     private let mainViewController: any AppOpenKeyboardHandling
-    private let featureFlagger: FeatureFlagger
     private let runOnceModalPromptCloses: (@escaping @MainActor () -> Bool, @escaping @MainActor () -> Void) -> Bool
     private let pixelFiring: (any PixelKitFiring)?
     private let onAppLaunch: () -> Bool
+    private let scheduleForInlinePage: (@escaping () -> Void) -> Void
     private let scheduleAfterPrompt: (@escaping () -> Void) -> Void
     private let schedule: (@escaping () -> Void) -> Void
     private var hasForegroundEnded = false
+    private let foregroundScreen: IdleReturnForegroundScreen
 
     init(mainViewController: any AppOpenKeyboardHandling,
-         featureFlagger: FeatureFlagger,
+         foregroundScreen: IdleReturnForegroundScreen,
          runOnceModalPromptCloses: @escaping (@escaping @MainActor () -> Bool, @escaping @MainActor () -> Void) -> Bool,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          onAppLaunch: @escaping () -> Bool = { KeyboardSettings().onAppLaunch },
+         scheduleForInlinePage: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
          scheduleAfterPrompt: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: $0) },
          schedule: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: $0) }) {
         self.mainViewController = mainViewController
-        self.featureFlagger = featureFlagger
         self.runOnceModalPromptCloses = runOnceModalPromptCloses
         self.pixelFiring = pixelFiring
         self.onAppLaunch = onAppLaunch
+        self.scheduleForInlinePage = scheduleForInlinePage
         self.scheduleAfterPrompt = scheduleAfterPrompt
         self.schedule = schedule
+        self.foregroundScreen = foregroundScreen
     }
 
     func showKeyboardOnLaunch(lastBackgroundDate: Date? = nil, hasCompletedAuthentication: Bool = true, isAfterIdleReturn: Bool = false) {
         let onAppLaunch = onAppLaunch()
-        guard featureFlagger.isFeatureOn(.alwaysShowKeyboardOnNewTabPage) else {
-            guard !hasForegroundEnded, onAppLaunch,
-                  NewTabPageKeyboardPolicy.isAppOpen(lastBackgroundDate: lastBackgroundDate) else { return }
-            let requestID = mainViewController.appOpenKeyboardRequestID
-            pixelFiring?.fire(Pixel.Event.keyboardOnAppLaunchUsedDaily, frequency: .dailyAndCount)
-            mainViewController.runWhenAppOpenKeyboardWindowVisible { [self] in
-                guard isCurrentForeground(requestID) else { return }
-                schedule { [self] in
-                    guard isCurrentForeground(requestID) else { return }
-                    mainViewController.enterSearchOnAppOpen()
-                }
-            }
-            return
-        }
         let isAppOpen = NewTabPageKeyboardPolicy.isAppOpen(lastBackgroundDate: lastBackgroundDate,
                                                            hasCompletedAuthentication: hasCompletedAuthentication)
         let requestID = mainViewController.appOpenKeyboardRequestID
         // Captured before any App Lock wait, which a launch prompt can be presented during.
-        let screenLeftOpen = mainViewController.presentedViewController
+        let screenLeftOpen = foregroundScreen.screenLeftOpen(current: mainViewController.presentedViewController)
         scheduleKeyboardWhenWindowVisible(requestID: requestID,
                                           isAfterIdleReturn: isAfterIdleReturn,
                                           screenLeftOpen: screenLeftOpen) { [self] in
-            guard isAppOpen else { return }
+            guard isAppOpen else {
+                mainViewController.retractStagedNewTabPageFocus()
+                return
+            }
             scheduleKeyboardFocus(requestID: requestID, onAppLaunch: onAppLaunch)
         }
     }
@@ -167,6 +180,11 @@ final class KeyboardPresenter: KeyboardPresenting {
         }
     }
 
+    /// A launch decided this open raises no keyboard, so a page drawn focused ahead of it goes back to resting.
+    func appOpenKeyboardDeclined() {
+        mainViewController.retractAppOpenNewTabPageFocus()
+    }
+
     /// Each foreground has its own presenter, so a launch task that outlives it can't raise the keyboard on a later one.
     func foregroundDidEnd() {
         hasForegroundEnded = true
@@ -175,16 +193,16 @@ final class KeyboardPresenter: KeyboardPresenting {
     /// A page created for an idle return follows New Tab behavior, without the app-open time threshold.
     /// The page is created behind App Lock; only its keyboard waits for the unlock.
     func showKeyboardOnNewTabPageCreated() {
-        guard featureFlagger.isFeatureOn(.alwaysShowKeyboardOnNewTabPage) else { return }
         let requestID = mainViewController.appOpenKeyboardRequestID
         scheduleKeyboardWhenWindowVisible(requestID: requestID, isAfterIdleReturn: false, screenLeftOpen: nil) { [self] in
-            scheduleKeyboardFocus(requestID: requestID, onAppLaunch: false)
+            scheduleKeyboardFocus(requestID: requestID, onAppLaunch: false,
+                                  onInlinePage: mainViewController.hasInlineNewTabPageInput)
         }
     }
 
     /// Called only from the window wait, which has just checked that the request is current.
-    private func scheduleKeyboardFocus(requestID: UUID, onAppLaunch: Bool) {
-        schedule { [self] in
+    private func scheduleKeyboardFocus(requestID: UUID, onAppLaunch: Bool, onInlinePage: Bool = false) {
+        let focus = { [self] in
             guard isCurrentRequest(requestID) else { return }
             let waitsForLaunchPrompt = runOnceModalPromptCloses({ [weak self] in
                 self?.isCurrentRequest(requestID) == true
@@ -193,6 +211,13 @@ final class KeyboardPresenter: KeyboardPresenting {
             })
             guard !waitsForLaunchPrompt else { return }
             showKeyboardOnAppOpen(requestID: requestID, onAppLaunch: onAppLaunch)
+        }
+        if onInlinePage {
+            // The launch callback registers modal prompts after creating this page. Let it finish,
+            // then prepare inline focus without the delay that exposes the resting page.
+            scheduleForInlinePage(focus)
+        } else {
+            schedule(focus)
         }
     }
 
@@ -215,11 +240,6 @@ final class KeyboardPresenter: KeyboardPresenting {
     }
 
     private func isCurrentRequest(_ requestID: UUID) -> Bool {
-        isCurrentForeground(requestID)
-            && featureFlagger.isFeatureOn(.alwaysShowKeyboardOnNewTabPage)
-    }
-
-    private func isCurrentForeground(_ requestID: UUID) -> Bool {
         !hasForegroundEnded && mainViewController.appOpenKeyboardRequestID == requestID
     }
 

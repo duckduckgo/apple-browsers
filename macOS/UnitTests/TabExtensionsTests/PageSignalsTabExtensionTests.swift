@@ -19,8 +19,6 @@
 import Combine
 import Common
 import DDGNavigation
-import FeatureFlags_macOS
-import PrivacyConfig
 import Testing
 import WebKit
 
@@ -30,7 +28,6 @@ import WebKit
 struct PageSignalsTabExtensionTests {
 
     private let tabExtension = PageSignalsTabExtension(webViewPublisher: Empty<WKWebView, Never>(),
-                                                       featureFlagger: MockFeatureFlagger(featuresStub: [FeatureFlag.pageSignals.rawValue: true]),
                                                        tld: TLD())
 
     @available(macOS 13, *)
@@ -41,7 +38,7 @@ struct PageSignalsTabExtensionTests {
         tabExtension.navigation(makeNavigation(url: url), didFailWith: dnsError(failingURL: url))
         tabExtension.didCommit(makeNavigation(url: url, navigationType: .alternateHtmlLoad, isCommitted: true))
 
-        #expect(tabExtension.pageSignals?.host == "example.com")
+        #expect(tabExtension.pageSignals.host == "example.com")
         #expect(encodedFailures() == ["example.com": ["(NSURLErrorDomain,-1003)"]])
     }
 
@@ -53,8 +50,8 @@ struct PageSignalsTabExtensionTests {
         tabExtension.didCommit(navigation)
         tabExtension.navigation(navigation, didFailWith: dnsError(failingURL: URL(string: "https://www.other.com")!))
 
-        #expect(tabExtension.pageSignals?.host == "example.com")
-        #expect(tabExtension.pageSignals?.resourceFailures.isEmpty == true)
+        #expect(tabExtension.pageSignals.host == "example.com")
+        #expect(tabExtension.pageSignals.resourceFailures.isEmpty == true)
     }
 
     @available(macOS 13, *)
@@ -64,7 +61,7 @@ struct PageSignalsTabExtensionTests {
 
         tabExtension.navigation(navigation, didFailWith: dnsError(failingURL: URL(string: "https://www.redirected.com")!))
 
-        #expect(tabExtension.pageSignals?.host == "redirected.com")
+        #expect(tabExtension.pageSignals.host == "redirected.com")
         #expect(encodedFailures() == ["redirected.com": ["(NSURLErrorDomain,-1003)"]])
     }
 }
@@ -72,7 +69,7 @@ struct PageSignalsTabExtensionTests {
 private extension PageSignalsTabExtensionTests {
 
     func encodedFailures() -> [String: Set<String>]? {
-        tabExtension.pageSignals?.resourceFailures.mapValues { Set($0.map(\.stringValue)) }
+        tabExtension.pageSignals.resourceFailures.mapValues { Set($0.map(\.stringValue)) }
     }
 
     func makeNavigation(url: URL, navigationType: NavigationType = .custom(.userEnteredUrl), isCommitted: Bool = false) -> Navigation {

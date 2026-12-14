@@ -98,7 +98,7 @@ struct SyncSuccessView: View {
     private var headerSection: some View {
         Section {
             VStack(spacing: 24) {
-                Image(rebrandable: "Sync-Start-128", bundle: .module)
+                Image("Sync-Start-128", bundle: .module)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 128, height: 96)
@@ -158,7 +158,7 @@ struct SyncSuccessView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .listRowBackground(Color(singleUseColor: .groupedListContentBackground))
+        .listRowBackground(Color(designSystemColor: .surfaceTertiary))
     }
 
     private var autoRestoreSection: some View {
@@ -169,7 +169,7 @@ struct SyncSuccessView: View {
                 .foregroundColor(Color(designSystemColor: .textPrimary))
                 .disabled(model.isAutoRestoreUpdating)
         }
-        .listRowBackground(Color(singleUseColor: .groupedListContentBackground))
+        .listRowBackground(Color(designSystemColor: .surfaceTertiary))
     }
 }
 

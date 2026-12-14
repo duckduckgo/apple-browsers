@@ -31,7 +31,8 @@ public enum WebExtensionAPICompatibilityScript {
     /// handler of this name reports nothing.
     public static let messageHandlerName = "ddgWebExtensionAPICompatibility"
 
-    /// Function on `globalThis` that other scripts call with a kind and an API path to report it.
+    /// Function on `globalThis` that other scripts call with a kind and an API path to report it, or
+    /// with "error" and an error message for the browser to classify, like the errors a page raises.
     static let reportFunctionName = "__ddgReportAPICompatibility"
 
     public static let source = """
@@ -43,12 +44,15 @@ public enum WebExtensionAPICompatibilityScript {
         if (!api) {
             return;
         }
+        if (typeof globalThis["\(Self.reportFunctionName)"] === "function") {
+            return;
+        }
 
         // Only extension pages are served over `webkit-extension:`; websites that define their own
         // `window.chrome` are left alone. A bare `JSContext` in tests has no `location`.
         try {
             if (globalThis.location !== undefined && typeof globalThis.location.protocol === "string"
-                && globalThis.location.protocol !== "webkit-extension:") {
+                && globalThis.location.protocol !== "webkit-extension:" && globalThis.location.protocol !== "safari-web-extension:") {
                 return;
             }
         } catch (error) {
@@ -195,9 +199,17 @@ public enum WebExtensionAPICompatibilityScript {
 
         installCompatibilityHooks();
 
+        function reportFromAnotherScript(kind, value) {
+            if (kind === "error") {
+                reportErrorMessage(value);
+            } else {
+                reportAPI(kind, value);
+            }
+        }
+
         try {
             Object.defineProperty(globalThis, "\(Self.reportFunctionName)", {
-                value: reportAPI,
+                value: reportFromAnotherScript,
                 writable: false,
                 enumerable: false,
                 configurable: false

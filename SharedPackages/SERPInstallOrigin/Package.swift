@@ -30,13 +30,17 @@ let package = Package(
         .library(name: "SERPInstallOrigin", targets: ["SERPInstallOrigin"])
     ],
     dependencies: [
-        .package(path: "../BrowserServicesKit")
+        .package(path: "../BrowserServicesKit"),
+        .package(path: "../UserScript")
     ],
     targets: [
         .target(
             name: "SERPInstallOrigin",
             dependencies: [
-                .product(name: "UserScript", package: "BrowserServicesKit")
+                .product(name: "UserScript", package: "UserScript")
+            ],
+            swiftSettings: [
+                .enableExperimentalFeature("StrictConcurrency")
             ]
         ),
         .testTarget(
@@ -44,8 +48,12 @@ let package = Package(
             dependencies: [
                 "SERPInstallOrigin",
                 .product(name: "BrowserServicesKitTestsUtils", package: "BrowserServicesKit"),
-                .product(name: "UserScript", package: "BrowserServicesKit")
+                .product(name: "UserScript", package: "UserScript")
+            ],
+            swiftSettings: [
+                .enableExperimentalFeature("StrictConcurrency")
             ]
         )
-    ]
+    ],
+    swiftLanguageVersions: [.v5]
 )

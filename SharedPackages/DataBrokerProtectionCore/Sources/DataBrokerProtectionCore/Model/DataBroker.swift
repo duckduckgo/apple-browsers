@@ -144,6 +144,26 @@ public struct BrokerResource {
     }
 }
 
+public struct DataBrokerUserAgent: Codable, Sendable, Equatable {
+    public let macOS: String?
+    public let iOS: String?
+
+    public init(macOS: String? = nil, iOS: String? = nil) {
+        self.macOS = macOS
+        self.iOS = iOS
+    }
+
+    var currentPlatformValue: String? {
+#if os(macOS)
+        let value = macOS
+#else
+        let value = iOS
+#endif
+        guard let value, !value.isEmpty else { return nil }
+        return value
+    }
+}
+
 public struct DataBroker: Codable, Sendable {
     public let id: Int64?
     public let name: String
@@ -154,8 +174,13 @@ public struct DataBroker: Codable, Sendable {
     public let parent: String?
     public let mirrorSites: [MirrorSite]
     public let optOutUrl: String
+    public let userAgent: DataBrokerUserAgent?
     public var eTag: String
     public var removedAt: Date?
+
+    public var customUserAgent: String? {
+        userAgent?.currentPlatformValue
+    }
 
     public var isFakeBroker: Bool {
         name.contains("fake") // A future improvement will be to add a property in the JSON file.
@@ -170,6 +195,7 @@ public struct DataBroker: Codable, Sendable {
         case parent
         case mirrorSites
         case optOutUrl
+        case userAgent
         case eTag
         case removedAt
     }
@@ -187,6 +213,7 @@ public struct DataBroker: Codable, Sendable {
          parent: String? = nil,
          mirrorSites: [MirrorSite] = [MirrorSite](),
          optOutUrl: String,
+         userAgent: DataBrokerUserAgent? = nil,
          eTag: String,
          removedAt: Date?
     ) {
@@ -205,6 +232,7 @@ public struct DataBroker: Codable, Sendable {
         self.parent = parent
         self.mirrorSites = mirrorSites
         self.optOutUrl = optOutUrl
+        self.userAgent = userAgent
         self.eTag = eTag
         self.removedAt = removedAt
     }
@@ -239,6 +267,7 @@ public struct DataBroker: Codable, Sendable {
         }
 
         optOutUrl = (try? container.decode(String.self, forKey: .optOutUrl)) ?? ""
+        userAgent = try? container.decode(DataBrokerUserAgent.self, forKey: .userAgent)
 
         do {
             eTag = try container.decode(String.self, forKey: .eTag)
@@ -279,8 +308,11 @@ public struct DataBroker: Codable, Sendable {
     }
 
     static func initFromResource(_ url: URL) throws -> BrokerResource {
+        try initFromData(try Data(contentsOf: url))
+    }
+
+    static func initFromData(_ data: Data) throws -> BrokerResource {
         do {
-            let data = try Data(contentsOf: url)
             let jsonDecoder = JSONDecoder()
             jsonDecoder.dateDecodingStrategy = .millisecondsSince1970
             let broker = try jsonDecoder.decode(DataBroker.self, from: data)
@@ -303,6 +335,7 @@ extension DataBroker {
                    parent: parent,
                    mirrorSites: mirrorSites,
                    optOutUrl: optOutUrl,
+                   userAgent: userAgent,
                    eTag: eTag,
                    removedAt: removedAt)
     }
@@ -367,6 +400,12 @@ extension DataBroker {
             return array.contains(where: containsTokenGatedActionType)
         }
         return false
+    }
+
+    /// The opt-out steps, or nil when the opt-out has no `userAssist` action.
+    public func assistedOptOutSteps() -> AssistedOptOutSteps? {
+        guard let actions = optOutStep()?.actions, actions.contains(where: \.requiresUserAssistance) else { return nil }
+        return AssistedOptOutSteps(actions: actions)
     }
 
     public func requiresEmailConfirmationDuringOptOut() -> Bool {

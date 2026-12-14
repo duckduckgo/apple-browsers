@@ -18,17 +18,15 @@
 //
 
 import UIKit
-import FeatureFlags_iOS
 
 extension MainViewController {
     
     override var keyCommands: [UIKeyCommand]? {
-        let menuEnabled = featureFlagger.isFeatureOn(.ipadMenuBar)
-        let menuSpec = MainMenuSpec(isEnabled: menuEnabled,
+        let menuSpec = MainMenuSpec(isEnabled: true,
                                     context: .init(voiceSearchEnabled: voiceSearchHelper.isVoiceSearchEnabled,
                                                    fireModeEnabled: fireModeCapability.isFireModeEnabled,
                                                    aiChatEnabled: aiChatSettings.isAIChatEnabled,
-                                                   favorites: menuEnabled ? mainMenuBookmarks.favorites : []))
+                                                   favorites: mainMenuBookmarks.favorites))
         let settingsCommand = UIKeyCommand(title: UserText.settingsTitle, action: #selector(keyboardSettings),
                                           input: ",", modifierFlags: .command)
         settingsCommand.wantsPriorityOverSystemBehavior = true
@@ -40,10 +38,7 @@ extension MainViewController {
         ]
         
         guard tabSwitcherController == nil else {
-            if menuSpec.shortcutRegistration != .legacy {
-                return menuSpec.remainingKeyCommands(from: alwaysAvailable) + MainMenuBuilder().keyCommandOnlyCommands(for: menuSpec)
-            }
-            return MainMenuBuilder().keyCommands(for: menuSpec, from: alwaysAvailable, availability: menuCommandAvailability)
+            return menuSpec.remainingKeyCommands(from: alwaysAvailable) + MainMenuBuilder().keyCommandOnlyCommands(for: menuSpec)
         }
         
         var browsingCommands = [UIKeyCommand]()
@@ -160,7 +155,7 @@ extension MainViewController {
 
     override func validate(_ command: UICommand) {
         super.validate(command)
-        guard featureFlagger.isFeatureOn(.ipadMenuBar), let menuCommand = MainMenuCommand(action: command.action) else { return }
+        guard let menuCommand = MainMenuCommand(action: command.action) else { return }
         let availability = menuCommandAvailability
         command.applyMenuState(title: availability.title(for: menuCommand),
                                isEnabled: availability.isEnabled(menuCommand) && isMenuTabSelectionAvailable(command)
@@ -169,7 +164,7 @@ extension MainViewController {
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        guard featureFlagger.isFeatureOn(.ipadMenuBar), let command = MainMenuCommand(action: action) else {
+        guard let command = MainMenuCommand(action: action) else {
             return super.canPerformAction(action, withSender: sender)
         }
         let menuCommand = sender as? UICommand
@@ -250,11 +245,6 @@ extension MainViewController {
     }
 
     @objc func keyboardFire() {
-        guard featureFlagger.isFeatureOn(.ipadMenuBar) else {
-            KeyboardShortcutPixel.fireUsed(with: pixelFiring)
-            onQuickFirePressed()
-            return
-        }
         if let tabSwitcherController {
             tabSwitcherController.keyboardFire()
             return
@@ -328,10 +318,8 @@ extension MainViewController {
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
         
-        if featureFlagger.isFeatureOn(.ipadMenuBar), let tab = tabManager.currentTabsModel.currentTab {
+        if let tab = tabManager.currentTabsModel.currentTab {
             closeTabOnUserRequest(tab)
-        } else if let tab = currentTab {
-            closeTabOnUserRequest(tab.tabModel)
         }
     }
     
@@ -349,8 +337,7 @@ extension MainViewController {
         guard tabSwitcherController == nil, presentedViewController == nil else { return }
         guard isShortcutEnabled() else { return }
         guard let input = command.input, let number = Int(input), (1...9).contains(number) else { return }
-        guard let index = MainMenuSpec.tabIndex(number: number, count: tabManager.currentTabsModel.count,
-                                               menuEnabled: featureFlagger.isFeatureOn(.ipadMenuBar)),
+        guard let index = MainMenuSpec.tabIndex(number: number, count: tabManager.currentTabsModel.count),
               let targetTab = tabManager.currentTabsModel.get(tabAt: index) else { return }
         selectTabFromKeyboard(targetTab)
     }
@@ -378,15 +365,10 @@ extension MainViewController {
         KeyboardShortcutPixel.fireUsed(with: pixelFiring)
         guard tabSwitcherController == nil else { return }
         guard isShortcutEnabled() else { return }
-        if featureFlagger.isFeatureOn(.ipadMenuBar) {
-            guard menuCommandAvailability.isEnabled(.showTabs) else { return }
-            dismissMenuPresentation { [weak self] in
-                self?.performCancel()
-                self?.showTabSwitcher()
-            }
-        } else {
-            performCancel()
-            showTabSwitcher()
+        guard menuCommandAvailability.isEnabled(.showTabs) else { return }
+        dismissMenuPresentation { [weak self] in
+            self?.performCancel()
+            self?.showTabSwitcher()
         }
     }
 
@@ -437,7 +419,7 @@ extension MainViewController {
     }
 
     private func isMenuCommandAllowed(_ command: MainMenuCommand) -> Bool {
-        !featureFlagger.isFeatureOn(.ipadMenuBar) || menuCommandAvailability.isEnabled(command)
+        menuCommandAvailability.isEnabled(command)
     }
 
     private func saveBookmark(favorite: Bool) {

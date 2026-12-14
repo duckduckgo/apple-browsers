@@ -142,7 +142,7 @@ extension Tab.TabContent {
 
     var preferencePane: PreferencePaneIdentifier? {
         switch self {
-        case let .settings(pane: pane):
+        case let .settings(pane: pane, syncSource: _):
             return pane
         default:
             return nil

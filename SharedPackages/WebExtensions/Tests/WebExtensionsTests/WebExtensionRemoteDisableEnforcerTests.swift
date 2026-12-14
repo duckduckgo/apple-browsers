@@ -114,6 +114,17 @@ final class WebExtensionRemoteDisableEnforcerTests: XCTestCase {
         XCTAssertEqual(manager.disabledIdentifiers, [])
     }
 
+    func testWhenListedExtensionWasDisabledByAnUpdate_ThenItIsDisabledExplicitly() async {
+        var updateDisabled = storeExtension("listed", storeID: listedStoreID, isDisabled: true)
+        updateDisabled.isDisabledByUpdate = true
+        install(updateDisabled)
+
+        let enforcer = makeEnforcer()
+        await enforcer.scheduleEnforcement().value
+
+        XCTAssertEqual(manager.disabledIdentifiers, ["listed"])
+    }
+
     func testWhenExtensionIsNotListed_ThenItStaysEnabled() async {
         install(storeExtension("other", storeID: otherStoreID))
 

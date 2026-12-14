@@ -23,9 +23,10 @@ import BrowserServicesKitTestsUtils
 import Core
 import CoreLocation
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import PrivacyDashboard
 @testable import SitePermissions
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import WebKit
 import XCTest
@@ -61,7 +62,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                 subscriptionManager.hasAppStoreProductsAvailable = state.productsAvailable
                 let expectedCount = state.featureEnabled && state.productsAvailable ? 1 : 0
 
-                let legacyMenus = [sut.buildShortcutsMenu(), sut.buildAITabMenu()]
+                let legacyMenus = [sut.buildShortcutsMenu(clearTabsAndData: {}), sut.buildAITabMenu()]
                 for menu in legacyMenus {
                     XCTAssertEqual(menu.compactMap(\.name).filter { $0 == UserText.actionVPN }.count, expectedCount)
                 }
@@ -70,7 +71,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     let model = try XCTUnwrap(sut.buildSheetBrowsingMenu(
                         context: context,
                         with: MockMenuBookmarksInteractor(),
-                        mobileCustomization: makeMobileCustomization(),
                         browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
                         clearTabsAndData: {}
                     ))
@@ -82,7 +82,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     @MainActor
-    func testVPNPaywallOriginMatchesMenuInBothAIChatLayoutsAndPresentations() throws {
+    func testVPNPaywallAndPixelOriginsMatchMenuInBothAIChatLayoutsAndPresentations() throws {
         let dependencies = try XCTUnwrap(AppDependencyProvider.shared as? AppDependencyProvider)
         let originalSubscriptionManager = dependencies.subscriptionManager
         let subscriptionManager = SubscriptionManagerMock()
@@ -100,19 +100,20 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         for idiom in [UIUserInterfaceIdiom.phone, .pad] {
             MockUIDevice.mockUserInterfaceIdiom = idiom
             let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.vpnMenuItem])
-            let sut = TabViewController.fake(featureFlagger: featureFlagger)
-            XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
 
             for eligibleForFreeTrial in [false, true] {
+                let pixels = PixelKitMock()
+                let sut = TabViewController.fake(featureFlagger: featureFlagger, pixelFiring: pixels)
+                XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
                 subscriptionManager.isEligibleForFreeTrialResult = eligibleForFreeTrial
                 var actions: [(origin: String, action: () -> Void)] = []
                 let legacyMenus = [
-                    (sut.buildShortcutsMenu(), "funnel_appmenu_ios"),
+                    (sut.buildShortcutsMenu(clearTabsAndData: {}), "funnel_appmenu_ios"),
                     (sut.buildAITabMenu(), "funnel_appmenu_ios__chat")
                 ]
                 for (menu, origin) in legacyMenus {
                     let entry = try XCTUnwrap(menu.first { $0.name == UserText.actionVPN })
-                    guard case .regular(_, _, _, _, _, _, _, _, _, let action) = entry else {
+                    guard case .regular(_, _, _, _, _, _, _, _, _, _, _, let action) = entry else {
                         return XCTFail("Expected a VPN menu action")
                     }
                     actions.append((origin, action))
@@ -122,7 +123,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     let model = try XCTUnwrap(sut.buildSheetBrowsingMenu(
                         context: context,
                         with: MockMenuBookmarksInteractor(),
-                        mobileCustomization: makeMobileCustomization(),
                         browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
                         clearTabsAndData: {}
                     ))
@@ -130,6 +130,16 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     let origin = context == .aiChatTab ? "funnel_appmenu_ios__chat" : "funnel_appmenu_ios"
                     actions.append((origin, entry.action))
                 }
+
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuImpression.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuImpression,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
+                    }
+                )
+                XCTAssertFalse(pixels.actualFireCalls.contains { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name })
 
                 for (origin, action) in actions {
                     let notificationExpectation = expectation(forNotification: .settingsDeepLinkNotification, object: nil) { notification in
@@ -142,6 +152,15 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     action()
                     wait(for: [notificationExpectation], timeout: 1.0)
                 }
+
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
+                    }
+                )
             }
         }
     }
@@ -151,7 +170,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
             context: .newTabPage,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
 
@@ -166,7 +184,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
             context: .newTabPage,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
 
@@ -182,7 +199,6 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
             context: .website,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
 
@@ -203,11 +219,33 @@ final class BrowsingMenuBuilderTests: XCTestCase {
             let model = makeBuilder(entryBuilder: entryBuilder).buildMenu(
                 context: context,
                 bookmarksInterface: MockMenuBookmarksInteractor(),
-                mobileCustomization: makeMobileCustomization(),
                 clearTabsAndData: {}
             )
 
             XCTAssertEqual(model?.sections.last?.items.map(\.name), [MockBrowsingMenuEntryBuilder.internalFeedbackName])
+        }
+    }
+
+    @MainActor
+    func testClearDataEntryIsShownInNewTabPageAndWebsiteMenus() {
+        let sut = TabViewController.fake(link: Link(title: nil, url: URL(string: "https://example.com")!))
+
+        let legacyMenus = [
+            sut.buildShortcutsMenu(clearTabsAndData: {}),
+            sut.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
+        ]
+        for menu in legacyMenus {
+            XCTAssertTrue(menu.compactMap(\.name).contains(UserText.settingsDeleteTabsAndData))
+        }
+
+        for context in [BrowsingMenuContext.newTabPage, .website] {
+            let names = sut.buildSheetBrowsingMenu(
+                context: context,
+                with: MockMenuBookmarksInteractor(),
+                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+                clearTabsAndData: {}
+            )?.sections.flatMap(\.items).map(\.name) ?? []
+            XCTAssertTrue(names.contains(UserText.settingsDeleteTabsAndData), "\(context)")
         }
     }
 
@@ -248,6 +286,61 @@ final class BrowsingMenuBuilderTests: XCTestCase {
 
             XCTAssertFalse(model.sections.flatMap(\.items).contains { $0.name == MockBrowsingMenuEntryBuilder.sitePermissionsName })
         }
+    }
+
+    func testWebsiteMenuPlacesTranslateInItsOwnFirstSectionInBothLayouts() throws {
+        for mergesActionsAndBookmarks in [false, true] {
+            let entryBuilder = MockBrowsingMenuEntryBuilder(
+                chatsEntry: nil,
+                includesBookmarkEntries: true,
+                sitePermissionsEntry: .named(MockBrowsingMenuEntryBuilder.sitePermissionsName),
+                includesYouTubeEntry: true,
+                translateEntry: .named(MockBrowsingMenuEntryBuilder.translateName)
+            )
+            let model = try XCTUnwrap(makeWebsiteMenu(
+                entryBuilder: entryBuilder,
+                mergesActionsAndBookmarks: mergesActionsAndBookmarks
+            ))
+
+            XCTAssertEqual(model.sections.first?.items.map(\.name), [MockBrowsingMenuEntryBuilder.translateName])
+        }
+    }
+
+    func testSheetEntryKeepsTheDisabledState() {
+        XCTAssertEqual(BrowsingMenuModel.Entry(.regular(name: "Off", image: UIImage(), isEnabled: false) {})?.isEnabled, false)
+        XCTAssertEqual(BrowsingMenuModel.Entry(.regular(name: "On", image: UIImage()) {})?.isEnabled, true)
+    }
+
+    func testPopoverMenuDoesNotSelectADisabledEntry() {
+        let menu = BrowsingMenuViewController(headerEntries: [],
+                                              menuEntries: [.regular(name: "Off", image: UIImage(), isEnabled: false) {},
+                                                            .regular(name: "On", image: UIImage()) {}],
+                                              daxDialogsManager: MockDaxDialogsManager(),
+                                              appSettings: AppSettingsMock())
+        let tableView = UITableView()
+
+        XCTAssertNil(menu.tableView(tableView, willSelectRowAt: IndexPath(row: 0, section: 0)))
+        XCTAssertEqual(menu.tableView(tableView, willSelectRowAt: IndexPath(row: 1, section: 0)), IndexPath(row: 1, section: 0))
+    }
+
+    func testPopoverMenuShowsUpdatedEntries() {
+        let menu = BrowsingMenuViewController(headerEntries: [],
+                                              menuEntries: [.regular(name: "Translating…", image: UIImage(), isEnabled: false) {}],
+                                              daxDialogsManager: MockDaxDialogsManager(),
+                                              appSettings: AppSettingsMock())
+        let tableView = UITableView()
+
+        menu.update(menuEntries: [.regular(name: "Show Original Page", image: UIImage()) {}, .separator])
+
+        XCTAssertEqual(menu.tableView(tableView, numberOfRowsInSection: 0), 2)
+        XCTAssertEqual(menu.tableView(tableView, willSelectRowAt: IndexPath(row: 0, section: 0)), IndexPath(row: 0, section: 0))
+    }
+
+    func testWebsiteMenuOmitsTranslateWhenEntryIsUnavailable() throws {
+        let entryBuilder = MockBrowsingMenuEntryBuilder(chatsEntry: nil, includesBookmarkEntries: true)
+        let model = try XCTUnwrap(makeWebsiteMenu(entryBuilder: entryBuilder))
+
+        XCTAssertFalse(model.sections.flatMap(\.items).contains { $0.name == MockBrowsingMenuEntryBuilder.translateName })
     }
 
     func testWebsiteMenuPreferredDetentTracksOpenBookmarksPosition() throws {
@@ -492,6 +585,84 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         assertReportBrokenSiteEntry(isPresent: true, on: sut)
     }
 
+    @MainActor
+    func testHideToolbarFollowsFlagChangesAndIsIPhoneOnlyInBothMenus() throws {
+        let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
+        UIDevice.swizzleCurrent()
+        defer {
+            MockUIDevice.mockUserInterfaceIdiom = originalIdiom
+            UIDevice.unswizzleCurrent()
+        }
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        let url = URL(string: "https://example.com")!
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
+        let pixelKit = PixelKitMock()
+        let tab = TabViewController.fake(featureFlagger: featureFlagger, link: Link(title: nil, url: url), pixelFiring: pixelKit)
+        let delegate = MockTabDelegate()
+        tab.delegate = delegate
+        tab.url = url
+
+        func legacyEntries() -> [BrowsingMenuEntry] {
+            tab.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
+        }
+
+        func sheetEntries(context: BrowsingMenuContext = .website) -> [BrowsingMenuModel.Entry] {
+            tab.buildSheetBrowsingMenu(
+                context: context,
+                with: MockMenuBookmarksInteractor(),
+                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+                clearTabsAndData: {}
+            )?.sections.flatMap(\.items) ?? []
+        }
+
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+
+        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        featureFlagger.triggerUpdate()
+
+        let legacyNames = legacyEntries().compactMap(\.name)
+        let legacyReportIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Report Broken Site"))
+        let legacyHideIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Hide Toolbars"))
+        XCTAssertEqual(legacyHideIndex, legacyReportIndex + 1)
+
+        let sheet = sheetEntries()
+        let sheetReportIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Report Broken Site" })
+        let sheetHideIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Hide Toolbars" })
+        XCTAssertEqual(sheetHideIndex, sheetReportIndex + 1)
+        XCTAssertFalse(sheetEntries(context: .newTabPage).contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries(context: .aiChatTab).contains { $0.name == "Hide Toolbars" })
+
+        let action = sheet[sheetHideIndex].action
+        let pixelName = "browsing_menu_hide_toolbar"
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 1)
+        XCTAssertFalse(pixelKit.actualFireCalls.contains { $0.pixel.name == pixelName })
+
+        delegate.acceptsHideToolbarRequest = true
+        action()
+        let hideCalls = pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(hideCalls, [ExpectedFireCall(pixel: BrowsingMenuPixel.hideToolbar, frequency: .standard)])
+
+        MockUIDevice.mockUserInterfaceIdiom = .pad
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+    }
+
     // MARK: - Privacy Protection toggle SERP gating
 
     func testToggleProtectionDomainIsNilOnSERP() {
@@ -517,6 +688,27 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         XCTAssertNil(TabViewController.privacyProtectionToggleDomain(for: nil))
     }
 
+    func testWhenEntryHasDetailCountThenSheetEntryShowsCountWithoutDot() throws {
+        let entry = BrowsingMenuEntry.regular(name: "Downloads", image: UIImage(), showNotificationDot: true, detailCount: 3, action: {})
+
+        let sheetEntry = try XCTUnwrap(BrowsingMenuModel.Entry(entry))
+
+        guard case .count(3) = sheetEntry.detail else {
+            return XCTFail("Expected a count of 3, got \(String(describing: sheetEntry.detail))")
+        }
+        XCTAssertFalse(sheetEntry.showNotificationDot)
+        XCTAssertEqual(sheetEntry.accessibilityLabel, "Downloads, 3 new")
+    }
+
+    func testWhenEntryHasDotWithoutDetailCountThenSheetEntryShowsDotWithoutCount() throws {
+        let entry = BrowsingMenuEntry.regular(name: "Downloads", image: UIImage(), showNotificationDot: true, detailCount: nil, action: {})
+
+        let sheetEntry = try XCTUnwrap(BrowsingMenuModel.Entry(entry))
+
+        XCTAssertTrue(sheetEntry.showNotificationDot)
+        XCTAssertNil(sheetEntry.detail)
+    }
+
     private func makePrivacyInfo(url: URL) -> PrivacyInfo {
         PrivacyInfo(
             url: url,
@@ -539,13 +731,8 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         ).buildMenu(
             context: .website,
             bookmarksInterface: MockMenuBookmarksInteractor(),
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
-    }
-
-    private func makeMobileCustomization() -> MobileCustomization {
-        MobileCustomization(keyValueStore: MockKeyValueStore(), isPad: false)
     }
 
     @MainActor
@@ -555,24 +742,19 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        for isPad in [false, true] {
-            let mobileCustomization = MobileCustomization(keyValueStore: MockKeyValueStore(), isPad: isPad)
-            let legacyEntries = sut.buildBrowsingMenu(
-                with: MockMenuBookmarksInteractor(),
-                mobileCustomization: mobileCustomization,
-                clearTabsAndData: {}
-            )
-            let sheetSections = sut.buildSheetBrowsingMenu(
-                context: .website,
-                with: MockMenuBookmarksInteractor(),
-                mobileCustomization: mobileCustomization,
-                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
-                clearTabsAndData: {}
-            )?.sections ?? []
+        let legacyEntries = sut.buildBrowsingMenu(
+            with: MockMenuBookmarksInteractor(),
+            clearTabsAndData: {}
+        )
+        let sheetSections = sut.buildSheetBrowsingMenu(
+            context: .website,
+            with: MockMenuBookmarksInteractor(),
+            browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+            clearTabsAndData: {}
+        )?.sections ?? []
 
-            XCTAssertEqual(legacyEntries.compactMap(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
-            XCTAssertEqual(sheetSections.flatMap(\.items).map(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
-        }
+        XCTAssertEqual(legacyEntries.compactMap(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
+        XCTAssertEqual(sheetSections.flatMap(\.items).map(\.name).contains(UserText.actionReportBrokenSite), isPresent, file: file, line: line)
     }
 
     @MainActor
@@ -597,14 +779,12 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         let bookmarksInterface = MockMenuBookmarksInteractor()
         let legacyEntries = sut.buildBrowsingMenu(
             with: bookmarksInterface,
-            mobileCustomization: makeMobileCustomization(),
             clearTabsAndData: {}
         )
         let legacyNames = legacyEntries.compactMap(\.name)
         let sheetSections = sut.buildSheetBrowsingMenu(
             context: .website,
             with: bookmarksInterface,
-            mobileCustomization: makeMobileCustomization(),
             browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
             clearTabsAndData: {}
         )?.sections ?? []
@@ -718,6 +898,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     static let internalFeedbackName = "Send Internal Feedback"
     static let openBookmarksName = "Bookmarks"
     static let sitePermissionsName = "Site Permissions"
+    static let translateName = "Translate"
 
     private let chatsEntry: BrowsingMenuEntry?
     private let internalFeedbackEntry: BrowsingMenuEntry?
@@ -725,6 +906,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     private let sitePermissionsEntry: BrowsingMenuEntry?
     private let includesTabActions: Bool
     private let includesYouTubeEntry: Bool
+    private let translateEntry: BrowsingMenuEntry?
 
     init(
         chatsEntry: BrowsingMenuEntry?,
@@ -732,7 +914,8 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
         includesBookmarkEntries: Bool = false,
         sitePermissionsEntry: BrowsingMenuEntry? = nil,
         includesTabActions: Bool = false,
-        includesYouTubeEntry: Bool = false
+        includesYouTubeEntry: Bool = false,
+        translateEntry: BrowsingMenuEntry? = nil
     ) {
         self.chatsEntry = chatsEntry
         self.internalFeedbackEntry = internalFeedbackEntry
@@ -740,13 +923,12 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
         self.sitePermissionsEntry = sitePermissionsEntry
         self.includesTabActions = includesTabActions
         self.includesYouTubeEntry = includesYouTubeEntry
+        self.translateEntry = translateEntry
     }
 
-    func makeShortcutsMenu() -> [BrowsingMenuEntry] { [] }
     func makeAITabMenu() -> [BrowsingMenuEntry] { [] }
     func makeAITabMenuHeaderContent() -> [BrowsingMenuEntry] { [] }
     func makeBrowsingMenu(with bookmarksInterface: MenuBookmarksInteracting,
-                          mobileCustomization: MobileCustomization,
                           clearTabsAndData: @escaping () -> Void) -> [BrowsingMenuEntry] { [] }
     func makeBrowsingMenuHeaderContent() -> [BrowsingMenuEntry] { [] }
     func makeNewTabEntry() -> BrowsingMenuEntry { .named("New Tab") }
@@ -772,11 +954,13 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     func makeReloadEntry() -> BrowsingMenuEntry? { nil }
     func makeToggleProtectionEntry() -> BrowsingMenuEntry? { nil }
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry? { nil }
-    func makeClearDataEntry(mobileCustomization: MobileCustomization, clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry? { nil }
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? { nil }
+    func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry { .named("Delete Tabs and Data") }
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? { nil }
     func makeKeepSignInEntry() -> BrowsingMenuEntry? { nil }
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry? { includesYouTubeEntry ? .named("YouTube Ad Block") : nil }
     func makeSendInternalFeedbackEntry() -> BrowsingMenuEntry? { internalFeedbackEntry }
+    func makeTranslateEntry() -> BrowsingMenuEntry? { translateEntry }
 }
 
 private final class MockMenuBookmarksInteractor: MenuBookmarksInteracting {
@@ -793,7 +977,7 @@ private final class MockMenuBookmarksInteractor: MenuBookmarksInteracting {
 private extension BrowsingMenuEntry {
 
     var name: String? {
-        guard case let .regular(name, _, _, _, _, _, _, _, _, _) = self else { return nil }
+        guard case let .regular(name, _, _, _, _, _, _, _, _, _, _, _) = self else { return nil }
         return name
     }
 

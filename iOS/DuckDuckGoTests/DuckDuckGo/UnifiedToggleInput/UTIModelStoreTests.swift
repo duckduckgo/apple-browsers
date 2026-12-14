@@ -20,7 +20,7 @@
 import AIChat
 import AIChatTestingUtilities
 import Combine
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 @testable import DuckDuckGo
 

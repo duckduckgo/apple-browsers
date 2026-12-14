@@ -95,6 +95,10 @@ public enum PrivacyFeature: String {
     case eventHub
     case aiChatBrowserTools
     case pageTranslation
+    case browserUiLock
+    /// The content-scope-scripts feature that reports text selections. Native reads its settings and writes its
+    /// state into the injected config; the `aiChat` sub-feature of the same name gates it.
+    case selectionTools
 }
 
 /// An abstraction to be implemented by any "subfeature" of a given `PrivacyConfiguration` feature.
@@ -116,6 +120,9 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// Address-bar render-performance instrumentation kill switch.
     case addressBarPerformanceInstrumentation
+
+    /// https://app.asana.com/1/137249556945/project/1203108348835387/task/1220868242347249?focus=true
+    case startupFailureMetrics
 
     /// Hang reporting feature flag
     case hangReporting
@@ -214,6 +221,10 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Enable Look Up (three-finger click) while keeping link preview disabled
     case webViewLookUpAction
 
+    /// Keeps a tab's web view transparent until its first page is on screen, so dark mode doesn't flash white
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221412521003581
+    case transparentWebViewUntilFirstPaint
+
     /// Enables showing browsing history domains in the first-time quit survey
     case websitesHistoryFirstTimeQuitSurvey
 
@@ -228,8 +239,18 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Option to install Chrome extension during onboarding (DMG only)
     case onboardingChromeExtension
 
+    /// Shows the browser colour picker in the onboarding customization step.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
+    case onboardingBrowserColorExperiment
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
+
+    /// https://app.asana.com/1/137249556945/task/1219830175419009
+    case onboardingFavoritesStepExperiment
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
+    case onboardingSegmentedExperiment
 
     /// Routes reload-after-error through `_evaluateJavaScriptWithoutUserGesture` instead of the
     /// legacy `javascript:` URL trampoline. Kill switch — disable remotely to revert to the
@@ -262,6 +283,13 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Declared Age Range: age signal request in Sparkle builds
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932696755654
     case declaredAgeRangeSparkle
+
+    /// Keeps the traffic lights visible in full screen on macOS 27 by observing the frame view's `buttonRevealAmount`
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
+    case trafficLightObserver
+
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
+    case offlineGames
 }
 
 public enum TabManagerSubfeature: String, PrivacySubfeature {
@@ -323,6 +351,8 @@ public enum DBPSubfeature: String, Equatable, PrivacySubfeature {
     case challengeSolver
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220484289854550
     case userAssistance
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220132297723303
+    case emailOptOut
 }
 
 public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
@@ -409,6 +439,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables attaching content from multiple open tabs in the iOS contextual AI chat sheet.
     case contextualAttachMoreTabs
 
+    /// Enables Ask Duck.ai actions for web tabs in the iOS tab switcher.
+    case tabSwitcherMenus
+
     /// Enables the address-bar Duck.ai menu and the floating contextual input that replaces the
     /// pre-submit contextual sheet on iPhone.
     case contextualFloatingInput
@@ -425,10 +458,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Kill switch for the native input attachment privacy disclosure.
     case unifiedToggleInputAttachmentPrivacy
-
-    /// Turns long pastes in the native Duck.ai inputs into pasted-text attachments.
-    /// https://app.asana.com/0/0/1219207880593588/f
-    case unifiedToggleInputPastedText
 
     /// Sweeps a stroke along the keyboard's top edge when it comes up for the native Duck.ai input.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220139278590013
@@ -503,6 +532,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219574855267767?focus=true
     case pageContextAutoAttach
 
+    /// Surfaces page read failures to the user instead of attaching nothing silently.
+    /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
+    case pageContextErrors
+
     /// Enables attaching content from multiple open tabs to the Duck.ai sidebar chat.
     case sidebarAttachMoreTabs
 
@@ -540,6 +573,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221032379049902
     case pasteText
 
+    /// Redesigned attachment chips: one rounded pill for image, file, tab and pasted-text chips.
+    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1221073716715221
+    case chipRedesign
+
     /// Enables the cap on how many open tabs can be attached (native omnibar and NTP). Kill switch.
     case tabAttachmentLimit
 
@@ -548,6 +585,9 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Enables the Duck.ai suggested-prompt chips below the New Tab Page omnibar's Duck.ai input
     case ntpSuggestedPrompts
+
+    /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
+    case promptSuggestions
 
     /// Enables the Duck.ai top-level main menu shortcut (macOS only)
     case mainMenuShortcut
@@ -620,6 +660,10 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1219970758953673?focus=true
     case tabHandoffImprovements
 
+    /// iPhone: a home button in the Duck.ai tab header that opens a new Search tab. Needs `tabHandoffImprovements`.
+    /// https://app.asana.com/1/137249556945/task/1220945602610504
+    case tabHomeButton
+
     /// iPhone: Duck.ai chrome refinements while swiping between tabs (bar position, placeholder, gestures).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
@@ -673,9 +717,24 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/task/1220520342210072
     case newChatDefaultModel
 
+    /// After a second pick of a non-default model, points Duck.ai users to the default model setting.
+    /// https://app.asana.com/1/137249556945/task/1220909525716458
+    case defaultModelNudge
+
+    /// iOS only. The voice button in a Duck.ai chat with messages continues that chat by voice.
+    /// https://app.asana.com/0/0/1217878433324673/f
+    case voiceInExistingChat
+
+    case shareSheet
+
     /// Offers to translate and summarize pages in another language from the Duck.ai tab-bar button (macOS).
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1220953171633449
     case offerTranslationAndSummarize
+
+    /// Duck.ai actions for selected text: a toolbar over the selection and a Duck.ai submenu in the context menu.
+    /// Same name as on Windows.
+    /// https://app.asana.com/1/137249556945/project/1148564399326804/task/1217794811303080
+    case selectionTools
 }
 
 /// Native capabilities Duck.ai can discover and invoke. The parent is the kill switch; each tool
@@ -807,6 +866,7 @@ public enum SyncSubfeature: String, PrivacySubfeature {
     case canScanUrlBasedSyncSetupBarcodes
     case canInterceptSyncSetupUrls
     case syncSetupBarcodeIsUrlBased
+    case syncPairingUrl
     case newSyncEntryPoints
     case newDeviceSyncPrompt
     case syncAutoRestore
@@ -819,14 +879,17 @@ public enum SyncSubfeature: String, PrivacySubfeature {
     case canUseExchangeV2Point1
     case canSendExchangeChannelSecret
     case canWriteUnifiedDeviceList
-    case canUsePatchEndpointForLegacyDeviceRename
     case canReadUnifiedDeviceList
+    case loginAuditLog
+    case loginNotification
+    case auditLogBackgroundPolling
 
     /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1219096435922095?focus=true
     case improvedPairingFlow
 
     /// https://app.asana.com/1/137249556945/project/1214200115953388/task/1220380918806338
     case sendSyncSetupWideEvent
+
 }
 
 public enum AutoconsentSubfeature: String, CaseIterable, PrivacySubfeature {
@@ -840,9 +903,6 @@ public enum AutoconsentSubfeature: String, CaseIterable, PrivacySubfeature {
     case heuristicHitTest
     case popupMutationObserver
     case cookiePopupOptInDialog
-    /// The extension reports how far each page's init got, and the app puts the last step in the breakage pixel.
-    /// https://app.asana.com/1/137249556945/project/72649045549333/task/1220422645861893?focus=true
-    case cpmInitProgress
 }
 
 public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
@@ -889,6 +949,10 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1219771272198496
     /// macOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1219810901971905
     case authBackupToken
+    /// Gates the AuthV2 token keep-alive: when on, the iOS app refreshes the token once its refresh token is 15 days old,
+    /// including from a background task, so a session isn't lost when the app isn't opened for a long time.
+    /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932925742163
+    case authBackgroundTokenRefresh
 }
 
 public enum DuckPlayerSubfeature: String, PrivacySubfeature {
@@ -903,7 +967,7 @@ public enum DuckPlayerSubfeature: String, PrivacySubfeature {
 
 public enum SegmentSkipPrivacySubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .segmentSkip }
-    case mvpEnabled
+    case softLaunchEnabled
 }
 
 public enum SyncPromotionSubfeature: String, PrivacySubfeature {
@@ -1058,6 +1122,9 @@ public enum WebExtensionsSubfeature: String, PrivacySubfeature {
     /// Failsafe for upgrading only CPM before launch load and carrying its origin to the replacement.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220009029295774
     case cpmUpgradeBeforeLoad
+    /// Shows the toolbar prompt for accepting the permissions an update added to an extension it turned off, on macOS.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221134881731920
+    case updatePermissionsPrompt
 }
 
 public enum AdBlockingExtensionSubfeature: String, PrivacySubfeature {
@@ -1162,6 +1229,9 @@ public enum ExtensionManagementSubfeature: String, PrivacySubfeature {
     /// Enables web extensions for internal users on macOS, independently of `isLaunchedExtensions`.
     /// https://app.asana.com/1/137249556945/project/1201899738287924/task/1220747893847476
     case isLaunchedExtensionsInternal
+    /// Allows promoting third-party password manager extensions from the extensions catalog.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221311793918739
+    case passwordManagerPromos
 }
 
 public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature {
@@ -1172,4 +1242,8 @@ public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature
     case lastPass
     case iCloudPasswords
     case darkReader
+    case protonPass
+    case dashlane
+    case nordPass
+    case roboForm
 }

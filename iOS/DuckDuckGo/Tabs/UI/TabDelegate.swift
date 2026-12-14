@@ -98,6 +98,7 @@ protocol TabDelegate: AnyObject {
              inheritingAttribution: AdClickAttributionLogic.State?)
 
     func tabLoadingStateDidChange(tab: TabViewController)
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController)
 
     /// Called once per settled navigation: WKNavigationDelegate didFinish or didFail.
     /// Fired regardless of whether the tab is current. Use this to persist tab state
@@ -117,6 +118,7 @@ protocol TabDelegate: AnyObject {
     func tab(_ tab: TabViewController, didExtractDaxEasterEggLogoURL logoURL: String?)
 
     func tabDidRequestReportBrokenSite(tab: TabViewController, entryPoint: PrivacyDashboardEntryPoint)
+    func tabDidRequestHideToolbar(_ tab: TabViewController) -> Bool
 
     func tab(_ tab: TabViewController, didRequestToggleReportWithCompletionHandler completionHandler: @escaping (Bool) -> Void)
 
@@ -172,6 +174,10 @@ protocol TabDelegate: AnyObject {
     func tabDidRequestSettingsToVPN(_ tab: TabViewController)
 
     func tabDidRequestSettingsToAIChat(_ tab: TabViewController)
+
+    /// Returns false when the caller should fall back to AI Features settings.
+    @MainActor
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool
 
     func tabDidRequestSettingsToSync(_ tab: TabViewController)
 
@@ -253,9 +259,14 @@ protocol TabDelegate: AnyObject {
     /// Whether a prompt such as a notification banner, find in page, the Duck Player pill or a Dax dialog is already on screen,
     /// so the tab skips its own.
     func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool
+
+    /// The page became translated, or stopped being translated.
+    func tabDidChangePageTranslationState(_ tab: TabViewController)
 }
 
 extension TabDelegate {
+
+    func tabDidChangeBrowserUiLock(_ tab: TabViewController) {}
 
     func tab(_ tab: TabViewController, didGrantSitePermissions permissionTypes: Set<SitePermissionType>) {}
 
@@ -288,5 +299,7 @@ extension TabDelegate {
     func tab(_ tab: TabViewController, didCommitDuckAINavigationChangingChat didChangeChat: Bool) {}
 
     func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool { false }
+
+    func tabDidChangePageTranslationState(_ tab: TabViewController) {}
 
 }

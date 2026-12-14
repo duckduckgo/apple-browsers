@@ -24,7 +24,7 @@ import Onboarding
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 import PixelExperimentKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 
 final class OnboardingPixelReporterTests: XCTestCase {

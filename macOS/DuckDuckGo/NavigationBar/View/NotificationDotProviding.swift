@@ -25,6 +25,7 @@ protocol NotificationDotProviding: NSView {
     var notificationLayer: CALayer? { get set }
     var notificationColor: NSColor { get set }
     var isNotificationVisible: Bool { get set }
+    func layoutNotification(notificationLayer: CALayer?)
 }
 
 extension NotificationDotProviding {

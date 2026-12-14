@@ -142,12 +142,8 @@ final class BrokenSiteReportingTests: XCTestCase {
                                         consentReloadLoop: false,
                                         consentRule: "test-cmp",
                                         consentHeuristicEnabled: true,
-                                        cpmExtensionDroppedCallbacks: 3,
                                         cpmExtensionLoaded: true,
-                                        cpmDashboardState: .applied,
                                         cpmStage: .popupFound,
-                                        cpmErrors: "multiple_cmps,tab_refreshDashboardState",
-                                        cpmQueueSize: 2,
                                         cpmConfigVersion: "123"),
                                       debugFlags: "",
                                       privacyExperiments: "",
@@ -155,12 +151,8 @@ final class BrokenSiteReportingTests: XCTestCase {
                                       isForceDarkModeEnabled: nil)
 
         let params = report.requestParameters
-        XCTAssertEqual(params["cpmExtensionDroppedCallbacks"], "3")
         XCTAssertEqual(params["cpmExtensionLoaded"], "1")
-        XCTAssertEqual(params["cpmDashboardState"], "applied")
         XCTAssertEqual(params["cpmStage"], "popup_found")
-        XCTAssertEqual(params["cpmErrors"], "multiple_cmps,tab_refreshDashboardState")
-        XCTAssertEqual(params["cpmQueueSize"], "2")
         XCTAssertEqual(params["cpmConfigVersion"], "123")
     }
 

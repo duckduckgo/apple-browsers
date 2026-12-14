@@ -97,6 +97,9 @@ public enum WebExtensionPixelEvent {
     /// The replacement is committed, either loaded with existing approval or installed disabled without executing it.
     case updateApplied(extension: WebExtensionPixelExtension)
     case updateInstallFailed(extension: WebExtensionPixelExtension, outcome: WebExtensionUpdateInstallFailure)
+    /// An update turned off an enabled catalog extension because the new version lacks approval, when the update
+    /// is committed or at its first load. `version` is the new version, from `WebExtensionPixelExtension.version(_:)`.
+    case updateDisabled(extension: ExtensionsCatalogSubfeature, version: String)
     /// A fresh install; updates aren't reported.
     case installed(extension: WebExtensionPixelExtension)
     case installError(extension: WebExtensionPixelExtension, error: Error)
@@ -130,9 +133,8 @@ public enum WebExtensionPixelEvent {
     case scriptletInstalled(type: DuckDuckGoWebExtensionType, version: String)
     case scriptletInstallError(type: DuckDuckGoWebExtensionType, error: Error)
 
-    /// One report for each tab that stayed silent after a page loaded, with the furthest init step the extension
-    /// reported for the page. The step is left out while the `cpmInitProgress` subfeature is off.
-    case cpmMessagingBreakage(lastStage: CPMLastStage, tabs: CPMSilentTabs)
+    /// One report for each tab that stayed silent after a page loaded.
+    case cpmMessagingBreakage(tabs: CPMSilentTabs)
     /// Sent once when a second tab goes silent without any answer from the extension in between.
     case cpmMessagingBreakagePersistent
 

@@ -327,6 +327,16 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
         }
         .store(in: &cancellables)
 
+        omnibarController.promptFills
+            .sink { [weak self] selection in
+                guard let self else { return }
+                // Synchronously, so the async `$currentText` sink finds the text in place and keeps the selection.
+                self.syncTextViewToCurrentText()
+                self.focusTextView()
+                self.textView.selectedRange = selection
+            }
+            .store(in: &cancellables)
+
         omnibarController.$isInputBlockedByUsageLimit
             .receive(on: DispatchQueue.main)
             .sink { [weak self] blocked in
@@ -609,13 +619,13 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
             containerVC.makeModelPickerButtonFirstResponder()
             return true
         }
-        return false
+        return containerVC.focusFirstPromptSuggestion()
     }
 
     private func wireTabCycle() {
         guard let containerVC = containerViewController else { return }
 
-        containerVC.onToolButtonTabPressed = { [weak self] in
+        containerVC.onReturnFocusToText = { [weak self] in
             self?.focusTextViewWithCursorAtEnd()
         }
     }

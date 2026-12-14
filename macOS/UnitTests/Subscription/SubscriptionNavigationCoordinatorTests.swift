@@ -21,8 +21,7 @@ import Foundation
 import Combine
 @testable import DuckDuckGo_Privacy_Browser
 import BrowserServicesKit
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 
 @MainActor
 struct SubscriptionNavigationCoordinatorTests {

@@ -133,6 +133,11 @@ final class BrowserToolbarViewTests: XCTestCase {
         }
     }
 
+    override func tearDown() {
+        BrowserToolbarView.usesCompactBottomSpacing = true
+        super.tearDown()
+    }
+
     func testWhenToolbarButtonsAreUnchangedThenTheyStayAttached() throws {
         let sut = makeSUT(embeddedOmnibar: false)
         let buttons = (0..<5).map { _ in SuperviewTrackingView() }
@@ -421,14 +426,28 @@ final class BrowserToolbarViewTests: XCTestCase {
     }
 
     func testWhenFloatingThenCombinedChromeHeightMatchesTheSpacingSpec() {
-        // 14 top + 48 field + 12 gap + 44 buttons + 16 bottom.
+        // 14 top + 48 field + 6 gap + 44 buttons + 12 bottom.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedButtonsHeight, 44)
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedTopContentPadding, 14)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 12)
+        XCTAssertEqual(
+            BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
+            124,
+            accuracy: 0.01)
+    }
+
+    func testWhenCompactSpacingIsKilledThenCombinedChromeUsesThePreviousSpacing() {
+        BrowserToolbarView.usesCompactBottomSpacing = false
+
+        // 14 top + 48 field + 12 gap + 44 buttons + 16 bottom.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomContentPadding, 16)
         XCTAssertEqual(
             BrowserToolbarView.totalHeight(withOmnibarHeight: 48, isFloating: true),
             134,
             accuracy: 0.01)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 0), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedAddressBarIconInset,
+                       BrowserToolbarView.floatingStandaloneButtonIconInset)
     }
 
     func testWhenFloatingWithoutEmbeddedOmnibarThenStandaloneButtonHeightIsUnchanged() {
@@ -473,14 +492,13 @@ final class BrowserToolbarViewTests: XCTestCase {
 
         let frame = sut.restingCapsuleFrame(in: container)
 
+        // The inset depends on the display's corners (16pt rounded, 8pt square), so compare against
+        // the inset picked for this host rather than a fixed value.
+        let expectedInset = BrowserToolbarView.floatingEmbeddedOuterInset(in: container)
+        XCTAssertEqual(frame.minX, expectedInset, accuracy: 0.01)
+        XCTAssertEqual(container.bounds.width - frame.maxX, expectedInset, accuracy: 0.01)
         if #available(iOS 26.0, *) {
-            XCTAssertEqual(frame.minX, BrowserToolbarView.floatingEmbeddedHorizontalInset, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.width - frame.maxX, BrowserToolbarView.floatingEmbeddedHorizontalInset, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.maxY - frame.maxY, BrowserToolbarView.floatingEmbeddedBottomMargin, accuracy: 0.01)
-        } else {
-            XCTAssertEqual(BrowserToolbarView.floatingEmbeddedHorizontalInset, 16)
-            XCTAssertEqual(frame.minX, 16, accuracy: 0.01)
-            XCTAssertEqual(container.bounds.width - frame.maxX, 16, accuracy: 0.01)
+            XCTAssertEqual(container.bounds.maxY - frame.maxY, expectedInset, accuracy: 0.01)
         }
     }
 
@@ -613,20 +631,32 @@ final class BrowserToolbarViewTests: XCTestCase {
     func testWhenEmbeddedFloatingThenBottomMarginMatchesPlatformGeometry() {
         let sut = makeSUT(embeddedOmnibar: true)
 
-        // Even on every edge: the bottom margin matches the horizontal inset.
+        // Even on every edge: the bottom margin matches the horizontal inset. The live inset also
+        // depends on the display's corners, so compare against the one picked for this bar.
         XCTAssertEqual(BrowserToolbarView.floatingEmbeddedBottomMargin, 16)
+        let expectedInset = BrowserToolbarView.floatingEmbeddedOuterInset(in: nil)
         if #available(iOS 26.0, *) {
-            XCTAssertEqual(sut.floatingBottomMargin, 16, accuracy: 0.01)
+            XCTAssertEqual(sut.floatingBottomMargin, expectedInset, accuracy: 0.01)
             XCTAssertEqual(BrowserToolbarView.floatingOuterHorizontalInset(for: .bottom), 16)
             XCTAssertEqual(BrowserToolbarView.floatingBottomMargin(for: .bottom), 16)
         } else {
-            XCTAssertEqual(sut.floatingBottomMargin, 16, accuracy: 0.01)
+            XCTAssertEqual(sut.floatingBottomMargin, expectedInset, accuracy: 0.01)
             XCTAssertEqual(BrowserToolbarView.floatingOuterHorizontalInset(for: .bottom), 16)
             XCTAssertEqual(BrowserToolbarView.floatingBottomMargin(for: .bottom), 16)
         }
     }
 
-    func testWhenEmbeddedFloatingThenToolbarIconsAlignWithTheAddressBarIcons() {
+    func testWhenDisplayHasSquareCornersThenEmbeddedOuterInsetIsTighter() {
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 0), 8)
+    }
+
+    func testWhenDisplayHasRoundedCornersThenEmbeddedOuterInsetIsUnchanged() {
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 34), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: 21), 16)
+        XCTAssertEqual(BrowserToolbarView.floatingEmbeddedOuterInset(windowSafeAreaBottom: nil), 16)
+    }
+
+    func testWhenEmbeddedFloatingThenToolbarIconsAlignWithTheAddressBarIcons() throws {
         let sut = makeSUT(embeddedOmnibar: true)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
         sut.translatesAutoresizingMaskIntoConstraints = false
@@ -654,11 +684,16 @@ final class BrowserToolbarViewTests: XCTestCase {
         // the capsule's edges rather than the toolbar view's.
         let capsule = sut.restingCapsuleFrame(in: window)
 
-        // Both rows carry 44pt controls, so aligned centres mean the same distance from the glass
-        // edge as the address field's icons: its 16pt text-area padding plus half a control.
+        // Aligned centres mean the same distance from the glass edge as the address field's outer
+        // icons: its 16pt text-area padding, 2pt content inset and half a 44pt control.
         let expectedInset = BrowserToolbarView.floatingEmbeddedAddressBarIconInset
+        XCTAssertEqual(expectedInset, 40)
         XCTAssertEqual(first - capsule.minX, expectedInset, accuracy: 0.5)
         XCTAssertEqual(capsule.maxX - last, expectedInset, accuracy: 0.5)
+
+        let fire = try XCTUnwrap(sut.arrangedToolbarButtonViews.first { $0.accessibilityIdentifier == "Browser.Toolbar.Button.Fire" })
+        let fireCenter = window.convert(fire.center, from: fire.superview).x
+        XCTAssertEqual(fireCenter, capsule.midX, accuracy: 0.5)
     }
 
     func testWhenStandaloneFloatingThenOuterButtonsSitWhereTheCombinedChromeIconsDo() throws {
@@ -691,8 +726,8 @@ final class BrowserToolbarViewTests: XCTestCase {
         let last = try XCTUnwrap(centers.last)
         let capsule = sut.restingCapsuleFrame(in: window)
 
-        // Outer buttons land where the combined chrome's icons do.
-        let expectedInset = BrowserToolbarView.floatingEmbeddedAddressBarIconInset
+        // The buttons-only pill keeps its own inset; only the combined chrome follows the field's icons.
+        let expectedInset = BrowserToolbarView.floatingStandaloneButtonIconInset
         XCTAssertEqual(first - capsule.minX, expectedInset, accuracy: 0.5)
         XCTAssertEqual(capsule.maxX - last, expectedInset, accuracy: 0.5)
     }

@@ -19,8 +19,7 @@
 import Foundation
 import Testing
 @_spi(Testing) import Networking
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import SubscriptionUI
 
 @MainActor

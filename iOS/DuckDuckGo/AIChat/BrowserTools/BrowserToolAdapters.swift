@@ -42,7 +42,8 @@ extension SwitchToTabBrowserTool {
         self.init { targetTabID, context in
             guard let scope = scopeProvider(context), scope.accepts(context) else { return .failure(.unavailable) }
             guard let tab = scope.source.tabsProvider().first(where: { $0.mode == .normal && $0.uid == targetTabID }),
-                  tab.link?.url.isDuckAIURL != true else {
+                  let url = tab.link?.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  !url.isDuckAIURL else {
                 return .failure(.notFound)
             }
             guard scope.contains(tab), scope.selectTab(tab) else { return .failure(.unavailable) }
@@ -122,6 +123,29 @@ private func pageLoader(scopeProvider: @escaping BrowserToolScopeProvider, reade
     }
 }
 
+extension SearchDownloadsBrowserTool {
+    convenience init(readDownloads: @escaping @Sendable () async throws -> [SearchableDownload],
+                     scopeProvider: @escaping BrowserToolScopeProvider) {
+        self.init { search, context in
+            guard !Task.isCancelled, let scope = scopeProvider(context), scope.accepts(context) else { return nil }
+            let read = Task.detached(priority: .userInitiated) { () -> [Search.Match]? in
+                guard !Task.isCancelled,
+                      let downloads = try? await readDownloads(),
+                      !Task.isCancelled else { return nil }
+                let entries = downloads.map { Entry(fileName: $0.fileName, sourceURL: $0.sourceURL, downloadedAt: $0.modified) }
+                return search.matches(in: entries)
+            }
+            let matches = await withTaskCancellationHandler {
+                await read.value
+            } onCancel: {
+                read.cancel()
+            }
+            guard !Task.isCancelled, scopeProvider(context) === scope, scope.accepts(context) else { return nil }
+            return matches
+        }
+    }
+}
+
 extension SearchBookmarksBrowserTool {
     convenience init(bookmarksDatabase: CoreDataDatabase, scopeProvider: @escaping BrowserToolScopeProvider) {
         self.init { search, context in
@@ -145,7 +169,8 @@ private enum BrowserToolBookmarkSearch {
             guard entity.isFolder else { return nil }
             return (entity.title ?? "", { entity.childrenArray })
         } bookmark: { entity in
-            guard let url = entity.urlObject, url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
+            guard let url = entity.urlObject, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  let host = url.host, !host.isEmpty,
                   !url.isDuckAIURL else { return nil }
             return (entity.title ?? host, url)
         }

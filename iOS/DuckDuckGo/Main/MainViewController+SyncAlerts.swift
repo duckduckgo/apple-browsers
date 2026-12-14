@@ -71,7 +71,7 @@ extension MainViewController: SyncAlertsPresenting {
                                               message: informative,
                                               preferredStyle: .alert)
                 let learnMoreAction = UIAlertAction(title: UserText.syncPausedAlertLearnMoreButton, style: .default) { _ in
-                    self.segueToSettingsSync()
+                    self.segueToSettingsSync(with: SyncSettingsViewController.SourceConstants.settingsPage)
                 }
                 let okAction = UIAlertAction(title: UserText.syncPausedAlertOkButton, style: .cancel)
                 alert.addAction(learnMoreAction)

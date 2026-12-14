@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import CryptoKit
 import JavaScriptCore
 import XCTest
 @testable import WebExtensions
@@ -308,6 +309,173 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("new URL('webkit-extension://abc/').protocol === 'webkit-extension:'")
     }
 
+    // MARK: - RoboForm Navigation Transitions
+
+    func testWhenRoboFormGetsACommittedNavigation_ThenItReportsALinkTransitionUnlessWebKitGaveOne() throws {
+        try installFakeOnCommitted()
+        try declareManifest(Self.roboFormManifest)
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        fireCommits("{ tabId: 1, frameId: 0, url: 'https://example.com/' }",
+                    "{ tabId: 1, frameId: 0, url: 'https://example.com/', transitionType: 'typed', transitionQualifiers: ['from_address_bar'] }")
+
+        try assertTrue("committed[0].transitionType === 'link' && committed[0].transitionQualifiers.length === 0")
+        try assertTrue("committed[0].url === 'https://example.com/'")
+        try assertTrue("committed[1].transitionType === 'typed' && committed[1].transitionQualifiers[0] === 'from_address_bar'")
+        try assertTrue("chrome.webNavigation.onCommitted.hasListener(recordCommit) === true")
+        try assertTrue("commitFilters[0].url[0].hostEquals === 'example.com'")
+    }
+
+    func testWhenRoboFormRemovesItsCommitListener_ThenItNoLongerHearsNavigations() throws {
+        try installFakeOnCommitted()
+        try declareManifest(Self.roboFormManifest)
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        context.evaluateScript("chrome.webNavigation.onCommitted.removeListener(recordCommit);")
+
+        try assertTrue("chrome.webNavigation.onCommitted.hasListener(recordCommit) === false")
+        try assertTrue("commitListeners.length === 0")
+    }
+
+    func testWhenTheExtensionIsNotRoboForm_ThenCommittedNavigationsAreLeftAlone() throws {
+        try installFakeOnCommitted()
+        try declareManifest("{ homepage_url: 'https://example.com' }")
+        try evaluateStubScript()
+        try addRecordingCommitListener()
+
+        fireCommits("{ tabId: 1, frameId: 0, url: 'https://example.com/' }")
+
+        try assertTrue("committed[0].transitionType === undefined")
+        try assertTrue("commitListeners[0] === recordCommit")
+    }
+
+    // MARK: - Proton Pass Feature Flags
+
+    func testWhenProtonPassRequestsFeatureFlags_ThenTheRequestCarriesItsChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        // Proton passes a `URL` with the query already appended.
+        context.evaluateScript("""
+        var init = { method: 'get', headers: { accept: 'application/vnd.protonmail.v1+json' } };
+        var result;
+        fetch(new URL('\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)'), init)
+            .then(function(value) { result = value; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("""
+        String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.protonPassIdentifier)'
+        """)
+        try assertTrue("fetchCalls[0].init === init")
+        try assertTrue("fetchCalls[0].init.method === 'get'")
+        try assertTrue("fetchCalls[0].init.headers.accept === 'application/vnd.protonmail.v1+json'")
+        try assertTrue("result === fakeResponse")
+    }
+
+    func testWhenFeatureFlagsAreRequestedWithAString_ThenTheRequestCarriesTheChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("fetch('\(Self.featureFlagsURL)?webExtensionId=\(Self.webKitIdentifier)&browserFamily=chrome');")
+        try assertNoExceptions()
+
+        try assertTrue("""
+        String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?webExtensionId=\(Self.protonPassIdentifier)&browserFamily=chrome'
+        """)
+    }
+
+    func testWhenFeatureFlagsAreRequestedWithARequest_ThenTheRequestCarriesTheChromeIdentifier() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        fetch(new Request('\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)',
+                          { method: 'GET', headers: { 'x-pm-appversion': 'web-pass@1.0' } }));
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls[0].input instanceof Request")
+        try assertTrue("""
+        fetchCalls[0].input.url === '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.protonPassIdentifier)'
+        """)
+        try assertTrue("fetchCalls[0].input.method === 'GET'")
+        try assertTrue("fetchCalls[0].input.headers['x-pm-appversion'] === 'web-pass@1.0'")
+    }
+
+    func testWhenTheManifestKeyIsAnotherExtensions_ThenTheRequestCarriesTheIdentifierOfThatKey() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.bitwardenPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("fetch('\(Self.featureFlagsURL)?webExtensionId=\(Self.webKitIdentifier)');")
+        try assertNoExceptions()
+
+        try assertTrue("String(fetchCalls[0].input) === '\(Self.featureFlagsURL)?webExtensionId=\(Self.bitwardenIdentifier)'")
+    }
+
+    func testWhenProtonPassRequestsAnotherPath_ThenTheRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = new URL('https://pass.proton.me/api/core/v4/events/latest?webExtensionId=\(Self.webKitIdentifier)');
+        var init = { method: 'get' };
+        var returned = fetch(input, init);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("fetchCalls[0].input === input")
+        try assertTrue("fetchCalls[0].init === init")
+        try assertTrue("returned === fakeFetchReturnValue")
+    }
+
+    func testWhenTheFeatureFlagsRequestNamesAnotherExtension_ThenTheRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: Self.protonPassPublicKey))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=someone-else';
+        var returned = fetch(input);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls[0].input === input")
+        try assertTrue("returned === fakeFetchReturnValue")
+    }
+
+    func testWhenTheExtensionIsNotProtonPass_ThenFetchIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest("{ key: '\(Self.protonPassPublicKey)' }")
+        try evaluateStubScript()
+
+        try assertTrue("fetch === fakeFetch")
+    }
+
+    func testWhenProtonPassHasNoManifestKey_ThenTheFeatureFlagsRequestIsLeftAlone() throws {
+        try installFakeFeatureFlagsNetwork()
+        try declareManifest(Self.protonPassManifest(key: nil))
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var input = '\(Self.featureFlagsURL)?browserFamily=chrome&webExtensionId=\(Self.webKitIdentifier)';
+        fetch(input);
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("fetchCalls.length === 1")
+        try assertTrue("fetchCalls[0].input === input")
+    }
+
     // MARK: - DuckDuckGo Extensions
 
     func testWhenManifestIsADuckDuckGoExtension_ThenScriptDoesNothing() throws {
@@ -467,6 +635,26 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("chrome.action.openPopup === originalOpenPopup")
     }
 
+    func testWhenAFrameInAWebsiteHasAlarms_ThenBrowserHidesThemAndChromeKeepsThem() throws {
+        try installNamespaceWithAlarms(top: "{}")
+
+        try evaluateStubScript()
+
+        try assertTrue("browser.alarms === undefined")
+        try assertTrue("!('alarms' in browser)")
+        try assertTrue("browser.runtime === chrome.runtime")
+        try assertTrue("chrome.alarms === originalAlarms")
+    }
+
+    func testWhenThePageIsTheTopFrame_ThenBrowserAlarmsIsLeftAlone() throws {
+        try installNamespaceWithAlarms(top: "globalThis")
+
+        try evaluateStubScript()
+
+        try assertTrue("browser === chrome")
+        try assertTrue("browser.alarms === originalAlarms")
+    }
+
     // MARK: - Background Page Relay
 
     func testWhenTheBackgroundPageGetsARelay_ThenWebKitsOpenPopupIsCalledWithTheOptions() throws {
@@ -528,7 +716,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
 
         try assertTrue("chrome.runtime.onMessage.hasListener(extensionListener) === false")
-        try assertTrue("registered.length === 1")
+        // The relay and the keep-alive receiver.
+        try assertTrue("registered.length === 2")
     }
 
     func testWhenAnotherExtensionPageGetsARelay_ThenItsListenersDontSeeItAndNothingAnswers() throws {
@@ -552,16 +741,134 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("openPopupCalls.length === 0")
     }
 
-    func testWhenTheExtensionHasNoAction_ThenItsMessageListenersAreLeftAlone() throws {
+    func testWhenTheExtensionHasNoAction_ThenTheBackgroundPageStillReceivesKeepAlivesButNoRelays() throws {
         try installFakeBackgroundPage()
+        context.evaluateScript("delete chrome.action;")
+        try evaluateStubScript()
+
         context.evaluateScript("""
-        delete chrome.action;
-        var originalAddListener = chrome.runtime.onMessage.addListener;
+        var seenByExtension = [];
+        chrome.runtime.onMessage.addListener(function(message) { seenByExtension.push(message); });
+        var relayOutcome = dispatch({ __ddgActionOpenPopup: {} }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        // The keep-alive receiver and the extension's listener.
+        try assertTrue("registered.length === 2")
+        try assertTrue("seenByExtension.length === 0 && relayOutcome.keepsChannelOpen === false")
+        try assertTrue("openPopupCalls.length === 0")
+    }
+
+    // MARK: - Extension Page Port Keep-Alive
+
+    func testWhenAPageHoldsAPortToItsExtension_ThenItMessagesTheBackgroundPageEvery15Seconds() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var first = chrome.runtime.connect();
+        var second = chrome.runtime.connect({ name: 'vault' });
+        var third = chrome.runtime.connect('extension', { name: 'session' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("first === connectedPorts[0] && second === connectedPorts[1] && third === connectedPorts[2]")
+        try assertTrue("JSON.stringify(connectCalls[2]) === '[\"extension\",{\"name\":\"session\"}]'")
+        XCTAssertEqual(scheduledIntervals.count, 1)
+        XCTAssertEqual(scheduledIntervals.first?.delay, 15000)
+        try assertTrue("sentMessages.length === 0")
+
+        firePolls()
+        firePolls()
+        try assertNoExceptions()
+
+        let key = WebExtensionAPIStubScript.backgroundKeepAliveMessageKey
+        try assertTrue("JSON.stringify(sentMessages) === '[{\"\(key)\":true},{\"\(key)\":true}]'")
+    }
+
+    func testWhenEveryPortToItsExtensionCloses_ThenThePageStopsTheKeepAlive() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var closedByBackground = chrome.runtime.connect();
+        var closedByPage = chrome.runtime.connect();
+        closedByBackground.fireDisconnect();
+        """)
+        try assertNoExceptions()
+        try assertTrue("clearedIntervals.length === 0")
+
+        context.evaluateScript("""
+        closedByPage.disconnect();
+        closedByPage.fireDisconnect();
+        closedByBackground.fireDisconnect();
+        """)
+        try assertNoExceptions()
+        try assertTrue("closedByPage.disconnected === true")
+        try assertTrue("clearedIntervals.length === 1")
+
+        context.evaluateScript("chrome.runtime.connect();")
+        try assertNoExceptions()
+        XCTAssertEqual(scheduledIntervals.count, 2)
+    }
+
+    func testWhenAPageConnectsToAnotherExtension_ThenItSendsNoKeepAlive() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+
+        context.evaluateScript("var port = chrome.runtime.connect('another-extension', { name: 'bridge' });")
+        try assertNoExceptions()
+
+        try assertTrue("port === connectedPorts[0]")
+        XCTAssertTrue(scheduledIntervals.isEmpty)
+    }
+
+    func testWhenTheBackgroundPageConnects_ThenItSendsNoKeepAlive() throws {
+        try installFakeExtensionPagePorts()
+        context.evaluateScript("""
+        location.pathname = '/background.html';
+        var originalConnect = chrome.runtime.connect;
         """)
         try evaluateStubScript()
 
-        try assertTrue("chrome.runtime.onMessage.addListener === originalAddListener")
-        try assertTrue("registered.length === 0")
+        try assertTrue("chrome.runtime.connect === originalConnect")
+        context.evaluateScript("chrome.runtime.connect();")
+        try assertNoExceptions()
+        XCTAssertTrue(scheduledIntervals.isEmpty)
+    }
+
+    func testWhenTheBackgroundPageGetsAKeepAlive_ThenItHasAReceiverAndTheExtensionDoesNotSeeIt() throws {
+        try installFakeBackgroundPage()
+        try evaluateStubScript()
+        let key = WebExtensionAPIStubScript.backgroundKeepAliveMessageKey
+
+        // The relay and the keep-alive receiver.
+        try assertTrue("registered.length === 2")
+        context.evaluateScript("""
+        var seenByExtension = [];
+        chrome.runtime.onMessage.addListener(function(message) { seenByExtension.push(message); });
+        var outcome = dispatch({ \(key): true }, { id: 'extension' });
+        dispatch({ subject: 'hello' }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("JSON.stringify(seenByExtension) === '[{\"subject\":\"hello\"}]'")
+        try assertTrue("outcome.responses.length === 0 && outcome.keepsChannelOpen === false")
+    }
+
+    func testWhenAnotherExtensionPageGetsAKeepAlive_ThenItsListenersDontSeeIt() throws {
+        try installFakeExtensionPagePorts()
+        try evaluateStubScript()
+        let key = WebExtensionAPIStubScript.backgroundKeepAliveMessageKey
+
+        context.evaluateScript("""
+        var seenByExtension = [];
+        chrome.runtime.onMessage.addListener(function(message) { seenByExtension.push(message); });
+        dispatch({ \(key): true }, { id: 'extension' });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("seenByExtension.length === 0 && registered.length === 1")
     }
 
     // MARK: - Native Port Keep-Alive
@@ -1380,6 +1687,7 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertTrue("typeof chrome.webNavigation.onHistoryStateUpdated.addListener === 'function'")
         try assertTrue("typeof chrome.webNavigation.onTabReplaced.addListener === 'function'")
         try assertTrue("typeof chrome.runtime.onSuspend.addListener === 'function'")
+        try assertTrue("typeof chrome.runtime.onUpdateAvailable.addListener === 'function'")
 
         try assertTrue("chrome.webNavigation.onCommitted === originalOnCommitted")
     }
@@ -1416,6 +1724,170 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
 
         try assertTrue("bytesResult === 0")
         try assertTrue("typeof chrome.storage.managed.onChanged.addListener === 'function'")
+    }
+
+    // MARK: - API Globals
+
+    func testWhenThePageReplacesTheAPIGlobals_ThenTheyKeepWebKitsNamespace() throws {
+        context.evaluateScript("""
+        globalThis.browser = chrome;
+        var nativeNamespace = chrome;
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        globalThis.browser = new Proxy({}, {});
+        globalThis.chrome = new Proxy({}, {});
+        (function() {
+            "use strict";
+            globalThis.browser = new Proxy({}, {});
+            chrome = new Proxy({}, {});
+        })();
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("globalThis.browser === nativeNamespace")
+        try assertTrue("globalThis.chrome === nativeNamespace")
+        try assertTrue("Object.getOwnPropertyDescriptor(globalThis, 'chrome').configurable === true")
+    }
+
+    func testWhenTheAPIGlobalIsAnAccessor_ThenItsGetterStillAnswers() throws {
+        context.evaluateScript("""
+        var nativeNamespace = chrome;
+        var current = nativeNamespace;
+        var getterCalls = 0;
+        Object.defineProperty(globalThis, "browser", {
+            get: function() { getterCalls += 1; return current; },
+            set: function(value) { current = value; },
+            enumerable: true,
+            configurable: true
+        });
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("var callsBefore = getterCalls; browser = {};")
+        try assertNoExceptions()
+
+        try assertTrue("browser === nativeNamespace")
+        try assertTrue("getterCalls > callsBefore")
+    }
+
+    func testWhenTheAPIGlobalIsInherited_ThenAssigningItDoesNotShadowIt() throws {
+        context.evaluateScript("""
+        var nativeNamespace = chrome;
+        Object.defineProperty(Object.getPrototypeOf(globalThis), "browser", {
+            value: nativeNamespace,
+            writable: true,
+            enumerable: true,
+            configurable: true
+        });
+        """)
+        try evaluateStubScript()
+
+        context.evaluateScript("browser = new Proxy({}, {});")
+        try assertNoExceptions()
+
+        try assertTrue("browser === nativeNamespace")
+    }
+
+    func testWhenTheScriptRunsTwice_ThenTheAPIGlobalsStillKeepWebKitsNamespace() throws {
+        context.evaluateScript("var nativeNamespace = chrome;")
+        try evaluateStubScript()
+        try evaluateStubScript()
+
+        context.evaluateScript("chrome = {};")
+        try assertNoExceptions()
+
+        try assertTrue("chrome === nativeNamespace")
+    }
+
+    // MARK: - Current Tab
+
+    func testWhenAnActionPopupAsksForItsTab_ThenItHasNone() throws {
+        try installFakeGetCurrent(answer: "{ id: 1, url: 'http://example.com/' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        var callbackArguments = 'pending';
+        chrome.tabs.getCurrent(function() { callbackArguments = Array.prototype.slice.call(arguments); });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+        try assertTrue("callbackArguments.length === 1 && callbackArguments[0] === undefined")
+    }
+
+    func testWhenATabShowsTheExtensionPage_ThenGetCurrentAnswersThatTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 2, url: 'webkit-extension://ABC/popup.html#' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        var callbackResult = 'pending';
+        chrome.tabs.getCurrent(function(tab) { callbackResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult.id === 2")
+        try assertTrue("callbackResult.id === 2")
+    }
+
+    func testWhenWebKitAnswersNoTab_ThenGetCurrentPassesItOn() throws {
+        try installFakeGetCurrent(answer: "undefined", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+    }
+
+    /// WebKit hides the URL of a page the extension has no access to, like the new tab page or
+    /// `duck://release-notes`. An extension can always see its own page's URL, so such a tab shows
+    /// some other page, and the popup is outside it.
+    func testWhenAnActionPopupIsOpenOverATabWithAHiddenURL_ThenItHasNoTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 3 }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+    }
+
+    func testWhenAnActionPopupIsOpenOverAnotherPageOfItsExtension_ThenItHasNoTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 5, url: 'webkit-extension://abc/settings.html#/' }", isTopFrame: true)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult === undefined")
+    }
+
+    func testWhenAFrameInsideATabAsksForItsTab_ThenItGetsThatTab() throws {
+        try installFakeGetCurrent(answer: "{ id: 4, url: 'https://example.com/' }", isTopFrame: false)
+        try evaluateStubScript()
+
+        context.evaluateScript("""
+        var promiseResult = 'pending';
+        chrome.tabs.getCurrent().then(function(tab) { promiseResult = tab; });
+        """)
+        try assertNoExceptions()
+
+        try assertTrue("promiseResult.id === 4")
     }
 
     // MARK: - Offscreen Documents
@@ -1465,6 +1937,75 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         fireScheduledTimers()
 
         try assertTrue("createResult === 'resolved'")
+    }
+
+    func testWhenAnOffscreenDocumentIsLoading_ThenGetContextsReportsItOnceItLoads() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+
+        try assertTrue("contexts === 'pending'")
+        context.evaluateScript("frame.listeners.load();")
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
+        try assertTrue("contexts[0].frameId === 0 && contexts[0].tabId === -1 && contexts[0].windowId === -1")
+    }
+
+    func testWhenTheLoadingOffscreenDocumentIsReplaced_ThenGetContextsReportsTheReplacementOnceItLoads() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+        try replaceOffscreenDocument()
+
+        context.evaluateScript("frame.listeners.load();")
+
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].documentUrl === frame.src")
+    }
+
+    func testWhenTheLoadedOffscreenDocumentIsReplacedRightAfter_ThenGetContextsReportsTheOneThatLoaded() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'] }")
+
+        context.evaluateScript("""
+        frame.listeners.load();
+        Promise.resolve().then(function() {
+            chrome.offscreen.closeDocument();
+            chrome.offscreen.createDocument({ url: 'offscreen-document/index.html', reasons: ['CLIPBOARD'] });
+        });
+        """)
+
+        try assertNoExceptions()
+        try assertTrue("contexts.length === 1 && contexts[0].contextId === 'offscreen-1'")
+    }
+
+    func testWhenAnOffscreenDocumentIsReopened_ThenTheClosedDocumentsIdentifierFindsNothing() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        context.evaluateScript("chrome.offscreen.closeDocument();")
+        try createOffscreenDocument()
+        context.evaluateScript("frame.listeners.load();")
+
+        try getOffscreenContexts(filter: "{ contextIds: ['offscreen-1'] }")
+
+        try assertTrue("contexts.length === 0")
+    }
+
+    func testWhenGetContextsFiltersByTab_ThenTheOffscreenDocumentIsLeftOut() throws {
+        try installFakeDocument()
+        try evaluateStubScript()
+        try createOffscreenDocument()
+        context.evaluateScript("frame.listeners.load();")
+
+        try getOffscreenContexts(filter: "{ contextTypes: ['OFFSCREEN_DOCUMENT'], tabIds: [17] }")
+
+        try assertTrue("contexts.length === 0")
     }
 
     func testWhenAnOffscreenDocumentIsAlreadyOpen_ThenCreatingASecondOneIsRejected() throws {
@@ -1931,7 +2472,8 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             warn: function(message) { consoleMessages.push(message); },
             error: function(message) { consoleMessages.push(message); }
         };
-        var chrome = {
+        // WebKit adds its namespace as an ordinary property of the global object, not a `var` binding.
+        globalThis.chrome = {
             runtime: {},
             webNavigation: { onCommitted: { addListener: function() {} } },
             tabs: {},
@@ -2080,10 +2622,25 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
+    private func getOffscreenContexts(filter: String) throws {
+        context.evaluateScript("""
+        var contexts = 'pending';
+        chrome.runtime.getContexts(\(filter)).then(function(result) { contexts = result; });
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Closes the offscreen document and opens another in the same task, the way an extension
+    /// replaces it, so nothing waiting on the first one runs in between.
+    private func replaceOffscreenDocument() throws {
+        try createOffscreenDocument(closingTheCurrentOne: true)
+    }
+
     /// Opens an offscreen document the way Bitwarden does, leaving the pending call in `createResult`
     /// and the appended iframe in `frame`.
-    private func createOffscreenDocument() throws {
+    private func createOffscreenDocument(closingTheCurrentOne: Bool = false) throws {
         context.evaluateScript("""
+        \(closingTheCurrentOne ? "chrome.offscreen.closeDocument();" : "")
         var createResult = 'pending';
         chrome.offscreen.createDocument({
             url: 'offscreen-document/index.html',
@@ -2207,6 +2764,163 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
         try assertNoExceptions()
     }
 
+    /// The identifier WebKit gives the extension context, which `runtime.id` reports.
+    private static let webKitIdentifier = "8F0C2C6E-1B7A-4E1D-9C2B-3A4F5D6E7F80"
+
+    private static let featureFlagsURL = "https://pass.proton.me/api/feature/v2/frontend"
+
+    private static let roboFormManifest = "{ externally_connectable: { matches: ['https://*.roboform.com/*', 'https://*.roboform.eu/*'] } }"
+
+    /// The Chrome Web Store identifier of Proton Pass, derived from the key below.
+    private static let protonPassIdentifier = "ghmbeldphafepmbegfdlkpapadhbakde"
+
+    private static let protonPassPublicKey = """
+        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiZt8pKnvrDkvOuKzjfj1TtrPc0lwlUc/pvAOAoLmtQ9i5IdVisA7m4zqLKFONapyI3\
+        FWPsThpGRteYpLSgIf0LY8E2TGCHRDobYMLagS7OAbVySapvYCqj4LBQ7EOSYNVOEOUgyTAWqDB4udB6vgQXkRV6f2n2hAsAvrkutW1U4Unov\
+        g1zksp24bOTwyOxM5rJ6vbqGVzuhiblqaOpinmN+TQ53+8xCmVduWrQCMO3I+/hOPmw6S9nPMFj1Wsc+qIsNMCLT8kEGRGa51gw7ZK7TaYQ1MG\
+        B/O+lbUjcL5bjYYvcYXA7bL3Ol8vhSLN5yhhxox9w19O/+bwoyib4OAHQIDAQAB
+        """
+
+    /// The Chrome Web Store identifier of Bitwarden, derived from the key below.
+    private static let bitwardenIdentifier = "nngceckbapebfimnlniiiahkandclblb"
+
+    private static let bitwardenPublicKey = """
+        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmqKbvreshyXRuN2gikeR1idqR6KL0Di89JZcMyD4bjJRZVmQO7aznSGSALIHzS\
+        AUGYocUYBNDOP5QAhImxXyQ1qG8+goXs93v9GzrNJETdVuCEhqBggC4/DFabryJZDiKvZ2Jl0DM7MsWdoybZPwrj70V3aJ/nVNOMkf868sc\
+        NTMliwitCqqjT5baTANsG0DkZWQExD4lSXzSZHH9MEO8q0iZ7RRlNuGRBAkZgNV8FwZRsPKm/rwQ9dy3VpgLcmLp5GiMt+kAEncqKAkuRYn\
+        hVXXBsKqIyYTMjHSLkLnpfFySyOPLBdS617i/PGNiP/MT6Xy6z//v5NozUgaAZ4gJQIDAQAB
+        """
+
+    /// A manifest literal recognized as Proton Pass, with the given `key` field.
+    private static func protonPassManifest(key: String?) -> String {
+        let keyField = key.map { ", key: '\($0)'" } ?? ""
+        return "{ externally_connectable: { matches: ['https://account.proton.me/*', 'https://pass.proton.me/*'] }\(keyField) }"
+    }
+
+    /// What an extension page has for making requests and a bare `JSContext` lacks: `fetch`, which
+    /// records its calls in `fetchCalls` and returns `fakeFetchReturnValue`, a promise of `fakeResponse`;
+    /// `URL` with `searchParams` and `Request`, enough for the URLs the tests use; `atob`; and
+    /// `crypto.subtle.digest`, which computes a real SHA-256. `runtime.id` reports `webKitIdentifier`.
+    private func installFakeFeatureFlagsNetwork() throws {
+        let sha256: @convention(block) ([Int]) -> [Int] = { bytes in
+            SHA256.hash(data: Data(bytes.map { UInt8($0) })).map { Int($0) }
+        }
+        let decodeBase64: @convention(block) (String) -> JSValue = { string in
+            let context = JSContext.current()!
+            guard let data = Data(base64Encoded: string) else {
+                context.exception = JSValue(newErrorFromMessage: "The string is not correctly encoded.", in: context)
+                return JSValue(undefinedIn: context)
+            }
+            return JSValue(object: String(data.map { Character(UnicodeScalar($0)) }), in: context)
+        }
+        context.setObject(sha256, forKeyedSubscript: "__sha256" as NSString)
+        context.setObject(decodeBase64, forKeyedSubscript: "atob" as NSString)
+
+        context.evaluateScript("""
+        chrome.runtime.id = '\(Self.webKitIdentifier)';
+
+        globalThis.crypto = {
+            subtle: {
+                digest: function(algorithm, data) {
+                    if (algorithm !== 'SHA-256') {
+                        return Promise.reject(new Error('Unsupported algorithm ' + algorithm));
+                    }
+                    var bytes = Array.prototype.slice.call(new Uint8Array(data.buffer || data));
+                    return Promise.resolve(new Uint8Array(__sha256(bytes)).buffer);
+                }
+            }
+        };
+
+        globalThis.URL = function(input, base) {
+            var href = String(input instanceof URL ? input.href : input);
+            if (href.indexOf('://') === -1) {
+                throw new TypeError('Invalid URL: ' + href);
+            }
+            var queryStart = href.indexOf('?');
+            var withoutQuery = queryStart === -1 ? href : href.slice(0, queryStart);
+            var pairs = queryStart === -1 ? [] : href.slice(queryStart + 1).split('&').map(function(pair) {
+                var separator = pair.indexOf('=');
+                return [decodeURIComponent(pair.slice(0, separator)), decodeURIComponent(pair.slice(separator + 1))];
+            });
+            var pathStart = withoutQuery.indexOf('/', withoutQuery.indexOf('://') + 3);
+            this.pathname = pathStart === -1 ? '/' : withoutQuery.slice(pathStart);
+            this.searchParams = {
+                get: function(name) {
+                    var pair = pairs.find(function(pair) { return pair[0] === name; });
+                    return pair ? pair[1] : null;
+                },
+                set: function(name, value) {
+                    var pair = pairs.find(function(pair) { return pair[0] === name; });
+                    if (pair) { pair[1] = String(value); } else { pairs.push([name, String(value)]); }
+                }
+            };
+            Object.defineProperty(this, 'href', {
+                get: function() {
+                    var query = pairs.map(function(pair) {
+                        return encodeURIComponent(pair[0]) + '=' + encodeURIComponent(pair[1]);
+                    }).join('&');
+                    return withoutQuery + (query ? '?' + query : '');
+                }
+            });
+        };
+        URL.prototype.toString = function() { return this.href; };
+
+        globalThis.Request = function(input, init) {
+            var source = input instanceof Request ? input : {};
+            init = init || {};
+            this.url = input instanceof Request ? input.url : String(input);
+            this.method = init.method || source.method || 'GET';
+            this.headers = init.headers || source.headers || {};
+        };
+
+        var fetchCalls = [];
+        var fakeResponse = { ok: true };
+        var fakeFetchReturnValue = Promise.resolve(fakeResponse);
+        var fakeFetch = function(input, init) {
+            fetchCalls.push({ input: input, init: init });
+            return fakeFetchReturnValue;
+        };
+        globalThis.fetch = fakeFetch;
+        """)
+        try assertNoExceptions()
+    }
+
+    /// A `webNavigation.onCommitted` that keeps its listeners in `commitListeners`, like WebKit's.
+    private func installFakeOnCommitted() throws {
+        context.evaluateScript("""
+        var commitListeners = [];
+        var commitFilters = [];
+        chrome.webNavigation.onCommitted = {
+            addListener: function(listener, filter) {
+                commitListeners.push(listener);
+                commitFilters.push(filter);
+            },
+            removeListener: function(listener) {
+                commitListeners = commitListeners.filter(function(item) { return item !== listener; });
+            },
+            hasListener: function(listener) { return commitListeners.indexOf(listener) !== -1; }
+        };
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Registers `recordCommit` for `example.com`, which collects the details it gets in `committed`.
+    private func addRecordingCommitListener() throws {
+        context.evaluateScript("""
+        var committed = [];
+        function recordCommit(details) { committed.push(details); }
+        chrome.webNavigation.onCommitted.addListener(recordCommit, { url: [{ hostEquals: 'example.com' }] });
+        """)
+        try assertNoExceptions()
+    }
+
+    /// Calls every `onCommitted` listener with each of `details`, JavaScript object literals, as WebKit does.
+    private func fireCommits(_ details: String...) {
+        for literal in details {
+            context.evaluateScript("commitListeners.forEach(function(listener) { listener(\(literal)); });")
+        }
+    }
+
     /// Gives the page the manifest `literal`, a JavaScript object literal.
     private func declareManifest(_ literal: String) throws {
         context.evaluateScript("chrome.runtime.getManifest = function() { return \(literal); };")
@@ -2292,6 +3006,39 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
     /// A frame inside a website, whose `runtime.sendMessage` collects what it sent in `sentMessages`
     /// and answers `reply`, a JavaScript expression. `nativeOpenPopupCalls` counts calls that reach
     /// WebKit's own `openPopup`.
+    /// An extension page at `webkit-extension://abc/` whose WebKit `tabs.getCurrent` answers `nativeAnswer`
+    /// through a promise or a callback, an expression evaluated now that a test can replace later. `isTopFrame` decides whether the page is
+    /// a top-level frame or a frame inside another page.
+    private func installFakeGetCurrent(answer: String, isTopFrame: Bool) throws {
+        context.evaluateScript("""
+        var location = {
+            href: "webkit-extension://abc/popup.html", protocol: "webkit-extension:", host: "abc", pathname: "/popup.html"
+        };
+        var top = \(isTopFrame ? "globalThis" : "{}");
+        var nativeAnswer = \(answer);
+        chrome.tabs.getCurrent = function(callback) {
+            if (typeof callback === "function") {
+                Promise.resolve().then(function() { callback(nativeAnswer); });
+                return undefined;
+            }
+            return Promise.resolve(nativeAnswer);
+        };
+        """)
+        try assertNoExceptions()
+    }
+
+    /// WebKit's namespace with `alarms`, exposed as both `chrome` and `browser`, in a frame whose top
+    /// frame is `top`.
+    private func installNamespaceWithAlarms(top: String) throws {
+        context.evaluateScript("""
+        chrome.alarms = { create: function() {} };
+        var originalAlarms = chrome.alarms;
+        globalThis.browser = chrome;
+        var top = \(top);
+        """)
+        try assertNoExceptions()
+    }
+
     private func installFakeRelaySender(reply: String) throws {
         context.evaluateScript("""
         var sentMessages = [];
@@ -2421,6 +3168,33 @@ final class WebExtensionAPIStubScriptTests: XCTestCase {
             connectListeners.forEach(function(listener) { listener(port); });
             return port;
         }
+        """)
+        try assertNoExceptions()
+    }
+
+    /// A page of the extension other than its background page, like its action popup, with fake
+    /// intervals. `chrome.runtime.connect` records its arguments in `connectCalls` and hands out fake
+    /// ports, listed in `connectedPorts`. `chrome.runtime.sendMessage` records into `sentMessages` and
+    /// rejects, as WebKit does when no page receives the message.
+    private func installFakeExtensionPagePorts() throws {
+        try installFakeBackgroundPage()
+        try installFakeNativePorts()
+        try installFakeIntervals()
+        context.evaluateScript("""
+        location.pathname = '/popup.html';
+        var connectCalls = [];
+        var connectedPorts = [];
+        chrome.runtime.connect = function() {
+            connectCalls.push(Array.prototype.slice.call(arguments));
+            var port = makeFakePort();
+            connectedPorts.push(port);
+            return port;
+        };
+        var sentMessages = [];
+        chrome.runtime.sendMessage = function(message) {
+            sentMessages.push(message);
+            return Promise.reject(new Error("Could not establish connection. Receiving end does not exist."));
+        };
         """)
         try assertNoExceptions()
     }

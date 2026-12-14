@@ -142,7 +142,11 @@ final class AttributedMetricDebugMenu: NSMenu, NSMenuDelegate {
             alert.alertStyle = .warning
             guard case .alertFirstButtonReturn = await alert.runModal() else { return }
 
-            LocalStatisticsStore().resetInstallAttributionState()
+            // A private store, so that only the database changes. `LocalPixelDataStore.shared` keeps the values until
+            // the app quits. If it lost them now, `StatisticsLoader` would request install statistics again at the
+            // next page load, and the restart would not re-run first-launch attribution.
+            let databaseOnlyStore = LocalPixelDataStore(database: Application.appDelegate.database.db)
+            LocalStatisticsStore(pixelDataStore: databaseOnlyStore).resetInstallAttributionState()
             CampaignVariant().cleanUp()
             for key in UserDefaults.netP.dictionaryRepresentation().keys
             where key.hasPrefix("com.duckduckgo.network-protection.pixel.m_mac_install") {

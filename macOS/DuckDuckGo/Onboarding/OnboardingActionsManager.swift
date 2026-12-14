@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppKit
 import AppKitExtensions
 
 import AIChat
@@ -38,8 +39,18 @@ enum OnboardingSteps: String, CaseIterable {
     case systemSettings
     case duckPlayerSingle
     case customize
+    case topSitesPicker
     case addressBarMode
     case searchOrChat
+    case downloadReason
+    case aiModel
+    case aiSearchSettings
+    case adBlocking
+    case keepDuckAI
+    case newTabMode
+
+    /// Steps only the segmented onboarding treatment shows.
+    static let segmentedSteps: Set<OnboardingSteps> = [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode]
 }
 
 enum OnboardingRow: String, Decodable {
@@ -86,6 +97,26 @@ protocol OnboardingActionsManaging {
     /// At user input set the Duck.ai toggle visibility in the address bar
     func setDuckAiInAddressBar(enabled: Bool)
 
+    /// Changes one of the personalization settings the segmented onboarding offers.
+    @MainActor
+    func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool)
+
+    /// Remembers the reason the user picked and applies its defaults.
+    @MainActor
+    func setDownloadReason(_ reason: OnboardingDownloadReason)
+
+    /// Current values for the Search without AI step.
+    @MainActor
+    func aiSearchSettings() -> OnboardingUserScript.AISearchSettings
+
+    /// Current values for the Internet without the noise step.
+    @MainActor
+    func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings
+
+    /// Which version of the Search or Duck.ai step to show.
+    @MainActor
+    func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode
+
     /// At user input installs the Chrome browser extension
     func installChromeExtension()
 
@@ -103,6 +134,12 @@ protocol OnboardingActionsManaging {
 
     /// At the end of the onboarding the user submits a search or a Duck.ai prompt
     func submitQuery(_ query: OnboardingUserScript.SubmitQuery)
+
+    /// Right before the top sites picker step, whether to show it and which favorites the user already has
+    func topSitesPickerAnswer() -> TopSitesPickerAnswer
+
+    /// At user input adds the sites picked on the top sites picker step as favorites, in the order the page sends them
+    func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite])
 }
 
 protocol OnboardingNavigating: AnyObject {
@@ -122,14 +159,23 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let appearancePreferences: AppearancePreferences
     private let startupPreferences: StartupPreferences
     private let dataImportProvider: DataImportStatusProviding
+    private let bookmarkManager: BookmarkManager
     private var aiChatPreferencesStorage: AIChatPreferencesStorage
     /// Read on submit: the remote settings aren't ready when the onboarding scripts are created.
     private let aiChatURL: () -> URL
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
-    private let chromeExtensionExperiment: OnboardingChromeExtensionExperiment
+    private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
+    private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+    /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
+    private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
+    private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
+    /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
+    /// The reason the user picked in the segmented onboarding, if any. Kept for this session only.
+    @MainActor private var downloadReason: OnboardingDownloadReason?
+    @MainActor private lazy var personalizationManager: OnboardingPersonalizationManaging = makePersonalizationManager()
     private var cancellables = Set<AnyCancellable>()
 
     @UserDefaultsWrapper(key: .onboardingFinished, defaultValue: false)
@@ -178,17 +224,68 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let activeSteps = OnboardingSteps.allCases.filter(isStepActive)
-        // `exclude` only lists steps the v4 page knows.
-        let excludedSteps = OnboardingSteps.allCases.filter { $0 != .searchOrChat && !isStepActive($0) }
+        let flow = stepsAndPaths(for: resolveSegmentedCohort())
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
-                                       exclude: excludedSteps.map(\.rawValue),
-                                       steps: activeSteps.map(\.rawValue),
+                                       steps: flow.steps.map(\.rawValue),
                                        order: "v4",
                                        env: env,
                                        locale: preferredLocale,
-                                       platform: platform)
+                                       region: regionCode(),
+                                       platform: platform,
+                                       paths: flow.paths)
+    }
+
+    /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
+    private func resolveSegmentedCohort() -> FeatureFlag.OnboardingSegmentedCohort? {
+        guard #available(macOS 13, *) else { return nil }
+        return featureFlagger.resolveCohort(for: FeatureFlag.onboardingSegmentedExperiment) as? FeatureFlag.OnboardingSegmentedCohort
+    }
+
+    /// The steps and paths the page gets for the segmented onboarding cohort.
+    private func stepsAndPaths(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> (steps: [OnboardingSteps], paths: OnboardingPaths?) {
+        switch cohort {
+        case .treatment:
+            Logger.general.debug("Segmented onboarding cohort: treatment")
+            // The rest of the steps come from the path of the reason the user picks.
+            return ([.welcome, .getStarted, .downloadReason], downloadReasonPaths)
+        case .control:
+            Logger.general.debug("Segmented onboarding cohort: control")
+            return (standardSteps, nil)
+        case nil:
+            Logger.general.debug("Segmented onboarding cohort: not enrolled")
+            return (standardSteps, nil)
+        }
+    }
+
+    /// Today's onboarding steps.
+    private var standardSteps: [OnboardingSteps] {
+        OnboardingSteps.allCases.filter { !OnboardingSteps.segmentedSteps.contains($0) && isStepActive($0) }
+    }
+
+    /// The steps of each download reason macOS supports, without the ones this user can't be shown.
+    private var downloadReasonPaths: OnboardingPaths {
+        let reasons: [OnboardingDownloadReason] = [.browserPrivately, .privateAIChat, .noAI, .blockAds]
+        let paths = reasons.map { reason in
+            (reason.rawValue, OnboardingPath(steps: Self.steps(for: reason).filter(isStepActive).map(\.rawValue)))
+        }
+        return OnboardingPaths(downloadReason: Dictionary(uniqueKeysWithValues: paths))
+    }
+
+    private static func steps(for reason: OnboardingDownloadReason) -> [OnboardingSteps] {
+        switch reason {
+        case .browserPrivately:
+            return [.makeDefaultSingle, .systemSettings, .customize, .topSitesPicker, .addressBarMode, .searchOrChat]
+        case .privateAIChat:
+            return [.makeDefaultSingle, .aiModel, .systemSettings, .customize, .newTabMode, .searchOrChat]
+        case .noAI:
+            return [.makeDefaultSingle, .aiSearchSettings, .systemSettings, .customize, .topSitesPicker, .keepDuckAI, .searchOrChat]
+        case .blockAds:
+            return [.makeDefaultSingle, .adBlocking, .systemSettings, .customize, .topSitesPicker, .addressBarMode, .searchOrChat]
+        case .vpn:
+            // Not offered on macOS.
+            return []
+        }
     }
 
     /// Whether the page may show `step`; the page decides the order.
@@ -196,16 +293,21 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         switch step {
         case .welcome, .getStarted, .makeDefaultSingle, .systemSettings, .customize, .addressBarMode:
             return true
+        case .topSitesPicker:
+            return topSitesPickerExperiment.isStepOffered
         case .duckPlayerSingle:
             return false
         case .searchOrChat:
             // The Duck.ai path's dialogs need the rebranded layout, which needs macOS 13.
             guard #available(macOS 13, *) else { return false }
             return featureFlagger.isFeatureOn(.onboardingSearchOrChat)
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            return true
         }
     }
 
     private var didRequestDefaultBrowser: Bool = false
+    private var didAddTopSitesPickerFavorites: Bool = false
 
     // MARK: Chrome extension install
 
@@ -215,7 +317,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private var shouldShowChromeInstallOption: Bool {
         isEligibleForChromeExtensionInstall
-            && chromeExtensionExperiment.cohort == .treatment
+            && featureFlagger.isFeatureOn(.onboardingChromeExtension)
     }
 
     convenience init(
@@ -229,7 +331,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         pinningManager: PinningManager,
         featureFlagger: FeatureFlagger,
         reinstallUserDetection: ReinstallingUserDetecting,
-        installDateProvider: @escaping () -> Date
+        installDateProvider: @escaping () -> Date,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     ) {
         let chromeExtensionInstaller = ChromeExtensionInstaller(
             buildType: StandardApplicationBuildType(),
@@ -246,16 +349,26 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             appearancePreferences: appearancePreferences,
             startupPreferences: startupPreferences,
             dataImportProvider: BookmarksAndPasswordsImportStatusProvider(bookmarkManager: bookmarkManager, pinningManager: pinningManager),
+            bookmarkManager: bookmarkManager,
             aiChatPreferencesStorage: DefaultAIChatPreferencesStorage(),
             featureFlagger: featureFlagger,
-            onboardingSharedPixelHandler: OnboardingSharedPixelHandler(
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
+            topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+            onboardingSharedPixelHandler: OnboardingVariantPixelHandler(handler: OnboardingSharedPixelHandler(
                 platform: .macOS,
                 installTypeProvider: {
                     reinstallUserDetection.isReinstallingUser ? .reinstall : .newInstall
                 },
                 installDateProvider: installDateProvider
-             ),
-            chromeExtensionInstaller: chromeExtensionInstaller
+             )),
+            chromeExtensionInstaller: chromeExtensionInstaller,
+            makePersonalizationManager: {
+                OnboardingPersonalizationManager.make(
+                    cookiePopupProtectionPreferences: NSApp.delegateTyped.cookiePopupProtectionPreferences,
+                    keyValueStore: NSApp.delegateTyped.keyValueStore,
+                    adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability
+                )
+            }
         )
     }
 
@@ -267,12 +380,17 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         appearancePreferences: AppearancePreferences,
         startupPreferences: StartupPreferences,
         dataImportProvider: DataImportStatusProviding,
+        bookmarkManager: BookmarkManager,
         aiChatPreferencesStorage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
         aiChatURL: @escaping () -> URL = { AIChatRemoteSettings().aiChatURL },
         homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(),
         featureFlagger: FeatureFlagger,
+        topSitesPickerExperiment: TopSitesPickerExperimentProtocol,
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
-        chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
+        chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
+        makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
         self.navigation = navigationDelegate
         self.pathStarter = pathStarter
@@ -281,22 +399,23 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.appearancePreferences = appearancePreferences
         self.startupPreferences = startupPreferences
         self.dataImportProvider = dataImportProvider
+        self.bookmarkManager = bookmarkManager
         self.aiChatPreferencesStorage = aiChatPreferencesStorage
         self.aiChatURL = aiChatURL
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
-        self.chromeExtensionExperiment = OnboardingChromeExtensionExperiment(featureFlagger: featureFlagger)
+        self.topSitesPickerExperiment = topSitesPickerExperiment
+        self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
+        self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
         self.chromeExtensionInstaller = chromeExtensionInstaller
+        self.makePersonalizationManager = makePersonalizationManager
     }
 
     func onboardingStarted() {
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
-        if isEligibleForChromeExtensionInstall {
-            chromeExtensionExperiment.enroll()
-        }
     }
 
     @MainActor
@@ -323,7 +442,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             goToAddressBar()
             return
         }
-        // To do: pixel (path chosen, from mode and source)
+        onboardingSharedPixelHandler.fire(.searchChatToggle(.clicked(.init(query))))
         switch query.mode {
         case .search:
             // Before the tab changes, so the results page already gets the search path's dialogs.
@@ -367,10 +486,44 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
     }
 
+    func topSitesPickerAnswer() -> TopSitesPickerAnswer {
+        guard isStepActive(.topSitesPicker), topSitesPickerExperiment.shouldShowStep() else {
+            return TopSitesPickerAnswer(show: false)
+        }
+        return TopSitesPickerAnswer(show: true)
+    }
+
+    /// New bookmarks go in one batch: each bookmark store save uses its own context, so separate saves can land out of order.
+    /// Sites already bookmarked are marked as favorites separately, so their order relative to the new ones isn't kept.
+    /// Each site without a favicon then gets the icon the page showed for it.
+    /// Picking any site turns the bookmarks bar on, so the new favorites show up right away.
+    func addFavorites(_ sites: [OnboardingUserScript.FavoriteSite]) {
+        if !sites.isEmpty {
+            appearancePreferences.showBookmarksBar = true
+            didAddTopSitesPickerFavorites = true
+        }
+        var newFavorites: [WebsiteInfo] = []
+        for site in sites {
+            if let bookmark = bookmarkManager.getBookmark(forVariantUrl: site.url) {
+                guard !bookmark.isFavorite else { continue }
+                bookmark.isFavorite = true
+                bookmarkManager.update(bookmark: bookmark)
+            } else {
+                newFavorites.append(WebsiteInfo(url: site.url, title: site.title))
+            }
+        }
+        bookmarkManager.makeBookmarks(for: newFavorites, isFavorite: true, index: nil, parent: nil)
+        Task { @MainActor [topSitesPickerFaviconSeeder] in
+            await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
+        }
+        if !sites.isEmpty {
+            onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: sites.count)))
+        }
+    }
+
     func setAsDefault() {
         try? defaultBrowserProvider.presentDefaultBrowserPrompt()
         onboardingSharedPixelHandler.fire(.setDefault(.clicked(.engage)))
-        chromeExtensionExperiment.fireMetric(.setAsDefault)
         didRequestDefaultBrowser = true
     }
 
@@ -394,6 +547,59 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         guard featureFlagger.isFeatureOn(.aiChatOnboardingToggleAffectsNtpAndDdg) else { return }
         aiChatPreferencesStorage.showShortcutOnNewTabPage = enabled
         homepageSearchModeSeedPersistor.pendingShowSearchModeToggle = enabled
+    }
+
+    @MainActor
+    func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool) {
+        switch setting {
+        case .searchAssist: personalizationManager.setSearchAssist(enabled)
+        case .hideAIImages: personalizationManager.setAIGeneratedImagesHidden(enabled)
+        case .duckAI:
+            personalizationManager.setDuckAIEnabled(enabled)
+            // As on iOS, keeping Duck.ai or not also turns the address bar Search | Duck.ai toggle on or off.
+            setDuckAiInAddressBar(enabled: enabled)
+        case .newTabOpensDuckAI: personalizationManager.setNewTabOpensWithAIChat(enabled)
+        case .youTubeAdBlocking: personalizationManager.setYouTubeAdBlocking(enabled)
+        case .cookiePopUpProtection: personalizationManager.setCookiePopUpProtection(enabled)
+        case .acceptSomeCookies: personalizationManager.setPopUpsWithoutOptOuts(enabled)
+        }
+    }
+
+    @MainActor
+    func setDownloadReason(_ reason: OnboardingDownloadReason) {
+        downloadReason = reason
+        personalizationManager.applyDefaults(for: reason)
+        if reason == .privateAIChat {
+            // As on iOS, private AI chat turns the address bar Search | Duck.ai toggle on.
+            setDuckAiInAddressBar(enabled: true)
+        }
+    }
+
+    @MainActor
+    func aiSearchSettings() -> OnboardingUserScript.AISearchSettings {
+        OnboardingUserScript.AISearchSettings(
+            searchAssist: personalizationManager.isSearchAssistEnabled,
+            hideAIImages: personalizationManager.areAIGeneratedImagesHidden
+        )
+    }
+
+    @MainActor
+    func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings {
+        OnboardingUserScript.AdBlockingSettings(
+            youTubeAdBlocking: personalizationManager.isYouTubeAdBlockingEnabled,
+            cookiePopUpProtection: personalizationManager.isCookiePopUpProtectionEnabled,
+            acceptSomeCookies: personalizationManager.isPopUpsWithoutOptOutsEnabled
+        )
+    }
+
+    /// Duck.ai for private AI chat. Otherwise both while Duck.ai and the address bar Duck.ai toggle are on, else search.
+    @MainActor
+    func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode {
+        if downloadReason == .privateAIChat {
+            return .init(mode: .duckAi)
+        }
+        let showsDuckAI = personalizationManager.isDuckAIEnabled && aiChatPreferencesStorage.showSearchAndDuckAIToggle
+        return .init(mode: showsDuckAI ? .both : .search)
     }
 
     func installChromeExtension() {
@@ -430,11 +636,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .onboardingStepCompleteCleanerBrowsing
         case .customize:
             pixel = .onboardingStepCompleteCustomize
-        case .addressBarMode:
-            // No pixel for addressBarMode as it's the last step before final
+        case .topSitesPicker:
+            // Measured with the shared onboarding pixel only, from addFavorites.
             pixel = nil
-        case .searchOrChat:
-            // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
+        case .addressBarMode, .searchOrChat, .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Newer steps have no step-complete pixel; the cross-platform onboarding pixels (`OnboardingSharedPixelEvent`) measure them.
             pixel = nil
         }
         if let pixel {
@@ -473,8 +679,15 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         case .addressBarMode:
             let value: OnboardingSharedPixelEvent.SearchExperienceEvent.Value = aiChatPreferencesStorage.showSearchAndDuckAIToggle ? .searchPlusDuckAI : .searchOnly
             pixel = .searchExperience(.clicked(value))
+        case .topSitesPicker:
+            // The page sends no message for Skip: leaving the step without picking a site is a dismiss.
+            // Picked sites fire from addFavorites.
+            pixel = didAddTopSitesPickerFavorites ? nil : .topSitesPicker(.dismissed)
         case .searchOrChat:
-            // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
+            // Measured on submit, from the query's mode and source.
+            pixel = nil
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Added with the segmented onboarding pixels.
             pixel = nil
         }
         if let pixel {
@@ -502,8 +715,12 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pixel = .customization(.shown)
         case .addressBarMode:
             pixel = .searchExperience(.shown)
+        case .topSitesPicker:
+            pixel = .topSitesPicker(.shown)
         case .searchOrChat:
-            // Pixels added in https://app.asana.com/1/137249556945/task/1220344101103835
+            pixel = .searchChatToggle(.shown)
+        case .downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode:
+            // Added with the segmented onboarding pixels.
             pixel = nil
         }
         if let pixel {
@@ -566,8 +783,11 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private func fireOnboardingFinishedPixels() {
         PixelKit.fire(GeneralPixel.onboardingFinalStepComplete, frequency: .dailyAndCount)
-        fireSharedPixelOnStepCompletion(for: .addressBarMode)
-        chromeExtensionExperiment.fireMetric(.onboardingCompleted)
+        // The page reports the address bar step itself when the search or chat step follows it.
+        if !isStepActive(.searchOrChat) {
+            fireSharedPixelOnStepCompletion(for: .addressBarMode)
+        }
+        topSitesPickerExperiment.fireOnboardingCompletedMetric()
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn
@@ -575,4 +795,15 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         PixelKit.fire(togglePixel, frequency: .dailyAndCount, includeAppVersionParameter: true)
     }
 
+}
+
+private extension OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value {
+    init(_ query: OnboardingUserScript.SubmitQuery) {
+        switch (query.mode, query.source) {
+        case (.duckAi, .typed): self = .customChat
+        case (.duckAi, .suggestion): self = .suggestedChat
+        case (.search, .typed): self = .customSearch
+        case (.search, .suggestion): self = .suggestedSearch
+        }
+    }
 }

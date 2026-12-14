@@ -27,8 +27,7 @@ public enum MemoryPressureLevel: String, Sendable {
 }
 
 public protocol MemoryPressureProviding: AnyObject {
-    /// Returns `nil` when collecting memory pressure is disabled.
-    var currentLevel: MemoryPressureLevel? { get }
+    var currentLevel: MemoryPressureLevel { get }
 }
 
 /// The source only reports transitions, so it must be created at launch to know the current level.
@@ -36,13 +35,10 @@ public final class MemoryPressureMonitor: MemoryPressureProviding {
 
     private let source = DispatchSource.makeMemoryPressureSource(eventMask: [.normal, .warning, .critical],
                                                                  queue: DispatchQueue(label: "com.duckduckgo.page-signals.memory-pressure-monitor"))
-    private let isEnabledProvider: () -> Bool
     private let lock = NSLock()
     private var level: MemoryPressureLevel = .unknown
 
-    public init(isEnabledProvider: @escaping () -> Bool) {
-        self.isEnabledProvider = isEnabledProvider
-
+    public init() {
         source.setEventHandler { [weak self] in
             guard let self else { return }
             handle(source.data)
@@ -54,12 +50,8 @@ public final class MemoryPressureMonitor: MemoryPressureProviding {
         source.cancel()
     }
 
-    public var currentLevel: MemoryPressureLevel? {
-        guard isEnabledProvider() else {
-            return nil
-        }
-
-        return lock.withLock { level }
+    public var currentLevel: MemoryPressureLevel {
+        lock.withLock { level }
     }
 
     func handle(_ event: DispatchSource.MemoryPressureEvent) {

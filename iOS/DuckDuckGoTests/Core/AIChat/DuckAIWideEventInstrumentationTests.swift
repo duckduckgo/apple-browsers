@@ -689,7 +689,9 @@ struct DuckAIWideEventInstrumentationTests {
 
         clock.advance(by: 1.0)
         sut.promptInterpretedAsURL(scope: .tab(Self.activeTab))
+        sut.promptDeliveryUpdated(scope: .tab(Self.activeTab), wasQueued: false, didSendBridgeMessage: nil)
 
+        #expect(wideEvent.completions.count == 1)
         guard let completion = lastCompletion(wideEvent) else {
             Issue.record("Expected a cancellation completion")
             return
@@ -886,7 +888,7 @@ struct DuckAIWideEventInstrumentationTests {
         #expect(DuckAIPromptWideEventData.metadata.pixelName == "duckai_prompt")
         #expect(DuckAIPromptWideEventData.metadata.featureName == "duckai-prompt")
         #expect(DuckAIPromptWideEventData.metadata.type == "ios-duckai-prompt")
-        #expect(DuckAIPromptWideEventData.metadata.version == "1.6.0")
+        #expect(DuckAIPromptWideEventData.metadata.version == "1.7.0")
     }
 
     @available(iOS 16, *)

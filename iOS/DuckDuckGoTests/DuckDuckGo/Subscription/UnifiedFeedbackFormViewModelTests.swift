@@ -18,8 +18,7 @@
 //
 
 import Testing
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @testable import DuckDuckGo
 import Foundation
 import Networking

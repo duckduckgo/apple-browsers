@@ -48,6 +48,7 @@ let package = Package(
         .package(path: "../Common"),
         .package(path: "../Persistence"),
         .package(path: "../BrowserServicesKit"),
+        .package(path: "../Subscription"),
         .package(path: "../SecureStorage"),
         .package(path: "../UserScript"),
         .package(path: "../Networking"),
@@ -76,12 +77,14 @@ let package = Package(
                 .product(name: "UserScript", package: "UserScript"),
                 .product(name: "DuckAiDataStore", package: "BrowserServicesKit"),
                 .product(name: "WKAbstractions", package: "BrowserServicesKit"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "DDGSyncCrypto", package: "sync_crypto"),
                 .product(name: "LlamaRuntime", package: "LlamaRuntime")
             ],
             resources: [
-                .process("Resources")
+                .process("Resources"),
+                // Copied rather than processed: every skill's file is named SKILL.md, and processing flattens folders.
+                .copy("Shared/Skills/Bundled")
             ]
         ),
         .target(
@@ -109,7 +112,7 @@ let package = Package(
                 .product(name: "Persistence", package: "Persistence"),
                 .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit"),
                 .product(name: "SecureStorage", package: "SecureStorage"),
-                .product(name: "Subscription", package: "BrowserServicesKit"),
+                .product(name: "Subscription", package: "Subscription"),
                 .product(name: "WKAbstractions", package: "BrowserServicesKit"),
                 .product(name: "LlamaRuntime", package: "LlamaRuntime")
             ]

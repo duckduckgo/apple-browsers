@@ -94,6 +94,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     var openAIChatInSidebar: Bool = true
     var shouldAutomaticallySendPageContext: Bool = true
     var showSearchAndDuckAIToggle: Bool = true
+    var showSelectionTools: Bool = true
+    var showSelectionToolsExpanded: Bool = true
     var userDidSeeToggleOnboarding: Bool = false
     var lastUsedSidebarWidth: Double?
     var hasAcceptedTermsAndConditions: Bool = false
@@ -108,6 +110,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     let openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
+    let showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
 
     func reset() {
         isAIFeaturesEnabled = true
@@ -119,6 +123,8 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebar = true
         shouldAutomaticallySendPageContext = true
         showSearchAndDuckAIToggle = true
+        showSelectionTools = true
+        showSelectionToolsExpanded = true
         userDidSeeToggleOnboarding = false
         lastUsedSidebarWidth = nil
         hasAcceptedTermsAndConditions = false
@@ -427,6 +433,19 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
         // THEN
         wait(for: [expectation], timeout: 3.0)
         XCTAssertTrue(delegate.didCallHighlightFireButton)
+    }
+
+    func testWhenThatsDuckAIIsShownAfterTheWaitThenPixelReporterMeasuresTheTrigger() throws {
+        // GIVEN the wait for the first answer only happens while onboarding is ongoing
+        dialogProvider.state = .ongoing
+        dialogProvider.dialog = .thatsDuckAI
+
+        // WHEN no answer arrives, the 2-second failsafe shows the dialog
+        tab.navigateFromOnboarding(to: try XCTUnwrap(URL(string: "https://duck.ai")))
+
+        // THEN
+        wait(for: [expectation], timeout: 5.0)
+        XCTAssertEqual(pixelReporter.thatsDuckAITrigger, .timeout)
     }
 
     func testWhenThatsDuckAIIsShownThenAskDelegateToHighlightFireButton() throws {
@@ -806,6 +825,8 @@ final class BrowserTabViewControllerDelegateSpy: BrowserTabViewControllerDelegat
         return false
     }
 
+    func browserTabViewControllerDidShowSelectedTab(_ tabViewModel: TabViewModel?) {}
+
 }
 
 private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
@@ -818,6 +839,7 @@ private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
     var manuallyDismissedDialog: ContextualDialogType?
     var shownDialog: ContextualDialogType?
     var gotItPressedDialog: ContextualDialogType?
+    var thatsDuckAITrigger: ThatsDuckAITrigger?
 
     func measureFireButtonSkipped() {
         measureFireButtonSkippedCalled = true
@@ -871,6 +893,13 @@ private class CapturingOnboardingPixelReporter: OnboardingPixelReporting {
     }
 
     func measureSubscriptionUpsellDeclined() {
+    }
+
+    func measureTryDuckAIPressed() {
+    }
+
+    func measureThatsDuckAITriggered(by trigger: ThatsDuckAITrigger) {
+        thatsDuckAITrigger = trigger
     }
 }
  private class DockCustomizerMock: DockCustomization {

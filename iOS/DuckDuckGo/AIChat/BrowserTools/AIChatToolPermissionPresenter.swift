@@ -45,22 +45,26 @@ final class AIChatToolPermissionPresenter: AIChatNativePermissionPresenting {
         case readTabContent
         case searchHistory
         case searchBookmarks
+        case searchDownloads
         case listOpenTabs
         case findInPage
         case switchToTab
         case openTab
         case closeTabs
+        case bookmarkTab
 
         init?(name: String) {
             switch AIChatBrowserToolsSubfeature(rawValue: name) {
             case .readTabContent: self = .readTabContent
             case .searchHistory: self = .searchHistory
             case .searchBookmarks: self = .searchBookmarks
+            case .searchDownloads: self = .searchDownloads
             case .listOpenTabs: self = .listOpenTabs
             case .findInPage: self = .findInPage
             case .switchToTab: self = .switchToTab
             case .openTab: self = .openTab
             case .closeTabs: self = .closeTabs
+            case .bookmarkTab: self = .bookmarkTab
             default: return nil
             }
         }

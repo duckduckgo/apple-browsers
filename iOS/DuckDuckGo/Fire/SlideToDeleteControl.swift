@@ -25,9 +25,7 @@ struct SlideToDeleteState {
     static let completionThreshold: CGFloat = 0.95
 
     private(set) var isComplete = false
-    private(set) var isAtCompletionThreshold = false
-    private(set) var thresholdEntryCount = 0
-    private(set) var shouldShowCompletionLabel = false
+    private var isAtCompletionThreshold = false
 
     func progress(translation: CGFloat, travel: CGFloat) -> CGFloat {
         guard travel > 0 else { return 0 }
@@ -38,25 +36,16 @@ struct SlideToDeleteState {
         guard !isComplete else { return false }
         let wasAtCompletionThreshold = isAtCompletionThreshold
         isAtCompletionThreshold = progress(translation: translation, travel: travel) >= Self.completionThreshold
-        if !isAtCompletionThreshold {
-            shouldShowCompletionLabel = false
-        }
-        let didEnterThreshold = isAtCompletionThreshold && !wasAtCompletionThreshold
-        if didEnterThreshold {
-            thresholdEntryCount += 1
-        }
-        return didEnterThreshold
+        return isAtCompletionThreshold && !wasAtCompletionThreshold
     }
 
     mutating func resetDrag() {
         isAtCompletionThreshold = false
-        shouldShowCompletionLabel = false
     }
 
     mutating func complete(translation: CGFloat, travel: CGFloat) -> Bool {
         guard !isComplete, progress(translation: translation, travel: travel) >= Self.completionThreshold else { return false }
         isComplete = true
-        shouldShowCompletionLabel = false
         return true
     }
 
@@ -65,14 +54,6 @@ struct SlideToDeleteState {
         _ = complete(translation: translation, travel: travel)
         resetDrag()
         return shouldProvideFeedback
-    }
-
-    @discardableResult
-    mutating func revealCompletionLabel(for thresholdEntry: Int) -> Bool {
-        guard !isComplete, isAtCompletionThreshold, thresholdEntry == thresholdEntryCount,
-              !shouldShowCompletionLabel else { return false }
-        shouldShowCompletionLabel = true
-        return true
     }
 }
 
@@ -90,7 +71,7 @@ enum SlideToDeleteStyle: String, CaseIterable, Identifiable {
         return false
     }
 
-    static let defaultValue: Self = .original
+    static let defaultValue: Self = .glass
 
     func resolved(isGlassAvailable: Bool) -> Self {
         self == .glass && !isGlassAvailable ? .original : self
@@ -99,12 +80,12 @@ enum SlideToDeleteStyle: String, CaseIterable, Identifiable {
 
 enum SlideToDeleteVariant: String, CaseIterable, Identifiable {
     static let preferenceKey = "slideToDeleteVariant"
-    static let defaultValue: Self = .shimmer
+    static let defaultValue: Self = .gradient
 
     case basic
     case flameBurst
     case fireSweep
-    case shimmer
+    case gradient = "shimmer" // Keep saved variant.
 
     var id: String { rawValue }
 
@@ -113,7 +94,7 @@ enum SlideToDeleteVariant: String, CaseIterable, Identifiable {
         case .basic: return "Basic"
         case .flameBurst: return "Flame Burst"
         case .fireSweep: return "Fire Sweep"
-        case .shimmer: return "Shimmer"
+        case .gradient: return "Gradient"
         }
     }
 }
@@ -124,7 +105,6 @@ struct SlideToDeleteControl: View {
     var style: SlideToDeleteStyle = .defaultValue
     var onHapticRequest: () -> Void = { }
     var onTouchHapticRequest: () -> Void = { }
-    var onCompletionLabelReveal: () -> Void = { }
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -143,9 +123,6 @@ struct SlideToDeleteControl: View {
     private let handleInset: CGFloat = 3
     private var effectiveStyle: SlideToDeleteStyle { style.resolved(isGlassAvailable: SlideToDeleteStyle.isGlassAvailable) }
     private var direction: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
-    private var completionHoldID: Int? {
-        variant == .shimmer && isDragging && state.isAtCompletionThreshold && !state.isComplete ? state.thresholdEntryCount : nil
-    }
 
     var body: some View {
         // Keep height when label shrinks.
@@ -184,20 +161,6 @@ struct SlideToDeleteControl: View {
                 guard !Task.isCancelled else { return }
                 action()
             }
-            .task(id: completionHoldID) {
-                guard let thresholdEntry = completionHoldID else { return }
-                do {
-                    try await Task.sleep(nanoseconds: 350_000_000)
-                } catch {
-                    return
-                }
-                guard !Task.isCancelled else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
-                    if state.revealCompletionLabel(for: thresholdEntry) {
-                        onCompletionLabelReveal()
-                    }
-                }
-            }
             .task(id: returnID) {
                 guard !isDragging, !state.isComplete else { return }
                 if !reduceMotion {
@@ -228,25 +191,10 @@ struct SlideToDeleteControl: View {
         let showsCompletion = progress >= SlideToDeleteState.completionThreshold
         let fillHeight = max(size.height - handleInset * 2, 0)
         let fillWidth = fillHeight + progress * travel
+        let trackWidth = max(size.width - handleInset * 2, 0)
         return ZStack {
             Capsule()
                 .fill(Color(designSystemColor: .controlsFillPrimary))
-            Color(designSystemColor: .destructivePrimary)
-                .overlay {
-                    if variant == .shimmer {
-                        LinearGradient(stops: [
-                            .init(color: Color(designSystemColor: .destructivePrimary), location: 0),
-                            .init(color: Color(designSystemColor: .destructivePrimary), location: 0.5),
-                            .init(color: Color(singleUseColor: .fireModeAccent), location: 1)
-                        ], startPoint: .leading, endPoint: .trailing)
-                            .opacity(min(max((progress - 0.6) / 0.4, 0), 1))
-                    }
-                }
-                .frame(width: fillWidth, height: fillHeight)
-                .clipShape(Capsule())
-                .frame(width: max(size.width - handleInset * 2, 0), alignment: .leading)
-                .padding(handleInset)
-                .opacity(progress > 0 ? 1 : 0)
             Text(title)
                 .font(.body.weight(.medium))
                 .lineLimit(1)
@@ -255,10 +203,21 @@ struct SlideToDeleteControl: View {
                 .foregroundColor(Color(designSystemColor: .destructivePrimary))
                 .padding(.horizontal, max(minimumHeight + 8, size.height))
                 .frame(width: size.width, height: size.height)
-                .opacity(showsCompletion ? 0 : 1)
-            SlideToDeleteCompletionEffect(variant: variant,
-                                          isActive: showsCompletion,
-                                          showCompletionLabel: isDragging && state.shouldShowCompletionLabel)
+            ZStack {
+                if variant == .gradient {
+                    LinearGradient(colors: [Color(designSystemColor: .destructivePrimary), Color(singleUseColor: .fireModeAccent)],
+                                   startPoint: .leading, endPoint: .trailing)
+                } else {
+                    Color(designSystemColor: .destructivePrimary)
+                }
+            }
+            .frame(width: trackWidth, height: fillHeight)
+            .mask(alignment: .leading) {
+                Capsule().frame(width: fillWidth, height: fillHeight)
+            }
+            .padding(handleInset)
+            .opacity(progress > 0 ? 1 : 0)
+            SlideToDeleteCompletionEffect(variant: variant, isActive: showsCompletion)
                 .padding(handleInset)
         }
         .clipShape(Capsule())

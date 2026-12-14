@@ -20,6 +20,7 @@ import AIChat
 import AppKit
 import AppKitExtensions
 import AVFoundation
+import Bookmarks
 import Cocoa
 import Combine
 import Common

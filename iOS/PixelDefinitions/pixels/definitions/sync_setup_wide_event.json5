@@ -110,7 +110,6 @@
                     "account_created",
                     "sync_this_device_offer",
                     "restore_offer",
-                    "error_screen",
                     "recovery_code_shown",
                     "success_screen_shown"
                 ]
@@ -125,6 +124,11 @@
                 "key": "feature.data.ext.device_auth_shown",
                 "type": "boolean",
                 "description": "Whether the device auth prompt appeared."
+            },
+            {
+                "key": "feature.data.ext.device_auth_grace_period",
+                "type": "boolean",
+                "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through."
             },
             {
                 "key": "feature.data.ext.camera_permission",
@@ -232,7 +236,11 @@
                     "ai_chat",
                     "ai_chat_history",
                     "promotion_passwords_import",
-                    "remote_message"
+                    "promotion_passwords_import_autofill_settings",
+                    "promotion_passwords_import_data_import_hub",
+                    "remote_message",
+                    "typed_url_duck_com",
+                    "typed_url_duck_ai"
                 ]
             }
         ]

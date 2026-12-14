@@ -174,9 +174,9 @@ struct MainMenuSpec {
         }
     }
 
-    static func tabIndex(number: Int, count: Int, menuEnabled: Bool) -> Int? {
+    static func tabIndex(number: Int, count: Int) -> Int? {
         guard (1...9).contains(number), count > 0 else { return nil }
-        let index = menuEnabled && number == 9 ? count - 1 : number - 1
+        let index = number == 9 ? count - 1 : number - 1
         return index < count ? index : nil
     }
 

@@ -108,14 +108,14 @@ Preconditions:
   (`id=PXGGridLayout-Info nth=0`, the simulator's built-in library) and `Done`. Proof: the
   `AIChat.Footer.Card.attachmentPrivacy` card and Submit enabled with no text. After an answer the input collapses
   and hides `Attach` until it is focused again. iPad uses the web input's `Add images or PDFs`.
-- **Paid models**: blocked. Debug builds use the staging subscription backend, so a paid-model state needs a staging
-  subscription account, which this skill doesn't have yet.
+- **Paid models**: blocked. Debug builds use the staging subscription backend, so a paid-model state needs a signed-in
+  staging subscription, which no launch profile key sets yet ([tracked separately](https://app.asana.com/0/0/1220969280060503/f)).
 - **Swipe for a new chat**: blocked by the driver. The gesture needs a slow drag that starts at the bottom of a chat
   and passes 150 pt before release; `ios.swipe` is a fast fling and doesn't arm it. It needs a press-and-drag action
   in the runner.
-- **A custom front-end URL**: the debug menu's AI Chat screen, "Set Custom AI Chat URL", stored in UserDefaults
-  `aichat.debug.customURL` (a launch argument can set it). Any path on that host counts as Duck.ai; only a
-  different host leaves it. No proof uses this yet.
+- **A custom front-end URL**: set it with the launch profile key `debug.duckAI.customURL` in `PROFILE`, not the debug
+  menu's AI Chat screen ("Set Custom AI Chat URL", stored in UserDefaults `aichat.debug.customURL`). Any path on that
+  host counts as Duck.ai; only a different host leaves it. No proof uses this yet.
 - **Data Clearing "Delete Duck.ai Chats"** (off by default) decides whether Fire's "Delete All", from any tab, also
   deletes chats; "Delete This Chat" and "Delete This Tab" ignore it.
 - **Other ways to delete chats**, not driven: the iPhone Chats sheet (swipe a row for its fire icon, "Select Chats"

@@ -22,8 +22,7 @@ import AIChat
 import NewTabPage
 import PixelKit
 @testable import DuckDuckGo_Privacy_Browser
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 
 @MainActor
 struct NewTabPageOmnibarSubscriptionDialogPresenterTests {

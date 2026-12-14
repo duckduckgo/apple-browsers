@@ -21,8 +21,7 @@ import XCTest
 import Common
 import FoundationExtensions
 @_spi(Testing) import WideEvent
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import BrowserServicesKit
 import DDGSync
 @testable import DuckDuckGo
@@ -243,6 +242,27 @@ final class WideEventServiceTests: XCTestCase {
         let completion = wideEventMock.completions.first { $0.0 is SyncSetupWideEventData }
         guard case .unknown(let reason) = completion?.1 else {
             return XCTFail("Expected the open sync setup attempt to complete as UNKNOWN")
+        }
+        XCTAssertEqual(reason, "app_restart")
+    }
+
+    func testColdLaunch_whileForegroundPassIsRunning_stillCompletesSyncSetupAttemptAsAppRestart() async {
+        let oldStart = Date().addingTimeInterval(-5 * 60 * 60)
+        let purchaseFlow = createMockWideEventData(activateAccountDuration: WideEvent.MeasuredInterval(start: oldStart, end: nil))
+        wideEventMock.started = [purchaseFlow, makeSyncSetupData()]
+        var syncSetupCompletedWhenColdLaunchCallReturned: Bool?
+        subscriptionManager.onCurrentSubscriptionFeatures = { [unowned self] in
+            guard syncSetupCompletedWhenColdLaunchCallReturned == nil else { return }
+            await service.sendPendingEvents(trigger: .appLaunch)
+            syncSetupCompletedWhenColdLaunchCallReturned = wideEventMock.completions.contains { $0.0 is SyncSetupWideEventData }
+        }
+
+        await service.sendPendingEvents(trigger: .appLaunch, includingLaunchOnlyEvents: false)
+
+        XCTAssertEqual(syncSetupCompletedWhenColdLaunchCallReturned, true)
+        let completion = wideEventMock.completions.first { $0.0 is SyncSetupWideEventData }
+        guard case .unknown(let reason) = completion?.1 else {
+            return XCTFail("Expected the cold launch pass to complete the open sync setup attempt")
         }
         XCTAssertEqual(reason, "app_restart")
     }

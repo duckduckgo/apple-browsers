@@ -126,7 +126,7 @@ private struct SettingsAINativeFeaturesView: AIFeaturesSettingsRowProviding {
                 keyboardAnimationRow
                 manageShortcutsRow
                 if let service = viewModel.browserToolsService, !service.catalog.enabledTools.isEmpty {
-                    NavigationLink(destination: SettingsBrowserAccessView(service: service).environmentObject(viewModel)) {
+                    NavigationLink(destination: SettingsBrowserAccessView(service: service, aiChatSettings: viewModel.aiChatSettings)) {
                         SettingsCellView(label: UserText.settingsBrowserAccessTitle)
                     }
                     .accessibilityIdentifier("Settings.AIFeatures.BrowserAccess")

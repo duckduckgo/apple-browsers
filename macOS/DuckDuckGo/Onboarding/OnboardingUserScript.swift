@@ -19,6 +19,7 @@
 import Common
 import FoundationExtensions
 import Foundation
+import Onboarding
 import PixelKit
 import UserScript
 import WebKit
@@ -43,6 +44,17 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case setSessionRestore
         case setShowHomeButton
         case setDuckAiInAddressBar
+        case setSearchAssist
+        case setHideAIImages
+        case setDuckAiEnabled
+        case setNewTabOpensDuckAi
+        case setAdBlocking
+        case setCookiePopUpProtection
+        case setAcceptSomeCookies
+        case setDownloadReason
+        case requestAISearchSettings
+        case requestAdBlockingSettings
+        case requestSearchOrChatMode
         case requestAddToDock
         case requestImport
         case requestChromeExtensionInstall
@@ -51,6 +63,8 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case reportPageException
         case telemetryEvent
         case submitQuery
+        case shouldShowTopSitesPicker
+        case addFavorites
     }
 
     init(onboardingActionsManager: OnboardingActionsManaging) {
@@ -73,11 +87,24 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .setSessionRestore: setSessionRestore,
             .setShowHomeButton: setShowHome,
             .setDuckAiInAddressBar: setDuckAiInAddressBar,
+            .setSearchAssist: setPersonalization(.searchAssist),
+            .setHideAIImages: setPersonalization(.hideAIImages),
+            .setDuckAiEnabled: setPersonalization(.duckAI),
+            .setNewTabOpensDuckAi: setPersonalization(.newTabOpensDuckAI),
+            .setAdBlocking: setPersonalization(.youTubeAdBlocking),
+            .setCookiePopUpProtection: setPersonalization(.cookiePopUpProtection),
+            .setAcceptSomeCookies: setPersonalization(.acceptSomeCookies),
+            .setDownloadReason: setDownloadReason,
+            .requestAISearchSettings: requestAISearchSettings,
+            .requestAdBlockingSettings: requestAdBlockingSettings,
+            .requestSearchOrChatMode: requestSearchOrChatMode,
             .stepCompleted: stepCompleted,
             .reportInitException: reportException,
             .reportPageException: reportException,
             .telemetryEvent: reportTelemetryEvent,
-            .submitQuery: submitQuery
+            .submitQuery: submitQuery,
+            .shouldShowTopSitesPicker: shouldShowTopSitesPicker,
+            .addFavorites: addFavorites
     ]
 
     @MainActor
@@ -109,6 +136,72 @@ final class OnboardingUserScript: NSObject, Subfeature {
         let mode: Mode
         let query: String
         let source: Source
+    }
+
+    // MARK: - Personalization requests
+
+    /// Starting values for the Search without AI step.
+    struct AISearchSettings: Encodable, Equatable {
+        let searchAssist: Bool
+        let hideAIImages: Bool
+    }
+
+    /// Starting values for the Internet without the noise step.
+    struct AdBlockingSettings: Encodable, Equatable {
+        let youTubeAdBlocking: Bool
+        let cookiePopUpProtection: Bool
+        let acceptSomeCookies: Bool
+    }
+
+    /// Which version of the Search or Duck.ai step to show.
+    struct SearchOrChatMode: Encodable, Equatable {
+        enum Mode: String, Encodable {
+            case search
+            case duckAi
+            case both
+        }
+
+        let mode: Mode
+    }
+
+    // MARK: - AddFavorites
+
+    /// Sent once by the top sites picker step when the user adds the picked sites, without the existing favorites.
+    /// Sites that aren't web pages are dropped; a missing or blank title falls back to the host.
+    struct AddFavorites: Decodable, Equatable {
+        private struct PickedSite: Decodable {
+            let id: String?
+            let url: String?
+            let title: String?
+
+            var favoriteSite: FavoriteSite? {
+                guard let url = url.flatMap(URL.init(string:)),
+                      url.navigationalScheme?.isHypertextScheme == true,
+                      let host = url.host, !host.isEmpty else {
+                    return nil
+                }
+                let title = title.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 } ?? host
+                return FavoriteSite(id: id ?? "", url: url, title: title)
+            }
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case favorites
+        }
+
+        let favorites: [FavoriteSite]
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let pickedSites = try container.decodeIfPresent([PickedSite].self, forKey: .favorites) ?? []
+            favorites = pickedSites.compactMap(\.favoriteSite)
+        }
+    }
+
+    struct FavoriteSite: Decodable, Equatable {
+        let id: String
+        let url: URL
+        let title: String
     }
 
 }
@@ -181,6 +274,15 @@ extension OnboardingUserScript {
         return nil
     }
 
+    /// One handler per setting message, all with `{ "enabled": Bool }`.
+    private func setPersonalization(_ setting: OnboardingPersonalizationSetting) -> Handler {
+        return { [weak self] params, _ in
+            guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
+            await self?.onboardingActionsManager.setPersonalization(setting, enabled: enabled)
+            return nil
+        }
+    }
+
     private func stepCompleted(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         if let params = params as? [String: String], let stepString = params["id"], let step = OnboardingSteps(rawValue: stepString) {
             onboardingActionsManager.stepCompleted(step: step)
@@ -207,6 +309,37 @@ extension OnboardingUserScript {
     private func submitQuery(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let query: SubmitQuery = DecodableHelper.decode(from: params) else { return nil }
         onboardingActionsManager.submitQuery(query)
+        return nil
+    }
+
+    @MainActor
+    private func shouldShowTopSitesPicker(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        onboardingActionsManager.topSitesPickerAnswer()
+    }
+
+    private func setDownloadReason(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let params = params as? [String: String],
+              let reason = params["reason"].flatMap(OnboardingDownloadReason.init(rawValue:)) else { return nil }
+        await onboardingActionsManager.setDownloadReason(reason)
+        return nil
+    }
+
+    private func requestAISearchSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.aiSearchSettings()
+    }
+
+    private func requestAdBlockingSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.adBlockingSettings()
+    }
+
+    private func requestSearchOrChatMode(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        await onboardingActionsManager.searchOrChatMode()
+    }
+
+    @MainActor
+    private func addFavorites(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let addFavorites: AddFavorites = DecodableHelper.decode(from: params) else { return nil }
+        onboardingActionsManager.addFavorites(addFavorites.favorites)
         return nil
     }
 

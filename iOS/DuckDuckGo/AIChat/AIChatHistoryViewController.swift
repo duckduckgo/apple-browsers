@@ -30,6 +30,11 @@ protocol AIChatHistorySidebarDelegate: AnyObject {
     func chatHistorySidebarDidRequestClose()
     func chatHistorySidebarDidRequestSyncSettings()
     func chatHistorySidebarDidRequestDuckAISettings()
+    func chatHistorySidebarDidRequestUpgrade()
+    /// Reports the New menu's Chat; the list then starts the chat as its New Chat button always has.
+    func chatHistorySidebarDidChooseNewChat()
+    func chatHistorySidebarDidRequestNewImage()
+    func chatHistorySidebarDidRequestNewVoiceChat()
 }
 
 final class AIChatHistoryViewController: UIViewController {
@@ -55,6 +60,14 @@ final class AIChatHistoryViewController: UIViewController {
         }
     }
 
+    /// Free Duck.ai users get an Upgrade button beside fire in the sidebar's toolbar.
+    var showsUpgradeButton = false {
+        didSet {
+            guard showsUpgradeButton != oldValue, isViewLoaded, isSidebar else { return }
+            configureToolbar()
+        }
+    }
+
     private var isSidebar: Bool { presentation == .sidebar }
 
     private var isRedesignEnabled: Bool { isSidebar || viewModel.isRedesignEnabled }
@@ -62,6 +75,8 @@ final class AIChatHistoryViewController: UIViewController {
     /// Set while a swipe-driven animation is in flight to suppress reactive reloads that
     /// would otherwise cancel the slide.
     private var isApplyingLocalUpdate = false
+    /// Chats whose single-chat burn is in flight; a repeat Fire or Delete on the same row is ignored until it ends.
+    private var pendingDeleteChatIds = Set<String>()
 
     private var isEditingChats = false
     private weak var fireBarButtonItem: UIBarButtonItem?
@@ -100,7 +115,7 @@ final class AIChatHistoryViewController: UIViewController {
     }()
 
     private lazy var emptyStateHost: UIHostingController<AIChatHistoryEmptyStateView> = {
-        let host = UIHostingController(rootView: AIChatHistoryEmptyStateView(viewModel: viewModel, showsOpenButton: !isSidebar))
+        let host = UIHostingController(rootView: AIChatHistoryEmptyStateView(viewModel: viewModel, showsOpenButton: !isRedesignEnabled))
         host.view.translatesAutoresizingMaskIntoConstraints = false
         host.view.backgroundColor = .clear
         return host
@@ -242,6 +257,7 @@ final class AIChatHistoryViewController: UIViewController {
     }
 
     /// NavBar: close + search + overflow menu normally; a Done check while selecting.
+    /// With no chats there's nothing to select or search, so the sheet offers settings instead.
     private func configureNavigationButtons() {
         guard isRedesignEnabled else {
             configureLegacyNavigationButtons()
@@ -254,6 +270,9 @@ final class AIChatHistoryViewController: UIViewController {
             navigationItem.leftBarButtonItem = closeBarButtonItem
             // With no chats there's nothing to select or search, so the sidebar shows only the close button.
             navigationItem.rightBarButtonItems = isShowingEmptyState ? [] : [makeOverflowMenuItem()]
+        } else if isShowingEmptyState {
+            navigationItem.leftBarButtonItem = closeBarButtonItem
+            navigationItem.rightBarButtonItems = [makeSettingsBarButtonItem()]
         } else {
             navigationItem.leftBarButtonItem = closeBarButtonItem
             if #available(iOS 26, *) {
@@ -272,6 +291,17 @@ final class AIChatHistoryViewController: UIViewController {
             action: #selector(searchButtonTapped)
         )
         item.accessibilityLabel = UserText.aiChatHistorySearchAccessibilityLabel
+        return item
+    }
+
+    private func makeSettingsBarButtonItem() -> UIBarButtonItem {
+        let item = UIBarButtonItem(
+            image: DesignSystemImages.Glyphs.Size24.aiChatSettings,
+            style: .plain,
+            target: self,
+            action: #selector(settingsButtonTapped)
+        )
+        item.accessibilityLabel = UserText.actionAIChatSettings
         return item
     }
 
@@ -402,25 +432,72 @@ final class AIChatHistoryViewController: UIViewController {
             )
             fire.isEnabled = isFireAllEnabled
             fire.accessibilityLabel = UserText.aiChatHistoryFireAllAccessibilityLabel
-            let newChat = makeToolbarItem(
+            let newChat = isSidebar ? makeSidebarNewItem() : makeToolbarItem(
                 title: UserText.actionNewAIChat,
                 image: DesignSystemImages.Glyphs.Size24.compose,
                 action: #selector(composeButtonTapped)
             )
-            // The sidebar keeps New Chat when there are no chats; fire has nothing to delete.
-            toolbarItems = isSidebar && isShowingEmptyState ? [spacer, newChat] : [fire, spacer, newChat]
+            // New Chat stays when there are no chats; fire has nothing to delete.
+            let leadingItems = (isShowingEmptyState ? [] : [fire]) + (isSidebar && showsUpgradeButton ? [makeUpgradeItem()] : [])
+            toolbarItems = leadingItems + [spacer, newChat]
+        }
+    }
+
+    private func makeSidebarNewItem() -> UIBarButtonItem {
+        let item = makeToolbarItem(title: UserText.aiChatHistorySidebarNewTitle, image: DesignSystemImages.Glyphs.Size24.compose)
+        guard let button = item.customView as? UIButton else { return item }
+        Self.attachSidebarNewMenu(Self.makeSidebarNewMenu(
+            onImage: { [weak self] in self?.sidebarDelegate?.chatHistorySidebarDidRequestNewImage() },
+            onVoiceChat: { [weak self] in self?.sidebarDelegate?.chatHistorySidebarDidRequestNewVoiceChat() },
+            onChat: { [weak self] in
+                self?.sidebarDelegate?.chatHistorySidebarDidChooseNewChat()
+                self?.composeButtonTapped()
+            }), to: button)
+        return item
+    }
+
+    private func makeUpgradeItem() -> UIBarButtonItem {
+        let item = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.arrowCircleUp,
+                                   style: .plain,
+                                   target: self,
+                                   action: #selector(upgradeButtonTapped))
+        item.accessibilityLabel = UserText.aiChatHeaderUpgrade
+        return item
+    }
+
+    /// The sidebar's "New" menu, shared by its toolbar button and the floating button shown while it's closed.
+    static func makeSidebarNewMenu(onImage: @escaping () -> Void,
+                                   onVoiceChat: @escaping () -> Void,
+                                   onChat: @escaping () -> Void) -> UIMenu {
+        let image = UIAction(title: UserText.aiChatHeaderNewTabImageTitle, image: DesignSystemImages.Glyphs.Size24.image) { _ in onImage() }
+        let voiceChat = UIAction(title: UserText.aiChatHeaderNewTabVoiceChatTitle, image: DesignSystemImages.Glyphs.Size24.voice) { _ in onVoiceChat() }
+        let chat = UIAction(title: UserText.aiChatHeaderNewTabChatTitle, image: DesignSystemImages.Glyphs.Size24.compose) { _ in onChat() }
+        return UIMenu(children: [
+            UIMenu(options: .displayInline, children: [image, voiceChat]),
+            UIMenu(options: .displayInline, children: [chat]),
+        ])
+    }
+
+    /// Opens the "New" menu on tap. The buttons sit at the bottom, where the automatic order would put Chat on top.
+    static func attachSidebarNewMenu(_ menu: UIMenu, to button: UIButton) {
+        button.menu = menu
+        button.showsMenuAsPrimaryAction = true
+        if #available(iOS 16, *) {
+            button.preferredMenuElementOrder = .fixed
         }
     }
 
     /// Icon+title toolbar button via a custom view (a standard bar item drops the title on iOS 26).
-    private func makeToolbarItem(title: String, image: UIImage, action: Selector) -> UIBarButtonItem {
+    private func makeToolbarItem(title: String, image: UIImage, action: Selector? = nil) -> UIBarButtonItem {
         var config = UIButton.Configuration.plain()
         config.image = image
         config.title = title
         config.imagePadding = 6
         let button = UIButton(configuration: config)
         button.tintColor = UIColor(designSystemColor: .icons)
-        button.addTarget(self, action: action, for: .touchUpInside)
+        if let action {
+            button.addTarget(self, action: action, for: .touchUpInside)
+        }
         return UIBarButtonItem(customView: button)
     }
 
@@ -493,7 +570,7 @@ final class AIChatHistoryViewController: UIViewController {
     private func showEmptyState() {
         guard emptyStateHost.parent == nil else { return }
         tableView.isHidden = true
-        navigationController?.setToolbarHidden(!isSidebar, animated: false)
+        navigationController?.setToolbarHidden(!isRedesignEnabled, animated: false)
 
         addChild(emptyStateHost)
         view.addSubview(emptyStateHost.view)
@@ -504,8 +581,10 @@ final class AIChatHistoryViewController: UIViewController {
             emptyStateHost.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         emptyStateHost.didMove(toParent: self)
-        if isSidebar {
-            removeSearchHeader()
+        if isRedesignEnabled {
+            if isSidebar {
+                removeSearchHeader()
+            }
             configureNavigationButtons()
             configureToolbar()
         }
@@ -516,8 +595,10 @@ final class AIChatHistoryViewController: UIViewController {
             emptyStateHost.willMove(toParent: nil)
             emptyStateHost.view.removeFromSuperview()
             emptyStateHost.removeFromParent()
-            if isSidebar {
-                installSearchHeader()
+            if isRedesignEnabled {
+                if isSidebar {
+                    installSearchHeader()
+                }
                 configureNavigationButtons()
                 configureToolbar()
             }
@@ -536,7 +617,19 @@ final class AIChatHistoryViewController: UIViewController {
     }
 
     @objc private func composeButtonTapped() {
-        viewModel.newChatTapped()
+        if isShowingEmptyState {
+            viewModel.emptyStateNewChatTapped()
+        } else {
+            viewModel.newChatTapped()
+        }
+    }
+
+    @objc private func upgradeButtonTapped() {
+        sidebarDelegate?.chatHistorySidebarDidRequestUpgrade()
+    }
+
+    @objc private func settingsButtonTapped() {
+        viewModel.openDuckAISettings()
     }
 
     @objc private func searchButtonTapped() {
@@ -555,13 +648,12 @@ final class AIChatHistoryViewController: UIViewController {
     private func presentDeleteAllChatsConfirmation(from sender: AnyObject) {
         guard viewModel.totalChatCount > 0 else { return }
         viewModel.fireAllTapped()
-        presentDeleteChatsConfirmation(count: viewModel.totalChatCount, attachPopoverTo: sender) { [weak self] in
-            self?.burnAllChats()
+        presentDeleteChatsConfirmation(count: viewModel.totalChatCount, attachPopoverTo: sender) { [viewModel] in
+            await viewModel.burnAllChats()
         }
     }
 
-    /// Shared delete-confirmation sheet; runs `onDelete` once it dismisses. No-op when `count` is 0.
-    private func presentDeleteChatsConfirmation(count: Int, attachPopoverTo source: AnyObject, onDelete: @escaping () -> Void) {
+    private func presentDeleteChatsConfirmation(count: Int, attachPopoverTo source: AnyObject, onDelete: @escaping () async -> Void) {
         guard count > 0 else { return }
         let presenter = FireConfirmationPresenter()
         presenter.presentFireConfirmation(
@@ -570,7 +662,11 @@ final class AIChatHistoryViewController: UIViewController {
             tabViewModel: nil,
             pixelSource: .browsing,
             fireContext: .deleteChats(count: count, onDelete: { [weak self] in
-                self?.dismiss(animated: true) { onDelete() }
+                guard let self else { return }
+                fireButtonAnimator.animate(dismissing: presentedViewController,
+                                           onAnimationStart: onDelete,
+                                           onTransitionCompleted: {},
+                                           completion: {})
             }),
             browsingMode: .normal,
             onConfirm: { _ in },
@@ -579,26 +675,6 @@ final class AIChatHistoryViewController: UIViewController {
                 self?.viewModel.openDataClearingSettings()
             }
         )
-    }
-
-    /// Plays the fire animation while the view model burns all chats; the list then
-    /// reactively falls through to its empty state without dismissing the sheet.
-    private func burnAllChats() {
-        let viewModel = self.viewModel
-        fireButtonAnimator.animate {
-            await viewModel.burnAllChats()
-        } onTransitionCompleted: {
-        } completion: {
-        }
-    }
-
-    private func burnSelectedChats(chatIds: [String]) {
-        let viewModel = self.viewModel
-        fireButtonAnimator.animate {
-            await viewModel.burnSelectedChats(chatIds: chatIds)
-        } onTransitionCompleted: {
-        } completion: {
-        }
     }
 
     @objc private func editButtonTapped() {
@@ -672,15 +748,13 @@ final class AIChatHistoryViewController: UIViewController {
         let selectedChatIds = (tableView.indexPathsForSelectedRows ?? [])
             .compactMap { viewModel.chatId(forRowAt: $0) }
         let source: AnyObject = deleteSelectionItem?.customView ?? view
-        if selectedChatIds.isEmpty {
-            presentDeleteChatsConfirmation(count: viewModel.totalChatCount, attachPopoverTo: source) { [weak self] in
-                self?.burnAllChats()
-                self?.exitSelectionMode()
-            }
-        } else {
-            presentDeleteChatsConfirmation(count: selectedChatIds.count, attachPopoverTo: source) { [weak self] in
-                self?.burnSelectedChats(chatIds: selectedChatIds)
-                self?.exitSelectionMode()
+        let count = selectedChatIds.isEmpty ? viewModel.totalChatCount : selectedChatIds.count
+        presentDeleteChatsConfirmation(count: count, attachPopoverTo: source) { [weak self, viewModel] in
+            self?.exitSelectionMode()
+            if selectedChatIds.isEmpty {
+                await viewModel.burnAllChats()
+            } else {
+                await viewModel.burnSelectedChats(chatIds: selectedChatIds)
             }
         }
     }
@@ -739,9 +813,13 @@ extension AIChatHistoryViewController: UITableViewDataSource {
         let cell = tableView.dequeueReusableCell(withIdentifier: AIChatHistoryCell.reuseIdentifier, for: indexPath)
         guard let chatCell = cell as? AIChatHistoryCell else { return cell }
         chatCell.titleLabel.text = viewModel.title(forRowAt: indexPath)
-        chatCell.iconImageView.image = viewModel.icon(forRowAt: indexPath)
+        chatCell.setIcon(viewModel.icon(forRowAt: indexPath))
+        let chatId = viewModel.chatId(forRowAt: indexPath)
+        chatCell.onFireTapped = { [weak self] fireButton in
+            guard let self, let chatId, !self.isEditingChats else { return }
+            self.confirmDelete(chatId: chatId, from: fireButton)
+        }
         if isSidebar {
-            let chatId = viewModel.chatId(forRowAt: indexPath)
             chatCell.applySidebarAppearance(isCurrentChat: chatId != nil && chatId == currentChatId)
         }
         return chatCell
@@ -827,6 +905,7 @@ extension AIChatHistoryViewController: UITableViewDelegate {
             let delete = UIAction(title: UserText.aiChatHistoryRowMenuDelete,
                                   image: DesignSystemImages.Glyphs.Size24.fire,
                                   attributes: .destructive) { [weak self] _ in
+                // No confirmation: reaching Delete through the menu is deliberate, unlike a tap on the always-visible Fire Button.
                 self?.performDelete(chatId: chatId)
             }
             // Select is disabled (not removed) while filtering: multi-selecting a filtered subset
@@ -857,7 +936,7 @@ extension AIChatHistoryViewController: UITableViewDelegate {
         // Refresh the icon while the cell is still at its source position — `moveRow` keeps the
         // same instance, so it'd otherwise carry the pre-toggle icon.
         if let cell = tableView.cellForRow(at: move.source) as? AIChatHistoryCell {
-            cell.iconImageView.image = viewModel.icon(forRowAt: move.destination)
+            cell.setIcon(viewModel.icon(forRowAt: move.destination))
         }
         tableView.performBatchUpdates({
             self.tableView.moveRow(at: move.source, to: move.destination)
@@ -873,9 +952,29 @@ extension AIChatHistoryViewController: UITableViewDelegate {
         })
     }
 
-    /// Deletes a single chat from the long-press menu, animating the row out like the swipe action.
+    /// Asks before deleting a single chat from the row's always-visible Fire Button, so a stray tap can't burn it.
+    /// Uses the same "Delete this chat?" confirmation as recent-chat suggestions; deletes once it dismisses.
+    private func confirmDelete(chatId: String, from source: UIView) {
+        FireConfirmationPresenter().presentFireConfirmation(
+            on: self,
+            attachPopoverTo: source,
+            tabViewModel: nil,
+            pixelSource: .browsing,
+            fireContext: FireConfirmationPresenter.deleteChatFireContext,
+            browsingMode: .normal,
+            onConfirm: { [weak self] _ in self?.performDelete(chatId: chatId) },
+            onCancel: {}
+        )
+    }
+
+    /// Deletes a single chat (confirmed Fire Button, or long-press Delete), animating the row out like the swipe action.
     private func performDelete(chatId: String) {
-        viewModel.deleteChat(chatId: chatId)
+        // The last visible row stays tappable until the async burn reloads the list; ignore repeats while the burn
+        // runs, and allow a retry once it ends (a failed burn leaves the chat listed).
+        guard pendingDeleteChatIds.insert(chatId).inserted else { return }
+        viewModel.deleteChat(chatId: chatId) { [weak self] in
+            self?.pendingDeleteChatIds.remove(chatId)
+        }
         // Animate only when a row remains afterwards. Removing the last visible chat flips the
         // table to the empty-state / no-search-results layout (different section+row structure),
         // which `deleteRows` can't express — let the reactive reload handle that case.

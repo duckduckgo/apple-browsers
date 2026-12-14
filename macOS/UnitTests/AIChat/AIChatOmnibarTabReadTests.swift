@@ -652,6 +652,25 @@ struct AIChatOmnibarTabReadTests {
         _ = AIChatPromptHandler.shared.consumeData()
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab PDF read while the flag was briefly off still counts as a file once it is back on", .timeLimit(.minutes(1)))
+    func tabPDFReadDuringFlagFlipStillCounts() async throws {
+        await loadPDFModel(maxFiles: 1)
+        addFiles(1)
+        controller.attachPickedTab(tabA)
+        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+
+        await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 1))))
+        await waitUntil { chipIds == ["tab-A"] }
+        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatPageContextErrors]
+
+        controller.updateText("summarize")
+        controller.submit()
+        await settle()
+
+        #expect(!tabOpener.openAIChatTabCalled)
+    }
+
     // MARK: - Helpers
 
     /// Loads one PDF-capable model with these limits, as a real models fetch would.

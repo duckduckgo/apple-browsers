@@ -1272,7 +1272,8 @@ final class AIChatOmnibarController {
         let read = AIChatTabPageRead(pickOrder: pickOrder) { [weak self, weak store] read in
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
             let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
-            if self.featureFlagger.isFeatureOn(.aiChatPageContextErrors), case .success(let context) = outcome {
+            // Kept with the flag off too, so a PDF read during a flip still counts once the flag is back on.
+            if case .success(let context) = outcome {
                 read.file = await Self.pdfFile(in: context)
             }
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
@@ -1409,7 +1410,8 @@ final class AIChatOmnibarController {
                                      tabId: String,
                                      isPick: Bool,
                                      in store: any DuckAIPromptDraftStoring) -> AIChatAttachmentValidator.FileValidationError? {
-        guard let file = read.file, selectedModelSupportsFileUpload else { return nil }
+        // The model and limits are the active draft's, so another draft's PDF waits for its own Send's checks.
+        guard store === draftStore, let file = read.file, selectedModelSupportsFileUpload else { return nil }
         let others = fileDescriptors(in: store, excludingTab: tabId)
         if attachmentLimits != nil,
            let error = makeAttachmentValidator(pendingImageCount: store.aiChatAttachments.count, pendingFiles: others)

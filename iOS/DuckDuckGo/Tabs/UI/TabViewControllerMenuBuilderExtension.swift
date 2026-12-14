@@ -1161,10 +1161,17 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     }
 
     /// Always there on web pages while the prototype flag is on; dimmed where Reader can't show.
+    /// iPhone points ☰ and the menu row at Reader with the app's alert dot until Reader has been opened enough.
+    var showsReaderMenuDot: Bool {
+        readerMode.isEnabled && UIDevice.current.userInterfaceIdiom == .phone
+            && readerMode.state == .readable && ReaderModeSettings.shared.showsDiscoveryMark
+    }
+
     func makeReaderModeEntry() -> BrowsingMenuEntry? {
         guard readerMode.isEnabled, validLink != nil else { return nil }
         return .regular(name: ReaderModeText.readerMode,
                         image: ReaderModeGlyph.reader,
+                        showNotificationDot: showsReaderMenuDot,
                         accessibilityIdentifier: "ReaderMode.menuRow",
                         isEnabled: readerMode.state.isReadable && !readerMode.isTranslating,
                         action: { [weak self] in

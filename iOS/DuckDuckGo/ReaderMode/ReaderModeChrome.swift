@@ -95,54 +95,11 @@ extension OmniBarViewController {
     }
 }
 
-// MARK: - ☰ badge and iPad dot
+// MARK: - iPad dot
 
 extension UIButton {
 
-    private static let readerBadgeTag = 0x5EAD1
     private static let readerDotTag = 0x5EAD2
-
-    /// The Reader badge on ☰: a serif T in the site-permission badge's slot, with the lower bars shortened to 11.
-    func setReaderBadgeVisible(_ isVisible: Bool) {
-        let existing = viewWithTag(Self.readerBadgeTag)
-        guard isVisible != (existing != nil) else { return }
-        guard isVisible, let menuImageView = imageView else {
-            existing?.removeFromSuperview()
-            imageView?.layer.mask = nil
-            accessibilityHint = nil
-            return
-        }
-        layoutIfNeeded()
-        let badge = UILabel()
-        badge.tag = Self.readerBadgeTag
-        badge.isUserInteractionEnabled = false
-        badge.accessibilityElementsHidden = true
-        let font = UIFont.systemFont(ofSize: 14, weight: .medium)
-        let serif = font.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: 14) } ?? font
-        badge.attributedText = NSAttributedString(string: "T", attributes: [
-            .font: serif,
-            .foregroundColor: UIColor(designSystemColor: .accentPrimary),
-            .strokeColor: UIColor(designSystemColor: .accentPrimary),
-            .strokeWidth: -2
-        ])
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(badge)
-        NSLayoutConstraint.activate([
-            badge.centerXAnchor.constraint(equalTo: menuImageView.centerXAnchor, constant: 6.5),
-            badge.centerYAnchor.constraint(equalTo: menuImageView.centerYAnchor, constant: 4)
-        ])
-
-        let mask = CAShapeLayer()
-        mask.frame = menuImageView.bounds
-        let path = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 24, height: 8))
-        for y: CGFloat in [11, 17.5] {
-            path.append(UIBezierPath(rect: CGRect(x: 0, y: y - 1, width: 11 - 0.75, height: 3.5)))
-            path.append(UIBezierPath(ovalIn: CGRect(x: 11 - 1.5, y: y, width: 1.5, height: 1.5)))
-        }
-        mask.path = path.cgPath
-        menuImageView.layer.mask = mask
-        accessibilityHint = ReaderModeText.menuHint
-    }
 
     /// The iPad blue dot at the Reader glyph's top right.
     func setReaderDotVisible(_ isVisible: Bool) {

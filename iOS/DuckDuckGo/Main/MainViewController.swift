@@ -1968,10 +1968,10 @@ class MainViewController: UIViewController {
     }
 
     private var shouldShowMenuAlert: Bool {
-        downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true
+        downloadManager.hasDownloadsNeedingAttention || currentTab?.showsTranslationMenuDot == true || currentTab?.showsReaderMenuDot == true
     }
 
-    private func refreshMenuAlertState(animated: Bool) {
+    func refreshMenuAlertState(animated: Bool) {
         let isVisible = shouldShowMenuAlert
         let shouldAnimate = animated && isMenuAlertVisible != isVisible
         isMenuAlertVisible = isVisible

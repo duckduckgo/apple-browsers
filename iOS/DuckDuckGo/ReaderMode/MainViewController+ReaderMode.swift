@@ -28,8 +28,8 @@ extension MainViewController {
         let settings = ReaderModeSettings.shared
         guard let tab = currentTab, tab.readerMode.isEnabled else {
             viewCoordinator.omniBar.readerModeDisplay = ReaderModeOmniBarDisplay()
-            setReaderBadgeVisible(false)
             setReaderDarkChrome(false)
+            refreshMenuAlertState(animated: true)
             return
         }
         let reader = tab.readerMode
@@ -37,13 +37,8 @@ extension MainViewController {
                                                                              isTranslating: reader.isTranslating,
                                                                              isPad: isPad,
                                                                              showsDiscoveryMark: settings.showsDiscoveryMark)
-        setReaderBadgeVisible(!isPad && reader.state == .readable && settings.showsDiscoveryMark)
+        refreshMenuAlertState(animated: true)
         setReaderDarkChrome(reader.state.isReading && reader.appearance.theme == .dark && traitCollection.userInterfaceStyle == .light)
-    }
-
-    private func setReaderBadgeVisible(_ isVisible: Bool) {
-        viewCoordinator.menuToolbarButton.setReaderBadgeVisible(isVisible)
-        viewCoordinator.omniBar.barView.menuButton.setReaderBadgeVisible(isVisible)
     }
 
     private var readerChromeViews: [UIView?] {

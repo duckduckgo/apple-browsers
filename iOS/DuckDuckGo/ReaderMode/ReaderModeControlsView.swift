@@ -35,7 +35,6 @@ enum ReaderModeText {
     static let offerSubtitle = "Without ads or menus"
     static let offerButton = "Show"
     static let tip = "Reader Mode is always in the menu"
-    static let menuHint = "Menu, Reader Mode available"
 
     static func name(_ font: ReaderAppearance.Font) -> String { font == .serif ? "Serif" : "Sans Serif" }
     static func name(_ theme: ReaderAppearance.Theme) -> String { theme == .light ? "Light" : "Dark" }
@@ -120,11 +119,11 @@ struct ReaderModeControlsView: View {
                 header
             }
             VStack(spacing: Metrics.gap) {
+                textSizeStepper
+                picks
                 if model.presentation != .popover {
                     toggleCapsule
                 }
-                textSizeStepper
-                picks
             }
         }
         .padding(.horizontal, 16)

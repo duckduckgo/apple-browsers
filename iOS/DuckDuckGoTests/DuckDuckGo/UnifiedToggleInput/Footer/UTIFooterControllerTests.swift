@@ -173,6 +173,18 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertFalse(privacyDisplayStore.hasShown)
     }
 
+    func testLongPressImageFailureRemainsVisibleWhileEditingAndCanBeDismissed() {
+        sut.setEditing(true)
+        sut.showLongPressImageFailure()
+
+        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuLoadFailed)
+        sut.footerVisibilityChanged(visible: [.longPressImageFailure])
+        sut.dismiss(.longPressImageFailure)
+        sut.refresh()
+
+        XCTAssertNil(sut.currentMessage)
+    }
+
     func testEndingVisibleMessageImmediatelyFillsItsSlot() {
         limitsProvider.limits = weeklyUsage(75)
         selectedModel = (id: "claude-opus-4-8", shortName: "Opus 4.8")

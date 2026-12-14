@@ -9182,6 +9182,23 @@ extension MainViewController: TabDelegate {
         return view.convert(card, to: nil).minY
     }
 
+    func openChatWithLongPressImage(from tab: TabViewController, imageURL: URL, pageURL: URL) {
+        guard tab === currentTab, tab.isImageLongPressMenuAvailable, !clearInProgress, let source = tab.webView,
+              let input = unifiedToggleInputCoordinator else { return }
+        let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
+        let mode = tab.tabModel.mode
+        let sourceID = tab.tabModel.uid
+        // This browser menu explicitly opens the draft in a separate Duck.ai tab.
+        loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input, weak source] recipient in
+            guard let self, let input, let source, !self.clearInProgress,
+                  self.currentTab?.tabModel === recipient, recipient.mode == mode,
+                  self.tabManager.tabsModel(for: mode).tabs.contains(where: { $0.uid == sourceID }) else { return }
+            input.prepareLongPressImage(for: recipient.uid) {
+                await ImageLongPressMenu.downloadImage(imageURL, from: source, pageURL: pageURL)
+            }
+        }
+    }
+
     func tab(_ tab: TabViewController, didRequestAIChatForSelectedText text: String) {
         // The sheet bypasses `openAIChat`, so fire the entry pixel directly.
         fireAIChatEntryPointPixel(source: .contextualChat, opensNewTab: false, hasPrompt: true)

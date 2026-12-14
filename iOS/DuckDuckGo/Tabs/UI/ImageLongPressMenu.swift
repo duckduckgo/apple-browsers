@@ -1,0 +1,380 @@
+//
+//  ImageLongPressMenu.swift
+//  DuckDuckGo
+//
+//  Copyright © 2026 DuckDuckGo. All rights reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+import AIChat
+import DesignResourcesKitIcons
+import ImageIO
+import Photos
+import UIKit
+import WebKit
+
+@MainActor
+final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuInteractionDelegate {
+
+    private struct ImageHit {
+        let imageURL: URL
+        let pageURL: URL
+        let rect: CGRect
+        let point: CGPoint
+    }
+
+    private enum ImageFileAction {
+        case saveToPhotos
+        case copy
+        case share
+    }
+
+    private static let world = WKContentWorld.world(name: "DuckDuckGo.ImageLongPress")
+    private static let handlerName = "standaloneImageHit"
+    private static let maxBytes = 5 * 1024 * 1024
+
+    private weak var tab: TabViewController?
+    private weak var webView: WKWebView?
+    private lazy var interaction = UIContextMenuInteraction(delegate: self)
+    private var pendingHit: (image: ImageHit, receivedAt: TimeInterval)?
+    private var documentID = UUID()
+
+    init(tab: TabViewController, webView: WKWebView) {
+        self.tab = tab
+        self.webView = webView
+        super.init()
+        webView.configuration.userContentController.add(self, contentWorld: Self.world, name: Self.handlerName)
+        webView.addInteraction(interaction)
+    }
+
+    func detach() {
+        pendingHit = nil
+        guard let webView else { return }
+        webView.removeInteraction(interaction)
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: Self.handlerName, contentWorld: Self.world)
+        webView.evaluateJavaScript("globalThis.stopImageLongPress?.()", in: nil, in: Self.world, completionHandler: nil)
+    }
+
+    func documentDidCommit() {
+        documentID = UUID()
+        pendingHit = nil
+        webView?.evaluateJavaScript(Self.hitScript, in: nil, in: Self.world, completionHandler: nil)
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let webView, message.webView === webView else { return }
+        pendingHit = nil
+        guard let values = message.body as? [String: Any],
+              let imageURL = Self.validImageURL(from: values["image"] as? String),
+              let pageURL = webView.url, values["page"] as? String == pageURL.absoluteString,
+              let rect = values["rect"] as? [Double], rect.count == 4, rect.allSatisfy(\.isFinite),
+              rect[2] > 0, rect[3] > 0,
+              let point = values["point"] as? [Double], point.count == 2, point.allSatisfy(\.isFinite) else { return }
+        let hit = ImageHit(imageURL: imageURL, pageURL: pageURL,
+                           rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]),
+                           point: CGPoint(x: point[0], y: point[1]))
+        pendingHit = (hit, ProcessInfo.processInfo.systemUptime)
+    }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        defer { pendingHit = nil }
+        let documentID = documentID
+        guard let pendingHit, ProcessInfo.processInfo.systemUptime - pendingHit.receivedAt < 2.5,
+              isCurrentDocument(pendingHit.image.pageURL, id: documentID) else { return nil }
+        let hit = pendingHit.image
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: { [weak self] in
+            guard let self, self.isCurrentDocument(hit.pageURL, id: documentID) else { return nil }
+            return self.makePreview(for: hit, at: location)
+        }, actionProvider: { [weak self] _ in
+            guard let self, self.isCurrentDocument(hit.pageURL, id: documentID) else { return nil }
+            return self.makeMenu(for: hit, at: location, documentID: documentID)
+        })
+    }
+
+    func linkedImageAction(for linkURL: URL, pageURL: URL) async -> UIAction? {
+        let documentID = documentID
+        guard let webView, isCurrentDocument(pageURL, id: documentID) else { return nil }
+        let result = try? await webView.evaluateJavaScript("globalThis.takeLinkedImageHit?.() ?? null",
+                                                           in: nil, contentWorld: Self.world)
+        guard isCurrentDocument(pageURL, id: documentID), let hit = result as? [String: String],
+              hit["page"] == pageURL.absoluteString,
+              let imageURL = Self.linkedImageURL(from: hit["image"], link: hit["link"], matching: linkURL) else { return nil }
+        return makeAskAction(imageURL: imageURL, pageURL: pageURL, documentID: documentID)
+    }
+
+    static func linkedImageURL(from image: String?, link: String?, matching linkURL: URL) -> URL? {
+        guard let link, URL(string: link) == linkURL else { return nil }
+        return validImageURL(from: image)
+    }
+
+    private static func validImageURL(from image: String?) -> URL? {
+        guard let image, image.utf8.count <= maxBytes * 2, let url = URL(string: image),
+              let scheme = url.scheme, ["http", "https", "data", "blob"].contains(scheme) else { return nil }
+        return url
+    }
+
+    private func isCurrentDocument(_ pageURL: URL, id: UUID) -> Bool {
+        guard let tab, let webView else { return false }
+        return documentID == id && tab.imageLongPressMenu === self && tab.webView === webView
+            && webView.url == pageURL && tab.isImageLongPressMenuAvailable
+    }
+
+    private func makeAskAction(imageURL: URL, pageURL: URL, documentID: UUID) -> UIAction {
+        UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { [weak self] _ in
+            guard let self, self.isCurrentDocument(pageURL, id: documentID),
+                  let tab = self.tab, let main = tab.parent as? MainViewController else { return }
+            main.openChatWithLongPressImage(from: tab, imageURL: imageURL, pageURL: pageURL)
+        }
+    }
+
+    private func makePreview(for hit: ImageHit, at location: CGPoint) -> UIViewController? {
+        guard let webView else { return nil }
+        let scale = webView.scrollView.zoomScale
+        let rect = CGRect(x: location.x + (hit.rect.minX - hit.point.x) * scale,
+                          y: location.y + (hit.rect.minY - hit.point.y) * scale,
+                          width: hit.rect.width * scale, height: hit.rect.height * scale).intersection(webView.bounds)
+        guard !rect.isNull, !rect.isEmpty else { return nil }
+
+        let imageView = UIImageView()
+        imageView.contentMode = .scaleAspectFit
+        imageView.backgroundColor = .secondarySystemBackground
+        let preview = UIViewController()
+        preview.view = imageView
+        let fit = min(1, 360 / max(rect.width, rect.height))
+        preview.preferredContentSize = CGSize(width: rect.width * fit, height: rect.height * fit)
+        let configuration = WKSnapshotConfiguration()
+        configuration.rect = rect
+        configuration.afterScreenUpdates = false
+        webView.takeSnapshot(with: configuration) { [weak imageView] image, _ in
+            imageView?.image = image
+        }
+        return preview
+    }
+
+    private func makeMenu(for hit: ImageHit, at location: CGPoint, documentID: UUID) -> UIMenu {
+        let canOpenInNewTab = hit.imageURL.scheme.map { ["http", "https"].contains($0) } ?? false
+        return UIMenu(children: [
+            UIAction(title: UserText.actionSaveImageToPhotos, image: DesignSystemImages.Glyphs.Size16.downloads) { [weak self] _ in
+                self?.performFileAction(.saveToPhotos, for: hit, at: location, documentID: documentID)
+            },
+            UIAction(title: UserText.actionCopy, image: DesignSystemImages.Glyphs.Size16.copy) { [weak self] _ in
+                self?.performFileAction(.copy, for: hit, at: location, documentID: documentID)
+            },
+            makeAskAction(imageURL: hit.imageURL, pageURL: hit.pageURL, documentID: documentID),
+            UIAction(title: UserText.actionShare, image: DesignSystemImages.Glyphs.Size16.shareApple) { [weak self] _ in
+                self?.performFileAction(.share, for: hit, at: location, documentID: documentID)
+            },
+            UIAction(title: UserText.actionOpenImageInNewTab, image: DesignSystemImages.Glyphs.Size16.image,
+                     attributes: canOpenInNewTab ? [] : .disabled) { [weak self] _ in
+                guard canOpenInNewTab, let self, self.isCurrentDocument(hit.pageURL, id: documentID),
+                      let tab = self.tab, tab.isTabCurrentlyPresented() else { return }
+                tab.onNewTabAction(url: hit.imageURL)
+            }
+        ])
+    }
+
+    private func performFileAction(_ action: ImageFileAction, for hit: ImageHit, at location: CGPoint, documentID: UUID) {
+        guard isCurrentDocument(hit.pageURL, id: documentID), let webView else { return }
+        Task { [weak self, weak webView] in
+            guard let webView else { return }
+            let data = await Self.downloadData(hit.imageURL, from: webView, pageURL: hit.pageURL)
+            guard let self, self.isCurrentDocument(hit.pageURL, id: documentID),
+                  let tab = self.tab, tab.isTabCurrentlyPresented() else { return }
+            guard let data, let source = Self.validatedImageSource(data), let type = CGImageSourceGetType(source) else {
+                self.showFileActionFailure(UserText.imageMenuLoadFailed, in: tab)
+                return
+            }
+
+            switch action {
+            case .saveToPhotos:
+                let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+                guard self.isCurrentDocument(hit.pageURL, id: documentID), tab.isTabCurrentlyPresented() else { return }
+                guard status == .authorized || status == .limited else {
+                    self.showFileActionFailure(UserText.imageMenuSaveFailed, in: tab)
+                    return
+                }
+                do {
+                    try await PHPhotoLibrary.shared().performChanges {
+                        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+                    }
+                } catch {
+                    guard self.isCurrentDocument(hit.pageURL, id: documentID), tab.isTabCurrentlyPresented() else { return }
+                    self.showFileActionFailure(UserText.imageMenuSaveFailed, in: tab)
+                }
+            case .copy:
+                UIPasteboard.general.setData(data, forPasteboardType: type as String)
+            case .share:
+                let provider = NSItemProvider()
+                provider.registerDataRepresentation(forTypeIdentifier: type as String, visibility: .all) { completion in
+                    completion(data, nil)
+                    return nil
+                }
+                let items = UIActivityItemsConfiguration(itemProviders: [provider])
+                let sheet = UIActivityViewController(activityItemsConfiguration: items)
+                tab.present(controller: sheet, fromView: webView, atPoint: location)
+            }
+        }
+    }
+
+    private func showFileActionFailure(_ message: String, in tab: TabViewController) {
+        ActionMessageView.present(message: message,
+                                  presentationLocation: .withBottomBar(andAddressBarBottom: tab.appSettings.currentAddressBarPosition.isBottom))
+    }
+}
+
+extension ImageLongPressMenu {
+
+    static func downloadImage(_ url: URL, from webView: WKWebView, pageURL: URL) async -> UIImage? {
+        guard let data = await downloadData(url, from: webView, pageURL: pageURL) else { return nil }
+        return decode(data)
+    }
+
+    private static func downloadData(_ url: URL, from webView: WKWebView, pageURL: URL) async -> Data? {
+        guard webView.url == pageURL else { return nil }
+        let value = try? await webView.callAsyncJavaScript(fetchScript, arguments: ["url": url.absoluteString, "maxBytes": maxBytes],
+                                                          in: nil, contentWorld: world)
+        guard webView.url == pageURL, let encoded = value as? String,
+              encoded.utf8.count <= maxBytes * 2, let data = Data(base64Encoded: encoded),
+              data.count <= maxBytes else { return nil }
+        return data
+    }
+
+    static func decode(_ data: Data) -> UIImage? {
+        guard let source = validatedImageSource(data),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 512
+              ] as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
+    private static func validatedImageSource(_ data: Data) -> CGImageSource? {
+        guard data.count <= maxBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let type = CGImageSourceGetType(source),
+              ["public.jpeg", "public.png", "com.compuserve.gif", "org.webmproject.webp"].contains(type as String),
+              let attributes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = attributes[kCGImagePropertyPixelWidth] as? Int,
+              let height = attributes[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0, width <= 50_000_000 / height else { return nil }
+        return source
+    }
+
+    // Leave WebKit's link callout on linked images and use the app interaction for standalone images.
+    private static let hitScript = """
+        if (!globalThis.stopImageLongPress) {
+            const style = document.createElement("style");
+            style.textContent = "img:not(a[href] img) { -webkit-touch-callout: none !important; }";
+            (document.head ?? document.documentElement).append(style);
+
+            let linkedHit;
+            const onPointerDown = event => {
+                if (!event.isTrusted || !event.isPrimary) return;
+                const path = event.composedPath();
+                const image = path.find(node => node instanceof HTMLImageElement && node.currentSrc);
+                const link = path.find(node => node instanceof HTMLAnchorElement && node.hasAttribute("href"));
+                linkedHit = image && link ? {
+                    image: image.currentSrc, link: link.href, page: location.href, startedAt: performance.now()
+                } : undefined;
+                const handler = globalThis.webkit.messageHandlers.standaloneImageHit;
+                if (!image || link) {
+                    handler.postMessage({});
+                    return;
+                }
+                const rect = image.getBoundingClientRect();
+                handler.postMessage({
+                    image: image.currentSrc,
+                    page: location.href,
+                    point: [event.clientX, event.clientY],
+                    rect: [rect.left, rect.top, rect.width, rect.height]
+                });
+            };
+            document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
+
+            globalThis.takeLinkedImageHit = () => {
+                const candidate = linkedHit;
+                linkedHit = undefined;
+                if (!candidate || performance.now() - candidate.startedAt > 2500) return null;
+                return { image: candidate.image, link: candidate.link, page: candidate.page };
+            };
+            globalThis.stopImageLongPress = () => {
+                document.removeEventListener("pointerdown", onPointerDown, true);
+                style.remove();
+                delete globalThis.takeLinkedImageHit;
+                delete globalThis.stopImageLongPress;
+            };
+        }
+        """
+
+    private static let fetchScript = """
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+        try {
+            const response = await fetch(url, {
+                cache: "no-store",
+                credentials: "same-origin",
+                redirect: "error",
+                signal: controller.signal
+            });
+            if (!response.ok || !response.body || Number(response.headers.get("Content-Length")) > maxBytes) return null;
+            const reader = response.body.getReader();
+            const chunks = [];
+            let length = 0;
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                length += value.byteLength;
+                if (length > maxBytes) {
+                    controller.abort();
+                    return null;
+                }
+                chunks.push(value);
+            }
+            return await new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(",", 2)[1]);
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(new Blob(chunks));
+            });
+        } finally {
+            clearTimeout(timer);
+        }
+        """
+}
+
+extension TabViewController {
+
+    var isImageLongPressMenuAvailable: Bool {
+        !isAITab && !isLinkPreview && !tabModel.fireTab && aiChatSettings.isAIChatEnabled
+            && AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable
+            && unifiedToggleInputFeature.isFullTabChatInputAvailable
+    }
+
+    func updateImageLongPressMenu(documentChanged: Bool = false) {
+        guard isImageLongPressMenuAvailable, let webView, webView.url != nil else {
+            imageLongPressMenu?.detach()
+            imageLongPressMenu = nil
+            return
+        }
+        if let imageLongPressMenu {
+            if documentChanged { imageLongPressMenu.documentDidCommit() }
+        } else {
+            let menu = ImageLongPressMenu(tab: self, webView: webView)
+            imageLongPressMenu = menu
+            menu.documentDidCommit()
+        }
+    }
+}

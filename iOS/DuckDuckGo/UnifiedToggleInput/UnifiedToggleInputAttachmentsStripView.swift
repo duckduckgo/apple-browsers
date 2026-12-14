@@ -39,6 +39,28 @@ final class UnifiedToggleInputAttachmentsStripView: UIView {
     var onPageContextTap: (() -> Void)?
     var onSelectionContextRemove: ((String) -> Void)?
 
+    private var longPressImageSpinner: UIActivityIndicatorView?
+
+    var showsLongPressImageLoading: Bool { longPressImageSpinner != nil }
+
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        guard isLoading != showsLongPressImageLoading else { return }
+        if isLoading {
+            let spinner = UIActivityIndicatorView(style: .medium)
+            spinner.isAccessibilityElement = true
+            spinner.accessibilityLabel = UserText.imageMenuLoading
+            spinner.accessibilityIdentifier = "AIChat.LongPressImage.Loading"
+            stackView.insertArrangedSubview(spinner, at: 0)
+            spinner.widthAnchor.constraint(equalToConstant: UnifiedToggleInputAttachmentThumbnailView.Constants.chipHeight).isActive = true
+            spinner.startAnimating()
+            longPressImageSpinner = spinner
+        } else {
+            longPressImageSpinner?.removeFromSuperview()
+            longPressImageSpinner = nil
+        }
+        onAttachmentsChanged?()
+    }
+
     private(set) var hasVisiblePageContext = false
     private(set) var hasVisibleSelectionContext = false
 

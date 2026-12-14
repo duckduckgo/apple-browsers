@@ -30,7 +30,8 @@ import PixelKit
 
 extension TabViewController {
 
-    func buildLinkPreviewMenu(for url: URL, withProvided providedElements: [UIMenuElement]) -> UIMenu {
+    func buildLinkPreviewMenu(for url: URL, withProvided providedElements: [UIMenuElement],
+                              askDuckAIAction: UIAction? = nil) -> UIMenu {
         let isFireTab = tabModel.fireTab
         let browsingModeParam = [PixelParameters.browsingMode: tabModel.pixelParamValue]
         PixelKit.fire(Pixel.Event.linkLongPressMenuShown, options: .parameters(browsingModeParam))
@@ -62,7 +63,7 @@ extension TabViewController {
             sections.append(UIMenu(title: "", options: .displayInline, children: [fireTabAction]))
         }
 
-        let utilityActions = [
+        var utilityActions = [
             UIAction(title: UserText.actionCopy,
                      image: DesignSystemImages.Glyphs.Size16.copy) { [weak self] _ in
                 self?.onCopyAction(forUrl: url)
@@ -74,12 +75,15 @@ extension TabViewController {
                 self?.onShareAction(forUrl: url, atPoint: shareSheetOrigin)
             }
         ]
+        if let askDuckAIAction {
+            utilityActions.insert(askDuckAIAction, at: 1)
+        }
         sections.append(UIMenu(title: "", options: .displayInline, children: utilityActions))
 
         return UIMenu(title: url.host?.droppingWwwPrefix() ?? "", children: sections + providedElements)
     }
 
-    private func onNewTabAction(url: URL) {
+    func onNewTabAction(url: URL) {
         delegate?.tab(self, didRequestNewTabForFollowedLink: url, inheritingAttribution: adClickAttributionLogic.state)
     }
 
@@ -115,14 +119,28 @@ extension TabViewController {
             return
         }
 
-        let config = UIContextMenuConfiguration(identifier: nil, previewProvider: {
-            return AppUserDefaults().longPressPreviews ? self.buildOpenLinkPreview(for: url) : nil
-        }, actionProvider: { _ in
-            // We don't use provided elements as they are not built with correct URL in case of AMP links
-            return self.buildLinkPreviewMenu(for: url, withProvided: [])
-        })
+        guard webView === self.webView, let pageURL = webView.url, let imageLongPressMenu else {
+            completionHandler(makeLinkMenuConfiguration(for: url))
+            return
+        }
 
-        completionHandler(config)
+        Task { @MainActor in
+            let askDuckAIAction = await imageLongPressMenu.linkedImageAction(for: url, pageURL: pageURL)
+            guard webView === self.webView, webView.url == pageURL else {
+                completionHandler(nil)
+                return
+            }
+            completionHandler(makeLinkMenuConfiguration(for: url, askDuckAIAction: askDuckAIAction))
+        }
+    }
+
+    private func makeLinkMenuConfiguration(for url: URL, askDuckAIAction: UIAction? = nil) -> UIContextMenuConfiguration {
+        UIContextMenuConfiguration(identifier: nil, previewProvider: {
+            AppUserDefaults().longPressPreviews ? self.buildOpenLinkPreview(for: url) : nil
+        }, actionProvider: { _ in
+            // We don't use provided elements as they are not built with correct URL in case of AMP links.
+            self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
+        })
     }
 
     func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo,

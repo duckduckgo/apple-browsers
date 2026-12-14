@@ -34,4 +34,22 @@ final class AIChatTabSwitcherMenusFeatureTests: XCTestCase {
         flags.enabledFeatureFlags = []
         XCTAssertFalse(feature.isAvailable)
     }
+
+    @MainActor
+    func testLinkedImageUsesImageURLOnlyForMatchingLink() throws {
+        let link = try XCTUnwrap(URL(string: "https://example.com/article"))
+        let source = "https://example.com/photo.webp"
+        XCTAssertEqual(ImageLongPressMenu.linkedImageURL(from: source, link: link.absoluteString, matching: link)?.absoluteString, source)
+        XCTAssertNil(ImageLongPressMenu.linkedImageURL(from: source, link: "https://example.com/other", matching: link))
+        XCTAssertNil(ImageLongPressMenu.linkedImageURL(from: nil, link: link.absoluteString, matching: link))
+        XCTAssertNil(ImageLongPressMenu.linkedImageURL(from: "file:///tmp/photo.jpg", link: link.absoluteString, matching: link))
+    }
+
+    @MainActor
+    func testLongPressImageDecodesRasterAndRejectsUnsupportedPayloads() throws {
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQzVoFAAHBASrxXZm9AAAAAElFTkSuQmCC"))
+        XCTAssertNotNil(ImageLongPressMenu.decode(png))
+        XCTAssertNil(ImageLongPressMenu.decode(Data("<svg xmlns='http://www.w3.org/2000/svg'/>".utf8)))
+        XCTAssertNil(ImageLongPressMenu.decode(Data(repeating: 0, count: 5 * 1024 * 1024 + 1)))
+    }
 }

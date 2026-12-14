@@ -32,7 +32,7 @@ let package = Package(
         .library(name: "AuthJWT", type: .dynamic, targets: ["AuthJWT"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/vapor/jwt-kit.git", from: "5.9.2"),
+        .package(url: "https://github.com/vapor/jwt-kit.git", exact: "5.9.2"),
     ],
     targets: [
         .target(

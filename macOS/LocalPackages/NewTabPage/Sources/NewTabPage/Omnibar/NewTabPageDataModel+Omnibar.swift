@@ -330,7 +330,7 @@ public extension NewTabPageDataModel {
         var promptSuggestions: OmnibarPromptSuggestions?
     }
 
-    enum OmnibarPromptSuggestionSet: String, Codable, Equatable {
+    enum OmnibarPromptSuggestionSet: String, Codable, Equatable, CaseIterable {
         case image, file, createImage
     }
 

@@ -42,6 +42,7 @@ private struct RedesignedFavoritesSection: View {
     let onAddFavorite: (() -> Void)?
     @State private var isDraggingFavorite = false
     @State private var gridHeight: CGFloat = 0
+    @State private var gridWidth: CGFloat = 0
     @State private var headerHeight: CGFloat = 0
     @State private var collapsedItemHeights: [Favorite.ID: CGFloat] = [:]
     @State private var hasShownOverflow = false
@@ -52,19 +53,31 @@ private struct RedesignedFavoritesSection: View {
         return Array(repeating: GridItem(.flexible(), spacing: Metrics.columnSpacing, alignment: .top), count: count)
     }
 
+    /// Narrow layouts, such as Display Zoom or iPad Slide Over, shrink tiles to their column.
+    private var tileSize: CGFloat {
+        guard gridWidth > 0 else { return RedesignedFavoriteTileMetrics.tileSize }
+        let columnCount = CGFloat(columns.count)
+        let columnWidth = (gridWidth - Metrics.columnSpacing * (columnCount - 1)) / columnCount
+        return min(RedesignedFavoriteTileMetrics.tileSize, columnWidth)
+    }
+
     private var isExpanded: Bool { hasOverflow && expansionState.isExpanded }
 
     private var collapsedCapacity: Int { columns.count }
 
-    // Reserve a control column in both presentations so expansion state stays shared.
-    private var hasOverflow: Bool { model.allFavorites.count >= collapsedCapacity }
+    /// The Add tile hides when favorites exactly fill a row, so none of them is collapsed behind it.
+    private var showsAddFavorite: Bool {
+        onAddFavorite != nil && model.allFavorites.count != collapsedCapacity
+    }
+
+    private var hasOverflow: Bool { model.allFavorites.count > collapsedCapacity }
 
     private var collapsedFavoriteIDs: Set<Favorite.ID> {
         Set(model.allFavorites.prefix(collapsedCapacity - 1).map(\.id))
     }
 
     private var collapsedHeight: CGFloat {
-        let estimatedRowHeight = Metrics.tileSize + RedesignedFavoriteTileMetrics.iconToTitleSpacing
+        let estimatedRowHeight = tileSize + RedesignedFavoriteTileMetrics.iconToTitleSpacing
             + UIFont.daxCaption().lineHeight * CGFloat(RedesignedFavoriteTileMetrics.titleLineLimit)
         return model.allFavorites.prefix(columns.count)
             .compactMap { collapsedItemHeights[$0.id] }
@@ -76,10 +89,19 @@ private struct RedesignedFavoritesSection: View {
     }
 
     var body: some View {
+        content
+            .environment(\.favoriteTileSize, tileSize)
+            .onPreferenceChange(FavoritesGridWidthKey.self) { width in
+                if gridWidth != width { gridWidth = width }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if model.isEmpty {
             if onAddFavorite != nil {
                 emptyState
-                    .padding(Metrics.contentPadding)
+                    .padding(.horizontal, Metrics.contentPadding)
             }
         } else {
             FavoritesExpansionContainer(
@@ -107,8 +129,13 @@ private struct RedesignedFavoritesSection: View {
                 RedesignedFavoriteTileMetrics.tileShape
                     .strokeBorder(Color(designSystemColor: .textSecondary),
                                   style: StrokeStyle(lineWidth: Metrics.placeholderStrokeWidth, dash: Metrics.placeholderDashPattern))
-                    .frame(width: Metrics.tileSize, height: Metrics.tileSize)
+                    .frame(width: tileSize, height: tileSize)
                     .accessibilityHidden(true)
+            }
+        }
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: FavoritesGridWidthKey.self, value: geometry.size.width)
             }
         }
     }
@@ -120,7 +147,7 @@ private struct RedesignedFavoritesSection: View {
             RedesignedFavoriteTileView(title: UserText.addFavoriteScreenTitle) {
                 Image(uiImage: DesignSystemImages.Glyphs.Size24.add)
                     .foregroundColor(Color(designSystemColor: .icons))
-                    .frame(width: Metrics.tileSize, height: Metrics.tileSize)
+                    .frame(width: tileSize, height: tileSize)
                     .background(Color(designSystemColor: .controlsFillPrimary))
                     .clipShape(RedesignedFavoriteTileMetrics.tileShape)
             }
@@ -150,7 +177,9 @@ private struct RedesignedFavoritesSection: View {
         .fixedSize(horizontal: false, vertical: true)
         .background {
             GeometryReader { geometry in
-                Color.clear.preference(key: FavoritesGridHeightKey.self, value: geometry.size.height)
+                Color.clear
+                    .preference(key: FavoritesGridHeightKey.self, value: geometry.size.height)
+                    .preference(key: FavoritesGridWidthKey.self, value: geometry.size.width)
             }
         }
         .onPreferenceChange(FavoritesGridHeightKey.self) { height in
@@ -161,7 +190,7 @@ private struct RedesignedFavoritesSection: View {
     @ViewBuilder
     private var favoritesGridItems: some View {
         favorites
-        if onAddFavorite != nil {
+        if showsAddFavorite {
             addFavoriteButton
                 .revealed(!hasOverflow || isExpanded, animation: expansionAnimation, value: isExpanded)
         }
@@ -188,7 +217,8 @@ private struct RedesignedFavoritesSection: View {
                 guard !isDraggingFavorite else { return }
                 model.changeExpansion(to: false)
             } label: {
-                Image(uiImage: DesignSystemImages.Glyphs.Size12.chevronUp)
+                Image(uiImage: DesignSystemImages.Glyphs.Size24.chevronUpSmall)
+                    .resizable()
                     .frame(width: Metrics.collapseIconSize, height: Metrics.collapseIconSize)
                     .frame(width: Metrics.collapseIconBackgroundSize, height: Metrics.collapseIconBackgroundSize)
                     .background(Color(designSystemColor: .controlsFillPrimary))
@@ -267,7 +297,7 @@ private struct RedesignedFavoritesSection: View {
             }
         } preview: { favorite in
             // Match the context-menu preview while keeping the whole tile as the drag source.
-            RedesignedFavoriteIconView(favorite: favorite, faviconLoading: model.faviconLoader)
+            RedesignedFavoriteIconView(favorite: favorite, faviconLoading: model.faviconLoader, tileSize: tileSize)
         } onMove: { from, to in
             haptics.impactOccurred()
             withAnimation { model.moveFavorites(from: from, to: to) }
@@ -284,7 +314,7 @@ private struct RedesignedFavoritesSection: View {
             RedesignedFavoriteTileView(title: expands ? UserText.newTabPageFavoritesSeeAll : UserText.newTabPageFavoritesSeeLess) {
                 Image(uiImage: expands ? DesignSystemImages.Glyphs.Size24.chevronDownSmall : DesignSystemImages.Glyphs.Size24.chevronUpSmall)
                     .foregroundColor(Color(designSystemColor: .icons))
-                    .frame(width: Metrics.tileSize, height: Metrics.tileSize)
+                    .frame(width: tileSize, height: tileSize)
                     .background(Color(designSystemColor: .controlsFillPrimary))
                     .clipShape(RedesignedFavoriteTileMetrics.tileShape)
             }
@@ -376,7 +406,9 @@ private struct FavoritesExpansionContainer<Header: View, Grid: View>: View, Anim
                 .padding(.top, -Metrics.liftPreviewPadding)
                 .padding(.horizontal, -Metrics.liftPreviewPadding)
         }
-        .padding(Metrics.contentPadding)
+        .padding(.horizontal, Metrics.contentPadding)
+        // Without the card, vertical padding would only widen the gaps to the neighboring modules.
+        .padding(.vertical, Metrics.contentPadding * progress)
         .background {
             RedesignedNewTabPageModuleBackground()
                 .opacity(progress)
@@ -403,6 +435,14 @@ private struct FavoritesHeaderHeightKey: PreferenceKey {
     }
 }
 
+private struct FavoritesGridWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 private struct FavoritesGridHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
 
@@ -418,13 +458,12 @@ private enum Metrics {
     static let headerSpacing: CGFloat = 8
     static let headerToGridSpacing: CGFloat = 12
     static let headerIconSize: CGFloat = 16
-    static let collapseIconSize: CGFloat = 12
+    static let collapseIconSize: CGFloat = 16
     static let collapseIconBackgroundSize: CGFloat = 20
     static let compactColumnCount = 5
     static let regularColumnCount = 6
     static let columnSpacing: CGFloat = 8
     static let rowSpacing: CGFloat = 20
-    static let tileSize: CGFloat = 48
     static let placeholderStrokeWidth: CGFloat = 1
     static let placeholderDashPattern: [CGFloat] = [4, 4]
 }

@@ -20,6 +20,7 @@
 import WebKit
 import Core
 import Combine
+import ConcurrencyExtensions
 import CombineExtensions
 import StoreKit
 import LocalAuthentication
@@ -273,6 +274,7 @@ class TabViewController: UIViewController {
     }
     
     weak var delegate: TabDelegate?
+    private(set) var isBrowserUiLocked = false
     var aiChatContentHandlingDelegate: AIChatContentHandlingDelegate? {
         get {
             aiChatContentHandler.delegate
@@ -834,7 +836,7 @@ class TabViewController: UIViewController {
     let devicePlatform: DevicePlatformProviding.Type
     let sharedSecureVault: (any AutofillSecureVault)?
     let privacyStats: PrivacyStatsProviding
-    private let pixelFiring: (any PixelKitFiring)?
+    let pixelFiring: (any PixelKitFiring)?
     private let tabTerminationErrorPageInstrumentation: any TabTerminationErrorPageInstrumenting
     private lazy var terminationReloadMonitor = TerminationReloadMonitor(pixelFiring: pixelFiring)
     private let freezeMonitor: WebContentFreezeMonitor
@@ -857,6 +859,7 @@ class TabViewController: UIViewController {
     private var lastMainFramePageContextResponse: (url: URL, mimeType: String?)?
 
     var browserToolsService: AIChatBrowserToolsService?
+    var downloadMetadataStore: DownloadMetadataStore?
     private var browserToolsSurfaceVisible = false
     private var browserToolsPermissionPresenter: AIChatToolPermissionPresenter?
 
@@ -876,9 +879,18 @@ class TabViewController: UIViewController {
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
     private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
     private lazy var translationBannerPresenter: TranslationBannerPresenter = {
-        let presenter = TranslationBannerPresenter(appSettings: appSettings)
+        let presenter = TranslationBannerPresenter(appSettings: appSettings, autoDismissDelay: { [weak self] in
+            guard let self else { return 5 }
+            let milliseconds = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDismissDelayMilliseconds
+            return TimeInterval(milliseconds) / 1000
+        })
+        // Only the user's swipe or the timeout: a banner closed by leaving the page leaves the next page its own offer.
         presenter.onOfferDismissed = { [weak self] in
-            self?.pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+            guard let self else { return }
+            pageTranslationInstrumentation?.fire(.offerBannerDismissed(reason: $0))
+            if let pageTranslationOffer {
+                declinedTranslationSite = translationSite(for: pageTranslationOffer.url)
+            }
         }
         return presenter
     }()
@@ -897,6 +909,13 @@ class TabViewController: UIViewController {
     }
     /// The page the user went back to the original of; it doesn't get the banner again.
     private var revertedTranslationURL: URL?
+    /// The site whose banner the user let go by without translating. Its other pages don't get the banner until the
+    /// tab goes to another site.
+    private var declinedTranslationSite: String?
+
+    /// Whether the menu was closed while this tab's translation showed, which retires the menu's translation dots.
+    private var hasSeenTranslationInMenu = false
+
     /// Back-forward cache restores keep the translation, so these are looked up by the id the page carries.
     // Never pruned; each entry is tiny, and a tab rarely translates many pages.
     private var translatedPages: [String: (offer: PageTranslationOffer, state: PageTranslationSession.State)] = [:]
@@ -988,6 +1007,7 @@ class TabViewController: UIViewController {
         )
         coordinator.browserToolsOwner = tabModel
         coordinator.browserToolsService = browserToolsService
+        coordinator.downloadMetadataStore = downloadMetadataStore
         coordinator.browserToolScopeFactory = browserToolScopeFactory
         coordinator.delegate = self
         initializedAIChatContextualSheetCoordinator = coordinator
@@ -2243,6 +2263,8 @@ class TabViewController: UIViewController {
         guard let newURL = newURL else { return }
 
         forgetRevertedTranslationIfLeavingPage(for: newURL)
+        forgetDeclinedTranslationIfLeavingSite(for: newURL)
+        forgetTranslationIfLeavingPage(for: newURL)
 
         if url == nil {
             url = newURL
@@ -2589,12 +2611,26 @@ class TabViewController: UIViewController {
     }
 
     @IBAction func onBottomOfScreenTapped(_ sender: UITapGestureRecognizer) {
+        chromeDelegate?.recordToolbarRevealBottomTap(from: self)
         showBars()
     }
 
     private func showBars(animated: Bool = true) {
         // resetBars syncs BarsAnimator's state; setBarsHidden alone leaves it stale and the chrome can stick hidden.
         chromeDelegate?.resetBars(animated: animated)
+    }
+
+    var canRequestHideToolbar: Bool {
+        devicePlatform.isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem)
+            && url != nil && !isAITab && !isLoading && !isError
+            && !specialErrorPageNavigationHandler.isSpecialErrorPageVisible
+            && chromeDelegate?.canHideBars != false
+            && chromeDelegate?.isChromeScrollInteractionDisabled != true
+    }
+
+    func requestHideToolbar() {
+        guard canRequestHideToolbar, delegate?.tabDidRequestHideToolbar(self) == true else { return }
+        pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
     }
 
     private func hideBars(animated: Bool = true) {
@@ -2819,6 +2855,7 @@ class TabViewController: UIViewController {
     private func handleFullscreenStateChange(_ state: WKWebView.FullscreenState) {
         switch state {
         case .enteringFullscreen:
+            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             handOverWebViewLayoutToWebKit()
         case .notInFullscreen:
             restoreWebViewLayoutAfterFullscreen()
@@ -3294,7 +3331,8 @@ extension TabViewController: WKNavigationDelegate {
         Task { [weak self, weak webView] in
             guard let webView else { return }
             // Detecting the language of translated text would offer the wrong translation.
-            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id] {
+            // A single-page site may have shown another page since; its content isn't translated.
+            if let id = await webView.translatedPageID(), let self, pageLoads == pageLoad, let page = translatedPages[id], !Self.isOtherPage(url, than: page.offer.url) {
                 restoreTranslatedPage(id: id, offer: page.offer, state: page.state)
                 return
             }
@@ -3302,9 +3340,15 @@ extension TabViewController: WKNavigationDelegate {
             guard let pageOffer = await provider.offer(in: webView),
                   let self, pageLoads == pageLoad else { return }
             pageTranslationOffer = pageOffer
-            if pageOffer.showsBanner && Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) {
-                showTranslationBanner(pageOffer.offer)
-            }
+            let userSkipped = declinedTranslationSite != nil && translationSite(for: pageOffer.url) == declinedTranslationSite
+            guard pageOffer.showsBanner, !userSkipped,
+                  Self.showsTranslationBanner(at: pageOffer.url, reverted: revertedTranslationURL) else { return }
+            // Some pages redirect right after loading; showing the banner at once would flash it.
+            let delay = WebPageTranslationSettings(privacyConfigurationManager: privacyConfigurationManager).bannerDelayMilliseconds
+            await Self.waitBeforeTranslationBanner(milliseconds: delay)
+            // Another page, or a translation started from the menu meanwhile, has its own banner.
+            guard pageLoads == pageLoad, pageTranslationOffer == pageOffer, pageTranslationState == .idle else { return }
+            showTranslationBanner(pageOffer.offer)
         }
     }
 
@@ -3321,7 +3365,7 @@ extension TabViewController: WKNavigationDelegate {
             isTranslating = true
             self?.translatePage(offer, entry: .banner)
         }
-        pageTranslationInstrumentation?.fire(.bannerShown(pair: offer.pairID))
+        pageTranslationInstrumentation?.fire(.bannerShown)
     }
 
     /// Shows the translation's progress, in the banner already on screen or a new one. Unlike the offer, it shows over
@@ -3363,6 +3407,8 @@ extension TabViewController: WKNavigationDelegate {
     /// Translates at once when the pair is installed or already downloading; otherwise asks first, since the user decides on the download.
     private func translatePage(_ offer: TranslationOffer, entry: WebPageTranslationPixel.Entry) {
         guard let pageTranslator else { return }
+        declinedTranslationSite = nil
+        hasSeenTranslationInMenu = false
         let pageLoad = pageLoads
         Task { [weak self] in
             let needsDownload = await pageTranslator.needsDownload(offer.pairID)
@@ -3376,11 +3422,10 @@ extension TabViewController: WKNavigationDelegate {
             translationBannerPresenter.dismiss(animated: true)
             let sheet = TranslationDownloadSheet.makeController(for: offer) { [weak self] in
                 guard let self, pageLoads == pageLoad else { return }
-                pageTranslationInstrumentation?.fire(.downloadSheetConfirmed(pair: offer.pairID))
                 self.startTranslation(offer, downloading: true, entry: entry)
             }
             present(sheet, animated: true)
-            pageTranslationInstrumentation?.fire(.downloadSheetShown(pair: offer.pairID))
+            pageTranslationInstrumentation?.fire(.downloadSheetShown)
         }
     }
 
@@ -3390,6 +3435,17 @@ extension TabViewController: WKNavigationDelegate {
 
     var isPageTranslated: Bool {
         pageTranslationState == .partiallyTranslated || pageTranslationState == .fullyTranslated
+    }
+
+    /// The menu's dots point at Show Original until the user has opened and closed the menu once on the translation.
+    var showsTranslationMenuDot: Bool {
+        isPageTranslated && !hasSeenTranslationInMenu
+    }
+
+    func browsingMenuDidClose() {
+        if isPageTranslated {
+            hasSeenTranslationInMenu = true
+        }
     }
 
     func translatePageFromMenu(_ offer: TranslationOffer) {
@@ -3410,6 +3466,17 @@ extension TabViewController: WKNavigationDelegate {
             return true
         }
         return !isSamePage(url, as: reverted)
+    }
+
+    /// 0 shows the banner at once; the sleep helper asserts a positive interval.
+    static func waitBeforeTranslationBanner(milliseconds: Int) async {
+        guard milliseconds > 0 else { return }
+        try? await Task.sleep(interval: TimeInterval(milliseconds) / 1000)
+    }
+
+    /// Pages share a site when they share a registrable domain, so `espn.es` and `www.espn.es` are one site.
+    private func translationSite(for url: URL) -> String? {
+        trackerAnimationDomain(for: url)
     }
 
     private func startTranslation(_ offer: TranslationOffer, downloading: Bool, entry: WebPageTranslationPixel.Entry) {
@@ -3443,6 +3510,48 @@ extension TabViewController: WKNavigationDelegate {
         if let revertedTranslationURL, !Self.isSamePage(newURL, as: revertedTranslationURL) {
             self.revertedTranslationURL = nil
         }
+    }
+
+    /// Going to another site lets the declined site's banner come back on the way back.
+    private func forgetDeclinedTranslationIfLeavingSite(for newURL: URL) {
+        if let declinedTranslationSite, translationSite(for: newURL) != declinedTranslationSite {
+            self.declinedTranslationSite = nil
+        }
+    }
+
+    /// Single-page sites show another page without loading one. The offer stays, for the same site, so the menu can
+    /// translate the new content.
+    /// Remove this once single-page sites are supported properly, with new content translated as it arrives.
+    private func forgetTranslationIfLeavingPage(for newURL: URL) {
+        guard let pageTranslationOffer, Self.isOtherPage(newURL, than: pageTranslationOffer.url) else { return }
+        self.pageTranslationOffer = PageTranslationOffer(offer: pageTranslationOffer.offer, showsBanner: false, url: newURL)
+        guard isPageTranslated else {
+            forgetPageTranslation()
+            return
+        }
+        // Some sites only change the path and keep the translated text. Once the new content has had time to show,
+        // it's new only if it reads in the page's language again.
+        let pageLoad = pageLoads
+        Task { [weak self] in
+            try? await Task.sleep(interval: Self.translatedContentCheckDelay)
+            guard let self, pageLoads == pageLoad, isPageTranslated, let webView, webView.url?.path == newURL.path,
+                  let language = await pageTranslationOfferProvider?.pageLanguage(in: webView),
+                  pageLoads == pageLoad, pageTranslationOffer.offer.isSourceLanguage(language) else { return }
+            forgetPageTranslation()
+        }
+    }
+
+    /// How long a single-page site gets to show the new page's content before its language is checked.
+    private static let translatedContentCheckDelay: TimeInterval = 0.5
+
+    private func forgetPageTranslation() {
+        cancelPageTranslation()
+        translatedPageID = nil
+    }
+
+    /// Only a new path: sites also rewrite the query and fragment of the page on screen, e.g. with replaceState.
+    static func isOtherPage(_ url: URL, than page: URL) -> Bool {
+        url.path != page.path
     }
 
     private func cancelPageTranslation() {
@@ -3517,7 +3626,7 @@ extension TabViewController: WKNavigationDelegate {
         case .autoPreviewPersist:
             // Legacy URLSession path. ICS persists to Downloads. Transient types fall here when the
             // walletPassDownload failsafe is off.
-            let (policy, download) = await startDownload(with: navigationResponse)
+            let (policy, download) = await startDownload(with: navigationResponse, origin: downloadOrigin)
             mostRecentAutoPreviewDownloadID = download?.id
             return policy
 
@@ -3538,9 +3647,10 @@ extension TabViewController: WKNavigationDelegate {
                 }
                 return .allow
             }
+            let origin = downloadOrigin
             switch await presentSaveToDownloadsAlert(with: downloadMetadata) {
             case .success:
-                let (policy, _) = await startDownload(with: navigationResponse)
+                let (policy, _) = await startDownload(with: navigationResponse, origin: origin)
                 return policy
             case .cancelled:
                 return .cancel
@@ -3584,6 +3694,7 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
+            chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
             cancelPageTranslation()
@@ -5091,7 +5202,16 @@ extension TabViewController {
         completion(.allow(appLinks: .enabled))
     }
 
-    private func startDownload(with navigationResponse: WKNavigationResponse) async -> (responsePolicy: WKNavigationResponsePolicy, download: Download?) {
+    private var downloadOrigin: DownloadOrigin {
+        guard !tabModel.fireTab else { return .fire }
+        var host = webView.backForwardList.currentItem?.safeURL?.host
+        if host == nil, let openingTab, !openingTab.tabModel.fireTab {
+            host = openingTab.webView?.backForwardList.currentItem?.safeURL?.host
+        }
+        return .regular(siteDomain: DownloadMetadataStore.normalizedSite(host))
+    }
+
+    private func startDownload(with navigationResponse: WKNavigationResponse, origin: DownloadOrigin) async -> (responsePolicy: WKNavigationResponsePolicy, download: Download?) {
         let downloadManager = AppDependencyProvider.shared.downloadManager
         let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
         let url = navigationResponse.response.url!
@@ -5108,7 +5228,8 @@ extension TabViewController {
             do {
                 if let download = try downloadManager.makeDownload(navigationResponse: navigationResponse,
                                                                     cookieStore: cookieStore,
-                                                                    temporary: persistICS ? false : nil) {
+                                                                    temporary: persistICS ? false : nil,
+                                                                    origin: origin) {
                     downloadManager.startDownload(download)
                     return (.cancel, download)
                 }
@@ -5144,7 +5265,8 @@ extension TabViewController {
               !downloadMetaData.mimeType.isHTML,
               let download = try? downloadManager.makeDownload(response: response,
                                                                cookieStore: cookieStore,
-                                                               temporary: true)
+                                                               temporary: true,
+                                                               origin: downloadOrigin)
         else {
             temporaryDownloadForPreviewedFile?.cancel()
             temporaryDownloadForPreviewedFile = nil
@@ -5156,6 +5278,7 @@ extension TabViewController {
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        let origin = downloadOrigin
         let delegate = InlineWKDownloadDelegate()
         // temporary delegate held strongly in callbacks
         // after destination decision WKDownload delegate will be set
@@ -5185,7 +5308,8 @@ extension TabViewController {
                                                to: downloadManager,
                                                with: navigationResponse.response,
                                                suggestedFilename: suggestedFilename,
-                                               isTemporary: false))
+                                               isTemporary: false,
+                                               origin: origin))
                     } cancelHandler: {
                         callback(nil)
                     }
@@ -5204,7 +5328,8 @@ extension TabViewController {
                                            to: downloadManager,
                                            with: navigationResponse.response,
                                            suggestedFilename: suggestedFilename,
-                                           isTemporary: true))
+                                           isTemporary: true,
+                                           origin: origin))
                 }
 
                 delegate.decideDestinationCallback = nil
@@ -5225,7 +5350,8 @@ extension TabViewController {
                           to downloadManager: DownloadManager,
                           with response: URLResponse,
                           suggestedFilename: String,
-                          isTemporary: Bool) -> URL? {
+                          isTemporary: Bool,
+                          origin: DownloadOrigin) -> URL? {
 
         let downloadSession = WKDownloadSession(download)
         let download: Download?
@@ -5234,7 +5360,8 @@ extension TabViewController {
                                                     suggestedFilename: suggestedFilename,
                                                     downloadSession: downloadSession,
                                                     cookieStore: nil,
-                                                    temporary: isTemporary)
+                                                    temporary: isTemporary,
+                                                    origin: origin)
         } catch let error as DownloadError {
             Logger.general.error("Failed to transfer download: \(error.description, privacy: .public)")
             DispatchQueue.main.async {
@@ -5645,15 +5772,16 @@ extension TabViewController: WKUIDelegate {
 // MARK: - UIGestureRecognizerDelegate
 extension TabViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if isShowBarsTap(gestureRecognizer) {
-            return true
-        }
-        return false
+        guard isShowBarsTap(gestureRecognizer) else { return false }
+        // The fallback reveal area can overlap page content, so let those taps reach the page.
+        gestureRecognizer.cancelsTouchesInView = isBottom(yPosition: gestureRecognizer.location(in: view).y)
+        return true
     }
 
     private func isShowBarsTap(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        let y = gestureRecognizer.location(in: self.view).y
-        return gestureRecognizer == showBarsTapGestureRecogniser && chromeDelegate?.isToolbarHidden == true && isBottom(yPosition: y)
+        guard gestureRecognizer === showBarsTapGestureRecogniser, chromeDelegate?.isToolbarHidden == true else { return false }
+        let y = gestureRecognizer.location(in: view).y
+        return isBottom(yPosition: y) || (chromeDelegate?.isToolbarHiddenByUser == true && y > view.bounds.maxY - 44)
     }
 
     private func isBottom(yPosition y: CGFloat) -> Bool {
@@ -5661,6 +5789,10 @@ extension TabViewController: UIGestureRecognizerDelegate {
         let bottomOfWebViewInTabView = webViewFrameInTabView.maxY - webView.scrollView.contentInset.bottom
 
         return y > bottomOfWebViewInTabView
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherRecognizer: UIGestureRecognizer) -> Bool {
+        isShowBarsTap(gestureRecognizer) && !isBottom(yPosition: gestureRecognizer.location(in: view).y)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherRecognizer: UIGestureRecognizer) -> Bool {
@@ -5673,7 +5805,7 @@ extension TabViewController: UIGestureRecognizerDelegate {
         // the second tap of a quick two-tap sequence back while they arbitrate, and it is dropped
         // rather than delivered - so typing on an on-screen keyboard loses alternate keypresses.
         // Claim nothing unless this tap could actually fire.
-        guard isShowBarsTap(gestureRecognizer) else {
+        guard isShowBarsTap(gestureRecognizer), isBottom(yPosition: gestureRecognizer.location(in: view).y) else {
             return false
         }
 
@@ -5835,6 +5967,9 @@ extension TabViewController: UserContentControllerDelegate {
                                                         presenter: browserToolsPermissionPresenter, makeScope: browserToolScopeFactory)
         }
         userScripts.aiChatUserScript.connectInitialPromptSession(initialAIChatPromptSession)
+        userScripts.aiChatUserScript.setTabSwitcherAttachmentChatProvider { [weak self] in
+            self?.tabModel.startedWithTabSwitcherAttachments == true
+        }
         aiChatContextualSheetCoordinator.pageContextHandler.resubscribe()
 
         // Setup DaxEasterEgg handler only for DuckDuckGo search pages
@@ -6009,7 +6144,11 @@ extension TabViewController: TrackerProtectionSubfeatureDelegate {
 extension TabViewController: BrowserUiLockSubfeatureDelegate {
 
     func browserUiLockSubfeature(_ subfeature: BrowserUiLockSubfeature, didChangeLocked isLocked: Bool) {
-        pullToRefreshViewAdapter?.setContentLocked(isLocked)
+        let locksPullToRefresh = isLocked && privacyConfigurationManager.privacyConfig.isEnabled(featureKey: .browserUiLock)
+        pullToRefreshViewAdapter?.setContentLocked(locksPullToRefresh)
+        guard isBrowserUiLocked != isLocked else { return }
+        isBrowserUiLocked = isLocked
+        delegate?.tabDidChangeBrowserUiLock(self)
     }
 }
 

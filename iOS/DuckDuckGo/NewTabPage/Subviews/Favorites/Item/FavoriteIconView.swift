@@ -34,10 +34,11 @@ struct FavoriteIconView: View {
     let favorite: Favorite
     let faviconLoading: FavoritesFaviconLoading?
     let showsFaviconSurface: Bool
+    var cornerRadius: CGFloat = Constant.cornerRadius
 
     var body: some View {
         ZStack(alignment: .center) {
-            Self.itemShape()
+            itemShape
                 .fill(bgFillColor())
                 .aspectRatio(1, contentMode: .fit)
                 .frame(width: Constant.faviconSize, height: Constant.faviconSize)
@@ -50,7 +51,7 @@ struct FavoriteIconView: View {
                         .frame(maxWidth: Constant.faviconSize, maxHeight: Constant.faviconSize)
                         .fixedSize()
                 }
-                .clipShape(Self.itemShape())
+                .clipShape(itemShape)
         }
         .task {
             if favicon.isFake, let favicon = await faviconLoading?.loadFavicon(for: favorite, size: Constant.faviconSize) {
@@ -64,6 +65,10 @@ struct FavoriteIconView: View {
             return Color(UIColor.forDomain(favorite.domain))
         }
         return showsFaviconSurface ? Color(designSystemColor: .surface) : .clear
+    }
+
+    private var itemShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 
     static func itemShape() -> RoundedRectangle {
@@ -93,10 +98,10 @@ private extension Favorite {
 }
 
 extension FavoriteIconView {
-    init(favorite: Favorite, faviconLoading: FavoritesFaviconLoading? = nil, showsFaviconSurface: Bool = true) {
+    init(favorite: Favorite, faviconLoading: FavoritesFaviconLoading? = nil, showsFaviconSurface: Bool = true, cornerRadius: CGFloat = Constant.cornerRadius) {
         let favicon = faviconLoading?.existingFavicon(for: favorite, size: Constant.faviconSize)
         ?? faviconLoading?.fakeFavicon(for: favorite, size: Constant.fakeFaviconSize)
         ?? .empty
-        self.init(favicon: favicon, favorite: favorite, faviconLoading: faviconLoading, showsFaviconSurface: showsFaviconSurface)
+        self.init(favicon: favicon, favorite: favorite, faviconLoading: faviconLoading, showsFaviconSurface: showsFaviconSurface, cornerRadius: cornerRadius)
     }
 }

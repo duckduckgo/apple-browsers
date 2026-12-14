@@ -27,24 +27,15 @@ import Testing
 @MainActor
 struct HomePageConfigurationTests {
 
-    @Test("Check Home Page Configuration Fetches Remote Messages With NewTabPage Surface")
-    func checkFetchRemoteMessagesWithTheRightSurface() async throws {
+    @available(iOS 16, *)
+    @Test("Check Home Page Configuration Fetches Remote Messages With NewTabPage Surface", .timeLimit(.minutes(1)))
+    func checkFetchRemoteMessagesWithTheRightSurface() {
         // GIVEN
         let storeMock = MockRemoteMessagingStore()
+        let sut = makeCoordinatedConfiguration(store: storeMock, gate: MockPromoGate())
 
         // WHEN
-        let sut = HomePageConfiguration(variantManager: nil, remoteMessagingStore: storeMock, subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
-
-        // THEN
-        #expect(storeMock.fetchScheduledRemoteMessageCalls == 1)
-        #expect(storeMock.capturedSurfaces == .newTabPage)
-
-        // GIVEN
-        storeMock.fetchScheduledRemoteMessageCalls = 0
-        storeMock.capturedSurfaces = nil
-
-        // WHEN
-        sut.refresh()
+        sut.prepareForNTP(openedAfterIdle: false)
 
         // THEN
         #expect(storeMock.fetchScheduledRemoteMessageCalls == 1)
@@ -52,62 +43,44 @@ struct HomePageConfigurationTests {
     }
 
     @available(iOS 16, *)
-    @Test("When refreshed after idle and an idle message exists, triggerFilter is .specific(.afterIdle)", .timeLimit(.minutes(1)))
-    func refreshAfterIdleWithIdleMessageAvailable() {
+    @Test("When prepared after idle and an idle message exists, triggerFilter is .specific(.afterIdle)", .timeLimit(.minutes(1)))
+    func prepareAfterIdleWithIdleMessageAvailable() {
         // GIVEN
         let storeMock = MockRemoteMessagingStore()
         storeMock.scheduledRemoteMessage = RemoteMessageModel(
             id: "idle-msg", surfaces: .newTabPage, content: nil, matchingRules: [], exclusionRules: [], isMetricsEnabled: false)
-        let sut = HomePageConfiguration(variantManager: nil, remoteMessagingStore: storeMock, subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
-        storeMock.capturedTriggerFilter = nil
+        let sut = makeCoordinatedConfiguration(store: storeMock, gate: MockPromoGate())
 
         // WHEN
-        sut.refresh(openedAfterIdle: true)
+        sut.prepareForNTP(openedAfterIdle: true)
 
         // THEN
         #expect(storeMock.capturedTriggerFilter == .specific(.afterIdle))
     }
 
     @available(iOS 16, *)
-    @Test("When refreshed after idle and no idle message exists, falls back to .noTrigger", .timeLimit(.minutes(1)))
-    func refreshAfterIdleFallsBackToNoTrigger() {
+    @Test("When prepared after idle and no idle message exists, falls back to .noTrigger", .timeLimit(.minutes(1)))
+    func prepareAfterIdleFallsBackToNoTrigger() {
         // GIVEN
         let storeMock = MockRemoteMessagingStore()
-        let sut = HomePageConfiguration(variantManager: nil, remoteMessagingStore: storeMock, subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
-        storeMock.capturedTriggerFilter = nil
+        let sut = makeCoordinatedConfiguration(store: storeMock, gate: MockPromoGate())
 
         // WHEN
-        sut.refresh(openedAfterIdle: true)
+        sut.prepareForNTP(openedAfterIdle: true)
 
         // THEN — no idle message found, so it falls back to .noTrigger
         #expect(storeMock.capturedTriggerFilter == .noTrigger)
     }
 
     @available(iOS 16, *)
-    @Test("When refreshed with openedAfterIdle false, triggerFilter is .noTrigger", .timeLimit(.minutes(1)))
-    func refreshWithOpenedAfterIdleFalsePassesNoTrigger() {
+    @Test("When prepared with openedAfterIdle false, triggerFilter is .noTrigger", .timeLimit(.minutes(1)))
+    func prepareWithOpenedAfterIdleFalsePassesNoTrigger() {
         // GIVEN
         let storeMock = MockRemoteMessagingStore()
-        let sut = HomePageConfiguration(variantManager: nil, remoteMessagingStore: storeMock, subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
-        storeMock.capturedTriggerFilter = nil
+        let sut = makeCoordinatedConfiguration(store: storeMock, gate: MockPromoGate())
 
         // WHEN
-        sut.refresh(openedAfterIdle: false)
-
-        // THEN
-        #expect(storeMock.capturedTriggerFilter == .noTrigger)
-    }
-
-    @available(iOS 16, *)
-    @Test("When refreshed without parameter, triggerFilter is .noTrigger (backward compat)", .timeLimit(.minutes(1)))
-    func refreshWithoutParameterPassesNoTrigger() {
-        // GIVEN
-        let storeMock = MockRemoteMessagingStore()
-        let sut = HomePageConfiguration(variantManager: nil, remoteMessagingStore: storeMock, subscriptionDataReporter: MockSubscriptionDataReporter(), isStillOnboarding: { false }, promptExposureReporter: MockPromptExposureReporter())
-        storeMock.capturedTriggerFilter = nil
-
-        // WHEN
-        sut.refresh()
+        sut.prepareForNTP(openedAfterIdle: false)
 
         // THEN
         #expect(storeMock.capturedTriggerFilter == .noTrigger)
@@ -515,37 +488,6 @@ struct HomePageConfigurationTests {
         #expect(sut.currentRemoteMessageID == nil)
     }
 
-    @Test("A stale legacy message is removed and signals the message model")
-    func staleLegacyMessagePublishesRemoval() {
-        let notificationCenter = NotificationCenter()
-        let message = makeRemoteMessage(id: "message")
-        let store = FilteredRemoteMessagingStore(noTriggerMessage: message)
-        let sut = HomePageConfiguration(
-            remoteMessagingStore: store,
-            subscriptionDataReporter: MockSubscriptionDataReporter(),
-            isStillOnboarding: { false },
-            notificationCenter: notificationCenter,
-            promptExposureReporter: MockPromptExposureReporter()
-        )
-        var changeNotificationCount = 0
-        let observer = notificationCenter.addObserver(
-            forName: RemoteMessagingStore.Notifications.remoteMessagesDidChange,
-            object: nil,
-            queue: nil
-        ) { _ in
-            MainActor.assumeIsolated {
-                changeNotificationCount += 1
-            }
-        }
-        defer { notificationCenter.removeObserver(observer) }
-        store.isScheduledMessageExpired = true
-
-        #expect(!sut.reportVisibleRemoteMessage(expectedMessageID: message.id))
-        #expect(changeNotificationCount == 1)
-        #expect(sut.currentRemoteMessageID == nil)
-        #expect(sut.homeMessages.isEmpty)
-    }
-
     @available(iOS 16, *)
     @Test("An owned RMF needs no container teardown callback and survives foreground with one appearance", .timeLimit(.minutes(1)))
     func ownedRemoteMessageSurvivesForegroundWithOneAppearance() {
@@ -596,7 +538,6 @@ struct HomePageConfigurationTests {
         let service = PromoCoordinationService(
             launchSourceManager: launchSourceManager,
             modalPromptCoordinationManager: modalManager,
-            mode: .coordinated,
             promoQueueLeaseArbiter: arbiter,
             promoQueueCooldownPolicy: policy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -746,7 +687,6 @@ struct HomePageConfigurationTests {
         let service = PromoCoordinationService(
             launchSourceManager: launchSourceManager,
             modalPromptCoordinationManager: modalManager,
-            mode: .coordinated,
             promoQueueLeaseArbiter: arbiter,
             promoQueueCooldownPolicy: cooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -794,28 +734,6 @@ struct HomePageConfigurationTests {
         #expect(store.fetchedTriggerFilters == [.noTrigger])
         #expect(gate.acquiredMessageIDs == ["message"])
         #expect(sut.homeMessages == [.remoteMessage(remoteMessage: message)])
-    }
-
-    @available(iOS 16, *)
-    @Test("Legacy lifecycle hooks leave RMF behavior unchanged", .timeLimit(.minutes(1)))
-    func legacyLifecycleHooksAreNoOp() {
-        let message = makeRemoteMessage(id: "message")
-        let store = FilteredRemoteMessagingStore(noTriggerMessage: message)
-        let sut = HomePageConfiguration(
-            remoteMessagingStore: store,
-            subscriptionDataReporter: MockSubscriptionDataReporter(),
-            isStillOnboarding: { false },
-            promptExposureReporter: MockPromptExposureReporter()
-        )
-        let homeMessages = sut.homeMessages
-
-        sut.prepareForNTP(openedAfterIdle: true)
-        sut.handleAppBackgrounded()
-        sut.handleAppForegrounded()
-
-        #expect(sut.homeMessages == homeMessages)
-        #expect(sut.homeMessages == [.remoteMessage(remoteMessage: message)])
-        #expect(store.fetchedTriggerFilters == [.noTrigger])
     }
 
     @available(iOS 16, *)
@@ -1021,31 +939,23 @@ struct HomePageConfigurationTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Every valid card appearance reaches exposure deduplication in both modes", .timeLimit(.minutes(1)),
-          arguments: [PromoCoordinationMode.legacy, .coordinated])
-    func cardAppearancesReachExposureReporter(mode: PromoCoordinationMode) async {
+    @Test("Every valid card appearance reaches exposure deduplication", .timeLimit(.minutes(1)))
+    func cardAppearancesReachExposureReporter() async {
         let message = makeRemoteMessage(id: "message")
         let store = FilteredRemoteMessagingStore(noTriggerMessage: message)
         let reporter = MockPromptExposureReporter()
-        let sut = HomePageConfiguration(
-            remoteMessagingStore: store,
-            subscriptionDataReporter: MockSubscriptionDataReporter(),
-            isStillOnboarding: { false },
-            promoGate: mode == .coordinated ? MockPromoGate() : nil,
-            notificationCenter: NotificationCenter(),
-            promptExposureReporter: reporter
-        )
+        let sut = makeCoordinatedConfiguration(store: store, gate: MockPromoGate(), promptExposureReporter: reporter)
         sut.prepareForNTP(openedAfterIdle: false)
 
         #expect(sut.reportVisibleRemoteMessage(expectedMessageID: message.id))
         #expect(sut.reportVisibleRemoteMessage(expectedMessageID: message.id))
         #expect(reporter.remoteMessageIDs == [message.id, message.id])
         // The gap is stamped once per lease, on the first confirmed appearance, like the RMF cooldown.
-        #expect(reporter.shownCoordinatedPrompts == (mode == .coordinated ? [.ntpCard] : []))
+        #expect(reporter.shownCoordinatedPrompts == [.ntpCard])
 
         let homeMessage = HomeMessage.remoteMessage(remoteMessage: message)
         await sut.dismissHomeMessage(homeMessage, presentationContext: sut.presentationContext(for: homeMessage))
-        #expect(reporter.shownCoordinatedPrompts == (mode == .coordinated ? [.ntpCard] : []))
+        #expect(reporter.shownCoordinatedPrompts == [.ntpCard])
     }
 
     @available(iOS 16, macOS 13, *)
@@ -1140,20 +1050,6 @@ struct HomePageConfigurationTests {
         )
     }
 
-    private func makeMessagesModel(
-        configuration: HomePageMessagesConfiguration,
-        notificationCenter: NotificationCenter
-    ) -> NewTabPageMessagesModel {
-        NewTabPageMessagesModel(
-            homePageMessagesConfiguration: configuration,
-            notificationCenter: notificationCenter,
-            messageActionHandler: RemoteMessagingActionHandler(
-                surveyUsageStateRefresher: RemoteMessagingSurveyUsageStateRefresher()
-            ),
-            imageLoader: MockRemoteMessagingImageLoader()
-        )
-    }
-
     private func makePromoCoordinationService(
         arbiter: PromoQueueLeaseArbiter,
         cooldownPolicy: PromoQueueCooldownPolicying
@@ -1161,7 +1057,6 @@ struct HomePageConfigurationTests {
         PromoCoordinationService(
             launchSourceManager: MockLaunchSourceManager(),
             modalPromptCoordinationManager: MockModalPromptCoordinationManager(),
-            mode: .coordinated,
             promoQueueLeaseArbiter: arbiter,
             promoQueueCooldownPolicy: cooldownPolicy,
             appRatingPromptCoordinator: MockAppRatingPromptCoordinator(),
@@ -1190,7 +1085,6 @@ private final class RecordingPromoQueueRemoteMessageHistory: PromoQueueRemoteMes
 
 @MainActor
 private final class MockPromoGate: PromoGating {
-    let mode = PromoCoordinationMode.coordinated
     let arbiter = PromoQueueLeaseArbiter()
     let cooldownPolicy = MockPromoQueueCooldownPolicy()
     var grantsAcquisition = true

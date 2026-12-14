@@ -623,7 +623,7 @@ final class MainViewController: NSViewController {
 
         aiChatOmnibarContainerViewController.setShadowVisible(false)
         aiChatOmnibarContainerViewController.omnibarController.suggestionsViewModel.clearSelection()
-        aiChatOmnibarContainerViewController.omnibarController.inputHidden()
+        aiChatOmnibarContainerViewController.inputHidden()
         mainView.updateAIChatOmnibarContainerHeight(0, animated: true)
         mainView.isAIChatOmnibarContainerShown = false
         aiChatOmnibarContainerViewController.promptSuggestionsPanelDidHide()

@@ -39,12 +39,6 @@ class NotFoundCachingDownloaderTests: XCTestCase {
         super.tearDown()
     }
 
-    // If this test fails... ask yourself why have you changed the salt?
-    //  If it was intentional, then please update this test.
-    func testSaltValueHasNotChanged() {
-        XCTAssertEqual("DDGSalt:", FaviconHasher.salt)
-    }
-
     func testWhenURLSavedNotStoredInPlainText() {
         downloader.noFaviconsFound(forDomain: "example.com")
 
@@ -54,10 +48,7 @@ class NotFoundCachingDownloaderTests: XCTestCase {
                 return
         }
         
-        XCTAssertEqual(1, domains.count)
-        domains.forEach {
-            XCTAssertEqual($0.key, "\(FaviconHasher.salt)example.com".sha256())
-        }
+        XCTAssertEqual(Set(domains.keys), ["f202b698bac4bf4784f61010b95056de08e4715db6de05f6cf5a166f153281a5"])
         
     }
         

@@ -67,6 +67,14 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertEqual(decision, .banner(TranslationOffer(source: "fr", target: "en", pairID: "fr-en", downloadBytes: 1)))
     }
 
+    func testReadsThePageLanguageWithoutTheOfferRules() async throws {
+        let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
+        // French for a French reader has no offer, but its language is still read.
+        let provider = try makeProvider(deviceLanguages: ["fr-FR"])
+        let language = await provider.pageLanguage(in: webView)
+        XCTAssertEqual(language, "fr")
+    }
+
     func testOfferShowsTheBanner() async throws {
         let webView = try await loadedFrenchPage(at: URL(string: "https://example.fr/")!)
         let provider = try makeProvider(deviceLanguages: ["en-US"])
@@ -110,6 +118,17 @@ final class PageTranslationOfferProviderTests: XCTestCase {
         XCTAssertTrue(TabViewController.showsTranslationBanner(at: page, reverted: nil))
         XCTAssertFalse(TabViewController.showsTranslationBanner(at: URL(string: "https://a.fr/p#frag")!, reverted: page))
         XCTAssertTrue(TabViewController.showsTranslationBanner(at: URL(string: "https://a.fr/q")!, reverted: page))
+    }
+
+    func testOnlyANewPathLeavesTheTranslatedPage() {
+        let page = URL(string: "https://a.es/")!
+        XCTAssertTrue(TabViewController.isOtherPage(URL(string: "https://a.es/nota/1")!, than: page))
+        XCTAssertFalse(TabViewController.isOtherPage(URL(string: "https://a.es/?utm=x#top")!, than: page))
+    }
+
+    func testAZeroBannerDelayShowsTheBannerAtOnce() async {
+        // The sleep helper asserts a positive interval, so a zero delay must not reach it.
+        await TabViewController.waitBeforeTranslationBanner(milliseconds: 0)
     }
 
     func testTheTranslatedPageMarkStaysInOurScriptWorldUntilThePageLoadsAgain() async throws {

@@ -98,7 +98,7 @@ final class NetworkProtectionStatusViewModel: ObservableObject {
 
     private let featureFlagger: FeatureFlagger
     private let tunnelController: (VPNConnectionContextProvidingTunnelController & TunnelSessionProvider)
-    private let entryContextProvider: () -> VPNConnectionWideEventData.EntryContext
+    private let screenSource: VPNConnectionWideEventData.ScreenSource
     private let statusObserver: ConnectionStatusObserver
     private let serverInfoObserver: ConnectionServerInfoObserver
     private let errorObserver: ConnectionErrorObserver
@@ -217,7 +217,7 @@ final class NetworkProtectionStatusViewModel: ObservableObject {
     public let enablesUnifiedFeedbackForm: Bool
 
     public init(tunnelController: (VPNConnectionContextProvidingTunnelController & TunnelSessionProvider),
-                entryContextProvider: @escaping () -> VPNConnectionWideEventData.EntryContext,
+                screenSource: VPNConnectionWideEventData.ScreenSource,
                 settings: VPNSettings,
                 statusObserver: ConnectionStatusObserver,
                 serverInfoObserver: ConnectionServerInfoObserver,
@@ -229,7 +229,7 @@ final class NetworkProtectionStatusViewModel: ObservableObject {
                 featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
                 featureDiscovery: FeatureDiscovery = DefaultFeatureDiscovery()) {
         self.tunnelController = tunnelController
-        self.entryContextProvider = entryContextProvider
+        self.screenSource = screenSource
         self.settings = settings
         self.statusObserver = statusObserver
         self.serverInfoObserver = serverInfoObserver
@@ -638,7 +638,7 @@ final class NetworkProtectionStatusViewModel: ObservableObject {
 
     @MainActor
     private func enableNetP() async {
-        await tunnelController.start(entryContext: entryContextProvider())
+        await tunnelController.start(source: screenSource)
     }
 
     @MainActor

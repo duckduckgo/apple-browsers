@@ -124,6 +124,36 @@
 /* No comment provided by engineer. */
 "Switch to Production" = "Treci la producție";
 
+/* Empty state shown when there is no device activity */
+"sync.device.activity.empty" = "Nu ai nicio activitate recentă";
+
+/* Description shown above device activity history */
+"sync.device.activity.intro" = "Dispozitive sincronizate sau eliminate recent:";
+
+/* Activity timestamp for events less than a minute old */
+"sync.device.activity.just.now" = "Chiar acum";
+
+/* Error shown when device activity could not be loaded */
+"sync.device.activity.load.error" = "Activitatea dispozitivului este temporar indisponibilă";
+
+/* Accessibility value for an unreviewed device activity row */
+"sync.device.activity.not.yet.reviewed" = "Încă neverificat";
+
+/* Empty activity state when only the current device is synced */
+"sync.device.activity.only.this.device" = "Doar acest dispozitiv este sincronizat";
+
+/* Activity label for a removed device */
+"sync.device.activity.removed" = "Eliminat";
+
+/* Device Activity row title. First placeholder is the action and second is the device name. */
+"sync.device.activity.row.title" = "%1$@ – %2$@";
+
+/* Activity label for a device that synced */
+"sync.device.activity.synced" = "Sincronizat";
+
+/* Sync device activity screen and settings row title */
+"sync.device.activity.title" = "Activitate dispozitiv";
+
 /* Button title to share link for downloading DuckDuckGo on other devices */
 "sync.get.other.devices.card.button.title" = "Trimite linkul de descărcare";
 
@@ -138,6 +168,75 @@
 
 /* Message included when sharing a url via the system share sheet */
 "sync.get.other.devices.share.link.message" = "Instalează browserul DuckDuckGo pe dispozitivele tale pentru a începe să sincronizezi în siguranță marcajele și datele de completare automată:";
+
+/* Card message; placeholder is the new device's name */
+"sync.new-devices-card.message" = "%@ a fost adăugat la Sync & Backup.";
+
+/* Last item in the device names list; placeholder is the number of additional devices */
+"sync.new-devices-card.more" = "încă %d";
+
+/* Card message; placeholder is a formatted list of new device names */
+"sync.new-devices-card.plural-message" = "%@ au fost adăugate la Sync & Backup.";
+
+/* Title of the Sync settings card for multiple new devices */
+"sync.new-devices-card.plural-title" = "Dispozitive noi sincronizate";
+
+/* Button to open Device Activity from the new-device card */
+"sync.new-devices-card.review" = "Vezi activitatea";
+
+/* Title of the Sync settings card for one new device */
+"sync.new-devices-card.title" = "Dispozitiv nou sincronizat";
+
+/* Explains Sync notifications */
+"sync.notifications.description" = "Primește o notificare de fiecare dată când se adaugă un dispozitiv nou la Sync & Backup.";
+
+/* Button requesting notification permission */
+"sync.notifications.enable" = "Activează notificările";
+
+/* Sync notification setting label */
+"sync.notifications.setting.label" = "Notificări la conexiuni noi";
+
+/* Explains how to enable Sync notifications after permission was denied */
+"sync.notifications.settings.message" = "Activează notificările pentru DuckDuckGo în Setările de sistem pentru a activa notificările pentru dispozitive noi.";
+
+/* Opens app notification settings */
+"sync.notifications.settings.open" = "Accesează setările…";
+
+/* Title shown when notification permission was denied */
+"sync.notifications.settings.title" = "Necesită permisiunea de notificare pentru DuckDuckGo";
+
+/* Sync notification permission card title */
+"sync.notifications.title" = "Notificări la conexiuni noi";
+
+/* Manual pairing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.enter-code.instruction" = "accesează %@ și copiază codul text.";
+
+/* Heading on the enter-code tab when pairing URL instructions are enabled */
+"sync.pairing-url.enter-code.title" = "Completează codul de sincronizare";
+
+/* First pairing URL code-entry and QR-sharing instruction. %@ is the app name, preceded by its icon. Preserve the placeholder. */
+"sync.pairing-url.open-another-app" = "Deschide un alt %@";
+
+/* Heading on the scan-QR tab and intro when pairing URL instructions are enabled */
+"sync.pairing-url.scan.heading" = "Scanează codul QR pentru sincronizare";
+
+/* Scanner instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.scan.instruction" = "Accesează %@ pentru a obține codul QR.";
+
+/* First pairing URL scanner instruction. %@ is the desktop app name, preceded by its icon. Preserve the placeholder and trailing comma. */
+"sync.pairing-url.scan.open-app" = "Deschide %@,";
+
+/* App name in the pairing URL QR-sharing instruction Open another %@, preceded by its icon */
+"sync.pairing-url.show-code.app-name" = "DuckDuckGo";
+
+/* Heading above this device's QR code when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.heading" = "Scanează de pe un alt dispozitiv";
+
+/* QR code sharing instruction. %@ is duck.com/pair, shown in a rounded pill. Preserve the placeholder. */
+"sync.pairing-url.show-code.instruction" = "Accesează %@ și scanează acest cod:";
+
+/* Navigation title of the QR-sharing sheet when pairing URL instructions are enabled */
+"sync.pairing-url.show-code.title" = "Cod QR";
 
 /* Sync passcode required alert - button */
 "sync.passcode.required.alert.go.to.settings.button" = "Mergi la Setări";

@@ -78,7 +78,6 @@ final class NewTabPageAIChatShortcutSettingProvider: NewTabPageAIChatShortcutSet
 
 final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     private enum Key: String {
-        case newTabPageOmnibarMode
         case newTabPageSuggestedPromptsPromptCount
         case newTabPageSuggestedPromptsHidden
     }
@@ -94,6 +93,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     private let keyValueStore: ThrowingKeyValueStoring
+    private let modeStore: NewTabPageOmnibarModeStore
     private let aiChatShortcutSettingProvider: NewTabPageAIChatShortcutSettingProviding
     private let featureFlagger: FeatureFlagger
     private let remoteSettings: AIChatRemoteSettings
@@ -158,6 +158,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
          promptSuggestionsProvider: AIChatPromptSuggestionsProvider? = nil,
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) }) {
         self.keyValueStore = keyValueStore
+        self.modeStore = NewTabPageOmnibarModeStore(keyValueStore: keyValueStore)
         self.promptSuggestionsProvider = promptSuggestionsProvider ?? AIChatPromptSuggestionsProvider(
             keyValueStore: keyValueStore,
             featureFlagger: featureFlagger,
@@ -249,31 +250,13 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             guard isAIChatShortcutEnabled && isAIChatSettingVisible else {
                 return .search
             }
-            return Self.storedMode(in: keyValueStore)
+            return modeStore.mode
         }
         set {
             firePixel(NewTabPagePixel.omnibarModeChanged(mode: newValue == .search ? .search : .duckAI))
-            do {
-                try keyValueStore.set(newValue.rawValue, forKey: Key.newTabPageOmnibarMode.rawValue)
-            } catch {
-                Logger.newTabPageOmnibar.error("Failed to set omnibar mode in keyValueStore: \(error.localizedDescription)")
-            }
+            modeStore.mode = newValue
             modeSubject.send(newValue)
         }
-    }
-
-    /// The mode last picked on the New Tab Page, whether or not Duck.ai is currently offered there.
-    /// Static so it can be read without building a provider.
-    static func storedMode(in keyValueStore: ThrowingKeyValueStoring) -> NewTabPageDataModel.OmnibarMode {
-        do {
-            if let rawValue = try keyValueStore.object(forKey: Key.newTabPageOmnibarMode.rawValue) as? String,
-               let mode = NewTabPageDataModel.OmnibarMode(rawValue: rawValue) {
-                return mode
-            }
-        } catch {
-            Logger.newTabPageOmnibar.error("Failed to retrieve omnibar mode from keyValueStore: \(error.localizedDescription)")
-        }
-        return .search
     }
 
     var isAIChatShortcutEnabled: Bool {

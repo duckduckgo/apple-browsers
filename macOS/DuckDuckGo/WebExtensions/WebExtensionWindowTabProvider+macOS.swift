@@ -218,6 +218,9 @@ final class WebExtensionWindowTabProvider: WebExtensionWindowTabProviding {
                 popupWebView?.appearance = app.effectiveAppearance
             }
         }
+        // WebKit sizes the popover only when the popup's size settles after its page loads. A page that takes
+        // its final size before then, like Bitwarden's, gets the 50x50 minimum, so the popover takes the size here.
+        popupPopover.contentViewController?.preferredContentSize = popupWebView.intrinsicContentSize
         willPresentPopup(popupPopover, for: context)
         popupPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
 

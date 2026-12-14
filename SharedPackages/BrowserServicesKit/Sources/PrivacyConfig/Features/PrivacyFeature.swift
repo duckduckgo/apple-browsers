@@ -652,10 +652,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
 
-    /// macOS only. When on, the onboarding Search/Duck.ai toggle choice also drives the New Tab Page
-    /// search-mode toggle and seeds the duckduckgo.com homepage. Off keeps the choice address-bar only.
-    case onboardingToggleAffectsNtpAndDdg
-
     /// Enables the macOS native "Customize Responses" UI (omnibar + New Tab Page entry points).
     case customizeResponses
 

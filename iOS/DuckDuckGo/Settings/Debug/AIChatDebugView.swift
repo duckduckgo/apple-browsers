@@ -535,6 +535,7 @@ private struct AIChatUsageWarningsSection: View {
                 }
             }
             .foregroundColor(.primary)
+            .accessibilityIdentifier("Debug.DuckAI.UsageWarnings.Seed.\(seed.rawValue)")
         }
     }
 

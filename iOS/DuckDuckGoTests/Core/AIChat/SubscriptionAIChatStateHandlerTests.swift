@@ -85,14 +85,39 @@ final class SubscriptionAIChatStateHandlerTests: XCTestCase {
 
     // MARK: - Entitlements
 
-    func testWhenOnlyEntitlementsChange_onSubscriptionStateChangedIsNotCalled() {
+    func testWhenEntitlementsChange_onSubscriptionStateChangedIsCalled() {
+        let expectation = expectation(description: "onSubscriptionStateChanged called")
+        sut.onSubscriptionStateChanged = {
+            expectation.fulfill()
+        }
+
+        subscriptionManager.sendUpdate(.entitlementsChanged(userInitiated: false))
+
+        waitForExpectations(timeout: 1.0)
+    }
+
+    func testWhenSignInChangesEntitlementsAndAuthenticationTogether_onSubscriptionStateChangedIsCalledOnce() {
+        let expectation = expectation(description: "onSubscriptionStateChanged called once")
+        expectation.assertForOverFulfill = true
+        sut.onSubscriptionStateChanged = {
+            expectation.fulfill()
+        }
+
+        subscriptionManager.sendUpdate(SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: false, entitlements: []))
+        subscriptionManager.sendUpdate(SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: []))
+
+        waitForExpectations(timeout: 1.0)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    }
+
+    func testWhenAPurchaseIsReported_onSubscriptionStateChangedIsNotCalled() {
         let expectation = expectation(description: "onSubscriptionStateChanged not called")
         expectation.isInverted = true
         sut.onSubscriptionStateChanged = {
             expectation.fulfill()
         }
 
-        subscriptionManager.sendUpdate(.entitlementsChanged(userInitiated: false))
+        subscriptionManager.sendUpdate(.purchased(isFreeTrial: false))
 
         waitForExpectations(timeout: 0.5)
     }

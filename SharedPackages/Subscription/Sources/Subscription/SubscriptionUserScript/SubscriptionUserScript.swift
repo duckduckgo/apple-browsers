@@ -200,12 +200,13 @@ final class SubscriptionUserScriptHandler: SubscriptionUserScriptHandling {
         subscriptionManager.subscriptionUpdatesPublisher()
             .filter { update in
                 switch update.event {
-                case .subscriptionChanged, .authenticationChanged:
+                case .subscriptionChanged, .authenticationChanged, .entitlementsChanged:
                     return true
-                case .current, .entitlementsChanged, .purchased:
+                case .current, .purchased:
                     return false
                 }
             }
+            .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.handleSubscriptionChanged()
             }

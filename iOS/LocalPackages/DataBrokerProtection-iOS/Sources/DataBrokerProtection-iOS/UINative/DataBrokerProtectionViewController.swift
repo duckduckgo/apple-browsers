@@ -244,9 +244,13 @@ final public class DataBrokerProtectionViewController: UIViewController {
 
     private func subscribeToSubscriptionChangeNotifications() {
         reloadObserver = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
-            guard case .subscriptionChanged = update.event else { return }
-            // Refresh the web UI under the subscription flow so PIR handshakes with the new auth state.
-            self?.webView.reload()
+            switch update.event {
+            case .subscriptionChanged, .entitlementsChanged:
+                // Refresh the web UI under the subscription flow so PIR handshakes with the new auth state.
+                self?.webView.reload()
+            case .current, .authenticationChanged, .purchased:
+                break
+            }
         }
     }
 

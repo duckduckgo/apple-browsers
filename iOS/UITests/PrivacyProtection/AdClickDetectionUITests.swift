@@ -178,7 +178,9 @@ final class AdClickDetectionUITests: UITestCase {
     }
 
     private func tapPrivacyShield(file: StaticString = #filePath, line: UInt = #line) {
-        let shield = app.browserWindow.buttons["privacy-icon-shield.button"]
+        let shield = app.browserWindow.buttons
+            .matching(NSPredicate(format: "identifier IN %@", ["PrivacyIcon", "privacy-icon-shield.button"]))
+            .firstMatch
         XCTAssertTrue(shield.waitForExistence(timeout: timeout), "Privacy shield button is not visible.", file: file, line: line)
         shield.tapWhenHittable(in: app, file: file, line: line)
     }

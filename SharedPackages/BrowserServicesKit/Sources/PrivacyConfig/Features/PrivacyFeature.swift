@@ -628,12 +628,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case homepageChatSuggestions
 
-    /// macOS only. Routes duck.ai voice-chat microphone permission entirely through native:
-    /// auto-grants per-site mic permission at launch, locks the Permission Center row,
-    /// surfaces a "System microphone disabled" warning when the OS has denied access, and
-    /// presents the Permission Center popover when the FE reports `getUserMedia` failure.
-    case nativeVoicePermissionFlow
-
     /// Displays the Duck.ai shortcut in the iPad browser chrome (tabs bar).
     case iPadChromeShortcut
 

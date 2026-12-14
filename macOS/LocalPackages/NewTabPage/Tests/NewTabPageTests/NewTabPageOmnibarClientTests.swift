@@ -128,6 +128,16 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
         XCTAssertEqual(config.isEligibleForFreeTrial, true)
     }
 
+    @MainActor
+    func testGetConfigFlagsFileAttachmentsUnavailableOnlyWithoutAttachmentLimits() async throws {
+        var config: NewTabPageDataModel.OmnibarConfig = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(config.fileAttachmentsUnavailable, true)
+
+        modelsProvider.attachmentLimits = .init(files: nil, images: nil, tabs: nil)
+        config = try await messageHelper.handleMessage(named: .getConfig)
+        XCTAssertEqual(config.fileAttachmentsUnavailable, false)
+    }
+
     /// The web omnibar sends no focus message, so entering Duck.ai mode is the read trigger.
     @MainActor
     func testUsageLimitsAreReadOnlyWhenTheOmnibarIsInDuckAiMode() async throws {
@@ -1678,6 +1688,7 @@ final class NewTabPageOmnibarClientTests: XCTestCase {
 private final class StubNewTabPageOmnibarModelsProvider: NewTabPageOmnibarModelsProviding {
     var lastFetchedSections: [NewTabPageDataModel.AIModelSection]?
     var isEligibleForFreeTrial = false
+    var attachmentLimits: NewTabPageDataModel.AttachmentLimits?
     let modelsDidChangeSubject = PassthroughSubject<Void, Never>()
     var modelsDidChangePublisher: AnyPublisher<Void, Never> { modelsDidChangeSubject.eraseToAnyPublisher() }
     var onFetch: (() -> Void)?

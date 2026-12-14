@@ -326,6 +326,8 @@ public extension NewTabPageDataModel {
         var imageGenerationModelId: String?
         /// Native-localized chip sets for the row shown under the Duck.ai input. Absent when chips may not show.
         var promptSuggestions: OmnibarPromptSuggestions?
+        /// True when the models fetch left no attachment limits, so the page shows "Attachments unavailable" like the address bar.
+        var fileAttachmentsUnavailable: Bool?
     }
 
     enum OmnibarPromptSuggestionSet: String, Codable, Equatable, CaseIterable {

@@ -1150,6 +1150,7 @@ class OnboardingManagerTests: XCTestCase {
         relaunched.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
 
         XCTAssertEqual(nativePrompts, [.queryPrompt("Plan a day in London", autoSubmit: true, modelId: "claude-sonnet")])
+        XCTAssertEqual(pathStarter.startedModelIDs, ["claude-sonnet"])
         guard case .aiChat(let url, _) = navigationDelegate.tab?.content else {
             return XCTFail("Expected a Duck.ai tab")
         }
@@ -1174,6 +1175,7 @@ class OnboardingManagerTests: XCTestCase {
 
             XCTAssertTrue(nativePrompts.isEmpty, "\(String(describing: saved))")
         }
+        XCTAssertEqual(pathStarter.startedModelIDs, [nil, nil])
     }
 
     @MainActor

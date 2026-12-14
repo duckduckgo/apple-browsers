@@ -510,7 +510,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             }
             // After the tab changes: the Duck.ai path will lock the UI, and a locked window can't replace its tab.
             _ = leaveOnboarding(content: .aiChat(AIChatURLParameters.desktopOnboardingPromptURL(from: aiChatURL(), prompt: text)))
-            pathStarter().startPath(.duckAI, query: text)
+            pathStarter().startPath(.duckAI, query: text, modelID: modelId)
         }
     }
 

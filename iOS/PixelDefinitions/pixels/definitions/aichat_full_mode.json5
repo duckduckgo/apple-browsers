@@ -149,5 +149,12 @@
                 "enum": ["new_chat", "new_voice_chat", "new_image", "new_tab", "new_search", "new_fire_tab"]
             }
         ]
+    },
+    "aichat_header_home_button_tapped": {
+        "description": "Fires when the user taps the home button in the Duck.ai tab's chat header on iPhone. It opens a new tab on Search, like the + menu's New Search, which aichat_header_plus_menu_item_selected counts apart",
+        "owners": ["aataraxiaa"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion", "simplified_prompt_box"]
     }
 }

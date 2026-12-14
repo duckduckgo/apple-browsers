@@ -17,8 +17,7 @@
 //
 
 import PrivacyConfig
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 @testable import SubscriptionUI
 @testable import DuckDuckGo_Privacy_Browser

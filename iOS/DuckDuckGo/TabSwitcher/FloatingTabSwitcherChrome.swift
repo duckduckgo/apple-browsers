@@ -116,7 +116,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     private lazy var editMenuButton: FloatingTabSwitcherMenuButton = {
         let button = FloatingTabSwitcherMenuButton()
         button.configuration = .plain()
-        button.configuration?.image = menuImage
+        button.configuration?.image = DesignSystemImages.Glyphs.Size24.menuDotsHorizontal
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = UserText.actionGenericEdit
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -144,7 +144,7 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
 
     private lazy var multiSelectMenuItem = UIBarButtonItem(
         title: nil,
-        image: menuImage,
+        image: DesignSystemImages.Glyphs.Size24.menuDotsHorizontal,
         primaryAction: nil,
         menu: UIMenu(children: []))
 
@@ -496,13 +496,6 @@ final class FloatingTabSwitcherChrome: TabSwitcherChrome {
     }
 
     // MARK: - Private
-
-    private var menuImage: UIImage {
-        if #available(iOS 26.0, *) {
-            return DesignSystemImages.Glyphs.Size24.menuDotsHorizontal
-        }
-        return DesignSystemImages.Glyphs.Size24.moreApple
-    }
 
     private func setToolbarItems(_ items: [UIBarButtonItem]) {
         if items.isEmpty {

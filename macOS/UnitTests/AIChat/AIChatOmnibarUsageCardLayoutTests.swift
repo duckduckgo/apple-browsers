@@ -23,10 +23,9 @@ import FeatureFlags_macOS
 @_spi(Testing) import Persistence
 import PrivacyConfig
 import PrivacyConfigTestsUtils
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
-@testable import Subscription
 
 /// The band the host reserves for the card and the card itself must agree from the first open: the
 /// Terms of Service disclaimer is required before anything else ever resolves the card.
@@ -169,6 +168,76 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         drainMainQueue()
 
         XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenAPickedPageIsTooLargeThenTheFileTooLargeErrorStaysUntilAPickReadsFineAndSendStaysEnabled() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let sendButton = try XCTUnwrap(submitButton(in: container.view))
+        container.omnibarController.updateText("summarize")
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
+        wait(for: [pastTemporaryLifetime], timeout: 5)
+
+        XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30MB."])
+        XCTAssertFalse(card.isHidden)
+        XCTAssertTrue(sendButton.isEnabled)
+
+        container.omnibarController.onTabReadFinished?(nil)
+        drainMainQueue()
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAPickedPageIsTooLargeThenAnOverCapCountStillShows() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        let tabs = (0...AIChatOmnibarController.maxTabAttachments).map { _ in AIChatTabAttachment(id: UUID().uuidString, title: "Tab", url: URL(string: "https://example.com")!, favicon: nil) }
+        container.omnibarController.persistTabAttachmentsToActiveTab(tabs)
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), [UserText.aiChatAttachmentTabCountLimit(maxTabs: AIChatOmnibarController.maxTabAttachments)])
+    }
+
+    func testWhenTheTermsOfServiceAreRequiredThenTheFileTooLargeErrorDoesNotReplaceThem() throws {
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenPageContextErrorsTurnOffThenTheFileTooLargeErrorClears() throws {
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = false
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAPickedPageCannotBeReadThenTheUnreadableErrorShows() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
+        drainMainQueue()
+
+        XCTAssertEqual(visibleTexts(in: card), ["This page can't be read. Try adding it again."])
     }
 
     func testWhenPasteTextIsOffThenARejectionKeepsShowingInTheLabelAboveTheChips() throws {

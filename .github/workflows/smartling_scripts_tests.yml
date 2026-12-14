@@ -7,6 +7,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'scripts/smartling/**'
+      - 'scripts/translation-pr-checks/**'
       - '.github/workflows/smartling_scripts_tests.yml'
 
 permissions:
@@ -36,4 +37,6 @@ jobs:
         run: pip install aiohttp
 
       - name: Run tests
-        run: python -m unittest discover -s scripts/smartling/tests -v
+        run: |
+          python -m unittest discover -s scripts/smartling/tests -v
+          python -m unittest discover -s scripts/translation-pr-checks/tests -v

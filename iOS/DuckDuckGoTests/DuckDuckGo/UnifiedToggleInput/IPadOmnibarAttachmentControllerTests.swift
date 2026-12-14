@@ -22,7 +22,7 @@ import Combine
 import DesignResourcesKit
 import FeatureFlags_iOS
 @_spi(Testing) import PixelKit
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import UIKit
 import XCTest
 @testable import DuckDuckGo
@@ -886,18 +886,10 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
         XCTAssertTrue(view.attachmentsStripView.attachments.isEmpty)
     }
 
-    func testPasteWithFeatureOffStaysInline() throws {
-        let (controller, view) = try makeController(flags: [])
-        expand(controller, view)
-
-        XCTAssertTrue(paste(text(length: 4_100), into: controller, view))
-        XCTAssertTrue(view.attachmentsStripView.attachments.isEmpty)
-    }
-
     // MARK: - Over the limit
 
     func testOverLimitShowsErrorAloneOverTermsBlocksSendAndKeepsReturnAsNewLine() throws {
-        let (controller, view) = try makeController(flags: [.unifiedToggleInputPastedText, .duckAINativeTermsOfService])
+        let (controller, view) = try makeController(flags: [.duckAINativeTermsOfService])
         let delegate = MockOmniBarDelegate()
         controller.omniDelegate = delegate
         expand(controller, view)
@@ -1129,7 +1121,7 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
         return nil
     }
 
-    private func makeController(flags: [FeatureFlag] = [.unifiedToggleInputPastedText]) throws -> (DefaultOmniBarViewController, DefaultOmniBarView) {
+    private func makeController(flags: [FeatureFlag] = []) throws -> (DefaultOmniBarViewController, DefaultOmniBarView) {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = flags
         let controller = DefaultOmniBarViewController(

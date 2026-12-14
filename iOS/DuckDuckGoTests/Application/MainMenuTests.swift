@@ -22,7 +22,6 @@ import Combine
 import Core
 import CoreData
 import DesignResourcesKitIcons
-import FeatureFlags_iOS
 @_spi(Testing) import Persistence
 import Testing
 import UIKit
@@ -111,39 +110,19 @@ struct MainMenuTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func flagUpdatesRebuildOffOnOffAndIgnoreUnchangedValues() async throws {
-        let flagger = MockFeatureFlagger()
-        var rebuildCount = 0
-        let (rebuilds, continuation) = AsyncStream<Void>.makeStream()
-        var iterator = rebuilds.makeAsyncIterator()
-        let service = MainMenuService(featureFlagger: flagger, idiom: .pad,
-                                      rebuildDelay: .milliseconds(1)) {
-            rebuildCount += 1
-            continuation.yield(())
-        }
-        #expect(service.spec.removedMenus.isEmpty)
-        for enabled in [true, false] {
-            flagger.enabledFeatureFlags = enabled ? [.ipadMenuBar] : []
-            flagger.triggerUpdate()
-            _ = await iterator.next()
-            #expect(service.spec.removedMenus == (registersInMenuBar(enabled: enabled, idiom: .pad) ? [.format] : []))
-        }
-        #expect(rebuildCount == 2)
-        flagger.triggerUpdate()
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(rebuildCount == 2)
+    func iPadServiceSpecMatchesMenuBarAvailability() {
+        let service = MainMenuService(idiom: .pad, rebuildDelay: .milliseconds(1)) {}
+        let inMenuBar = registersInMenuBar(enabled: true, idiom: .pad)
+        #expect(service.spec.shortcutRegistration == (inMenuBar ? .menu : .responder))
+        #expect(service.spec.removedMenus == (inMenuBar ? [.format] : []))
     }
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func iPhoneDoesNotRebuildWhenIPadFlagChanges() async throws {
-        let flagger = MockFeatureFlagger()
+    func iPhoneDoesNotRebuild() async throws {
         var rebuildCount = 0
-        let service = MainMenuService(featureFlagger: flagger, idiom: .phone,
+        let service = MainMenuService(idiom: .phone,
                                       rebuildDelay: .milliseconds(1)) { rebuildCount += 1 }
-        #expect(service.spec.shortcutRegistration == .legacy)
-        flagger.enabledFeatureFlags = [.ipadMenuBar]
-        flagger.triggerUpdate()
         service.requestRebuild()
         try await Task.sleep(for: .milliseconds(30))
         #expect(rebuildCount == 0)
@@ -183,9 +162,8 @@ struct MainMenuTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [5, 12])
-    func commandNineSelectsLastTabOnlyInNewMode(count: Int) {
-        #expect(MainMenuSpec.tabIndex(number: 9, count: count, menuEnabled: true) == count - 1)
-        #expect(MainMenuSpec.tabIndex(number: 9, count: count, menuEnabled: false) == (count >= 9 ? 8 : nil))
+    func commandNineSelectsLastTab(count: Int) {
+        #expect(MainMenuSpec.tabIndex(number: 9, count: count) == count - 1)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -274,12 +252,10 @@ struct MainMenuTests {
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func duckAISettingsChangeRebuildsMenu() async {
-        let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.ipadMenuBar]
         let notificationCenter = NotificationCenter()
         let (rebuilds, continuation) = AsyncStream<Void>.makeStream()
         var iterator = rebuilds.makeAsyncIterator()
-        let service = MainMenuService(featureFlagger: flagger, idiom: .pad, notificationCenter: notificationCenter,
+        let service = MainMenuService(idiom: .pad, notificationCenter: notificationCenter,
                                       rebuildDelay: .milliseconds(1)) { continuation.yield(()) }
         notificationCenter.post(name: .aiChatSettingsChanged, object: nil)
         _ = await iterator.next()
@@ -347,12 +323,10 @@ struct MainMenuTests {
         let settings = AppSettingsMock()
         settings.favoritesDisplayMode = .displayNative(.mobile)
         let bookmarks = MainMenuBookmarks(database: database, appSettings: settings, notificationCenter: notifications)
-        let flagger = MockFeatureFlagger()
-        flagger.enabledFeatureFlags = [.ipadMenuBar]
         var rebuildCount = 0
         let (rebuilds, continuation) = AsyncStream<Void>.makeStream()
         var iterator = rebuilds.makeAsyncIterator()
-        let service = MainMenuService(featureFlagger: flagger, idiom: .pad, contextProvider: { .init(favorites: bookmarks.favorites) },
+        let service = MainMenuService(idiom: .pad, contextProvider: { .init(favorites: bookmarks.favorites) },
                                       rebuildTriggers: [bookmarks.changes], notificationCenter: notifications, rebuildDelay: .milliseconds(1)) {
             rebuildCount += 1
             continuation.yield(())

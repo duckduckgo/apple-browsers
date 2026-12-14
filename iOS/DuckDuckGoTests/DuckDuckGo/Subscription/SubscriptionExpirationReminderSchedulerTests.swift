@@ -22,8 +22,7 @@ import UIKit
 import UserNotifications
 @testable import Core
 @testable import DuckDuckGo
-import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 @_spi(Testing) import PixelKit
 
 final class SubscriptionExpirationReminderSchedulerTests: XCTestCase {

@@ -745,7 +745,7 @@ private final class CapturingWebExtensionPixelFiring: WebExtensionPixelFiring {
 
     func fire(_ event: WebExtensionPixelEvent) {
         switch event {
-        case .cpmMessagingBreakage(_, let tabs):
+        case .cpmMessagingBreakage(let tabs):
             breakages.append(tabs)
         case .cpmMessagingBreakagePersistent:
             persistentCount += 1

@@ -316,10 +316,7 @@ class AutoconsentMessageProtocolTests: XCTestCase {
 
         let cookieConsentInfo = try cookieConsentInfoDictionary(from: delegate.receivedConsentStatuses.last)
         XCTAssertEqual(cookieConsentInfo["consentManaged"] as? Bool, false)
-        XCTAssertEqual(cookieConsentInfo["cpmDashboardState"] as? String, "applied")
         XCTAssertEqual(cookieConsentInfo["cpmStage"] as? String, "init_received")
-        XCTAssertEqual(cookieConsentInfo["cpmQueueSize"] as? Int, 0)
-        XCTAssertEqual(cookieConsentInfo["cpmExtensionDroppedCallbacks"] as? Int, 0)
         XCTAssertEqual(cookieConsentInfo["cpmExtensionLoaded"] as? Bool, false)
         XCTAssertEqual(cookieConsentInfo["cpmConfigVersion"] as? String, "123456789")
     }
@@ -334,10 +331,7 @@ class AutoconsentMessageProtocolTests: XCTestCase {
 
         let cookieConsentInfo = try cookieConsentInfoDictionary(from: delegate.receivedConsentStatuses.last)
         XCTAssertEqual(cookieConsentInfo["consentManaged"] as? Bool, false)
-        XCTAssertEqual(cookieConsentInfo["cpmDashboardState"] as? String, "applied")
         XCTAssertEqual(cookieConsentInfo["cpmStage"] as? String, "setting_disabled")
-        XCTAssertEqual(cookieConsentInfo["cpmQueueSize"] as? Int, 0)
-        XCTAssertEqual(cookieConsentInfo["cpmExtensionDroppedCallbacks"] as? Int, 0)
         XCTAssertEqual(cookieConsentInfo["cpmExtensionLoaded"] as? Bool, false)
         XCTAssertEqual(cookieConsentInfo["cpmConfigVersion"] as? String, "123456789")
     }
@@ -352,16 +346,13 @@ class AutoconsentMessageProtocolTests: XCTestCase {
 
         let cookieConsentInfo = try cookieConsentInfoDictionary(from: delegate.receivedConsentStatuses.last)
         XCTAssertEqual(cookieConsentInfo["consentManaged"] as? Bool, false)
-        XCTAssertEqual(cookieConsentInfo["cpmDashboardState"] as? String, "applied")
         XCTAssertEqual(cookieConsentInfo["cpmStage"] as? String, "site_disabled")
-        XCTAssertEqual(cookieConsentInfo["cpmQueueSize"] as? Int, 0)
-        XCTAssertEqual(cookieConsentInfo["cpmExtensionDroppedCallbacks"] as? Int, 0)
         XCTAssertEqual(cookieConsentInfo["cpmExtensionLoaded"] as? Bool, false)
         XCTAssertEqual(cookieConsentInfo["cpmConfigVersion"] as? String, "123456789")
     }
 
     @MainActor
-    func testWhenLegacyLifecycleProgressesThenPublishesCPMStagesAndErrors() throws {
+    func testWhenLegacyLifecycleProgressesThenPublishesCPMStages() throws {
         let delegate = MockAutoconsentUserScriptDelegate()
         userScript.delegate = delegate
 
@@ -375,10 +366,9 @@ class AutoconsentMessageProtocolTests: XCTestCase {
         XCTAssertEqual(cookieConsentInfo["cpmStage"] as? String, "optout_failed")
         XCTAssertEqual(cookieConsentInfo["optoutFailed"] as? Bool, true)
 
+        let publishedStatusCount = delegate.receivedConsentStatuses.count
         sendAutoconsentError()
-        cookieConsentInfo = try cookieConsentInfoDictionary(from: delegate.receivedConsentStatuses.last)
-        XCTAssertEqual(cookieConsentInfo["cpmErrors"] as? String, "multiple_cmps")
-        XCTAssertEqual(cookieConsentInfo["optoutFailed"] as? Bool, true)
+        XCTAssertEqual(delegate.receivedConsentStatuses.count, publishedStatusCount)
 
         sendAutoconsentDone(cmp: "TestCMP", url: "https://example.com", isCosmetic: false)
         cookieConsentInfo = try cookieConsentInfoDictionary(from: delegate.receivedConsentStatuses.last)

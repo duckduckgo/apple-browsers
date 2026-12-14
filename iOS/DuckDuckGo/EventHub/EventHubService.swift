@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Combine
 import EventHub
 import Foundation
@@ -35,7 +36,7 @@ final class EventHubService {
     /// - Parameters:
     ///   - keyValueStore: EventHub's own persistence. `nil` if the dedicated store could not be opened;
     ///     telemetry then runs in memory only.
-    ///   - consentStore: the app store holding the YouTube opt-ins the consent gate reads. Deliberately
+    ///   - consentStore: the app store holding the YouTube and Segment Skip opt-ins the consent gates read. Deliberately
     ///     separate from `keyValueStore`, which holds only EventHub's period state.
     init(privacyConfigurationManager: PrivacyConfigurationManaging,
          keyValueStore: ThrowingKeyValueStoring?,
@@ -62,7 +63,8 @@ final class EventHubService {
             featureEnabledPublisher: enabledSubject.eraseToAnyPublisher(),
             featureSettingsPublisher: settingsSubject.eraseToAnyPublisher(),
             consentRequirements: [
-                YouTubeAdBlockingTelemetryConsentRequirement(keyValueStore: consentStore)
+                YouTubeAdBlockingTelemetryConsentRequirement(keyValueStore: consentStore),
+                SegmentSkipTelemetryConsentRequirement(isGrantedPublisher: SegmentSkipPreferences(store: consentStore).isAnalyticsGrantedPublisher)
             ],
             eventMapping: debugEvents
         )

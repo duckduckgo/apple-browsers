@@ -105,7 +105,8 @@ public class DataBrokerProtectionAgentManagerProvider {
         let jobQueue = OperationQueue()
         let jobProvider = BrokerProfileJobProvider()
         let mismatchCalculator = DefaultMismatchCalculator(database: dataManager.database,
-                                                           pixelHandler: sharedPixelsHandler)
+                                                           pixelHandler: sharedPixelsHandler,
+                                                           settings: dbpSettings)
 
         let emailConfirmationJobProvider = EmailConfirmationJobProvider()
         let queueManager = JobQueueManager(jobQueue: jobQueue,
@@ -713,7 +714,7 @@ extension DataBrokerProtectionAgentManager: DataBrokerProtectionAgentAssistedOpt
         }
         setUpAssistedOptOuts()
         do {
-            return AssistedOptOutList(optOuts: try await assistedOptOutQueue?.assistedOptOuts() ?? [])
+            return try await assistedOptOutQueue?.assistedOptOutList() ?? AssistedOptOutList(optOuts: [])
         } catch {
             Logger.dataBrokerProtection.error("Assisted opt-out list failed")
             return nil

@@ -430,7 +430,7 @@
     "m_web_extension_daily_ad_blocking_state": {
         "description": "Fires once daily to report whether YouTube ad blocking is currently enabled (feature flag on and user opted in).",
         "owners": ["miasma13"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -443,6 +443,17 @@
                 "key": "analytics_enabled",
                 "type": "string",
                 "description": "Whether the user opted in to anonymous breakage reports for YouTube ad blocking (true/false)"
+            },
+            {
+                "key": "segment_skip_status",
+                "type": "string",
+                "description": "The Segment Skip mode in effect; off while the feature is off",
+                "enum": ["ask", "skip", "off"]
+            },
+            {
+                "key": "segment_skip_analytics_enabled",
+                "type": "boolean",
+                "description": "Whether the user opted in to anonymous Segment Skip breakage reports and Segment Skip is on; false while the feature is off"
             }
         ]
     },
@@ -509,12 +520,6 @@
         "triggers": ["feature_lifecycle", "exception"],
         "parameters": [
             "appVersion",
-            {
-                "key": "last_stage",
-                "type": "string",
-                "enum": ["none", "background_received", "config_read", "settings_checked", "site_checked", "response_sent"],
-                "description": "Optional: present only while the cpmInitProgress subfeature is on. Furthest init step the extension reported for the silent tab's page: the background received init, read its configuration, read the user setting, checked the site, or answered the page's init (response_sent). None means no step was reported or attributable to the tab. Marks travel over the same native channel that can fail, so none cannot distinguish a lost report from an init that never started. A mark is never counted as an answer. Temporary: removed when the investigation of failures after the background wakes is closed."
-            },
             {
                 "key": "tabs",
                 "type": "string",

@@ -211,3 +211,16 @@ final class PageTranslationBridge: NSObject, Subfeature {
 
 // In an extension, so the protocol's @MainActor isn't inferred for the whole class.
 extension PageTranslationBridge: PageTranslationBridging {}
+
+extension WKWebView {
+
+    /// Our script world survives the back-forward cache but not a reload, and the page can't read it.
+    func markTranslatedPage(_ id: String) {
+        evaluateJavaScript("window.ddgTranslatedPageID = '\(id)'", in: nil, in: .defaultClient)
+    }
+
+    func translatedPageID() async -> String? {
+        let id = try? await evaluateJavaScript("String(window.ddgTranslatedPageID ?? '')", in: nil, contentWorld: .defaultClient) as? String
+        return id?.isEmpty == false ? id : nil
+    }
+}

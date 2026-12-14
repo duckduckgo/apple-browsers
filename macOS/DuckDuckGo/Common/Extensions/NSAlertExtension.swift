@@ -184,19 +184,13 @@ extension NSAlert {
         return alert
     }
 
-    static func syncCloseSetupConfirmation(isImprovedPairingFlowEnabled: Bool) -> NSAlert {
+    static func syncCloseSetupConfirmation() -> NSAlert {
         let alert = NSAlert()
         alert.informativeText = UserText.syncCloseSetupConfirmationMessage
         alert.alertStyle = .informational
-        if isImprovedPairingFlowEnabled {
-            alert.messageText = UserText.syncCloseSetupConfirmationTitleImproved
-            alert.addButton(withTitle: UserText.syncCloseSetupConfirmationConfirmActionImproved)
-            alert.addButton(withTitle: UserText.syncCloseSetupConfirmationGoBackActionImproved)
-        } else {
-            alert.messageText = UserText.syncCloseSetupConfirmationTitle
-            alert.addButton(withTitle: UserText.syncCloseSetupConfirmationAction)
-            alert.addButton(withTitle: UserText.cancel)
-        }
+        alert.messageText = UserText.syncCloseSetupConfirmationTitleImproved
+        alert.addButton(withTitle: UserText.syncCloseSetupConfirmationConfirmActionImproved)
+        alert.addButton(withTitle: UserText.syncCloseSetupConfirmationGoBackActionImproved)
         return alert
     }
 

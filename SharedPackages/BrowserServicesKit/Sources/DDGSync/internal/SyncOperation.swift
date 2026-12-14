@@ -121,6 +121,7 @@ final class SyncOperation: Operation, @unchecked Sendable {
                 try await sync(fetchOnly: false)
 
                 for customOperation in customOperations {
+                    try checkCancellation()
                     try await customOperation.run()
                 }
 

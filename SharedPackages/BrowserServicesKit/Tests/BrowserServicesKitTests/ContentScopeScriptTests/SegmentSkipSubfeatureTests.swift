@@ -30,17 +30,20 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
 
     private var preferences: SegmentSkipPreferences!
     private var isFeatureFlagOn = true
+    private var mayHaveSegments: (String) -> Bool = { _ in true }
 
     override func setUp() async throws {
         try await super.setUp()
         preferences = SegmentSkipPreferences(store: InMemoryKeyValueStore(), notificationCenter: NotificationCenter())
+        // The setting defaults to off, which would skip every lookup.
+        preferences.setting = .askToSkip
     }
 
     private func makeSubfeature(provider: SegmentSkipSegmentsProvider = SegmentSkipSegmentsProvider(load: { _ in
         XCTFail("Unexpected lookup")
         throw URLError(.badURL)
     })) -> Subfeature {
-        Subfeature(segmentsProvider: provider, preferences: preferences, isFeatureFlagOn: { self.isFeatureFlagOn })
+        Subfeature(segmentsProvider: provider, preferences: preferences, isFeatureFlagOn: { self.isFeatureFlagOn }, mayHaveSegments: { self.mayHaveSegments($0) })
     }
 
     private func getSegments(_ subfeature: Subfeature, params: [String: any Sendable]) async throws -> [SegmentSkipSegmentsProvider.Segment] {
@@ -82,8 +85,13 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
     // MARK: - getSegments
 
     func testGetSegmentsResolvesToEmptyWhenLookupFails() async throws {
-        let provider = SegmentSkipSegmentsProvider(load: { _ in throw URLError(.notConnectedToInternet) })
+        let lookedUp = expectation(description: "Lookup attempted")
+        let provider = SegmentSkipSegmentsProvider(load: { _ in
+            lookedUp.fulfill()
+            throw URLError(.notConnectedToInternet)
+        })
         let segments = try await getSegments(makeSubfeature(provider: provider), params: ["videoID": "dQw4w9WgXcQ"])
+        await fulfillment(of: [lookedUp], timeout: 1)
         XCTAssertEqual(segments, [])
     }
 
@@ -94,19 +102,31 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
     }
 
     func testGetSegmentsAnswersEmptyWithoutLookupWhenSettingIsOff() async throws {
-        preferences.isEnabled = false
+        preferences.setting = .off
         let segments = try await getSegments(makeSubfeature(), params: ["videoID": "dQw4w9WgXcQ"])
         XCTAssertEqual(segments, [])
     }
 
+    func testGetSegmentsAnswersEmptyWithoutLookupWhenVideoIsNotInPrefixList() async throws {
+        preferences.setting = .always
+        var checkedVideoIDs: [String] = []
+        mayHaveSegments = { checkedVideoIDs.append($0); return false }
+        let segments = try await getSegments(makeSubfeature(), params: ["videoID": "dQw4w9WgXcQ"])
+        XCTAssertEqual(segments, [])
+        XCTAssertEqual(checkedVideoIDs, ["dQw4w9WgXcQ"])
+    }
+
     func testGetSegmentsIgnoresCategoriesSentByThePage() async throws {
+        let lookedUp = expectation(description: "Lookup made")
         let provider = SegmentSkipSegmentsProvider(load: { request in
+            defer { lookedUp.fulfill() }
             let url = request.url!.absoluteString
             XCTAssertTrue(url.contains("%22sponsor%22"), url)
             XCTAssertFalse(url.contains("selfpromo"), url)
             return (Data("[]".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         })
         _ = try await getSegments(makeSubfeature(provider: provider), params: ["videoID": "dQw4w9WgXcQ", "categories": ["selfpromo"]])
+        await fulfillment(of: [lookedUp], timeout: 1)
     }
 
     func testGetSegmentsWithBadParamsThrowsSoBrokerRepliesWithError() async throws {
@@ -122,18 +142,19 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
 
     func testGetConfigReflectsFlagSettingAndSkipMode() async throws {
         let subfeature = makeSubfeature()
+        preferences.setting = .askToSkip
         let enabled = try await getConfig(subfeature)
         XCTAssertEqual(enabled, .init(enabled: true, skipMode: "manual", version: 1))
 
-        preferences.skipMode = .auto
+        preferences.setting = .always
         let auto = try await getConfig(subfeature)
         XCTAssertEqual(auto, .init(enabled: true, skipMode: "auto", version: 1))
 
-        preferences.isEnabled = false
+        preferences.setting = .off
         let settingOff = try await getConfig(subfeature)
-        XCTAssertFalse(settingOff.enabled)
+        XCTAssertEqual(settingOff, .init(enabled: false, skipMode: "manual", version: 1))
 
-        preferences.isEnabled = true
+        preferences.setting = .askToSkip
         isFeatureFlagOn = false
         let flagOff = try await getConfig(subfeature)
         XCTAssertFalse(flagOff.enabled)
@@ -155,7 +176,7 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
             XCTAssertFalse(js.contains(#""version""#), js)
             pushed.fulfill()
         }
-        preferences.skipMode = .auto
+        preferences.setting = .always
 
         await fulfillment(of: [pushed], timeout: 1)
     }
@@ -175,7 +196,7 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
         let handler = try XCTUnwrap(subfeature.handler(forMethodNamed: "getSegments"))
         _ = try await handler(["videoID": "dQw4w9WgXcQ"], WKScriptMessage.mock(name: "getSegments", body: [:], webView: webView))
 
-        preferences.skipMode = .auto
+        preferences.setting = .always
 
         await fulfillment(of: [unexpectedPush], timeout: 1)
     }

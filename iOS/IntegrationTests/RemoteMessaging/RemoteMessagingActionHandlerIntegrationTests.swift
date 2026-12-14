@@ -34,6 +34,7 @@ struct RemoteMessagingActionHandlerIntegrationTests {
             (.settings, \MockMessageNavigationDelegate.didCallSegueToSettings),
             (.duckAISettings, \MockMessageNavigationDelegate.didCallSegueToAIChatSettings),
             (.feedback, \MockMessageNavigationDelegate.didCallSegueToFeedback),
+            (.subscriptionSettings, \MockMessageNavigationDelegate.didCallSegueToSubscriptionSettings),
         ] as [(NavigationTarget, KeyPath<MockMessageNavigationDelegate, Bool>)]
 
     )
@@ -54,7 +55,7 @@ struct RemoteMessagingActionHandlerIntegrationTests {
     @Test(
         "Check Navigation Passes Presentation Style To Delegate",
         arguments:
-            [.sync, .settings, .settingsGeneral, .duckAISettings, .feedback, .importPasswords] as [NavigationTarget],
+            [.sync, .settings, .settingsGeneral, .duckAISettings, .feedback, .importPasswords, .subscriptionSettings] as [NavigationTarget],
             [.dismissModalsAndPresentFromRoot, .withinCurrentContext] as [PresentationContext.Style]
     )
     func navigationActionPassesPresentationStyleToDelegate(navigationTarget: NavigationTarget, presentationStyle: PresentationContext.Style) async throws {

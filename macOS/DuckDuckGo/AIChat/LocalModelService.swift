@@ -57,6 +57,8 @@ extension AIChatDownloadableLocalModel {
             AIChatLocalModelDownloader.installedFileURL(in: directory, spec: spec)
         }
         return AIChatDownloadableLocalModel(engine: engine,
-                                            installer: AIChatLocalModelDownloader(spec: spec, directory: directory))
+                                            installer: AIChatLocalModelDownloader(spec: spec,
+                                                                                  directory: directory,
+                                                                                  instrumentation: LocalModelPixelInstrumentation()))
     }
 }

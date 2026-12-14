@@ -48,6 +48,7 @@ struct ProductionDependencies: SyncDependencies {
         keyValueStore: ThrowingKeyValueStoring,
         errorEvents: EventMapping<SyncError>,
         unifiedDeviceListEvents: EventMapping<UnifiedDeviceListEvent>? = nil,
+        auditLogEvents: EventMapping<SyncAuditLogReadEvent>? = nil,
         syncFeatureFlags: any SyncFeatureFlagProviding,
         shouldPreserveAccountWhenSyncDisabled: @escaping () -> Bool = { false }
     ) {
@@ -59,6 +60,7 @@ struct ProductionDependencies: SyncDependencies {
                   privacyConfigurationManager: privacyConfigurationManager,
                   errorEvents: errorEvents,
                   unifiedDeviceListEvents: unifiedDeviceListEvents,
+                  auditLogEvents: auditLogEvents,
                   syncFeatureFlags: syncFeatureFlags,
                   shouldPreserveAccountWhenSyncDisabled: shouldPreserveAccountWhenSyncDisabled)
     }
@@ -72,6 +74,7 @@ struct ProductionDependencies: SyncDependencies {
         privacyConfigurationManager: PrivacyConfigurationManaging,
         errorEvents: EventMapping<SyncError>,
         unifiedDeviceListEvents: EventMapping<UnifiedDeviceListEvent>? = nil,
+        auditLogEvents: EventMapping<SyncAuditLogReadEvent>? = nil,
         syncFeatureFlags: any SyncFeatureFlagProviding,
         shouldPreserveAccountWhenSyncDisabled: @escaping () -> Bool
     ) {
@@ -117,6 +120,7 @@ struct ProductionDependencies: SyncDependencies {
                                  accountInfoKeyFactory: accountInfoKeyFactory,
                                  deviceInfoCodec: deviceInfoCodec,
                                  unifiedDeviceListEvents: self.unifiedDeviceListEvents,
+                                 auditLogEvents: auditLogEvents,
                                  isScopedAccessCredentialsEnabled: { syncFeatureFlags.isScopedAccessCredentialsEnabled() },
                                  canWriteUnifiedDeviceList: { syncFeatureFlags.canWriteUnifiedDeviceList() },
                                  canReadUnifiedDeviceList: { syncFeatureFlags.canReadUnifiedDeviceList() })

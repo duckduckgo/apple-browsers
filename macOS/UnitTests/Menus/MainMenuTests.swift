@@ -22,7 +22,7 @@ import FeatureFlags_macOS
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
-import SubscriptionTestingUtilities
+@_spi(Testing) import Subscription
 import XCTest
 
 @testable import Configuration

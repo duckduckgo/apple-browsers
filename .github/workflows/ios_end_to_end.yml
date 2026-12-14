@@ -426,25 +426,34 @@ jobs:
         if echo "$artifacts" | grep -E '^failure-marker-e2e-internal' >/dev/null; then
           has_internal=true
         fi
-        echo "has_production=$has_production" >> "$GITHUB_OUTPUT"
-        echo "has_internal=$has_internal" >> "$GITHUB_OUTPUT"
-        echo "Detected production failures: $has_production"
-        echo "Detected internal failures: $has_internal"
+        case "$has_production:$has_internal" in
+          true:true)  failed_modes='production + internal' ;;
+          true:false) failed_modes='production only' ;;
+          false:true) failed_modes='internal only' ;;
+          *)          failed_modes='' ;;
+        esac
+        echo "failed_modes=$failed_modes" >> "$GITHUB_OUTPUT"
 
-    - name: Create Asana task for production-mode failures
-      if: steps.detect.outputs.has_production == 'true'
+    - name: Create Asana task
+      if: steps.detect.outputs.failed_modes != ''
+      env:
+        ASANA_ACCESS_TOKEN: ${{ secrets.ASANA_ACCESS_TOKEN }}
+        ASANA_WORKSPACE_ID: ${{ vars.ASANA_WORKSPACE_ID }}
+        ASANA_PROJECT_ID: ${{ vars.GH_ASANA_IOS_APP_PROJECT_ID }}
+        ASANA_TASK_NAME: GH Workflow Failure - End to end tests (${{ steps.detect.outputs.failed_modes }})
+        ASANA_TASK_NOTES: >-
+          The iOS End-to-End tests workflow failed. See https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}.
+          For instructions, see https://app.asana.com/0/0/1206423571874502/f.
+          ${{ contains(steps.detect.outputs.failed_modes, 'internal') && 'Share internal-mode failures with the feature owner before enabling the feature in production.' || '' }}
       run: |
+        payload=$(jq -n \
+          --arg name "$ASANA_TASK_NAME" \
+          --arg workspace "$ASANA_WORKSPACE_ID" \
+          --arg project "$ASANA_PROJECT_ID" \
+          --arg notes "$ASANA_TASK_NOTES" \
+          '{data: {name: $name, workspace: $workspace, projects: [$project], notes: $notes}}')
         curl -s "https://app.asana.com/api/1.0/tasks" \
           --header "Accept: application/json" \
-          --header "Authorization: Bearer ${{ secrets.ASANA_ACCESS_TOKEN }}" \
+          --header "Authorization: Bearer $ASANA_ACCESS_TOKEN" \
           --header "Content-Type: application/json" \
-          --data ' { "data": { "name": "GH Workflow Failure - End to end tests", "workspace": "${{ vars.ASANA_WORKSPACE_ID }}", "projects": [ "${{ vars.GH_ASANA_IOS_APP_PROJECT_ID }}" ], "notes" : "The end to end workflow has failed in production user mode. See https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}. For instructions on how to handle the failure(s), check https://app.asana.com/0/0/1206423571874502/f" } }'
-
-    - name: Create Asana task for internal-mode failures
-      if: steps.detect.outputs.has_internal == 'true'
-      run: |
-        curl -s "https://app.asana.com/api/1.0/tasks" \
-          --header "Accept: application/json" \
-          --header "Authorization: Bearer ${{ secrets.ASANA_ACCESS_TOKEN }}" \
-          --header "Content-Type: application/json" \
-          --data ' { "data": { "name": "GH Workflow Failure - End to end tests (internal mode, advance warning)", "workspace": "${{ vars.ASANA_WORKSPACE_ID }}", "projects": [ "${{ vars.GH_ASANA_IOS_APP_PROJECT_ID }}" ], "notes" : "The internal-mode end to end nightly leg has failed. This is an advance warning for a feature still gated to internal users; surface to the feature owner before the production flag flip. See https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}." } }'
+          --data "$payload"

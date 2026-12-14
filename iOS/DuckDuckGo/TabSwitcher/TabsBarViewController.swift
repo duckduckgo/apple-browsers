@@ -37,6 +37,8 @@ protocol TabsBarDelegate: NSObjectProtocol {
     func tabsBar(_ controller: TabsBarViewController, didRequestCloseOtherTabsForTabAtIndex index: Int)
     func tabsBarDidRequestNewTab(_ controller: TabsBarViewController)
     func tabsBarDidRequestForgetAll(_ controller: TabsBarViewController, fireRequest: FireRequest)
+    /// Returns true when the delegate handled the Fire tap itself (Duck.ai Fire onboarding owns the Fire sheet).
+    func tabsBarDidPressFireButton(_ controller: TabsBarViewController) -> Bool
     func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController)
     func tabsBarDidRequestTabSwitcher(_ controller: TabsBarViewController)
     func tabsBarDidRequestNewFireTab(_ controller: TabsBarViewController)
@@ -49,6 +51,8 @@ protocol TabsBarDelegate: NSObjectProtocol {
     func tabsBarDidRequestOpenDataClearingSettings(_ controller: TabsBarViewController)
     /// False while a flow owns the Fire sheet (Duck.ai Fire onboarding), so it can't be left via Settings.
     func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool
+    /// Whether the Fire sheet can tell the user their Duck.ai chats are kept.
+    func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool
     func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void)
 
 }
@@ -374,7 +378,8 @@ class TabsBarViewController: UIViewController {
     }
 
     @objc private func onFireButtonPressed() {
-        
+        if delegate?.tabsBarDidPressFireButton(self) == true { return }
+
         func showClearDataAlert() {
             guard let tabManager, let daxDialogsManager else {
                 assertionFailure("TabsBarViewController is not configured properly. Check MainViewController.loadTabsBarIfNeeded()")
@@ -389,6 +394,7 @@ class TabsBarViewController: UIViewController {
                 fireContext: .default(daxDialogsManager: daxDialogsManager),
                 isSingleTab: tabManager.currentTabsModel.count == 1,
                 browsingMode: tabManager.currentBrowsingMode,
+                hasDuckAIChats: delegate?.tabsBarHasDuckAIChats(self) ?? false,
                 onConfirm: { [weak self] fireRequest in
                     guard let self = self else { return }
                     self.delegate?.tabsBarDidRequestForgetAll(self, fireRequest: fireRequest)
@@ -1233,6 +1239,12 @@ extension MainViewController: TabsBarDelegate {
         forgetAllWithAnimation(request: fireRequest)
     }
     
+    func tabsBarDidPressFireButton(_ controller: TabsBarViewController) -> Bool {
+        guard duckAIFireOnboardingFlow.isRunning else { return false }
+        performFirePressed(prefersSheet: false)
+        return true
+    }
+
     func tabsBarDidRequestFireEducationDialog(_ controller: TabsBarViewController) {
         currentTab?.dismissContextualDaxFireDialog()
         ViewHighlighter.hideAll()
@@ -1309,6 +1321,10 @@ extension MainViewController: TabsBarDelegate {
 
     func tabsBarOffersDataClearingSettings(_ controller: TabsBarViewController) -> Bool {
         !duckAIFireOnboardingFlow.isRunning
+    }
+
+    func tabsBarHasDuckAIChats(_ controller: TabsBarViewController) -> Bool {
+        hasDuckAIChats
     }
 
     func tabsBarDidRequestDismissContextualSheet(_ controller: TabsBarViewController, completion: @escaping () -> Void) {

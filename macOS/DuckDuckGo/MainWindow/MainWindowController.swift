@@ -20,6 +20,7 @@ import Cocoa
 import Combine
 import Common
 import ConcurrencyExtensions
+import FeatureFlags_macOS
 import FoundationExtensions
 import os.log
 import PixelKit
@@ -57,7 +58,8 @@ final class MainWindowController: NSWindowController {
          fireWindowOpenTrigger: FireWindowOpenTrigger? = nil,
          fireViewModel: FireViewModel,
          themeManager: ThemeManaging,
-         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager) {
+         windowControllersManager: WindowControllersManager = Application.appDelegate.windowControllersManager,
+         featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger) {
 
         // Compute initial window frame
         let frame = InitialWindowFrameProvider.initialFrame()
@@ -79,6 +81,7 @@ final class MainWindowController: NSWindowController {
 
         self.themeManager = themeManager
         self.windowControllersManager = windowControllersManager
+        self.featureFlagger = featureFlagger
 
         super.init(window: window)
 
@@ -260,9 +263,16 @@ final class MainWindowController: NSWindowController {
         moveTabBarView(toTitlebarView: true)
     }
 
+    private let featureFlagger: FeatureFlagger
+    private var trafficLightAlphaObserver: TrafficLightAlphaObserver?
     private var trafficLightsAlphaCancellables = [AnyCancellable]()
     private func subscribeToTrafficLightsAlpha() {
         guard let window else {
+            return
+        }
+
+        if featureFlagger.isFeatureOn(.trafficLightObserver) {
+            trafficLightAlphaObserver = TrafficLightAlphaObserver(window: window)
             return
         }
 
@@ -306,7 +316,6 @@ final class MainWindowController: NSWindowController {
                     didMoveTabBarForFireAnimation = true
                 } else if burningData == nil, didMoveTabBarForFireAnimation {
                     moveTabBarView(toTitlebarView: true)
-                    setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
                     didMoveTabBarForFireAnimation = false
                 }
             }
@@ -339,6 +348,9 @@ final class MainWindowController: NSWindowController {
             // https://app.asana.com/1/137249556945/project/1201048563534612/task/1209999815083499?focus=true
             newParentView.layer?.masksToBounds = true
             newParentView.addSubview(tabBarViewController.view)
+            // The toolbar may have been rebuilt (e.g. when the tab bar is shown again in or after full screen),
+            // so restore the titlebar's opaque background whenever the tab bar is placed back into it.
+            setTitlebarBackgroundColor(theme.colorsProvider.baseBackgroundColor)
         } else {
             newParentView.addSubview(tabBarViewController.view, positioned: .below, relativeTo: mainViewController.fireViewController.view)
         }

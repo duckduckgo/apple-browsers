@@ -49,10 +49,6 @@ internal class MockAutofillDatabaseProvider: AutofillDatabaseProvider {
         return try MockAutofillDatabaseProvider(file: URL(string: "https://duck.com")!, key: Data()) as! Self
     }
 
-    func hasAccountFor(username: String?, domain: String?) throws -> Bool {
-        false
-    }
-
     func storeWebsiteCredentials(_ credentials: SecureVaultModels.WebsiteCredentials) throws -> Int64 {
         if let accountIdString = credentials.account.id, let accountID = Int64(accountIdString) {
             _credentialsDict[accountID] = credentials

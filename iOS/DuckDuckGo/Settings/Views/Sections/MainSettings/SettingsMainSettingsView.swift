@@ -51,6 +51,7 @@ struct SettingsMainSettingsView: View {
         SettingsEntry(label: UserText.dataClearing, build: Self.viewBuilder.buildDataClearing),
         SettingsEntry(label: UserText.duckPlayerFeatureName, build: Self.viewBuilder.buildDuckPlayer),
         SettingsEntry(label: UserText.sitePermissions, build: Self.viewBuilder.buildSitePermissions),
+        SettingsEntry(label: UserText.settingsTranslations, build: Self.viewBuilder.buildTranslations),
     ].sorted(by: { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending })
 
     var body: some View {
@@ -120,6 +121,19 @@ struct SettingsMainSettingsView: View {
 
         func shouldShowSitePermissions(state: SettingsState) -> Bool {
             state.sitePermissionsEnabled
+        }
+
+        @ViewBuilder func buildTranslations(viewModel: SettingsViewModel) -> AnyView? {
+            if shouldShowTranslations(state: viewModel.state), let translationViewModel = viewModel.translationSettingsViewModel {
+                AnyView(NavigationLink(destination: SettingsTranslationsView(viewModel: translationViewModel).environmentObject(viewModel)) {
+                    SettingsCellView(label: UserText.settingsTranslations,
+                                     image: Image(uiImage: DesignSystemImages.Color.Size24.translate))
+                }.accessibilityIdentifier("Settings.Translations"))
+            }
+        }
+
+        func shouldShowTranslations(state: SettingsState) -> Bool {
+            state.translationsEnabled
         }
 
         @ViewBuilder func buildSyncEntry(viewModel: SettingsViewModel) -> AnyView {

@@ -26,6 +26,7 @@ import UserScript
 import BrowserServicesKit
 import FeatureFlags_iOS
 import PrivacyConfig
+import SegmentSkipPrefixList
 
 struct DuckPlayerWebView: UIViewRepresentable {
     let viewModel: DuckPlayerViewModel
@@ -82,7 +83,8 @@ struct DuckPlayerWebView: UIViewRepresentable {
        // Duck Player loads youtube-nocookie.com in its own web view, so the tab's SegmentSkip subfeature never sees it.
        self.segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                             preferences: segmentSkipPreferences,
-                                                            isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
+                                                            isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                            mayHaveSegments: scriptSourceProviderDependencies.segmentSkipPrefixList.mayHaveSegments(videoID:))
 
        let jsonGenerator = privacyConfigurationJSONGenerator ??
             ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: featureFlagger,

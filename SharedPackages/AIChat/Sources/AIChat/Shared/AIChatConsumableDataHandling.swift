@@ -108,6 +108,8 @@ public enum AIChatConversationSource: String, CaseIterable {
     case contextualSummarize = "contextual-summarize"
     case contextualTranslate = "contextual-translate"
     case contextualAttachSelection = "contextual-attach-selection"
+    /// A selection skill other than Summarize or Translate, such as Explain or Fix Grammar.
+    case contextualSelectionSkill = "contextual-selection-skill"
 
     case serp = "serp"
     case sidebarHandoff = "sidebar-handoff"
@@ -574,11 +576,22 @@ public struct AIChatTabContentParams: Codable {
     public let tabId: String
 }
 
+/// Why native has no page context to hand over for a read the user asked for. Duck.ai shows an
+/// error for it instead of treating the missing context as "nothing to attach".
+public enum AIChatPageContextError: String, Codable, Sendable {
+    /// The page couldn't be read.
+    case unavailable
+    /// The page is a document over `DocumentPageContextProvider.maxDocumentBytes`.
+    case tooLarge
+}
+
 /// Response to the `getAIChatTabContent` request.
 public struct AIChatTabContentResponse: Codable {
     public let pageContext: AIChatPageContextData?
+    public let pageContextError: AIChatPageContextError?
 
-    public init(pageContext: AIChatPageContextData?) {
+    public init(pageContext: AIChatPageContextData?, pageContextError: AIChatPageContextError? = nil) {
         self.pageContext = pageContext
+        self.pageContextError = pageContextError
     }
 }

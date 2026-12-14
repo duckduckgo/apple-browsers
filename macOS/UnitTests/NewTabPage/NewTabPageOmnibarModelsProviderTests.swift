@@ -23,8 +23,7 @@ import FeatureFlags_macOS
 import PrivacyConfig
 import SharedTestUtilities
 import NewTabPage
-@testable import Subscription
-import SubscriptionTestingUtilities
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor

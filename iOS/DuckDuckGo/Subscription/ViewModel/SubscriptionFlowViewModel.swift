@@ -129,12 +129,12 @@ final class SubscriptionFlowViewModel: ObservableObject {
 
     // MARK: - Post-checkout onboarding
 
-    /// `nil` unless this flow came from `makeSubscribeFlowV2`
+    /// `nil` unless this flow came from the `.subscribe` flow
     private let onboardingKeyValueStore: ThrowingKeyValueStoring?
 
     private let meetsPIRLocaleRequirement: () -> Bool
 
-    /// `nil` unless this flow came from `makePurchaseFlowV2`; falls back to `SubscriptionOnboardingDuckAIChatLauncher`.
+    /// `nil` unless this flow came from the `.subscribe` flow; falls back to `SubscriptionOnboardingDuckAIChatLauncher`.
     private let onRequestDuckAIChatHandler: ((String?) -> Bool)?
     /// Called with what happens in this flow. The restore keeps running, and still reports, if the flow is closed meanwhile.
     private let onFlowEvent: ((SubscriptionFlowEvent) -> Void)?
@@ -160,7 +160,7 @@ final class SubscriptionFlowViewModel: ObservableObject {
     /// Latched once the flow is actually presented, so a defensive re-invocation of `onPurchaseCompleted` cannot re-offer it.
     private var didRequestOnboarding = false
 
-    /// `nil` unless this flow came from `makeSubscribeFlowV2`.
+    /// `nil` unless this flow came from the `.subscribe` flow.
     var onboardingPersistor: SubscriptionOnboardingProgressPersisting? {
         guard let onboardingKeyValueStore else { return nil }
         return SubscriptionOnboardingProgressPersistor(keyValueStore: onboardingKeyValueStore)

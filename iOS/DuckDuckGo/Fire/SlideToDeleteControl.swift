@@ -25,7 +25,7 @@ struct SlideToDeleteState {
     static let completionThreshold: CGFloat = 0.95
 
     private(set) var isComplete = false
-    private(set) var isAtCompletionThreshold = false
+    private var isAtCompletionThreshold = false
 
     func progress(translation: CGFloat, travel: CGFloat) -> CGFloat {
         guard travel > 0 else { return 0 }
@@ -195,6 +195,14 @@ struct SlideToDeleteControl: View {
         return ZStack {
             Capsule()
                 .fill(Color(designSystemColor: .controlsFillPrimary))
+            Text(title)
+                .font(.body.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .allowsTightening(true)
+                .foregroundColor(Color(designSystemColor: .destructivePrimary))
+                .padding(.horizontal, max(minimumHeight + 8, size.height))
+                .frame(width: size.width, height: size.height)
             ZStack {
                 if variant == .gradient {
                     LinearGradient(colors: [Color(designSystemColor: .destructivePrimary), Color(singleUseColor: .fireModeAccent)],
@@ -209,15 +217,6 @@ struct SlideToDeleteControl: View {
             }
             .padding(handleInset)
             .opacity(progress > 0 ? 1 : 0)
-            Text(title)
-                .font(.body.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .allowsTightening(true)
-                .foregroundColor(Color(designSystemColor: .destructivePrimary))
-                .padding(.horizontal, max(minimumHeight + 8, size.height))
-                .frame(width: size.width, height: size.height)
-                .opacity(showsCompletion ? 0 : 1)
             SlideToDeleteCompletionEffect(variant: variant, isActive: showsCompletion)
                 .padding(handleInset)
         }

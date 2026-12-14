@@ -205,7 +205,6 @@ final class DataClearingWideEventServiceTests: XCTestCase {
             (.browsing, .browsing),
             (.tabSwitcher, .tabSwitcher),
             (.settings, .settings),
-            (.quickFire, .quickFire),
             (.deeplink, .deeplink),
             (.autoClear, .autoClear)
         ]

@@ -46,8 +46,7 @@ extension DefaultSubscriptionManager {
                                                               userDefaults: userDefaults) { accessType, error in
             PixelKit.fire(SubscriptionErrorPixel.subscriptionKeychainAccessError(accessType: accessType,
                                                                              accessError: error,
-                                                                             source: source,
-                                                                             authVersion: KeychainErrorAuthVersion.v2),
+                                                                             source: source),
                           frequency: .legacyDailyAndCount)
         }
 

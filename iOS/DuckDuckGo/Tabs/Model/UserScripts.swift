@@ -27,6 +27,7 @@ import Foundation
 import FoundationExtensions
 import os.log
 import PrivacyConfig
+import SegmentSkipPrefixList
 import SERPSettings
 import SitePermissions
 import SpecialErrorPages
@@ -79,7 +80,7 @@ final class UserScripts: UserScriptsProvider {
 
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let contentScopeProperties: ContentScopeProperties
-    private let isolatedConfigGenerator: ContentScopePrivacyConfigurationJSONGenerator
+    private let isolatedConfigGenerator: BrowserUiLockConfigPatch
     private var pageTranslationSourceCache: String?
 
     init(with sourceProvider: ScriptSourceProviding,
@@ -105,7 +106,8 @@ final class UserScripts: UserScriptsProvider {
                                                                           debugSettings: aiChatDebugSettings)
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
-                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
+                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                        mayHaveSegments: sourceProvider.segmentSkipPrefixList.mayHaveSegments(videoID:))
         self.mediaCaptureUserScript = mediaCaptureUserScript
         self.geolocationUserScript = sitePermissionsEnabled ? geolocationUserScript : nil
 
@@ -115,10 +117,13 @@ final class UserScripts: UserScriptsProvider {
         loginFormDetectionScript = sourceProvider.loginDetectionEnabled ? LoginFormDetectionUserScript() : nil
         privacyConfigurationManager = sourceProvider.privacyConfigurationManager
         contentScopeProperties = sourceProvider.contentScopeProperties
-        isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
-                                                                                    + [PrivacyFeature.aiChatBrowserTools.rawValue])
+        isolatedConfigGenerator = BrowserUiLockConfigPatch(
+            base: ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: featureFlagger,
+                                                               privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+                                                               excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                                   + [PrivacyFeature.aiChatBrowserTools.rawValue]),
+            featureFlagger: featureFlagger
+        )
         do {
             let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
                                                                                 privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
@@ -134,7 +139,8 @@ final class UserScripts: UserScriptsProvider {
             contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
                                                                         properties: sourceProvider.contentScopeProperties,
                                                                         scriptContext: .contentScopeIsolated,
-                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator)
+                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator,
+                                                                        isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled)
         } catch {
             if let error = error as? UserScriptError {
                 error.fireLoadJSFailedPixelIfNeeded()
@@ -144,7 +150,8 @@ final class UserScripts: UserScriptsProvider {
         autoconsentUserScript = AutoconsentUserScript(
             config: sourceProvider.privacyConfigurationManager.privacyConfig,
             webExtensionAvailability: sourceProvider.webExtensionAvailability,
-            featureFlagger: featureFlagger
+            featureFlagger: featureFlagger,
+            isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled
         )
 
         // `setupSucceeded == nil` (setup still in flight) is treated as "available"

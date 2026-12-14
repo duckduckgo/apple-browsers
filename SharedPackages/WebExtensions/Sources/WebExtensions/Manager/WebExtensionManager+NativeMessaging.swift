@@ -70,6 +70,7 @@ extension WebExtensionManager: WebExtensionLoadingDelegate {
         if let identity = installingStoreIdentities[identifier]
             ?? installationStore.installedExtension(withUniqueIdentifier: identifier)?.storeIdentity,
            identity.store == .chromeWebStore,
+           context.baseURL.navigationalScheme != .safariWebExtension,
            let baseURL = URL(string: "webkit-extension://\(identifier.lowercased())/") {
             context.baseURL = baseURL
             Logger.webExtensions.debug("Chrome Web Store extension base URL: \(baseURL.absoluteString, privacy: .public)")
@@ -264,6 +265,16 @@ extension WebExtensionManager {
             Logger.webExtensions.error("❌ No native messaging handler, so the port of \(displayName) stays silent")
             recordNativeMessagingLimitation(for: extensionContext)
             completionHandler(WKWebExtension.MessagePort.Error(.notConnected))
+            return
+        }
+
+        // A host that is missing or refuses the extension fails the opening, the only failure whose message
+        // WebKit passes to the page.
+        do {
+            try nativeMessagingHandler.validateConnection(applicationIdentifier: port.applicationIdentifier, for: extensionContext)
+        } catch {
+            Logger.webExtensions.error("❌ Port of \(displayName) to \(applicationIdentifier, privacy: .public) refused: \(error.localizedDescription, privacy: .public)")
+            completionHandler(error)
             return
         }
 

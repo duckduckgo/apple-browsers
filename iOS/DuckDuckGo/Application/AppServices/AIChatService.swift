@@ -26,15 +26,25 @@ final class AIChatService: NSObject {
     private let aiChatSettings: AIChatSettingsProvider
     private let aiChatBonusService: AIChatBonusService
     private let termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver?
+    private let sharedContentStores: AIChatSharedContentStoresProviding
 
     init(aiChatSettings: AIChatSettingsProvider,
          aiChatBonusService: AIChatBonusService,
-         termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver? = nil) {
+         termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver? = nil,
+         sharedContentStores: AIChatSharedContentStoresProviding = AIChatSharedContentStores()) {
         self.aiChatSettings = aiChatSettings
         self.aiChatBonusService = aiChatBonusService
         self.termsOfServiceChatsObserver = termsOfServiceChatsObserver
+        self.sharedContentStores = sharedContentStores
         super.init()
         termsOfServiceChatsObserver?.start()
+        removeExpiredSharedContent()
+    }
+
+    private func removeExpiredSharedContent() {
+        DispatchQueue.global(qos: .utility).async { [sharedContentStores] in
+            sharedContentStores.stores.forEach { $0.removeExpired() }
+        }
     }
 
     // MARK: - Resume

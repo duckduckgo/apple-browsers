@@ -4,16 +4,22 @@ LIVE = ["duckduckgo.com"]   # the purchase and activation pages are live pages o
 AUTOMATION = True    # for url()
 
 
+def buttons(mac, title):
+    """The window's buttons titled `title`. `find` also walks the menu bar, where closed menu items (Debug >
+    Subscription > "I Have a Subscription" and others) always match."""
+    return [line for line in mac.find(title) if line.startswith("AXButton ")]
+
+
 def run(mac):
     mac.key("cmd+,")   # Settings opens in a tab
-    mac.eventually("Settings' sidebar shows", lambda: mac.find("Sync & Backup"))
+    mac.eventually("Settings' sidebar shows", lambda: mac.find("PreferencesSidebar.scrollView"))
     # Signed in, the sidebar lists "Subscription Settings" instead of the purchase item: the claim can't be proved.
     mac.check("the Debug app is signed out (Settings shows \"Subscribe to DuckDuckGo\")",
               mac.find("PreferencesSidebar.privacyProButton"),
               "the Debug app holds a subscription. Sign out with Debug > Subscription > "
               "\"Remove Subscription From This Device\", or prove in a VM")
     mac.press("PreferencesSidebar.privacyProButton")
-    mac.eventually("the purchase pane shows", lambda: mac.find("I Have a Subscription"))
+    mac.eventually("the purchase pane shows", lambda: buttons(mac, "I Have a Subscription"))
     settings_tabs = mac.tab_count()
 
     mac.mark()
@@ -34,7 +40,7 @@ def run(mac):
     mac.shot("purchase-page")
 
     mac.key("cmd+,")   # back to the Settings tab, still on the pane
-    mac.eventually("the purchase pane shows again", lambda: mac.find("I Have a Subscription"))
+    mac.eventually("the purchase pane shows again", lambda: buttons(mac, "I Have a Subscription"))
     before = mac.tab_count()
     # Menu items share the title (Debug > Subscription and others): press the pane's button.
     matches = mac.find("I Have a Subscription")

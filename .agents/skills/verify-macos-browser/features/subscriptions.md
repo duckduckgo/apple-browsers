@@ -1,7 +1,9 @@
-# Subscriptions
+# Signed-in subscription
 
-The user buys the DuckDuckGo subscription, signs in to it or restores it on this Mac, and manages it in Settings. It
-unlocks the VPN, Personal Information Removal, Identity Theft Restoration and Duck.ai's advanced models.
+A subscriber signs in to the DuckDuckGo subscription or restores it on this Mac, completes a purchase, and manages it
+in Settings. It unlocks the VPN, Personal Information Removal, Identity Theft Restoration and Duck.ai's advanced
+models. The signed-out entry points, the purchase page and the activation page are verifiable: see
+[Subscription](./subscription.md).
 
 ## Why it can't be verified
 
@@ -14,12 +16,12 @@ unlocks the VPN, Personal Information Removal, Identity Theft Restoration and Du
 
 ## How to recognize it
 
-- Settings → Subscription (pane `privacyPro`) and its subscription settings (pane `subscriptionSettings`), the
-  purchase and restore pages, and the rows of what it unlocks (panes `vpn`, `personalInformationRemoval`,
-  `identityTheftRestoration`, `paidAIChat`).
+- Settings → Subscription Settings (pane `subscriptionSettings`), completing a purchase or a restore, and the rows of
+  what it unlocks (panes `vpn`, `personalInformationRemoval`, `identityTheftRestoration`, `paidAIChat`). The
+  signed-out pane `privacyPro`, the purchase page and the activation page belong to `subscription.md`.
 - Source: `SharedPackages/Subscription`, `macOS/DuckDuckGo/Subscription`.
 
 ## What to do instead
 
-- In the report: `unverified("Subscription: <claim>", "this skill can't sign in to a subscription yet
+- In the report: `unverified("Signed-in subscription: <claim>", "this skill can't sign in to a subscription yet
   (features/subscriptions.md)")`.

@@ -97,9 +97,10 @@ Preconditions:
 
 Per sub-feature:
 
-- `subscription-settings-pane`: `key("cmd+,")`, `press("PreferencesSidebar.privacyProButton")`. Proof: `find` matches "I
-  Have a Subscription" and "Try Free" (or the pane's other purchase title). Worked proof:
-  `examples/t9_subscription_purchase_page.py`. No XCUITest covers it.
+- `subscription-settings-pane`: `key("cmd+,")`, `press("PreferencesSidebar.privacyProButton")`. Proof: `find` has
+  an `AXButton` match for "I Have a Subscription" and "Try Free" (or the pane's other purchase title); closed menu
+  items match the same titles, so other matches prove nothing. Wait for Settings on `PreferencesSidebar.scrollView`,
+  not on a title. Worked proof: `examples/t9_subscription_purchase_page.py`. No XCUITest covers it.
 - `subscription-purchase-from-settings`: from the pane, press "Try Free", or "Subscribe to DuckDuckGo" if the trial
   isn't offered. Proof: one more tab, `url()` contains `subscriptions`, `environment=staging` and
   `funnel_appsettings_macos`, and the pixel `m_mac_direct_subscription_settings_subscription_click` fires. Worked proof:

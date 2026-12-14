@@ -15,9 +15,10 @@ evidence, no verdict.
 
 ## 0. Before you start
 
-- **Check that the skill can verify it.** Not verifiable yet: VPN, Personal Information Removal, Subscriptions,
-  Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with the reason its
-  file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as usual.
+- **Check that the skill can verify it.** Not verifiable yet: VPN, Personal Information Removal, Signed-in
+  subscription, Touch ID and password prompts (`features/README.md`). A claim about one of these is Unverified with
+  the reason its file gives: tell the user, and don't build or reserve a VM for it. Verify the rest of the change as
+  usual.
 - **Ask the user where to run it**, unless they already said:
   - **In a VM** (`--target vm`, or `vm-1`/`vm-2`): never touches their screen. Offer it when one is set up
     (`ssh vm-1 true` works); otherwise mention `VM-SETUP.md` once.

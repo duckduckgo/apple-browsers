@@ -100,7 +100,7 @@ Each file: an H1, one paragraph of user-visible behavior, then exactly these H2s
 - [VPN](./vpn.md): the VPN button and popover, Settings → VPN, the menu bar app and the system extension.
 - [Personal Information Removal](./personal-information-removal.md): the dashboard, scans and opt-outs, and the
   background agent (broker runs: the `ddg-check-pir` skill).
-- [Subscriptions](./subscriptions.md): buying, signing in, restoring and managing the subscription, and everything
-  it unlocks.
+- [Signed-in subscription](./subscriptions.md): completing a purchase, signing in, restoring and managing the
+  subscription, and everything it unlocks.
 - [Touch ID and password prompts](./device-authentication.md): the prompt before passwords, cards, export and some
   Sync settings.

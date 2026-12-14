@@ -318,6 +318,8 @@ class MainViewController: UIViewController {
     /// Emits when the onboarding state changes or the browser first appears, so the main menu is rebuilt with the state it can now read.
     let menuRebuildRequests = PassthroughSubject<Void, Never>()
     private var hasRequestedMenuRebuildOnFirstAppearance = false
+    /// Building the unified toggle input is expensive, so it waits until the browser has drawn its first frame.
+    private var hasScheduledUnifiedToggleInputSetup = false
     private(set) lazy var startupOnboardingCover = StartupOnboardingCover(
         parentViewController: self,
         fallbackBackgroundColor: themeManager.currentTheme.onboardingBackgroundColor
@@ -1169,7 +1171,6 @@ class MainViewController: UIViewController {
         }
         initTabButton()
         initBookmarksButton()
-        setUpUnifiedToggleInputIfNeeded()
         setUpDuckAIVoiceSessionTracker()
         configureStartupPresentation()
         previewsSource.prepare()
@@ -1269,12 +1270,21 @@ class MainViewController: UIViewController {
         }
     }
 
+    private func scheduleUnifiedToggleInputSetUpOnFirstAppearance() {
+        guard !hasScheduledUnifiedToggleInputSetup else { return }
+        hasScheduledUnifiedToggleInputSetup = true
+        DispatchQueue.main.async { [weak self] in
+            self?.setUpUnifiedToggleInputIfNeeded()
+        }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if !hasRequestedMenuRebuildOnFirstAppearance {
             hasRequestedMenuRebuildOnFirstAppearance = true
             menuRebuildRequests.send()
         }
+        scheduleUnifiedToggleInputSetUpOnFirstAppearance()
         recordPendingNewTabPagePresentationIfVisible()
         remoteMessageImpressionReporter.browserDidAppear()
 

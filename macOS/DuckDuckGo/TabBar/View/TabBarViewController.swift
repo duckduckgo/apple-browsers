@@ -2459,11 +2459,13 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     // MARK: - Tab Preview
 
     private var _tabPreviewWindowController: TabPreviewWindowController?
+    /// The tab the preview is shown or scheduled for: only its `mouseExited` hides the preview
+    private weak var tabPreviewTabBarViewItem: TabBarViewItem?
     private var tabPreviewWindowController: TabPreviewWindowController {
         if let tabPreviewWindowController = _tabPreviewWindowController {
             return tabPreviewWindowController
         }
-        let tabPreviewWindowController = TabPreviewWindowController()
+        let tabPreviewWindowController = TabPreviewWindowController(isAccessibilityEnabled: featureFlagger.isFeatureOn(.tabHoverAccessibilityForUITests))
         _tabPreviewWindowController = tabPreviewWindowController
         return tabPreviewWindowController
     }
@@ -2491,6 +2493,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     }
 
     private func showTabPreview(for tabBarViewItem: TabBarViewItem) {
+        tabPreviewTabBarViewItem = tabBarViewItem
         let isPinned = tabBarViewItem.tabViewModel?.isPinned == true
         let collectionView = isPinned ? pinnedTabsCollectionView : self.collectionView
 
@@ -3195,9 +3198,11 @@ extension TabBarViewController: TabBarViewItemDelegate {
                 showTabPreview(for: tabBarViewItem)
             }
         } else {
-            if !shouldDisplayTabPreviews {
-                hideTabPreview(withDelay: true, allowQuickRedisplay: true)
-            }
+            // The mouse left the tab, or a window of another process (notification…) took the mouse while the cursor
+            // is still over the tab. Other tabs don‘t hide the preview: `mouseEntered` of the next tab may arrive
+            // before this `mouseExited`. The hiding is delayed: `mouseEntered` of the next tab cancels it.
+            guard tabBarViewItem === tabPreviewTabBarViewItem else { return }
+            hideTabPreview(withDelay: true, allowQuickRedisplay: true)
         }
     }
 

@@ -93,7 +93,7 @@ Preconditions:
   follows the live privacy configuration, which had it on. This is an exception to the README's rule against relying
   on the live configuration: a run whose config turns it off shows no dialog.
 - A dialog types its text out, then shows its buttons. The message is in the tree at once, so it doesn't tell when
-  the buttons are ready: wait for the button's exact label before pressing. `examples/t10_contextual_onboarding.py`
+  the buttons are ready: wait for the button's exact label before pressing. `examples/t14_contextual_onboarding.py`
   has the helper.
 
 Per sub-feature:
@@ -102,26 +102,26 @@ Per sub-feature:
   "Try a search!" on the new tab (`onboarding_search` `shown`); pressing "mighty ducks cast" loads its results
   (`clicked` `suggested`) and shows search done. Verified in a VM.
 - `contextual-search-done`: after the Welcome flow's typed search. Proof: the title shows, and Got it swaps the panel
-  to Try a site on the same results page (URL unchanged). Proved by `examples/t10_contextual_onboarding.py`.
+  to Try a site on the same results page (URL unchanged). Proved by `examples/t14_contextual_onboarding.py`.
 - `contextual-try-site`: Got it on search done. Proof: the title shows; a typed URL or a suggestion loads the site
-  (`visit-site` `clicked` `custom` or `suggested`). Proved by `examples/t10_contextual_onboarding.py` (typed);
+  (`visit-site` `clicked` `custom` or `suggested`). Proved by `examples/t14_contextual_onboarding.py` (typed);
   pressing `ESPN.com` verified in a VM.
 - `contextual-trackers`: visit a site. The fixture page shows the no-tracker message
-  (`examples/t10_contextual_onboarding.py`); espn.com showed "Google Ads (Google) …" or "Magnite and Google Ads
+  (`examples/t14_contextual_onboarding.py`); espn.com showed "Google Ads (Google) …" or "Magnite and Google Ads
   (Google) …". After the no-tracker message, espn.com showed the trackers dialog again, with its trackers. Got it
   swaps to the Fire Button step in place. Verified in a VM.
 - `contextual-fire-button`: Got it on trackers. Skip shows the ending in place and fires no `fire-button` click
-  (`examples/t10_contextual_onboarding.py`). Try it opens the Fire dialog "Delete Browsing Data" (From this tab);
+  (`examples/t14_contextual_onboarding.py`). Try it opens the Fire dialog "Delete Browsing Data" (From this tab);
   `press("FireDialogView.burnButton")` closes the tab and selects the one left, which shows nothing; the ending
   shows on the next page (Cmd+T). `fire-button` `clicked` `engage` fires after the burn. Verified in a VM.
 - `contextual-ending-high-five`: Search Only, then Skip on the Fire Button. Proof: "You’ve got this!",
   `onboarding_end` `shown`, `onboarding_finished_u`. High five! hands over to the upsell. Proved by
-  `examples/t10_contextual_onboarding.py`.
+  `examples/t14_contextual_onboarding.py`.
 - `contextual-ending-try-duckai`: Search & Duck.ai, then Skip on the Fire Button. Try Duck.ai opens duck.ai in the
   same tab (`end-try-duckai` `clicked` `engage`); no upsell on Duck.ai; the next page shows the upsell. Skip shows the
   upsell in place (`end-try-duckai` `clicked` `dismiss`). Verified in a VM.
 - `contextual-upsell`: after the ending. No thanks: the panel goes, `subscription-promo` `clicked` `dismiss`, no tab
-  opens (`examples/t10_contextual_onboarding.py`). Try for free!: a new selected tab (tab count +1) at
+  opens (`examples/t14_contextual_onboarding.py`). Try for free!: a new selected tab (tab count +1) at
   `https://duckduckgo.com/subscriptions?origin=funnel_onboarding_macos__subscriptionupsell&environment=staging` (the
   build's subscription environment adds `environment=staging`), its
   page headed "Get a secure VPN + private, advanced AI.", `subscription-promo` `clicked` `engage`, and no dialog on
@@ -141,7 +141,7 @@ Per sub-feature:
   upsell (a tab switch, a page load or closing the window) completes onboarding. Not driven: window close on other
   steps, a reload with no tab switch first, and whether a dialog shows only in the selected tab.
 - `contextual-completed`: a search after No thanks shows no dialog (no `onboardingDialogDismissButton`), checked
-  3 seconds after the page loads. Proved by `examples/t10_contextual_onboarding.py`.
+  3 seconds after the page loads. Proved by `examples/t14_contextual_onboarding.py`.
 - `contextual-pixels`: `expect_pixel` with `event` (and `value`) params. It checks params on the first pixel of that
   name after `mark()`, so `mark()` after the step's `shown` pixel and before the click: a late `shown` then fails the
   `clicked` check instead of passing it. Skip on the Fire Button fires no `fire-button` pixel (`expect_no_pixel`).

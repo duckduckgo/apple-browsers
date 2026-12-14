@@ -63,6 +63,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     private var reasoningPickerController: IPadOmnibarReasoningPickerController?
     private var toolPickerController: IPadOmnibarToolPickerController?
     private var attachmentController: IPadOmnibarAttachmentController?
+    private var usageWarningController: IPadOmnibarUsageWarningController?
     private var isUpdatedCreateImageEnabled = false
     private let termsOfServiceStore: DuckAiTermsOfServiceStore
     private lazy var termsOfServiceDisclaimer = DuckAiTermsOfServiceDisclaimer(
@@ -188,6 +189,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
 
         // The popover isn't anchored until the expansion is laid out, so there's no size change to report yet.
         omniBarView.onSearchAreaWillExpand = { [weak self] in
+            self?.usageWarningController?.setActive(true)
             self?.applyFooterMessages(animated: false)
         }
         omniBarView.onSearchAreaExpandedStateChanged = { [weak self] isExpanded in
@@ -199,6 +201,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
             }
             self.omniDelegate?.onOmniBarExpandedStateChanged(isExpanded: isExpanded)
             if !isExpanded {
+                self.usageWarningController?.setActive(false)
                 self.refreshFooterMessage(animated: false)
                 self.toolPickerController?.clearModelSwitchNotice()
             }
@@ -213,8 +216,15 @@ final class DefaultOmniBarViewController: OmniBarViewController {
             }
             omniDelegate?.onOmniBarFooterLinkTapped(url)
         }
+        omniBarView.onFooterPrimaryTapped = { [weak self] id in
+            self?.usageWarningController?.performPrimaryAction(id)
+        }
+        omniBarView.onFooterDismissTapped = { [weak self] id in
+            self?.usageWarningController?.dismiss(id)
+        }
         omniBarView.onFooterVisibilityChanged = { [weak self] ids in
             guard let self else { return }
+            usageWarningController?.visibilityChanged(visible: ids)
             if ids.contains(.termsConsent) { inputOutcomeMeasurement.termsOfServiceDisclaimerBecameVisible() }
             if ids.contains(.attachmentPrivacy) {
                 if attachmentPrivacyNotice.recordDisplay() {
@@ -617,8 +627,10 @@ extension DefaultOmniBarViewController {
                 dismissIPadDuckAIMode()
                 omniDelegate?.onOmniQuerySubmitted(query)
             } else {
+                guard usageWarningController?.isInputBlocked != true else { return }
                 // Before the collapse below takes the disclaimer off screen.
                 inputOutcomeMeasurement.record(.promptSubmitted(sentWithAsk ? .button : .enter))
+                usageWarningController?.recordPromptSubmitted()
                 if sentWithAsk {
                     termsOfServiceDisclaimer.acceptIfShown(omniBarView.visibleFooterMessages.first { $0.id == .termsConsent }?.message)
                 }
@@ -763,6 +775,8 @@ extension DefaultOmniBarViewController {
             self.refreshToolPicker()
             self.refreshReasoningPicker()
             self.refreshAttachButton()
+            // A selected tool narrows which models the usage card can suggest.
+            self.usageWarningController?.refresh()
             // The disclaimer names "Create" while Create Image is selected.
             if self.isTermsOfServiceDisclaimerShown {
                 self.refreshFooterMessage(animated: true)
@@ -836,7 +850,10 @@ extension DefaultOmniBarViewController {
             self.refreshToolPicker()
             self.refreshAttachButton()
             self.promptLengthGate?.refresh()
+            self.usageWarningController?.refresh()
         }
+
+        setUpUsageWarnings(modelPickerController: controller)
 
         omniBarView.isModelPickerEnabled = true
         omniBarView.aiChatModelName = controller.currentModelLabel
@@ -846,6 +863,54 @@ extension DefaultOmniBarViewController {
         refreshReasoningPicker()
         refreshToolPicker()
         refreshAttachButton()
+    }
+
+    private func setUpUsageWarnings(modelPickerController controller: IPadOmnibarModelPickerController) {
+        let store = controller.modelStore
+        let usageLimitsStore = dependencies.duckAiNativeStorageHandler.map {
+            DuckAiUsageLimitsStore(storageHandler: $0, featureFlagger: dependencies.featureFlagger)
+        }
+        let viewModel = usageLimitsStore?.makeWarningViewModel(
+            modelSuggester: DuckAiModelSuggester(
+                modelsProvider: { store.models },
+                currentModelIdProvider: { store.persistedModelId },
+                requirementsProvider: { [weak self] in self?.chatCapabilityRequirements ?? .plainText }
+            ),
+            isTrialEligible: { store.freeTrialEligibility == .eligible },
+            isFireMode: { [weak self] in self?.isFireMode ?? false }
+        )
+        let highUsageNotice = UTIFooterHighUsageNoticeSource(modelProvider: {
+            let id = store.persistedModelId
+            return (id, store.models.first { $0.id == id }?.shortName)
+        })
+        usageWarningController = IPadOmnibarUsageWarningController(
+            viewModel: viewModel,
+            highUsageNotice: highUsageNotice,
+            snapshotUpdates: usageLimitsStore?.snapshotUpdates,
+            actions: .init(
+                switchModel: { [weak self] in self?.selectModel($0) },
+                presentPurchaseFlow: { [weak controller] in controller?.presentUsageLimitPurchaseFlow() },
+                writeUsageEntries: { usageLimitsStore?.write($0) }
+            ),
+            allowsSubscriptionUpsell: { store.allowsSubscriptionUpsell }
+        )
+        usageWarningController?.onMessagesChanged = { [weak self] in
+            guard let self, omniBarView.isSearchAreaExpanded else { return }
+            refreshFooterMessage(animated: true)
+        }
+        usageWarningController?.onInputBlockChanged = { [weak self] blocked in
+            self?.omniBarView.isInputBlockedByUsageLimit = blocked
+        }
+    }
+
+    /// Stops the cheaper-model suggestion offering a model that can't take the current draft, as on iPhone.
+    private var chatCapabilityRequirements: DuckAiChatCapabilityRequirements {
+        let attachments = attachmentController?.pendingAttachments ?? []
+        return DuckAiChatCapabilityRequirements(
+            needsImageUpload: attachments.contains(where: \.isImage),
+            requiredMimeTypes: attachments.compactMap { $0.fileAttachment?.mimeType },
+            requiredTools: toolPickerController?.selectedTool.map { [$0] } ?? []
+        )
     }
 
     private func handleModelPickerExpansionChanged(isExpanded: Bool) {
@@ -894,8 +959,9 @@ extension DefaultOmniBarViewController {
     private func applyFooterMessages(animated: Bool) {
         attachmentPrivacyNotice.refresh()
         let sendButton = DuckAiTermsOfServiceSendButton(selectedTool: toolPickerController?.selectedTool)
-        var messages: [UTIFooterItem] = []
-        if let message = termsOfServiceDisclaimer.message(sendButton: sendButton) {
+        var messages = usageWarningController?.messages ?? []
+        // A spent allowance has nothing to accept the terms for, as on iPhone.
+        if usageWarningController?.isInputBlocked != true, let message = termsOfServiceDisclaimer.message(sendButton: sendButton) {
             messages.append(.init(id: .termsConsent, message: message))
         }
         if attachmentPrivacyNotice.isPresented {
@@ -968,14 +1034,7 @@ extension DefaultOmniBarViewController {
             omniBarView.aiChatModelName = shortName
         }
         let menu = controller.makeMenu { [weak self] modelId in
-            guard let self else { return }
-            self.modelPickerController?.handleModelSelection(modelId)
-            self.toolPickerController?.handleModelChanged()
-            self.attachmentController?.handleModelChanged()
-            self.refreshModelPicker()
-            self.refreshReasoningPicker()
-            self.refreshToolPicker()
-            self.refreshAttachButton()
+            self?.selectModel(modelId)
         }
         let isReadOnly = isUpdatedCreateImageEnabled && toolPickerController?.selectedTool == .imageGeneration
         omniBarView.isAIChatModelPickerReadOnly = isReadOnly
@@ -983,6 +1042,23 @@ extension DefaultOmniBarViewController {
             UnifiedToggleInputCoordinatorPixelHelper.fireModelPickerShownPixel(isAITabState: false)
         }
         omniBarView.aiChatModelPickerMenu = isReadOnly ? nil : menuWithShownPixel
+    }
+
+    /// The bar's picker and the usage card's Switch Model both land here.
+    private func selectModel(_ modelId: String) {
+        guard let modelPickerController else { return }
+        let previousModelId = modelPickerController.currentModelId
+        modelPickerController.handleModelSelection(modelId)
+        if let currentModelId = modelPickerController.currentModelId, currentModelId != previousModelId {
+            usageWarningController?.userSwitchedModel(from: previousModelId, to: currentModelId)
+        }
+        toolPickerController?.handleModelChanged()
+        attachmentController?.handleModelChanged()
+        refreshModelPicker()
+        refreshReasoningPicker()
+        refreshToolPicker()
+        refreshAttachButton()
+        usageWarningController?.refresh()
     }
 
     private func refreshReasoningPicker() {
@@ -1097,6 +1173,7 @@ extension DefaultOmniBarViewController {
         refreshAttachButton()
         omniBarView.updateAttachmentsLayout(animated: true)
         promptLengthGate?.refresh()
+        usageWarningController?.refresh()
         refreshFooterMessage(animated: true)
         omniDelegate?.onOmniBarExpandedContentSizeChanged()
     }

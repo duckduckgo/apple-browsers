@@ -2851,6 +2851,18 @@
         }
       }
     },
+    "aichat.attach-tabs.page-unreadable" : {
+      "comment" : "Error shown when a tab the user attached to the Duck.ai prompt can't be read (it timed out, has no content or failed to load), so it wasn't attached",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This page can't be read. Try attaching it again."
+          }
+        }
+      }
+    },
     "aichat.attach-tabs.stale-selection" : {
       "comment" : "Error shown when a tab picked from the attach menu, the add-tabs modal or the @-mention picker can't be attached because it has closed or moved to another page since the list was built",
       "extractionState" : "extracted_with_value",
@@ -80872,6 +80884,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не сейчас"
+          }
+        }
+      }
+    },
+    "offline-games.card.play" : {
+      "comment" : "Button on the no-connection error page's games card that opens the games",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Play a game?"
+          }
+        }
+      }
+    },
+    "offline-games.title" : {
+      "comment" : "Address bar title of the page with games that work offline, shown as DuckDuckGo > Games",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Games"
           }
         }
       }

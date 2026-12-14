@@ -23,6 +23,8 @@ import BrowserServicesKit
 import Core
 import Combine
 import CombineExtensions
+import FeatureFlags_iOS
+import PrivacyConfig
 import SitePermissions
 import WebKit
 
@@ -79,6 +81,7 @@ public final class ContentBlockingUpdating {
     private(set) var userContentBlockingAssets: AnyPublisher<NewContent, Never>!
 
     init(userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
+         featureFlagger: FeatureFlagger,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
          segmentSkipPreferences: SegmentSkipPreferences) {
 
@@ -103,6 +106,11 @@ public final class ContentBlockingUpdating {
             return Update(rules: update.rules, changes: changes, completionTokens: update.completionTokens)
         }
 
+        let toolbarMenuFlag = featureFlagger.updatesPublisher
+            .prepend(())
+            .map { featureFlagger.isFeatureOn(.hideToolbarsMenuItem) }
+            .removeDuplicates()
+
         // 1. Collect updates from ContentBlockerRulesManager and generate UserScripts based on its output
         cancellable = userScriptsDependencies.contentBlockingManager.updatesPublisher
             // regenerate UserScripts on:
@@ -119,6 +127,7 @@ public final class ContentBlockingUpdating {
             .combineLatest(onNotificationWithInitial(AppUserDefaults.Notifications.contentScopeDebugStateToggled), combine)
             // DefaultScriptSourceProvider instance should be created once per rules/config change and fed into UserScripts initialization
             .map(makeValue)
+            .combineLatest(toolbarMenuFlag) { content, _ in content }
             .assign(to: \.bufferedValue, onWeaklyHeld: self) // buffer latest update value
 
         // 2. Publish ContentBlockingAssets(Rules+Scripts) for WKUserContentController per subscription

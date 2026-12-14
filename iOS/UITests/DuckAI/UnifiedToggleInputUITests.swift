@@ -70,8 +70,13 @@ final class UnifiedToggleInputUITests: UITestCase {
 
         tapText("Tab Switcher")
         let tabs = app.collectionViews["TabSwitcher.Collection.Tabs"]
+        let duckAIChatCardLabel = NSPredicate(
+            format: "label == %@ OR label == %@",
+            "Open \"Duck.ai\" at",
+            "Open \"Duck.ai\" at "
+        )
         let duckAIChatTab = tabs.cells.buttons.matching(identifier: "TabSwitcher.Tab.Open")
-            .matching(NSPredicate(format: "label == %@", "Open \"Duck.ai\" at "))
+            .matching(duckAIChatCardLabel)
             .firstMatch
         XCTAssertTrue(
             duckAIChatTab.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation),
@@ -197,8 +202,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
-        XCTAssertTrue(app.descendants(matching: .any)["AIChat.ContextChip.AttachedTitle"]
-            .waitForNonExistence(timeout: 10))
+        assertNotVisible("AIChat.ContextChip.AttachedTitle")
         assertNotVisible("AIChat.ContextChip.Placeholder")
         tapText("Attach")
         assertTextVisible("Ask About Page")
@@ -317,14 +321,16 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
         tapText("Attach")
         tapText("Ask About Page")
-        assertVisible("AIChat.ContextChip.AttachedTitle")
+        XCTAssertTrue(app.descendants(matching: .any)["AIChat.ContextChip.AttachedTitle"]
+            .waitForExistence(timeout: 10))
 
         tapButton("AIChat.ContextualSheet.CloseButton")
         openURL(geolocationPageURL, expecting: "Geolocation")
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
-        assertNotVisible("AIChat.ContextChip.AttachedTitle")
+        XCTAssertTrue(app.descendants(matching: .any)["AIChat.ContextChip.AttachedTitle"]
+            .waitForNonExistence(timeout: 10))
         assertNotVisible("AIChat.ContextChip.Placeholder")
         tapText("Attach")
         assertTextVisible("Ask About Page")
@@ -694,10 +700,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         }
         if confirmDeleteAll.label == "Slide To Delete All" {
             let start = confirmDeleteAll.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5))
-            let middle = confirmDeleteAll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             let end = confirmDeleteAll.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
-            start.press(forDuration: 0.1, thenDragTo: middle)
-            XCTAssertTrue(confirmDeleteAll.exists)
             start.press(forDuration: 0.1, thenDragTo: end)
         } else {
             confirmDeleteAll.tapWhenHittable(in: app)

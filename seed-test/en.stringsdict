@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>fire.dialog.chats.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d chat</string>
+			<key>other</key>
+			<string>%d chats</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.chats.overlay.title2</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>**%#@chats@** will be deleted</string>
+		<key>chats</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg Duck.ai chat</string>
+			<key>other</key>
+			<string>%arg Duck.ai chats</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.cookies.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Delete from %#@sites@. May sign you out of accounts.</string>
+		<key>sites</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg site</string>
+			<key>other</key>
+			<string>%arg sites</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.cookies.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d site</string>
+			<key>other</key>
+			<string>%d sites</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Delete %#@items@.</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg item</string>
+			<key>other</key>
+			<string>%arg items</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.count.tab</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Delete %#@items@ from this tab.</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg item</string>
+			<key>other</key>
+			<string>%arg items</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.count.window</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Delete %#@items@ from this window.</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg item</string>
+			<key>other</key>
+			<string>%arg items</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d item</string>
+			<key>other</key>
+			<string>%d items</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.items.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Delete %#@historyItems@?</string>
+		<key>historyItems</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg History item</string>
+			<key>other</key>
+			<string>%arg History items</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.overlay.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>**%#@items@** will be deleted</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg history item</string>
+			<key>other</key>
+			<string>%arg history items</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.sites.overlay.title2</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>**Cookies &amp; other data from %#@sites@** will be deleted</string>
+		<key>sites</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg site</string>
+			<key>other</key>
+			<string>%arg sites</string>
+		</dict>
+	</dict>
+	<key>omnibar.notification.trackers.blocked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@trackers@</string>
+		<key>trackers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>many</key>
+			<string>%arg Trackers Blocked</string>
+			<key>one</key>
+			<string>%arg Tracker Blocked</string>
+			<key>other</key>
+			<string>%arg Trackers Blocked</string>
+		</dict>
+	</dict>
+	<key>permission.popup.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Blocked %#@popups@</string>
+		<key>popups</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%arg pop-up</string>
+			<key>other</key>
+			<string>%arg pop-ups</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

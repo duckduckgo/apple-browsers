@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>fire.dialog.chats.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d czaty</string>
+			<key>many</key>
+			<string>%d czatów</string>
+			<key>one</key>
+			<string>%d czat</string>
+			<key>other</key>
+			<string>%d czaty(-ów)</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.chats.overlay.title2</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>**Czaty Duck.ai (%#@chats@)** zostaną usunięte</string>
+		<key>chats</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg</string>
+			<key>many</key>
+			<string>%arg</string>
+			<key>one</key>
+			<string>%arg</string>
+			<key>other</key>
+			<string>%arg</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.cookies.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Usuń z %#@sites@. Może nastąpić wylogowanie z kont.</string>
+		<key>sites</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg witryny</string>
+			<key>many</key>
+			<string>%arg witryn</string>
+			<key>one</key>
+			<string>%arg witryna</string>
+			<key>other</key>
+			<string>%arg witryn(y)</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.cookies.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d witryny</string>
+			<key>many</key>
+			<string>%d witryn</string>
+			<key>one</key>
+			<string>%d witryna</string>
+			<key>other</key>
+			<string>%d witryn(y)</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Usuń %#@items@.</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg elementy</string>
+			<key>many</key>
+			<string>%arg elementów</string>
+			<key>one</key>
+			<string>%arg element</string>
+			<key>other</key>
+			<string>Liczba elementów: %arg</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.count.tab</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Usuń %#@items@ z tej karty.</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg elementy</string>
+			<key>many</key>
+			<string>%arg elementów</string>
+			<key>one</key>
+			<string>%arg element</string>
+			<key>other</key>
+			<string>Liczba elementów: %arg</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.count.window</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Usuń %#@items@ z tego okna.</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg elementy</string>
+			<key>many</key>
+			<string>%arg elementów</string>
+			<key>one</key>
+			<string>%arg element</string>
+			<key>other</key>
+			<string>%arg elem.</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d elementy</string>
+			<key>many</key>
+			<string>%d elementów</string>
+			<key>one</key>
+			<string>%d element</string>
+			<key>other</key>
+			<string>%d elementy(-ów)</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.items.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Usunąć %#@historyItems@?</string>
+		<key>historyItems</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg elementy historii</string>
+			<key>many</key>
+			<string>%arg elementów historii</string>
+			<key>one</key>
+			<string>%arg element historii</string>
+			<key>other</key>
+			<string>%arg elem. historii</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.history.overlay.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Elementy historii (**%#@items@**) zostaną usunięte</string>
+		<key>items</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg</string>
+			<key>many</key>
+			<string>%arg</string>
+			<key>one</key>
+			<string>%arg</string>
+			<key>other</key>
+			<string>%arg</string>
+		</dict>
+	</dict>
+	<key>fire.dialog.sites.overlay.title2</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>**Pliki cookie i inne dane z %#@sites@** zostaną usunięte</string>
+		<key>sites</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg</string>
+			<key>many</key>
+			<string>%arg</string>
+			<key>one</key>
+			<string>%arg witryna</string>
+			<key>other</key>
+			<string>%arg witryn</string>
+		</dict>
+	</dict>
+	<key>omnibar.notification.trackers.blocked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@trackers@</string>
+		<key>trackers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg zablokowane mechanizmy śledzące</string>
+			<key>many</key>
+			<string>Zablokowane mechanizmy śledzące: %arg</string>
+			<key>one</key>
+			<string>%arg zablokowany mechanizm śledzący</string>
+			<key>other</key>
+			<string>Zablokowane mechanizmy śledzące: %arg</string>
+		</dict>
+	</dict>
+	<key>permission.popup.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Zablokowano %#@popups@</string>
+		<key>popups</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%arg wyskakujące okienka</string>
+			<key>many</key>
+			<string>%arg wyskakujących okienek</string>
+			<key>one</key>
+			<string>%arg wyskakujące okienko</string>
+			<key>other</key>
+			<string>Wyskakujące okienka: %arg</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

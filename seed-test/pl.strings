@@ -1,0 +1,4583 @@
+"`continue`" = "Kontynuuj";
+
+"⚠️ Notes are deprecated." = "⚠️ Funkcja notatek jest przestarzała.";
+
+"about.app_name" = "DuckDuckGo";
+
+"about.app_name_app_store" = "DuckDuckGo na komputery Mac — App Store";
+
+"action-cannot-be-undone" = "Tego działania nie można cofnąć.";
+
+"action.title.chats" = "Czaty";
+
+"Activate to select" = "Aktywuj, aby wybrać";
+
+"Actual Size" = "Rzeczywisty rozmiar";
+
+"add.all.to.bookmarks" = "Dodaj wszystko do zakładek";
+
+"add.bookmark.name" = "Nazwa:";
+
+"add.link.to.bookmarks" = "Dodaj łącze do zakładek";
+
+"add.to.bookmarks" = "Dodaj do zakładek";
+
+"add.to.favorites" = "Dodaj do ulubionych";
+
+"Address" = "Adres";
+
+"address.bar.placeholder" = "Wyszukaj lub wprowadź adres";
+
+"address.bar.search.open.tab.suffix" = "Wyszukiwanie DuckDuckGo";
+
+"address.bar.search.suffix" = "Przeszukaj DuckDuckGo";
+
+"address.bar.visit.suffix" = "Odwiedź";
+
+"after.bitwarden.installation.info" = "Po instalacji wróć do DuckDuckGo, aby dokończyć konfigurację.";
+
+"ai-chat.preferences.learn-more" = "Dowiedz się więcej";
+
+"ai-features.preferences.caption" = "Funkcje sztucznej inteligencji DuckDuckGo są prywatne i opcjonalne. Twoje dane nie są używane do trenowania AI.";
+
+"aichat.address-bar.ask-button.title" = "Zapytaj Duck.ai";
+
+"aichat.address-bar.close-sidebar-button" = "Zamknij pasek boczny Duck.ai";
+
+"aichat.address-bar.hide-button" = "Ukryj skrót Duck.ai";
+
+"aichat.address-bar.hide-toggle" = "Ukryj przełącznik Duck.ai";
+
+"aichat.address-bar.open-new-tab-button" = "Otwórz nową kartę Duck.ai";
+
+"aichat.address-bar.open-settings-button" = "Ustawienia AI";
+
+"aichat.address-bar.open-sidebar-button" = "Otwórz pasek boczny Duck.ai";
+
+"aichat.address-bar.show-button" = "Pokaż Duck.ai";
+
+"aichat.address-bar.toggle-sidebar-button" = "Przełącz pasek boczny Duck.ai";
+
+"aichat.address-bar.trusted-indicator" = "Duck.ai";
+
+"aichat.ask-privately.tooltip" = "Zapytaj prywatnie";
+
+"aichat.attach-menu.add-screenshot" = "Dodaj zrzut ekranu";
+
+"aichat.attach-menu.attach-tabs" = "Dodaj karty";
+
+"aichat.attach-menu.files" = "Dodaj pliki PDF";
+
+"aichat.attach-menu.files-typed" = "Dodaj %@";
+
+"aichat.attach-menu.image-or-file" = "Dodaj obrazy lub pliki PDF";
+
+"aichat.attach-menu.images" = "Dodaj obrazy";
+
+"aichat.attach-menu.images-or-files-typed" = "Dodaj obrazy lub %@";
+
+"aichat.attach-menu.no-open-tabs" = "Brak dostępnej zawartości strony";
+
+"aichat.attach-menu.recent-tabs-header" = "Ostatnie karty";
+
+"aichat.attach-menu.screenshot.drag-to-select" = "Przeciągnij, aby zaznaczyć";
+
+"aichat.attach-menu.screenshot.select-window-or-display" = "Wybierz okno lub monitor";
+
+"aichat.attach-menu.tabs-header" = "Karty";
+
+"aichat.attach-tabs-modal.attach" = "Dodaj";
+
+"aichat.attach-tabs-modal.count" = "%1$d z %2$d";
+
+"aichat.attach-tabs-modal.search-placeholder" = "Szukaj";
+
+"aichat.attach-tabs-modal.update" = "Aktualizuj";
+
+"aichat.attach-tabs.stale-selection" = "Ta karta zmieniła się od czasu wyświetlenia listy.";
+
+"aichat.attachment.file.count.limit" = "Możesz dołączyć tylko %d plików na każdą rozmowę.";
+
+"aichat.attachment.file.encrypted" = "Nie możemy odczytać załączonych plików, ponieważ przynajmniej jeden z nich jest zaszyfrowany.";
+
+"aichat.attachment.file.exceeds.conversation.limit" = "Załączone pliki przekraczają całkowity limit rozmiaru MB.";
+
+"aichat.attachment.file.too.large" = "Ten plik jest za duży. Maksymalny rozmiar pliku to %d MB.";
+
+"aichat.attachment.file.too.many.pages" = "Jeden z załączonych plików ma więcej stron niż obsługujemy. Proszę przesłać pliki z %d stronami lub mniej.";
+
+"aichat.attachment.file.unreadable" = "Nie możemy odczytać jednego z załączonych plików. Sprawdź, czy nie jest uszkodzony i spróbuj ponownie.";
+
+"aichat.attachment.image.count.limit" = "Możesz dołączyć tylko %d zdjęć na każdą rozmowę.";
+
+"aichat.attachment.image.turn.limit" = "Możesz dołączyć maksymalnie %d obrazów na raz.";
+
+"aichat.attachment.privacy.notice.format" = "Pliki są automatycznie skanowane pod kątem nielegalnych treści. Oznaczone czaty mają ograniczone przechowywanie danych. %@";
+
+"aichat.attachment.privacy.notice.learnMore" = "Dowiedz się więcej";
+
+"aichat.attachment.prompt.too.long" = "Ta wiadomość jest zbyt długa, by wysłać ją z załącznikami.";
+
+"aichat.attachment.tab.count.limit" = "Jednocześnie możesz dodać tylko następującą liczbę kart: %d.";
+
+"aichat.attachment.unavailable" = "Załączniki są tymczasowo niedostępne. Spróbuj ponownie później.";
+
+"aichat.attachment.unsupported.file.type" = "Ten typ pliku nie jest obsługiwany.";
+
+"aichat.attachment.unsupported.file.type.multiple" = "Ten typ pliku nie jest obsługiwany, załącz %1$@ lub %2$@.";
+
+"aichat.attachment.unsupported.file.type.single" = "Ten typ pliku nie jest obsługiwany, załącz %@.";
+
+"aichat.attachments.limit-error" = "Jednocześnie możesz dodać tylko 3 obrazy";
+
+"aichat.attachments.pasted-image-name" = "Wklejony obraz";
+
+"aichat.attachments.screenshot-failed" = "Nie udało się zrobić zrzutu ekranu";
+
+"aichat.attachments.screenshot-name" = "Zrzut ekranu";
+
+"aichat.chrome.hide-ask-duckai-button" = "Ukryj przycisk Zapytaj Duck.ai";
+
+"aichat.chrome.hide-duckai-button" = "Ukryj skrót Duck.ai";
+
+"aichat.chrome.hide-sidebar-button" = "Ukryj przycisk na pasku bocznym";
+
+"aichat.chrome.open-ai-settings" = "Ustawienia AI";
+
+"aichat.chrome.show-ask-duckai-button" = "Pokaż przycisk Zapytaj Duck.ai";
+
+"aichat.chrome.show-duckai-button" = "Pokaż skrót Duck.ai";
+
+"aichat.chrome.show-sidebar-button" = "Pokaż przycisk paska bocznego";
+
+"aichat.createImage.modelSwitch.privacy.subtitle" = "%@ nie może tworzyć obrazów. Zerowa widoczność dostawcy nie będzie obowiązywać, dopóki nie przełączysz się z powrotem.";
+
+"aichat.createImage.modelSwitch.subtitle" = "%@ nie obsługuje tworzenia obrazów.";
+
+"aichat.createImage.modelSwitch.title" = "Teraz używasz %@";
+
+"aichat.customize-responses-button.label" = "Dostosuj odpowiedzi";
+
+"aichat.customize-responses-tool.subtitle" = "Kontroluj ton, długość i nie tylko";
+
+"aichat.customize-responses.ai-role.brainstorm-partner" = "Partner do burzy mózgów";
+
+"aichat.customize-responses.ai-role.career-coach" = "Doradca zawodowy";
+
+"aichat.customize-responses.ai-role.chef" = "Szef kuchni";
+
+"aichat.customize-responses.ai-role.coding-coach" = "Trener kodowania";
+
+"aichat.customize-responses.ai-role.editor" = "Redaktor";
+
+"aichat.customize-responses.ai-role.entertainment-guide" = "Przewodnik rozrywkowy";
+
+"aichat.customize-responses.ai-role.fitness-trainer" = "Trener fitnessu";
+
+"aichat.customize-responses.ai-role.gardener" = "Ogrodnik";
+
+"aichat.customize-responses.ai-role.homework-helper" = "Pomocnik do odrabiania prac domowych";
+
+"aichat.customize-responses.ai-role.language-tutor" = "Nauczyciel języka";
+
+"aichat.customize-responses.ai-role.life-coach" = "Trener życiowy";
+
+"aichat.customize-responses.ai-role.marketer" = "Marketer";
+
+"aichat.customize-responses.ai-role.product-manager" = "Menedżer produktu";
+
+"aichat.customize-responses.ai-role.public-speaking-coach" = "Trener wystąpień publicznych";
+
+"aichat.customize-responses.ai-role.social-media-copywriter" = "Copywriter do mediów społecznościowych";
+
+"aichat.customize-responses.ai-role.storyteller" = "Gawędziarz";
+
+"aichat.customize-responses.ai-role.summarizer" = "Ekspert od podsumowań";
+
+"aichat.customize-responses.ai-role.teacher" = "Nauczyciel";
+
+"aichat.customize-responses.ai-role.tech-support-specialist" = "Specjalista ds. wsparcia technicznego";
+
+"aichat.customize-responses.ai-role.translator" = "Tłumacz";
+
+"aichat.customize-responses.ai-role.travel-guide" = "Przewodnik turystyczny";
+
+"aichat.customize-responses.ai-role.trivia-expert" = "Ekspert od ciekawostek";
+
+"aichat.customize-responses.ai-role.writer" = "Pisarz";
+
+"aichat.customize-responses.clarifies" = "Wyjaśnia";
+
+"aichat.customize-responses.length.short" = "Krótkie";
+
+"aichat.customize-responses.length.shortest" = "Najkrótsze";
+
+"aichat.customize-responses.tone.casual" = "Nieformalny";
+
+"aichat.customize-responses.tone.ducky" = "Kaczor";
+
+"aichat.customize-responses.tone.empathetic" = "Empatyczny";
+
+"aichat.customize-responses.tone.friendly" = "Przyjazny";
+
+"aichat.customize-responses.tone.playful" = "Figlarny";
+
+"aichat.customize-responses.tone.professional" = "Profesjonalny";
+
+"aichat.customize-responses.your-role.parent" = "Rodzic";
+
+"aichat.customize-responses.your-role.professional" = "Profesjonalista";
+
+"aichat.customize-responses.your-role.programmer" = "Programista";
+
+"aichat.customize-responses.your-role.student" = "Uczeń";
+
+"aichat.customize-responses.your-role.writer" = "Pisarz";
+
+"aichat.default-model-nudge.format" = "Możesz zmienić domyślny model dla wszystkich nowych czatów w sekcji %@.";
+
+"aichat.default-model-nudge.settings" = "Ustawienia";
+
+"aichat.file-attachment.accessibility-format" = "Dodano plik %@";
+
+"aichat.floating.close-confirmation.action" = "Aby zamknąć zakładkę i czat Duck.ai, przytrzymaj lub naciśnij ponownie";
+
+"aichat.floating.close-warning.subtitle" = "Spowoduje to również zamknięcie oddzielonego paska bocznego.";
+
+"aichat.floating.close-warning.title" = "Zamknij kartę i czat Duck.ai";
+
+"aichat.image-gen-button.deactivate-tooltip" = "Wyłącz generowanie obrazów";
+
+"aichat.image-gen-button.label" = "Utwórz obraz";
+
+"aichat.image-gen-tool.subtitle" = "Przekształć tekst w obrazy";
+
+"aichat.image-upload-button.tooltip" = "Dodaj obraz";
+
+"aichat.mention-picker.no-matches" = "Brak pasujących kart";
+
+"aichat.model-picker-button.tooltip" = "Wybierz model";
+
+"aichat.model-picker.advanced-models-section-header" = "Zaawansowane modele";
+
+"aichat.model-picker.label.everyday-use" = "Najlepsze do codziennego użytku";
+
+"aichat.model-picker.label.uses-limits-faster" = "Solidny, ale szybciej zużywa limity";
+
+"aichat.model-picker.section.available-with-paid-plans" = "Tylko dla subskrybentów";
+
+"aichat.model-picker.section.available-with-pro" = "Tylko dla planu Pro";
+
+"aichat.model-picker.section.try-free" = "Wypróbuj bezpłatnie";
+
+"aichat.omnibar.image-gen-placeholder" = "Opisz obraz, który chcesz utworzyć";
+
+"aichat.omnibar.image-gen-with-attachment-placeholder" = "Opisz zmiany na podstawie obrazu";
+
+"aichat.omnibar.placeholder" = "Zapytaj o cokolwiek prywatnie";
+
+"aichat.pasted-text-attachment.accessibility-format" = "Edytuj wklejony tekst: %@";
+
+"aichat.pasted-text-attachment.remove" = "Usuń wklejony tekst";
+
+"aichat.pasted-text-attachment.title" = "Wklejony tekst";
+
+"aichat.pasted-text-attachment.tooltip" = "Wyświetl/edytuj wklejony tekst";
+
+"aichat.pasted-text-editor.over-limit" = "%1$@ — %2$@ ponad limit";
+
+"aichat.pasted-text-editor.save" = "Zapisz zmiany";
+
+"aichat.pasted-text-editor.subtitle" = "Formatowanie może się różnić od oryginału.";
+
+"aichat.reasoning-effort-picker-button.tooltip" = "Wybierz wysiłek rozumowania";
+
+"aichat.reasoning-effort.fast.subtitle" = "Szybkie odpowiedzi";
+
+"aichat.reasoning-effort.fast.title" = "Szybko";
+
+"aichat.reasoning-effort.low.subtitle" = "Do złożonych zadań";
+
+"aichat.reasoning-effort.low.title" = "Rozumowanie";
+
+"aichat.reasoning-effort.medium.subtitle" = "Do zadań analitycznych";
+
+"aichat.reasoning-effort.medium.title" = "Rozszerzone rozumowanie";
+
+"aichat.remove-attachment-button.accessibility" = "Usuń";
+
+"aichat.remove-attachment-button.tooltip" = "Usuń";
+
+"aichat.screenshot.permission.message" = "System macOS poprosi o pozwolenie na nagrywanie ekranu. Przechwytujemy tylko wybrany przez Ciebie obraz, nigdy nie nagrywamy wideo ani dźwięku.";
+
+"aichat.screenshot.permission.open-settings" = "Otwórz ustawienia systemowe";
+
+"aichat.screenshot.permission.settings-message" = "W Ustawieniach systemowych włącz opcję „Nagrywanie ekranu i dźwięku systemowego” dla DuckDuckGo. Przechwytujemy tylko wybrany przez Ciebie obraz, nigdy nie nagrywamy wideo ani dźwięku.";
+
+"aichat.screenshot.permission.title" = "Zezwolić na robienie zrzutów ekranu w Duck.ai?";
+
+"aichat.screenshot.picker.capture" = "Zrób zrzut";
+
+"aichat.screenshot.picker.displays-tab" = "Monitory";
+
+"aichat.screenshot.picker.no-windows" = "Brak okien do przechwycenia";
+
+"aichat.screenshot.picker.select-display" = "Wybierz monitor";
+
+"aichat.screenshot.picker.select-window" = "Wybierz okno";
+
+"aichat.screenshot.picker.windows-tab" = "Okna";
+
+"aichat.search-privately.tooltip" = "Szukaj prywatnie";
+
+"aichat.search-toggle-button.tooltip" = "Wyszukaj w Internecie";
+
+"aichat.selection-toolbar.ask" = "Zapytaj Duck.ai…";
+
+"aichat.selection-toolbar.hide-tools" = "Ukryj narzędzia zaznaczania";
+
+"aichat.selection-toolbar.label" = "Działania Duck.ai";
+
+"aichat.selection-toolbar.more" = "Więcej działań Duck.ai";
+
+"aichat.selection-toolbar.open-ai-settings" = "Otwórz ustawienia AI";
+
+"aichat.selection-toolbar.sent" = "Wysłano do Duck.ai";
+
+"aichat.send-button.tooltip" = "Wyślij";
+
+"aichat.sidebar.attach-button.tooltip" = "Przenieś do paska bocznego";
+
+"aichat.sidebar.close-button.tooltip" = "Zamknij";
+
+"aichat.sidebar.detach-button.tooltip" = "Przenieś do osobnego okna";
+
+"aichat.sidebar.expand-button.tooltip" = "Rozwiń";
+
+"aichat.sidebar.title" = "Duck.ai";
+
+"aichat.sidebar.title-button.tooltip" = "Pokaż kartę";
+
+"aichat.subscription-upsell-dialog.have-subscription-button" = "Mam subskrypcję";
+
+"aichat.subscription-upsell-dialog.message" = "Uzyskaj dostęp do zaawansowanych modeli sztucznej inteligencji w Duck.ai, naszej sieci VPN i innych usług ochrony premium, subskrybując DuckDuckGo.";
+
+"aichat.subscription-upsell-dialog.not-now-button" = "Nie teraz";
+
+"aichat.subscription-upsell-dialog.pro-message" = "Odblokuj więcej modeli, wyższe rozumowanie AI i dwukrotnie wyższe limity użytkowania niż w planie Plus dzięki przejściu na plan Pro.";
+
+"aichat.subscription-upsell-dialog.pro-title" = "Przejdź na poziom Pro";
+
+"aichat.subscription-upsell-dialog.title" = "Zwiększ możliwości Duck.ai przy użyciu subskrypcji DuckDuckGo";
+
+"aichat.subscription-upsell-dialog.try-for-free-button" = "Wypróbuj bezpłatnie";
+
+"aichat.subscription-upsell-dialog.upgrade-button" = "Przejdź na wyższy plan";
+
+"aichat.suggestions.open-duck-ai" = "Otwórz Duck.ai";
+
+"aichat.suggestions.view-all-chats" = "Zobacz wszystkie czaty";
+
+"aichat.tab-picker.current-tab-suffix" = "(Bieżąca karta)";
+
+"aichat.termsOfService.ask.button" = "Zapytaj";
+
+"aichat.termsOfService.create.button" = "Utwórz";
+
+"aichat.termsOfService.disclaimer" = "DuckDuckGo anonimizuje Twoje czaty. Klikając „Zapytaj”, akceptujesz postanowienia, jakie zawierają %@.";
+
+"aichat.termsOfService.disclaimer.create" = "DuckDuckGo anonimizuje Twoje czaty. Klikając „Utwórz”, akceptujesz postanowienia, jakie zawierają %@.";
+
+"aichat.termsOfService.disclaimer.link" = "Polityka prywatności i Warunki korzystania z usługi";
+
+"aichat.toggle.ask.label" = "Duck.ai";
+
+"aichat.toggle.search.label" = "Szukaj";
+
+"aichat.tools-button.label" = "Narzędzia";
+
+"aichat.usageWarnings.advanced-models-limit-reached" = "Osiągnięto limit zaawansowanych modeli AI";
+
+"aichat.usageWarnings.daily-limit-reached" = "Osiągnięto dzienny limit";
+
+"aichat.usageWarnings.daily-usage" = "%d%% limitu dziennego";
+
+"aichat.usageWarnings.dismiss.accessibility" = "Odrzuć";
+
+"aichat.usageWarnings.high-usage-model" = "%@ osiąga limity użycia 2–5 razy szybciej niż podstawowe modele.";
+
+"aichat.usageWarnings.model-picker.accessibility" = "Wybierz model";
+
+"aichat.usageWarnings.resets-in" = "Resetuje się za %@";
+
+"aichat.usageWarnings.start-using-weekly-limit" = "Zacznij korzystać z limitu tygodniowego";
+
+"aichat.usageWarnings.subscribe" = "Subskrybuj";
+
+"aichat.usageWarnings.switch-model" = "Zmień model";
+
+"aichat.usageWarnings.switch-to-free-model" = "Przełącz się na bezpłatny model";
+
+"aichat.usageWarnings.switch-to-model" = "Przełącz na %@";
+
+"aichat.usageWarnings.try-for-free" = "Wypróbuj subskrypcję bezpłatnie";
+
+"aichat.usageWarnings.weekly-limit-reached" = "Osiągnięto tygodniowy limit użycia";
+
+"aichat.usageWarnings.weekly-usage" = "%d%% limitu tygodniowego";
+
+"aichat.view.hide-sidebar" = "Ukryj pasek boczny Duck.ai";
+
+"aichat.view.show-sidebar" = "Pokaż pasek boczny Duck.ai";
+
+"aichat.voice-chat-button.tooltip" = "Rozpocznij czat głosowy";
+
+"aichat.web-search-button.deactivate-tooltip" = "Wyłącz wyszukiwanie w sieci";
+
+"aichat.web-search-button.label" = "Wyszukiwanie w sieci";
+
+"aichat.web-search-tool.subtitle" = "Pobieraj odpowiedzi z internetu";
+
+"alert.sync-bookmarks-bad-data-error-description" = "Niektóre zakładki mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"alert.sync-bookmarks-paused-description" = "Osiągnięto maksymalną liczbę zakładek. Usuń część zakładek, aby wznowić synchronizację.";
+
+"alert.sync-bookmarks-paused-title" = "Synchronizacja zakładek jest wstrzymana";
+
+"alert.sync-credentials-bad-data-error-description" = "Niektóre hasła mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"alert.sync-credentials-paused-description" = "Osiągnięto maksymalną liczbę haseł. Usuń część haseł, aby wznowić synchronizację.";
+
+"alert.sync-credentials-paused-title" = "Synchronizacja haseł jest wstrzymana";
+
+"alert.sync-credit-cards-bad-data-error-description" = "Niektóre karty kredytowe mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"alert.sync-credit-cards-paused-description" = "Osiągnięto maksymalną liczbę kart kredytowych. Usuń część z nich, aby wznowić synchronizację.";
+
+"alert.sync-credit-cards-paused-title" = "Synchronizacja kart kredytowych jest wstrzymana";
+
+"alert.sync-error-action" = "Ustawienia synchronizacji";
+
+"alert.sync-error-title" = "Błąd synchronizacji";
+
+"alert.sync-identities-bad-data-error-description" = "Niektóre tożsamości mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"alert.sync-identities-paused-description" = "Osiągnięto maksymalną liczbę tożsamości. Usuń część z nich, aby wznowić synchronizację.";
+
+"alert.sync-identities-paused-title" = "Synchronizacja tożsamości jest wstrzymana";
+
+"alert.sync-invalid-login-error-description" = "Synchronizacja została wstrzymana. Jeśli chcesz kontynuować synchronizowanie tego urządzenia, ponownie nawiąż połączenie za pomocą innego urządzenia lub użyj kodu odzyskiwania.";
+
+"alert.sync-paused-title" = "Synchronizacja jest wstrzymana";
+
+"alert.sync-too-many-requests-error-description" = "Funkcja Sync & Backup jest tymczasowo niedostępna.";
+
+"alert.sync.warning.data-syncing-disabled-upgrade-required" = "Niestety synchronizacja i kopia zapasowa nie są już dostępne w tej wersji aplikacji. Aby kontynuować, zaktualizuj DuckDuckGo do najnowszej wersji.";
+
+"alert.sync.warning.sync-error" = "Błąd synchronizacji";
+
+"alert.sync.warning.sync-paused" = "Synchronizacja i kopia zapasowa jest wstrzymana";
+
+"alert.sync.warning.sync-unavailable-message" = "Niestety synchronizacja i kopia zapasowa jest obecnie niedostępna. Spróbuj ponownie później.";
+
+"alert.title" = "Wiadomość od %@";
+
+"Align Bookmarks" = "Wyrównaj zakładki";
+
+"Align Bookmarks to Center" = "Wyrównaj zakładki do środka";
+
+"Align Bookmarks to Left" = "Wyrównaj zakładki do lewej";
+
+"allow.integration" = "Zezwól na integrację z DuckDuckGo";
+
+"Always On" = "Zawsze włączone";
+
+"Always Show" = "Zawsze pokazuj";
+
+"auth.alert.login.button" = "Zaloguj się";
+
+"auth.alert.message.encrypted" = "Zaloguj się do %@. Twoje dane logowania zostaną wysłane w bezpieczny sposób.";
+
+"auth.alert.message.plain" = "Zaloguj się do %@. Twoje hasło zostanie wysłane bez zabezpieczenia, ponieważ połączenie nie jest szyfrowane.";
+
+"auth.alert.password.placeholder" = "Hasło";
+
+"auth.alert.title" = "Wymagane uwierzytelnienie";
+
+"auth.alert.username.placeholder" = "Nazwa użytkownika";
+
+"auto.delete" = "Automatyczne usuwanie danych";
+
+"autoconsent.explanation" = "DuckDuckGo może automatycznie zarządzać wyskakującymi okienkami dotyczącymi plików cookie, aby lepiej chronić Twoją prywatność i ograniczyć liczbę plików cookie, zanim okienka w ogóle się wyświetlą.";
+
+"autoconsent.from.setup.modal.body" = "Gdy w odwiedzanych witrynach wykryjemy wyskakujące okienka dotyczące plików cookie, możemy spróbować wybrać najbardziej prywatne dostępne ustawienia i ukryć takie wyskakujące okienka.";
+
+"autoconsent.from.setup.modal.cta.confirm" = "Obsługuj za mnie wyskakujące okienka";
+
+"autoconsent.from.setup.modal.title" = "Czy DuckDuckGo ma się zająć wyskakującymi okienkami dotyczącymi plików cookie?";
+
+"autoconsent.modal.body" = "Mamy się tym za Ciebie zająć? Możemy spróbować zminimalizować liczbę plików cookie, zmaksymalizować prywatność i ukryć takie wyskakujące okienka.";
+
+"autoconsent.modal.cta.confirm" = "Zarządzaj okienkami z prośbą o zgodę";
+
+"autoconsent.modal.cta.deny" = "Nie, dziękuję";
+
+"autoconsent.modal.title" = "W tej witrynie pojawia się wyskakujące okienko dotyczące plików cookie 👇";
+
+"autoconsent.stats.popover.message" = "Otwórz nową kartę, żeby zobaczyć swoje statystyki.";
+
+"autoconsent.stats.popover.title" = "Liczba zablokowanych wyskakujących okienek z ciasteczkami: %d";
+
+"autofill.addresses" = "Adresy";
+
+"autofill.ask-to-save" = "Poproś o zapisywanie i autouzupełnianie";
+
+"autofill.ask-to-save.explanation" = "Otrzymuj monity o zapisanie nowych informacji i automatyczne uzupełnienie formularzy online.";
+
+"autofill.auto-lock" = "Automatyczna blokada";
+
+"autofill.autolock-locks-form-filling" = "Zablokuj także uzupełnianie haseł w formularzu";
+
+"autofill.content-stored-securely.identities" = "Treści autouzupełniania są bezpiecznie przechowywane na Twoim urządzeniu";
+
+"autofill.copy-password" = "Kopiuj hasło";
+
+"autofill.copy-username" = "Kopiuj nazwę użytkownika";
+
+"autofill.credit-cards" = "Karty kredytowe";
+
+"autofill.excluded-sites" = "Wykluczone witryny";
+
+"autofill.excluded-sites.explanation" = "Wybrane witryny, które mają Cię nigdy nie prosić o zapisanie hasła.";
+
+"autofill.excluded-sites.reset" = "Resetowanie";
+
+"autofill.excluded-sites.reset.action.message" = "Jeśli zresetujesz wykluczone witryny, przy następnym logowaniu do dowolnej z nich pojawi się monit o zapisanie hasła.";
+
+"autofill.excluded-sites.reset.action.title" = "Zresetować wykluczone witryny?";
+
+"autofill.hide-card-cvv" = "Ukryj CVV";
+
+"autofill.hide-password" = "Ukryj hasło";
+
+"autofill.items.delete-all-passwords" = "Usuń wszystkie hasła";
+
+"autofill.items.delete-all-passwords-completion-button-texy" = "Zamknij";
+
+"autofill.items.delete-all-passwords-completion-message-text" = "Usunięto wszystkie hasła (%d)";
+
+"autofill.items.delete-all-passwords-confirmation-message-text" = "Czy na pewno chcesz usunąć wszystkie hasła (%d)?";
+
+"autofill.items.delete-all-passwords-device-confirmation-information-text" = "Twoje hasła zostaną usunięte z tego urządzenia. Upewnij się, że nadal masz możliwość dostępu do swoich kont.";
+
+"autofill.items.delete-all-passwords-permisson-text" = "Usuń wszystkie hasła";
+
+"autofill.items.delete-all-passwords-synced-completion-information-text" = "Twoje hasła zostaną usunięte ze wszystkich zsynchronizowanych urządzeń.";
+
+"autofill.items.delete-all-passwords-synced-confirmation-information-text" = "Twoje hasła zostaną usunięte ze wszystkich zsynchronizowanych urządzeń. Upewnij się, że nadal masz możliwość dostępu do swoich kont.";
+
+"autofill.lock-when-idle" = "Zablokuj autouzupełnianie, gdy komputer jest bezczynny przez";
+
+"autofill.management.credit-cards.unknown.card" = "Karta";
+
+"autofill.manager.status.locked" = "Zablokowano";
+
+"autofill.manager.status.unlocked" = "Odblokowano";
+
+"autofill.never-lock" = "Nigdy nie blokuj autouzupełniania";
+
+"autofill.never-lock-warning" = "W przypadku braku blokady każda osoba mająca dostęp do Twojego urządzenia będzie mogła używać danych autouzupełniania i je modyfikować. Ze względów bezpieczeństwa uzupełnianie formularza karty kredytowej zawsze wymaga uwierzytelnienia.";
+
+"autofill.onboarding.popover.accept" = "Dodaj skrót";
+
+"autofill.onboarding.popover.message1" = "Możesz zarządzać skrótami paska narzędzi w dowolnym momencie, klikając prawym przyciskiem myszy na pasku narzędzi.";
+
+"autofill.onboarding.popover.reject" = "Nie, dziękuję";
+
+"autofill.onboarding.popover.title" = "Dodać skrót do haseł?";
+
+"autofill.password-manager" = "Menedżer haseł";
+
+"autofill.password-manager.bitwarden" = "Bitwarden";
+
+"autofill.password-manager.bitwarden.disclaimer" = "Konfiguracja wymaga zainstalowania aplikacji Bitwarden.";
+
+"autofill.password-manager.bitwarden.extension" = "Rozszerzenie Bitwarden";
+
+"autofill.password-manager.bitwarden.retirement" = "Integracja aplikacji Bitwarden jest wycofywana, ale dodaliśmy obsługę [rozszerzenia Bitwarden](duck://settings/extensions). Zainstaluj rozszerzenie, aby nadal korzystać z Bitwarden.";
+
+"autofill.password-manager.duckduckgo" = "Wbudowany menedżer haseł DuckDuckGo";
+
+"autofill.passwords" = "Hasła";
+
+"autofill.popover.autosave.button.text" = "Wyświetl";
+
+"autofill.popover.autosave.text" = "Zapisano hasło dla domeny %@";
+
+"autofill.popover.change-in" = "Zmień w obszarze";
+
+"autofill.popover.open-password-manager" = "Otwórz %@";
+
+"autofill.popover.password-manager-connected-to-user" = "Połączono z użytkownikiem %@";
+
+"autofill.popover.password-manager-title" = "Używasz narzędzia %@ do zarządzania hasłami";
+
+"autofill.popover.passwords.auto-pinned.text" = "Dodano skrót!";
+
+"autofill.popover.passwords.pin-prompt.button.text" = "Dodaj skrót";
+
+"autofill.popover.passwords.pin-prompt.text" = "Dodać skrót do haseł?";
+
+"autofill.popover.settings-button" = "Ustawienia";
+
+"autofill.show-card-cvv" = "Pokaż CVV";
+
+"autofill.show-password" = "Pokaż hasło";
+
+"autofill.view-autofill-content.credit-cards" = "Wyświetl dane kart kredytowych…";
+
+"autofill.view-autofill-content.identities" = "Wyświetl tożsamości…";
+
+"autofill.view-autofill-content.passwords" = "Wyświetl hasła...";
+
+"automatically.clear.chats" = "Usuń historię czatów Duck.ai po zamknięciu DuckDuckGo";
+
+"automatically.clear.data" = "Automatycznie usuwaj karty i dane przeglądania przy wychodzeniu z DuckDuckGo";
+
+"badge.new" = "Nowa";
+
+"big-sur-end-of-support.dont-show-again" = "Nie pokazuj więcej";
+
+"big-sur-end-of-support.message" = "Zaktualizuj system macOS do wersji Monterey lub nowszej, aby otrzymywać nowe funkcje, poprawki i ulepszenia zabezpieczeń DuckDuckGo.";
+
+"big-sur-end-of-support.message-incapable" = "Aktualizacje DuckDuckGo dla macOS Big Sur się zakończyły. Twoja przeglądarka będzie działać tak jak dziś.";
+
+"big-sur-end-of-support.title" = "Wsparcie Big Sur się zakończyło";
+
+"big-sur-end-of-support.update-macos" = "Aktualizacja macOS";
+
+"Birthday" = "Urodziny";
+
+"bitwarden.app.found" = "Znaleziono aplikację Bitwarden!";
+
+"bitwarden.cant.access.container" = "DuckDuckGo potrzebuje pozwolenia na dostęp do aplikacji Bitwarden. Możesz przyznać DuckDuckGo pełny dostęp do dysku w ustawieniach systemowych lub przełączyć się z powrotem na wbudowany menedżer haseł.";
+
+"bitwarden.connect.communication-info" = "Cała komunikacja między aplikacją Bitwarden i DuckDuckGo jest zaszyfrowana, a dane nigdy nie opuszczają Twojego urządzenia.";
+
+"bitwarden.connect.description" = "Pomożemy Ci w nawiązaniu połączenia z aplikacją Bitwarden, aby umożliwić korzystanie z niej w DuckDuckGo.";
+
+"bitwarden.connect.history-info" = "Bitwarden będzie mieć dostęp do historii przeglądania.";
+
+"bitwarden.connect.privacy" = "Prywatność";
+
+"bitwarden.connect.title" = "Połącz z aplikacją Bitwarden";
+
+"bitwarden.connecting" = "Łączenie z aplikacją Bitwarden";
+
+"bitwarden.error" = "Nie można znaleźć ani połączyć się z Bitwarden";
+
+"bitwarden.handshake.not.approved" = "Uzgodnienie nie zostało zatwierdzone w aplikacji Bitwarden";
+
+"bitwarden.incompatible" = "Następujące wersje Bitwarden są niezgodne z DuckDuckGo: v2025.5.0, v2025.5.1. Przywróć starszą wersję, wykonując następujące czynności:";
+
+"bitwarden.incompatible.step.1" = "Pobierz v2025.4.2";
+
+"bitwarden.incompatible.step.2" = "2. Otwórz pobrany plik DMG i przeciągnij aplikację Bitwarden do\nfolderu /Applications.";
+
+"bitwarden.install" = "Zainstaluj aplikację Bitwarden";
+
+"bitwarden.install.info" = "Aby rozpocząć konfigurację, najpierw zainstaluj aplikację Bitwarden ze sklepu App Store.";
+
+"bitwarden.integration.complete" = "Ukończono integrację z aplikacją Bitwarden!";
+
+"bitwarden.integration.complete.info" = "Obecnie używasz aplikacji Bitwarden jako menedżera haseł.";
+
+"bitwarden.integration.not.approved" = "Integracja z DuckDuckGo nie została zatwierdzona w aplikacji Bitwarden";
+
+"bitwarden.is.ready.to.connect" = "Aplikacja Bitwarden jest gotowa do połączenia z DuckDuckGo!";
+
+"bitwarden.missing.handshake" = "Brak uzgodnienia";
+
+"bitwarden.not.installed" = "Aplikacja Bitwarden nie jest zainstalowana";
+
+"bitwarden.old.version" = "Zaktualizuj aplikację Bitwarden do najnowszej wersji";
+
+"bitwarden.preferences.complete-setup" = "Dokończ konfigurację…";
+
+"bitwarden.preferences.open-bitwarden" = "Otwórz Bitwarden";
+
+"bitwarden.preferences.run" = "Aplikacja Bitwarden nie jest uruchomiona";
+
+"bitwarden.preferences.unable-to-connect" = "Nie można znaleźć ani połączyć się z Bitwarden";
+
+"bitwarden.preferences.unlock" = "Odblokuj aplikację Bitwarden";
+
+"bitwarden.waiting.for.handshake" = "Oczekiwanie na zatwierdzenie uzgodnienia w aplikacji Bitwarden";
+
+"bitwarden.waiting.for.permissions" = "Oczekiwanie na pozwolenie na użycie aplikacji Bitwarden w DuckDuckGo…";
+
+"bitwarden.waiting.for.status.response" = "Oczekiwanie na odpowiedź ze stanem z aplikacji Bitwarden";
+
+"bookmark.all.tabs" = "Dodaj wszystkie karty do zakładek…";
+
+"bookmark.dialog.add" = "Dodaj";
+
+"bookmark.page" = "Dodaj stronę do zakładek";
+
+"bookmark.this.page" = "Dodaj tę stronę do zakładek…";
+
+"bookmark.update" = "Zaktualizuj zakładkę";
+
+"bookmarks" = "Zakładki";
+
+"bookmarks.add.dialog.title" = "Nowa zakładka";
+
+"bookmarks.bar.context-menu.delete" = "Usuń";
+
+"bookmarks.bar.context-menu.move-to-end" = "Przenieś na koniec";
+
+"bookmarks.bar.context-menu.reorder-by-name" = "Trwale sortuj według nazwy";
+
+"bookmarks.bar.folder.empty" = "Pusty";
+
+"bookmarks.bar.preferences.show" = "Pokaż pasek zakładek";
+
+"bookmarks.bar.prompt.accept" = "Pokaż";
+
+"bookmarks.bar.prompt.dismiss" = "Ukryj";
+
+"bookmarks.bar.prompt.message" = "Pokaż pasek zakładek, aby mieć szybki dostęp do ulubionych zakładek. Możesz to później zmienić, wybierając kolejno **Ustawienia** > **Wygląd**.";
+
+"bookmarks.bar.prompt.title" = "Pokazać pasek zakładek?";
+
+"bookmarks.bar.show" = "Pasek zakładek";
+
+"bookmarks.bar.show.always" = "Zawsze pokazuj";
+
+"bookmarks.bar.show.new-tab-only" = "Pokaż tylko na nowej karcie";
+
+"bookmarks.dialog.action.addAllBookmarks" = "Zapisz zakładki";
+
+"bookmarks.dialog.action.addBookmark" = "Dodaj zakładkę";
+
+"bookmarks.dialog.action.addFolder" = "Dodaj folder";
+
+"bookmarks.dialog.action.syncBookmarks" = "Synchronizuj zakładki pomiędzy urządzeniami";
+
+"bookmarks.dialog.allTabs.message.add" = "Te zakładki zostaną zapisane w nowym folderze:";
+
+"bookmarks.dialog.allTabs.title.add" = "Dodaj otwarte karty (%d) do zakładek";
+
+"bookmarks.dialog.field.folderName" = "Nazwa folderu";
+
+"bookmarks.dialog.field.folderName.value" = "%1$@ - Karty (%2$d)";
+
+"bookmarks.dialog.field.location" = "Lokalizacja";
+
+"bookmarks.dialog.field.name" = "Nazwa";
+
+"bookmarks.dialog.field.url" = "Adres URL";
+
+"bookmarks.dialog.folder.title.add" = "Dodaj folder";
+
+"bookmarks.dialog.folder.title.edit" = "Edytuj folder";
+
+"bookmarks.dialog.title.add" = "Add Bookmark";
+
+"bookmarks.dialog.title.added" = "Dodano zakładkę";
+
+"bookmarks.dialog.title.edit" = "Edit Bookmark";
+
+"bookmarks.empty.search.resukt..state.title" = "Nie znaleziono zakładek";
+
+"bookmarks.empty.search.result.state.message" = "Spróbuj z innymi wyszukiwanymi hasłami.";
+
+"bookmarks.empty.state.importButton.title" = "Importuj zakładki";
+
+"bookmarks.empty.state.message2" = "Importuj zakładki z innej przeglądarki lub synchronizuj je w DuckDuckGo pomiędzy urządzeniami.";
+
+"bookmarks.empty.state.syncButton.title" = "Synchronizuj zakładki…";
+
+"bookmarks.empty.state.title" = "Nie ma jeszcze zakładek";
+
+"bookmarks.import.button.title" = "Import";
+
+"bookmarks.imported.folder.title" = "Zakładki";
+
+"bookmarks.imported.from.folder" = "Zaimportowane z";
+
+"bookmarks.imported.menu.folder.title" = "Menu zakładek";
+
+"bookmarks.imported.mobile.folder.title" = "Zakładki mobilne";
+
+"bookmarks.imported.other.folder.title" = "Inne zakładki";
+
+"bookmarks.manage" = "Zarządzaj";
+
+"bookmarks.manage-bookmarks" = "Zarządzaj zakładkami";
+
+"bookmarks.open.in.new.tabs" = "Otwórz w nowych kartach";
+
+"bookmarks.show-toolbar-panel" = "Otwórz panel zakładek";
+
+"bookmarks.sort.manual" = "Ręcznie";
+
+"bookmarks.sort.name" = "Nazwa";
+
+"bookmarks.sort.name.asc" = "Rosnąco";
+
+"bookmarks.sort.name.desc" = "Malejąco";
+
+"bookmarks.undo-action.reorder-by-name" = "Trwale sortuj według nazwy";
+
+"Bring All to Front" = "Przesuń na wierzch";
+
+"browser-tool.access.allow" = "Zezwól w tym czacie";
+
+"browser-tool.access.detail" = "Duck.ai może wykonywać te czynności bez ponownego pytania w tym czacie, dopóki nie zamkniesz przeglądarki.";
+
+"browser-tool.access.dont-allow" = "Nie zezwalaj";
+
+"browser-tool.access.remove-tool" = "Nie zezwalaj na %@";
+
+"browser-tool.access.removed-note" = "Duck.ai nie będzie tym razem korzystać z funkcji %@.";
+
+"browser-tool.access.title" = "Zezwól Duck.ai na wykonywanie następujących czynności:";
+
+"browser-tool.access.undo" = "Cofnij";
+
+"browser-tool.in-use" = "Duck.ai używa narzędzia przeglądarki";
+
+"browser-tool.panel.all-default" = "Wszystkie uprawnienia przeglądarki zostały przywrócone do wartości domyślnych.";
+
+"browser-tool.panel.close" = "Zamknij dostęp do przeglądarki";
+
+"browser-tool.panel.manage-in-settings" = "Zarządzaj w ustawieniach";
+
+"browser-tool.panel.scope" = "To dotyczy każdej witryny i każdego czatu.";
+
+"browser-tool.permission.allow-once" = "Zezwól raz";
+
+"browser-tool.permission.detail.close-tabs" = "Spowoduje zamknięcie kart w tym oknie. Przypięte karty pozostaną otwarte.";
+
+"browser-tool.permission.detail.find-in-other-tab" = "Zobaczy tytuł i adres tej karty oraz krótkie fragmenty tekstu wokół każdego dopasowania.";
+
+"browser-tool.permission.detail.find-in-page" = "Zobaczy krótkie fragmenty tekstu wokół każdego dopasowania.";
+
+"browser-tool.permission.detail.list-open-tabs" = "Zobaczy tytuły i adresy każdej karty w tym oknie.";
+
+"browser-tool.permission.detail.read-other-tab-content" = "Zobaczy tytuł, adres i tekst tej karty.";
+
+"browser-tool.permission.detail.read-tab-content" = "Zobaczy tytuł, adres i tekst strony.";
+
+"browser-tool.permission.detail.search-bookmarks" = "Zobaczy tytuły, adresy i foldery Twoich zakładek.";
+
+"browser-tool.permission.detail.search-downloads" = "Zobaczy nazwy i adresy źródłowe pobranych przez Ciebie plików.";
+
+"browser-tool.permission.detail.search-history" = "Zobaczy odwiedzone przez Ciebie witryny, także te odwiedzone przed rozpoczęciem tego czatu.";
+
+"browser-tool.permission.title.bookmark-tab" = "Zezwolić Duck.ai na dodanie karty do zakładek?";
+
+"browser-tool.permission.title.close-tabs" = "Zezwolić Duck.ai na zamykanie kart?";
+
+"browser-tool.permission.title.find-in-other-tab" = "Zezwolić Duck.ai na użycie funkcji „Znajdź na stronie” na innej karcie?";
+
+"browser-tool.permission.title.find-in-page" = "Zezwolić Duck.ai na użycie funkcji Znajdź na stronie na tej karcie?";
+
+"browser-tool.permission.title.highlight-in-page" = "Zezwolić Duck.ai na podświetlanie tekstu na tej stronie?";
+
+"browser-tool.permission.title.list-open-tabs" = "Zezwolić Duck.ai na dostęp do otwartych kart?";
+
+"browser-tool.permission.title.open-tab" = "Zezwolić Duck.ai na otwieranie nowych kart?";
+
+"browser-tool.permission.title.other" = "Zezwolić Duck.ai na korzystanie z narzędzia przeglądarki?";
+
+"browser-tool.permission.title.pin-tab" = "Zezwolić Duck.ai na przypinanie kart?";
+
+"browser-tool.permission.title.read-other-tab-content" = "Zezwolić Duck.ai na odczytywanie zawartości innej karty?";
+
+"browser-tool.permission.title.read-tab-content" = "Zezwolić Duck.ai na odczytywanie zawartości tej karty?";
+
+"browser-tool.permission.title.search-bookmarks" = "Zezwolić Duck.ai na przeszukiwanie zakładek?";
+
+"browser-tool.permission.title.search-downloads" = "Zezwolić Duck.ai na przeszukiwanie pobranych plików?";
+
+"browser-tool.permission.title.search-history" = "Zezwolić Duck.ai na przeszukiwanie historii przeglądania?";
+
+"browser-tool.permission.title.switch-to-tab" = "Zezwolić Duck.ai na przełączanie się na inną kartę?";
+
+"browser-tool.settings.bookmark-tab.detail" = "Dodawanie strony do zakładek i tworzenie folderów zakładek.";
+
+"browser-tool.settings.bookmark-tab.title" = "Dodaj stronę do zakładek";
+
+"browser-tool.settings.caption" = "Wybierz, jakie działania Duck.ai może wykonywać w przeglądarce i czy może to robić bez każdorazowego pytania o zgodę. Te ustawienia dotyczą każdej witryny i każdego czatu.";
+
+"browser-tool.settings.close-tabs.detail" = "Zamykanie kart, które wskażesz. Przypięte karty pozostaną otwarte.";
+
+"browser-tool.settings.close-tabs.title" = "Zamknij karty";
+
+"browser-tool.settings.find-in-page.detail" = "Wyszukiwanie tekstu na stronie i wyświetlanie krótkich fragmentów wokół każdego dopasowania.";
+
+"browser-tool.settings.find-in-page.title" = "Znajdź na stronie";
+
+"browser-tool.settings.highlight-in-page.detail" = "Wyróżnianie tekstu na stronie, aby łatwo było go zauważyć.";
+
+"browser-tool.settings.highlight-in-page.title" = "Wyróżnienie na stronie";
+
+"browser-tool.settings.list-open-tabs.detail" = "Wyświetlanie tytułu i adresu każdej otwartej karty.";
+
+"browser-tool.settings.list-open-tabs.title" = "Wyświetl otwarte karty";
+
+"browser-tool.settings.open-tab.detail" = "Otwieranie strony w nowej karcie.";
+
+"browser-tool.settings.open-tab.title" = "Otwórz kartę";
+
+"browser-tool.settings.pin-tab.detail" = "Przypinanie kart na początku paska kart.";
+
+"browser-tool.settings.pin-tab.title" = "Przypnij karty";
+
+"browser-tool.settings.read-tab-content.detail" = "Odczytywanie tytułu, adresu i tekstu karty.";
+
+"browser-tool.settings.read-tab-content.title" = "Odczytaj zawartość karty";
+
+"browser-tool.settings.reset" = "Przywróć ustawienia domyślne";
+
+"browser-tool.settings.reset-all" = "Przywróć wszystkie ustawienia domyślne";
+
+"browser-tool.settings.reset-tool" = "Przywróć %@ do ustawień domyślnych";
+
+"browser-tool.settings.search-bookmarks.detail" = "Przeszukiwanie zakładek i ich folderów.";
+
+"browser-tool.settings.search-bookmarks.title" = "Wyszukaj zakładki";
+
+"browser-tool.settings.search-downloads.detail" = "Przeszukiwanie nazwy i źródła pobranych przez Ciebie plików.";
+
+"browser-tool.settings.search-downloads.title" = "Przeszukaj pobrane pliki";
+
+"browser-tool.settings.search-history.detail" = "Przeszukiwanie odwiedzonych przez Ciebie witryn, także sprzed rozpoczęcia tego czatu.";
+
+"browser-tool.settings.search-history.title" = "Przeszukaj historię przeglądania";
+
+"browser-tool.settings.switch-to-tab.detail" = "Przenoszenie jednej z otwartych kart na pierwszy plan.";
+
+"browser-tool.settings.switch-to-tab.title" = "Przełącz na kartę";
+
+"browser-tool.settings.title" = "Dostęp do przeglądarki";
+
+"burn.fireproofing.explanation.message" = "Pliki cookie i dane witryn oznaczonych jako Fireproof nie zostaną usunięte.";
+
+"burner.homepage.description.1" = "Przeglądaj bez zapisywania historii lokalnej";
+
+"burner.homepage.description.2" = "Zaloguj się do witryny przy użyciu innego konta";
+
+"burner.homepage.description.3" = "Rozwiązuj problemy z witrynami";
+
+"burner.homepage.description.4" = "Okna Fire Window są odizolowane od innych danych przeglądarki, a zawarte w nich dane są niszczone w chwili ich zamknięcia. Są objęte taką samą ochroną przed śledzeniem jak inne okna.";
+
+"burner.tab.home.title" = "Nowa karta Fire";
+
+"burner.window.header" = "Okno Fire Window";
+
+"cancel" = "Anuluj";
+
+"cannot.open.file.alert.header" = "Nie można otworzyć pliku";
+
+"cannot.open.file.alert.informative" = "Wersja DuckDuckGo ze sklepu App Store może uzyskać dostęp do plików lokalnych tylko wtedy, gdy przeciągniesz je do okna przeglądarki.\n\n Aby poruszać się po plikach lokalnych za pomocą paska adresu, pobierz DuckDuckGo bezpośrednio ze strony https://duckduckgo.com/mac.";
+
+"cannot.read.image.alert.message" = "Wystąpił problem podczas przesyłania tego pliku";
+
+"Capitalize" = "Od wielkiej litery";
+
+"Center" = "Środek";
+
+"check.allow.integration" = "Zaznacz opcję Zezwól na integrację z DuckDuckGo.";
+
+"check.for.update" = "Sprawdź dostępność aktualizacji";
+
+"clear" = "Słonecznie";
+
+"clear.and.quit" = "Wyczyść i wyjdź";
+
+"click.to.copy.version" = "Kliknij, aby skopiować wersję";
+
+"close" = "Zamknij";
+
+"close.all.other.tabs" = "Zamknij wszystkie inne karty";
+
+"close.other.tabs" = "Zamknij inne karty";
+
+"close.tab" = "Zamknij kartę";
+
+"close.tab.on.back" = "Zamknij i wróć do poprzedniej karty";
+
+"close.tab.on.back.format" = "Zamknij i wróć do karty „%@”";
+
+"close.tabs.to.the.left" = "Zamknij karty po lewej stronie";
+
+"close.tabs.to.the.right" = "Zamknij karty po prawej stronie";
+
+"confirm.close.action" = "Przytrzymaj lub naciśnij ponownie, żeby zamknąć";
+
+"confirm.dont.show.again" = "Nie pokazuj więcej";
+
+"confirm.quit.action" = "Przytrzymaj lub naciśnij ponownie, aby zakończyć";
+
+"confirm.quit.subtitle" = "Karty zostaną zapisane na następny raz.";
+
+"Contact Info" = "Informacje kontaktowe";
+
+"context.menu.home.button.mode.hide" = "Ukryj";
+
+"context.menu.home.button.mode.left" = "Pokaż na lewo od przycisku Wstecz";
+
+"context.menu.home.button.mode.right" = "Pokaż na prawo od przycisku ponownego ładowania";
+
+"context.menu.new.tab.mode.at.end" = "Dodaj po prawej stronie innych kart";
+
+"context.menu.new.tab.mode.next.to.current" = "Dodaj po prawej stronie bieżącej karty";
+
+"contextual.onboarding.browsing.multiple.trackers" = "*%2$@, %3$@* i inne (%d) sieci mechanizmów śledzących próbowały Cię tu śledzić. Zablokowałem je!\n\n%4$@";
+
+"contextual.onboarding.browsing.one.tracker" = "Domena *%1$@* próbowała Cię tu śledzić. Zablokowałem ją!\n\n%2$@";
+
+"contextual.onboarding.browsing.trackers.tap.shield" = "☝️ Stuknij tarczę, aby uzyskać więcej informacji.";
+
+"contextual.onboarding.browsing.two.trackers" = "*%1$@ i %2$@* próbowały Cię tu śledzić. Zablokowałem je!\n\n%3$@";
+
+"contextual.onboarding.final-screen.button" = "Piątka!";
+
+"contextual.onboarding.final-screen.message" = "Pamiętaj: za każdym razem, gdy przeglądasz ze mną Internet, jakaś wścibska reklama przestaje działać.";
+
+"contextual.onboarding.final-screen.title" = "Udało się!";
+
+"contextual.onboarding.first-search-done.message" = "Prywatna. Szybka. Z mniejszą liczbą reklam.";
+
+"contextual.onboarding.first-search-done.title" = "To DuckDuckGo Search!";
+
+"contextual.onboarding.got-it.button" = "Rozumiem";
+
+"contextual.onboarding.ntp.try-a-site.title" = "Spróbuj odwiedzić witrynę!";
+
+"contextual.onboarding.subscription-upsell.accept-button" = "Wypróbuj bezpłatnie!";
+
+"contextual.onboarding.subscription-upsell.decline-button" = "Nie, dziękuję";
+
+"contextual.onboarding.subscription-upsell.message" = "DuckDuckGo oferuje również *opcjonalną płatną subskrypcję*, z bezpieczną *siecią VPN* i *zaawansowaną, prywatną sztuczną inteligencją.*";
+
+"contextual.onboarding.subscription-upsell.title" = "Jeszcze jedno.";
+
+"contextual.onboarding.thats-duck-ai.message" = "Prywatne czaty AI, które możesz usunąć w dowolnym momencie za pomocą *Fire Button*. Spróbuj! 🔥";
+
+"contextual.onboarding.thats-duck-ai.title" = "To jest Duck.ai!";
+
+"contextual.onboarding.try-a-search.message" = "Wyszukiwania w DuckDuckGo zawsze są prywatne.";
+
+"contextual.onboarding.try-a-search.title" = "Spróbuj coś wyszukać!";
+
+"contextual.onboarding.try-a-site.message" = "Zablokuję skrypty śledzące, aby nie mogły Cię szpiegować.";
+
+"contextual.onboarding.try-a-site.title" = "Następnie spróbuj odwiedzić witrynę!";
+
+"contextual.onboarding.try-duck-ai.button" = "Wypróbuj Duck.ai";
+
+"contextual.onboarding.try-duck-ai.message" = "Czaty są anonimizowane, nie trzeba zakładać konta. I to za darmo!";
+
+"contextual.onboarding.try-duck-ai.title" = "Czatuj prywatnie z popularnymi modelami AI w Duck.ai";
+
+"contextual.onboarding.try-fire-button.button" = "Wypróbuj";
+
+"contextual.onboarding.try-fire-button.message" = "Spróbuj! 🔥";
+
+"contextual.onboarding.try-fire-button.skip" = "Pomiń";
+
+"contextual.onboarding.try-fire-button.title" = "Natychmiast wyczyść swoją aktywność związaną z przeglądaniem za pomocą przycisku *Fire Button*.\n\n%1$@";
+
+"contextual.onboarding.try-search.option1-English" = "jak się mówi „kaczka” po hiszpańsku";
+
+"contextual.onboarding.try-search.option1international" = "jak się mówi „kaczka” po angielsku";
+
+"contextual.onboarding.try-search.option2-english" = "obsada potężnych kaczorów";
+
+"contextual.onboarding.try-search.option2-international" = "obsada avatara";
+
+"contextual.onboarding.try-search.option3" = "pogoda lokalna";
+
+"contextual.onboarding.try-search.surprise-me" = "małe kaczuszki";
+
+"contextual.onboarding.try-search.surprise-me-title" = "Zaskocz mnie!";
+
+"cookie-popup-protection.opt-in.badge" = "Nowe";
+
+"cookie-popup-protection.opt-in.confirm" = "Potwierdź";
+
+"cookie-popup-protection.opt-in.disabled.body" = "Postaramy się odrzucić jak najwięcej plików cookie. Jeśli nie będzie opcji odrzucenia, zaoszczędzimy Ci kliknięcia i zaakceptujemy te pliki cookie za Ciebie.";
+
+"cookie-popup-protection.opt-in.disabled.primary-option" = "Odrzucaj, gdy to możliwe, lub akceptuj za mnie";
+
+"cookie-popup-protection.opt-in.disabled.secondary-option" = "Będę się nimi zajmować samodzielnie";
+
+"cookie-popup-protection.opt-in.disabled.title" = "Masz dość wyskakujących okienek z informacją o plikach cookie, które nie dają Ci spokoju?";
+
+"cookie-popup-protection.opt-in.enabled.body" = "Możemy Ci zaoszczędzić kliknięcia i zaakceptować te pliki cookie za Ciebie.";
+
+"cookie-popup-protection.opt-in.enabled.primary-option" = "Akceptuj pliki cookie, których nie można odrzucić";
+
+"cookie-popup-protection.opt-in.enabled.secondary-option" = "Nadal będę je akceptować samodzielnie";
+
+"cookie-popup-protection.opt-in.enabled.title" = "Masz dość wyskakujących okienek z informacją o plikach cookie, z których nie możesz zrezygnować?";
+
+"cookie-popup-protection.opt-in.footer" = "To ustawienie możesz zmienić w późniejszym czasie, wybierając **Ustawienia** > **Ochrona przed wyskakującymi okienkami dotyczącymi plików cookie**.";
+
+"copy" = "Kopiuj";
+
+"copy-selection" = "Kopiuj";
+
+"copy.email.address" = "Kopiuj adres e-mail";
+
+"copy.email.addresses" = "Skopiuj adresy e-mail";
+
+"copy.image.address" = "Skopiuj adres obrazu";
+
+"copy.link" = "Kopiuj link";
+
+"Country" = "Kraj";
+
+"crash-report.description" = "Kliknij „Wyślij do DuckDuckGo”, aby wysłać raport do DuckDuckGo. Raporty o awariach pomagają zespołowi DuckDuckGo diagnozować problemy i ulepszać produkty. Z raportem nie są wysyłane żadne dane osobowe.";
+
+"crash-report.dont-send-button" = "Nie wysyłaj";
+
+"crash-report.send-button" = "Wyślij do DuckDuckGo";
+
+"crash-report.textfield.title" = "Szczegóły problemu";
+
+"crash-report.title" = "Przeglądarka DuckDuckGo Privacy Browser nieoczekiwanie przestała działać.";
+
+"dashboard.permission.allow" = "Zawsze zezwalaj";
+
+"dashboard.permission.allow.on" = "Zawsze zezwalaj w";
+
+"dashboard.permission.ask" = "Pytaj za każdym razem";
+
+"dashboard.permission.deny" = "Zawsze odmawiaj";
+
+"dashboard.popups.ask" = "Powiadom";
+
+"Data Detectors" = "Detektory danych";
+
+"database.factory.failed.information" = "Uruchom ponownie komputer Mac i spróbuj ponownie";
+
+"database.factory.failed.message" = "Wystąpił błąd podczas inicjowania bazy danych";
+
+"dax.onboarding.browsing.site.is.major.tracker" = "Uwaga! Nie możemy powstrzymać %1$@ przed zobaczeniem Twojej aktywności na %2$@.\n\nPrzeglądaj jednak ze mną. Mogę ograniczyć to, co %1$@ wie o Tobie, blokując ich skrypty śledzące w wielu innych witrynach.";
+
+"dax.onboarding.browsing.site.owned.by.major.tracker" = "Uwaga! Ponieważ firma %2$@ jest właścicielem %1$@, nie możemy jej powstrzymać przez zobaczeniem tutaj Twojej aktywności.\n\nPrzeglądaj jednak ze mną. Mogę ograniczyć to, co %2$@ wie o Tobie, blokując ich skrypty śledzące na wielu innych stronach.";
+
+"dax.onboarding.browsing.without.trackers" = "Gdy korzystasz z przeglądarki, ja blokuję nieznośne moduły śledzące.\n\nŚmiało – przeglądaj dalej!";
+
+"dbp.errorpage.bad.path.cta" = "Przenieś aplikację za mnie...";
+
+"dbp.errorpage.bad.path.message" = "Aby umożliwić korzystanie z funkcji Personal Information Removal, aplikacja DuckDuckGo musi się znajdować w folderze Aplikacje na Twoim Macu. Możesz przenieść aplikację samodzielnie i ponownie uruchomić przeglądarkę lub możemy to zrobić za Ciebie.";
+
+"dbp.errorpage.bad.path.title" = "Przenieś aplikację DuckDuckGo do folderu Aplikacje";
+
+"dbp.errorpage.no.permission.cta" = "Otwórz ustawienia systemowe...";
+
+"dbp.errorpage.no.permission.message" = "Otwórz ustawienia systemowe i zezwól funkcji DuckDuckGo Personal Information Removal na działanie w tle.";
+
+"dbp.errorpage.no.permission.title" = "Zmień ustawienie systemowe";
+
+"default.browser.prompt.button" = "Ustaw jako domyślną…";
+
+"default.browser.prompt.message" = "Ustaw DuckDuckGo jako domyślną przeglądarkę.";
+
+"Delete All History…" = "Usuń całą historię...";
+
+"delete-bookmark" = "Usuń zakładkę";
+
+"delete.browsing.data.menu.item" = "Usuń dane przeglądania…";
+
+"delete.history.and.browsing.data.menu.item" = "Usuń historię i dane przeglądania…";
+
+"details" = "Szczegóły";
+
+"Developer" = "Programista";
+
+"disable" = "Wyłącz";
+
+"disable.auto.delete.to.enable.session.restore" = "Sesja nie zostanie przywrócona, jeśli jest włączona opcja Automatycznie usuwaj dane. Również okna Fire Window nie zostaną przywrócone.";
+
+"disable.email.protection.mesage" = "To spowoduje wyłączenie autouzupełniania jedynie w odniesieniu do adresów Duck Address w tej przeglądarce. \n\n Zachowasz możliwość ręcznego wprowadzania adresów Duck Address i otrzymywania przekazanych wiadomości e-mail.";
+
+"disable.email.protection.title" = "Wyłączyć autouzupełnianie Email Protection?";
+
+"domain-is-fireproof" = "%@ jest teraz zabezpieczona";
+
+"done" = "Gotowe";
+
+"dont.close" = "Nie zamykaj";
+
+"dont.quit" = "Nie wychodź";
+
+"dont.save" = "Nie zapisuj";
+
+"dont.update" = "Nie aktualizuj";
+
+"download.finishing" = "Kończenie pobierania…";
+
+"download.linked.file.at" = "Pobierz połączony plik jako…";
+
+"download.starting" = "Rozpoczynanie pobierania…";
+
+"downloads.active.alert.message.and.others" = " i inne pliki";
+
+"downloads.active.alert.message.format" = "Czy na pewno chcesz wyjść?\n\nDuckDuckGo aktualnie pobiera „%1$@”%2$@. Jeśli teraz wyjdziesz, DuckDuckGo nie dokończy pobierania %3$@.";
+
+"downloads.active.alert.message.these.files" = "tych plików";
+
+"downloads.active.alert.message.this.file" = "tego pliku";
+
+"downloads.active.alert.title" = "Trwa pobieranie.";
+
+"downloads.always-ask" = "Zawsze pytaj, gdzie zapisać pliki";
+
+"downloads.bytes.format" = "%1$@ z %2$@";
+
+"downloads.change" = "Zmień…";
+
+"downloads.clear-all.item" = "Wyczyść wszystko";
+
+"downloads.copy-link.item" = "Skopiuj łącze pobierania";
+
+"downloads.dialog.title" = "Pobrane";
+
+"downloads.error.canceled" = "Anulowano";
+
+"downloads.error.cta.non-sandbox" = "Otwórz ustawienia";
+
+"downloads.error.cta.sandbox" = "Jak zaktualizować";
+
+"downloads.error.message.for.specific.os" = "Pobieranie nie powiodło się z powodu znanego błędu w systemach macOS 14.7.1 i 15.0.1. Zaktualizuj do macOS 15.1 i spróbuj pobrać ponownie.";
+
+"downloads.error.move.failed" = "Nie można przenieść pliku do folderu Pobrane";
+
+"downloads.error.other" = "Błąd";
+
+"downloads.error.removed" = "Usunięto";
+
+"downloads.location" = "Lokalizacja";
+
+"downloads.no-recent-downloads" = "Brak ostatnio pobranych plików";
+
+"downloads.open-downloads-folder" = "Otwórz folder Pobrane";
+
+"downloads.open-website.item" = "Otwórz witrynę źródłową";
+
+"downloads.open.item" = "Otwórz";
+
+"downloads.open.on.completion" = "Automatycznie otwieraj panel Pobieranie po zakończeniu pobierania";
+
+"downloads.remove-from-list.item" = "Usuń z listy";
+
+"downloads.show-in-finder.item" = "Pokaż w Finderze";
+
+"downloads.speed.format" = "%@/s";
+
+"downloads.stop.item" = "Zatrzymaj";
+
+"downloads.tooltip.cancel" = "Anuluj pobieranie";
+
+"downloads.tooltip.redownload" = "Pobierz ponownie";
+
+"downloads.tooltip.restart" = "Uruchom pobieranie ponownie";
+
+"downloads.tooltip.reveal" = "Pokaż w Finderze";
+
+"duck-player.always-open-in-player" = "Zawsze otwieraj filmy z YouTube w odtwarzaczu Duck Player";
+
+"duck-player.always-open-toggle" = "Zawsze otwieraj filmy z YouTube w odtwarzaczu Duck Player";
+
+"duck-player.autoplay-toggle" = "Automatyczne odtwarzanie filmów w Duck Player";
+
+"duck-player.contingency-title" = "Duck Player jest niedostępny";
+
+"duck-player.enable-toggle" = "Włącz Duck Player";
+
+"duck-player.explanation" = "Duck Player zapewnia czyste środowisko oglądania bez spersonalizowanych reklam i sprawia, że aktywność związana z oglądaniem filmów nie wpływa na rekomendacje YouTube'a.";
+
+"duck-player.newtab-preference" = "Otwieraj Duck Player w nowej karcie, gdy tylko jest to możliwe";
+
+"duck-player.newtab-toggle" = "Otwieraj Duck Player w nowej karcie, gdy tylko jest to możliwe";
+
+"duck-player.newtab.info-preference" = "Podczas przeglądania YouTube w Internecie";
+
+"duck-player.off" = "Nigdy nie używaj odtwarzacza Duck Player";
+
+"duck-player.show-buttons" = "Pokaż opcję użycia odtwarzacza Duck Player nad podglądami na YouTube po najechaniu kursorem";
+
+"duck-player.title" = "Duck Player";
+
+"duck-player.video-autoplay-preference" = "Automatyczne odtwarzanie filmów po otwarciu w Duck Player";
+
+"duck-player.video-contingency-cta" = "Dowiedz się więcej";
+
+"duck-player.video-contingency-message" = "Ostatnie zmiany w serwisie YouTube miały wpływ na działanie Duck Player. Pracujemy nad rozwiązaniem tych problemów i dziękujemy za zrozumienie.";
+
+"duck-player.video-preferences-title" = "Preferencje filmów";
+
+"duck-player.youtube-ad-blocking.explanation" = "Otwiera filmy w trybie kinowym, dzięki czemu oglądane treści nie wpływają na Twój kanał na YouTube.";
+
+"duckai.ai-features.disable-all.button" = "Korzystaj z DuckDuckGo bez AI";
+
+"duckai.ai-features.disable-all.footer" = "Wyłącza Duck.ai, ukrywa odpowiedzi wspomagane sztuczną inteligencją w wyszukiwaniu i filtruje znane strony ze spamem AI w wynikach wyszukiwania obrazów.";
+
+"duckai.ai-features.disable-all.footer.disabled" = "Sztuczna inteligencja jest obecnie wyłączona w przeglądarce, więc nie zobaczysz już odpowiedzi wspomaganych AI i zobaczysz mniej obrazów generowanych przez AI w wynikach wyszukiwania obrazów.";
+
+"duckai.attach-selection.context-menu-action" = "Zapytaj Duck.ai o wybrane treści";
+
+"duckai.automatically-send-page-content-when-navigating.toggle-setting" = "Automatycznie wysyłaj zawartość strony do paska bocznego podczas nawigacji";
+
+"duckai.automatically-send-page-content.toggle-setting" = "Automatycznie wysyłaj zawartość strony do paska bocznego";
+
+"duckai.description" = "Czatuj prywatnie z popularnymi modelami AI innych firm";
+
+"duckai.duckai-settings.link" = "Otwórz ustawienia Duck.ai";
+
+"duckai.enabled.off" = "Wyłączone";
+
+"duckai.enabled.on" = "Włączone";
+
+"duckai.hide-ai-generated-images-settings" = "Ukryj obrazy generowane przez AI";
+
+"duckai.hide-ai-generated-images-settings.description" = "Filtruje znane strony z AI-spamem w wynikach wyszukiwania obrazów.";
+
+"duckai.hide-ai-generated-images.off" = "Wyłączone";
+
+"duckai.hide-ai-generated-images.on" = "Włączone";
+
+"duckai.launcher-promo.add-keyboard-shortcut" = "Dodaj skrót klawiszowy Duck.ai";
+
+"duckai.launcher-promo.add-to-menu-bar" = "Pokaż Duck.ai na pasku menu";
+
+"duckai.launcher-promo.introduction" = "Teraz możesz uzyskać dostęp do Duck.ai, naciskając %1$@. Skrót można zmienić w obszarze %2$@.";
+
+"duckai.launcher-promo.introduction.settings" = "Ustawienia";
+
+"duckai.launcher-promo.message" = "Czatuj prywatnie, gdziekolwiek jesteś";
+
+"duckai.launcher-promo.try-now" = "Wypróbuj teraz";
+
+"duckai.local-model-access.connect" = "Połącz";
+
+"duckai.local-model-access.disconnect" = "Odłącz";
+
+"duckai.local-model-access.no-thanks" = "Nie, dziękuję";
+
+"duckai.local-model-install.install" = "Zainstaluj %@";
+
+"duckai.local-model-install.prompt.future-use" = "Po zainstalowaniu AI na urządzeniu, będzie ona wykorzystywana do generowania podsumowań stron w przyszłości.";
+
+"duckai.local-model.prompt.chip" = "AI na urządzeniu";
+
+"duckai.local-model.prompt.message" = "Model %@ jest używany do niektórych zadań, takich jak podsumowywanie stron. Czat jest przechowywany na Twoim urządzeniu i zmniejsza zużycie limitu Twojego planu Duck.ai.";
+
+"duckai.local-model.prompt.title" = "Duck.ai chce używać %@, aby zwiększyć prywatność.";
+
+"duckai.menu.ask-about-page" = "Zapytaj o stronę";
+
+"duckai.menu.close-sidebar" = "Zamknij pasek boczny";
+
+"duckai.menu.delete-all-chats" = "Usuń wszystkie czaty...";
+
+"duckai.menu.delete-all-chats.alert-message" = "To trwale usunie wszystkie twoje czaty Duck.ai.";
+
+"duckai.menu.delete-all-chats.confirm-button" = "Usuń czaty";
+
+"duckai.menu.delete-all-chats.dialog-title" = "Usuń czaty";
+
+"duckai.menu.new" = "Nowy czat Duck.ai";
+
+"duckai.menu.new-chat" = "Nowy czat";
+
+"duckai.menu.new-image-chat" = "Nowy czat z obrazami";
+
+"duckai.menu.new-voice-chat" = "Nowy czat głosowy";
+
+"duckai.menu.open-duck-ai" = "Otwórz Duck.ai";
+
+"duckai.menu.open-sidebar" = "Otwórz pasek boczny";
+
+"duckai.menu.recent-chats" = "Ostatnie czaty";
+
+"duckai.menu.view-all-chats" = "Zobacz wszystkie czaty...";
+
+"duckai.open-in-full-page.option" = "Pełna strona";
+
+"duckai.open-in-sidebar.option" = "Pasek boczny";
+
+"duckai.open-in-sidebar.toggle-setting" = "Otwórz Duck.ai w pasku bocznym";
+
+"duckai.open-new-chats.section.title" = "Otwórz nowe czaty";
+
+"duckai.open-sidebar-when-viewing-websites.toggle-setting" = "Przełącz Duck.ai na pasku bocznym podczas przeglądania witryn internetowych";
+
+"duckai.prompt-bar.keyboard-shortcut.toggle" = "Otwieraj pływające okno Duck.ai za pomocą skrótu klawiszowego";
+
+"duckai.prompt-bar.menu-bar-icon.toggle" = "Pokaż skrót Duck.ai na pasku menu";
+
+"duckai.prompt-bar.shortcut.recording-cancel-hint" = "Naciśnij **Esc**, aby anulować";
+
+"duckai.prompt-bar.shortcut.recording-placeholder" = "Wpisz skrót";
+
+"duckai.prompt-bar.shortcut.reserved-error" = "\"%1$@\" jest już używane przez %2$@. Spróbuj innej kombinacji.";
+
+"duckai.prompt-bar.shortcut.reset-to-default" = "Przywróć ustawienia domyślne";
+
+"duckai.prompt-bar.shortcut.space-key" = "Spacja";
+
+"duckai.search-assist-settings" = "Ustawienia wyszukiwania Assist";
+
+"duckai.search-assist-settings.description" = "Wybierz, jak często w wyszukiwaniach mają pojawiać się odpowiedzi wspomagane przez sztuczną inteligencję";
+
+"duckai.search-assist.never" = "Nigdy";
+
+"duckai.search-assist.often" = "Często";
+
+"duckai.search-assist.on-demand" = "Na żądanie";
+
+"duckai.search-assist.sometimes" = "Czasami";
+
+"duckai.settings.local-model-access.connect-confirmation.title" = "Połączyć Apple Intelligence?";
+
+"duckai.settings.local-model-access.turn-on-confirmation.message" = "Duck.ai będzie używać Apple Intelligence na tym Macu do podsumowywania stron. Strony są przetwarzane na Twoim Macu, nic nie jest wysyłane do modelu w chmurze, a przy tym zużywany jest mniejszy limit Twojego planu Duck.ai.";
+
+"duckai.settings.local-model.active" = "(Aktywny)";
+
+"duckai.settings.local-model.available" = "(Dostępne)";
+
+"duckai.settings.local-model.cancel-download" = "Anuluj pobieranie";
+
+"duckai.settings.local-model.disk-full" = "Na Twoim Macu nie ma wystarczająco dużo miejsca na ten model.";
+
+"duckai.settings.local-model.download-failed" = "Nie udało się pobrać modelu. Sprawdź połączenie i spróbuj ponownie.";
+
+"duckai.settings.local-model.install" = "Instaluj";
+
+"duckai.settings.local-model.local-ai.title" = "Lokalna AI";
+
+"duckai.settings.local-model.model.caption" = "Model %@ jest używany do zadań takich jak podsumowywanie stron.";
+
+"duckai.settings.local-model.progress" = "(%1$@/%2$@)";
+
+"duckai.settings.local-model.section.caption" = "Modele działające na urządzeniu pomagają analizować zawartość stron z zachowaniem prywatności i ograniczać zużycie limitu Twojego planu Duck.ai.";
+
+"duckai.settings.local-model.section.title" = "Lokalne modele AI";
+
+"duckai.settings.local-model.size" = "(%@)";
+
+"duckai.settings.local-model.system-ai.title" = "Systemowa AI";
+
+"duckai.settings.local-model.try-again" = "Spróbuj ponownie";
+
+"duckai.settings.local-model.uninstall" = "Odinstaluj";
+
+"duckai.shortcuts.section.title" = "Skróty Duck.ai";
+
+"duckai.show-ask-duckai-button-in-tab-bar.label" = "Pokaż skrót Zapytaj Duck.ai w pasku kart";
+
+"duckai.show-duckai-button-in-tab-bar.label" = "Pokaż skrót Duck.ai w pasku kart";
+
+"duckai.show-in-address-bar-when-typing.label" = "Pokaż opcję „Zapytaj Duck.ai” podczas wpisywania w pasku adresu";
+
+"duckai.show-in-address-bar.label" = "Pokaż na pasku adresu";
+
+"duckai.show-in-address-bar.toggle" = "Pokaż skrót Duck.ai na pasku adresu";
+
+"duckai.show-in-application-menu.toggle-setting" = "Pokaż skróty Duck.ai w menu";
+
+"duckai.show-in-browser-menus.toggle" = "Pokaż w menu przeglądarki";
+
+"duckai.show-in-search-box-on-new-tab-page.toggle" = "Pokaż w polu wyszukiwania na stronie nowej karty";
+
+"duckai.show-on-new-tab-page-search-box.toggle" = "Pokaż opcję Duck.ai w polu wyszukiwania na stronie nowej karty";
+
+"duckai.show-search-and-duckai-toggle.label" = "Pokaż przełącznik wyszukiwania i Duck.ai, gdy pasek adresu jest aktywny";
+
+"duckai.show-selection-tools-expanded.toggle" = "Pokaż narzędzia zaznaczania tekstu – rozwinięte";
+
+"duckai.show-selection-tools.toggle" = "Pokaż narzędzia zaznaczania tekstu";
+
+"duckai.show-shortcut-in-address-bar.label" = "Pokaż skrót Duck.ai na pasku adresu";
+
+"duckai.show-sidebar-button-in-tab-bar.label" = "Pokaż przycisk paska bocznego w pasku kart";
+
+"duckai.summarize.context-menu-action" = "Podsumuj z Duck.ai";
+
+"duckai.text-selection.context-title" = "Wybór tekstu";
+
+"duckai.title" = "Duck.ai";
+
+"duckai.translate.context-menu-action" = "Przetłumacz za pomocą Duck.ai";
+
+"DuckDuckGo browser version" = "Wersja przeglądarki DuckDuckGo";
+
+"DuckDuckGo Help" = "DuckDuckGo — pomoc";
+
+"DuckDuckGo needs your permission to read the %@ bookmarks file. Select the %@ folder to import bookmarks." = "DuckDuckGo potrzebuje pozwolenia na odczytanie pliku zakładek przeglądarki %1$@. Wybierz folder %2$@, aby zaimportować zakładki.";
+
+"DuckDuckGo Subscription" = "Subskrypcja DuckDuckGo";
+
+"duplicate.tab" = "Zduplikuj kartę";
+
+"edit" = "Edytuj";
+
+"edit.favorite" = "Edytuj ulubione";
+
+"email.copied" = "Nowy adres skopiowany do schowka";
+
+"email.optionsMenu" = "Ochrona poczty e-mail";
+
+"email.optionsMenu.createAddress" = "Wygeneruj prywatny adres Duck Address";
+
+"email.optionsMenu.manageAccount" = "Zarządzaj kontem";
+
+"email.optionsMenu.turnOff" = "Wyłącz autouzupełnianie w funkcji Email Protection";
+
+"email.optionsMenu.turnOn" = "Włącz ochronę poczty Email Protection";
+
+"email.protection.explanation" = "Zablokuj mechanizmy śledzące pocztę e-mail i ukryj swój adres bez zmiany dostawcy poczty e-mail.";
+
+"Enter Full Screen" = "Wejdź w tryb pełnoekranowy";
+
+"Error message & code" = "Komunikat o błędzie i kod błędu";
+
+"error.unknown.try.again" = "Wystąpił nieznany błąd";
+
+"export.bookmarks.failed.informative" = "Sprawdź, czy w wybranej lokalizacji nie ma żadnego pliku.";
+
+"export.bookmarks.failed.message" = "Nie udało się wyeksportować zakładek…";
+
+"export.bookmarks.file.name.suffix" = "Zakładki";
+
+"export.bookmarks.menu.item" = "Eksportuj zakładki…";
+
+"export.logins.data" = "Eksportuj hasła…";
+
+"export.logins.failed.informative" = "Sprawdź, czy w wybranej lokalizacji nie ma żadnego pliku.";
+
+"export.logins.failed.message" = "Nie udało się wyeksportować haseł";
+
+"export.logins.file.name.suffix" = "Hasła";
+
+"export.logins.warning" = "Ten plik zawiera hasła w postaci zwykłego tekstu i powinien zostać zapisany w bezpiecznym miejscu, a na zakończenie usunięty.\nKażda osoba mająca dostęp do tego pliku będzie mogła odczytać Twoje hasła.";
+
+"Favorite This Page…" = "Dodaj tę stronę do ulubionych…";
+
+"favorites" = "Ulubione";
+
+"feedback-form.title" = "Pomóż ulepszyć subskrypcję DuckDuckGo";
+
+"feedback.bug.description" = "Opisz problem jak najbardziej szczegółowo:";
+
+"feedback.disclaimer" = "Raporty wysyłane do DuckDuckGo są w 100% anonimowe i zawierają jedynie wiadomość, wersję przeglądarki DuckDuckGo oraz wersję systemu macOS.";
+
+"feedback.feature.advanced-ad-blocking" = "Zaawansowane blokowanie reklam";
+
+"feedback.feature.ai-support" = "Wsparcie AI";
+
+"feedback.feature.cast-video" = "Przesyłaj wideo/audio";
+
+"feedback.feature.customize-theme" = "Dostosuj motyw przeglądarki";
+
+"feedback.feature.dark-mode-all-sites" = "Tryb ciemny we wszystkich witrynach";
+
+"feedback.feature.import-bookmark-folders" = "Importuj foldery zakładek";
+
+"feedback.feature.import-history" = "Historia importu";
+
+"feedback.feature.incognito" = "Incognito";
+
+"feedback.feature.move-browser-buttons" = "Przenieś przyciski przeglądarki";
+
+"feedback.feature.new-tab-widgets" = "Widżety strony nowej karty";
+
+"feedback.feature.password-manager-extensions" = "Rozszerzenia menedżera haseł";
+
+"feedback.feature.picture-in-picture" = "Obraz w obrazie";
+
+"feedback.feature.reader-mode" = "Tryb czytnika";
+
+"feedback.feature.request.description" = "Na jakiej funkcji Ci zależy?";
+
+"feedback.feature.tab-groups" = "Grupy kart";
+
+"feedback.feature.user-profiles" = "Profile użytkowników";
+
+"feedback.feature.vertical-tabs" = "Pionowe karty";
+
+"feedback.feature.website-translation" = "Tłumaczenie strony internetowej";
+
+"feedback.form.close" = "Zamknij";
+
+"feedback.incognito-info.description" = "Otwórz menu przeglądarki i wybierz opcję Nowe okno Fire Window, aby przeglądać strony bez zapisywania historii lokalnej i automatycznie usuwać dane po zamknięciu okna.";
+
+"feedback.incognito-info.title" = "Czy znasz już Fire Window?";
+
+"feedback.other.description" = "Przekaż nam swoją opinię:";
+
+"feedback.problem-category.ads-issues" = "Reklamy powodujące problemy";
+
+"feedback.problem-category.broken-website" = "Zgłoś niedziałającą stronę internetową";
+
+"feedback.problem-category.browser-doesnt-work" = "Przeglądarka nie działa zgodnie z oczekiwaniami";
+
+"feedback.problem-category.browser-too-slow" = "Komputer lub przeglądarka są za wolne";
+
+"feedback.problem-category.install-updates" = "Instalacja i aktualizacje przeglądarki";
+
+"feedback.problem-category.other-feedback" = "Inne opinie";
+
+"feedback.problem-category.password-issues" = "Problemy z hasłami";
+
+"feedback.problem-subcategory.banner-ads-blocking-content" = "Banery reklamowe blokujące treść";
+
+"feedback.problem-subcategory.browser-starts-slowly" = "Przeglądarka uruchamia się powoli";
+
+"feedback.problem-subcategory.browser-uses-too-much-memory" = "Przeglądarka używa za dużo pamięci";
+
+"feedback.problem-subcategory.browser-version-issues" = "Problemy z wersją przeglądarki";
+
+"feedback.problem-subcategory.camera-audio-permissions" = "Uprawnienia kamery/dźwięku";
+
+"feedback.problem-subcategory.cant-complete-a-purchase" = "Nie można sfinalizować zakupu";
+
+"feedback.problem-subcategory.cant-control-updates" = "Nie można kontrolować aktualizacji";
+
+"feedback.problem-subcategory.cant-restart-failed-downloads" = "Nie można ponownie uruchomić nieudanych pobrań";
+
+"feedback.problem-subcategory.cant-sync-passwords" = "Nie można synchronizować haseł";
+
+"feedback.problem-subcategory.changing-tabs-takes-too-long" = "Zmiana kart zajmuje zbyt dużo czasu";
+
+"feedback.problem-subcategory.confusing-or-missing-settings" = "Niejasne lub brakujące ustawienia";
+
+"feedback.problem-subcategory.distracting-animations-on-ads" = "Rozpraszające animacje w reklamach";
+
+"feedback.problem-subcategory.exporting-passwords" = "Eksportowanie haseł";
+
+"feedback.problem-subcategory.features-dont-work" = "Funkcje nie działają";
+
+"feedback.problem-subcategory.importing-passwords" = "Importowanie haseł";
+
+"feedback.problem-subcategory.installing" = "Instalowanie";
+
+"feedback.problem-subcategory.interrupting-popups" = "Przeszkadzające wyskakujące okienka";
+
+"feedback.problem-subcategory.large-banner-ads" = "Duże banery reklamowe";
+
+"feedback.problem-subcategory.logged-out-unexpectedly" = "Nieoczekiwane wylogowanie";
+
+"feedback.problem-subcategory.lost-tabs-or-history" = "Utracone karty lub historia";
+
+"feedback.problem-subcategory.new-tabs-open-slowly" = "Nowe karty otwierają się powoli";
+
+"feedback.problem-subcategory.no-download-history" = "Brak historii pobierania";
+
+"feedback.problem-subcategory.no-downloads-history" = "Brak historii pobierania";
+
+"feedback.problem-subcategory.passwords-management" = "Zarządzanie hasłami";
+
+"feedback.problem-subcategory.popup-windows-not-opening" = "Wyskakujące okienka się nie otwierają";
+
+"feedback.problem-subcategory.promotional-messages" = "Wiadomości promocyjne";
+
+"feedback.problem-subcategory.site-asks-to-turn-off-ad-blocker" = "Witryna żąda wyłączenia blokowania reklam";
+
+"feedback.problem-subcategory.site-looks-broken" = "Strona wygląda na uszkodzoną";
+
+"feedback.problem-subcategory.site-wont-load" = "Strona się nie ładuje";
+
+"feedback.problem-subcategory.something-else" = "Coś innego";
+
+"feedback.problem-subcategory.too-many-captchas" = "Za dużo CAPTCHA";
+
+"feedback.problem-subcategory.too-many-updates" = "Za dużo aktualizacji";
+
+"feedback.problem-subcategory.uninstalling" = "Odinstalowywanie";
+
+"feedback.problem-subcategory.video-audio-plays-automatically" = "Wideo/audio odtwarza się automatycznie";
+
+"feedback.problem-subcategory.video-doesnt-play" = "Film się nie odtwarza";
+
+"feedback.problem-subcategory.websites-load-slowly" = "Strony internetowe ładują się powoli";
+
+"feedback.report-problem.placeholder" = "Im więcej szczegółów podasz, tym lepiej!";
+
+"feedback.report-problem.select-all" = "Wybierz wszystkie, które mają zastosowanie";
+
+"feedback.report-problem.subtitle" = "Wybierz problem, który chcesz zgłosić";
+
+"feedback.report-problem.tell-us-more" = "Powiedz nam więcej (opcjonalnie)";
+
+"feedback.report-problem.title" = "Zgłoś problem";
+
+"feedback.request-feature.custom-idea" = "Lub podziel się swoim pomysłem na funkcję";
+
+"feedback.request-feature.placeholder" = "Im więcej szczegółów podasz, tym lepiej!";
+
+"feedback.request-feature.select-all" = "Wybierz wszystkie, które mają zastosowanie";
+
+"feedback.request-feature.title" = "Poproś o nową funkcję";
+
+"feedback.something-else" = "Coś innego";
+
+"feedback.thank-you.message" = "Opinie takie jak Twoja bezpośrednio wpływają na aktualizacje i ulepszenia naszych produktów.";
+
+"feedback.thank-you.see-whats-new" = "Zobacz, co nowego w DuckDuckGo";
+
+"feedback.thank-you.title" = "Dziękujemy za opinię!";
+
+"find-in-page.text-field.placeholder" = "Znajdź na stronie";
+
+"find.in.page" = "%1$d z %2$d";
+
+"find.in.page.menu.item" = "Znajdź na stronie…";
+
+"fire-window.downloads.active.alert.message.format" = "Czy na pewno chcesz zamknąć okno Fire Window?\n\nDuckDuckGo aktualnie pobiera „%1$@”%2$@. Jeśli zamkniesz okno Fire Window, DuckDuckGo usunie %3$@.";
+
+"fire.active-tabs-and-chats-info" = "Zamknij aktywne karty (%1$d) i wyczyść całą historię przeglądania, pliki cookie (witryny: %2$d), oraz historię czatów z Duck.ai.";
+
+"fire.active-tabs-info" = "Zamknij aktywne karty (%1$d) i wyczyść całą historię przeglądania i wszystkie pliki cookie (witryny: %2$d).";
+
+"fire.all-data.description" = "Wyczyść wszystkie karty i powiązane dane witryn";
+
+"fire.all-sites" = "Wszystkie witryny";
+
+"fire.animation.section.setting" = "Animacja";
+
+"fire.animation.toggle.value" = "Pokaż animację ognia podczas usuwania danych";
+
+"fire.current-window.description" = "Wyczyść bieżące okno i powiązane dane witryn";
+
+"fire.currentTab" = "Wszystkie strony odwiedzone w bieżącej karcie";
+
+"fire.currentWindow" = "Wszystkie strony odwiedzone w bieżącym oknie";
+
+"fire.dialog.accessibility.details.collapsed" = "zwinięte";
+
+"fire.dialog.accessibility.details.expanded" = "rozwinięte";
+
+"fire.dialog.accessibility.selected" = "wybrano";
+
+"fire.dialog.all-windows-will-close" = "Wszystkie okna zostaną zamknięte.";
+
+"fire.dialog.chats.subtitle" = "Usuń wszystkie czaty.";
+
+"fire.dialog.chats.title" = "Czaty Duck.ai";
+
+"fire.dialog.choose.what.to.delete" = "Wybierz, co chcesz usunąć";
+
+"fire.dialog.clear.sites" = "Wybrane witryny zostaną wyczyszczone";
+
+"fire.dialog.close-burner-window" = "Zamknij i zniszcz to okno";
+
+"fire.dialog.close.all.tabs.windows" = "Zamknij wszystkie karty i okna.";
+
+"fire.dialog.close.all.windows.after.deleting" = "Zamknij wszystkie okna po usunięciu, z wyjątkiem przypiętych kart.";
+
+"fire.dialog.close.this.tab" = "Zamknij tę kartę.";
+
+"fire.dialog.close.this.tab.after.deleting" = "Zamknij tę kartę po usunięciu, chyba że jest przypięta.";
+
+"fire.dialog.close.this.window" = "Zamknij to okno.";
+
+"fire.dialog.cookies.and.other.data.title" = "Pliki cookie i inne dane";
+
+"fire.dialog.cookies.sign.out.warning" = "Może nastąpić wylogowanie z kont.";
+
+"fire.dialog.cookies.title" = "Pliki cookie i dane witryny";
+
+"fire.dialog.delete.and.close" = "Usuń i zamknij";
+
+"fire.dialog.deleting.all.data" = "Usuwanie wszystkich danych przeglądania…";
+
+"fire.dialog.deleting.data.from.this.tab" = "Usuwanie danych przeglądania z tej karty…";
+
+"fire.dialog.deliting.data" = "Usuwanie danych przeglądania…";
+
+"fire.dialog.details" = "Szczegóły";
+
+"fire.dialog.duck-ai-onboarding.title" = "Usuń dane czatu";
+
+"fire.dialog.fire-window.close-tabs" = "Zamknij karty i wyczyść dane";
+
+"fire.dialog.fire-window.close-tabs-chats" = "Zamknij karty oraz wyczyść dane i czaty";
+
+"fire.dialog.fire-window.description" = "Odizolowane okno, które nie zapisuje żadnych danych";
+
+"fire.dialog.fire-window.title" = "Otwórz nowe okno Fire Window";
+
+"fire.dialog.fireproof.explanation" = "Dane witryn oznaczonych jako Fireproof nie zostaną usunięte";
+
+"fire.dialog.fireproof.sites" = "Witryny Fireproof nie zostaną wyczyszczone";
+
+"fire.dialog.history.overlay.show.all.history" = "Pokaż całą historię";
+
+"fire.dialog.history.title" = "Historia";
+
+"fire.dialog.include.cookies.and.other.data.title" = "Uwzględnić pliki cookie i inne dane";
+
+"fire.dialog.manage" = "Zarządzaj";
+
+"fire.dialog.manage.individual.sites" = "Usuń poszczególne witryny i historię.";
+
+"fire.dialog.menu.data.deletion.settings" = "Ustawienia usuwania danych…";
+
+"fire.dialog.menu.delete.individual.sites" = "Usuń poszczególne witryny";
+
+"fire.dialog.mode.all.data" = "Wszystkie dane";
+
+"fire.dialog.mode.tab" = "Z tej karty";
+
+"fire.dialog.more.options" = "Więcej opcji";
+
+"fire.dialog.segment.everything" = "Wszystko";
+
+"fire.dialog.segment.tab" = "Karta";
+
+"fire.dialog.segment.window" = "Okno";
+
+"fire.dialog.single.title.all" = "Usuń dane przeglądania?";
+
+"fire.dialog.single.title.date" = "Usunąć dane przeglądania z: %@?";
+
+"fire.dialog.single.title.site" = "Usunąć dane przeglądania z: %@?";
+
+"fire.dialog.single.title.today" = "Usunąć dzisiejsze dane przeglądania?";
+
+"fire.dialog.single.title.yesterday" = "Usunąć wczorajsze dane przeglądania?";
+
+"fire.dialog.sites.overlay.subtitle" = "Te witryny zostaną usunięte.";
+
+"fire.dialog.sites.overlay.title" = "Szczegóły witryny";
+
+"fire.dialog.tab-will-close" = "Bieżąca karta zostanie zamknięta.";
+
+"fire.dialog.tab-will-reload" = "Przypięta karta zostanie ponownie załadowana.";
+
+"fire.dialog.tabs-will-reload" = "Przypięte karty zostaną załadowane ponownie.";
+
+"fire.dialog.tabs.and.windows" = "Karty i okna";
+
+"fire.dialog.title" = "Usuń dane przeglądania";
+
+"fire.dialog.window-will-close" = "Bieżące okno zostanie zamknięte.";
+
+"fire.info.dialog.description" = "W przeglądarce z czasem może zgromadzić się sporo danych, historii przeglądania i plików cookie. Przyciskiem Fire Button możesz to wszystko wyczyścić.";
+
+"fire.info.dialog.title" = "Nie zostawiaj śladów";
+
+"fire.one-tab-info" = "Zamknij tę kartę i wyczyść związaną z nią historię przeglądania i pliki cookie (witryny: %d).";
+
+"fire.select-site-to-clear" = "Wybierz witrynę, aby wyczyścić jej dane.";
+
+"fire.window.session.restore.warning" = "Okna Fire Window nie zostaną przywrócone wraz z sesją.";
+
+"fireproof" = "Zabezpiecz";
+
+"fireproof.checkbox.title" = "Poproś o zabezpieczanie witryn funkcją Fireproof podczas logowania";
+
+"fireproof.confirmation.message" = "Zabezpieczenie tej witryny za pomocą przycisku Zabezpiecz nie spowoduje wylogowania Cię z witryny.";
+
+"fireproof.confirmation.title" = "Chcesz zabezpieczyć %@?";
+
+"fireproof.domains.add" = "Dodaj";
+
+"fireproof.domains.add.current" = "Dodaj bieżącą";
+
+"fireproof.domains.add.title" = "Dodaj zabezpieczoną witrynę internetową";
+
+"fireproof.domains.remove.all" = "Usuń wszystko";
+
+"fireproof.explanation" = "Kiedy użyjesz w witrynie funkcji zabezpieczenia, pliki cookie nie zostaną usunięte i pozostaniesz zalogowany(-a) nawet po użyciu przycisku Zabezpiecz.";
+
+"fireproof.manage-sites" = "Zarządzaj witrynami Fireproof…";
+
+"fireproof.sites" = "Bezpieczne witryny internetowe";
+
+"folder.dialog.add" = "Dodaj";
+
+"folder.optionsMenu.deleteFolder" = "Usuń folder";
+
+"folder.optionsMenu.newFolder" = "Nowy folder";
+
+"folder.optionsMenu.renameFolder" = "Zmień nazwę folderu";
+
+"freemium.dbp.menu.item" = "Bezpłatne skanowanie danych osobowych";
+
+"general.feedback-form.category.ai-chat" = "Duck.ai";
+
+"general.feedback-form.category.itr" = "Identity Theft Restoration";
+
+"general.feedback-form.category.pir" = "Personal Information Removal";
+
+"general.feedback-form.category.ppro" = "Subskrypcja i płatności";
+
+"general.feedback-form.category.select-feature" = "WYBIERZ KATEGORIĘ";
+
+"general.feedback-form.category.vpn" = "VPN";
+
+"generic.delete.button" = "Usuń";
+
+"generic.discard.button" = "Odrzuć";
+
+"generic.remove.button" = "Usuń";
+
+"got.it" = "Rozumiem!";
+
+"gpc.checkbox.title" = "Włącz Globalną Kontrolę Prywatności";
+
+"gpc.explanation" = "Instruuje uczestniczące witryny, aby nie sprzedawały ani nie udostępniały Twoich danych.";
+
+"Help" = "Pomoc";
+
+"History" = "Historia";
+
+"history.delete.all.dialog.title" = "Usunąć całą historię?";
+
+"history.delete.date.dialog.title" = "Usunąć całą historię z\n%@?";
+
+"history.delete.dialog.burn.checkbox.caption" = "Usuń również pliki cookie i dane witryny";
+
+"history.delete.dialog.burn.checkbox.explanation.message" = "Spowoduje to wylogowanie z tych witryn, zresetowanie preferencji dotyczących witryn i usunięcie zapisanych sesji. Pliki cookie i dane witryn oznaczonych jako Fireproof nie zostaną usunięte.";
+
+"history.delete.dialog.burn.checkbox.explanation.with.closing.tabs" = "Spowoduje to zamknięcie wszystkich kart, wylogowanie ze wszystkich stron, zresetowanie preferencji stron i usunięcie zapisanych sesji. Pliki cookie i dane witryny oznaczone jako Fireproof nie zostaną usunięte.";
+
+"history.delete.dialog.chats.checkbox.caption" = "Usuń także czaty Duck.ai.";
+
+"history.delete.dialog.chats.checkbox.explanation" = "Spowoduje to usunięcie wszystkich czatów w historii czatów Duck.ai.";
+
+"history.delete.dialog.message.markdown" = "Zostaną usunięte elementy (**%@**).";
+
+"history.delete.dialog.title1" = "Usunąć historię?";
+
+"history.delete.older.dialog.title" = "Usunąć starszą historię?";
+
+"history.delete.today.dialog.title" = "Usunąć całą historię z dzisiaj?";
+
+"history.delete.yesterday.dialog.title" = "Usunąć całą historię z wczoraj?";
+
+"history.item.delete.dialog.message.markdown" = "Zostanie usunięty **1** element.";
+
+"history.menu.recently.visited" = "Ostatnio odwiedzone";
+
+"history.sites.label" = "Witryny";
+
+"history.view.onboarding.accept" = "Wyświetl historię";
+
+"history.view.onboarding.local.storage.explanation" = "Historia jest przechowywana tylko na Twoim urządzeniu i można ją usunąć w dowolnym momencie za pomocą przycisku Fire Button.";
+
+"history.view.onboarding.message" = "Dodaliśmy nową stronę Historia, aby ułatwić przeszukiwanie historii i zarządzanie nią. Możesz uzyskać do niej dostęp w dowolnym momencie z menu ••• lub Historia albo naciskając %@.";
+
+"history.view.onboarding.title" = "Łatwiejsze zarządzanie historią";
+
+"Home" = "Strona główna";
+
+"Home Button" = "Przycisk Początek";
+
+"home.page.burn.fireproof.site.alert" = "Historia dotycząca tej witryny zostanie wyczyszczona, ale powiązane dane pozostaną, ponieważ jest to witryna Fireproof";
+
+"home.page.clear.history" = "Wyczyść historię";
+
+"home.page.empty.state.item.message" = "Przeglądaj dalej, aby zobaczyć liczbę zablokowanych mechanizmów śledzących";
+
+"home.page.empty.state.item.title" = "Tutaj są widoczne ostatnio odwiedzone witryny";
+
+"home.page.no.trackers.blocked" = "Nie zablokowano żadnych mechanizmów śledzących";
+
+"home.page.no.trackers.found" = "Nie znaleziono żadnych mechanizmów śledzących";
+
+"home.page.promotion.freemium.dbp.button.title" = "Bezpłatne skanowanie";
+
+"home.page.promotion.freemium.dbp.description.markdown" = "Dowiedz się, które strony sprzedają **Twoje dane.**";
+
+"home.page.promotion.freemium.dbp.post.scan.engagement.button.title" = "Zobacz wyniki";
+
+"home.page.promotion.freemium.dbp.post.scan.engagement.no.results.description" = "Dobra wiadomość: bezpłatne skanowanie danych osobowych nie wykazało żadnych danych na Twój temat. Będziemy to sprawdzać okresowo.";
+
+"home.page.promotion.freemium.dbp.post.scan.engagement.result.plural.description" = "Bezpłatne skanowanie danych osobowych wykazało %1$d rekordów na Twój temat na %2$d różnych stronach.";
+
+"home.page.promotion.freemium.dbp.post.scan.engagement.result.single.broker.description" = "Bezpłatne skanowanie danych osobowych wykazało %d rekordów na Twój temat na 1 stronie.";
+
+"home.page.promotion.freemium.dbp.post.scan.engagement.result.single.match.description" = "Bezpłatne skanowanie danych osobowych wykazało 1 rekord na Twój temat na 1 stronie.";
+
+"home.page.promotion.freemium.dbp.title" = "Personal Information Removal";
+
+"home.page.protection.duration" = "Ostatnie 7 dni";
+
+"home.page.protection.summary.info" = "Brak ostatniej aktywności";
+
+"home.page.protection.summary.message" = "Zablokowane próby śledzenia: %@";
+
+"home.page.settings.add.background" = "Dodaj tło";
+
+"home.page.settings.default.background" = "Domyślne";
+
+"home.page.settings.delete.background" = "Usuń tło";
+
+"home.page.settings.go.to.settings" = "Przejdź do ustawień";
+
+"home.page.settings.gradients" = "Gradienty";
+
+"home.page.settings.header" = "Spersonalizuj";
+
+"home.page.settings.my.backgrounds" = "Moje tła";
+
+"home.page.settings.my.backgrounds.disclaimer" = "Obrazy są przechowywane na Twoim urządzeniu, więc DuckDuckGo nie może ich zobaczyć ani uzyskać do nich dostępu.";
+
+"home.page.settings.onboarding.message" = "Wybierz, co chcesz zobaczyć na stronie nowej karty, aby zyskała bardziej indywidualny charakter. Spróbuj!";
+
+"home.page.settings.onboarding.title" = "Nowe pole wyszukiwania, niestandardowe tła i nie tylko!";
+
+"home.page.settings.solid.colors" = "Jednolite kolory";
+
+"Import from %@" = "Importuj z %@";
+
+"import.access-panel.message" = "Przyznaj dostęp do folderu danych %1$@, aby DuckDuckGo mogło zaimportować Twoje dane";
+
+"import.access-panel.prompt" = "Przyznaj dostęp";
+
+"import.bookmarks.bookmarks" = "Zakładki";
+
+"import.bookmarks.from.source.automatic.error" = "Nie udało się automatycznie zaimportować zakładek z %@";
+
+"import.bookmarks.html.short.title" = "Zakładki HTML";
+
+"import.bookmarks.html.title" = "Plik zakładek HTML (dla innych przeglądarek)";
+
+"import.bookmarks.indefinite.progress.text" = "Importowanie zakładek…";
+
+"import.bookmarks.manually.title" = "Importuj swoje zakładki ręcznie";
+
+"import.bookmarks.number.progress.text" = "Importowanie zakładek (%d)…";
+
+"import.bookmarks.safari.permission-button.title" = "Wybierz folder Safari…";
+
+"import.browser.data.bookmarks" = "Importuj zakładki";
+
+"import.browser.data.complete.set.up.sync.button.title" = "Skonfiguruj synchronizację";
+
+"import.browser.data.import-type.title.collapsed" = "Importowanie wybranych danych";
+
+"import.browser.data.passwords" = "Importuj hasła...";
+
+"import.browser.data.summary.title" = "Podsumowanie importu";
+
+"import.choose-source.more-button.title" = "Więcej";
+
+"import.choose-source.sync-button.action" = "Synchronizacja";
+
+"import.choose-source.sync-button.title" = "Używasz DuckDuckGo na innym urządzeniu?";
+
+"import.choose-source.title" = "Wybierz, skąd importować";
+
+"import.chrome.allow-keychain.allow.button.title" = "Zezwól";
+
+"import.chrome.allow-keychain.instructions" = "Wprowadź hasło swojego urządzenia i kliknij **Zezwól**, aby dokończyć import. DuckDuckGo nie zobaczy Twojego hasła.";
+
+"import.could.not.import.bookmarks" = "Nie udało się zaimportować zakładek";
+
+"import.could.not.import.credit-cards" = "Nie udało się zaimportować kart kredytowych";
+
+"import.could.not.import.file" = "Nieprawidłowy plik lub format. Użyj innego pliku.";
+
+"import.could.not.import.history" = "Nie udało się zaimportować historii";
+
+"import.could.not.import.passwords" = "Nie udało się zaimportować haseł";
+
+"import.credit-cards" = "Karty kredytowe";
+
+"import.credit-cards.from.source.automatic.error" = "Nie udało się automatycznie zaimportować kart kredytowych z programu %@";
+
+"import.credit-cards.indefinite.progress.text" = "Importowanie kart kredytowych…";
+
+"import.credit-cards.number.progress.text" = "Importowanie kart kredytowych (%d)…";
+
+"import.csv.instructions.bitwarden.new" = "%1$d Otwórz **%2$s → Ustawienia** i przewiń w dół do pozycji **Narzędzia →** wybierz **Eksportuj magazyn**\n%3$d Wybierz **Format pliku: .csv → Eksportuj magazyn** i zapisz plik\n%4$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.brave.new" = "%1$d Otwórz **%2$s → %3$@ → Menedżer haseł → Ustawienia**\n%4$d Znajdź **Eksportuj hasła → kliknij Pobierz plik** i zapisz plik\n%5$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.chrome.new.new" = "%1$d Otwórz **%2$s → %3$@ → Menedżer haseł Google → Ustawienia**\n%4$d Znajdź **Eksportuj hasła → kliknij Pobierz plik** i zapisz plik\n%5$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.chromium.new" = "%1$d Otwórz **%2$s → %3$@ → Menedżer haseł → Ustawienia**\n%4$d Znajdź **Eksportuj hasła → kliknij Pobierz plik** i zapisz plik\n%5$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.coccoc.new" = "%1$d Wpisz _coccoc://settings/passwords_ w pasku adresu\n%2$d Kliknij %3$@ (po prawej stronie pozycji _Saved Passwords_) → **Export passwords** i zapisz plik\n%4$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.firefox.new" = "%1$d Otwórz **%2$s →** %3$@ **→ Hasła →** %4$@ **→ Eksportuj loginy…** i zapisz plik\n%5$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.generic.new" = "Narzędzie importu plików CSV spróbuje dopasować nagłówki kolumn do ich pozycji.\nW przypadku braku nagłówka narzędzie obsługuje dwa formaty:\n%1$d Adres URL, Nazwa użytkownika, Hasło\n%2$d Tytuł, Adres URL, Nazwa użytkownika, Hasło";
+
+"import.csv.instructions.lastpass.new" = "%1$d Zaloguj się do witryny **%2$s** → wybierz **Opcje zaawansowane → Eksportuj → Kontynuuj**. Otrzymasz e-mail weryfikacyjny.\n%3$d W e-mailu kliknij **Kontynuuj eksport**, a następnie wróć do aplikacji **%4$s** i wybierz **Opcje zaawansowane → Eksportuj → Prześlij** i zapisz plik **CSV**\n%5$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.onePassword7.new" = "%1$d Otwórz **%2$s** i wybierz magazyn do eksportu **→ Plik → Eksportuj → Wszystkie elementy** z paska menu\n%3$d Wybierz format **Tekst rozdzielony przecinkami (.csv)** i zapisz plik\n%4$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.onePassword8.new" = "%1$d Otwórz **%2$s → Plik → Eksportuj** i wybierz konto do eksportu\n%3$d Wybierz format **CSV (loginy i hasła) → Eksportuj dane** i zapisz plik\n%4$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.opera.new" = "%1$d Otwórz **%2$s → Widok → Pokaż menedżera haseł → Ustawienia**\n%3$d Znajdź **Eksportuj hasła → Pobierz plik** i zapisz go\n%4$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.operagx.new" = "%1$d Otwórz **%2$s → Widok → Pokaż Menedżera Haseł → Ustawienia**\n%3$d Kliknij %4$@ (po prawej stronie pozycji _Zapisane hasła_) → **Eksportuj hasła** i zapisz plik\n%5$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.safari" = "%1$d Otwórz **Safari → Plik → Eksportuj → Hasła** i zapisz plik\n%2$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.safari.macos15-2" = "%1$d Otwórz **Safari → Plik → Eksportuj dane przeglądania do pliku...**\n%2$d Wybierz **Hasła** i zapisz plik\n%3$d Kliknij dwukrotnie plik .zip, aby go rozpakować, a następnie prześlij plik CSV do DuckDuckGo";
+
+"import.csv.instructions.vivaldi.new" = "%1$d Wpisz _chrome://settings/passwords_ na pasku adresu\n%2$d Kliknij %3$@ (po prawej stronie pozycji _Zapisane hasła_) → **Eksportuj hasła** i zapisz plik\n%4$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.csv.instructions.yandex.new" = "%1$d Otwórz **%2$s →** %3$@ **→ Hasła i karty**\n%4$d Kliknij %5$@ **→ Eksportuj hasła → Do pliku tekstowego (niezabezpieczony) → Eksportuj** i zapisz plik\n%6$d Prześlij wyeksportowany plik CSV do DuckDuckGo";
+
+"import.data.alert.cancel" = "Anuluj";
+
+"import.data.alert.import" = "Import";
+
+"import.data.done" = "Gotowe";
+
+"import.data.manual" = "Importowanie ręczne...";
+
+"import.data.requires-password.body" = "DuckDuckGo nie zapisze ani nie udostępni Twojego głównego hasła programu %1$@, ale potrzebuje go, aby uzyskać dostęp do haseł i zaimportować je z programu %1$@.";
+
+"import.data.requires-password.title" = "Wprowadź hasło główne programu %@";
+
+"import.data.select-file.button.title" = "Wybierz plik…";
+
+"import.data.skip" = "Pomiń";
+
+"import.data.skip.bookmarks" = "Pomiń zakładki";
+
+"import.data.skip.passwords" = "Pomiń hasła";
+
+"import.drag-and-drop-file" = "Upuść plik tutaj";
+
+"import.from.file.title" = "Importuj z %@";
+
+"import.history" = "Historia";
+
+"import.history.indefinite.progress.text" = "Importowanie historii…";
+
+"import.history.number.progress.text" = "Importowanie historii (%d)…";
+
+"import.history.time-range" = "Ostatnie 30 dni";
+
+"import.html.instructions.chromium.new" = "%1$d Otwórz **%2$s → Zakładki → Menedżer zakładek**\n%3$d Kliknij %4$@ **→ Eksportuj zakładki** i zapisz plik\n%5$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.html.instructions.firefox.new" = "%1$d Otwórz **%2$s → Zakładki → Zarządzaj zakładkami**\n%3$d Kliknij %4$@ **→ Eksportuj zakładki do HTML…** i zapisz plik\n%5$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.html.instructions.generic.new" = "%1$d Otwórz swoją starą przeglądarkę → **Menedżer zakładek**\n%2$d **Eksportuj zakładki do HTML…** i zapisz plik\n%3$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.html.instructions.opera.new" = "%1$d Otwórz **%2$s → Zakładki → Zakładki → Otwórz pełny widok zakładek…**\n%3$d Kliknij **Importuj/Eksportuj… → Eksportuj zakładki** i zapisz plik\n%4$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.html.instructions.operagx.new" = "%1$d Otwórz **%2$s → Zakładki → Zakładki**\n%3$d Kliknij **Importuj/Eksportuj… → Eksportuj zakładki** i zapisz plik\n%4$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.html.instructions.safari.new" = "%1$d Otwórz **Safari → Plik → Eksportuj → Zakładki** i zapisz plik\n%2$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.html.instructions.vivaldi.new" = "%1$d Otwórz **%2$s → Plik → Eksportuj zakładki…** i zapisz plik\n%3$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.html.instructions.yandex.new" = "%1$d Otwórz **%2$s → Ulubione → Menedżer zakładek**\n%3$d Kliknij %4$@ **→ Eksportuj zakładki do pliku HTML** i zapisz plik\n%5$d Prześlij wyeksportowany plik HTML do DuckDuckGo";
+
+"import.logins.csv.short.title" = "Hasła CSV";
+
+"import.logins.csv.title" = "Plik haseł CSV (dla innych przeglądarek)";
+
+"import.logins.passwords" = "Hasła";
+
+"import.logins.passwords.explainer.autolock.off" = "Hasła są szyfrowane. Zalecamy skonfigurowanie funkcji automatycznej blokady, aby hasła były jeszcze bezpieczniejsze. Skonfiguruj tę opcję, wybierając kolejno Ustawienia DuckDuckGo > Hasła i autouzupełnianie.";
+
+"import.logins.passwords.explainer.encrypted" = "Zaszyfrowane";
+
+"import.logins.passwords.explainer2" = "Hasła są szyfrowane. Nikt poza Tobą nie może zobaczyć Twoich haseł, nawet my. Aby uzyskać dostęp do haseł, wybierz kolejno Ustawienia DuckDuckGo > Hasła i autouzupełnianie.";
+
+"import.now.button.title" = "Importuj teraz";
+
+"import.password.entry.help.dialog.example.text" = "DuckDuckGo chce użyć poufnych informacji przechowywanych w Twoim pęku kluczy.";
+
+"import.password.entry.help.instructions" = "Kliknij **Pokaż komunikat macOS** i wybierz **Zezwól** po wyświetleniu komunikatu macOS.";
+
+"import.password.entry.help.show.macos.message.button" = "Pokaż komunikat macOS";
+
+"import.password.entry.help.title" = "Chcesz spróbować ponownie? macOS potrzebuje Twojej zgody, aby dokończyć importowanie.";
+
+"import.passwords.from.source.automatic.error" = "Nie udało się automatycznie zaimportować haseł z programu %@";
+
+"import.passwords.indefinite.progress.text" = "Importowanie haseł…";
+
+"import.passwords.manually.title" = "Importuj swoje hasła ręcznie";
+
+"import.passwords.number.progress.text" = "Importowanie haseł (%d)…";
+
+"import.request-access-denied.cancel.title" = "Anuluj";
+
+"import.request-access-denied.title" = "Chcesz spróbować ponownie? DuckDuckGo potrzebuje dostępu do Twoich danych %1$@, aby dokończyć importowanie.";
+
+"import.request-access-error.step.do-not-navigate" = "Nie przechodź do innego folderu";
+
+"import.request-access-error.step.grant-access" = "Wybierz opcję **Udziel dostępu** w selektorze plików";
+
+"import.request-access-error.step.select-data" = "Kliknij **Wybierz dane %1$@**";
+
+"import.request-access-error.title" = "Wystąpił błąd. DuckDuckGo nie może uzyskać dostępu do folderu danych %1$@.";
+
+"import.request-access.button" = "Wybierz dane %1$@";
+
+"import.request-access.description" = "Kliknij **Wybierz dane %1$@**, a następnie wybierz **Przyznaj dostęp** po wyświetleniu selektora plików.";
+
+"import.request-access.title" = "DuckDuckGo potrzebuje dostępu do Twoich danych %1$@, aby dokończyć importowanie.";
+
+"import.select-profile.title" = "Wybierz profil do zaimportowania";
+
+"import.select-profiles.title" = "Wybierz profile do zaimportowania";
+
+"import.selected-data.title" = "Importowanie wybranych danych";
+
+"import.shortcuts.bookmarks.title" = "Pokaż pasek zakładek";
+
+"import.shortcuts.passwords.title" = "Pokaż skrót do haseł";
+
+"import.summary.bookmarks" = "Zakładki: %d";
+
+"import.summary.bookmarks.imported" = "Zaimportowane zakładki: %d";
+
+"import.summary.bookmarks.imported.partial" = "Zaimportowane zakładki: %1$d/%2$d";
+
+"import.summary.bookmarks.partial" = "Zakładki: %1$d/%2$d";
+
+"import.summary.credit.cards" = "Karty kredytowe: %d";
+
+"import.summary.credit.cards.imported" = "Zaimportowane karty kredytowe: %d";
+
+"import.summary.credit.cards.imported.partial" = "Zaimportowane karty kredytowe: %1$d / %2$d";
+
+"import.summary.credit.cards.partial" = "Karty kredytowe: %1$d/%2$d";
+
+"import.summary.details.failed.item.error" = "Błąd:";
+
+"import.summary.details.failed.item.host" = "Host:";
+
+"import.summary.details.failed.item.title" = "Tytuł:";
+
+"import.summary.details.failed.item.user" = "Użytkownik:";
+
+"import.summary.details.passwords.title" = "Szczegóły importu haseł";
+
+"import.summary.details.total.passwords.imported" = "Łączna liczba zaimportowanych haseł:";
+
+"import.summary.duplicates.skipped" = "Pominięte duplikaty: %d";
+
+"import.summary.failed.to.import" = "Nie udało się zaimportować: %d";
+
+"import.summary.history.time-range" = "(ostatnie 30 dni)";
+
+"import.summary.passwords" = "Hasła: %d";
+
+"import.summary.passwords.imported" = "Zaimportowane hasła: %d";
+
+"import.summary.passwords.imported.partial" = "Zaimportowane hasła: %1$d z %2$d";
+
+"import.summary.passwords.partial" = "Hasła: %1$d/%2$d";
+
+"import.summary.send.feedback.anonymous.reports" = "Anonimowe zgłoszenia pomagają DuckDuckGo rozwiązywać problemy.";
+
+"import.summary.send.feedback.field.placeholder.text" = "Podaj szczegóły, które Twoim zdaniem mogą nam pomóc w rozwiązaniu problemu";
+
+"import.summary.send.feedback.shows.detail.button.title" = "Pokaż szczegóły";
+
+"import.summary.send.feedback.title" = "Zgłoś problem";
+
+"import.summary.view.details" = "Szczegóły...";
+
+"import.type-selection.title.all" = "Importuj zakładki i hasła";
+
+"import.type-selection.title.all-with-history" = "Importuj zakładki, hasła i historię";
+
+"import.type-selection.title.bookmarks" = "Importuj zakładki";
+
+"import.type-selection.title.bookmarks-and-history" = "Importuj zakładki i historię";
+
+"import.type-selection.title.history" = "Importuj historię";
+
+"import.type-selection.title.passwords" = "Importuj hasła";
+
+"import.type-selection.title.passwords-and-history" = "Importuj hasła i historię";
+
+"import.zip.instructions.safari" = "%1$d Otwórz %2$@ **Safari → Plik → Eksportuj dane przeglądania do pliku…**\n%3$d Wybierz **Zakładki, Hasła** i **Karty kredytowe**, → **Eksportuj** i zapisz plik\n%4$d Prześlij wyeksportowany plik ZIP lub CSV do DuckDuckGo";
+
+"import.zip.instructions.safari.bookmarks" = "%1$d Otwórz %2$@ **Safari → Plik → Eksportuj dane przeglądania do pliku...**\n%3$d Wybierz **Zakładki** i **Karty kredytowe**, → **Eksportuj** i zapisz plik\n%4$d Prześlij wyeksportowany plik ZIP lub HTML do DuckDuckGo";
+
+"import.zip.instructions.safari.bookmarks.with-history" = "%1$d Otwórz %2$@ **Safari → Plik → Eksportuj dane przeglądania do pliku…**\n%3$d Wybierz **Zakładki, Karty kredytowe** i **Historia** → **Eksportuj** i zapisz plik\n%4$d Prześlij wyeksportowany plik ZIP lub HTML do DuckDuckGo";
+
+"import.zip.instructions.safari.history" = "%1$d Otwórz %2$@ **Safari → Plik → Eksportuj dane przeglądania do pliku…**\n%3$d Wybierz **Historia** → **Eksportuj** i zapisz plik\n%4$d Prześlij wyeksportowany plik ZIP do DuckDuckGo";
+
+"import.zip.instructions.safari.passwords" = "%1$d Otwórz %2$@ **Safari → Plik → Eksportuj dane przeglądania do pliku...**\n%3$d Wybierz **Hasła** i **Karty kredytowe**, → **Eksportuj** i zapisz plik\n%4$d Prześlij wyeksportowany plik ZIP lub CSV do DuckDuckGo";
+
+"import.zip.instructions.safari.passwords.with-history" = "%1$d Otwórz %2$@ **Safari → Plik → Eksportuj dane przeglądania do pliku...**\n%3$d Wybierz **Hasła, Karty kredytowe** i **Historia** → **Eksportuj** i zapisz plik\n%4$d Prześlij wyeksportowany plik ZIP lub CSV do DuckDuckGo";
+
+"import.zip.instructions.safari.with-history" = "%1$d Otwórz %2$@ **Safari → Plik → Eksportuj dane przeglądania do pliku...**\n%3$d Wybierz **Zakładki, Hasła, Karty kredytowe** i **Historia** → **Eksportuj** i zapisz plik\n%4$d Prześlij wyeksportowany plik ZIP lub CSV do DuckDuckGo";
+
+"invite.dialog.get.started.button" = "Rozpocznij";
+
+"invite.dialog.unrecognized.code.message" = "Nie rozpoznaliśmy tego kodu zaproszenia.";
+
+"itr.feedback-form.category.access-code" = "Problem z kodem dostępu";
+
+"itr.feedback-form.category.contact-advisor" = "Nie można skontaktować się z doradcą";
+
+"itr.feedback-form.category.select-category" = "WYBIERZ KATEGORIĘ";
+
+"itr.feedback-form.category.something-else" = "Coś innego";
+
+"itr.feedback-form.category.unhelpful" = "Połączenie z doradcą nie pomogło";
+
+"JavaScript Console" = "Konsola JavaScript";
+
+"learnmore.link" = "Dowiedz się więcej";
+
+"Left" = "Lewo";
+
+"looking.for.bitwarden" = "Nie zainstalowano aplikacji Bitwarden…";
+
+"macOS version" = "Wersja systemu macOS";
+
+"main-menu.app.check-for-updates" = "Sprawdź dostępność aktualizacji…";
+
+"main-menu.app.hide-duck-duck-go" = "Ukryj DuckDuckGo";
+
+"main-menu.app.hide-others" = "Ukryj inne";
+
+"main-menu.app.preferences" = "Preferencje…";
+
+"main-menu.app.quit-duck-duck-go" = "Wyjdź z DuckDuckGo";
+
+"main-menu.app.services" = "Usługi";
+
+"main-menu.app.show-all" = "Pokaż wszystko";
+
+"main-menu.edit" = "Edytuj";
+
+"main-menu.edit.copy" = "Kopiuj";
+
+"main-menu.edit.cut" = "Wytnij";
+
+"main-menu.edit.delete" = "Usuń";
+
+"main-menu.edit.edit-spelling-and-grammar" = "Pisownia i gramatyka";
+
+"main-menu.edit.find" = "Znajdź";
+
+"main-menu.edit.find.find-next" = "Znajdź następny element";
+
+"main-menu.edit.find.find-previous" = "Znajdź poprzedni element";
+
+"main-menu.edit.find.hide-find" = "Ukryj znajdowanie";
+
+"main-menu.edit.paste" = "Wklej";
+
+"main-menu.edit.paste-and-match-style" = "Wklej i dopasuj styl";
+
+"main-menu.edit.redo" = "Powtórz";
+
+"main-menu.edit.select-all" = "Wybierz wszystko";
+
+"main-menu.edit.spelling-and.check-document-now" = "Sprawdź dokument teraz";
+
+"main-menu.edit.spelling-and.check-grammar-with-spelling" = "Sprawdź gramatykę z pisownią";
+
+"main-menu.edit.spelling-and.check-spelling-while-typing" = "Sprawdź pisownię podczas pisania";
+
+"main-menu.edit.spelling-and.correct-spelling-automatically" = "Automatyczne popraw pisownię";
+
+"main-menu.edit.spelling-and.show-spelling-and-grammar" = "Pokaż pisownię i gramatykę";
+
+"main-menu.edit.subsitutions" = "Podstawienia";
+
+"main-menu.edit.undo" = "Cofnij";
+
+"main-menu.file" = "Plik";
+
+"main-menu.file.close-all-windows" = "Zamknij wszystkie okna";
+
+"main-menu.file.close-window" = "Zamknij okno";
+
+"main-menu.file.export" = "Eksport";
+
+"main-menu.file.export-bookmarks" = "Zakładki...";
+
+"main-menu.file.export-passwords" = "Hasła…";
+
+"main-menu.file.import-bookmarks-and-passwords" = "Importuj zakładki i hasła…";
+
+"main-menu.file.new-tab" = "Nowa karta";
+
+"main-menu.file.open-file" = "Otwórz plik…";
+
+"main-menu.file.open-location" = "Otwórz lokalizację…";
+
+"main-menu.file.save-as" = "Zapisz jako…";
+
+"main-menu.history.import-history" = "Importuj historię…";
+
+"main.menu.close.downloads" = "Ukryj pobrane";
+
+"main.menu.close.inspector" = "Zamknij narzędzia deweloperskie";
+
+"main.menu.home.button.mode.hide" = "Ukryj";
+
+"main.menu.home.button.mode.left" = "Pokaż na lewo od przycisku Wstecz";
+
+"main.menu.home.button.mode.right" = "Pokaż na prawo od przycisku ponownego ładowania";
+
+"main.menu.show.downloads" = "Pokaż pobrane";
+
+"main.menu.show.inspector" = "Otwórz narzędzia deweloperskie";
+
+"Make Lower Case" = "Przekształć na małe litery";
+
+"Make Upper Case" = "Przekształć na wielkie litery";
+
+"malicious.site.error.page.tab.title" = "Ostrzeżenie: Zagrożenie bezpieczeństwa";
+
+"Manage Bookmarks" = "Zarządzaj zakładkami";
+
+"menu.add.folder" = "Dodaj folder...";
+
+"menu.bookmarks.edit" = "Edytuj...";
+
+"menu.item.new.tab" = "Nowa karta";
+
+"menu.show.in.folder" = "Pokaż w folderze";
+
+"Merge All Windows" = "Scal wszystkie okna";
+
+"Minimize" = "Minimalizuj";
+
+"more-options.zoom.default-zoom-page" = "Zmień domyślne powiększenie strony…";
+
+"more.or.less.collapse" = "Pokaż mniej";
+
+"more.or.less.expand" = "Pokaż więcej";
+
+"mute.tab" = "Zakładka wyciszenia";
+
+"n.more.tabs" = "Okno z wieloma kartami (%d)";
+
+"navigate.back" = "Wstecz";
+
+"navigate.forward" = "Dalej";
+
+"network.protection" = "VPN";
+
+"network.protection.configuration.system-settings.legacy" = "Przejdź do obszaru Prywatność i bezpieczeństwo w ustawieniach systemowych, aby zezwolić na aktywację DuckDuckGo VPN";
+
+"network.protection.configuration.system-settings.modern" = "Przejdź do sekcji Prywatność i bezpieczeństwo w Ustawieniach systemowych, aby umożliwić aktywację DuckDuckGo VPN";
+
+"network.protection.invite.dialog.message" = "Wprowadź swój kod zaproszenia, aby rozpocząć.";
+
+"network.protection.invite.dialog.title" = "Wprowadź swój kod zaproszenia";
+
+"network.protection.invite.field.prompt" = "Kod";
+
+"network.protection.invite.success.message" = "VPN DuckDuckGo zabezpiecza cały ruch internetowy urządzenia, w wybranym momencie i w dowolnej lokalizacji.";
+
+"network.protection.invite.success.title" = "Udało się! Dołączono.";
+
+"network.protection.navbar.status.view.faq" = "Często zadawane pytania i pomoc techniczna...";
+
+"network.protection.navbar.status.view.send.feedback" = "Wyślij opinię...";
+
+"network.protection.navbar.status.view.vpn.settings" = "Ustawienia VPN...";
+
+"network.protection.status.button.tooltip" = "VPN";
+
+"network.protection.system.extension.please.reboot" = "Dostępna jest aktualizacja VPN. Zrestartuj komputer Mac, aby ponownie nawiązać połączenie.";
+
+"network.protection.system.extension.unknown.activation.error" = "Wystąpił nieoczekiwany błąd. Spróbuj ponownie.";
+
+"network.protection.tunnel.name" = "DuckDuckGo VPN";
+
+"network.protection.vpn.location.country.item.formatted.cities.count" = "Miasta: %d";
+
+"network.protection.vpn.location.formatter.nearest.location" = "Najbliższa lokalizacja";
+
+"network.protection.vpn.location.formatter.nearest.location.descriptor" = "(Najbliższa)";
+
+"Never Show" = "Nigdy nie pokazuj";
+
+"never.for.this.site" = "Nigdy nie pytaj o tę witrynę";
+
+"new-tab-on-right.tab" = "Nowa karta po prawej stronie";
+
+"new.burner.window.menu.item" = "Nowe okno Fire Window";
+
+"new.window.menu.item" = "Nowe okno";
+
+"newTab.aichat.section.title" = "Duck.ai";
+
+"newTab.bottom.popover.title" = "Strona nowej karty";
+
+"newTab.favorites.section.omnibar" = "Szukaj";
+
+"newTab.favorites.section.title" = "Ulubione";
+
+"newTab.menu.item.show.continue.setup" = "Pokaż dalsze kroki";
+
+"newTab.menu.item.show.favorite" = "Pokaż ulubione";
+
+"newTab.menu.item.show.recent.activity" = "Pokaż ostatnią aktywność";
+
+"newTab.menu.item.show.search.bar" = "Pokaż pole wyszukiwania";
+
+"newTab.privacy.stats.section.title" = "Statystyki ochrony";
+
+"newTab.protections.section.title" = "Raport ochrony";
+
+"newTab.recent.activity.just.now" = "Teraz";
+
+"newTab.recent.activity.section.title" = "Ostatnia aktywność";
+
+"newtabpage.context.menu.favorites" = "Ulubione";
+
+"newtabpage.context.menu.open.duckai.settings" = "Ustawienia AI";
+
+"newtabpage.context.menu.protections.report" = "Raport ochrony";
+
+"newtabpage.context.menu.search" = "Szukaj";
+
+"newtabpage.context.menu.show.duckai" = "Pokaż Duck.ai w polu wyszukiwania";
+
+"next" = "Dalej";
+
+"no.access.to.downloads.folder.header" = "DuckDuckGo potrzebuje pozwolenia na dostęp do folderu Pobrane";
+
+"no.access.to.downloads.folder.legacy" = "Przyznaj dostęp w preferencjach dotyczących bezpieczeństwa i prywatności w ustawieniach systemowych.";
+
+"no.access.to.downloads.folder.modern" = "Przyznaj dostęp w preferencjach dotyczących prywatności i bezpieczeństwa w ustawieniach systemowych.";
+
+"none" = "Brak";
+
+"notification.auto.update.action" = "Uruchom ponownie, aby zaktualizować.";
+
+"notification.badge.cookiesmanaged" = "Zarządzane pliki cookie";
+
+"notification.badge.popuphidden" = "Ukryte wyskakujące okienka";
+
+"notification.browser.downgraded" = "Zmieniono wersję przeglądarki na niższą";
+
+"notification.browser.updated" = "Zaktualizowano przeglądarkę";
+
+"notification.critical.update" = "Wymagana krytyczna aktualizacja.";
+
+"notification.manual.update.action" = "Kliknij tutaj, aby zaktualizować.";
+
+"notification.manual.update.action.app.store" = "Kliknij tutaj, aby zaktualizować w App Store.";
+
+"notification.update.available" = "Dostępna nowa wersja.";
+
+"notnow" = "Nie teraz";
+
+"ok" = "OK";
+
+"omnibar.notification.cookies.managed" = "Zarządzane pliki cookie";
+
+"omnibar.notification.popup.hidden" = "Ukryte wyskakujące okienka";
+
+"omnibar.notification.youtube-ad-block-on" = "Blokowanie reklam włączone";
+
+"onboarding.addtodock.button" = "Trzymaj w Docku";
+
+"onboarding.addtodock.text" = "Ostatnia sprawa. Czy chcesz trzymać przeglądarkę DuckDuckGo w Docku, aby zawsze ją mieć pod ręką?";
+
+"onboarding.importdata.button" = "Import";
+
+"onboarding.importdata.text" = "Na początek pozwól, że pomogę Ci zaimportować zakładki 📖 i hasła 🔑 z tych przeglądarek cechujących się mniejszą prywatnością.";
+
+"onboarding.notnow.button" = "Może później";
+
+"onboarding.setdefault.button" = "Zróbmy to!";
+
+"onboarding.setdefault.text" = "Następnie spróbuj ustawić DuckDuckGo jako przeglądarkę domyślną, aby móc spokojnie otwierać każde łącze.";
+
+"onboarding.startbrowsing.added-to-dock.text" = "Wszystko gotowe! W każdej chwili możesz mnie znaleźć w Docku.\n\nChcesz zobaczyć, jak Cię chronię? Spróbuj odwiedzić jedną z ulubionych stron 👆\n\nW międzyczasie obserwuj pasek adresu. Będę blokować mechanizmy śledzące i w miarę możliwości poprawiać bezpieczeństwo połączenia 🔒";
+
+"onboarding.startbrowsing.text" = "Wszystko gotowe!\n\nChcesz zobaczyć, jak Cię chronię? Spróbuj odwiedzić jedną z ulubionych stron 👆\n\nW międzyczasie obserwuj pasek adresu. Będę blokować mechanizmy śledzące i w miarę możliwości poprawiać bezpieczeństwo połączenia 🔒";
+
+"onboarding.welcome.button" = "Rozpocznij";
+
+"onboarding.welcome.text" = "Masz dość śledzenia w Internecie? Jesteś we właściwym miejscu 👍\n\nPomogę Ci w zachowaniu prywatności podczas wyszukiwania i przeglądania stron internetowych. Precz z mechanizmami śledzącymi!";
+
+"onboarding.welcome.title" = "Witamy w DuckDuckGo!";
+
+"Only Show on New Tab" = "Pokaż tylko na nowej karcie";
+
+"open" = "Otwórz";
+
+"open.all.in.current.window" = "Otwórz wszystko w bieżącym oknie";
+
+"open.all.in.fire.window" = "Otwórz wszystko w nowym oknie Fire Window";
+
+"open.all.tabs.in.new.window" = "Otwórz wszystko w nowym oknie";
+
+"open.bitwarden" = "Otwórz Bitwarden";
+
+"open.bitwarden.and.log.in.or.unlock" = "Otwórz aplikację Bitwarden i zaloguj się lub odblokuj swój sejf.";
+
+"open.externally.failed" = "Nie można znaleźć aplikacji wymaganej do otwarcia tego linku";
+
+"open.image.in.new.burner.tab" = "Otwórz obraz w nowej karcie Fire";
+
+"open.image.in.new.tab" = "Otwórz obraz w nowej karcie";
+
+"open.in" = "Otwórz w aplikacji %@";
+
+"open.in.new.fire.window" = "Otwórz w nowym oknie Fire Window";
+
+"open.in.new.tab" = "Otwórz w nowej karcie";
+
+"open.in.new.window" = "Otwórz w nowym oknie";
+
+"open.link.in.new.burner.tab" = "Otwórz łącze w nowej karcie Fire";
+
+"open.link.in.new.burner.window" = "Otwórz link w nowym oknie Fire Window";
+
+"open.link.in.new.tab" = "Otwórz łącze w nowej karcie";
+
+"open.multiple.tabs.alert.message" = "Otwarcie wielu kart jednocześnie może spowodować spowolnienie przeglądarki.";
+
+"open.multiple.tabs.alert.title" = "Otworzyć elementy (%d) w nowych kartach?";
+
+"open.preferences" = "Otwórz preferencje systemowe";
+
+"open.settings" = "Otwórz ustawienia systemowe…";
+
+"options.menu.fireproof-site" = "Zabezpiecz tę witrynę";
+
+"options.menu.move.tab.to.new.window" = "Przenieś kartę do nowego okna";
+
+"options.menu.remove-fireproofing" = "Usuń zabezpieczenie";
+
+"page.crash.header" = "Ta strona uległa awarii.";
+
+"page.crash.message" = "Spróbuj ponownie załadować stronę lub wróć później.";
+
+"page.error.header" = "DuckDuckGo nie może wczytać tej strony.";
+
+"paid-duck-ai.feedback-form.category.access-subscription-models" = "Nie można uzyskać dostępu do modeli Duck.ai dostępnych wyłącznie dla subskrybentów";
+
+"paid-duck-ai.feedback-form.category.login-third-party-browser" = "Nie można uzyskać dostępu do Duck.ai przy użyciu mojej subskrypcji w innych przeglądarkach";
+
+"paid-duck-ai.feedback-form.category.select-category" = "WYBIERZ KATEGORIĘ";
+
+"paid-duck-ai.feedback-form.category.something-else" = "Inne opinie o Duck.ai";
+
+"passsword.management.all-items" = "Wszystkie elementy";
+
+"passsword.management.credit-cards" = "Karty kredytowe";
+
+"passsword.management.identities" = "Tożsamości";
+
+"passsword.management.lock" = "Zablokuj";
+
+"passsword.management.logins" = "Hasła";
+
+"passsword.management.notes" = "Uwagi";
+
+"passsword.management.save.address" = "Zapisać adres?";
+
+"passsword.management.save.credentials.account.label" = "Połączono z sejfem %@";
+
+"passsword.management.save.credentials.fireproof.checkbox.description" = "Zachowuje stan Twojego zalogowania po użyciu przycisku Fire Button";
+
+"passsword.management.save.credentials.fireproof.checkbox.title" = "Zabezpiecz tę witrynę funkcją Fireproof";
+
+"passsword.management.save.credentials.password.manager.title" = "Zapisać hasło w aplikacji Bitwarden?";
+
+"passsword.management.save.credentials.unlock.password.manager" = "Odblokuj aplikację Bitwarden, aby zapisać";
+
+"passsword.management.unlock" = "Odblokuj";
+
+"passsword.manager.alert.delete" = "Usuń";
+
+"passsword.manager.alert.remove-card.confirmation" = "Czy na pewno chcesz usunąć tę zapisaną kartę kredytową?";
+
+"passsword.manager.alert.remove-identity.confirmation" = "Czy na pewno chcesz usunąć te zapisane informacje autouzupełniania?";
+
+"passsword.manager.alert.remove-note.confirmation" = "Czy na pewno chcesz usunąć tę notatkę?";
+
+"passsword.manager.alert.remove-password.confirmation" = "Czy na pewno chcesz usunąć to zapisane hasło?";
+
+"passsword.manager.alert.save-changes" = "Zapisać wprowadzone zmiany?";
+
+"passsword.manager.empty.state.message" = "Jeśli Twoje dane logowania są zapisane w innej przeglądarce, możesz je zaimportować do DuckDuckGo.";
+
+"passsword.manager.empty.state.title" = "Jeszcze nie ma danych logowania ani danych kart kredytowych";
+
+"passsword.manager.unlock.autofill" = "Odblokuj informacje autouzupełniania";
+
+"password.management.save.card" = "Zapisać kartę?";
+
+"password.management.title" = "Hasła i autouzupełnianie";
+
+"password.manager" = "Menedżer haseł";
+
+"paste-from-clipboard" = "Wklej ze schowka";
+
+"paste.and.go" = "Wklej i przejdź dalej";
+
+"paste.and.search" = "Wklej i wyszukaj";
+
+"permission.allow.externalScheme.format" = "Zezwól domenie „%1$@” na otwarcie %2$@";
+
+"permission.allow.externalScheme.menu-header" = "Zezwól aplikacji %1$@ na otwieranie łączy „%2$@”";
+
+"permission.authorization.externalScheme.empty.format" = "Otworzyć to łącze w aplikacji %@?";
+
+"permission.authorization.externalScheme.format" = "„%1$@” chce otworzyć to łącze w aplikacji %2$@";
+
+"permission.authorization.format" = "Zezwolić domenie „%1$@” na jednokrotne użycie Twojego urządzenia (%2$@)?";
+
+"permission.authorization.location" = "Witryna „%@” chce korzystać z Twojej aktualnej lokalizacji.";
+
+"permission.authorization.microphone" = "„%@” chce korzystać z Twojego mikrofonu.";
+
+"permission.authorization.microphone.duckai-dictation" = "Dyktowanie w Duck.ai wymaga dostępu do mikrofonu.";
+
+"permission.authorization.microphone.duckai-voice-chat" = "Czat głosowy Duck.ai wymaga dostępu do mikrofonu.";
+
+"permission.authorization.notifications.format" = "Czy „%@” może Ci wysyłać powiadomienia?";
+
+"permission.authorization.popups.format" = "Zezwolić domenie „%@\" na otwarcie wyskakującego okienka?";
+
+"permission.authorization.popups.menu-header" = "Zezwolić domenie „%@\" na otwieranie wyskakujących okienek?";
+
+"permission.autoplay" = "Automatyczne odtwarzanie";
+
+"permission.camera" = "Aparat";
+
+"permission.cameraAndmicrophone" = "Aparat i mikrofon";
+
+"permission.center.always.allow" = "Zawsze zezwalaj";
+
+"permission.center.always.ask" = "Zawsze pytaj";
+
+"permission.center.autoplay.disclaimer.message" = "DuckDuckGo blokuje automatyczne odtwarzanie filmów z dźwiękiem w większości witryn. W tym miejscu możesz zmienić ustawienia dla tej witryny. Aby wprowadzić zmianę dla wszystkich witryn, przejdź do obszaru";
+
+"permission.center.autoplay.disclaimer.settings.link" = "Ustawienia → Ogólne → Uprawnienia.";
+
+"permission.center.autoplay.disclaimer.title" = "Automatyczne odtwarzanie filmów";
+
+"permission.center.autoplay.disclaimer.website-permissions.link" = "Ustawienia → Uprawnienia do witryny → Automatyczne odtwarzanie.";
+
+"permission.center.external.apps" = "Aplikacje zewnętrzne";
+
+"permission.center.external.scheme.description" = "%1$@ do otwierania linków „%2$@”";
+
+"permission.center.external.scheme.format" = "Otwieraj linki „%@”";
+
+"permission.center.never.allow" = "Nigdy nie pozwalaj";
+
+"permission.center.reload.button" = "Załaduj ponownie";
+
+"permission.center.reload.message" = "Przeładuj, aby zmiany zaczęły obowiązywać";
+
+"permission.center.reset.tooltip" = "Usuń uprawnienie";
+
+"permission.center.system.notification.disabled" = "Aby umożliwić powiadomienia, najpierw je włącz w";
+
+"permission.center.system.notification.not.determined" = "Powiadomienia systemowe są wyłączone.";
+
+"permission.center.system.settings.notifications" = "Ustawienia systemowe → Powiadomienia → DuckDuckGo";
+
+"permission.center.title" = "Uprawnienia do domeny „%@”";
+
+"permission.center.turn.on.notifications" = "Włącz je";
+
+"permission.disabled.app" = "%2$@ ma wyłączony dostęp do urządzenia %1$@";
+
+"permission.disabled.system" = "Systemowe usługi lokalizacji są wyłączone";
+
+"permission.externalScheme.open.format" = "Otwórz %@";
+
+"permission.geolocation" = "Lokalizacja";
+
+"permission.geolocation.prompt.format" = "Zezwolić domenie „%@” na jednokrotne użycie Twojej lokalizacji?";
+
+"permission.menu-header.device.format" = "Zezwolić domenie „%1$@” na użycie Twojego urządzenia/funkcji (%2$@)?";
+
+"permission.microphone" = "Mikrofon";
+
+"permission.notification" = "Powiadomienia";
+
+"permission.open.settings" = "Otwórz ustawienia systemowe";
+
+"permission.popover.deny" = "Odmów";
+
+"permission.popover.system.notification.disabled" = "Najpierw musisz włączyć powiadomienia przeglądarki w";
+
+"permission.popover.system.notification.disabled.standalone" = "Powiadomienia systemowe są wyłączone. Włącz je w";
+
+"permission.popup.allow.button" = "Zezwól";
+
+"permission.popup.allow.popups.button" = "Zezwól na wyskakujące okienka";
+
+"permission.popup.allow.popups.page" = "Pozwól na wyskakujące okienka tylko podczas tej wizyty";
+
+"permission.popup.always.allow.button" = "Zawsze zezwalaj";
+
+"permission.popup.always.deny.button" = "Nigdy nie pozwalaj";
+
+"permission.popup.blocked.popover" = "Zablokowano wyskakujące okienko";
+
+"permission.popup.deny.button" = "Odmów";
+
+"permission.popup.learn-more.link" = "Dowiedz się więcej o usługach lokalizacji";
+
+"permission.popup.never.allow.button" = "Nigdy nie pozwalaj";
+
+"permission.popup.open.button" = "Otwórz";
+
+"permission.popup.open.format" = "Otwórz „%@”";
+
+"permission.popups" = "Wyskakujące okienka";
+
+"permission.prompt.allow-this-visit" = "Zezwól na tę wizytę";
+
+"permission.prompt.device.format" = "„%1$@” chce użyć funkcji Twojego urządzenia (%2$@)";
+
+"permission.prompt.location.format" = "„%@” chce poznać Twoją lokalizację";
+
+"permission.prompt.notifications.format" = "„%@” chce wysłać Ci powiadomienia";
+
+"permission.prompt.system.camera-and-microphone.required" = "DuckDuckGo potrzebuje zgody systemu na udostępnianie aparatu i mikrofonu witrynom internetowym.";
+
+"permission.prompt.system.camera.off" = "Dostęp DuckDuckGo do kamery jest wyłączony w ustawieniach systemowych.";
+
+"permission.prompt.system.camera.required" = "DuckDuckGo potrzebuje zgody systemu na udostępnianie Twojej kamery witrynom.";
+
+"permission.prompt.system.location.off" = "Dostęp DuckDuckGo do lokalizacji jest wyłączony w ustawieniach systemowych.";
+
+"permission.prompt.system.location.required" = "DuckDuckGo potrzebuje zgody systemu na udostępnianie Twojej lokalizacji witrynom.";
+
+"permission.prompt.system.microphone.off" = "Dostęp DuckDuckGo do mikrofonu jest wyłączony w ustawieniach systemowych.";
+
+"permission.prompt.system.microphone.required" = "DuckDuckGo potrzebuje zgody systemu na udostępnianie witrynom Twojego mikrofonu.";
+
+"permission.prompt.system.notifications.off" = "Dostęp DuckDuckGo do powiadomień jest wyłączony w ustawieniach systemowych.";
+
+"permission.prompt.system.notifications.required" = "DuckDuckGo potrzebuje uprawnień systemu, aby wyświetlać powiadomienia z witryn.";
+
+"permission.prompt.system.open-settings" = "Otwórz ustawienia";
+
+"permission.prompt.system.request" = "Poproś o uprawnienie";
+
+"permission.prompt.system.waiting" = "Oczekiwanie na prośbę…";
+
+"permission.reloadPage" = "Załaduj ponownie, aby ponownie poprosić o pozwolenie";
+
+"permission.restart.app" = "Uruchom ponownie aplikację DuckDuckGo";
+
+"permission.system.location.disabled" = "Lokalizacja systemu wyłączona. Włącz ją w obszarze ";
+
+"permission.system.location.enable" = "Włącz lokalizację systemu";
+
+"permission.system.location.enabled" = "Lokalizacja systemu włączona.";
+
+"permission.system.location.waiting" = "Czekam na uprawnienia systemowe…";
+
+"permission.system.microphone.disabled" = "Dostęp do mikrofonu systemowego jest wyłączony. Włącz go w obszarze ";
+
+"permission.system.notification.enable" = "Włącz powiadomienia systemowe";
+
+"permission.system.notification.enabled" = "Powiadomienia systemowe zostały włączone!";
+
+"permission.system.notification.waiting" = "Czekam na uprawnienia systemowe…";
+
+"permission.system.settings.location" = "Ustawienia systemowe → Prywatność";
+
+"permission.system.settings.microphone" = "Ustawienia systemowe → Prywatność";
+
+"phishing-detection.deprecated.enabled.checkbox" = "Ostrzegaj mnie przed witrynami oznaczonymi jako wyłudzanie informacji lub złośliwe oprogramowanie.";
+
+"phishing-detection.enabled.checkbox" = "Ostrzegaj mnie przed witrynami oznaczonymi jako oszustwa, wyłudzanie informacji lub złośliwe oprogramowanie.";
+
+"phishing-detection.enabled.header" = "Ostrzeżenia dotyczące bezpieczeństwa witryny";
+
+"phishing-detection.enabled.warning" = "Wyłączenie tej funkcji może narazić Twoje dane osobowe na ryzyko.";
+
+"pin.tab" = "Przypnij kartę";
+
+"pinned-tabs.discovery.popover.message" = "Teraz możesz wybrać, czy chcesz mieć wspólne czy oddzielne przypięte karty w wielu oknach przeglądarki.";
+
+"pinned-tabs.discovery.popover.message.2" = "Możesz to zmienić w dowolnym momencie w Ustawieniach.";
+
+"pinned-tabs.discovery.popover.separate" = "Używaj oddzielnych przypiętych kart";
+
+"pinned-tabs.discovery.popover.shared" = "Zachowaj wspólne przypięte karty";
+
+"pinned-tabs.discovery.popover.title" = "Nowe ustawienia przypiętych kart";
+
+"pinned.tabs.mode.separate" = "Osobno w każdym oknie";
+
+"pinned.tabs.mode.shared" = "Udostępnione we wszystkich oknach";
+
+"pinning.hide-autofill-shortcut" = "Ukryj skrót do haseł";
+
+"pinning.hide-bookmarks-shortcut" = "Ukryj skrót do zakładek";
+
+"pinning.hide-downloads-shortcut" = "Ukryj skrót do pobranych";
+
+"pinning.hide-netp-shortcut" = "Ukryj skrót do VPN";
+
+"pinning.hide-share-shortcut" = "Ukryj skrót do udostępniania";
+
+"pinning.show-autofill-shortcut" = "Pokaż skrót do haseł";
+
+"pinning.show-bookmarks-shortcut" = "Pokaż skrót do zakładek";
+
+"pinning.show-downloads-shortcut" = "Pokaż skrót do pobranych";
+
+"pinning.show-netp-shortcut" = "Pokaż skrót do VPN";
+
+"pinning.show-share-shortcut" = "Pokaż skrót do udostępniania";
+
+"pir.feedback-form.category.no-info-on-specific-site" = "Skanowanie nie odnajduje moich danych na konkretnej stronie";
+
+"pir.feedback-form.category.not-me" = "Skanowanie pokazuje rekordy, które mnie nie dotyczą";
+
+"pir.feedback-form.category.other" = "Coś innego";
+
+"pir.feedback-form.category.removal-stuck" = "Proces usuwania zablokowany";
+
+"pir.feedback-form.category.scan-stuck" = "Skanowanie w poszukiwaniu rekordów zablokowane";
+
+"pir.feedback-form.category.select-category" = "WYBIERZ KATEGORIĘ";
+
+"pm.activate" = "Ponownie aktywuj";
+
+"pm.activate.private.email" = "Aktywuj ponownie Duck Address";
+
+"pm.add.card" = "Dodaj kartę";
+
+"pm.add.identity" = "Dodaj tożsamość";
+
+"pm.add.login" = "Dodaj hasło";
+
+"pm.add.new" = "Dodaj nowy";
+
+"pm.added" = "Dodano";
+
+"pm.address.address1" = "Adres 1";
+
+"pm.address.address2" = "Adres 2";
+
+"pm.address.city" = "Miasto";
+
+"pm.address.postal-code" = "Kod pocztowy";
+
+"pm.address.state-province" = "Stan/prowincja/region";
+
+"pm.cancel" = "Anuluj";
+
+"pm.card.cardholder-name" = "Imię i nazwisko na karcie";
+
+"pm.card.cvv" = "CVV";
+
+"pm.card.expiration-date" = "Data ważności";
+
+"pm.card.expiration.error" = "Wprowadź prawidłową datę ważności";
+
+"pm.card.expires.format" = "Wygasa: % @";
+
+"pm.card.number" = "Numer karty";
+
+"pm.card.number.error" = "Wprowadź prawidłowy numer karty";
+
+"pm.card.placeholder.cardholder-name" = "Imię i nazwisko na karcie";
+
+"pm.card.placeholder.cvv" = "Kod bezpieczeństwa";
+
+"pm.card.placeholder.nickname" = "Nazwa karty";
+
+"pm.card.placeholder.number" = "Wymagane";
+
+"pm.day" = "Dzień";
+
+"pm.deactivate" = "Dezaktywuj";
+
+"pm.deactivate.private.email" = "Dezaktywuj Duck Address";
+
+"pm.delete" = "Usuń";
+
+"pm.edit" = "Edytuj";
+
+"pm.email-address" = "Adres e-mail";
+
+"pm.empty.cards.title" = "Jeszcze nie zapisano żadnych kart kredytowych";
+
+"pm.empty.default.button.title" = "Importuj z innej przeglądarki";
+
+"pm.empty.default.cards.description.extended.v2" = "Dane kart kredytowych są bezpiecznie przechowywane na Twoim urządzeniu.";
+
+"pm.empty.default.description.extended.v2" = "Hasła i dane kart kredytowych są szyfrowane. Nikt poza Tobą ich nie widzi, nawet my.";
+
+"pm.empty.default.description.extended.v2.autolock.off" = "Hasła i dane kart kredytowych są szyfrowane.";
+
+"pm.empty.default.identities.description.extended.v2" = "Tożsamości są bezpiecznie przechowywane na Twoim urządzeniu.";
+
+"pm.empty.default.passwords.description.extended.v2" = "Hasła są szyfrowane. Nikt poza Tobą ich nie widzi, nawet my.";
+
+"pm.empty.default.passwords.description.extended.v2.autolock.off" = "Hasła są szyfrowane.";
+
+"pm.empty.default.title2" = "Jeszcze nic nie dodano";
+
+"pm.empty.identities.title" = "Brak tożsamości";
+
+"pm.empty.learn.more.link" = "Dowiedz się więcej";
+
+"pm.empty.logins.title2" = "Nie dodano jeszcze żadnych haseł";
+
+"pm.empty.notes.title" = "Brak notatek";
+
+"pm.empty.secondary.button.credit-cards.title" = "Synchronizuj karty kredytowe";
+
+"pm.empty.secondary.button.identities.title" = "Synchronizuj tożsamości";
+
+"pm.empty.secondary.button.passwords.title" = "Synchronizuj hasła";
+
+"pm.empty.secondary.button.title" = "Konfigurowanie funkcji Sync & Backup";
+
+"pm.enable.email.protection" = "Włącz ochronę poczty Email Protection";
+
+"pm.identification" = "Identyfikacja";
+
+"pm.identification.placeholder.title" = "Tytuł";
+
+"pm.identity.autofill.title.default" = "Adres";
+
+"pm.last.updated" = "Ostatnia aktualizacja";
+
+"pm.lock-screen.duration" = "Informacje autouzupełniania pozostaną odblokowane do czasu, aż komputer będzie bezczynny przez %@.";
+
+"pm.lock-screen.preferences.label" = "Zmień w obszarze";
+
+"pm.lock-screen.preferences.link" = "Ustawienia";
+
+"pm.lock-screen.prompt.autofill" = "odblokuj dostęp do informacji autouzupełniania";
+
+"pm.lock-screen.prompt.change-settings" = "zmień ustawienia dostępu do informacji autouzupełniania";
+
+"pm.lock-screen.prompt.export-logins" = "eksportuj swoje nazwy użytkownika i hasła";
+
+"pm.lock-screen.prompt.unlock-logins" = "odblokuj hasła i automatycznie uzupełniaj informacje";
+
+"pm.lock-screen.threshold.1-hour" = "1 godzina";
+
+"pm.lock-screen.threshold.1-minute" = "1 minuta";
+
+"pm.lock-screen.threshold.5-minutes" = "5 minut";
+
+"pm.lock-screen.threshold.12-hours" = "12 godzin";
+
+"pm.lock-screen.threshold.15-minutes" = "15 minut";
+
+"pm.lock-screen.threshold.30-minutes" = "30 minut";
+
+"pm.login.placeholder.title" = "Tytuł";
+
+"pm.menu-bar.hide" = "Nie pokazuj w pasku menu";
+
+"pm.menu-bar.section" = "Pasek menu";
+
+"pm.menu-bar.show-passwords" = "Pokaż hasła w pasku menu";
+
+"pm.month" = "Miesiąc";
+
+"pm.name.first" = "Imię";
+
+"pm.name.last" = "Nazwisko";
+
+"pm.name.middle" = "Drugie imię";
+
+"pm.new.card" = "Karta kredytowa";
+
+"pm.new.identity" = "Tożsamość";
+
+"pm.new.login" = "Hasło";
+
+"pm.new.note" = "Notatka";
+
+"pm.note" = "Notatka";
+
+"pm.note.empty" = "Pusta notatka";
+
+"pm.notes" = "Uwagi";
+
+"pm.password" = "Hasło";
+
+"pm.phone-number" = "Numer telefonu";
+
+"pm.private.email.mesage.activate.confirm.content" = "Wiadomości e-mail wysłane do %@ będą ponownie przekazywane do Twojej skrzynki odbiorczej.";
+
+"pm.private.email.mesage.activate.confirm.title" = "Ponownie aktywować prywatny adres Duck Address?";
+
+"pm.private.email.mesage.active" = "Duck Address aktywny";
+
+"pm.private.email.mesage.deactivate.confirm.content" = "Wiadomości e-mail wysłane do %@ nie będą już przekazywane do Twojej skrzynki odbiorczej.";
+
+"pm.private.email.mesage.deactivate.confirm.title" = "Dezaktywować prywatny adres Duck Address?";
+
+"pm.private.email.mesage.error" = "Zarządzanie tym adresem jest chwilowo niedostępne.";
+
+"pm.private.email.mesage.inactive" = "Duck Address dezaktywowany";
+
+"pm.removed.duck.address.button" = "Rozumiem";
+
+"pm.removed.duck.address.content" = "Nadal możesz zarządzać adresem Duck Address z wiadomości e-mail otrzymanych z tego adresu w swojej osobistej skrzynce odbiorczej.";
+
+"pm.removed.duck.address.title" = "Nazwa użytkownika prywatnego adresu Duck Address została usunięta";
+
+"pm.save" = "Zapisz";
+
+"pm.save-credentials.editable.title" = "Zapisać hasło w DuckDuckGo?";
+
+"pm.save-credentials.non-editable.title" = "Zapisano nowe hasło";
+
+"pm.save-credentials.security.info" = "Hasła są szyfrowane. Nikt poza Tobą ich nie widzi, nawet my. [Więcek informacji](https://duckduckgo.com/duckduckgo-help-pages/sync-and-backup/password-manager-security/)";
+
+"pm.save-credentials.security.info.autolock.off" = "Passwords are encrypted. We recommend setting up Auto-lock to keep your passwords even more secure. [Go to Settings](duck://settings/autofill)";
+
+"pm.signin.to.manage" = "%@, aby zarządzać adresami Duck Address na tym urządzeniu.";
+
+"pm.sort.date.ascending" = "Najpierw najnowsze";
+
+"pm.sort.date.descending" = "Najpierw najstarsze";
+
+"pm.sort.parameter.date-created" = "Data utworzenia";
+
+"pm.sort.parameter.date-modified" = "Data modyfikacji";
+
+"pm.sort.parameter.title" = "Tytuł";
+
+"pm.sort.string.ascending" = "Alfabetycznie";
+
+"pm.sort.string.descending" = "Alfabetycznie od końca";
+
+"pm.update-credentials.title" = "Zaktualizować hasło?";
+
+"pm.username" = "Nazwa użytkownika";
+
+"pm.website" = "Adres URL witryny";
+
+"pm.year" = "Rok";
+
+"ppro.feedback-form.button.cancel" = "Anuluj";
+
+"ppro.feedback-form.button.done" = "Gotowe";
+
+"ppro.feedback-form.button.submit" = "Prześlij";
+
+"ppro.feedback-form.button.submitting" = "Przesyłanie...";
+
+"ppro.feedback-form.category.otp" = "Problem z hasłem jednorazowym";
+
+"ppro.feedback-form.category.select-category" = "WYBIERZ KATEGORIĘ";
+
+"ppro.feedback-form.category.something-else" = "Coś innego";
+
+"ppro.feedback-form.category.unable-to-access-features" = "Brak dostępu do funkcji poziomu Plus lub Pro";
+
+"ppro.feedback-form.disclaimer" = "Zgłoszenia są anonimowe i wysyłane do DuckDuckGo w celu ulepszenia naszych usług";
+
+"ppro.feedback-form.general-feedback.placeholder" = "Przekaż nam swoją opinię:";
+
+"ppro.feedback-form.request-feature.placeholder" = "Na jakiej funkcji Ci zależy?";
+
+"ppro.feedback-form.sending-confirmation.description" = "Twoja opinia pomoże nam ulepszyć subskrypcję DuckDuckGo.";
+
+"ppro.feedback-form.sending-confirmation.error" = "Nie udało się teraz przesłać Twojej opinii, spróbuj ponownie.";
+
+"ppro.feedback-form.sending-confirmation.title" = "Dziękujemy!";
+
+"ppro.feedback-form.support.text" = "Potrzebujesz pomocy? [Skontaktuj się z pomocą techniczną.](https://duckduckgo.com/subscription-support)";
+
+"ppro.feedback-form.text-1" = "Wystąpił problem, który nie został omówiony w naszym [centrum pomocy](duck://)? Zdecydowanie chcemy o tym wiedzieć.\n\nPowiedz nam, co się dzieje:";
+
+"ppro.feedback-form.text-2" = "Oprócz szczegółów wprowadzonych w tym formularzu zgłoszenie problemu z aplikacją będzie zawierać:";
+
+"ppro.feedback-form.text-3" = "• Czy określone funkcje DuckDuckGo są włączone";
+
+"ppro.feedback-form.text-4" = "• Zbiorcze dane diagnostyczne aplikacji DuckDuckGo";
+
+"ppro.feedback-form.text-5" = "Klikając opcję „Prześlij”, zgadzam się na wykorzystanie przez DuckDuckGo informacji zawartych w tym zgłoszeniu w celu ulepszenia funkcji aplikacji.";
+
+"preferences-homepage-address" = "Adres:";
+
+"preferences-homepage-customPage" = "Określona strona";
+
+"preferences-homepage-newTab" = "Strona nowej karty";
+
+"preferences-homepage-set-homePage" = "Ustaw stronę główną";
+
+"preferences-homepage-set-page" = "Ustaw stronę…";
+
+"preferences-homepage.description" = "Podczas przechodzenia na stronę główną lub otwierania nowych okien.";
+
+"preferences-homepage.title" = "Strona główna";
+
+"preferences-pinned-tabs-warning-message" = "Można to cofnąć tylko poprzez powrót do opcji „Oddziel w każdym oknie” i ponowne ręczne przypięcie kart w każdym oknie.";
+
+"preferences-pinned-tabs-warning-title" = "Czy na pewno chcesz udostępniać przypięte karty we wszystkich oknach?";
+
+"preferences-pinned-tabs.title" = "Przypięte karty to";
+
+"preferences-tabs.new.tab.position.title" = "Podczas tworzenia nowej karty";
+
+"preferences-tabs.prefer.new.tabs.to.windows" = "Otwieraj linki w nowych kartach zamiast w nowych oknach, gdy tylko jest to możliwe";
+
+"preferences-tabs.switch.tab.when.opened" = "Otwierając linki, natychmiast przełącz na nową kartę lub nowe okno";
+
+"preferences-tabs.title" = "Karty";
+
+"preferences.about" = "Informacje";
+
+"preferences.about.about-duckduckgo" = "O DuckDuckGo";
+
+"preferences.about.appstore-updates.button" = "Otwórz App Store";
+
+"preferences.about.appstore-updates.message" = "Pobieraj najnowsze poprawki i ulepszenia, gdy tylko będą gotowe. W App Store wybierz na pasku menu App Store › Ustawienia, a następnie włącz Uaktualnienia automatyczne.";
+
+"preferences.about.appstore-updates.title" = "Włącz automatyczne uaktualnienia";
+
+"preferences.about.duckduckgo-tagline-new" = "Ochrona. Prywatność. Spokój.";
+
+"preferences.about.more-at" = "Więcej na %@";
+
+"preferences.about.privacy-policy" = "Polityka prywatności";
+
+"preferences.about.send-feedback" = "Wyślij opinię";
+
+"preferences.about.terms-of-service" = "Warunki korzystania";
+
+"preferences.about.update-info.appstore" = "Aktualizuj DuckDuckGo, włączając automatyczne aktualizacje w %1$@ > %2$@ > %3$@.";
+
+"preferences.about.update-info.appstore.link" = "APP STORE";
+
+"preferences.about.update-info.appstore.menu" = "Menu App Store";
+
+"preferences.about.update-info.appstore.settings" = "Ustawienia";
+
+"preferences.about.update-info.sparkle" = "Aplikacja zaktualizuje się automatycznie po zamknięciu, dzięki czemu zawsze będziesz mieć najnowsze poprawki i ulepszenia.";
+
+"preferences.accessibility" = "Dostępność";
+
+"preferences.ad-blocking.header.description" = "Blokuje skrypty śledzące przed ich załadowaniem, skutecznie eliminując reklamy oparte na śledzeniu. DuckDuckGo nigdy nie widzi filmów ani stron, które oglądasz.";
+
+"preferences.ad-blocking.youtube-section-title" = "YouTube";
+
+"preferences.add-DuckDuckGo-to-dock" = "Dodaj DuckDuckGo do Docka";
+
+"preferences.add-to-dock" = "Dodaj do Docka";
+
+"preferences.add-to-dock.instructions" = "Uzyskaj szybki dostęp do chronionego przeglądania. Dodaj DuckDuckGo do Docka.";
+
+"preferences.add-to-dock.instructions-caption.markdown" = "Przytrzymaj klawisz Control i kliknij ikonę DuckDuckGo, a następnie wybierz **Opcje > Zachowaj w Docku**.";
+
+"preferences.add-to-dock.show-me-how" = "Pokaż, jak to zrobić";
+
+"preferences.aiFeatures" = "Funkcje AI";
+
+"preferences.appearance" = "Wygląd";
+
+"preferences.appearance.address-bar" = "Pasek adresu";
+
+"preferences.appearance.customize-background" = "Dostosuj tło";
+
+"preferences.appearance.force-dark-mode-on-websites" = "Wymuszaj tryb ciemny witryn internetowych";
+
+"preferences.appearance.force-dark-mode-on-websites.footer" = "Nadaje witrynom ciemny wygląd, jeśli używasz ciemnego motywu.";
+
+"preferences.appearance.show-aichat" = "Duck.ai";
+
+"preferences.appearance.show-aichat-shortcut" = "Skrót Duck.ai";
+
+"preferences.appearance.show-aichat-toggle" = "Przełącznik Duck.ai";
+
+"preferences.appearance.show-autocomplete-suggestions" = "Pokaż sugestie autouzupełniania";
+
+"preferences.appearance.show-full-url" = "Pełny adres witryny internetowej";
+
+"preferences.appearance.sync-app-icon-with-theme" = "Zmień ikonę aplikacji, aby pasowała do motywu";
+
+"preferences.appearance.theme" = "Motyw";
+
+"preferences.appearance.theme.dark" = "Ciemny";
+
+"preferences.appearance.theme.light" = "Jasny";
+
+"preferences.appearance.theme.reset" = "Zresetuj motyw";
+
+"preferences.appearance.theme.system" = "Systemowy";
+
+"preferences.appearance.zoom-picker" = "Domyślne powiększenie strony";
+
+"preferences.autofill" = "Hasła";
+
+"preferences.autofill-enabled-for" = "Autouzupełnianie włączone w tej przeglądarce dla:";
+
+"preferences.autoplay.caption" = "Nie dotyczy filmów otwieranych w Duck Player, gdy opcja „Automatyczne odtwarzanie filmów po otwarciu w Duck Player” jest włączona.";
+
+"preferences.autoplay.label" = "Automatyczne odtwarzanie multimediów w witrynach";
+
+"preferences.autoplay.mode.allow-all" = "Wideo i dźwięk";
+
+"preferences.autoplay.mode.block-all" = "Nigdy";
+
+"preferences.autoplay.mode.block-audio" = "Zatrzymaj wideo z dźwiękiem";
+
+"preferences.autoplay.moved.caption" = "Ustawienia automatycznego odtwarzania zostały przeniesione do obszaru %@.";
+
+"preferences.cookie-pop-up-protection" = "Ochrona przed wyskakującymi okienkami dotyczącymi plików cookie";
+
+"preferences.data-clearing" = "Czyszczenie danych";
+
+"preferences.default-browser" = "Domyślna przeglądarka";
+
+"preferences.default-browser.active" = "DuckDuckGo to Twoja domyślna przeglądarka";
+
+"preferences.default-browser.button.make-default" = "Ustaw przeglądarkę DuckDuckGo jako domyślną…";
+
+"preferences.default-browser.inactive" = "DuckDuckGo nie jest Twoją domyślną przeglądarką.";
+
+"preferences.downloads" = "Pobrane";
+
+"preferences.duck-ai-shortcuts" = "Skróty Duck.ai";
+
+"preferences.duck-player" = "Duck Player";
+
+"preferences.duckduckgo-on-other-platforms" = "DuckDuckGo na innych platformach";
+
+"preferences.email-protection" = "Ochrona poczty e-mail";
+
+"preferences.fire-window-section" = "Okno Fire Window";
+
+"preferences.general" = "Ogólne";
+
+"preferences.identityTheftRestoration" = "Identity Theft Restoration";
+
+"preferences.is-added-to-dock" = "Przeglądarka DuckDuckGo została dodana do Docka.";
+
+"preferences.main-settings" = "Ustawienia główne";
+
+"preferences.not-added-to-dock" = "Przeglądarka DuckDuckGo nie została dodana do Docka.";
+
+"preferences.on-startup" = "Przy uruchomieniu";
+
+"preferences.open-fire-window-by-default" = "Domyślnie otwieraj okno Fire Window";
+
+"preferences.open-fire-window-by-default.explanation" = "Domyślnie otwieraj okna Fire Window przy otwieraniu nowych okien (%1$@). Po włączeniu tego ustawienia nadal możesz otworzyć zwykłe okno przeglądarki (%2$@).";
+
+"preferences.paidAIChat" = "Duck.ai";
+
+"preferences.permissions.section" = "Uprawnienia";
+
+"preferences.personalInformationRemoval" = "Personal Information Removal";
+
+"preferences.privacy-protections" = "Mechanizmy Ochrony Prywatności";
+
+"preferences.private-search" = "Prywatne wyszukiwanie";
+
+"preferences.reopen-windows" = "Otwórz ponownie wszystkie okna i karty z ostatniej sesji";
+
+"preferences.scam-blocker.title" = "Blokowanie oszustw";
+
+"preferences.scam-blocker.toggle-caption" = "Wyłączenie tej funkcji może narazić Twoje dane osobowe na ryzyko.";
+
+"preferences.scam-blocker.toggle-label" = "Ostrzegaj przed witrynami oznaczonymi z powodu oszustw, wyłudzania informacji lub złośliwego oprogramowania";
+
+"preferences.segment-skip.description" = "Pomija płatne promocje w filmach na YouTube.";
+
+"preferences.segment-skip.disclaimer" = "Po włączeniu DuckDuckGo anonimowo wykrywa zakłócenia w blokowaniu treści sponsorowanych lub błędy YouTube, aby poprawić wrażenia dla wszystkich.";
+
+"preferences.segment-skip.option.always" = "Zawsze";
+
+"preferences.segment-skip.option.ask-to-skip" = "Pytaj, czy pominąć";
+
+"preferences.segment-skip.option.never" = "Nigdy";
+
+"preferences.segment-skip.popover.disclaimer" = "Po włączeniu tej opcji DuckDuckGo anonimowo wykrywa próby zakłócania działania funkcji pomijania płatnych promocji, aby ulepszać ją z korzyścią dla wszystkich użytkowników.";
+
+"preferences.segment-skip.popover.title" = "Pomijaj treści sponsorowane";
+
+"preferences.segment-skip.title" = "Pomijaj treści sponsorowane";
+
+"preferences.set-as-default" = "Ustaw DuckDuckGo jako domyślną przeglądarkę";
+
+"preferences.shortcuts" = "Skróty";
+
+"preferences.show-home" = "Otwórz nowe okno";
+
+"preferences.smarter-encryption.description" = "Automatycznie aktualizuje łącza do protokołu HTTPS, jeśli to możliwe.";
+
+"preferences.smarter-encryption.title" = "Inteligentniejsze szyfrowanie";
+
+"preferences.startup.open-a-new" = "Otwórz nowy";
+
+"preferences.startup.window" = "Okno";
+
+"preferences.status-indicator.always-on" = "Zawsze włączone";
+
+"preferences.subscription.header" = "Subskrypcja DuckDuckGo";
+
+"preferences.subscriptionSettings" = "Ustawienia subskrypcji";
+
+"preferences.support" = "Wsparcie";
+
+"preferences.sync" = "Synchronizacja i kopia zapasowa";
+
+"preferences.sync.auto-lock-prompt" = "Odblokuj urządzenie, aby skonfigurować funkcję Sync & Backup";
+
+"preferences.threat-protection" = "Ochrona przed zagrożeniami";
+
+"preferences.threat-protection.caption" = "Ulepszone mechanizmy ochrony dostępne w DuckDuckGo blokują typowe zagrożenia, a jednocześnie zapewniają bezpieczeństwo połączenia.";
+
+"preferences.vpn" = "VPN";
+
+"preferences.web-tracking-protection" = "Ochrona przed śledzeniem w sieci";
+
+"preferences.website-permissions" = "Uprawnienia do witryny";
+
+"preferences.website-permissions.back" = "Wstecz";
+
+"preferences.website-permissions.decision.accessibility" = "Uprawnienie dla domeny %@";
+
+"preferences.website-permissions.decision.ask-each-time" = "Pytaj za każdym razem";
+
+"preferences.website-permissions.default" = "Domyślne";
+
+"preferences.website-permissions.default.accessibility" = "Domyślne zachowanie dla uprawnienia %@";
+
+"preferences.website-permissions.empty" = "Nie zapisano jeszcze żadnych witryn.";
+
+"preferences.website-permissions.external-app.format" = "Otwórz „%@”";
+
+"preferences.website-permissions.local-file" = "Plik lokalny";
+
+"preferences.website-permissions.no-results" = "Brak wyników. Spróbuj innego wyszukiwania.";
+
+"preferences.website-permissions.recents" = "Ostatnie";
+
+"preferences.website-permissions.remove" = "Usuń";
+
+"preferences.website-permissions.remove.accessibility" = "Usuń uprawnienie dla domeny %@";
+
+"preferences.website-permissions.search.clear" = "Wyczyść wyszukiwanie";
+
+"preferences.website-permissions.search.placeholder" = "Wyszukiwanie…";
+
+"preferences.website-permissions.websites" = "Witryny internetowe";
+
+"preferences.youtube-ad-blocking" = "Blokowanie reklam";
+
+"preferences.youtube-ad-blocking.disabled-until-relaunch" = "Wyłączone do ponownego uruchomienia.";
+
+"preferences.youtube-ad-blocking.explanation" = "DuckDuckGo blokuje reklamy wideo w serwisie YouTube, dzięki czemu możesz oglądać filmy bez przerw.";
+
+"preferences.youtube-ad-blocking.explanation.with-segment-skip" = "DuckDuckGo blokuje reklamy wideo w serwisie YouTube, dzięki czemu możesz oglądać filmy bez przerw.";
+
+"preferences.youtube-ad-blocking.learn-more" = "Dowiedz się więcej";
+
+"preferences.youtube-ad-blocking.popover.always-off" = "Zawsze wyłączone";
+
+"preferences.youtube-ad-blocking.popover.always-on" = "Zawsze włączone";
+
+"preferences.youtube-ad-blocking.popover.breakage-report.description" = "Wyślij anonimowy raport do DuckDuckGo i pomóż usprawnić blokowanie reklam dla wszystkich!";
+
+"preferences.youtube-ad-blocking.popover.breakage-report.send-button" = "Wyślij raport";
+
+"preferences.youtube-ad-blocking.popover.breakage-report.title" = "Blokowanie reklam w serwisie YouTube nie działa?";
+
+"preferences.youtube-ad-blocking.popover.disable-until-relaunch" = "Wyłącz do ponownego uruchomienia";
+
+"preferences.youtube-ad-blocking.popover.row-description" = "Jeśli napotkasz problemy z odtwarzaniem wideo, wyłączenie blokowania reklam może rozwiązać problem.";
+
+"preferences.youtube-ad-blocking.popover.row-title" = "Blokowanie reklam w serwisie YouTube";
+
+"preferences.youtube-ad-blocking.toggle" = "Blokuj reklamy na YouTube";
+
+"preferences.youtube-ad-blocking.toggle.disclaimer" = "Po włączeniu tej opcji DuckDuckGo anonimowo wykrywa błędy YouTube, aby ulepszać działanie funkcji dla wszystkich użytkowników.";
+
+"preferences.youtube-ad-blocking.unavailable.message" = "Ostatnie zmiany w YouTube wpłynęły na blokowanie reklam. Pracujemy nad rozwiązaniem tych problemów i dziękujemy za zrozumienie.";
+
+"preferences.youtube-ad-blocking.unavailable.title" = "Blokowanie reklam na YouTube jest niedostępne";
+
+"prefrences.sync.bad.request.description" = "Niektóre zakładki mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"prefrences.sync.bookmarks-limit-exceeded-description" = "Osiągnięto maksymalną liczbę zakładek. Usuń część z nich, aby wznowić synchronizację.";
+
+"prefrences.sync.bookmarks.too-many-requests" = "Funkcja Sync & Backup jest tymczasowo niedostępna.";
+
+"prefrences.sync.credentials-limit-exceeded-description" = "Osiągnięto maksymalną liczbę haseł. Usuń część z nich, aby wznowić synchronizację.";
+
+"prefrences.sync.credentials.bad.request.description" = "Niektóre hasła mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"prefrences.sync.credit-cards-limit-exceeded-description" = "Osiągnięto maksymalną liczbę kart kredytowych. Usuń część z nich, aby wznowić synchronizację.";
+
+"prefrences.sync.credit-cards.bad.request.description" = "Niektóre karty kredytowe mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"prefrences.sync.identities-limit-exceeded-description" = "Osiągnięto maksymalną liczbę tożsamości. Usuń część z nich, aby wznowić synchronizację.";
+
+"prefrences.sync.identities.bad.request.description" = "Niektóre tożsamości mają niepoprawny format lub są zbyt długie i nie zostały zsynchronizowane.";
+
+"prefrences.sync.invalid-login-description" = "Podczas synchronizacji wystąpił błąd. Spróbuj wyłączyć synchronizację na tym urządzeniu, a następnie ponownie nawiąż połączenie za pomocą innego urządzenia lub kodu odzyskiwania.";
+
+"prefrences.sync.limit-exceeded-title" = "Synchronizacja wstrzymana";
+
+"print.menu.item" = "Drukuj…";
+
+"private.search.explenation" = "DuckDuckGo Private Search to domyślna wyszukiwarka, dzięki której możesz wyszukiwać treści w sieci, unikając śledzenia.";
+
+"quit" = "Wyjdź";
+
+"quit-survey.affected-domains.footnote" = "Wybierz ostatnie domeny z Twojej lokalnej historii przeglądania";
+
+"quit-survey.affected-domains.other" = "Inne";
+
+"quit-survey.affected-domains.other-placeholder" = "Wprowadź adres witryny internetowej";
+
+"quit-survey.affected-domains.title" = "Z jakimi witrynami są związane problemy? (opcjonalnie)";
+
+"quit-survey.auto-quit-message" = "Przeglądarka zostanie automatycznie zamknięta za %d s...";
+
+"quit-survey.close-and-quit" = "Zamknij i wyjdź";
+
+"quit-survey.disclaimer" = "Raporty wysyłane do DuckDuckGo są w 100% anonimowe i zawierają tylko pozycje wybrane powyżej, Twoją wiadomość, wersję przeglądarki i wersję systemu macOS. Nie zamieszczaj w opinii żadnych danych osobowych ani umożliwiających identyfikację.";
+
+"quit-survey.initial-question" = "Jak oceniasz korzystanie z przeglądarki DuckDuckGo?";
+
+"quit-survey.negative-option" = "Wymaga poprawy";
+
+"quit-survey.negative-title" = "Podaj powód negatywnej oceny";
+
+"quit-survey.option.ad-blocker-didnt-work" = "Nie działało blokowanie reklam";
+
+"quit-survey.option.benefits-unclear" = "Niejasne korzyści";
+
+"quit-survey.option.browser-crashed" = "Przeglądarka się zawiesiła";
+
+"quit-survey.option.couldnt-disable-ai" = "Nie udało się wyłączyć AI";
+
+"quit-survey.option.hard-to-find-settings" = "Trudno znaleźć ustawienia";
+
+"quit-survey.option.issue-importing-my-stuff" = "Problem z importowaniem moich rzeczy";
+
+"quit-survey.option.just-trying-it-out" = "Tylko była tylko próba";
+
+"quit-survey.option.no-password-manager-extensions" = "Brak rozszerzeń menedżera haseł";
+
+"quit-survey.option.no-website-translations" = "Brak tłumaczeń stron internetowych";
+
+"quit-survey.option.onboarding-wasnt-helpful" = "Onboarding nie był pomocny";
+
+"quit-survey.option.pages-froze" = "Strony zawieszały się";
+
+"quit-survey.option.pages-loaded-slowly" = "Strony ładowały się powoli";
+
+"quit-survey.option.privacy-concerns" = "Obawy dotyczące prywatności";
+
+"quit-survey.option.sign-in-hassles" = "Problemy z logowaniem";
+
+"quit-survey.option.slow-to-open" = "Powolne otwieranie";
+
+"quit-survey.option.slowed-my-computer" = "Spowolnił mój komputer";
+
+"quit-survey.option.something-else" = "Coś innego";
+
+"quit-survey.option.tabs-opened-slowly" = "Powolne otwieranie kart";
+
+"quit-survey.option.websites-didnt-work" = "Strony internetowe nie działają";
+
+"quit-survey.positive-option" = "Świetnie";
+
+"quit-survey.positive-title" = "Dzięki za podzielenie się swoimi przemyśleniami!";
+
+"quit-survey.quit-now" = "Zamknij teraz";
+
+"quit-survey.select-all-that-apply" = "Wybierz wszystkie, które mają zastosowanie";
+
+"quit-survey.submit-and-quit" = "Prześlij i zakończ";
+
+"quit-survey.submitting" = "Przesyłanie...";
+
+"quit-survey.tell-us-more" = "Powiedz nam więcej (opcjonalnie)";
+
+"quit-survey.tell-us-more-hint" = "Im więcej szczegółów podasz, tym lepiej!";
+
+"quit-survey.text-placeholder" = "Opisz napotkane problemy…";
+
+"quit.without.clearing" = "Wyjdź bez czyszczenia";
+
+"Recently Closed" = "Niedawno zamknięte";
+
+"release.notes.menu.item" = "Informacje o wersji";
+
+"Reload Page" = "Załaduj ponownie stronę";
+
+"reload.page" = "Załaduj ponownie stronę";
+
+"remove-favorite" = "Usuń ulubione";
+
+"remove.from.favorites" = "Usuń z ulubionych";
+
+"remove.recent.chat.confirmation.button" = "Usuń";
+
+"remove.recent.chat.confirmation.message" = "„%@” zostanie trwale usunięty wszędzie.";
+
+"remove.recent.chat.confirmation.title" = "Usunąć ten czat?";
+
+"remove.recent.chat.suggestion.tooltip" = "Usuń ten czat";
+
+"remove.suggestion.tooltip" = "Remove from browsing history";
+
+"Reopen All Windows and Tabs From Last Session" = "Otwórz ponownie wszystkie okna i karty z ostatniej sesji";
+
+"reopen.last.closed.tab" = "Otwórz ponownie ostatnio zamkniętą kartę";
+
+"reopen.last.closed.window" = "Otwórz ponownie ostatnio zamknięte okno";
+
+"report.broken.site" = "Zgłoś uszkodzoną witrynę";
+
+"report.browser.problem" = "Zgłoś problem z przeglądarką";
+
+"request.new.feature" = "Poproś o nową funkcję";
+
+"reset-zoom" = "Resetowanie";
+
+"restart.bitwarden" = "Uruchom ponownie Bitwarden";
+
+"restart.bitwarden.info" = "Aplikacja Bitwarden nie odpowiada. Uruchom ją ponownie, aby ponownie zainicjować komunikację";
+
+"sad.att.add-to-dock.banner.message" = "Ustaw DuckDuckGo jako domyślną przeglądarkę i dodaj do Docka";
+
+"sad.att.add-to-dock.inactive-user.message" = "Dodaj DuckDuckGo do Docka, aby uzyskać szybki dostęp do zabezpieczeń, których nie oferują inne przeglądarki.";
+
+"sad.att.add-to-dock.inactive-user.primary" = "Dodaj do Docka";
+
+"sad.att.add-to-dock.popover.message" = "Uzyskaj szybki dostęp do chronionego przeglądania stron internetowych dzięki dodaniu przeglądarki DuckDuckGo do Docka.";
+
+"sad.att.add-to-dock.popover.primary" = "Dodaj do Docka";
+
+"sad.att.add-to-dock.popover.title" = "Dodaj DuckDuckGo do Docka";
+
+"sad.att.banner.button.permanently-dismiss" = "Nie pytaj ponownie";
+
+"sad.att.both.inactive-user.message" = "Dodaj DuckDuckGo do Docka i ustaw jako domyślną przeglądarkę, aby w większym stopniu chronić swoją aktywność w Internecie.";
+
+"sad.att.both.inactive-user.primary" = "Dodaj i ustaw jako domyślną";
+
+"sad.att.both.popover.message" = "Dodaj DuckDuckGo do Docka i ustaw jako domyślną przeglądarkę, aby w większym stopniu chronić swoją aktywność w Internecie.";
+
+"sad.att.both.popover.primary" = "Ustaw jako główną przeglądarkę";
+
+"sad.att.both.popover.title" = "Ustaw DuckDuckGo jako główną przeglądarkę";
+
+"sad.att.default.popover.title" = "Ustaw DuckDuckGo jako domyślną przeglądarkę.";
+
+"sad.att.inactive-user.dismiss" = "Nie, dziękuję";
+
+"sad.att.inactive-user.notification.body" = "Zawsze staramy się doskonalić. Czy możesz opisać nam powód wybrania opcji „%1$@”?";
+
+"sad.att.inactive-user.notification.title" = "Masz chwilę na szybkie podzielenie się swoją opinią?";
+
+"sad.att.set-as-default.banner.message" = "DuckDuckGo nie jest Twoją domyślną przeglądarką. Zapewnij sobie lepszą ochronę";
+
+"sad.att.set-as-default.inactive-user.message" = "Ustaw DuckDuckGo jako domyślną przeglądarkę, aby w większym stopniu chronić swoją aktywność w Internecie.";
+
+"sad.att.set-as-default.inactive-user.primary" = "Ustaw jako domyślną";
+
+"sad.att.set-as-default.popover.message" = "Otwieraj wszystkie linki do witryn w DuckDuckGo, aby w większym stopniu chronić swoją aktywność online.";
+
+"sad.att.set-as-default.prompt.primaary" = "Ustaw jako domyślną…";
+
+"sat.att.add-to-dock.banner.message" = "Uzyskaj szybki dostęp do chronionego przeglądania";
+
+"save" = "Zapisz";
+
+"save.image.as" = "Zapisz obraz jako…";
+
+"scroll.to.find.app.settings" = "Przewiń, aby znaleźć sekcję ustawień aplikacji (wszystkie konta).";
+
+"search.with.DuckDuckGo" = "Wyszukaj z DuckDuckGo";
+
+"searchBar.search" = "Szukaj";
+
+"Select %@ Folder…" = "Wybierz folder %@…";
+
+"select.bitwarden.preferences" = "Wybierz Bitwarden → Preferencje na pasku menu komputera Mac.";
+
+"select.bitwarden.settings" = "Wybierz Bitwarden → Ustawienia na pasku menu komputera Mac.";
+
+"send.browser.feedback" = "Wyślij opinię o przeglądarce";
+
+"send.browser.feedback.feedback-helps" = "Twoja opinia pomoże nam ulepszyć przeglądarkę DuckDuckGo.";
+
+"send.browser.feedback.general-feedback" = "Opinia ogólna";
+
+"send.browser.feedback.report-problem" = "Zgłoś problem";
+
+"send.browser.feedback.request-feature" = "Poproś o funkcję";
+
+"send.browser.feedback.select-category" = "WYBIERZ KATEGORIĘ";
+
+"send.browser.feedback.thankyou" = "Dziękujemy!";
+
+"send.browser.feedback.title" = "Pomóż ulepszać przeglądarkę DuckDuckGo";
+
+"send.subscription.feedback" = "Wyślij opinię o subskrypcji";
+
+"session.restore.prompt.button.accept" = "Przywróć sesję";
+
+"session.restore.prompt.button.reject" = "Nie, dziękuję";
+
+"session.restore.prompt.explanation.markdown" = "Możesz to zrobić później, wybierając kolejno **%1$@** → **%2$@**.";
+
+"session.restore.prompt.message" = "Czy chcesz przywrócić karty z poprzedniej sesji?";
+
+"session.restore.prompt.title" = "Przeglądarka została nieoczekiwanie zamknięta";
+
+"settings" = "Ustawienia";
+
+"Settings…" = "Ustawienia…";
+
+"settings.automatic.updates" = "Automatyczne instalowanie aktualizacji (zalecane)";
+
+"settings.browser.updates.title" = "Aktualizacje przeglądarki";
+
+"settings.checking.for.update" = "Sprawdzanie dostępności aktualizacji";
+
+"settings.confirm.close.checkbox" = "Pokaż potwierdzenie przed zamknięciem przypiętych kart za pomocą ⌘W";
+
+"settings.confirm.quit.checkbox" = "Pokaż potwierdzenie przed zakończeniem za pomocą ⌘Q";
+
+"settings.cookie.auto-manage.explanation" = "Postaramy się odrzucić dla Ciebie jak najwięcej plików cookie, a następnie zamknąć wyskakujące okienka.";
+
+"settings.cookie.auto-manage.title" = "Odrzuć opcjonalne pliki cookie";
+
+"settings.cookie.popups-without-opt-outs.explanation" = "Jeśli nie będzie opcji odrzucenia plików cookie, zaoszczędzimy Ci klikania, akceptując je za Ciebie i zamykając wyskakujące okienka.";
+
+"settings.cookie.popups-without-opt-outs.title" = "Akceptuj pliki cookie, których nie można odrzucić";
+
+"settings.downloading.update" = "Pobieranie aktualizacji %@";
+
+"settings.last.checked" = "Ostatnio sprawdzane";
+
+"settings.manual.updates" = "Sprawdź dostępność aktualizacji, ale użytkownik decyduje o instalacji";
+
+"settings.more-search-settings" = "Więcej ustawień wyszukiwania";
+
+"settings.more-search-settings.description" = "Dostosuj język, region i nie tylko.";
+
+"settings.more-search-settings.link" = "Otwórz ustawienia DuckDuckGo Search";
+
+"settings.newer.critical.update.available" = "Wymagana krytyczna aktualizacja";
+
+"settings.newer.version.available" = "Dostępna nowsza wersja";
+
+"settings.on.quit.section" = "Przy zakończeniu";
+
+"settings.preparing.update" = "Przygotowanie aktualizacji";
+
+"settings.restart.to.update" = "Uruchom ponownie, aby zaktualizować";
+
+"settings.retry.update" = "Ponów próbę aktualizacji";
+
+"settings.run.update" = "Zaktualizuj DuckDuckGo";
+
+"settings.up.to.date" = "Przeglądarka DuckDuckGo jest aktualna";
+
+"settings.update.failed" = "Niepowodzenie aktualizacji";
+
+"settings.web.tracking.protection.subtitle" = "W jaki sposób Cię chronimy";
+
+"share.menu.item" = "Udostępnij";
+
+"share.menu.item.qr.code" = "Utwórz kod QR";
+
+"sharing.more" = "Więcej…";
+
+"Show All History…" = "Pokaż całą historię...";
+
+"Show Autofill Shortcut" = "Pokaż skrót do autouzupełniania";
+
+"Show Bookmarks Shortcut" = "Pokaż skrót do zakładek";
+
+"Show Downloads Shortcut" = "Pokaż skrót do pobranych";
+
+"Show Next Tab" = "Pokaż następną kartę";
+
+"Show Page Source" = "Pokaż źródło strony";
+
+"Show Previous Tab" = "Pokaż poprzednią kartę";
+
+"Show Resources" = "Pokaż zasoby";
+
+"Show Substitutions" = "Pokaż podstawienia";
+
+"Show Tabs and Bookmarks Bar in Full Screen" = "Pokaż karty i pasek zakładek na pełnym ekranie";
+
+"show.all.history.from.this.site" = "Pokaż całą historię z tej strony";
+
+"show.data.clearing.settings" = "Przejdź do ustawień czyszczenia danych";
+
+"show.folder.contents" = "Pokaż zawartość folderu";
+
+"show.startup.settings" = "Przejdź do ustawień uruchamiania";
+
+"site.not.working.button.title" = "Daj Nam Znać";
+
+"site.not.working.title" = "Witryna nie działa?";
+
+"Smart Copy/Paste" = "Inteligentne kopiowanie/wklejanie";
+
+"Smart Dashes" = "Inteligentne myślniki";
+
+"Smart Links" = "Inteligentne łącza";
+
+"Smart Quotes" = "Inteligentne cudzysłowy";
+
+"Speech" = "Mowa";
+
+"ssl.error.page.tab.title" = "Ostrzeżenie: witryna może być niebezpieczna";
+
+"Start Speaking" = "Zacznij mówić";
+
+"Stop" = "Zatrzymaj";
+
+"Stop Speaking" = "Przestań mówić";
+
+"storage.access.prompt.allow" = "Zezwól";
+
+"storage.access.prompt.dont.allow" = "Nie zezwalaj";
+
+"storage.access.prompt.header" = "Czy chcesz udostępniać dane, takie jak dane logowania, między dwiema witrynami?";
+
+"storage.access.prompt.label.1" = "%1$@ chce używać plików cookie i danych z %2$@.";
+
+"storage.access.prompt.label.3" = "Ochrona DuckDuckGo obowiązuje w obu przypadkach.";
+
+"storage.access.prompt.quirk.domains.header" = "Czy udostępniać dane witryny, takie jak dane logowania, między powiązanymi witrynami?";
+
+"storage.access.prompt.quirk.domains.label.1" = "%@ chce używać plików cookie i danych w swoich witrynach, w tym:";
+
+"storage.access.prompt.quirk.domains.label.2" = "Jeśli wybierzesz opcję „Nie zezwalaj”, niektóre funkcje witryny mogą nie działać zgodnie z oczekiwaniami, ale ograniczy to śledzenie o %@.";
+
+"submit" = "Prześlij";
+
+"submit.report" = "Prześlij raport";
+
+"subscription.free-trial.settings.menu.item" = "WYPRÓBUJ BEZPŁATNIE";
+
+"subscription.general.name" = "Subskrypcja DuckDuckGo";
+
+"subscription.options.menu.item" = "Subskrypcja DuckDuckGo";
+
+"subscription.progress.view.completing.plan.change" = "Kończenie zmiany planu…";
+
+"subscription.progress.view.completing.purchase" = "Finalizowanie zakupu...";
+
+"subscription.progress.view.plan.change.in.progress" = "Zmiana planu w toku…";
+
+"subscription.progress.view.purchasing.subscription" = "Trwa zakup...";
+
+"subscription.progress.view.restoring.subscription" = "Przywracanie subskrypcji...";
+
+"subscription.progress.view.withdrawing.subscription" = "Trwa odstępowanie od umowy…";
+
+"subscription.settings.menu.item" = "Ustawienia subskrypcji";
+
+"subscription.side.pane.subscription.inactive" = "Subskrybuj DuckDuckGo";
+
+"subscription.upsell.popover.button.no.thanks" = "Nie, dziękuję";
+
+"subscription.upsell.popover.cta.free.trial" = "WYPRÓBUJ BEZPŁATNIE";
+
+"subscription.upsell.popover.cta.learn.more" = "Dowiedz się więcej";
+
+"subscription.upsell.popover.features.ai.chat.title" = "Czatuj prywatnie z zaawansowanymi modelami AI";
+
+"subscription.upsell.popover.features.block.harmful.sites.title" = "Blokuj szkodliwe strony i oszustwa internetowe";
+
+"subscription.upsell.popover.features.hide.ip.address.title" = "Ukryj swój adres IP przed stronami";
+
+"subscription.upsell.popover.features.identity.theft.protection.title" = "Przywróć swoją tożsamość, jeśli zostanie skradziona";
+
+"subscription.upsell.popover.features.shield.online.activity.title" = "Chroń swoją aktywność w Internecie przed innymi osobami";
+
+"subscription.upsell.popover.plus.features.pir.title" = "Usuń dane z witryn, które je sprzedają";
+
+"subscription.upsell.popover.plus.features.section.title" = "Plus";
+
+"subscription.upsell.popover.plus.features.subtitle.count" = "+ %d dodatkowe zabezpieczenia premium";
+
+"subscription.upsell.popover.title" = "VPN do zabezpieczenia sieci Wi-Fi i danych osobowych";
+
+"suggestion.search.privately" = "Szukaj prywatnie";
+
+"switch.to.tab" = "Przełącz na kartę";
+
+"sync.close-setup-improved.confirmation.confirm-action" = "Potwierdź";
+
+"sync.close-setup-improved.confirmation.go-back-action" = "Wróć";
+
+"sync.close-setup-improved.confirmation.title" = "Czy na pewno chcesz anulować?";
+
+"sync.close-setup-v2.confirmation.message" = "Zamknięcie tego okna zatrzyma łączenie z funkcją Sync & Backup.";
+
+"sync.login-notification.body" = "Dodano nowe urządzenie do Sync & Backup.";
+
+"sync.login-notification.plural-body" = "Dodano nowe urządzenia do Sync & Backup.";
+
+"sync.login-notification.title" = "Aktywność funkcji Sync & Backup";
+
+"sync.pairing-v2.confirmation.action" = "Synchronizuj teraz";
+
+"sync.pairing-v2.confirmation.ddg.message" = "„%@” będzie mieć dostęp do zsynchronizowanych haseł DuckDuckGo, danych automatycznego uzupełniania i czatów Duck.ai.";
+
+"sync.pairing-v2.confirmation.third-party.message" = "„%@” będzie mieć dostęp do zsynchronizowanych danych Duck.ai.";
+
+"sync.pairing-v2.confirmation.title" = "Synchronizować nowe urządzenie?";
+
+"sync.pairing-v2.unknown-peer-name" = "drugiego urządzenia";
+
+"sync.promo.autofill.title" = "Synchronizuj i twórz kopie zapasowe danych autouzupełniania";
+
+"sync.promo.bookmarks.title" = "Synchronizuj i twórz kopie zapasowe zakładek";
+
+"sync.promo.confirm.action" = "Skonfiguruj synchronizację";
+
+"sync.promo.creditcards.title" = "Synchronizuj i twórz kopie zapasowe kart kredytowych";
+
+"sync.promo.dismiss.action" = "Nie, dziękuję";
+
+"sync.promo.identities.title" = "Synchronizuj i twórz kopie zapasowe tożsamości";
+
+"sync.promo.message" = "Konto nie jest wymagane. Szyfrowane kompleksowo.";
+
+"sync.promo.passwords.side.panel.subtitle" = "Synchronizacja i kopia zapasowa";
+
+"sync.promo.passwords.side.panel.title" = "Konfiguracja";
+
+"sync.promo.passwords.title" = "Synchronizuj i twórz kopie zapasowe haseł";
+
+"tab.bookmarks.title" = "Zakładki";
+
+"tab.crash.popover.message" = "Ta strona została automatycznie załadowana ponownie. Historia kart oraz wszelkie informacje wprowadzone w formularzu zostały utracone.";
+
+"tab.crash.popover.title" = "Ta zakładka uległa awarii";
+
+"tab.empty.title" = "Bez tytułu";
+
+"tab.error.title" = "Nie udało się otworzyć strony";
+
+"tab.home.title" = "Nowa karta";
+
+"tab.onboarding.title" = "Witamy";
+
+"tab.preferences.title" = "Ustawienia";
+
+"tab.releaseNotes.title" = "Informacje o wersji";
+
+"Text Replacement" = "Zastępowanie tekstu";
+
+"The version of the browser you are trying to import from" = "Wersja przeglądarki, z której próbujesz zaimportować dane";
+
+"title.privacy-dashboard.button" = "Panel zarządzania prywatnością";
+
+"today" = "today";
+
+"tooltip.addToFavorites" = "Dodaj do ulubionych";
+
+"tooltip.application-menu.show" = "Otwórz menu aplikacji";
+
+"tooltip.autofill.add-item" = "Dodaj element";
+
+"tooltip.autofill.more-options" = "Więcej opcji";
+
+"tooltip.bookmark.add" = "Dodaj tę stronę do zakładek";
+
+"tooltip.bookmark.edit" = "Edytuj zakładkę";
+
+"tooltip.bookmarks.manage-bookmarks" = "Zarządzaj zakładkami";
+
+"tooltip.bookmarks.new-bookmark" = "Nowa zakładka";
+
+"tooltip.bookmarks.new-folder" = "Nowy folder";
+
+"tooltip.bookmarks.search" = "Wyszukaj zakładki";
+
+"tooltip.bookmarks.shortcut" = "Zakładki";
+
+"tooltip.bookmarks.sort" = "Sortuj";
+
+"tooltip.bookmarks.sort.name.title" = "Sortuj według nazwy";
+
+"tooltip.bookmarks.sort.view" = "Sortuj widok zakładek";
+
+"tooltip.bookmarks.sort.view.name.title" = "Sortuj widok według nazwy";
+
+"tooltip.bookmarks.sort.view.title" = "Sortuj widok";
+
+"tooltip.clearHistory" = "Wyczyść historię przeglądania domeny %@";
+
+"tooltip.clearHistoryAndData" = "Wyczyść historię przeglądania i dane domeny %@";
+
+"tooltip.downloads.clear-download-history" = "Wyczyść historię pobierania";
+
+"tooltip.downloads.open-downloads-folder" = "Otwórz folder pobranych";
+
+"tooltip.downloads.shortcut" = "Pobrane";
+
+"tooltip.find-in-page.close" = "Zamknij pasek wyszukiwania";
+
+"tooltip.find-in-page.next" = "Następny wynik";
+
+"tooltip.find-in-page.previous" = "Poprzedni wynik";
+
+"tooltip.fire.clear-browsing-history" = "Wyczyść historię przeglądania";
+
+"tooltip.home.button" = "Strona główna";
+
+"tooltip.navigation.back.footer" = "Kliknij i przytrzymaj, aby wyświetlić historię";
+
+"tooltip.navigation.back.header" = "Pokaż poprzednią stronę";
+
+"tooltip.navigation.forward.footer" = "Kliknij i przytrzymaj, aby wyświetlić historię";
+
+"tooltip.navigation.forward.header" = "Pokaż następną stronę";
+
+"tooltip.navigation.refresh" = "Załaduj ponownie tę stronę";
+
+"tooltip.navigation.stop" = "Zatrzymaj ładowanie tej strony";
+
+"tooltip.passwords.shortcut" = "Hasła";
+
+"tooltip.privacy-dashboard.show" = "Pokaż panel Privacy Dashboard i zarządzaj ustawieniami witryny";
+
+"tooltip.tab.new-tab" = "Otwórz nową kartę";
+
+"tooltip.youtube-ad-blocking.show" = "Blokowanie reklam na YouTube";
+
+"tracking.protection.cname.cloaking.description" = "Pomaga blokować mechanizmy śledzące innych firm, które próbują ukryć się w witrynie internetowej za pomocą DNS.";
+
+"tracking.protection.cname.cloaking.title" = "Chroni przed maskowaniem DNS CNAME";
+
+"tracking.protection.facebook.description" = "Wyłącza śledzenie treści Facebooka, takich jak widżety komentarzy Facebooka na stronach innych niż Facebook.";
+
+"tracking.protection.facebook.title" = "Ochrona przed śledzeniem przez Facebooka";
+
+"tracking.protection.fingerprinting.description" = "Pomaga uniemożliwić firmom śledzącym uzyskiwanie unikalnych identyfikatorów Twojej przeglądarki i urządzenia, których używają do śledzenia Cię w sieci.";
+
+"tracking.protection.fingerprinting.title" = "Zapobiega śledzeniu cyfrowego odcisku palca";
+
+"tracking.protection.first.party.cookies.description" = "Automatycznie powoduje utratę ważności własnych plików cookie witryn po 30 dniach, aby nie mogły śledzić Cię w nieskończoność po wylogowaniu.";
+
+"tracking.protection.first.party.cookies.title" = "Ogranicza ważność własnych plików cookie";
+
+"tracking.protection.google.amp.description" = "Zastępuje linki Google AMP oryginalną witryną wydawcy.";
+
+"tracking.protection.google.amp.title" = "Blokuje śledzenie AMP Google";
+
+"tracking.protection.google.sign.in.description" = "Blokuje wyskakujące okienka logowania Google w witrynach, które nie są własnością Google.";
+
+"tracking.protection.google.sign.in.title" = "Blokuje wyskakujące okienka logowania Google";
+
+"tracking.protection.link.tracking.description" = "Usuwa parametry śledzenia w linkach, aby uniemożliwić innym firmom śledzenie Twojego zachowania na odwiedzanych stronach.";
+
+"tracking.protection.link.tracking.title" = "Blokuje śledzenie linków";
+
+"tracking.protection.referrer.description" = "Pomaga blokować możliwość zidentyfikowania ostatnio odwiedzonej witryny przez firmy.";
+
+"tracking.protection.referrer.title" = "Chroni przed śledzeniem stron odsyłających";
+
+"tracking.protection.targeted.ads.description" = "Blokuje inwazyjne mechanizmy śledzące przed ich załadowaniem, skutecznie eliminując reklamy, które opierają się na śledzeniu.";
+
+"tracking.protection.targeted.ads.title" = "Blokowanie ukierunkowanych reklam";
+
+"tracking.protection.third.party.trackers.description" = "Pomaga blokować pliki cookie innych firm, które śledzą Twoją aktywność na stronach, uniemożliwiając ładowanie mechanizmom śledzącym innych firm.";
+
+"tracking.protection.third.party.trackers.title" = "Blokuje mechanizmy śledzące innych firm";
+
+"Transformations" = "Przekształcenia";
+
+"uninstall" = "Odinstaluj";
+
+"unmute.tab" = "Wyłącz wyciszenie karty";
+
+"unpin.tab" = "Odepnij kartę";
+
+"unsupported.device.info.alert.header" = "Twoja wersja systemu macOS już nie jest obsługiwana.";
+
+"update" = "Aktualizacja";
+
+"update.available.menu.item.app.store" = "Dostępna aktualizacja - zaktualizuj w App Store";
+
+"update.banner.card.title" = "Dostępna nowa wersja";
+
+"update.banner.open-app-store.button" = "Otwórz App Store";
+
+"update.banner.row.available.title" = "Dostępna aktualizacja";
+
+"update.banner.row.title" = "Aktualizacja gotowa";
+
+"update.new.version.available.menu.item" = "Dostępna nowa wersja – zaktualizuj DuckDuckGo";
+
+"update.prompt.restart.button" = "Uruchom ponownie teraz";
+
+"update.prompt.update.button" = "Zaktualizuj teraz";
+
+"update.ready.menu.item" = "Aktualizacja gotowa – uruchom ponownie, aby zaktualizować";
+
+"update.toolbar.available.button" = "Dostępna aktualizacja";
+
+"update.toolbar.restart.button" = "Uruchom ponownie, aby zaktualizować";
+
+"URL" = "Adres URL";
+
+"version" = "Wersja %1$@ (%2$@)";
+
+"View" = "Wyświetl";
+
+"view.details.button" = "Wyświetl szczegóły";
+
+"vpn.advanced.settings.title" = "Zaawansowane";
+
+"vpn.button.title.open.vpn" = "Otwórz VPN…";
+
+"vpn.button.title.uninstall.vpn" = "Odinstaluj DuckDuckGo VPN...";
+
+"vpn.dns.server.apply.button.title" = "Zastosuj";
+
+"vpn.dns.server.block.risky.domains.toggle.footer" = "Zablokuj ponad 150 000 domen oznaczonych jako hosting złośliwego oprogramowania, ataków wyłudzających informacje i oszustw internetowych za pomocą listy zablokowanych na poziomie DNS.";
+
+"vpn.dns.server.block.risky.domains.toggle.title" = "Blokuj ryzykowne domeny";
+
+"vpn.dns.server.disclaimer" = "Korzystanie z niestandardowego serwera DNS może mieć wpływ na prędkość przeglądania stron internetowych oraz narażać aktywność na dostęp innych firm, jeśli serwer nie jest bezpieczny lub sprawdzony.";
+
+"vpn.dns.server.ipv4.description" = "Adres IPv4:";
+
+"vpn.dns.server.picker.custom.button.title" = "Zmień…";
+
+"vpn.dns.server.picker.custom.title" = "Niestandardowy";
+
+"vpn.dns.server.picker.default.title" = "DuckDuckGo (zalecane)";
+
+"vpn.dns.server.sheet.title" = "Niestandardowy serwer DNS";
+
+"vpn.dns.server.title" = "Serwer DNS";
+
+"vpn.excluded.apps.add.app" = "Przeglądaj aplikacje";
+
+"vpn.excluded.apps.description" = "Dodaj aplikacje, które nie są zgodne z sieciami VPN, aby móc z nich korzystać bez wyłączania sieci VPN.";
+
+"vpn.excluded.apps.title" = "Wykluczone aplikacje";
+
+"vpn.excluded.domains.add.domain" = "Dodaj witrynę internetową";
+
+"vpn.excluded.domains.reconnect.notice" = "Zmiany zaczną obowiązywać za kilka minut. Uruchom ponownie VPN, aby zastosować zmiany teraz.";
+
+"vpn.excluded.domains.title" = "Wykluczone witryny internetowe";
+
+"vpn.excluded.sites.title" = "Wykluczone witryny internetowe";
+
+"vpn.exclusions.title" = "Wykluczenia działania VPN";
+
+"vpn.feedback-form.button.cancel" = "Anuluj";
+
+"vpn.feedback-form.button.done" = "Gotowe";
+
+"vpn.feedback-form.button.submit" = "Prześlij";
+
+"vpn.feedback-form.button.submitting" = "Przesyłanie...";
+
+"vpn.feedback-form.category.browser-crash-or-freeze" = "VPN powoduje awarię lub zawieszanie się przeglądarki";
+
+"vpn.feedback-form.category.fails-to-connect" = "Nie można połączyć się z siecią VPN";
+
+"vpn.feedback-form.category.feature-request" = "Prośba o dodanie funkcji VPN";
+
+"vpn.feedback-form.category.issues-with-apps" = "VPN powoduje problemy z innymi aplikacjami lub witrynami";
+
+"vpn.feedback-form.category.local-device-connectivity" = "Sieć VPN nie pozwala na połączenie się z urządzeniem lokalnym";
+
+"vpn.feedback-form.category.other" = "Inne opinie o funkcji VPN";
+
+"vpn.feedback-form.category.select-category" = "WYBIERZ KATEGORIĘ";
+
+"vpn.feedback-form.category.too-slow" = "Połączenie VPN jest za wolne";
+
+"vpn.feedback-form.category.unable-to-install" = "Nie można zainstalować VPN";
+
+"vpn.feedback-form.sending-confirmation.description" = "Twoja opinia pomoże nam ulepszyć DuckDuckGo VPN.";
+
+"vpn.feedback-form.sending-confirmation.error" = "Nie udało się teraz przesłać Twojej opinii, spróbuj ponownie.";
+
+"vpn.feedback-form.sending-confirmation.title" = "Dziękujemy!";
+
+"vpn.feedback-form.text-1" = "Opisz, co się wydarzyło, czego oczekiwano i jakie działania doprowadziły do wystąpienia problemu:";
+
+"vpn.feedback-form.text-2" = "Oprócz szczegółów wprowadzonych w tym formularzu zgłoszenie problemu z aplikacją będzie zawierać:";
+
+"vpn.feedback-form.text-3" = "• Czy określone funkcje DuckDuckGo są włączone";
+
+"vpn.feedback-form.text-4" = "• Zbiorcze dane diagnostyczne aplikacji DuckDuckGo";
+
+"vpn.feedback-form.text-5" = "Klikając opcję „Prześlij”, zgadzam się na wykorzystanie przez DuckDuckGo informacji zawartych w tym zgłoszeniu w celu ulepszenia funkcji aplikacji.";
+
+"vpn.feedback-form.title" = "Pomóż ulepszyć DuckDuckGo VPN";
+
+"vpn.general.title" = "Ogólne";
+
+"vpn.location.cancel.button.title" = "Anuluj";
+
+"vpn.location.change.button.title" = "Zmień...";
+
+"vpn.location.custom.section.title" = "Niestandardowy";
+
+"vpn.location.description.nearest" = "Najbliższy";
+
+"vpn.location.description.nearest.available" = "Najbliższa lokalizacja";
+
+"vpn.location.list.title" = "Lokalizacja VPN";
+
+"vpn.location.nearest.available.title" = "Automatycznie połącz z najbliższym znalezionym serwerem.";
+
+"vpn.location.recommended.section.title" = "Zalecane";
+
+"vpn.location.submit.button.title" = "Zaktualizuj lokalizację";
+
+"vpn.location.title" = "Lokalizacja";
+
+"vpn.no.exclusions.found.text" = "Brak";
+
+"vpn.notifications.connection.drops.or.status.changes.title" = "Zerwanie połączenia VPN lub zmiana stanu";
+
+"vpn.notifications.settings.title" = "Powiadomienia";
+
+"vpn.preferences.copy-diagnostics-copied.button.title" = "Skopiowano do schowka";
+
+"vpn.preferences.copy-diagnostics-failed.button.title" = "Nie udało się skopiować do schowka";
+
+"vpn.preferences.copy-diagnostics.button.title" = "Skopiuj diagnostykę VPN";
+
+"vpn.preferences.copy-diagnostics.caption" = "Dołącz kopię tej anonimowej diagnostyki VPN podczas kontaktu z pomocą techniczną, aby pomóc nam rozwiązać problemy z połączeniem.";
+
+"vpn.setting.add.excluded.domain.action.button.title" = "Wyklucz witrynę";
+
+"vpn.setting.add.excluded.domain.cancel.button.title" = "Anuluj";
+
+"vpn.setting.add.excluded.domain.title" = "Wyklucz witrynę internetową z VPN";
+
+"vpn.setting.description.always.on" = "Automatycznie przywraca połączenie VPN po jego przerwaniu. Ze względów bezpieczeństwa nie można wyłączyć tego ustawienia.";
+
+"vpn.setting.description.exclude.cgnat" = "Omijaj VPN w przypadku usług operatora, takich jak połączenia Wi-Fi i poczta głosowa.";
+
+"vpn.setting.description.exclude.local.networks" = "Pomiń VPN dla połączeń z siecią lokalną, na przykład z drukarką.";
+
+"vpn.setting.description.secure.dns" = "DuckDuckGo kieruje zapytania DNS przez nasze serwery DNS, aby Twój dostawca usług internetowych nie mógł zobaczyć, jakie strony odwiedzasz.";
+
+"vpn.setting.description.strict.routing" = "Blokuj aplikacjom możliwość pomijania VPN. Jeśli masz problemy z funkcjami Wi-Fi (takimi jak AirDrop lub Klonowanie ekranu iPhone'a), wyłączenie tej opcji może pomóc. Zdecydowanie zalecane w sieciach, którym nie ufasz, takich jak publiczne Wi-Fi. [Dowiedz się więcej](https://duckduckgo.com/duckduckgo-help-pages/privacy-pro/vpn/security-reports/2024-audit#resolved-tunnelvision-and-tunnelcrack).";
+
+"vpn.setting.exclusions.description" = "Niektóre strony internetowe i aplikacje nie są zgodne z sieciami VPN. Wyklucz te witryny i aplikacje, aby móc z nich korzystać podczas połączenia z siecią VPN.";
+
+"vpn.setting.exclusions.manage.button.title" = "Zarządzaj...";
+
+"vpn.setting.title.connect.on.login" = "Połącz się z VPN podczas logowania do komputera";
+
+"vpn.setting.title.exclude.cgnat" = "Wyklucz usługi operatorów";
+
+"vpn.setting.title.exclude.local.networks" = "Wyklucz sieci lokalne";
+
+"vpn.setting.title.show.in.browser.toolbar" = "Pokaż VPN na pasku narzędzi przeglądarki";
+
+"vpn.setting.title.show.in.menu.bar" = "Pokaż VPN na pasku menu";
+
+"vpn.setting.title.strict.routing" = "Wymuś ścisły routing (zalecane)";
+
+"vpn.shortcuts.settings.title" = "Skróty";
+
+"vpn.status-view.excluded-apps.menu-item.title" = "Wykluczone aplikacje";
+
+"vpn.status-view.excluded-domains.menu-item.title" = "Wykluczone witryny internetowe";
+
+"vpn.status-view.faq.menu-item.title" = "Często zadawane pytania i pomoc techniczna";
+
+"vpn.status-view.send-feedback.menu-item.title" = "Wyślij opinię";
+
+"vpn.status-view.vpn-settings.menu-item.title" = "Ustawienia VPN";
+
+"vpn.troubleshooting.title" = "Rozwiązywanie problemów";
+
+"vpn.uninstall.alert.informative.text" = "Odinstalowanie DuckDuckGo VPN spowoduje odłączenie VPN i usunięcie go z urządzenia.";
+
+"vpn.uninstall.alert.title" = "Czy na pewno chcesz odinstalować VPN?";
+
+"vpn.uninstalled" = "DuckDuckGo VPN został odinstalowany";
+
+"warn.before.quit" = "Ostrzegaj, że karty i dane zostaną usunięte przy wychodzeniu";
+
+"warn.before.quit.clearChats" = "Ostrzegaj, że karty, dane i czaty zostaną usunięte przy wychodzeniu";
+
+"warn.before.quit.clearChats.dialog.header" = "Wyczyścić karty, dane przeglądania i czaty oraz wyjść z DuckDuckGo?";
+
+"warn.before.quit.dialog.checkbox.message" = "Ostrzegaj za każdym razem";
+
+"warn.before.quit.dialog.header" = "Wyczyścić karty i dane przeglądania i wyjść z DuckDuckGo?";
+
+"web.tracking.protection.explanation" = "Podczas przeglądania stron internetowych DuckDuckGo automatycznie blokuje ukryte mechanizmy śledzące.";
+
+"web.tracking.protection.subtitle" = "Podczas przeglądania stron internetowych DuckDuckGo automatycznie blokuje ukryte mechanizmy śledzące.";
+
+"web.tracking.protection.title" = "Ochrona przed śledzeniem w sieci";
+
+"web.tracking.protection.updated.description" = "Przeglądarka DuckDuckGo zapewnia ochronę przed śledzeniem, która jest zawsze aktywna.";
+
+"webExtensions.added.message" = "Dostęp do tego rozszerzenia możesz uzyskać tutaj. Wyłączyliśmy też wbudowane autouzupełnianie DuckDuckGo.";
+
+"webExtensions.added.title" = "Dodano „%@”!";
+
+"webExtensions.autofill.managed-by-extension.manage-button" = "Zarządzaj rozszerzeniami";
+
+"webExtensions.autofill.managed-by-extension.message" = "Wbudowane automatyczne uzupełnianie DuckDuckGo jest wyłączone, gdy używane są rozszerzenia menedżerów haseł.";
+
+"webExtensions.autofill.managed-by-extension.title" = "Twoimi hasłami zarządzają rozszerzenia";
+
+"webExtensions.install.button" = "Dodaj rozszerzenie";
+
+"webExtensions.install.title" = "Dodać „%@”?";
+
+"webExtensions.nativeMessagingUnavailable.dontShowAgain" = "Nie pokazuj więcej dla %@";
+
+"webExtensions.nativeMessagingUnavailable.title" = "%@ nie może łączyć się z innymi aplikacjami na Macu";
+
+"webExtensions.permissions.allow" = "Zezwól";
+
+"webExtensions.permissions.allWebsites" = "Odczytywanie i zmienianie wszystkich Twoich danych na wszystkich stronach internetowych";
+
+"webExtensions.permissions.bookmarks" = "Odczytywanie i zmienianie Twoich zakładek";
+
+"webExtensions.permissions.clipboard" = "Modyfikowanie danych, które kopiujesz i wklejasz";
+
+"webExtensions.permissions.clipboardRead" = "Odczytywanie danych, które kopiujesz i wklejasz";
+
+"webExtensions.permissions.clipboardReadWrite" = "Odczytywanie i modyfikowanie danych, które kopiujesz i wklejasz";
+
+"webExtensions.permissions.contentSettings" = "Zmienianie i przyznawanie dostępu do funkcji takich jak geolokalizacja, mikrofon, aparat, pliki cookie itp. dla wszystkich stron internetowych i rozszerzeń, w tym tego rozszerzenia.";
+
+"webExtensions.permissions.debugger" = "Uzyskiwanie dostępu do zaplecza debugera stron";
+
+"webExtensions.permissions.declarativeNetRequest" = "Blokowanie treści na dowolnej stronie";
+
+"webExtensions.permissions.desktopCapture" = "Przechwytywanie zawartości ekranu";
+
+"webExtensions.permissions.downloads" = "Zarządzanie pobieranymi plikami";
+
+"webExtensions.permissions.downloadsOpen" = "Otwieranie pobranych plików";
+
+"webExtensions.permissions.explanation" = "Uprawnienia rozszerzenia:";
+
+"webExtensions.permissions.favicon" = "Odczytywanie ikon stron, które odwiedzasz";
+
+"webExtensions.permissions.fireWindows" = "Zezwól w oknach Fire Window";
+
+"webExtensions.permissions.fireWindowsExplanation" = "Rozszerzenie może zapisywać Twoją aktywność podczas przeglądania, w tym aktywność w oknach Fire Window.";
+
+"webExtensions.permissions.geolocation" = "Wykrywanie Twojej fizycznej lokalizacji";
+
+"webExtensions.permissions.history" = "Dostęp do historii przeglądania";
+
+"webExtensions.permissions.historyWrite" = "Odczytywanie i zmienianie historii przeglądania na wszystkich urządzeniach, na których zalogowano się na Twoje konto";
+
+"webExtensions.permissions.management" = "Zarządzanie aplikacjami, rozszerzeniami i motywami";
+
+"webExtensions.permissions.manyWebsites" = "Odczytywanie i zmienianie Twoich danych na wielu stronach internetowych";
+
+"webExtensions.permissions.nativeMessaging" = "Komunikowanie się z aplikacjami natywnymi";
+
+"webExtensions.permissions.nativeMessagingUnavailable" = "Komunikacja z innymi aplikacjami na Macu jest niedostępna w wersji DuckDuckGo z App Store.";
+
+"webExtensions.permissions.none" = "Nie zażądano żadnych dodatkowych uprawnień.";
+
+"webExtensions.permissions.notifications" = "Wyświetlanie powiadomień";
+
+"webExtensions.permissions.privacy" = "Zmienianie ustawienia prywatności, w tym zastępowanie menedżera haseł DuckDuckGo";
+
+"webExtensions.permissions.readingList" = "Odczytywanie i zmienianie wpisów na liście do przeczytania";
+
+"webExtensions.permissions.tabGroups" = "Wyświetlanie grup kart i zarządzanie nimi";
+
+"webExtensions.permissions.title" = "Zezwolić rozszerzeniu „%@” na dodatkowy dostęp?";
+
+"webExtensions.permissions.topSites" = "Odczytywanie listy najczęściej odwiedzanych przez Ciebie witryn";
+
+"webExtensions.permissions.website" = "Odczytywanie i zmienianie Twoich danych na stronach %@";
+
+"webExtensions.remove.button" = "Usuń";
+
+"webExtensions.remove.error.message" = "Nie udało się usunąć rozszerzenia. Spróbuj ponownie.";
+
+"webExtensions.remove.menu-item" = "Usuń z DuckDuckGo";
+
+"webExtensions.settings.added" = "Dodane";
+
+"webExtensions.settings.available" = "Dostępne";
+
+"webExtensions.settings.back" = "Wstecz";
+
+"webExtensions.settings.beta-badge" = "Wersja beta";
+
+"webExtensions.settings.chrome-web-store" = "Chrome Web Store";
+
+"webExtensions.settings.description" = "Dostosuj sposób przeglądania za pomocą obsługiwanych rozszerzeń innych firm. %@";
+
+"webExtensions.settings.details" = "Szczegóły";
+
+"webExtensions.settings.disclaimer" = "Rozszerzenia na tej liście są dostarczane przez inne firmy. Udostępniamy linki do wybranych menedżerów haseł innych firm wyłącznie dla Twojej wygody. Umieszczenie na tej liście nie stanowi rekomendacji, certyfikacji ani zapewnienia dotyczącego bezpieczeństwa menedżera haseł, jego praktyk w zakresie prywatności czy przydatności dla Twoich potrzeb. DuckDuckGo nie opracowuje, nie monitoruje ani nie kontroluje tych produktów i nie ponosi odpowiedzialności za ich działanie, bezpieczeństwo ani zawartość. Przed zainstalowaniem lub użyciem jakiegokolwiek rozszerzenia zapoznaj się z warunkami, polityką prywatności, praktykami bezpieczeństwa i innymi istotnymi informacjami dostawcy, aby ustalić, czy spełnia ono Twoje potrzeby.";
+
+"webExtensions.settings.get" = "Pobierz";
+
+"webExtensions.settings.learn-more" = "Dowiedz się więcej";
+
+"webExtensions.settings.more-options" = "Więcej opcji";
+
+"webExtensions.settings.nativeMessaging.message" = "Rozszerzenia w wersji DuckDuckGo z App Store nie mogą łączyć się z innymi aplikacjami, dlatego funkcje, które od tego zależą, nie będą działać.";
+
+"webExtensions.settings.nativeMessaging.message.download" = "Aby korzystać ze wszystkich funkcji tego rozszerzenia, pobierz DuckDuckGo bezpośrednio ze strony duckduckgo.com/mac.";
+
+"webExtensions.settings.nativeMessaging.title" = "Nie można połączyć się z innymi aplikacjami na Twoim Macu";
+
+"webExtensions.settings.permission.accessibility-features-modify" = "zmienianie ustawień ułatwień dostępu";
+
+"webExtensions.settings.permission.accessibility-features-read" = "ustawienia ułatwień dostępu";
+
+"webExtensions.settings.permission.bookmarks" = "zakładki";
+
+"webExtensions.settings.permission.clipboard-read" = "odczytywanie skopiowanych danych";
+
+"webExtensions.settings.permission.clipboard-write" = "zmienianie skopiowanych danych";
+
+"webExtensions.settings.permission.content-settings" = "ustawienia strony";
+
+"webExtensions.settings.permission.debugger" = "debuger strony";
+
+"webExtensions.settings.permission.declarative-net-request" = "blokowanie treści";
+
+"webExtensions.settings.permission.declarative-net-request-feedback" = "historia przeglądania";
+
+"webExtensions.settings.permission.desktop-capture" = "przechwytywanie zawartości ekranu";
+
+"webExtensions.settings.permission.downloads" = "pobrane";
+
+"webExtensions.settings.permission.downloads-open" = "otwieranie pobranych plików";
+
+"webExtensions.settings.permission.downloads-ui" = "pasek pobierania";
+
+"webExtensions.settings.permission.favicon" = "ikony witryn";
+
+"webExtensions.settings.permission.geolocation" = "lokalizacja";
+
+"webExtensions.settings.permission.history" = "historia";
+
+"webExtensions.settings.permission.identity-email" = "adres e-mail";
+
+"webExtensions.settings.permission.management" = "aplikacje i rozszerzenia";
+
+"webExtensions.settings.permission.native-messaging" = "aplikacje natywne";
+
+"webExtensions.settings.permission.notifications" = "powiadomienia";
+
+"webExtensions.settings.permission.page-capture" = "przechwytywanie stron";
+
+"webExtensions.settings.permission.privacy" = "ustawienia prywatności";
+
+"webExtensions.settings.permission.proxy" = "ustawienia serwera proxy";
+
+"webExtensions.settings.permission.reading-list" = "lista do przeczytania";
+
+"webExtensions.settings.permission.sessions" = "niedawno zamknięte karty";
+
+"webExtensions.settings.permission.system-storage" = "urządzenia pamięci masowej";
+
+"webExtensions.settings.permission.tab-capture" = "przechwytywanie zawartości kart";
+
+"webExtensions.settings.permission.tab-groups" = "grupy kart";
+
+"webExtensions.settings.permission.tabs" = "karty";
+
+"webExtensions.settings.permission.top-sites" = "najczęściej odwiedzane strony";
+
+"webExtensions.settings.permission.tts-engine" = "wypowiadany tekst";
+
+"webExtensions.settings.permission.web-authentication-proxy" = "uwierzytelnianie internetowe";
+
+"webExtensions.settings.permission.web-navigation" = "nawigacja";
+
+"webExtensions.settings.permissions" = "Uprawnienia";
+
+"webExtensions.settings.remotely-disabled" = "DuckDuckGo zdalnie wyłączyło to rozszerzenie.";
+
+"webExtensions.settings.remove" = "Usuń rozszerzenie";
+
+"webExtensions.settings.source" = "Źródło";
+
+"webExtensions.settings.title" = "Rozszerzenia menedżera haseł";
+
+"webExtensions.settings.version" = "Wersja";
+
+"webExtensions.store.error.invalid" = "Nie udało się zweryfikować tożsamości rozszerzenia ani pobranego pakietu.";
+
+"webExtensions.store.error.message" = "Sprawdź połączenie i spróbuj ponownie.";
+
+"webExtensions.store.error.title" = "Nie udało się zrealizować prośby dotyczącej rozszerzenia";
+
+"webExtensions.store.error.unsupported" = "To rozszerzenie wymaga funkcji, których DuckDuckGo nie obsługuje.";
+
+"webExtensions.store.remove.title" = "Usunąć „%@”?";
+
+"webExtensions.unnamed" = "Rozszerzenie";
+
+"webExtensions.updatePermissions.accept" = "Zaakceptuj uprawnienia";
+
+"webExtensions.updatePermissions.message" = "Aktualizacja wyłączyła rozszerzenie %@. Aby ponownie je włączyć, zaakceptuj nowe uprawnienia:";
+
+"webExtensions.updatePermissions.title" = "Rozszerzenie %@ wymaga nowych uprawnień";
+
+"whats.new.menu.item" = "Co nowego";
+
+"win-back.campaign.last-day.message.cta" = "Zobacz ofertę";
+
+"win-back.campaign.last-day.message.text" = "Zachowaj bezpieczeństwo dzięki naszej sieci VPN, prywatnej AI i innym usługom.Odnów subskrypcję już dziś i zaoszczędź 25%. Oferta ograniczona czasowo.";
+
+"win-back.campaign.last-day.message.title" = "Ostatnia szansa, aby zaoszczędzić 25%!";
+
+"win-back.campaign.menu.badge.text" = "ZAOSZCZĘDŹ 25%";
+
+"win-back.campaign.modal.cta" = "Zobacz ofertę";
+
+"win-back.campaign.modal.dismiss" = "Nie teraz";
+
+"win-back.campaign.modal.message" = "Zachowaj bezpieczeństwo dzięki naszej sieci VPN, prywatnej AI i innym usługom.\nOdnów subskrypcję już dziś i zaoszczędź 25%. Oferta ograniczona czasowo.";
+
+"win-back.campaign.modal.title" = "Wróć do nas! Otrzymasz 25% zniżki.";
+
+"Window" = "Okno";
+
+"yesterday" = "yesterday";
+
+"zoom" = "Zoom";
+
+"Zoom In" = "Powiększ";
+
+"Zoom Out" = "Pomniejsz";

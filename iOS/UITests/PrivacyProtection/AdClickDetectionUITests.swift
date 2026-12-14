@@ -45,7 +45,10 @@ final class AdClickDetectionUITests: UITestCase {
     private let attributionExplanation = "The following domain’s requests were loaded because a publisher-company.site ad on DuckDuckGo was recently clicked. These requests help evaluate ad effectiveness. All ads on DuckDuckGo are non-profiling."
 
     override var additionalLaunchProfile: [String: Any] {
-        ["featureFlags.slideToDelete": false]
+        [
+            "debug.disableAnimations": true,
+            "featureFlags.slideToDelete": false,
+        ]
     }
 
     func testAd01YJSHeuristicWithoutAdDomainButWithU3BlocksConversionRequests() {

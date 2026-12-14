@@ -28,8 +28,8 @@ final class TabPreviewOverlayUITests: UITestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        // exposes the tab preview window to accessibility
-        app = XCUIApplication.setUp(featureFlags: ["tabPreviewAccessibilityForUITests": true])
+        // exposes the tab hover state and the tab preview window to accessibility
+        app = XCUIApplication.setUp(featureFlags: ["tabHoverAccessibilityForUITests": true])
         app.openNewWindow()
     }
 

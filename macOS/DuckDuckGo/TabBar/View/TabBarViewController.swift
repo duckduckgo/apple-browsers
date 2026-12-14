@@ -2463,7 +2463,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         if let tabPreviewWindowController = _tabPreviewWindowController {
             return tabPreviewWindowController
         }
-        let tabPreviewWindowController = TabPreviewWindowController(isAccessibilityEnabled: featureFlagger.isFeatureOn(.tabPreviewAccessibilityForUITests))
+        let tabPreviewWindowController = TabPreviewWindowController(isAccessibilityEnabled: featureFlagger.isFeatureOn(.tabHoverAccessibilityForUITests))
         _tabPreviewWindowController = tabPreviewWindowController
         return tabPreviewWindowController
     }

@@ -27,7 +27,7 @@ final class TabPreviewWindowController: NSWindowController {
     static let padding: CGFloat = 2
     static let bottomPadding: CGFloat = 40
     static let delay: CGFloat = 1
-    /// The preview is hidden from accessibility, except for UI tests that need to observe it (see `FeatureFlag.tabPreviewAccessibilityForUITests`)
+    /// The preview is hidden from accessibility, except for UI tests that need to observe it (see `FeatureFlag.tabHoverAccessibilityForUITests`)
     static let uiTestsAccessibilityIdentifier = "TabPreviewWindowController.window"
 
     private var previewTimer: Timer? {

@@ -99,7 +99,7 @@ public struct JWTAccessToken: JWTPayload, Equatable {
     let entitlements: [EntitlementPayload]
 
     public func verify(using algorithm: some JWTAlgorithm) async throws {
-        try self.exp.verifyNotExpired()
+        try verifyNotExpired(self.exp)
         if self.scope != "privacypro" {
             throw TokenPayloadError.invalidTokenScope
         }
@@ -107,7 +107,7 @@ public struct JWTAccessToken: JWTPayload, Equatable {
 
     public func isExpired() -> Bool {
         do {
-            try self.exp.verifyNotExpired()
+            try verifyNotExpired(self.exp)
         } catch {
             return true
         }
@@ -123,6 +123,14 @@ public struct JWTAccessToken: JWTPayload, Equatable {
     }
 }
 
+/// Throws if `claim` has expired.
+///
+/// - Parameter claim: The expiration claim to check.
+@inline(never)
+private func verifyNotExpired(_ claim: ExpirationClaim) throws {
+    try claim.verifyNotExpired()
+}
+
 public struct JWTRefreshToken: JWTPayload, Equatable {
     let exp: ExpirationClaim
     let iat: IssuedAtClaim
@@ -134,7 +142,7 @@ public struct JWTRefreshToken: JWTPayload, Equatable {
     let api: String
 
     public func verify(using algorithm: some JWTAlgorithm) async throws {
-        try self.exp.verifyNotExpired()
+        try verifyNotExpired(self.exp)
         if self.scope != "refresh" {
             throw TokenPayloadError.invalidTokenScope
         }
@@ -142,7 +150,7 @@ public struct JWTRefreshToken: JWTPayload, Equatable {
 
     public func isExpired() -> Bool {
         do {
-            try self.exp.verifyNotExpired()
+            try verifyNotExpired(self.exp)
         } catch {
             return true
         }

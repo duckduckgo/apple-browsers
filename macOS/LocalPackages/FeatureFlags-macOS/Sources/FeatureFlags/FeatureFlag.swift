@@ -608,10 +608,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215026874168279
     case newErrorPageReload
 
-    /// Shows a link in Settings → AI Features that opens the Duck.ai Settings modal.
-    /// https://app.asana.com/1/137249556945/task/1214533186882448
-    case aiChatSettingsLinkInAiFeatures
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1215597855114757?focus=true
     case syncScopedAccessCredentials
 
@@ -1180,8 +1176,6 @@ extension FeatureFlag: FeatureFlagDescribing {
                    category: .duckAI)
         case .newErrorPageReload:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.newErrorPageReload))
-        case .aiChatSettingsLinkInAiFeatures:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.settingsLinkInAiFeatures), category: .duckAI)
         case .syncScopedAccessCredentials:
             Config(source: .remoteReleasable(SyncSubfeature.scopedAccessCredentials), category: .sync)
         case .syncCanUseV2ConnectFlow:

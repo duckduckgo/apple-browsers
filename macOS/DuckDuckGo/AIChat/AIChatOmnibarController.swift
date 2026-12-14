@@ -1290,7 +1290,17 @@ final class AIChatOmnibarController {
             guard let self else { return .failure(.unreadable(.tabEvicted)) }
             let outcome = Self.tabReadOutcome(await self.readPage(of: attachment))
             // Committed before the read reports, so a waiting Send sees the outcome the chip got.
-            return self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
+            let finalOutcome = self.tabReadFinished(read, of: attachment.id, outcome: outcome, in: store)
+            // A file:// page is never attachable, so its empty read is no extraction failure.
+            if case .failure(.unreadable(let reason)) = finalOutcome, !attachment.url.isFileURL,
+               self.featureFlagger.isFeatureOn(.aiChatPageContextErrors) {
+                // Off the read: asking the tab can wait on its web view, and Send waits on this read.
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.pixelHandler.fire(.tabReadFailed(reason: reason, isDocument: await self.isDocumentTab(attachment)))
+                }
+            }
+            return finalOutcome
         }
         return attachment.withPageRead(read)
     }
@@ -1317,6 +1327,16 @@ final class AIChatOmnibarController {
             return read
         }
         return .failed(.timeout)
+    }
+
+    /// A failed read doesn't say whether the page was a PDF, so ask the tab.
+    private func isDocumentTab(_ attachment: AIChatTabAttachment) async -> Bool {
+        guard tabPageReader == nil, featureFlagger.isFeatureOn(.aiChatPdfPageContext),
+              let originTabCollection = origin?.originTabCollectionViewModel,
+              let resolved = AIChatTabPickerSource.materializeAttachableTab(withId: attachment.id,
+                                                                            forOrigin: originTabCollection,
+                                                                            in: Application.appDelegate.windowControllersManager) else { return false }
+        return DocumentPageContextProvider.isSupportedDocument(mimeType: await resolved.tab.webView.mimeType, url: attachment.url)
     }
 
     /// An injected reader has no real tabs to look up.

@@ -302,10 +302,6 @@ final class AIChatOmnibarController {
         featureFlagger.isFeatureOn(.aiChatOmnibarTools)
     }
 
-    var isViewAllChatsEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatViewAllChatsNativeOmnibar)
-    }
-
     /// Whether the image generation tool is available.
     var isImageGenerationEnabled: Bool {
         featureFlagger.isFeatureOn(.aiChatOmnibarImageGeneration)
@@ -691,14 +687,14 @@ final class AIChatOmnibarController {
         currentFetchTask = Task { [weak self] in
             guard let self else { return }
 
-            let maxChats = isViewAllChatsEnabled ? reader.maxHistoryCount + 1 : reader.maxHistoryCount
+            let maxChats = reader.maxHistoryCount + 1
             let suggestions = await reader.fetchSuggestions(query: query.isEmpty ? nil : query, maxChats: maxChats)
 
             // Check if task was cancelled
             guard !Task.isCancelled else { return }
 
             let totalFetched = suggestions.pinned.count + suggestions.recent.count
-            let showViewAllChats = isViewAllChatsEnabled && totalFetched > reader.maxHistoryCount
+            let showViewAllChats = totalFetched > reader.maxHistoryCount
             self.suggestionsViewModel.setChats(pinned: suggestions.pinned, recent: suggestions.recent, showViewAllChats: showViewAllChats)
         }
     }

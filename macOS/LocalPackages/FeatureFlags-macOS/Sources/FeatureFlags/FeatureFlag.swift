@@ -553,9 +553,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213973058005627?focus=true
     case aiChatSidebarAboutSchemeNavigationFix
 
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1213833143996468?focus=true
-    case aiChatViewAllChatsNativeOmnibar
-
     case aiChatNativeStorage
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1214025222413375
@@ -1106,10 +1103,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .disabled)
         case .aiChatSidebarAboutSchemeNavigationFix:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebarAboutSchemeNavigationFix), category: .duckAI)
-        case .aiChatViewAllChatsNativeOmnibar:
-            Config(defaultValue: .enabled,
-                   source: .remoteReleasable(AIChatSubfeature.viewAllChatsNativeOmnibar),
-                   category: .duckAI)
         case .aiChatNativeStorage:
             Config(source: .remoteReleasable(AIChatSubfeature.nativeStorage), category: .duckAI)
         case .aiChatNativeDataAccess:

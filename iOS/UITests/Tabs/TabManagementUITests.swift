@@ -204,7 +204,7 @@ final class TabManagementUITests: UITestCase {
         }
     }
 
-    func testNightlyTabSwitcherSelectionWithLocalTabs() throws {
+    func testWhenSelectedContentTabIsClosedThenRemainingTabCanBeSelectedByLongPress() throws {
         let site = try localWebsite()
         let fixtureHost = site.hostAndPort.components(separatedBy: ":")[0]
         let tabs = XCTContext.runActivity(named: "Create two content tabs") { _ in

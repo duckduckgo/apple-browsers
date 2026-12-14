@@ -590,6 +590,23 @@ struct AIChatOmnibarTabReadTests {
 
         #expect(chipIds.isEmpty)
         #expect(reports.values == [.invalidFile(.init(reason: .encrypted, message: UserText.aiChatAttachmentFileEncrypted))])
+        #expect(pixels.fileValidationFailures == ["encrypted"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Removing a tab PDF while it is read reports nothing and fires no file pixel, even if it would fail", .timeLimit(.minutes(1)))
+    func removingInvalidTabPDFMidReadFiresNoPixel() async throws {
+        await loadPDFModel()
+        controller.attachPickedTab(tabA)
+        let read = try #require(controller.pickedTabAttachments.first?.pageRead)
+        controller.removeTabAttachmentFromActiveTab(id: "tab-A")
+
+        await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 1, password: "secret"))))
+        _ = await read.value
+
+        #expect(chipIds.isEmpty)
+        #expect(reports.values.isEmpty)
+        #expect(pixels.fileValidationFailures.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -702,7 +719,6 @@ struct AIChatOmnibarTabReadTests {
     }
 }
 
-@MainActor
 private final class ReportedReads {
     var values: [AIChatTabReadFailure?] = []
     /// Every tab id that ever had a chip in the panel.
@@ -763,6 +779,10 @@ private struct StubSubscriptionUpsellPresenter: AIChatOmnibarSubscriptionUpselli
 @MainActor
 private final class RecordingTabReadPixels: DuckAIPromptPixelFiring {
     private(set) var events: [DuckAIPromptPixelEvent] = []
+
+    var fileValidationFailures: [String] {
+        events.compactMap { if case .fileValidationFailed(let reason) = $0 { reason } else { nil } }
+    }
 
     nonisolated func fire(_ event: DuckAIPromptPixelEvent) {
         MainActor.assumeIsolated { events.append(event) }

@@ -780,6 +780,19 @@ struct PageContextCollectionResultDeliveryTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A failed automatic collect doesn't answer the read the user is waiting on, the user's own collect does", .timeLimit(.minutes(1)))
+    func failedAutomaticCollectDuringUserRead() {
+        for trigger in [PageContextExtractionTrigger.auto, .navigation, .tabContent] {
+            #expect(PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: true, trigger: trigger))
+            #expect(PageContextTabExtension.isFailedAutomaticCollect(context(content: ""), wasForced: true, trigger: trigger))
+            #expect(!PageContextTabExtension.isFailedAutomaticCollect(context(content: "body"), wasForced: true, trigger: trigger))
+            #expect(!PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: false, trigger: trigger))
+        }
+        #expect(!PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: true, trigger: .userRequest))
+        #expect(!PageContextTabExtension.isFailedAutomaticCollect(nil, wasForced: true, trigger: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("An automatic document collect is skipped while the webview still displays the previous document", .timeLimit(.minutes(1)))
     func documentCollectSkippedOnDocumentMismatch() {
         let old = URL(string: "https://old.com/a.pdf")!

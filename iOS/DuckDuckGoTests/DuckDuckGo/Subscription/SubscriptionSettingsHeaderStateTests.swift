@@ -17,28 +17,130 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Testing
-import Subscription
+@_spi(Testing) @testable import Subscription
 @testable import DuckDuckGo
 
-@Suite("Subscription settings header state for active subscriptions")
+@Suite("Subscription settings presentation state")
 struct SubscriptionSettingsHeaderStateTests {
 
     @available(iOS 16, macOS 13, *)
-    @Test("A subscription that no longer auto-renews shows the expiring state", .timeLimit(.minutes(1)), arguments: [false, true])
-    func notAutoRenewableIsExpiring(isTrial: Bool) {
-        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: isTrial, status: .notAutoRenewable) == .expiring)
+    @Test("A refreshed inactive subscription aligns every expired presentation decision", .timeLimit(.minutes(1)), arguments: [
+        DuckDuckGoSubscription.Status.expired,
+        .inactive
+    ])
+    func refreshedInactiveSubscriptionIsExpiredEverywhere(status: DuckDuckGoSubscription.Status) {
+        let subscription = SubscriptionMockFactory.subscription(status: status)
+
+        let state = SubscriptionSettingsPresentationState(subscriptionInfo: subscription,
+                                                          hasAnyEntitlements: false)
+
+        #expect(state == .expired)
+        #expect(state.headerState(subscriptionDetails: "Expired details") == .expired("Expired details"))
+        #expect(!state.hasActiveSubscription)
+        #expect(state.showsDevices)
+        #expect(state.showsSubscriptionManagement)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Any other status keeps the subscribed or trial state", .timeLimit(.minutes(1)), arguments: [
-        DuckDuckGoSubscription.Status.autoRenewable,
-        .gracePeriod,
-        .unknown,
-        nil
+    @Test("A refreshed active subscription overrides the initial activating configuration", .timeLimit(.minutes(1)))
+    func refreshedActiveSubscriptionOverridesActivatingConfiguration() {
+        let subscription = SubscriptionMockFactory.subscription(status: .autoRenewable)
+
+        let state = SubscriptionSettingsPresentationState(subscriptionInfo: subscription,
+                                                          hasAnyEntitlements: true)
+
+        #expect(state == .subscribed)
+        #expect(state.hasActiveSubscription)
+        #expect(state.showsDevices)
+        #expect(state.showsSubscriptionManagement)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An active subscription without entitlements remains activating", .timeLimit(.minutes(1)))
+    func activeSubscriptionWithoutEntitlementsRemainsActivating() {
+        let subscription = SubscriptionMockFactory.subscription(status: .autoRenewable)
+
+        let state = SubscriptionSettingsPresentationState(subscriptionInfo: subscription,
+                                                          hasAnyEntitlements: false)
+
+        #expect(state == .activating)
+        #expect(state.headerState(subscriptionDetails: "") == .activating)
+        #expect(!state.hasActiveSubscription)
+        #expect(!state.showsDevices)
+        #expect(!state.showsSubscriptionManagement)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The initial configuration is the default before subscription details load", .timeLimit(.minutes(1)), arguments: [
+        (SubscriptionSettingsViewConfiguration.subscribed, SubscriptionSettingsPresentationState.subscribed),
+        (.expired, .expired),
+        (.activating, .activating),
+        (.trial, .trial)
     ])
-    func otherStatusesKeepActiveState(status: DuckDuckGoSubscription.Status?) {
-        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: false, status: status) == .subscribed)
-        #expect(SubscriptionSettingsHeaderView.HeaderState.active(isTrial: true, status: status) == .trial)
+    func initialConfigurationIsLoadingDefault(
+        configuration: SubscriptionSettingsViewConfiguration,
+        expectedState: SubscriptionSettingsPresentationState
+    ) {
+        let state = SubscriptionSettingsPresentationState(initialConfiguration: configuration)
+
+        #expect(state == expectedState)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A subscription that no longer auto-renews aligns every active presentation decision", .timeLimit(.minutes(1)))
+    func notAutoRenewableIsExpiringEverywhere() {
+        let subscription = SubscriptionMockFactory.subscription(status: .notAutoRenewable)
+
+        let state = SubscriptionSettingsPresentationState(subscriptionInfo: subscription,
+                                                          hasAnyEntitlements: true)
+
+        #expect(state == .expiring)
+        #expect(state.headerState(subscriptionDetails: "") == .expiring)
+        #expect(state.hasActiveSubscription)
+        #expect(state.showsDevices)
+        #expect(state.showsSubscriptionManagement)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A refreshed trial overrides the initial subscribed configuration", .timeLimit(.minutes(1)))
+    func refreshedTrialOverridesSubscribedConfiguration() {
+        let subscription = SubscriptionMockFactory.subscription(status: .autoRenewable,
+                                                                activeOffers: [DuckDuckGoSubscription.Offer(type: .trial)])
+
+        let state = SubscriptionSettingsPresentationState(subscriptionInfo: subscription,
+                                                          hasAnyEntitlements: true)
+
+        #expect(state == .trial)
+        #expect(state.headerState(subscriptionDetails: "") == .trial)
+        #expect(state.hasActiveSubscription)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Renewing after an in-place expiration always opens subscription plans", .timeLimit(.minutes(1)))
+    func renewalOpensSubscriptionPlans() {
+        let coordinator = SubscriptionNavigationCoordinator()
+        coordinator.redirectURLComponents = URLComponents(string: "https://example.com")
+
+        coordinator.showSubscriptionPlans()
+
+        #expect(coordinator.shouldPushSubscriptionWebView)
+        #expect(coordinator.redirectURLComponents == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Win-back renewal after an in-place expiration opens the offer", .timeLimit(.minutes(1)))
+    func renewalOpensWinBackOffer() {
+        let coordinator = SubscriptionNavigationCoordinator()
+        let expectedURL = SubscriptionURL.purchaseURLComponentsWithOriginAndFeaturePage(
+            origin: SubscriptionFunnelOrigin.winBackSettings.rawValue,
+            featurePage: SubscriptionURL.FeaturePage.winback
+        )
+
+        coordinator.showWinBackOffer()
+
+        #expect(coordinator.shouldPushSubscriptionWebView)
+        #expect(coordinator.redirectURLComponents == expectedURL)
     }
 }

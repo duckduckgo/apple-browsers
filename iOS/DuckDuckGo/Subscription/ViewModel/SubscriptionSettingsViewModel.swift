@@ -33,6 +33,69 @@ import PixelKit
 import AIChat
 import WideEvent
 
+enum SubscriptionSettingsViewConfiguration {
+    case subscribed
+    case expired
+    case activating
+    case trial
+}
+
+enum SubscriptionSettingsPresentationState: Equatable {
+    case subscribed
+    case expired
+    case activating
+    case trial
+    case expiring
+
+    init(initialConfiguration: SubscriptionSettingsViewConfiguration) {
+        switch initialConfiguration {
+        case .subscribed:
+            self = .subscribed
+        case .expired:
+            self = .expired
+        case .activating:
+            self = .activating
+        case .trial:
+            self = .trial
+        }
+    }
+
+    init(subscriptionInfo: DuckDuckGoSubscription, hasAnyEntitlements: Bool) {
+        switch subscriptionInfo.status {
+        case .expired, .inactive:
+            self = .expired
+        default:
+            guard hasAnyEntitlements else {
+                self = .activating
+                return
+            }
+            self = switch subscriptionInfo.status {
+            case .notAutoRenewable:
+                .expiring
+            default:
+                subscriptionInfo.hasActiveTrialOffer ? .trial : .subscribed
+            }
+        }
+    }
+
+    var hasActiveSubscription: Bool {
+        switch self {
+        case .subscribed, .trial, .expiring:
+            return true
+        case .expired, .activating:
+            return false
+        }
+    }
+
+    var showsDevices: Bool {
+        self != .activating
+    }
+
+    var showsSubscriptionManagement: Bool {
+        self != .activating
+    }
+}
+
 /// Status for the cancel-downgrade overlay
 enum CancelDowngradeOverlayStatus {
     case planChangeInProgress
@@ -40,11 +103,17 @@ enum CancelDowngradeOverlayStatus {
 }
 
 final class SubscriptionSettingsViewModel: ObservableObject {
+    struct OnboardingRefreshContext: Equatable {
+        let presentationState: SubscriptionSettingsPresentationState
+        let entitlementStatus: EntitlementStatus?
+    }
+
 
     private let subscriptionManager: SubscriptionManager
     private let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
     private var signOutObserver: Any?
     private var subscriptionChangeObserver: Any?
+    private var entitlementsChangeObserver: Any?
     private let featureFlagger: FeatureFlagger
     let internalUserDecider: InternalUserDecider
     let wideEvent: WideEventManaging
@@ -56,6 +125,8 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     private var shouldRefreshAfterStripePortal = false
     let withdrawal: SubscriptionWithdrawalModel
     private var withdrawalCancellable: AnyCancellable?
+    private var subscriptionRefreshGeneration = 0
+    private var entitlementRefreshGeneration = 0
 
     private var externalAllowedDomains = ["stripe.com"]
 
@@ -72,6 +143,8 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         var isShowingUpgradeView: Bool = false
         var pendingUpgradeTier: String?
         var subscriptionInfo: DuckDuckGoSubscription?
+        var hasCompletedSubscriptionLookup: Bool = false
+        var entitlementStatus: EntitlementStatus?
         var isLoadingSubscriptionInfo: Bool = false
         var cancelPendingDowngradeDetails: String?
         var cancelDowngradeTransactionStatus: CancelDowngradeOverlayStatus?
@@ -89,8 +162,28 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         var learnMoreViewModel: SubscriptionExternalLinkViewModel
 
         let featureFlagger: FeatureFlagger
+        private let initialPresentationState: SubscriptionSettingsPresentationState
 
-        init(faqURL: URL, learnMoreURL: URL, userScriptsDependencies: DefaultScriptSourceProvider.Dependencies, featureFlagger: FeatureFlagger) {
+        var presentationState: SubscriptionSettingsPresentationState {
+            guard hasCompletedSubscriptionLookup else { return initialPresentationState }
+            guard let subscriptionInfo else { return .activating }
+            guard subscriptionInfo.status != .expired, subscriptionInfo.status != .inactive else { return .expired }
+            guard let entitlementStatus else { return .activating }
+            return SubscriptionSettingsPresentationState(subscriptionInfo: subscriptionInfo,
+                                                         hasAnyEntitlements: entitlementStatus.hasAnyEntitlements)
+        }
+
+        var onboardingRefreshContext: OnboardingRefreshContext {
+            OnboardingRefreshContext(presentationState: presentationState,
+                                     entitlementStatus: entitlementStatus)
+        }
+
+        init(initialConfiguration: SubscriptionSettingsViewConfiguration,
+             faqURL: URL,
+             learnMoreURL: URL,
+             userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
+             featureFlagger: FeatureFlagger) {
+            self.initialPresentationState = SubscriptionSettingsPresentationState(initialConfiguration: initialConfiguration)
             self.featureFlagger = featureFlagger
             self.faqViewModel = SubscriptionExternalLinkViewModel(url: faqURL, userScriptsDependencies: userScriptsDependencies, featureFlagger: featureFlagger)
             self.learnMoreViewModel = SubscriptionExternalLinkViewModel(url: learnMoreURL, userScriptsDependencies: userScriptsDependencies, featureFlagger: featureFlagger)
@@ -111,7 +204,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         case setup(SubscriptionOnboardingProgress)
     }
 
-    /// Whether the "Continue Setup" card and re-entry flow are available, and the checklist to show if so. See `refreshOnboardingState(hasActiveSubscription:isPIRAvailable:)`.
+    /// Whether the "Continue Setup" card and re-entry flow are available, and the checklist to show if so. See `refreshOnboardingState(isPIRAvailable:)`.
     @Published private(set) var onboardingSetupState: OnboardingSetupState = .hidden
 
     var onboardingPersistor: SubscriptionOnboardingProgressPersistor {
@@ -122,7 +215,9 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     /// Returns the tier badge variant to display, or nil if badge should not be shown
     var tierBadgeToDisplay: TierBadgeView.Variant? {
-        guard let tier = state.subscriptionInfo?.tier else { return nil }
+        guard !isResolvingSubscriptionManagement,
+              state.presentationState != .activating,
+              let tier = state.subscriptionInfo?.tier else { return nil }
         switch tier {
         case .plus: return .plus
         case .pro: return .pro
@@ -133,7 +228,9 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     /// Requirements:
     /// - Subscription is active
     var shouldShowViewAllPlans: Bool {
-        guard let subscriptionInfo = state.subscriptionInfo,
+        guard !isResolvingSubscriptionManagement,
+              state.presentationState.hasActiveSubscription,
+              let subscriptionInfo = state.subscriptionInfo,
               subscriptionInfo.isActive else {
             return false
         }
@@ -146,13 +243,21 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     /// - No pending plan (don't show upgrade if downgrade is scheduled)
     /// - Backend reports available upgrades
     var shouldShowUpgrade: Bool {
-        guard let subscriptionInfo = state.subscriptionInfo,
+        guard !isResolvingSubscriptionManagement,
+              state.presentationState.hasActiveSubscription,
+              let subscriptionInfo = state.subscriptionInfo,
               subscriptionInfo.isActive else {
             return false
         }
         // Don't show upgrade if there's a pending plan (downgrade scheduled)
         guard subscriptionInfo.pendingPlans?.isEmpty ?? true else { return false }
         return firstAvailableUpgradeTier != nil
+    }
+
+    var isResolvingSubscriptionManagement: Bool {
+        state.isLoadingSubscriptionInfo ||
+            !state.hasCompletedSubscriptionLookup ||
+            (state.subscriptionInfo?.isActive == true && state.entitlementStatus == nil)
     }
 
     /// Returns the first available upgrade tier name, sorted by order (lowest order first)
@@ -222,7 +327,8 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     private let keyValueStorage: KeyValueStoring
 
-    init(subscriptionManager: SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
+    init(initialConfiguration: SubscriptionSettingsViewConfiguration,
+         subscriptionManager: SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          internalUserDecider: InternalUserDecider = AppDependencyProvider.shared.internalUserDecider,
          wideEvent: WideEventManaging = AppDependencyProvider.shared.wideEvent,
@@ -252,7 +358,11 @@ final class SubscriptionSettingsViewModel: ObservableObject {
             wideEvent: wideEvent).subscriptionFlowsExecuter
         let subscriptionFAQURL = subscriptionManager.url(for: .faq)
         let learnMoreURL = subscriptionFAQURL.appendingPathComponent("adding-email")
-        self.state = State(faqURL: subscriptionFAQURL, learnMoreURL: learnMoreURL, userScriptsDependencies: userScriptsDependencies, featureFlagger: featureFlagger)
+        self.state = State(initialConfiguration: initialConfiguration,
+                           faqURL: subscriptionFAQURL,
+                           learnMoreURL: learnMoreURL,
+                           userScriptsDependencies: userScriptsDependencies,
+                           featureFlagger: featureFlagger)
         self.usesUnifiedFeedbackForm = subscriptionManager.isUserAuthenticated
         self.keyValueStorage = keyValueStorage
         setupNotificationObservers()
@@ -274,16 +384,20 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     /// Refreshes `onboardingSetupState`. Call on first appear, and again once the onboarding flow finishes —
     /// a step completed there can change what the card shows.
     @MainActor
-    func refreshOnboardingState(hasActiveSubscription: Bool, isPIRAvailable: Bool) async {
+    func refreshOnboardingState(isPIRAvailable: Bool) async {
+        let refreshContext = state.onboardingRefreshContext
         let isEnabled = SubscriptionOnboardingExperiment.isSettingsReEntryEnabled(
             using: featureFlagger,
             hasStartedFlow: onboardingPersistor.postCheckoutFlowStartedAt != nil,
-            hasActiveSubscription: hasActiveSubscription)
+            hasActiveSubscription: refreshContext.presentationState.hasActiveSubscription)
         guard isEnabled else {
             onboardingSetupState = .hidden
             return
         }
-        let entitlement = await subscriptionManager.getAllEntitlementStatus()
+        guard let entitlement = refreshContext.entitlementStatus else {
+            onboardingSetupState = .hidden
+            return
+        }
         // Once fully done, a Duck.ai toggle flip in Settings shouldn't resurrect or alter the checklist.
         let checklist = SubscriptionOnboardingChecklistItem.checklist(isPIRAvailable: isPIRAvailable, entitlement: entitlement)
         let currentPercentage = SubscriptionOnboardingChecklistItem.completionPercentage(completed: onboardingPersistor.completedItems, checklist: checklist)
@@ -294,6 +408,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                                                       isPIRAvailable: isPIRAvailable,
                                                       entitlement: entitlement,
                                                       duckAIChatStatus: duckAIChatStatus)
+        guard !Task.isCancelled, state.onboardingRefreshContext == refreshContext else { return }
         onboardingSetupState = progress.checklist.isEmpty ? .hidden : .setup(progress)
     }
 
@@ -326,26 +441,37 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         Logger.subscription.log("Fetch and update subscription details")
         guard subscriptionManager.isUserAuthenticated else { return false }
 
+        subscriptionRefreshGeneration += 1
+        let refreshGeneration = subscriptionRefreshGeneration
         state.isLoadingSubscriptionInfo = loadingIndicator
 
         do {
-            guard let subscription = try await subscriptionManager.getSubscription(forceRefresh: forceRefresh) else {
+            let subscription = try await subscriptionManager.getSubscription(forceRefresh: forceRefresh)
+            guard refreshGeneration == subscriptionRefreshGeneration else { return false }
+
+            state.isLoadingSubscriptionInfo = false
+            state.hasCompletedSubscriptionLookup = true
+
+            guard let subscription else {
                 Logger.subscription.log("No subscription available — resetting subscription state")
-                state.isLoadingSubscriptionInfo = false
                 state.subscriptionInfo = nil
+                state.entitlementStatus = nil
                 state.subscriptionDetails = ""
                 state.cancelPendingDowngradeDetails = nil
                 return false
             }
-            state.isLoadingSubscriptionInfo = false
+            state.subscriptionInfo = subscription
             updateSubscriptionsStatusMessage(subscription: subscription,
                                              date: subscription.expiresOrRenewsAt,
                                              product: subscription.productId,
                                              billingPeriod: subscription.billingPeriod)
+            await refreshEntitlements()
             return true
         } catch {
+            guard refreshGeneration == subscriptionRefreshGeneration else { return false }
             Logger.subscription.error("Failed to fetch subscription details: \(error, privacy: .public)")
             state.isLoadingSubscriptionInfo = false
+            state.hasCompletedSubscriptionLookup = true
             return false
         }
     }
@@ -504,12 +630,29 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 _ = await self?.fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
             }
         }
+
+        entitlementsChangeObserver = NotificationCenter.default.addObserver(forName: .entitlementsDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { [weak self] in
+                await self?.refreshEntitlements()
+            }
+        }
     }
 
     @MainActor
-    private func updateSubscriptionsStatusMessage(subscription: DuckDuckGoSubscription, date: Date, product: String, billingPeriod: DuckDuckGoSubscription.BillingPeriod) {
+    private func refreshEntitlements() async {
+        entitlementRefreshGeneration += 1
+        let refreshGeneration = entitlementRefreshGeneration
+        let entitlementStatus = await subscriptionManager.getAllEntitlementStatus()
+        guard refreshGeneration == entitlementRefreshGeneration else { return }
+        state.entitlementStatus = entitlementStatus
+    }
+
+    @MainActor
+    private func updateSubscriptionsStatusMessage(subscription: DuckDuckGoSubscription,
+                                                  date: Date,
+                                                  product: String,
+                                                  billingPeriod: DuckDuckGoSubscription.BillingPeriod) {
         state.cancelPendingDowngradeDetails = nil
-        state.subscriptionInfo = subscription
 
         // Check for pending plan first (downgrade scheduled) — only show downgrade copy when pending tier differs from current
         if let pendingPlan = subscription.firstPendingPlan,
@@ -699,6 +842,14 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     deinit {
         signOutObserver = nil
         subscriptionChangeObserver = nil
+        entitlementsChangeObserver = nil
+    }
+}
+
+private extension EntitlementStatus {
+
+    var hasAnyEntitlements: Bool {
+        networkProtection || dataBrokerProtection || identityTheftRestoration || identityTheftRestorationGlobal || paidAIChat
     }
 }
 

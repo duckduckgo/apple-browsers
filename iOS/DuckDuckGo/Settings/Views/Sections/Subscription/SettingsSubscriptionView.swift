@@ -253,12 +253,10 @@ struct SettingsSubscriptionView: View {
         disabledFeaturesView
 
         // Renew Subscription (Expired)
-        let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.expired,
-                                                      viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                      settingsViewModel: settingsViewModel,
-                                                      viewPlans: {
-            subscriptionNavigationCoordinator.shouldPushSubscriptionWebView = true
-        })
+        let settingsView = SubscriptionSettingsViewV2(viewModel: SubscriptionSettingsViewModel(initialConfiguration: .expired,
+                                                                                                onboardingKeyValueStore: settingsViewModel.keyValueStore,
+                                                                                                userScriptsDependencies: settingsViewModel.userScriptsDependencies),
+                                                      settingsViewModel: settingsViewModel)
             .environmentObject(subscriptionNavigationCoordinator)
         NavigationLink(destination: settingsView) {
             SettingsCellView(
@@ -275,14 +273,10 @@ struct SettingsSubscriptionView: View {
         Group {
         disabledFeaturesView
             // Subscribe with Win-back offer
-            let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.expired,
-                                                          viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                          settingsViewModel: settingsViewModel,
-                                                          takeWinBackOffer: {
-                PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsCTAClicked)
-                subscriptionNavigationCoordinator.redirectURLComponents = winBackURLComponents
-                subscriptionNavigationCoordinator.shouldPushSubscriptionWebView = true
-            }).onFirstAppear {
+            let settingsView = SubscriptionSettingsViewV2(viewModel: SubscriptionSettingsViewModel(initialConfiguration: .expired,
+                                                                                                    onboardingKeyValueStore: settingsViewModel.keyValueStore,
+                                                                                                    userScriptsDependencies: settingsViewModel.userScriptsDependencies),
+                                                          settingsViewModel: settingsViewModel).onFirstAppear {
                 PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
             }
                 .environmentObject(subscriptionNavigationCoordinator)
@@ -305,12 +299,10 @@ struct SettingsSubscriptionView: View {
         disabledFeaturesView
 
         // Renew Subscription (Expired)
-        let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.activating,
-                                                      viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                      settingsViewModel: settingsViewModel,
-                                                      viewPlans: {
-            subscriptionNavigationCoordinator.shouldPushSubscriptionWebView = true
-        })
+        let settingsView = SubscriptionSettingsViewV2(viewModel: SubscriptionSettingsViewModel(initialConfiguration: .activating,
+                                                                                                onboardingKeyValueStore: settingsViewModel.keyValueStore,
+                                                                                                userScriptsDependencies: settingsViewModel.userScriptsDependencies),
+                                                      settingsViewModel: settingsViewModel)
             .environmentObject(subscriptionNavigationCoordinator)
         NavigationLink(destination: settingsView) {
             SettingsCellView(
@@ -418,9 +410,10 @@ struct SettingsSubscriptionView: View {
         }
 
         let isActiveTrialOffer = settingsViewModel.state.subscription.isActiveTrialOffer
-        let configuration: SubscriptionSettingsViewConfiguration = isActiveTrialOffer ? .trial : .subscribed
-        NavigationLink(destination: LazyView(SubscriptionSettingsViewV2(configuration: configuration,
-                                                                        viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
+        let initialConfiguration: SubscriptionSettingsViewConfiguration = isActiveTrialOffer ? .trial : .subscribed
+        NavigationLink(destination: LazyView(SubscriptionSettingsViewV2(viewModel: SubscriptionSettingsViewModel(initialConfiguration: initialConfiguration,
+                                                                                                                  onboardingKeyValueStore: settingsViewModel.keyValueStore,
+                                                                                                                  userScriptsDependencies: settingsViewModel.userScriptsDependencies),
                                                                         settingsViewModel: settingsViewModel))
             .environmentObject(subscriptionNavigationCoordinator)
         ) {

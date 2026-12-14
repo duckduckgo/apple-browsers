@@ -50,8 +50,6 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         mockDelegate = MockAIChatOmnibarControllerDelegate()
         mockTabOpener = MockAIChatTabOpener()
         featureFlagger = MockFeatureFlagger()
-        // The tab-attachment limit defaults on in production; reflect that baseline in the tests.
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
         searchPreferencesPersistor = AIChatMockSearchPreferencesPersistor()
         mockPreferences = MockAIChatPreferencesPersisting()
         mockModelsService = MockAIChatModelsProviding()
@@ -1007,7 +1005,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenSubmitWithTabAttachmentsAtCap_ThenSubmitProceeds() async {
         // At exactly the cap (3, not over), submit must proceed even with the picker enabled.
-        featureFlagger.enabledFeatureFlags = [.aiChatPageContext, .aiChatOmnibarAttachMoreTabs, .aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContext, .aiChatOmnibarAttachMoreTabs]
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-1"))
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-2"))
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-3"))
@@ -1201,7 +1199,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     // MARK: - Pasted text
 
     private func enablePasteText() {
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatOmnibarTools, .aiChatPasteText]
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarTools, .aiChatPasteText]
     }
 
     private var activeSharedState: AddressBarSharedTextState? {
@@ -3654,7 +3652,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
     func testIsOmnibarScreenshotEnabledFollowsTheFlag() {
         XCTAssertFalse(controller.isOmnibarScreenshotEnabled)
 
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatOmnibarScreenshot]
+        featureFlagger.enabledFeatureFlags = [.aiChatOmnibarScreenshot]
         XCTAssertTrue(controller.isOmnibarScreenshotEnabled)
     }
 

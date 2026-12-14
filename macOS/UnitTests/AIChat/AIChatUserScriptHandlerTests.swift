@@ -2064,13 +2064,11 @@ struct AIChatUserScriptHandlerTests {
 
     private func makeFeatureFlagger(aiChatSyncEnabled: Bool = false,
                                     aiChatNativeStorageEnabled: Bool = false,
-                                    aiChatNativeVoicePermissionFlowEnabled: Bool = false,
-                                    aiChatTabAttachmentLimitEnabled: Bool = false) -> MockFeatureFlagger {
+                                    aiChatNativeVoicePermissionFlowEnabled: Bool = false) -> MockFeatureFlagger {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub["aiChatSync"] = aiChatSyncEnabled
         featureFlagger.featuresStub["aiChatNativeStorage"] = aiChatNativeStorageEnabled
         featureFlagger.featuresStub["aiChatNativeVoicePermissionFlow"] = aiChatNativeVoicePermissionFlowEnabled
-        featureFlagger.featuresStub["aiChatTabAttachmentLimit"] = aiChatTabAttachmentLimitEnabled
         return featureFlagger
     }
 
@@ -2567,9 +2565,9 @@ struct AIChatUserScriptHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("When aiChatTabAttachmentLimit is enabled, attachmentLimits.tabs carries the native cap", .timeLimit(.minutes(1)))
-    func testWhenTabAttachmentLimitEnabledThenAttachmentLimitsCarriesTabCap() {
-        let featureFlagger = makeFeatureFlagger(aiChatTabAttachmentLimitEnabled: true)
+    @Test("attachmentLimits.tabs carries the native cap", .timeLimit(.minutes(1)))
+    func testAttachmentLimitsCarriesTabCap() {
+        let featureFlagger = makeFeatureFlagger()
         let handler = AIChatMessageHandler(featureFlagger: featureFlagger,
                                            promptHandler: AIChatPromptHandler.shared,
                                            installDateProvider: { nil },
@@ -2578,18 +2576,6 @@ struct AIChatUserScriptHandlerTests {
         let config = handler.getNativeConfigValues(isFireWindow: false)
 
         #expect(config.attachmentLimits?.tabs?.maxAttached == AIChatOmnibarController.maxTabAttachments)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("When aiChatTabAttachmentLimit is disabled, attachmentLimits is omitted", .timeLimit(.minutes(1)))
-    func testWhenTabAttachmentLimitDisabledThenAttachmentLimitsIsNil() {
-        let featureFlagger = makeFeatureFlagger(aiChatTabAttachmentLimitEnabled: false)
-        let handler = AIChatMessageHandler(featureFlagger: featureFlagger,
-                                           promptHandler: AIChatPromptHandler.shared,
-                                           installDateProvider: { nil },
-                                           installTypeProvider: { .new })
-
-        #expect(handler.getNativeConfigValues(isFireWindow: false).attachmentLimits == nil)
     }
 
     // MARK: - voiceChatStartFailed flag gating

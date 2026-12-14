@@ -325,7 +325,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
     def testWhenThePullRequestIsOpenedThenItsDescriptionLinksTheTranslationsTaskAndTheTechDesign(self):
         self.run_import()
 
-        self.assertTrue(self.body(0).startswith(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\nTech Design URL: '))
+        self.assertTrue(self.body(0).startswith(f'Asana: {TRANSLATIONS_TASK_URL}\nTech Design URL: '))
 
     def testWhenReimportUpdatesAnOpenPullRequestThenItKeepsItsTaskLink(self):
         first = self.run_import()
@@ -335,8 +335,16 @@ class ReleaseImportScriptTests(unittest.TestCase):
             '--reimport', existing_pr=f"OPEN {first['pr_url']}", imported='"a" = "A";\n', task_url='https://app.asana.com/0/0/2000/f'
         )
 
-        self.assertIn(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\n', self.body(1))
+        self.assertIn(f'Asana: {TRANSLATIONS_TASK_URL}\n', self.body(1))
         self.assertNotIn('2000', self.body(1))
+
+    def testWhenReimportUpdatesAnOpenPullRequestWithALegacyTaskLinkThenItKeepsThatLink(self):
+        legacy_url = 'https://app.asana.com/0/0/3000/f'
+        (self.stub_dir / 'open_pr_body.md').write_text(f'Asana:\r\nTask/Issue URL: {legacy_url}\r\n', encoding='utf-8')
+
+        self.run_import('--reimport', existing_pr='OPEN https://github.com/duckduckgo/apple-browsers/pull/1')
+
+        self.assertTrue(self.body(0).startswith(f'Asana: {legacy_url}\n'))
 
     def testWhenReimportUpdatesAnOpenPullRequestWithoutATaskLinkThenItLinksTheTranslationsTask(self):
         (self.stub_dir / 'open_pr_body.md').write_text('Task/Issue URL:\r\nTech Design URL: https://app.asana.com/0/0/1/f\r\n', encoding='utf-8')
@@ -344,7 +352,7 @@ class ReleaseImportScriptTests(unittest.TestCase):
         outputs = self.run_import('--reimport', existing_pr='OPEN https://github.com/duckduckgo/apple-browsers/pull/1')
 
         self.assertEqual(outputs['outcome'], 'pr_updated')
-        self.assertIn(f'Task/Issue URL: {TRANSLATIONS_TASK_URL}\n', self.body(0))
+        self.assertIn(f'Asana: {TRANSLATIONS_TASK_URL}\n', self.body(0))
 
     def testWhenReimportFindsNothingNewThenTheSupersededOpenPullRequestIsClosed(self):
         first = self.run_import(imported='"a" = "A";\n"b" = "B2";\n')

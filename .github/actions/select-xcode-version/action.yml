@@ -16,5 +16,7 @@ runs:
   steps:
     - id: select-xcode
       shell: bash
+      env:
+        XCODE_VERSION_INPUT: ${{ inputs.xcode-version }}
       run: |
-        ${{ github.action_path }}/select_xcode_version.sh "${{ inputs.xcode-version }}"
+        "${{ github.action_path }}/select_xcode_version.sh" "$XCODE_VERSION_INPUT"

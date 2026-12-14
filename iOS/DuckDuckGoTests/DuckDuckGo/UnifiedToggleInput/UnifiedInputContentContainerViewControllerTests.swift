@@ -31,56 +31,30 @@ import XCTest
 @MainActor
 final class UnifiedInputContentContainerViewControllerTests: XCTestCase {
 
-    func testScrollableEscapeHatchKeepsItsImplementationUntilTheContainerIsRecreated() {
-        let isSupportedOS: Bool
-        if #available(iOS 16.4, *) {
-            isSupportedOS = true
-        } else {
-            isSupportedOS = false
-        }
-        for initiallyEnabled in [false, true] {
-            let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: initiallyEnabled ? [.scrollableEscapeHatch] : [])
-            let controller = UnifiedInputContentContainerViewController(
-                switchBarHandler: MockUnifiedInputSwitchBarHandler(), featureFlagger: featureFlagger)
-            XCTAssertEqual(controller.usesScrollableEscapeHatch, isSupportedOS && initiallyEnabled)
+    func testEscapeHatchHandoffTracksVisibleContent() {
+        let handler = MockUnifiedInputSwitchBarHandler()
+        let controller = UnifiedInputContentContainerViewController(switchBarHandler: handler)
+        XCTAssertFalse(controller.isShowingEscapeHatchContent)
 
-            featureFlagger.enabledFeatureFlags = initiallyEnabled ? [] : [.scrollableEscapeHatch]
-            featureFlagger.triggerUpdate()
-            XCTAssertEqual(controller.usesScrollableEscapeHatch, isSupportedOS && initiallyEnabled)
+        controller.setEscapeHatch(.preview(title: "Website", subtitle: "", tabType: .regular,
+                                           domain: nil, targetTab: Tab(), tabCount: 1,
+                                           keyValueStore: MockKeyValueFileStore()))
+        XCTAssertTrue(controller.isShowingEscapeHatchContent)
 
-            let nextController = UnifiedInputContentContainerViewController(
-                switchBarHandler: MockUnifiedInputSwitchBarHandler(), featureFlagger: featureFlagger)
-            XCTAssertEqual(nextController.usesScrollableEscapeHatch, isSupportedOS && !initiallyEnabled)
-        }
-    }
+        handler.currentText = "query"
+        handler.hasUserInteractedWithText = true
+        XCTAssertFalse(controller.isShowingEscapeHatchContent)
 
-    func testEscapeHatchHandoffTracksVisibleContentWithEitherFlagState() {
-        for isScrollableEscapeHatchEnabled in [false, true] {
-            let handler = MockUnifiedInputSwitchBarHandler()
-            let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: isScrollableEscapeHatchEnabled ? [.scrollableEscapeHatch] : [])
-            let controller = UnifiedInputContentContainerViewController(switchBarHandler: handler, featureFlagger: featureFlagger)
-            XCTAssertFalse(controller.isShowingEscapeHatchContent)
+        handler.currentText = ""
+        XCTAssertTrue(controller.isShowingEscapeHatchContent)
 
-            controller.setEscapeHatch(.preview(title: "Website", subtitle: "", tabType: .regular,
-                                               domain: nil, targetTab: Tab(), tabCount: 1,
-                                               keyValueStore: MockKeyValueFileStore()))
-            XCTAssertTrue(controller.isShowingEscapeHatchContent)
+        handler.isFireTab = true
+        XCTAssertFalse(controller.isShowingEscapeHatchContent)
+        handler.isFireTab = false
+        XCTAssertTrue(controller.isShowingEscapeHatchContent)
 
-            handler.currentText = "query"
-            handler.hasUserInteractedWithText = true
-            XCTAssertFalse(controller.isShowingEscapeHatchContent)
-
-            handler.currentText = ""
-            XCTAssertTrue(controller.isShowingEscapeHatchContent)
-
-            handler.isFireTab = true
-            XCTAssertFalse(controller.isShowingEscapeHatchContent)
-            handler.isFireTab = false
-            XCTAssertTrue(controller.isShowingEscapeHatchContent)
-
-            controller.setEscapeHatch(nil)
-            XCTAssertFalse(controller.isShowingEscapeHatchContent)
-        }
+        controller.setEscapeHatch(nil)
+        XCTAssertFalse(controller.isShowingEscapeHatchContent)
     }
 
     func testDuckAISuggestionsDidRequestSyncSetup_RequestsSyncSetupOnDelegate() {
@@ -94,10 +68,36 @@ final class UnifiedInputContentContainerViewControllerTests: XCTestCase {
 
         XCTAssertEqual(delegate.syncSetupRequestCount, 1)
     }
+
+    func testEmbeddedPageMessageInteraction_ForwardsToDelegate() {
+        let delegate = MockUnifiedInputContentContainerDelegate()
+        let viewController = UnifiedInputContentContainerViewController(
+            switchBarHandler: MockUnifiedInputSwitchBarHandler()
+        )
+        viewController.delegate = delegate
+
+        viewController.newTabPage(RedesignedNewTabPageViewController(blocks: [], returnSettings: NewTabPageReturnSettings.makeForTests()), didInteractWithMessage: .callToAction)
+
+        XCTAssertEqual(delegate.messageInteractions, [.callToAction])
+    }
+
+    func testEmbeddedPageFavoritesExpansionChange_ForwardsToDelegate() {
+        let delegate = MockUnifiedInputContentContainerDelegate()
+        let viewController = UnifiedInputContentContainerViewController(
+            switchBarHandler: MockUnifiedInputSwitchBarHandler()
+        )
+        viewController.delegate = delegate
+
+        viewController.newTabPageDidChangeFavoritesExpansion(RedesignedNewTabPageViewController(blocks: [], returnSettings: NewTabPageReturnSettings.makeForTests()))
+
+        XCTAssertEqual(delegate.favoritesExpansionChangeCount, 1)
+    }
 }
 
 private final class MockUnifiedInputContentContainerDelegate: UnifiedInputContentContainerViewControllerDelegate {
     private(set) var syncSetupRequestCount = 0
+    private(set) var messageInteractions: [NewTabPageMessageInteraction] = []
+    private(set) var favoritesExpansionChangeCount = 0
 
     func unifiedInputEditingStateDidSubmitQuery(_ query: String) {}
     func unifiedInputEditingStateDidSelectSearchDuckDuckGo(query: String) {}
@@ -114,6 +114,14 @@ private final class MockUnifiedInputContentContainerDelegate: UnifiedInputConten
 
     func unifiedInputEditingStateDidRequestSyncSetup() {
         syncSetupRequestCount += 1
+    }
+
+    func unifiedInputEditingStateDidInteractWithMessage(_ interaction: NewTabPageMessageInteraction) {
+        messageInteractions.append(interaction)
+    }
+
+    func unifiedInputEditingStateDidChangeFavoritesExpansion() {
+        favoritesExpansionChangeCount += 1
     }
 }
 

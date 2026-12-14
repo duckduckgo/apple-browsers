@@ -35,7 +35,8 @@ final class AsyncHeadlessWebViewSettingsTests: XCTestCase {
         XCTAssertTrue(result.contains(baseURL.host!))
         XCTAssertTrue(result.contains("checkout.stripe.com"))
         XCTAssertTrue(result.contains("billing.stripe.com"))
-        XCTAssertEqual(3, result.count)
+        XCTAssertTrue(result.contains("js.stripe.com"))
+        XCTAssertEqual(4, result.count)
     }
 
     func testAllowedDomainsContainsCustomBaseURLHostWhenInternalUserModeDisabled() async throws {
@@ -50,7 +51,8 @@ final class AsyncHeadlessWebViewSettingsTests: XCTestCase {
         XCTAssertTrue(result.contains(baseURL.host!))
         XCTAssertTrue(result.contains("checkout.stripe.com"))
         XCTAssertTrue(result.contains("billing.stripe.com"))
-        XCTAssertEqual(3, result.count)
+        XCTAssertTrue(result.contains("js.stripe.com"))
+        XCTAssertEqual(4, result.count)
     }
 
     func testAllowedDomainsContainsBaseURLHostAndDUORequiredHostsWhenInternalUserModeEnabled() async throws {
@@ -66,6 +68,7 @@ final class AsyncHeadlessWebViewSettingsTests: XCTestCase {
         XCTAssertTrue(result.contains(baseURL.host!))
         XCTAssertTrue(result.contains("checkout.stripe.com"))
         XCTAssertTrue(result.contains("billing.stripe.com"))
+        XCTAssertTrue(result.contains("js.stripe.com"))
 
         domainsRequiredForDUOAuthentication.forEach { duoDomain in
             XCTAssertTrue(result.contains(duoDomain))

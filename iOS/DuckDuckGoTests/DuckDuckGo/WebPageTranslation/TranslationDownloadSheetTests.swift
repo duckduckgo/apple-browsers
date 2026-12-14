@@ -28,7 +28,7 @@ final class TranslationDownloadSheetTests: XCTestCase {
                                                  locale: Locale(identifier: "en_US"))
 
         XCTAssertEqual(text.title, "Download Language Pack?")
-        XCTAssertEqual(text.message, "This one-time download lets you translate pages in this language privately on your device.")
+        XCTAssertEqual(text.message, "This one-time download lets you translate pages privately on your device.")
         XCTAssertEqual(text.language, "Language: Spanish → English")
         XCTAssertEqual(text.size, "Download size: 23 MB")
     }

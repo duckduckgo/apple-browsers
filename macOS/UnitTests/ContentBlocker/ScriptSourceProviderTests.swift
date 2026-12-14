@@ -110,7 +110,8 @@ final class ScriptSourceProviderTests: XCTestCase {
             dockCustomization: DockCustomizerMock(),
             reinstallUserDetection: MockReinstallingUserDetecting(),
             installDateProvider: { Date() },
-            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder()
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            selectionToolsAvailability: .unavailable
         )
 
         let cohorts = try XCTUnwrap(sourceProvider.currentCohorts)

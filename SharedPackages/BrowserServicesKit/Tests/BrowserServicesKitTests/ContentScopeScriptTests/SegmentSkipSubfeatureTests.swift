@@ -30,6 +30,7 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
 
     private var preferences: SegmentSkipPreferences!
     private var isFeatureFlagOn = true
+    private var mayHaveSegments: (String) -> Bool = { _ in true }
 
     override func setUp() async throws {
         try await super.setUp()
@@ -42,7 +43,7 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
         XCTFail("Unexpected lookup")
         throw URLError(.badURL)
     })) -> Subfeature {
-        Subfeature(segmentsProvider: provider, preferences: preferences, isFeatureFlagOn: { self.isFeatureFlagOn })
+        Subfeature(segmentsProvider: provider, preferences: preferences, isFeatureFlagOn: { self.isFeatureFlagOn }, mayHaveSegments: { self.mayHaveSegments($0) })
     }
 
     private func getSegments(_ subfeature: Subfeature, params: [String: any Sendable]) async throws -> [SegmentSkipSegmentsProvider.Segment] {
@@ -104,6 +105,15 @@ final class SegmentSkipSubfeatureTests: XCTestCase {
         preferences.setting = .off
         let segments = try await getSegments(makeSubfeature(), params: ["videoID": "dQw4w9WgXcQ"])
         XCTAssertEqual(segments, [])
+    }
+
+    func testGetSegmentsAnswersEmptyWithoutLookupWhenVideoIsNotInPrefixList() async throws {
+        preferences.setting = .always
+        var checkedVideoIDs: [String] = []
+        mayHaveSegments = { checkedVideoIDs.append($0); return false }
+        let segments = try await getSegments(makeSubfeature(), params: ["videoID": "dQw4w9WgXcQ"])
+        XCTAssertEqual(segments, [])
+        XCTAssertEqual(checkedVideoIDs, ["dQw4w9WgXcQ"])
     }
 
     func testGetSegmentsIgnoresCategoriesSentByThePage() async throws {

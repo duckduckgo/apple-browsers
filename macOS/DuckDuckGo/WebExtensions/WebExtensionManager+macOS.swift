@@ -146,6 +146,7 @@ enum WebExtensionManagerFactory {
                 presenter: ChromeWebStorePresenter(windowProvider: { NSApp.keyWindow ?? NSApp.mainWindow }, themeManager: themeManager),
                 internalSiteHandler: internalSiteHandler,
                 isUpdateDiscoveryEnabled: { featureFlagger.isFeatureOn(.webExtensionUpdateDiscovery) },
+                isUpdatePermissionsPromptEnabled: { featureFlagger.isFeatureOn(.webExtensionUpdatePermissionsPrompt) },
                 updateApplicationPolicy: updateApplicationPolicy,
                 updateApplicationActivityUpdates: updateActivity)
             internalSiteHandler.dataSource = manager
@@ -184,6 +185,9 @@ enum WebExtensionManagerFactory {
                 featureFlagger.isFeatureOn(.cpmStableBaseURL)
             },
             isCPMUpgradeBeforeLoadEnabled: featureFlagger.isFeatureOn(.cpmUpgradeBeforeLoad),
+            isUpdatePermissionsPromptEnabled: {
+                featureFlagger.isFeatureOn(.webExtensionUpdatePermissionsPrompt)
+            },
             handlerProvider: WebExtensionHandlerProvider(
                 privacyConfigurationManager: privacyConfigurationManager,
                 autoconsentPreferences: autoconsentPreferences,
@@ -222,5 +226,15 @@ enum WebExtensionManagerFactory {
         )
 
         return manager
+    }
+}
+
+extension WebExtensionManaging {
+
+    /// Whether the user installed at least one web extension, enabled or not.
+    /// Extensions bundled with the app don't count.
+    @available(macOS 15.4, *)
+    var hasUserInstalledExtensions: Bool {
+        webExtensionIdentifiers.contains { installedExtension(identifier: $0)?.isEmbedded == false }
     }
 }

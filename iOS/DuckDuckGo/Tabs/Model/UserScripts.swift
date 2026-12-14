@@ -27,6 +27,7 @@ import Foundation
 import FoundationExtensions
 import os.log
 import PrivacyConfig
+import SegmentSkipPrefixList
 import SERPSettings
 import SitePermissions
 import SpecialErrorPages
@@ -79,7 +80,7 @@ final class UserScripts: UserScriptsProvider {
 
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let contentScopeProperties: ContentScopeProperties
-    private let isolatedConfigGenerator: ContentScopePrivacyConfigurationJSONGenerator
+    private let isolatedConfigGenerator: BrowserUiLockConfigPatch
     private var pageTranslationSourceCache: String?
 
     init(with sourceProvider: ScriptSourceProviding,
@@ -105,7 +106,8 @@ final class UserScripts: UserScriptsProvider {
                                                                           debugSettings: aiChatDebugSettings)
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
-                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
+                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                        mayHaveSegments: sourceProvider.segmentSkipPrefixList.mayHaveSegments(videoID:))
         self.mediaCaptureUserScript = mediaCaptureUserScript
         self.geolocationUserScript = sitePermissionsEnabled ? geolocationUserScript : nil
 
@@ -115,9 +117,13 @@ final class UserScripts: UserScriptsProvider {
         loginFormDetectionScript = sourceProvider.loginDetectionEnabled ? LoginFormDetectionUserScript() : nil
         privacyConfigurationManager = sourceProvider.privacyConfigurationManager
         contentScopeProperties = sourceProvider.contentScopeProperties
-        isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
-                                                                                    + [PrivacyFeature.aiChatBrowserTools.rawValue])
+        // The shared isolated source already has this patch; this one is for the page translation bundle, generated on demand
+        isolatedConfigGenerator = BrowserUiLockConfigPatch(
+            base: ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+                                                               excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                                   + [PrivacyFeature.aiChatBrowserTools.rawValue]),
+            featureFlagger: featureFlagger
+        )
         contentScopeUserScript = ContentScopeUserScript(source: sourceProvider.contentScopeSource,
                                                         allowedNonisolatedFeatures: [PageContextUserScript.featureName, PrintingSubfeature.featureNameValue,
                                                                                      TrackerProtectionSubfeature.featureNameValue, SelectionFrameUserScript.featureName])

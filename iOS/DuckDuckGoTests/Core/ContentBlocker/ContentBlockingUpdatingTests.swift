@@ -60,6 +60,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     let appSettings = AppSettingsMock()
     let configManager = PrivacyConfigurationManagerMock()
     let rulesManager = ContentBlockerRulesManagerMock()
+    let featureFlagger = MockFeatureFlagger()
     var updating: ContentBlockingUpdating!
     let segmentSkipPreferences = SegmentSkipPreferences(store: InMemoryKeyValueStore())
 
@@ -74,8 +75,15 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                                                           internalUserDecider: MockInternalUserDecider(),
                                                                           syncErrorHandler: CapturingAdapterErrorHandler(),
                                                                           webExtensionAvailability: nil,
-                                                                          aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog())),
+                                                                          aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+                                                                          segmentSkipPrefixList: .makeMock()),
+                                           featureFlagger: featureFlagger,
+                                           devicePlatform: PhonePlatform.self,
                                            segmentSkipPreferences: segmentSkipPreferences)
+    }
+
+    private enum PhonePlatform: DevicePlatformProviding {
+        static let isIphone = true
     }
 
     override static func setUp() {
@@ -101,6 +109,54 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             updating.stopUpdates()
         }
     }
+
+    // Every tab of an update shares the isolated source, so the flag reaches pages through an update of its own
+    @MainActor
+    func testToolbarMenuFlagChangesRebuildTheIsolatedSourceWithBrowserUiLockDetection() async throws {
+        defer { updating.stopUpdates() }
+        configManager.currentConfig = Data(#"{"features":{"browserUiLock":{"state":"disabled"}},"unprotectedTemporary":[]}"#.utf8)
+        // As it reads inside the string literal the config is embedded in
+        let enabledState = #"\"state\":\"enabled\""#
+
+        let initial = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) }, skippingBuffered: false)
+        XCTAssertFalse(initial.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+
+        let flagOn = try await assets(after: {
+            featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+            featureFlagger.triggerUpdate()
+        })
+        XCTAssertTrue(flagOn.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+        XCTAssertFalse(flagOn.sourceProvider.contentScopeSource.source.contains(enabledState))
+
+        let unchangedFlag = expectation(description: "No assets for an unchanged flag")
+        unchangedFlag.isInverted = true
+        let subscription = updating.userContentBlockingAssets.dropFirst().sink { _ in unchangedFlag.fulfill() }
+        featureFlagger.triggerUpdate()
+        await fulfillment(of: [unchangedFlag], timeout: 0.5)
+        subscription.cancel()
+
+        let flagOff = try await assets(after: {
+            featureFlagger.enabledFeatureFlags = []
+            featureFlagger.triggerUpdate()
+        })
+        XCTAssertFalse(flagOff.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+    }
+
+    /// The assets published after `change`, skipping the ones already buffered.
+    @MainActor
+    private func assets(after change: () -> Void, skippingBuffered: Bool = true) async throws -> ContentBlockingUpdating.NewContent {
+        let published = expectation(description: "Script assets")
+        var content: ContentBlockingUpdating.NewContent?
+        let subscription = updating.userContentBlockingAssets.dropFirst(skippingBuffered ? 1 : 0).first().sink {
+            content = $0
+            published.fulfill()
+        }
+        defer { subscription.cancel() }
+        change()
+        await fulfillment(of: [published], timeout: 5)
+        return try XCTUnwrap(content)
+    }
+
 
     func testNavigationWaitsForGeolocationOnlyWhenEnabledAndPreservesLegacyContentBlockingWaits() {
         for assetsInstalled in [false, true] {
@@ -879,7 +935,8 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                                          internalUserDecider: MockInternalUserDecider(),
                                                          syncErrorHandler: CapturingAdapterErrorHandler(),
                                                          webExtensionAvailability: nil,
-                                                         aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog())))
+                                                         aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
+                                                         segmentSkipPrefixList: .makeMock()))
     }
 
     static let tracker = KnownTracker(domain: "tracker.com",

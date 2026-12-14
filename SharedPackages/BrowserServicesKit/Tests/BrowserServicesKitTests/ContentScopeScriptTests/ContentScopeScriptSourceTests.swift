@@ -208,11 +208,33 @@ final class ContentScopeScriptSourceTests: XCTestCase {
         XCTAssertEqual(runs, [0, 1])
     }
 
+    // MARK: - Per-update pair
+
+    func testWhenTheIsolatedConfigIsPatchedThenOnlyTheIsolatedSourceEmbedsThePatchedConfig() {
+        let marker = "turned-on-by-the-app"
+        let sources = ContentScopeScriptSources(privacyConfigurationManager: privacyConfigurationManager,
+                                                properties: properties,
+                                                surrogateTrackerData: nil,
+                                                contentScopeExcludedFeatures: [],
+                                                contentScopeIsolatedConfigPatch: { _ in
+            PatchedConfig(privacyConfiguration: Data(#"{"features":{"\#(marker)":{"state":"enabled"}},"unprotectedTemporary":[]}"#.utf8))
+        },
+                                                onFailure: { fatalError("Failed to build the source: \($0)") })
+
+        XCTAssertTrue(sources.contentScopeIsolated.source.contains(marker))
+        XCTAssertFalse(sources.contentScope.source.contains(marker))
+    }
+
     // MARK: - Helpers
+
+    private struct PatchedConfig: CustomisedPrivacyConfigurationJSONGenerating {
+        let privacyConfiguration: Data?
+    }
 
     /// The source as generated before the dead placeholders were removed, with the same replacement pass.
     private func referenceSource(for scriptContext: ContentScopeScriptContext) throws -> String {
-        let config = try XCTUnwrap(String(data: privacyConfigurationManager.currentConfig, encoding: .utf8))
+        // Every injected config gets the native-gated features it has no entry for turned off
+        let config = try XCTUnwrap(String(data: NativeGatedFeatures.disableMissing(in: privacyConfigurationManager.currentConfig), encoding: .utf8))
         let literal = try ContentScopeUserScript.javaScriptStringLiteral(for: config)
         let messagingConfig = WebkitMessagingConfig(webkitMessageHandlerNames: [scriptContext.messagingContextName],
                                                     secret: UUID().uuidString,

@@ -5,6 +5,7 @@
   {"path": "DDGError"},
   {"path": "DebugServer", "scheme": "DebugServer-Package", "testTargets": ["DebugServerTests", "LaunchProfileTests"]},
   {"path": "HangMetrics", "testTargets": ["HangMetricsTests"]},
+  {"path": "SegmentSkipPrefixList", "testTargets": ["SegmentSkipPrefixListTests"]},
   {"path": "ICSParser"},
   {"path": "LlamaRuntime"},
   {"path": "LocalModels"},

@@ -98,7 +98,8 @@ protocol ScriptSourceProviding {
         dockCustomization: Application.appDelegate.dockCustomization,
         reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: Application.appDelegate.keyValueStore),
         installDateProvider: { AppDelegate.firstLaunchDate },
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: Application.appDelegate.faviconManager)
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: Application.appDelegate.faviconManager),
+        selectionToolsAvailability: Application.appDelegate.selectionToolsConfigs.availability
     )
 }
 
@@ -167,7 +168,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
          dockCustomization: DockCustomization,
          reinstallUserDetection: ReinstallingUserDetecting,
          installDateProvider: @escaping () -> Date,
-         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+         selectionToolsAvailability: SelectionToolsAvailability
     ) {
 
         self.configStorage = configStorage
@@ -213,7 +215,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
                                                currentCohorts: currentCohorts,
                                                themeVariant: appearancePreferences.themeName.rawValue),
             surrogateTrackerData: trackerProtectionDataSource?.surrogateFilteredTrackerData,
-            disableScriptSurrogateInjection: webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
+            disableScriptSurrogateInjection: webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true,
+            selectionToolsAvailability: selectionToolsAvailability
         )
         self.autofillSourceProvider = buildAutofillSource()
         self.onboardingActionsManager = buildOnboardingActionsManager(
@@ -244,7 +247,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
     private static func makeContentScopeSources(privacyConfigurationManager: PrivacyConfigurationManaging,
                                                 properties: ContentScopeProperties,
                                                 surrogateTrackerData: TrackerData?,
-                                                disableScriptSurrogateInjection: Bool) -> ContentScopeScriptSources {
+                                                disableScriptSurrogateInjection: Bool,
+                                                selectionToolsAvailability: SelectionToolsAvailability) -> ContentScopeScriptSources {
         // Native-only — Duck.ai gates on `supportsBrowserTools` and never reads this key.
         // Windows found injecting it broke the aiChat message bridge, which is shared code.
         let nativeOnlyFeatures = [PrivacyFeature.aiChatBrowserTools.rawValue]
@@ -255,6 +259,9 @@ struct ScriptSourceProvider: ScriptSourceProviding {
             disableScriptSurrogateInjection: disableScriptSurrogateInjection,
             contentScopeExcludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue] + nativeOnlyFeatures,
             contentScopeIsolatedExcludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures + nativeOnlyFeatures,
+            // C-S-S runs selectionTools in the isolated world, so only that script's config carries the user's availability;
+            // the page-world one gets every web view's default, off. A change of availability makes a new update.
+            contentScopeIsolatedConfigPatch: { SelectionToolsConfigPatch(base: $0, availability: { selectionToolsAvailability }) },
             onFailure: { error in
                 if let error = error as? UserScriptError {
                     error.fireLoadJSFailedPixelIfNeeded()

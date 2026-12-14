@@ -23,6 +23,9 @@ import BrowserServicesKit
 import Core
 import Combine
 import CombineExtensions
+import Common
+import FeatureFlags_iOS
+import PrivacyConfig
 import SitePermissions
 import WebKit
 
@@ -80,11 +83,14 @@ public final class ContentBlockingUpdating {
     private(set) var userContentBlockingAssets: AnyPublisher<NewContent, Never>!
 
     init(userScriptsDependencies: DefaultScriptSourceProvider.Dependencies,
+         featureFlagger: FeatureFlagger,
+         devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = nil,
          segmentSkipPreferences: SegmentSkipPreferences) {
 
-        let makeValue: (Update) -> NewContent = { rulesUpdate in
-            let sourceProvider = DefaultScriptSourceProvider(dependencies: userScriptsDependencies)
+        let makeValue: (Update, Bool) -> NewContent = { rulesUpdate, isBrowserUiLockDetectionEnabled in
+            let sourceProvider = DefaultScriptSourceProvider(dependencies: userScriptsDependencies,
+                                                             isBrowserUiLockDetectionEnabled: isBrowserUiLockDetectionEnabled)
             // Every tab shares these, so build them here, off the main thread, rather than when the first tab asks
             sourceProvider.buildContentScopeSources()
             return NewContent(rulesUpdate: rulesUpdate,
@@ -106,6 +112,13 @@ public final class ContentBlockingUpdating {
             return Update(rules: update.rules, changes: changes, completionTokens: update.completionTokens)
         }
 
+        // Read here, on the main thread, because the flag's updates can arrive on any thread
+        let isIphone = devicePlatform.isIphone
+        let browserUiLockDetection = featureFlagger.updatesPublisher
+            .prepend(())
+            .map { isIphone && featureFlagger.isFeatureOn(.hideToolbarsMenuItem) }
+            .removeDuplicates()
+
         // 1. Collect updates from ContentBlockerRulesManager and generate UserScripts based on its output
         cancellable = userScriptsDependencies.contentBlockingManager.updatesPublisher
             // regenerate UserScripts on:
@@ -120,11 +133,13 @@ public final class ContentBlockingUpdating {
                 .receive(on: DispatchQueue.main), combine)
             .combineLatest(onNotificationWithInitial(AppUserDefaults.Notifications.autofillDebugScriptToggled), combine)
             .combineLatest(onNotificationWithInitial(AppUserDefaults.Notifications.contentScopeDebugStateToggled), combine)
+            // and when the toolbar menu flag changes, because the shared isolated script's config carries browserUiLock's state
+            .combineLatest(browserUiLockDetection)
             // DefaultScriptSourceProvider instance should be created once per rules/config change and fed into UserScripts initialization.
             // Most of these notifications are posted on the main thread, and building a provider enrolls experiments and
             // generates the Content Scope Scripts sources, which takes tens of milliseconds, so build it in the background.
             .receive(on: sourceProviderQueue)
-            .map(makeValue)
+            .map { makeValue($0, $1) }
             .receive(on: DispatchQueue.main)
             .assign(to: \.bufferedValue, onWeaklyHeld: self) // buffer latest update value
 

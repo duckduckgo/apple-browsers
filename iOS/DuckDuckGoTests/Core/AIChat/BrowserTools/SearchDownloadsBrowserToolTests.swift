@@ -25,38 +25,47 @@ import XCTest
 
 @MainActor
 final class SearchDownloadsBrowserToolTests: XCTestCase {
-    func testSearchListsFilesByCreationDateAndFiltersBeforeApplyingLimit() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let files = [
-            try makeFile("Kyoto.pdf", in: directory, createdAt: 100),
-            try makeFile("Osaka.pdf", in: directory, createdAt: 200),
-            try makeFile("Japan.zip", in: directory, createdAt: 300),
-            directory.appendingPathComponent("Vanished.pdf")
+    func testSearchSortsBySaveTimeAndMatchesFileNameOrSourceBeforeApplyingLimit() async {
+        let downloads = [
+            SearchableDownload(fileName: "Kyoto.pdf", sourceURL: nil, modified: Date(timeIntervalSince1970: 100)),
+            SearchableDownload(fileName: "Osaka.pdf",
+                               sourceURL: URL(string: "https://example.org/guide?token=redacted"),
+                               modified: Date(timeIntervalSince1970: 200)),
+            SearchableDownload(fileName: "Japan.zip", sourceURL: nil, modified: Date(timeIntervalSince1970: 300))
         ]
         let scope = makeScope()
-        let tool = SearchDownloadsBrowserTool(readFiles: { files }) { _ in scope }
+        let tool = SearchDownloadsBrowserTool(readDownloads: { downloads }) { _ in scope }
         let context = callContext(for: scope)
 
         let recent = await tool.execute(arguments: [:], context: context)
-        let matching = await tool.execute(arguments: ["query": "PDF", "limit": 1], context: context)
+        let matchingFileName = await tool.execute(arguments: ["query": "PDF", "limit": 1], context: context)
+        let matchingSource = await tool.execute(arguments: ["query": "example.org", "limit": 1], context: context)
+        let matchingRedactedQuery = await tool.execute(arguments: ["query": "token"], context: context)
 
-        XCTAssertEqual(recent, .success(["results": [
+        let osaka: JSONValue = ["fileName": "Osaka.pdf", "url": "https://example.org/guide", "downloadedAt": "1970-01-01T00:03:20.000Z"]
+        XCTAssertEqual(recent, .success(["results": .array([
             ["fileName": "Japan.zip", "url": "", "downloadedAt": "1970-01-01T00:05:00.000Z"],
-            ["fileName": "Osaka.pdf", "url": "", "downloadedAt": "1970-01-01T00:03:20.000Z"],
+            osaka,
             ["fileName": "Kyoto.pdf", "url": "", "downloadedAt": "1970-01-01T00:01:40.000Z"]
-        ]]))
-        XCTAssertEqual(matching, .success(["results": [
-            ["fileName": "Osaka.pdf", "url": "", "downloadedAt": "1970-01-01T00:03:20.000Z"]
-        ]]))
+        ])]))
+        XCTAssertEqual(matchingFileName, .success(["results": .array([osaka])]))
+        XCTAssertEqual(matchingSource, .success(["results": .array([osaka])]))
+        XCTAssertEqual(matchingRedactedQuery, .success(["results": []]))
+    }
+
+    func testSearchReturnsUnavailableWhenMetadataCannotBeRead() async {
+        let scope = makeScope()
+        let tool = SearchDownloadsBrowserTool(readDownloads: { throw CocoaError(.fileReadNoPermission) }) { _ in scope }
+
+        let result = await tool.execute(arguments: [:], context: callContext(for: scope))
+
+        XCTAssertEqual(result, .failure(.unavailable))
     }
 
     func testSearchDiscardsResultsWhenScopeIsLostBeforeReturning() async {
         let scope = makeScope()
         var currentScope: BrowserToolScope? = scope
-        let tool = SearchDownloadsBrowserTool(readFiles: { [] }) { _ in
+        let tool = SearchDownloadsBrowserTool(readDownloads: { [] }) { _ in
             defer { currentScope = nil }
             return currentScope
         }
@@ -80,16 +89,6 @@ final class SearchDownloadsBrowserToolTests: XCTestCase {
             XCTAssertEqual(fixture.service.clientToolsConfiguration?.capabilities ?? [], capabilities)
             XCTAssertEqual(fixture.service.catalog.tool(for: .searchDownloads) != nil, capabilities.contains(.searchDownloads))
         }
-    }
-
-    private func makeFile(_ name: String, in directory: URL, createdAt seconds: TimeInterval) throws -> URL {
-        let file = directory.appendingPathComponent(name)
-        try Data().write(to: file)
-        try FileManager.default.setAttributes([
-            .creationDate: Date(timeIntervalSince1970: seconds),
-            .modificationDate: Date(timeIntervalSince1970: 1_000)
-        ], ofItemAtPath: file.path)
-        return file
     }
 
     private func makeScope() -> BrowserToolScope {

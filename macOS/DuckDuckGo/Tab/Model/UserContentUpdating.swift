@@ -115,7 +115,8 @@ final class UserContentUpdating {
          dockCustomization: DockCustomization,
          reinstallUserDetection: ReinstallingUserDetecting,
          installDateProvider: @escaping () -> Date,
-         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+         selectionToolsAvailability: AnyPublisher<SelectionToolsAvailability, Never>
     ) {
         func onNotificationWithInitial(_ name: Notification.Name) -> AnyPublisher<Notification, Never> {
             return NotificationCenter.default.publisher(for: name)
@@ -134,7 +135,7 @@ final class UserContentUpdating {
             .compactMap { $0 } // drop initial nil
             .eraseToAnyPublisher()
 
-        let makeValue: (Update) async -> NewContent = { [weak self] rulesUpdate in
+        let makeValue: (Update, SelectionToolsAvailability) async -> NewContent = { [weak self] rulesUpdate, selectionToolsAvailability in
             let syncServiceProvider = self?.syncServiceProvider ?? { nil }
             let newContentTask = Task.detached(priority: .utility) {
                 let sourceProvider = ScriptSourceProvider(configStorage: configStorage,
@@ -167,7 +168,8 @@ final class UserContentUpdating {
                                                           dockCustomization: dockCustomization,
                                                           reinstallUserDetection: reinstallUserDetection,
                                                           installDateProvider: installDateProvider,
-                                                          topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder)
+                                                          topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+                                                          selectionToolsAvailability: selectionToolsAvailability)
                 // Every tab shares these, so build them here rather than when the first tab asks
                 sourceProvider.buildContentScopeSources()
                 return NewContent(rulesUpdate: rulesUpdate, sourceProvider: sourceProvider)
@@ -187,6 +189,9 @@ final class UserContentUpdating {
                 .combineLatest(onNotificationWithInitial(.autofillUserSettingsDidChange), combine)
                 .combineLatest(onNotificationWithInitial(.autofillScriptDebugSettingsDidChange), combine)
                 .combineLatest(onNotificationWithInitial(.contentScopeDebugStateDidChange), combine)
+            // regenerate UserScripts on selection tools availability change, so new pages get it in their injected config.
+            // The value is kept: the shared isolated source is built from it, off the main thread.
+                .combineLatest(selectionToolsAvailability)
                 .combineLatest($isDependenciesProviderInitialized.removeDuplicates())
                 .filter { (_, isInitialized) in isInitialized } // only proceed if provider was initialized
                 .sink { (value, _) in
@@ -197,7 +202,7 @@ final class UserContentUpdating {
                 cancellable.cancel()
             }
         }
-            .map { await makeValue($0) }
+            .map { await makeValue($0.0, $0.1) }
 
         updatesTask = Task {
             // DefaultScriptSourceProvider instance should be created once per rules/config change and fed into UserScripts initialization

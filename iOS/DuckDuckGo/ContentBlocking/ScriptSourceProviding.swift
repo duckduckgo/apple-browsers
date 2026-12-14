@@ -25,6 +25,7 @@ import PrivacyConfig
 import AIChat
 import DDGSync
 import enum UserScript.UserScriptError
+import SegmentSkipPrefixList
 import WebExtensions
 
 public protocol ScriptSourceProviding {
@@ -47,6 +48,7 @@ public protocol ScriptSourceProviding {
     var trackerProtectionDataSource: TrackerProtectionDataSource? { get }
     var aiChatBonusOffer: AIChatBonusOfferDependencies { get }
     var aiChatLocalModel: AIChatLocalModelDependencies? { get }
+    var segmentSkipPrefixList: SegmentSkipPrefixListManager { get }
     /// Read once at launch, so a change applies after an app restart.
     var isBlankFrameOptimizationEnabled: Bool { get }
 
@@ -66,6 +68,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         let webExtensionAvailability: WebExtensionAvailabilityProviding?
         let aiChatBonusOffer: AIChatBonusOfferDependencies
         var aiChatLocalModel: AIChatLocalModelDependencies?
+        let segmentSkipPrefixList: SegmentSkipPrefixListManager
         var isBlankFrameOptimizationEnabled: Bool = false
     }
 
@@ -89,13 +92,16 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
     let trackerProtectionDataSource: TrackerProtectionDataSource?
     let aiChatBonusOffer: AIChatBonusOfferDependencies
     let aiChatLocalModel: AIChatLocalModelDependencies?
+    let segmentSkipPrefixList: SegmentSkipPrefixListManager
     let isBlankFrameOptimizationEnabled: Bool
     private let contentScopeSources: ContentScopeScriptSources
 
     var contentScopeSource: ContentScopeScriptSource { contentScopeSources.contentScope }
     var contentScopeIsolatedSource: ContentScopeScriptSource { contentScopeSources.contentScopeIsolated }
 
-    init(dependencies: Dependencies) {
+    /// - Parameter isBrowserUiLockDetectionEnabled: Whether the isolated script asks pages to report that they handle their own
+    ///   vertical gestures, from `BrowserUiLockConfigPatch.isDetectionEnabled`. Only tabs listen for those reports.
+    init(dependencies: Dependencies, isBrowserUiLockDetectionEnabled: Bool = false) {
 
         sendDoNotSell = dependencies.appSettings.sendDoNotSell
 
@@ -111,6 +117,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         syncErrorHandler = dependencies.syncErrorHandler
         webExtensionAvailability = dependencies.webExtensionAvailability
         aiChatBonusOffer = dependencies.aiChatBonusOffer
+        segmentSkipPrefixList = dependencies.segmentSkipPrefixList
         aiChatLocalModel = dependencies.aiChatLocalModel
         isBlankFrameOptimizationEnabled = dependencies.isBlankFrameOptimizationEnabled
         trackerProtectionDataSource = DefaultTrackerProtectionDataSource(
@@ -135,6 +142,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
                                                                                        PrivacyFeature.aiChatBrowserTools.rawValue],
                                                         contentScopeIsolatedExcludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
                                                             + [PrivacyFeature.aiChatBrowserTools.rawValue],
+                                                        contentScopeIsolatedConfigPatch: { BrowserUiLockConfigPatch(base: $0, isDetectionEnabled: isBrowserUiLockDetectionEnabled) },
                                                         isBlankFrameOptimized: dependencies.isBlankFrameOptimizationEnabled,
                                                         onFailure: { error in
             if let error = error as? UserScriptError {

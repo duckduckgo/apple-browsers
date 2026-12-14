@@ -29,6 +29,7 @@ import Persistence
 import PixelKit
 import SERPInstallOrigin
 import SERPSettings
+import SegmentSkipPrefixList
 import SpecialErrorPages
 import Subscription
 import UserScript
@@ -68,6 +69,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
     let webTelemetryScript = WebTelemetryUserScript()
     let tabSuspensionScript = TabSuspensionUserScript()
     let segmentSkipSubfeature: SegmentSkipSubfeature
+    let selectionToolsSubfeature: SelectionToolsSubfeature
     /// `WebExtensionPageStubUserScript`, typed loosely because the class needs macOS 15.4.
     /// `nil` when web extensions are unavailable or the user is not an internal user.
     let webExtensionPageStubUserScript: UserScript?
@@ -77,12 +79,17 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = NSApp.delegateTyped.duckAiNativeStorageHandler,
          segmentSkipPreferences: SegmentSkipPreferences = NSApp.delegateTyped.segmentSkipPreferences,
          segmentSkipSegmentsProvider: SegmentSkipSegmentsProvider = NSApp.delegateTyped.segmentSkipSegmentsProvider,
+         segmentSkipPrefixList: SegmentSkipPrefixListManager = NSApp.delegateTyped.segmentSkipPrefixList,
+         selectionToolsConfigs: SelectionToolsConfigs = NSApp.delegateTyped.selectionToolsConfigs,
+         selectionSkillActions: SelectionSkillActions = NSApp.delegateTyped.selectionSkillActions,
          aiChatDebugURLSettings: (any KeyedStoring<AIChatDebugURLSettings>)? = nil) {
 
         let featureFlagger = sourceProvider.featureFlagger
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
-                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) })
+                                                        isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
+                                                        mayHaveSegments: segmentSkipPrefixList.mayHaveSegments(videoID:))
+        selectionToolsSubfeature = SelectionToolsSubfeature(configs: selectionToolsConfigs, skillActions: selectionSkillActions)
         if #available(macOS 15.4, *) {
             chromeWebStoreUserScript = ChromeWebStoreUserScript(serviceProvider: {
                 NSApp.delegateTyped.webExtensionManager?.chromeWebStore
@@ -245,6 +252,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         contentScopeUserScriptIsolated.registerSubfeature(delegate: pageObserverScript)
         contentScopeUserScriptIsolated.registerSubfeature(delegate: hoverUserScript)
         contentScopeUserScriptIsolated.registerSubfeature(delegate: segmentSkipSubfeature)
+        contentScopeUserScriptIsolated.registerSubfeature(delegate: selectionToolsSubfeature)
         if let chromeWebStoreUserScript {
             contentScopeUserScriptIsolated.registerSubfeature(delegate: chromeWebStoreUserScript)
         }

@@ -37,9 +37,9 @@ private enum BrowserToolsDebugText {
     static let normal = "Normal"
     static let fire = "Fire"
     static let fireUnsupported = "Browser tools are not supported in Fire mode."
-    static let chooseTab = "Choose Tab (copy tabId)"
+    static let chooseTab = "Choose Tab (Copy Tab ID)"
     static let switchToTabDetails = "Keeps the debug menu open and switches tabs in the background."
-    static let noTabs = "No tabs available for switching."
+    static let noTabs = "No tabs available."
     static let newTab = "New Tab"
     static let unavailable = "Unavailable"
     static let reset = "Reset Browser Tool Permissions"
@@ -72,7 +72,7 @@ struct BrowserToolsDebugView: View {
                         .foregroundColor(.secondary)
                 }
                 Picker(selection: $model.tool) {
-                    ForEach([ClientToolCapability.listOpenTabs, .switchToTab, .readTabContent, .searchHistory, .findInPage], id: \.name) { capability in
+                    ForEach(model.supportedCapabilities, id: \.name) { capability in
                         Text(verbatim: capability.name).tag(capability.name)
                     }
                 } label: {
@@ -98,7 +98,7 @@ struct BrowserToolsDebugView: View {
                     Text(verbatim: BrowserToolsDebugText.openFullScreen)
                 }
                 .disabled(model.isRunning)
-                if model.tool == ClientToolCapability.switchToTab.name {
+                if model.showsTabPicker {
                     NavigationLink(destination: BrowserToolsDebugTabPicker(tabManager: tabManager)) {
                         Text(verbatim: BrowserToolsDebugText.chooseTab)
                     }
@@ -241,6 +241,11 @@ private final class BrowserToolsDebugModel: ObservableObject {
             case ClientToolCapability.switchToTab.name: arguments = "{\n  \"tabId\": \"\"\n}"
             case ClientToolCapability.searchHistory.name: arguments = "{\"limit\":10}"
             case ClientToolCapability.findInPage.name: arguments = "{\"query\":\"\",\"maxMatches\":10}"
+            case ClientToolCapability.searchBookmarks.name: arguments = "{\"query\":\"\",\"folder\":null,\"limit\":10}"
+            case ClientToolCapability.searchDownloads.name: arguments = "{\"query\":\"\",\"limit\":10}"
+            case ClientToolCapability.openTab.name: arguments = "{\"url\":\"https://example.com\"}"
+            case ClientToolCapability.closeTabs.name: arguments = "{\n  \"tabIds\": [\"\"]\n}"
+            case ClientToolCapability.bookmarkTab.name: arguments = "{\"tabId\":null,\"folder\":null}"
             default: arguments = "{}"
             }
         }
@@ -259,6 +264,15 @@ private final class BrowserToolsDebugModel: ObservableObject {
         let owner = tabManager.currentTabsModel.currentTab
         self.owner = owner
         self.ownerID = owner?.uid
+    }
+
+    var supportedCapabilities: [ClientToolCapability] {
+        tabManager.browserToolsService.supportedCapabilities
+    }
+
+    var showsTabPicker: Bool {
+        let tabTools: [ClientToolCapability] = [.switchToTab, .readTabContent, .findInPage, .closeTabs, .bookmarkTab]
+        return tabTools.contains { $0.name == tool }
     }
 
     var isRunning: Bool {
@@ -331,11 +345,17 @@ private final class BrowserToolsDebugModel: ObservableObject {
 
     func run() {
         guard !isRunning else { return }
+        let callID = UUID().uuidString
+        guard let capability = supportedCapabilities.first(where: { $0.name == tool }) else {
+            finish(.failure(callId: callID, error: .unavailable))
+            return
+        }
         let request: ExecuteClientToolRequest
         do {
             let input = try JSONDecoder().decode(JSONValue.self, from: Data(arguments.utf8))
-            let payload: JSONValue = ["callId": .string(UUID().uuidString),
-                                      "capability": ["name": .string(tool), "version": 1], "input": input]
+            let payload: JSONValue = ["callId": .string(callID),
+                                      "capability": ["name": .string(capability.name), "version": .int(capability.version)],
+                                      "input": input]
             let raw = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload))
             guard let parsed = ExecuteClientToolRequest.parse(rawParams: raw) else {
                 finish(ExecuteClientToolResponse.invalidRequest(rawParams: raw))

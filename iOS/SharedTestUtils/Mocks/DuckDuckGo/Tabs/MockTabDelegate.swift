@@ -75,6 +75,8 @@ final class MockTabDelegate: TabDelegate {
     private(set) var tabDidRequestPrivacyDashboardButtonPulseCalled = false
     private(set) var privacyDashboardAnimated: Bool?
     private(set) var reportBrokenSiteEntryPoints: [PrivacyDashboardEntryPoint] = []
+    private(set) var hideToolbarRequestCount = 0
+    var acceptsHideToolbarRequest = false
     var isAIChatEnabled = false
     var isEmailProtectionSignedIn = false
 
@@ -118,6 +120,11 @@ final class MockTabDelegate: TabDelegate {
         reportBrokenSiteEntryPoints.append(entryPoint)
     }
 
+    func tabDidRequestHideToolbar(_ tab: DuckDuckGo.TabViewController) -> Bool {
+        hideToolbarRequestCount += 1
+        return acceptsHideToolbarRequest
+    }
+
     func tab(_ tab: DuckDuckGo.TabViewController, didRequestToggleReportWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {}
 
     func tabDidRequestBookmarks(tab: DuckDuckGo.TabViewController) {}
@@ -158,6 +165,8 @@ final class MockTabDelegate: TabDelegate {
     func tabDidRequestSettingsToVPN(_ tab: DuckDuckGo.TabViewController) {}
 
     func tabDidRequestSettingsToAIChat(_ tab: DuckDuckGo.TabViewController) {}
+
+    func tabDidRequestSettingsToBrowserAccess(from ownerTabID: String) -> Bool { true }
 
     func tabDidRequestSettingsToSync(_ tab: DuckDuckGo.TabViewController) {}
 

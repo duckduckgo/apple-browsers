@@ -27,6 +27,8 @@ import TrackerRadarKit
 public final class ContentScopeScriptSources: @unchecked Sendable {
 
     public typealias FailureHandler = (Error) -> Never
+    /// Wraps the generator of a script's configuration, to change the configuration it embeds.
+    public typealias ConfigPatch = (CustomisedPrivacyConfigurationJSONGenerating) -> CustomisedPrivacyConfigurationJSONGenerating
 
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let properties: ContentScopeProperties
@@ -34,6 +36,7 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
     private let disableScriptSurrogateInjection: Bool
     private let contentScopeExcludedFeatures: [String]
     private let contentScopeIsolatedExcludedFeatures: [String]
+    private let contentScopeIsolatedConfigPatch: ConfigPatch?
     private let isBlankFrameOptimized: Bool
     private let onFailure: FailureHandler
 
@@ -45,6 +48,9 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
     ///   - contentScopeExcludedFeatures: Features left out of the page-world script's configuration.
     ///   - disableScriptSurrogateInjection: Whether the page-world script leaves surrogate injection to the embedded web extension.
     ///   - contentScopeIsolatedExcludedFeatures: Features left out of the isolated script's configuration.
+    ///   - contentScopeIsolatedConfigPatch: Changes the isolated script's configuration, for features the app turns on or off itself.
+    ///     It runs where the source is generated, so it must be safe to call off the main thread and should not read state that
+    ///     changes within an update.
     ///   - isBlankFrameOptimized: Whether the isolated script uses its blank-frame-optimized bundle.
     ///   - onFailure: Called when a bundle can't be loaded, which leaves the browser without protections.
     public init(privacyConfigurationManager: PrivacyConfigurationManaging,
@@ -53,6 +59,7 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
                 disableScriptSurrogateInjection: Bool = false,
                 contentScopeExcludedFeatures: [String],
                 contentScopeIsolatedExcludedFeatures: [String] = ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures,
+                contentScopeIsolatedConfigPatch: ConfigPatch? = nil,
                 isBlankFrameOptimized: Bool = false,
                 onFailure: @escaping FailureHandler) {
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -61,6 +68,7 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
         self.disableScriptSurrogateInjection = disableScriptSurrogateInjection
         self.contentScopeExcludedFeatures = contentScopeExcludedFeatures
         self.contentScopeIsolatedExcludedFeatures = contentScopeIsolatedExcludedFeatures
+        self.contentScopeIsolatedConfigPatch = contentScopeIsolatedConfigPatch
         self.isBlankFrameOptimized = isBlankFrameOptimized
         self.onFailure = onFailure
     }
@@ -81,6 +89,7 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
             if let builtContentScopeIsolated { return builtContentScopeIsolated }
             let source = makeSource(scriptContext: .contentScopeIsolated,
                                     excludedFeatures: contentScopeIsolatedExcludedFeatures,
+                                    configPatch: contentScopeIsolatedConfigPatch,
                                     isBlankFrameOptimized: isBlankFrameOptimized)
             builtContentScopeIsolated = source
             return source
@@ -95,10 +104,12 @@ public final class ContentScopeScriptSources: @unchecked Sendable {
 
     private func makeSource(scriptContext: ContentScopeScriptContext,
                             excludedFeatures: [String],
+                            configPatch: ConfigPatch? = nil,
                             isBlankFrameOptimized: Bool = false) -> ContentScopeScriptSource {
         do {
-            let generator = ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: privacyConfigurationManager,
-                                                                          excludedFeatures: excludedFeatures)
+            let baseGenerator = ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: privacyConfigurationManager,
+                                                                              excludedFeatures: excludedFeatures)
+            let generator = configPatch?(baseGenerator) ?? baseGenerator
             return try ContentScopeScriptSource(privacyConfigurationManager: privacyConfigurationManager,
                                                 properties: properties,
                                                 scriptContext: scriptContext,

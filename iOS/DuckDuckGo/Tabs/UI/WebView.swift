@@ -70,9 +70,20 @@ final class WebView: WKWebView {
     }
 
     var floatingChromeInsets: FloatingChromeInsets? {
-        didSet { updateLayoutParametersOverride() }
+        didSet {
+            if floatingChromeInsets == nil {
+                panTouchTypesObservation = nil
+            } else if panTouchTypesObservation == nil {
+                panTouchTypesObservation = scrollView.panGestureRecognizer.observe(\.allowedTouchTypes, options: [.old, .new]) { [weak self] _, change in
+                    guard change.oldValue?.isEmpty != change.newValue?.isEmpty else { return }
+                    self?.updateLayoutParametersOverride()
+                }
+            }
+            updateLayoutParametersOverride()
+        }
     }
 
+    private var panTouchTypesObservation: NSKeyValueObservation?
     private var appliedLayoutParameters: LayoutParameters?
 
     override func layoutSubviews() {
@@ -88,9 +99,16 @@ final class WebView: WKWebView {
             clearLayoutParametersOverride()
             return
         }
-        let parameters = LayoutParameters(layoutSize: bounds.inset(by: floatingChromeInsets.current).size,
-                                          minimumUnobscuredSize: bounds.inset(by: floatingChromeInsets.maximum).size,
-                                          maximumUnobscuredSize: bounds.inset(by: floatingChromeInsets.minimum).size)
+        let layoutSize = bounds.inset(by: floatingChromeInsets.current).size
+        let minimumSize = bounds.inset(by: floatingChromeInsets.maximum).size
+        var maximumSize = bounds.inset(by: floatingChromeInsets.minimum).size
+        // WebKit clears the pan's touch types when the main frame cannot scroll.
+        if scrollView.panGestureRecognizer.allowedTouchTypes.isEmpty {
+            maximumSize.height = layoutSize.height.clamped(to: minimumSize.height...maximumSize.height)
+        }
+        let parameters = LayoutParameters(layoutSize: layoutSize,
+                                          minimumUnobscuredSize: minimumSize,
+                                          maximumUnobscuredSize: maximumSize)
         guard parameters != appliedLayoutParameters, send(parameters) else { return }
         appliedLayoutParameters = parameters
         // While a geometry update is pending (an obscured inset change, a rotation), WebKit only stores the override

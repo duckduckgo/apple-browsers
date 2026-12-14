@@ -84,6 +84,17 @@ final class UTIPixelReporterTests: XCTestCase {
         XCTAssertEqual(pixelKitMock.actualFireCalls.count, 12)
     }
 
+    func testDefaultModelNudgeSettingsTapReportsSurfaceDailyAndCount() {
+        for surface in [UnifiedToggleInputPixelSurface.duckAI, .contextualChat] {
+            makeReporter { self.context(surface: surface) }.reportDefaultModelNudgeSettingsTapped()
+            let call = pixelKitMock.actualFireCalls.last
+            XCTAssertEqual(call?.pixel.name, "aichat_unified_input_default_model_nudge_settings_tapped")
+            XCTAssertEqual(call?.pixel.parameters, ["surface": surface.rawValue])
+            XCTAssertEqual(call?.frequency, .dailyAndCount)
+        }
+        XCTAssertEqual(pixelKitMock.actualFireCalls.count, 2)
+    }
+
     func testWhenTabsAreSentThenCountUsesPrivacyBuckets() {
         let reporter = makeReporter { self.context(surface: .contextualChat) }
         reporter.makeTabSubmissionReporter(requestedTabCount: 0)(.init(totalTabCount: 0, deliveredAttachmentCount: 0))

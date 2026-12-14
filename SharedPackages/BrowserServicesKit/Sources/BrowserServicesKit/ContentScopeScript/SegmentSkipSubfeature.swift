@@ -48,16 +48,20 @@ public final class SegmentSkipSubfeature: NSObject, Subfeature {
     private let segmentsProvider: SegmentSkipSegmentsProvider
     private let preferences: SegmentSkipPreferences
     private let isFeatureFlagOn: () -> Bool
+    /// Local hash-prefix list check; `false` means the video has no segments, so no lookup request is made.
+    private let mayHaveSegments: (String) -> Bool
     /// The page that asked for config; `onConfigChanged` is pushed back into it.
     private weak var webView: WKWebView?
     private var preferencesCancellable: AnyCancellable?
 
     public init(segmentsProvider: SegmentSkipSegmentsProvider,
                 preferences: SegmentSkipPreferences,
-                isFeatureFlagOn: @escaping () -> Bool) {
+                isFeatureFlagOn: @escaping () -> Bool,
+                mayHaveSegments: @escaping (String) -> Bool) {
         self.segmentsProvider = segmentsProvider
         self.preferences = preferences
         self.isFeatureFlagOn = isFeatureFlagOn
+        self.mayHaveSegments = mayHaveSegments
         super.init()
         preferencesCancellable = preferences.updates.sink { [weak self] in self?.pushConfigChanged() }
     }
@@ -125,6 +129,10 @@ public final class SegmentSkipSubfeature: NSObject, Subfeature {
         let query = try SegmentSkipSegmentsProvider.Query(params: params)
         guard isEnabled else {
             Logger.segmentSkip.debug("getSegments skipped: featureFlag=\(self.isFeatureFlagOn()) userSetting=\(self.preferences.setting.rawValue, privacy: .public)")
+            return GetSegmentsResponse(segments: [])
+        }
+        guard mayHaveSegments(query.videoID) else {
+            Logger.segmentSkip.debug("getSegments skipped: video not in the local prefix list")
             return GetSegmentsResponse(segments: [])
         }
         do {

@@ -17,6 +17,7 @@
 //
 
 #if os(iOS)
+import Combine
 import WebKit
 
 // MARK: - Public API
@@ -28,8 +29,8 @@ public protocol DownloadHandling: WKDownloadDelegate {
 }
 
 /// Factory function to create a download handler with the specified downloads path.
-public func makeDownloadHandler(downloadsPath: URL) -> DownloadHandling {
-    return DownloadHandler(downloadsPath: downloadsPath)
+public func makeDownloadHandler(downloadsPath: URL, onBeginWrite: ((String) -> AnyCancellable?)? = nil) -> DownloadHandling {
+    return DownloadHandler(downloadsPath: downloadsPath, onBeginWrite: onBeginWrite)
 }
 
 // MARK: - Internal Implementation
@@ -37,19 +38,24 @@ public func makeDownloadHandler(downloadsPath: URL) -> DownloadHandling {
 final class DownloadHandler: NSObject, DownloadHandling {
     var onDownloadComplete: DownloadCompletionHandler?
     private let downloadsPath: URL
+    private let onBeginWrite: ((String) -> AnyCancellable?)?
     private var filename: String?
+    private var writes: [ObjectIdentifier: AnyCancellable] = [:]
 
-    init(downloadsPath: URL) {
+    init(downloadsPath: URL, onBeginWrite: ((String) -> AnyCancellable?)?) {
         self.downloadsPath = downloadsPath
+        self.onBeginWrite = onBeginWrite
     }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
         filename = suggestedFilename
         let destination = downloadsPath.appendingPathComponent(suggestedFilename)
+        writes[ObjectIdentifier(download)] = onBeginWrite?(destination.lastPathComponent)
         return destination
     }
 
     func downloadDidFinish(_ download: WKDownload) {
+        writes.removeValue(forKey: ObjectIdentifier(download))?.cancel()
         guard let filename = filename else { return }
         DispatchQueue.main.async { [weak self] in
             self?.onDownloadComplete?(.success(filename))
@@ -57,6 +63,7 @@ final class DownloadHandler: NSObject, DownloadHandling {
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        writes.removeValue(forKey: ObjectIdentifier(download))?.cancel()
         DispatchQueue.main.async { [weak self] in
             self?.onDownloadComplete?(.failure(error))
         }

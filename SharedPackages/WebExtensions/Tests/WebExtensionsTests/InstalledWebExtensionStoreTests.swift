@@ -242,4 +242,14 @@ final class InstalledWebExtensionStoreTests: XCTestCase {
 
         XCTAssertEqual(decoded, ext)
     }
+
+    func testWhenUpdateDisabledRecordIsEncoded_ThenDecodedRecordIsDisabledByUpdate() throws {
+        var ext = makeExtension()
+        ext.isDisabled = true
+        ext.isDisabledByUpdate = true
+
+        let decoded = try JSONDecoder().decode(InstalledWebExtension.self, from: JSONEncoder().encode(ext))
+
+        XCTAssertEqual(decoded, ext)
+    }
 }

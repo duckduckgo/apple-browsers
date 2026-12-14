@@ -61,6 +61,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
 
     struct State {
         var subscriptionDetails: String = ""
+        var expiringHeaderDetails: String?
         var subscriptionEmail: String?
         var isShowingInternalSubscriptionNotice: Bool = false
         var isShowingRemovalNotice: Bool = false
@@ -334,6 +335,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 state.isLoadingSubscriptionInfo = false
                 state.subscriptionInfo = nil
                 state.subscriptionDetails = ""
+                state.expiringHeaderDetails = nil
                 state.cancelPendingDowngradeDetails = nil
                 return false
             }
@@ -509,6 +511,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     @MainActor
     private func updateSubscriptionsStatusMessage(subscription: DuckDuckGoSubscription, date: Date, product: String, billingPeriod: DuckDuckGoSubscription.BillingPeriod) {
         state.cancelPendingDowngradeDetails = nil
+        state.expiringHeaderDetails = nil
         state.subscriptionInfo = subscription
 
         // Check for pending plan first (downgrade scheduled) — only show downgrade copy when pending tier differs from current
@@ -534,6 +537,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 state.subscriptionDetails = UserText.renewingSubscriptionInfo(billingPeriod: billingPeriod, renewalDate: date)
             }
         case .notAutoRenewable:
+            state.expiringHeaderDetails = UserText.expiringSubscriptionHeaderInfo(expiryDate: date)
             if hasActiveTrialOffer {
                 state.subscriptionDetails = UserText.expiringTrialSubscriptionInfo(expiryDate: date)
             } else {

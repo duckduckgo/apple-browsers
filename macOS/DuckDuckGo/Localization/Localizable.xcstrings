@@ -136635,6 +136635,30 @@
         }
       }
     },
+    "webExtensions.promo.import.message" : {
+      "comment" : "Body of the row in the import summary that offers to add the password manager extension the user had in the imported browser. %1$@ is the extension name, e.g. 1Password. %2$@ is the browser name, e.g. Chrome",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You use %1$@ in %2$@. Add it here to keep using your passwords."
+          }
+        }
+      }
+    },
+    "webExtensions.promo.import.title" : {
+      "comment" : "Title of the row in the import summary that offers to add the password manager extension the user had in the imported browser. %@ is the extension name, e.g. 1Password",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add the %@ Extension"
+          }
+        }
+      }
+    },
     "webExtensions.promo.install.button" : {
       "comment" : "Button in the extensions promo that opens the extension's Chrome Web Store page",
       "extractionState" : "extracted_with_value",

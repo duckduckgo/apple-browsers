@@ -310,6 +310,11 @@ extension PromoServiceFactoryTests {
             extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
                 offerChanges: Empty().eraseToAnyPublisher()
+            ),
+            extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offersDiscovery: false,
+                offerChanges: Empty().eraseToAnyPublisher()
             )
         )
     }

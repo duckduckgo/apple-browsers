@@ -250,6 +250,14 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.hasAttachedTabs
     }
 
+    var activeConversationSupportsImageUpload: Bool {
+        coordinator.activeConversationSupportsImageUpload
+    }
+
+    func prepareLongPressImage(load: @escaping @MainActor () async -> UIImage?) {
+        coordinator.prepareLongPressImage(load: load)
+    }
+
     /// Fires when the input's attachments change.
     var onAttachmentsChanged: (() -> Void)? {
         get { coordinator.onAttachmentsChanged }

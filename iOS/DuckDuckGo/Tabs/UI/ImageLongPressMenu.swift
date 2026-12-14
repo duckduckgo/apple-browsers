@@ -111,7 +111,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
         guard isCurrentDocument(pageURL, id: documentID), let hit = result as? [String: String],
               hit["page"] == pageURL.absoluteString,
               let imageURL = Self.linkedImageURL(from: hit["image"], link: hit["link"], matching: linkURL) else { return nil }
-        return makeAskAction(imageURL: imageURL, pageURL: pageURL, documentID: documentID)
+        return makeAskAction(imageURL: imageURL, pageURL: pageURL, documentID: documentID, isLinked: true)
     }
 
     static func linkedImageURL(from image: String?, link: String?, matching linkURL: URL) -> URL? {
@@ -128,14 +128,22 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     private func isCurrentDocument(_ pageURL: URL, id: UUID) -> Bool {
         guard let tab, let webView else { return false }
         return documentID == id && tab.imageLongPressMenu === self && tab.webView === webView
-            && webView.url == pageURL && tab.isImageLongPressMenuAvailable
+            && webView.url == pageURL && tab.isLongPressAskDuckAIAvailable
     }
 
-    private func makeAskAction(imageURL: URL, pageURL: URL, documentID: UUID) -> UIAction {
-        UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { [weak self] _ in
+    private func makeAskAction(imageURL: URL, pageURL: URL, documentID: UUID, isLinked: Bool) -> UIAction {
+        TabViewController.makeLongPressAskDuckAIAction { [weak self] in
             guard let self, self.isCurrentDocument(pageURL, id: documentID),
-                  let tab = self.tab, let main = tab.parent as? MainViewController else { return }
-            main.openChatWithLongPressImage(from: tab, imageURL: imageURL, pageURL: pageURL)
+                  let tab = self.tab, let webView = self.webView, let main = tab.parent as? MainViewController else { return }
+            let isImageDocument = !isLinked && imageURL == pageURL && tab.isTopLevelImageDocument(at: pageURL)
+            let isCurrentDocument: @MainActor () -> Bool = { [weak self] in
+                self?.isCurrentDocument(pageURL, id: documentID) == true
+            }
+            main.openChatWithLongPressImage(from: tab, isImageDocument: isImageDocument, isCurrentDocument: isCurrentDocument) { [weak webView] in
+                guard let webView, isCurrentDocument() else { return nil }
+                let image = await Self.downloadImage(imageURL, from: webView, pageURL: pageURL)
+                return isCurrentDocument() ? image : nil
+            }
         }
     }
 
@@ -172,7 +180,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
             UIAction(title: UserText.actionCopy, image: DesignSystemImages.Glyphs.Size16.copy) { [weak self] _ in
                 self?.performFileAction(.copy, for: hit, at: location, documentID: documentID)
             },
-            makeAskAction(imageURL: hit.imageURL, pageURL: hit.pageURL, documentID: documentID),
+            makeAskAction(imageURL: hit.imageURL, pageURL: hit.pageURL, documentID: documentID, isLinked: false),
             UIAction(title: UserText.actionShare, image: DesignSystemImages.Glyphs.Size16.shareApple) { [weak self] _ in
                 self?.performFileAction(.share, for: hit, at: location, documentID: documentID)
             },
@@ -357,14 +365,14 @@ extension ImageLongPressMenu {
 
 extension TabViewController {
 
-    var isImageLongPressMenuAvailable: Bool {
+    var isLongPressAskDuckAIAvailable: Bool {
         !isAITab && !isLinkPreview && !tabModel.fireTab && aiChatSettings.isAIChatEnabled
             && AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable
             && unifiedToggleInputFeature.isFullTabChatInputAvailable
     }
 
     func updateImageLongPressMenu(documentChanged: Bool = false) {
-        guard isImageLongPressMenuAvailable, let webView, webView.url != nil else {
+        guard isLongPressAskDuckAIAvailable, let webView, webView.url != nil else {
             imageLongPressMenu?.detach()
             imageLongPressMenu = nil
             return

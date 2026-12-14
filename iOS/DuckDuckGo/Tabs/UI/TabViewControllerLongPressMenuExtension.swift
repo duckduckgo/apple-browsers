@@ -30,6 +30,10 @@ import PixelKit
 
 extension TabViewController {
 
+    static func makeLongPressAskDuckAIAction(_ action: @escaping () -> Void) -> UIAction {
+        UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { _ in action() }
+    }
+
     func buildLinkPreviewMenu(for url: URL, withProvided providedElements: [UIMenuElement],
                               askDuckAIAction: UIAction? = nil) -> UIMenu {
         let isFireTab = tabModel.fireTab

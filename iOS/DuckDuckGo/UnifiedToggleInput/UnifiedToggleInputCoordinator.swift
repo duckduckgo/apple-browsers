@@ -306,10 +306,22 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
     private var transferredTabAttachmentIDs = Set<UUID>()
     private var tabsPreparingInitialPrompt = Set<TabUID>()
-    private var tabsLoadingLongPressImage = Set<TabUID>()
+    private enum LongPressImageInput: Hashable {
+        case tab(TabUID)
+        case contextualChat
+    }
+    private var longPressImagePreparations: [LongPressImageInput: UUID] = [:]
+
+    private var currentLongPressImageInput: LongPressImageInput? {
+        if host == .contextualChat {
+            return isContextualInputPresented ? .contextualChat : nil
+        }
+        return currentTabUID.map(LongPressImageInput.tab)
+    }
 
     private var isLoadingLongPressImage: Bool {
-        currentTabUID.map(tabsLoadingLongPressImage.contains) == true
+        guard let input = currentLongPressImageInput else { return false }
+        return longPressImagePreparations[input] != nil
     }
     private var isSynchronizingTabAttachments = false
     var browserTabAttachmentSourceProvider: ((TabUID) -> MultiTabAttachmentSource?)?
@@ -2429,6 +2441,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             newChatHintsUsage.leftNewChat(tab: currentTabUID)
         }
         attachmentController.resetPasteConversation()
+        if host == .contextualChat {
+            longPressImagePreparations.removeValue(forKey: .contextualChat)
+            updateInitialPromptPreparationState()
+        }
         isNewChatPending = true
         multiTabPromotionSource?.startNewChat()
         footerController?.defaultModelNudgeLeftChat()
@@ -2619,6 +2635,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         multiTabPromotionSource?.beginPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = true
+        updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
     }
 
@@ -2626,6 +2643,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         multiTabPromotionSource?.endPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = false
+        updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
     }
 
@@ -2793,8 +2811,23 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// Reports whether page context is attached but not yet submitted, for the voice-tap pixel. Host-injected; nil off the contextual sheet.
     var hasPendingPageContextProvider: (() -> Bool)?
 
+    var activeConversationSupportsImageUpload: Bool {
+        guard let model = selectedModel, model.id == currentModelId else { return false }
+        return model.supportsImageUpload
+    }
+
     func prepareLongPressImage(for uid: TabUID, load: @escaping @MainActor () async -> UIImage?) {
-        guard currentTabUID == uid, tabsLoadingLongPressImage.insert(uid).inserted else { return }
+        prepareLongPressImage(in: .tab(uid), load: load)
+    }
+
+    func prepareLongPressImage(load: @escaping @MainActor () async -> UIImage?) {
+        prepareLongPressImage(in: .contextualChat, load: load)
+    }
+
+    private func prepareLongPressImage(in input: LongPressImageInput, load: @escaping @MainActor () async -> UIImage?) {
+        guard currentLongPressImageInput == input, longPressImagePreparations[input] == nil else { return }
+        let preparation = UUID()
+        longPressImagePreparations[input] = preparation
         updateInitialPromptPreparationState()
         if modelStore.models.isEmpty { fetchModels() }
 
@@ -2802,25 +2835,46 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             let image = await load()
             guard let self else { return }
             defer {
-                tabsLoadingLongPressImage.remove(uid)
-                updateInitialPromptPreparationState()
+                if longPressImagePreparations[input] == preparation {
+                    longPressImagePreparations.removeValue(forKey: input)
+                    updateInitialPromptPreparationState()
+                }
             }
-            guard currentTabUID == uid else { return }
+            guard currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
             guard let image else {
                 footerController?.showLongPressImageFailure()
                 return
             }
             for _ in 0..<20 where modelStore.models.isEmpty {
                 try? await Task.sleep(nanoseconds: 100_000_000)
-                guard currentTabUID == uid else { return }
+                guard currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
             }
+            attachLoadedLongPressImage(image, preservingModel: input == .contextualChat && contextualChatHasActiveConversation())
+        }
+    }
+
+    private func attachLoadedLongPressImage(_ image: UIImage, preservingModel: Bool) {
+        if preservingModel {
+            guard activeConversationSupportsImageUpload else {
+                footerController?.showLongPressImageFailure()
+                return
+            }
+        } else {
             guard let model = capableModel(for: .photo) else {
                 footerController?.showLongPressImageFailure()
                 return
             }
             switchModel(to: model)
-            addImageAttachment(image: image, fileName: "Image")
         }
+        if let message = attachmentPolicy.imageCapacityValidationMessage() {
+            attachmentController.presentValidationError(message)
+            return
+        }
+        guard attachmentPolicy.canAttachImages else {
+            footerController?.showLongPressImageFailure()
+            return
+        }
+        addImageAttachment(image: image, fileName: "Image")
     }
 
     func addImageAttachment(image: UIImage, fileName: String) {

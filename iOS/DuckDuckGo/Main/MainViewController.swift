@@ -9182,20 +9182,41 @@ extension MainViewController: TabDelegate {
         return view.convert(card, to: nil).minY
     }
 
-    func openChatWithLongPressImage(from tab: TabViewController, imageURL: URL, pageURL: URL) {
-        guard tab === currentTab, tab.isImageLongPressMenuAvailable, !clearInProgress, let source = tab.webView,
-              let input = unifiedToggleInputCoordinator else { return }
+    func openChatWithLongPressImage(from tab: TabViewController,
+                                    isImageDocument: Bool,
+                                    isCurrentDocument: @escaping @MainActor () -> Bool,
+                                    load: @escaping @MainActor () async -> UIImage?) {
+        guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
+        guard isImageDocument, UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
+            openLongPressImageInNewChat(from: tab, load: load)
+            return
+        }
+
+        Task { @MainActor [weak self, weak tab] in
+            guard let self, let tab else { return }
+            let canPresent: @MainActor () -> Bool = { [weak self, weak tab] in
+                guard let self, let tab else { return false }
+                return tab === self.currentTab && !self.clearInProgress && isCurrentDocument()
+            }
+            guard canPresent() else { return }
+            if await tab.presentContextualAIChat(withLongPressImage: load, from: self, canPresent: canPresent) {
+                return
+            }
+            guard canPresent() else { return }
+            self.openLongPressImageInNewChat(from: tab, load: load)
+        }
+    }
+
+    private func openLongPressImageInNewChat(from tab: TabViewController, load: @escaping @MainActor () async -> UIImage?) {
+        guard let input = unifiedToggleInputCoordinator else { return }
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let mode = tab.tabModel.mode
         let sourceID = tab.tabModel.uid
-        // This browser menu explicitly opens the draft in a separate Duck.ai tab.
-        loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input, weak source] recipient in
-            guard let self, let input, let source, !self.clearInProgress,
+        loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input] recipient in
+            guard let self, let input, !self.clearInProgress,
                   self.currentTab?.tabModel === recipient, recipient.mode == mode,
                   self.tabManager.tabsModel(for: mode).tabs.contains(where: { $0.uid == sourceID }) else { return }
-            input.prepareLongPressImage(for: recipient.uid) {
-                await ImageLongPressMenu.downloadImage(imageURL, from: source, pageURL: pageURL)
-            }
+            input.prepareLongPressImage(for: recipient.uid, load: load)
         }
     }
 

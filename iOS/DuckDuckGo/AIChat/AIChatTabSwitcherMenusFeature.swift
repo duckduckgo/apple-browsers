@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import FeatureFlags_iOS
 import PrivacyConfig
 
@@ -34,5 +35,13 @@ struct AIChatTabSwitcherMenusFeature: AIChatTabSwitcherMenusFeatureProviding {
 
     var isAvailable: Bool {
         featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
+    }
+
+    func eligibleTabs(in tabs: [Tab]) -> [Tab] {
+        guard isAvailable else { return [] }
+        return tabs.filter { tab in
+            guard !tab.isAITab, let url = tab.link?.url else { return false }
+            return !AIChatTabMetadata.shouldExcludeFromTabPicker(url)
+        }
     }
 }

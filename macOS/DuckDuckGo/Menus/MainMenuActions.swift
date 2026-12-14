@@ -1061,6 +1061,9 @@ extension AppDelegate {
     }
 
     @objc func resetInstallStatistics() {
+        // A private store, so that only the database changes. `LocalPixelDataStore.shared` keeps the values until the
+        // app quits. If it lost them now, `StatisticsLoader` would request install statistics again at the next page
+        // load, and the next launch would not be a first launch.
         let pixelDataStore = LocalPixelDataStore(database: Application.appDelegate.database.db)
         pixelDataStore.removeValue(forKey: "stats.atb.key")
         pixelDataStore.removeValue(forKey: "stats.installdate.key")

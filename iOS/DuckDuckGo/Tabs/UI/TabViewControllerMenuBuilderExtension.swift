@@ -121,6 +121,10 @@ extension TabViewController {
             entries.append(buildReportBrokenSiteEntry())
         }
 
+        if let hideToolbarEntry = buildHideToolbarEntry(useSmallIcon: true) {
+            entries.append(hideToolbarEntry)
+        }
+
         if link != nil {
             entries.append(.separator)
             entries.append(buildClearDataEntry(clearTabsAndData: clearTabsAndData))
@@ -415,6 +419,7 @@ extension TabViewController {
         if isFireproofed {
             return BrowsingMenuEntry.regular(name: UserText.disablePreservingLogins,
                                              image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireSolid : DesignSystemImages.Glyphs.Size24.fireproofSolid,
+                                             accessibilityIdentifier: "Browser.Menu.RemoveFireproofing",
                                              action: { [weak self] in
                                                 self?.disableFireproofingForDomain(domain)
                                              })
@@ -422,6 +427,7 @@ extension TabViewController {
 
         return BrowsingMenuEntry.regular(name: UserText.enablePreservingLogins,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireproofSolid : DesignSystemImages.Glyphs.Size24.fireproof,
+                                         accessibilityIdentifier: "Browser.Menu.FireproofSite",
                                          action: { [weak self] in
                                             self?.enableFireproofingForDomain(domain)
                                          })
@@ -527,6 +533,15 @@ extension TabViewController {
                                          action: { [weak self] in
             self?.onReportBrokenSiteAction()
         })
+    }
+
+    private func buildHideToolbarEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        guard canRequestHideToolbar else { return nil }
+        return .regular(name: UserText.actionHideToolbar,
+                        image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.expand : DesignSystemImages.Glyphs.Size24.expand,
+                        accessibilityIdentifier: "BrowsingMenu.HideToolbar") { [weak self] in
+            self?.requestHideToolbar()
+        }
     }
     
     private func buildClearDataEntry(clearTabsAndData: @escaping () -> Void, useSmallIcon: Bool = true) -> BrowsingMenuEntry {
@@ -1239,6 +1254,10 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry? {
         guard shouldShowReportBrokenSite else { return nil }
         return buildReportBrokenSiteEntry(useSmallIcon: false)
+    }
+
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? {
+        buildHideToolbarEntry(useSmallIcon: false)
     }
     
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? {

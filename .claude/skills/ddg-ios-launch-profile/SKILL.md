@@ -69,6 +69,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags and experim
 | `debug.subscription.tokenRefreshRetrySeconds` * | Int > 0 | Saved | Retries a failed subscription token refresh after this many seconds, instead of 6 hours |
 | `debug.segmentSkip.analyticsEnabled` | Bool | Saved | Segment Skip analytics consent, as the Ad Blocking debug screen sets it; it counts only while Segment Skip is on |
 | `debug.segmentSkip.shouldHideDisclosure` | Bool | Saved | Pins the Segment Skip analytics disclaimer hidden (`true`) or shown (`false`); turning Segment Skip on while it shows grants consent. Set `segmentSkip` too: while no mode is stored, Settings re-pins it from the default |
+| `debug.resetToolbarRevealTip` | Bool | Until next eligible hide | `true` resets the toolbar reveal tip without resetting other TipKit items. |
 | `debug.syncEnvironment` | `Production`, `Development` | Saved | Sync server; use it signed out of Sync |
 | `debug.daysSinceInstall` | Int ≥ 0 | Saved | Install date that many days back, as Remote Messaging's "Set Days Since Installed" sets it; a fresh install's first statistics request can still reset it to today, so relaunch with the profile before relying on it |
 | `debug.atRiskSegments.installAgeDays` | `actual` or Int ≥ 0 | Saved | Install age the at-risk segment check uses instead of the real one |

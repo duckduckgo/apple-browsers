@@ -149,7 +149,7 @@ public enum WebExtensionAPIStubScript {
         // `location` still lets the script run.
         try {
             if (globalThis.location !== undefined && typeof globalThis.location.protocol === "string"
-                && globalThis.location.protocol !== "webkit-extension:") {
+                && globalThis.location.protocol !== "webkit-extension:" && globalThis.location.protocol !== "safari-web-extension:") {
                 return;
             }
         } catch (error) {
@@ -578,7 +578,8 @@ public enum WebExtensionAPIStubScript {
             { name: "privacy", kind: "privacy" },
             { name: "browsingData" },
             { name: "topSites" },
-            { name: "sidePanel" }
+            { name: "sidePanel" },
+            { name: "gcm" }
         ];
 
         // Members missing from namespaces that WebKit does implement, addressed by dotted path.
@@ -591,7 +592,8 @@ public enum WebExtensionAPIStubScript {
             { path: "webNavigation.onHistoryStateUpdated", kind: "event" },
             { path: "webNavigation.onTabReplaced", kind: "event" },
             { path: "runtime.onSuspend", kind: "event" },
-            { path: "runtime.onUpdateAvailable", kind: "event" }
+            { path: "runtime.onUpdateAvailable", kind: "event" },
+            { path: "runtime.getContexts", kind: "getContexts" }
         ];
 
         // The enum-like constants Chrome hangs off its namespaces, with Chrome's documented values.
@@ -603,7 +605,14 @@ public enum WebExtensionAPIStubScript {
             { path: "scripting.ExecutionWorld", value: { ISOLATED: "ISOLATED", MAIN: "MAIN" } },
             { path: "tabs.TAB_ID_NONE", value: -1 },
             { path: "windows.WINDOW_ID_NONE", value: -1 },
-            { path: "windows.WINDOW_ID_CURRENT", value: -2 }
+            { path: "windows.WINDOW_ID_CURRENT", value: -2 },
+            {
+                path: "runtime.ContextType",
+                value: {
+                    TAB: "TAB", POPUP: "POPUP", BACKGROUND: "BACKGROUND", OFFSCREEN_DOCUMENT: "OFFSCREEN_DOCUMENT",
+                    SIDE_PANEL: "SIDE_PANEL", DEVELOPER_TOOLS: "DEVELOPER_TOOLS"
+                }
+            }
         ];
 
         // Constants are installed exactly like the members above — same "is it missing?" check, same
@@ -828,6 +837,16 @@ public enum WebExtensionAPIStubScript {
             "BATTERY_STATUS", "MATCH_MEDIA", "GEOLOCATION"
         ];
 
+        // URL of the offscreen document this page opened, which `runtime.getContexts` reports, and the
+        // promise `runtime.getContexts` waits for: it settles once that document loads, times out or closes.
+        var offscreenDocumentURL = null;
+        var offscreenDocumentCreation = null;
+        var settleOffscreenDocumentCreation = function() {};
+        // Each document gets its own identifier, as in Chrome, so a lookup by a closed document's
+        // identifier doesn't find its replacement.
+        var offscreenDocumentID = null;
+        var offscreenDocumentCount = 0;
+
         // `chrome.offscreen` is the one stub that does real work. Bitwarden copies to the clipboard
         // by opening an offscreen document, sending it a message and closing it again, so a no-op
         // `createDocument` makes "copy password" do nothing at all. An extension iframe inside the
@@ -865,7 +884,15 @@ public enum WebExtensionAPIStubScript {
                     frame.style.border = "0";
                     frame.src = resolveDocumentURL(parameters ? parameters.url : undefined);
                     documentFrame = frame;
+                    offscreenDocumentURL = frame.src;
+                    offscreenDocumentCount += 1;
+                    offscreenDocumentID = "offscreen-" + offscreenDocumentCount;
                     (document.body || document.documentElement).appendChild(frame);
+
+                    offscreenDocumentCreation = new Promise(function(resolve) {
+                        settleOffscreenDocumentCreation = resolve;
+                    });
+                    var creation = offscreenDocumentCreation;
 
                     return new Promise(function(resolve) {
                         var isSettled = false;
@@ -874,6 +901,9 @@ public enum WebExtensionAPIStubScript {
                                 return;
                             }
                             isSettled = true;
+                            if (offscreenDocumentCreation === creation) {
+                                settleOffscreenDocumentCreation();
+                            }
                             if (typeof callback === "function") {
                                 invokeCallback(callback, undefined);
                             }
@@ -891,6 +921,11 @@ public enum WebExtensionAPIStubScript {
                     }
                     var frame = documentFrame;
                     documentFrame = null;
+                    offscreenDocumentURL = null;
+                    offscreenDocumentCreation = null;
+                    offscreenDocumentID = null;
+                    // A lookup waiting for the closed document moves on to its replacement right away.
+                    settleOffscreenDocumentCreation();
                     if (typeof frame.remove === "function") {
                         frame.remove();
                     } else if (frame.parentNode) {
@@ -1312,6 +1347,73 @@ public enum WebExtensionAPIStubScript {
             return downloads;
         }
 
+        // `runtime.getContexts` knows only the offscreen document the page opened through the stub above.
+        // NordPass asks it before every `offscreen.createDocument`, and decrypts its vault in that document.
+        // A document still loading is reported once it loads, so a caller never messages it before its
+        // listeners exist.
+        function makeGetContexts() {
+            // Each `ContextFilter` list and the context field it matches.
+            var filterFields = {
+                contextIds: "contextId", contextTypes: "contextType", documentIds: "documentId",
+                documentOrigins: "documentOrigin", documentUrls: "documentUrl", frameIds: "frameId",
+                tabIds: "tabId", windowIds: "windowId"
+            };
+
+            function matches(context, filter) {
+                if (!filter) {
+                    return true;
+                }
+                if (typeof filter.incognito === "boolean" && filter.incognito !== context.incognito) {
+                    return false;
+                }
+                return Object.keys(filterFields).every(function(key) {
+                    if (!Array.isArray(filter[key])) {
+                        return true;
+                    }
+                    var values = key === "documentUrls" ? filter[key].map(resolveDocumentURL) : filter[key];
+                    return values.indexOf(context[filterFields[key]]) !== -1;
+                });
+            }
+
+            function offscreenContexts(filter) {
+                if (offscreenDocumentURL === null) {
+                    return [];
+                }
+                var context = {
+                    contextType: "OFFSCREEN_DOCUMENT",
+                    contextId: offscreenDocumentID,
+                    documentId: offscreenDocumentID,
+                    tabId: -1,
+                    windowId: -1,
+                    // The document is its own top frame, as in Chrome.
+                    frameId: 0,
+                    documentUrl: offscreenDocumentURL,
+                    documentOrigin: new URL(offscreenDocumentURL).origin,
+                    incognito: false
+                };
+                return matches(context, filter) ? [context] : [];
+            }
+
+            // A document closed and replaced while the caller waited is waited for in turn. The answer is
+            // built in the same step that confirms the document is the one that loaded.
+            function contextsOnceLoaded(filter) {
+                var creation = offscreenDocumentCreation;
+                return Promise.resolve(creation).then(function() {
+                    return offscreenDocumentCreation === creation ? offscreenContexts(filter) : contextsOnceLoaded(filter);
+                });
+            }
+
+            return function(filter) {
+                var callback = arguments.length > 1 ? arguments[arguments.length - 1] : undefined;
+                return contextsOnceLoaded(filter).then(function(contexts) {
+                    if (typeof callback === "function") {
+                        invokeCallback(callback, contexts);
+                    }
+                    return contexts;
+                });
+            };
+        }
+
         function makeMember(entry, path) {
             if (entry.kind === "downloads") {
                 return makeDownloads();
@@ -1333,6 +1435,9 @@ public enum WebExtensionAPIStubScript {
             }
             if (entry.kind === "constants") {
                 return makeConstants(entry.value);
+            }
+            if (entry.kind === "getContexts") {
+                return makeGetContexts();
             }
             return makeStub(path);
         }
@@ -1830,7 +1935,7 @@ public enum WebExtensionAPIStubScript {
                 if (globalThis.top === undefined || globalThis.top === globalThis) {
                     return false;
                 }
-                return globalThis.top.location.protocol !== "webkit-extension:";
+                return globalThis.top.location.protocol !== "webkit-extension:" && globalThis.top.location.protocol !== "safari-web-extension:";
             } catch (error) {
                 // A website is cross-origin to an extension page, so reading its `location` throws.
                 return true;
@@ -1960,6 +2065,36 @@ public enum WebExtensionAPIStubScript {
             }
         } catch (error) {
             console.info("[DuckDuckGo] Could not relay chrome.action.openPopup: " + error);
+        }
+
+        // An extension page framed by a website runs in the website's web process. WebKit kills that
+        // process when such a frame calls `alarms`, so NordPass's `biometrics.html` iframe crashed
+        // every page where its autofill menu opened. Without `alarms`, NordPass skips its heartbeat.
+        // WebKit's namespace ignores assignments to its own properties, so `browser`, the global NordPass
+        // uses, becomes a proxy that hides it. `chrome` stays WebKit's own object: WebKit looks for a
+        // frame's namespace in `browser`, then `chrome`, to deliver events such as `runtime.onMessage`.
+        try {
+            if (api.alarms !== undefined && isEmbeddedInWebsite()) {
+                var namespaceWithoutAlarms = new Proxy(api, {
+                    get: function(target, key) {
+                        return key === "alarms" ? undefined : Reflect.get(target, key, target);
+                    },
+                    has: function(target, key) {
+                        return key !== "alarms" && Reflect.has(target, key);
+                    }
+                });
+                var descriptor = Object.getOwnPropertyDescriptor(globalThis, "browser");
+                if (descriptor !== undefined && descriptor.configurable) {
+                    Object.defineProperty(globalThis, "browser", {
+                        get: function() { return namespaceWithoutAlarms; },
+                        enumerable: descriptor.enumerable,
+                        configurable: true
+                    });
+                    relayedMembers.push("browser.alarms");
+                }
+            }
+        } catch (error) {
+            console.info("[DuckDuckGo] Could not hide browser.alarms: " + error);
         }
 
         // WebKit unloads a background page 30 seconds after the extension's last event, even while

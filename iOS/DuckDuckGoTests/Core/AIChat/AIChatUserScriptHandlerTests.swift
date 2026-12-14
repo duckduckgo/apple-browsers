@@ -772,6 +772,30 @@ class AIChatUserScriptHandlerTests: XCTestCase {
         XCTAssertEqual(response?.show, true)
     }
 
+    @MainActor
+    func testTabSwitcherDraftAdvertisesPageContextsOnlyWithTheMenuFlag() throws {
+        MockDevicePlatform.isIphone = true
+        mockUnifiedToggleInputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: true)
+        aiChatUserScriptHandler = makeAIChatUserScriptHandler()
+        aiChatUserScriptHandler.displayMode = .fullTab
+        let message = MockUserScriptMessage(name: "test", body: [:])
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+
+        func config() throws -> AIChatNativeConfigValues {
+            try XCTUnwrap(aiChatUserScriptHandler.getAIChatNativeConfigValues(params: [:], message: message) as? AIChatNativeConfigValues)
+        }
+
+        XCTAssertFalse(try config().supportsPageContext)
+
+        aiChatUserScriptHandler.isTabSwitcherAttachmentChat = { true }
+        XCTAssertTrue(try config().supportsPageContext)
+        XCTAssertTrue(try config().supportsMultipleContexts)
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        XCTAssertFalse(try config().supportsPageContext)
+        XCTAssertFalse(try config().supportsMultipleContexts)
+    }
+
     func testWhenReturningUserThenInstallTypeIsReturning() {
         aiChatUserScriptHandler = makeAIChatUserScriptHandler(installTypeProvider: { .returning })
 

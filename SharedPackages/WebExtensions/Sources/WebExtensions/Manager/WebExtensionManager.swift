@@ -380,7 +380,15 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
                                                    isInspectable: configuration.isInspectable,
                                                    permissionController: permissionController,
                                                    isPermissionEnforcementEnabled: isPermissionEnforcementEnabled,
-                                                   baseURLProvider: baseURLPolicy.baseURL, installationStore: installationStore)
+                                                   baseURLProvider: { identifier, webExtension in
+                                                       // NordPass's server accepts sign-in only from Safari's origin.
+                                                       guard webExtension.chromeExtensionIdentifier == ChromeWebStoreID.nordPass.rawValue else {
+                                                           return baseURLPolicy.baseURL(for: identifier, webExtension: webExtension)
+                                                       }
+                                                       // `baseURL` rejects a scheme WebKit doesn't know.
+                                                       WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
+                                                       return URL(string: "\(URL.NavigationalScheme.safariWebExtension.separated())\(identifier.lowercased())/")
+                                                   }, installationStore: installationStore)
         self.lifecycleDelegate = lifecycleDelegate
         self.internalSiteHandler = internalSiteHandler
         self.pixelFiring = pixelFiring

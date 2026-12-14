@@ -2151,6 +2151,8 @@ final class TabManagerTests: XCTestCase {
     /// controller's release to end the CPM wait when they do not report the close themselves.
     @available(iOS 18.4, *)
     func testWhenATabIsRemovedThenTheCPMMonitorStopsWaitingForIt() async throws {
+        // A tab reports its close to the CPM monitor only where web extensions run.
+        guard #available(iOS 18.4, *) else { throw XCTSkip("CPM tab close reporting needs iOS 18.4") }
         let tabs = (0..<3).map {
             Tab(link: Link(title: "tab-\($0)", url: URL(string: "https://example.com/\($0)")!))
         }

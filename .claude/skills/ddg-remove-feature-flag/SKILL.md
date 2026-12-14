@@ -52,7 +52,10 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
      only the keys you removed (a package can read the app's table through `Bundle.main`), and
      delete the English entry by hand everywhere else, including every `.stringsdict`. Then delete
      the same keys from every other `<lang>.lproj` file next to each English one (`.strings` and
-     `.stringsdict`), so CI's "Orphaned Translations" check has nothing to report.
+     `.stringsdict`). Then run
+     `python3 scripts/translation-pr-checks/check_deleted_string_translations.py --platform iOS` (or
+     `macOS`): it diffs against `origin/main`, CI runs it as "Check for orphaned translations", and it
+     must print "No orphaned translations found".
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both
    paths often fire the same pixel).

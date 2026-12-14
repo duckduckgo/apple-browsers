@@ -72,6 +72,31 @@ final class HoverTrackingAreaTests: XCTestCase {
         XCTAssertFalse(sut.isMouseOver)
     }
 
+    /// `isMouseOver` delegates and observers are called on every assignment: tracking area updates (layout, scrolling…) must not
+    /// notify them when the hover state doesn‘t change
+    func testWhenTrackingAreasAreUpdatedWithoutHoverChangeThenDelegateIsNotNotified() {
+        let delegate = MouseOverViewDelegateSpy()
+        sut.delegate = delegate
+        window.isKey = true
+        sut.updateTrackingAreas()
+        XCTAssertEqual(delegate.isMouseOverValues, [true])
+
+        sut.updateTrackingAreas()
+        sut.updateTrackingAreas()
+
+        XCTAssertEqual(delegate.isMouseOverValues, [true])
+    }
+
+}
+
+private final class MouseOverViewDelegateSpy: NSObject, MouseOverViewDelegate {
+
+    private(set) var isMouseOverValues: [Bool] = []
+
+    func mouseOverView(_ mouseOverView: MouseOverView, isMouseOver: Bool) {
+        isMouseOverValues.append(isMouseOver)
+    }
+
 }
 
 /// Reports a fixed mouse location (inside its content) and a controllable key state instead of the real ones

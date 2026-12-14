@@ -33,15 +33,23 @@ final class SubscriptionAIChatStateHandler: SubscriptionAIChatStateHandling {
     var onSubscriptionStateChanged: (() -> Void)?
     private var subscriptionUpdatesObservation: AnyCancellable?
 
-    /// - Parameter subscriptionStatusProvider: Where sign-ins, sign-outs and subscription changes are observed.
-    init(subscriptionStatusProvider: any SubscriptionStatusProviding) {
-        subscriptionUpdatesObservation = subscriptionStatusProvider.observeSubscriptionUpdates { [weak self] update in
-            switch update.event {
-            case .authenticationChanged, .subscriptionChanged:
-                self?.onSubscriptionStateChanged?()
-            case .current, .entitlementsChanged, .purchased:
-                break
+    /// - Parameters:
+    ///   - subscriptionStatusProvider: Where sign-ins, sign-outs, entitlement and subscription changes are observed.
+    ///   - coalescingInterval: How long to wait for further changes before calling `onSubscriptionStateChanged` once for all of them.
+    init(subscriptionStatusProvider: any SubscriptionStatusProviding,
+         coalescingInterval: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(100)) {
+        subscriptionUpdatesObservation = subscriptionStatusProvider.subscriptionUpdatesPublisher()
+            .filter { update in
+                switch update.event {
+                case .authenticationChanged, .entitlementsChanged, .subscriptionChanged:
+                    return true
+                case .current, .purchased:
+                    return false
+                }
             }
-        }
+            .debounce(for: coalescingInterval, scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.onSubscriptionStateChanged?()
+            }
     }
 }

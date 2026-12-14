@@ -200,6 +200,74 @@ final class SubscriptionUpdatesTests: XCTestCase {
         XCTAssertEqual(delivered.last, cache.get()?.productId)
     }
 
+    func testWhenASignedOutUserRestoresAPurchaseThenTheyAreSignedInWithItsEntitlementsBeforeTheSubscriptionUpdate() async throws {
+        let token = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        let entitlements = token.decodedAccessToken.subscriptionEntitlements
+        XCTAssertFalse(entitlements.isEmpty)
+        oAuthClient.activateWithPlatformSignatureResponse = .success(token)
+        endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.appleSubscription)
+        endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        _ = try await manager.getSubscriptionFrom(lastTransactionJWSRepresentation: "jws")
+
+        await recorder.settle()
+        XCTAssertTrue(manager.isUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, entitlements)
+        let updates = recorder.updates
+        XCTAssertEqual(updates.count, 3)
+        XCTAssertEqual(Array(updates.prefix(2)), [
+            SubscriptionUpdate(event: .entitlementsChanged(userInitiated: false), isAuthenticated: false, entitlements: entitlements),
+            SubscriptionUpdate(event: .authenticationChanged, isAuthenticated: true, entitlements: entitlements)
+        ])
+        guard let last = updates.last, case .subscriptionChanged(let delivered) = last.event else {
+            return XCTFail("Expected subscriptionChanged last, got \(String(describing: updates.last))")
+        }
+        XCTAssertEqual(delivered?.productId, SubscriptionMockFactory.appleSubscription.productId)
+        XCTAssertTrue(last.isAuthenticated)
+        XCTAssertEqual(last.entitlements, entitlements)
+    }
+
+    func testWhenRestoringAPurchaseFailsToActivateThenTheSignedOutStateIsUnchanged() async throws {
+        oAuthClient.activateWithPlatformSignatureResponse = .failure(OAuthClientError.missingTokenContainer)
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        do {
+            _ = try await manager.getSubscriptionFrom(lastTransactionJWSRepresentation: "jws")
+            XCTFail("Expected the activation error")
+        } catch {}
+
+        await recorder.settle()
+        XCTAssertFalse(manager.isUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [])
+        XCTAssertEqual(recorder.updates, [])
+    }
+
+    @available(iOS 15.0, macOS 12.0, *)
+    func testWhenASignedOutUserRestoresAnExpiredPurchaseThenTheUpdatesEndSignedOut() async throws {
+        let token = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        oAuthClient.activateWithPlatformSignatureResponse = .success(token)
+        endpointService.getSubscriptionResult = .success(SubscriptionMockFactory.expiredSubscription)
+        endpointService.getSubscriptionTierFeaturesResult = .success(GetSubscriptionTierFeaturesResponse(features: [:]))
+        let storePurchaseManager = StorePurchaseManagerMock()
+        storePurchaseManager.mostRecentTransactionResult = "jws"
+        let restoreFlow = DefaultAppStoreRestoreFlow(subscriptionManager: manager,
+                                                     storePurchaseManager: storePurchaseManager,
+                                                     pendingTransactionHandler: nil)
+        let recorder = SubscriptionUpdateRecorder(manager)
+
+        let result = await restoreFlow.restoreAccountFromPastPurchase()
+
+        await recorder.settle()
+        XCTAssertEqual(result, .failure(.subscriptionExpired))
+        XCTAssertFalse(manager.isUserAuthenticated)
+        XCTAssertEqual(manager.cachedUserEntitlements, [])
+        let lastAuthentication = recorder.updates.last { $0.event == .authenticationChanged }
+        XCTAssertEqual(lastAuthentication?.isAuthenticated, false)
+        XCTAssertEqual(recorder.updates.last?.isAuthenticated, false)
+        XCTAssertEqual(recorder.updates.last?.entitlements, [])
+    }
+
     func testWhenAStreamEndsThenLaterChangesStillReachTheOtherStreams() async throws {
         let ended = manager.subscriptionUpdates()
         let open = manager.subscriptionUpdates()

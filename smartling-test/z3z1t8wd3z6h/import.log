@@ -1,0 +1,13 @@
+Reorganizing downloaded files into locale folders...
+  Moved en_de-DE.xcstrings -> de-DE/en.xcstrings
+  Moved en_es-ES.xcstrings -> es-ES/en.xcstrings
+  Moved en_fr-FR.xcstrings -> fr-FR/en.xcstrings
+  Moved en_it-IT.xcstrings -> it-IT/en.xcstrings
+  Moved en_nl-NL.xcstrings -> nl-NL/en.xcstrings
+  Moved en_pl-PL.xcstrings -> pl-PL/en.xcstrings
+  Moved en_pt-PT.xcstrings -> pt-PT/en.xcstrings
+  Moved en_ru-RU.xcstrings -> ru-RU/en.xcstrings
+Importing XLIFF files...
+No XLIFF files found to import
+Importing String Catalogs...
+Imported 0 translations into 0 catalogs; skipped 23664 not translated, 0 no longer in the catalogs

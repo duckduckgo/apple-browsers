@@ -2858,7 +2858,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This page can't be read. Try attaching it again."
+            "value" : "This page can't be read. Try adding it again."
           }
         }
       }
@@ -2936,7 +2936,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only attach %d files per conversation."
+            "value" : "You can only add %d files per conversation."
           }
         },
         "es" : {
@@ -3056,7 +3056,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The attached files exceed the total size limit of %d MB."
+            "value" : "The added files exceed the total size limit of %dMB."
           }
         },
         "es" : {
@@ -3116,7 +3116,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This file is too large. The maximum file size is %d MB."
+            "value" : "This file is too large. The maximum file size is %dMB."
           }
         },
         "es" : {
@@ -3176,7 +3176,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "One of the files attached has more pages than we support. Please upload files with %d pages or fewer."
+            "value" : "One of the files added has more pages than we support. Please add files with %d pages or fewer."
           }
         },
         "es" : {
@@ -3296,7 +3296,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only attach %d images per conversation."
+            "value" : "You can only add %d images per conversation."
           }
         },
         "es" : {
@@ -3356,7 +3356,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You can only attach %d images at a time."
+            "value" : "You can only add %d images at a time."
           }
         },
         "es" : {
@@ -3776,7 +3776,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This file type is not supported, please attach a %1$@ or %2$@."
+            "value" : "The file type is not supported. Please add a %1$@ or %2$@."
           }
         },
         "es" : {
@@ -3836,7 +3836,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This file type is not supported, please attach a %@."
+            "value" : "The file type is not supported. Please add a %@."
           }
         },
         "es" : {

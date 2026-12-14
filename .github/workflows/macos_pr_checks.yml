@@ -349,6 +349,15 @@ jobs:
           | sed -e 's/CoreData: error:/CoreData: [notice]:/g' -e 's/Failed to create NSXPCConnection/[notice] NSXPCConnection unavailable/g' \
           | xcbeautify --report junit --report-path . --junit-report-filename ${{ matrix.flavor }}-integrationtests.xml
 
+    - name: Report Bitrise Build Cache invocations
+      if: always()
+      continue-on-error: true
+      uses: ./.github/actions/bitrise-build-cache
+      with:
+        enabled: ${{ vars.BITRISE_BUILD_CACHE_ENABLED }}
+        mode: report
+        log-paths: macOS/${{ matrix.flavor }}-build-for-testing-xcodebuild.log macOS/${{ matrix.flavor }}-unittests-xcodebuild.log macOS/${{ matrix.flavor }}-integrationtests-xcodebuild.log
+
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
       id: compilation-cache-hash

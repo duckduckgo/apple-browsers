@@ -233,6 +233,15 @@ jobs:
           2>&1 | tee xcodebuild.log \
           | xcbeautify --report junit --report-path . --junit-report-filename unittests.xml
 
+    - name: Report Bitrise Build Cache invocations
+      if: always()
+      continue-on-error: true
+      uses: ./.github/actions/bitrise-build-cache
+      with:
+        enabled: ${{ vars.BITRISE_BUILD_CACHE_ENABLED }}
+        mode: report
+        log-paths: iOS/xcodebuild.log
+
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'
       id: compilation-cache-hash

@@ -9714,7 +9714,6 @@ extension MainViewController: TabSwitcherDelegate {
     }
 
     func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
-        let feature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let mode = tabSwitcher.selectedBrowsingMode
         if tabSwitcher.isEditing {
             let tabIDs = tabSwitcher.selectedTabs.compactMap { tabSwitcher.tabsModel.get(tabAt: $0.row)?.uid }
@@ -9728,7 +9727,8 @@ extension MainViewController: TabSwitcherDelegate {
             guard self.unifiedToggleInputCoordinator != nil else { return }
 
             let tabsModel = self.tabManager.tabsModel(for: mode)
-            let attachments = feature.eligibleTabs(in: tabs).compactMap { tab -> UnifiedToggleInputTabAttachment? in
+            let eligibleTabs = TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs)
+            let attachments = eligibleTabs.compactMap { tab -> UnifiedToggleInputTabAttachment? in
                 guard let link = tab.link, tabsModel.tabs.contains(where: { $0 === tab }) else { return nil }
                 return UnifiedToggleInputTabAttachment(tabId: tab.uid, title: link.displayTitle, url: link.url,
                                                        source: .tabPicker, isFromTabSwitcher: true)

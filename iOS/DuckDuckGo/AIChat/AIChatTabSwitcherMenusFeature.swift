@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import AIChat
 import FeatureFlags_iOS
 import PrivacyConfig
 
@@ -35,29 +34,5 @@ struct AIChatTabSwitcherMenusFeature: AIChatTabSwitcherMenusFeatureProviding {
 
     var isAvailable: Bool {
         featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
-    }
-
-    func eligibleMultiSelection(in selectedTabs: [Tab], contextTabs: [Tab] = [], isPhone: Bool, configuredLimit: Int) -> [Tab] {
-        guard isPhone else { return [] }
-
-        let candidateTabs: [Tab]
-        if selectedTabs.isEmpty {
-            guard contextTabs.count == 1 else { return [] }
-            candidateTabs = contextTabs
-        } else {
-            guard Set(contextTabs.map(\.uid)).isSubset(of: selectedTabs.map(\.uid)) else { return [] }
-            candidateTabs = selectedTabs
-        }
-
-        let eligible = eligibleTabs(in: candidateTabs)
-        return eligible.count <= configuredLimit ? eligible : []
-    }
-
-    func eligibleTabs(in tabs: [Tab]) -> [Tab] {
-        guard isAvailable else { return [] }
-        return tabs.filter { tab in
-            guard !tab.isAITab, let url = tab.link?.url else { return false }
-            return !AIChatTabMetadata.shouldExcludeFromTabPicker(url)
-        }
     }
 }

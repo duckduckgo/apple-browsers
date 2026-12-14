@@ -375,8 +375,9 @@ extension TabSwitcherViewController {
             title: title
         )
         let onAskDuckAI: (() -> Void)?
-        if state.canSelect, !aiChatMenusFeature.eligibleTabs(in: tabs).isEmpty,
-           delegate?.tabSwitcherSupportsAIChatDrafts == true {
+        if state.canSelect, aiChatMenusFeature.isAvailable,
+           delegate?.tabSwitcherSupportsAIChatDrafts == true,
+           !TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs).isEmpty {
             onAskDuckAI = { [weak self] in self?.openAIChatWithTabs(tabs) }
         } else {
             onAskDuckAI = nil
@@ -420,7 +421,7 @@ extension TabSwitcherViewController {
         guard !isProcessingUpdates, !isBeingDismissed, presentedViewController == nil,
               aiChatMenusFeature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true,
               tabs.allSatisfy({ tab in tabsModel.tabs.contains(where: { $0 === tab }) }) else { return }
-        let eligibleTabs = aiChatMenusFeature.eligibleTabs(in: tabs)
+        let eligibleTabs = TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs)
         guard !eligibleTabs.isEmpty else { return }
         delegate?.tabSwitcher(self, didRequestAIChatWith: eligibleTabs)
     }
@@ -459,15 +460,16 @@ extension TabSwitcherViewController {
 extension TabSwitcherViewController {
 
     private func multiSelectionAIChatTabs(including contextTabs: [Tab]) -> [Tab] {
-        let feature = aiChatMenusFeature
-        guard isEditing, feature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
+        guard isEditing, DevicePlatform.isIphone, aiChatMenusFeature.isAvailable,
+              delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
         let selection = selectedTabs
         let orderedTabs = selection.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
         guard orderedTabs.count == selection.count else { return [] }
-        return feature.eligibleMultiSelection(in: orderedTabs,
-                                              contextTabs: contextTabs,
-                                              isPhone: DevicePlatform.isIphone,
-                                              configuredLimit: aiChatSettings.aiChatAttachMoreTabsLimit)
+        return TabSwitcherAIChatAttachmentPolicy.eligibleMultiSelection(
+            in: orderedTabs,
+            contextTabs: contextTabs,
+            configuredLimit: aiChatSettings.aiChatAttachMoreTabsLimit
+        )
     }
 
     private func makeMultiSelectionAskDuckAIAction(including contextTabs: [Tab] = []) -> (() -> Void)? {

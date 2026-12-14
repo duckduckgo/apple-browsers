@@ -636,9 +636,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// presents the Permission Center popover when the FE reports `getUserMedia` failure.
     case nativeVoicePermissionFlow
 
-    /// Displays the Duck.ai shortcut in the iPad browser chrome (tabs bar).
-    case iPadChromeShortcut
-
     /// Single Duck.ai menu button in the iPad tabs bar.
     case iPadChromeMenuButton
 

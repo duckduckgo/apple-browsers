@@ -326,7 +326,7 @@ class TabsBarViewController: UIViewController {
             return
         }
         overridesHandler.flagDidChangePublisher
-            .filter { $0.0 == .aiChatChromeShortcutIPad || $0.0 == .aiChatChromeMenuButtonIPad }
+            .filter { $0.0 == .aiChatChromeMenuButtonIPad }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.updateAIChatButtonVisibility()
@@ -350,7 +350,6 @@ class TabsBarViewController: UIViewController {
         let showDuckAIButton = aiChatSettings.isAIChatTabBarDuckAIButtonVisible
         let showContextualSheetButton = aiChatSettings.isAIChatTabBarContextualSheetButtonVisible
         aiChatChip.isHidden = showsMenuButton || !DuckAIChromeShortcutVisibility.isChromeButtonVisible(
-            featureFlagger: featureFlagger,
             isTabBarShortcutEnabled: shortcutEnabled,
             isDuckAIButtonVisible: showDuckAIButton,
             isContextualSheetButtonVisible: showContextualSheetButton

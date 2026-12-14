@@ -20,8 +20,6 @@
 import UIKit
 import AIChat
 import Core
-import PrivacyConfig
-import FeatureFlags_iOS
 
 protocol UserInterfaceIdiomProviding {
     var userInterfaceIdiom: UIUserInterfaceIdiom { get }
@@ -47,16 +45,13 @@ protocol AIChatAddressBarExperienceProviding {
 
 struct AIChatAddressBarExperience: AIChatAddressBarExperienceProviding {
 
-    private let featureFlagger: FeatureFlagger
     private let aiChatSettings: AIChatSettingsProvider
     private let userInterfaceIdiomProvider: UserInterfaceIdiomProviding
     private let largeWidthProvider: LargeWidthProviding
 
-    init(featureFlagger: FeatureFlagger,
-         aiChatSettings: AIChatSettingsProvider,
+    init(aiChatSettings: AIChatSettingsProvider,
          userInterfaceIdiomProvider: UserInterfaceIdiomProviding = SystemUserInterfaceIdiomProvider(),
          largeWidthProvider: LargeWidthProviding = AppWidthObserver.shared) {
-        self.featureFlagger = featureFlagger
         self.aiChatSettings = aiChatSettings
         self.userInterfaceIdiomProvider = userInterfaceIdiomProvider
         self.largeWidthProvider = largeWidthProvider
@@ -66,13 +61,8 @@ struct AIChatAddressBarExperience: AIChatAddressBarExperienceProviding {
         userInterfaceIdiomProvider.userInterfaceIdiom == .pad
     }
 
-    private var isIPadChromeShortcutInPlay: Bool {
-        userInterfaceIdiomProvider.userInterfaceIdiom == .pad
-            && featureFlagger.isFeatureOn(.aiChatChromeShortcutIPad)
-    }
-
     var shouldShowDuckAIAddressBarButton: Bool {
-        if isIPadChromeShortcutInPlay {
+        if userInterfaceIdiomProvider.userInterfaceIdiom == .pad {
             return DuckAIChromeShortcutVisibility.isAddressBarButtonVisibleOnIPad(
                 isLargeWidth: largeWidthProvider.isLargeWidth,
                 isTabBarShortcutEnabled: aiChatSettings.isAIChatTabBarUserSettingsEnabled

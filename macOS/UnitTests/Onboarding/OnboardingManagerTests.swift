@@ -21,7 +21,7 @@ import Combine
 import FeatureFlags_macOS
 import Onboarding
 @_spi(Testing) import Persistence
-@_spi(Testing) import PixelKit
+import PixelKit
 @testable import PrivacyConfig
 import PrivacyConfigTestsUtils
 import SharedTestUtilities
@@ -1048,25 +1048,12 @@ class OnboardingManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOff_FiresOnlyTheCountOfAllPickedSites() {
-        let pixelFiring = PixelKitMock()
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), pixelFiring: pixelFiring)
+    func testAddFavorites_FiresTheCountOfAllPickedSites() {
+        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager())
 
         manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
 
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
-        XCTAssertTrue(pixelFiring.actualFireCalls.isEmpty)
-    }
-
-    @MainActor
-    func testAddFavorites_WhenSitePixelsFlagIsOn_AlsoFiresOnePetalPixelPerSiteWithUnknownIdsAsOther() {
-        let pixelFiring = PixelKitMock()
-        let manager = makeTopSitesPickerManager(bookmarkManager: MockBookmarkManager(), sitePixelsOn: true, pixelFiring: pixelFiring)
-
-        manager.addFavorites([pickedSite("youtube"), pickedSite("example"), pickedSite("reddit")])
-
-        XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 3))])
-        XCTAssertEqual(pixelFiring.actualFireCalls, [sitePickedFireCall("youtube"), sitePickedFireCall("other"), sitePickedFireCall("reddit")])
     }
 
     @MainActor
@@ -1157,15 +1144,10 @@ private extension OnboardingManagerTests {
     @MainActor
     func makeTopSitesPickerManager(
         bookmarkManager: MockBookmarkManager,
-        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder(),
-        sitePixelsOn: Bool = false,
-        pixelFiring: PixelFiring? = nil
+        faviconSeeder: TopSitesPickerFaviconSeederProtocol = MockTopSitesPickerFaviconSeeder()
     ) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger(
-            featuresStub: [
-                FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true,
-                FeatureFlag.onboardingFavoritesStepSitePixels.rawValue: sitePixelsOn
-            ],
+            featuresStub: [FeatureFlag.onboardingFavoritesStepExperiment.rawValue: true],
             resolveCohortStub: FeatureFlag.OnboardingFavoritesStepCohort.treatment,
             isAlreadyAssigned: false
         )
@@ -1182,7 +1164,6 @@ private extension OnboardingManagerTests {
             topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: featureFlagger, bookmarkManager: bookmarkManager),
             topSitesPickerFaviconSeeder: faviconSeeder,
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
-            pixelFiring: pixelFiring,
             chromeExtensionInstaller: chromeExtensionInstaller,
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
@@ -1190,15 +1171,6 @@ private extension OnboardingManagerTests {
 
     func pickedSite(_ id: String) -> OnboardingUserScript.FavoriteSite {
         OnboardingUserScript.FavoriteSite(id: id, url: URL(string: "https://www.\(id).com")!, title: id)
-    }
-
-    /// The per-site pixel carries only the site and the PETAL tag: no count or onboarding parameters.
-    func sitePickedFireCall(_ site: String) -> ExpectedFireCall {
-        let pixel = OnboardingManagerTestPixel(
-            name: "onboarding_top-sites-picker_site-picked_macos",
-            parameters: ["site": site, "petal": "randomize"]
-        )
-        return ExpectedFireCall(pixel: pixel, frequency: .uniqueByNameAndParameters)
     }
 
     func expectSeededSites(by faviconSeeder: MockTopSitesPickerFaviconSeeder) -> (expectation: XCTestExpectation, sites: () -> [OnboardingUserScript.FavoriteSite]) {
@@ -1210,12 +1182,4 @@ private extension OnboardingManagerTests {
         }
         return (expectation, { seededSites })
     }
-}
-
-/// Stands in for the expected pixel: `ExpectedFireCall` compares name, parameters, error and prefix.
-private struct OnboardingManagerTestPixel: PixelKit.Event {
-    let name: String
-    let parameters: [String: String]?
-    var standardParameters: [PixelKitStandardParameter]? { [] }
-    var namePrefix: PixelKitNamePrefix { .none }
 }

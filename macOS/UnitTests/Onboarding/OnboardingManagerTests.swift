@@ -141,7 +141,7 @@ class OnboardingManagerTests: XCTestCase {
     func testConfiguration_WhenBrowserColorFlagOff_OmitsCustomizeAndDoesNotEnroll() throws {
         let (manager, _, store) = try makeBrowserColorManager(isEnabled: false)
 
-        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
         XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
     }
 
@@ -149,7 +149,7 @@ class OnboardingManagerTests: XCTestCase {
     func testConfiguration_WhenBrowserColorControl_EnrollsAndOmitsCustomize() throws {
         let (manager, _, store) = try makeBrowserColorManager(cohort: .control)
 
-        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
         XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "control")
     }
 
@@ -157,7 +157,7 @@ class OnboardingManagerTests: XCTestCase {
     func testConfiguration_WhenBrowserColorCohortIsUnavailable_OmitsCustomize() throws {
         let (manager, _, store) = try makeBrowserColorManager(cohort: nil)
 
-        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
         XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
     }
 
@@ -173,7 +173,7 @@ class OnboardingManagerTests: XCTestCase {
         for (color, expectedVariant) in colors {
             appearancePreferences.themeName = color
 
-            XCTAssertEqual(manager.configuration.stepDefinitions.customize, Customize(
+            XCTAssertEqual(manager.configuration.stepDefinitions.browserColorCustomization, Customize(
                 rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
                 themeVariant: expectedVariant
             ))
@@ -190,7 +190,7 @@ class OnboardingManagerTests: XCTestCase {
         for isEnabled in [false, true, false] {
             configManager.privacyConfig = try browserColorPrivacyConfig(isEnabled: isEnabled)
 
-            XCTAssertEqual(manager.configuration.stepDefinitions.customize != nil, isEnabled)
+            XCTAssertEqual(manager.configuration.stepDefinitions.browserColorCustomization != nil, isEnabled)
         }
         XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "treatment")
     }
@@ -200,7 +200,7 @@ class OnboardingManagerTests: XCTestCase {
         let (manager, _, store) = try makeBrowserColorManager()
         OnboardingActionsManager.isOnboardingFinished = true
 
-        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNil(manager.configuration.stepDefinitions.browserColorCustomization)
         XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
     }
 
@@ -212,7 +212,7 @@ class OnboardingManagerTests: XCTestCase {
         let firstAssignment = store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]
         let resumedConfiguration = manager.configuration
 
-        XCTAssertNotNil(firstConfiguration.stepDefinitions.customize)
+        XCTAssertNotNil(firstConfiguration.stepDefinitions.browserColorCustomization)
         XCTAssertEqual(resumedConfiguration, firstConfiguration)
         XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue], firstAssignment)
     }
@@ -225,14 +225,14 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertNotNil(configuration.paths)
         XCTAssertTrue(configuration.paths?.downloadReason.values.allSatisfy { $0.steps.contains("customize") } == true)
-        XCTAssertEqual(configuration.stepDefinitions.customize?.rows, ["bookmarks", "session-restore", "home-shortcut", "theme"])
+        XCTAssertEqual(configuration.stepDefinitions.browserColorCustomization?.rows, ["bookmarks", "session-restore", "home-shortcut", "theme"])
     }
 
     @MainActor
     func testConfiguration_WhenTreatmentIsLocallyOverridden_ShowsCustomizeWhileRemoteFlagIsOff() throws {
         let (manager, _, _) = try makeBrowserColorManager(isEnabled: false, cohortOverride: "treatment")
 
-        XCTAssertNotNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNotNil(manager.configuration.stepDefinitions.browserColorCustomization)
     }
 
     func testConfiguration_WhenSegmentedControl_SendsDefaultStepsWithoutPaths() {

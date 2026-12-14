@@ -215,7 +215,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         let stepDefinitions = StepDefinitions(
             systemSettings: systemSettings,
             getStarted: GetStarted(options: getStartedOptions),
-            customize: browserColorCustomization()
+            browserColorCustomization: browserColorCustomization()
         )
         let preferredLocale = Bundle.main.preferredLocalizations.first ?? "en"
         var env: String

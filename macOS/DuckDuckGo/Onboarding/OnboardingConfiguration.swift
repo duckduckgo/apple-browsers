@@ -45,7 +45,13 @@ struct OnboardingPath: Codable, Equatable {
 struct StepDefinitions: Codable, Equatable {
     var systemSettings: SystemSettings
     var getStarted: GetStarted
-    var customize: Customize?
+    var browserColorCustomization: Customize?
+
+    private enum CodingKeys: String, CodingKey {
+        case systemSettings
+        case getStarted
+        case browserColorCustomization = "customize"
+    }
 }
 
 struct Customize: Codable, Equatable {

@@ -162,7 +162,7 @@ extension AIChatMessageHandler {
                 : nil,
             // Prevent older Duck.ai clients from starting the removed MCP handshake; new clients use clientTools.
             supportsBrowserTools: false,
-            supportsAttachmentPrivacyDisplay: featureFlagger.isFeatureOn(.aiChatAttachmentPrivacyDisclosure),
+            supportsAttachmentPrivacyDisplay: true,
             supportsHomePageChatSuggestions: homepageAiChatsProvider?.isSupported == true,
             // Only Sparkle builds can tell a new install from a reinstall, which the offer's eligibility needs.
             supportsBonusOffer: isSparkleBuild && featureFlagger.isFeatureOn(.aiChatLimitExtensionPromo),

@@ -164,6 +164,30 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
         XCTAssertEqual(pixelKitMock.actualFireCalls, [ExpectedFireCall(pixel: SubscriptionPixel.subscriptionStripePlanChangeSuccess, frequency: .dailyAndCount)])
     }
 
+    func testCompleteStripePayment_WhenFetchingTheSubscriptionFails_RefreshesTheToken() async throws {
+        mockSubscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noLocalSubscription)
+
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertEqual(mockSubscriptionManager.accountForceRefreshCalls, [true])
+    }
+
+    func testCompleteStripePayment_WhenThereIsNoSubscription_RefreshesTheToken() async throws {
+        mockSubscriptionManager.resultSubscription = nil
+
+        _ = try await sut.completeStripePayment(params: ["change": "upgrade"], original: WKScriptMessage.mock())
+
+        XCTAssertEqual(mockSubscriptionManager.accountForceRefreshCalls, [true])
+    }
+
+    func testCompleteStripePayment_WhenTheSubscriptionIsFetched_LeavesTheRefreshToTheFetch() async throws {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.appleSubscription)
+
+        _ = try await sut.completeStripePayment(params: [String: Any](), original: WKScriptMessage.mock())
+
+        XCTAssertEqual(mockSubscriptionManager.accountForceRefreshCalls, [])
+    }
+
     func testGetFeatureConfig_WhenStripeSupported_ReturnsCorrectConfig() async throws {
         // Given
         mockSubscriptionFeatureAvailability.isSupportsAlternateStripePaymentFlowEnabled = true

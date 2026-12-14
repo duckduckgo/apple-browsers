@@ -804,7 +804,9 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         setTransactionStatus(isPlanChange ? .planChangePolling : .polling)
 
         subscriptionManager.clearSubscriptionCache()
-        _ = try? await subscriptionManager.getSubscription(forceRefresh: true)
+        if (try? await subscriptionManager.getSubscription(forceRefresh: true)) == nil {
+            _ = try? await subscriptionManager.account(forceRefresh: true)
+        }
         NotificationCenter.default.post(name: .subscriptionDidChange, object: self)
         let successPixel: SubscriptionPixel = completion?.change == nil ? .subscriptionStripePurchaseSuccess : .subscriptionStripePlanChangeSuccess
         pixelFiring?.fire(successPixel, frequency: .dailyAndCount)

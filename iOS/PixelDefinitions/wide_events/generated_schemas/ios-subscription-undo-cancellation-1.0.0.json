@@ -71,7 +71,33 @@
                                 },
                                 "plan": {
                                     "type": "string",
-                                    "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us."
+                                    "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us.",
+                                    "enum": [
+                                        "ddg.privacy.pro.monthly.renews.us",
+                                        "ddg.privacy.pro.monthly.renews.us.freetrial",
+                                        "ddg.privacy.pro.monthly.renews.row",
+                                        "ddg.privacy.pro.monthly.renews.row.freetrial",
+                                        "ddg.privacy.pro.yearly.renews.us",
+                                        "ddg.privacy.pro.yearly.renews.us.freetrial",
+                                        "ddg.privacy.pro.yearly.renews.row",
+                                        "ddg.privacy.pro.yearly.renews.row.freetrial",
+                                        "ddg.subscription.monthly.renews.us",
+                                        "ddg.subscription.monthly.renews.us.pro",
+                                        "ddg.subscription.monthly.renews.us.freetrial",
+                                        "ddg.subscription.monthly.renews.us.freetrial.pro",
+                                        "ddg.subscription.monthly.renews.row",
+                                        "ddg.subscription.monthly.renews.row.pro",
+                                        "ddg.subscription.monthly.renews.row.freetrial",
+                                        "ddg.subscription.monthly.renews.row.freetrial.pro",
+                                        "ddg.subscription.yearly.renews.us",
+                                        "ddg.subscription.yearly.renews.us.pro",
+                                        "ddg.subscription.yearly.renews.us.freetrial",
+                                        "ddg.subscription.yearly.renews.us.freetrial.pro",
+                                        "ddg.subscription.yearly.renews.row",
+                                        "ddg.subscription.yearly.renews.row.pro",
+                                        "ddg.subscription.yearly.renews.row.freetrial",
+                                        "ddg.subscription.yearly.renews.row.freetrial.pro"
+                                    ]
                                 },
                                 "free_trial": {
                                     "type": "boolean",
@@ -99,11 +125,23 @@
                                 },
                                 "error": {
                                     "type": "object",
-                                    "description": "Shared wide-event error details",
+                                    "description": "Error that made the failing step fail.",
                                     "properties": {
                                         "domain": { "type": "string", "description": "The top level error domain" },
                                         "code": { "type": "integer", "description": "The top level error code" },
-                                        "error_description": { "type": "string", "description": "Additional error description" },
+                                        "error_description": {
+                                            "type": "string",
+                                            "description": "Fixed reason for the failing step. Never the error's own text.",
+                                            "enum": [
+                                                "product_not_owned",
+                                                "account_unavailable",
+                                                "product_not_found",
+                                                "billing_flow_failed",
+                                                "renewal_not_restored",
+                                                "confirm_request_failed",
+                                                "confirm_not_active"
+                                            ]
+                                        },
                                         "underlying_domain": { "type": "string", "description": "The underlying error domain" },
                                         "underlying_code": { "type": "integer", "description": "The underlying error code" },
                                         "underlying_domain2": {
@@ -149,8 +187,7 @@
                                             "description": "The ninth nested underlying error domain"
                                         },
                                         "underlying_code9": { "type": "integer", "description": "The ninth nested underlying error code" }
-                                    },
-                                    "additionalProperties": false
+                                    }
                                 }
                             }
                         }

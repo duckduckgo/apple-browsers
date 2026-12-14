@@ -847,7 +847,33 @@
             {
                 "key": "feature.data.ext.plan",
                 "type": "string",
-                "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us"
+                "description": "Product identifier re-purchased to turn renewal back on, e.g. ddg.privacy.pro.monthly.renews.us",
+                "enum": [
+                    "ddg.privacy.pro.monthly.renews.us",
+                    "ddg.privacy.pro.monthly.renews.us.freetrial",
+                    "ddg.privacy.pro.monthly.renews.row",
+                    "ddg.privacy.pro.monthly.renews.row.freetrial",
+                    "ddg.privacy.pro.yearly.renews.us",
+                    "ddg.privacy.pro.yearly.renews.us.freetrial",
+                    "ddg.privacy.pro.yearly.renews.row",
+                    "ddg.privacy.pro.yearly.renews.row.freetrial",
+                    "ddg.subscription.monthly.renews.us",
+                    "ddg.subscription.monthly.renews.us.pro",
+                    "ddg.subscription.monthly.renews.us.freetrial",
+                    "ddg.subscription.monthly.renews.us.freetrial.pro",
+                    "ddg.subscription.monthly.renews.row",
+                    "ddg.subscription.monthly.renews.row.pro",
+                    "ddg.subscription.monthly.renews.row.freetrial",
+                    "ddg.subscription.monthly.renews.row.freetrial.pro",
+                    "ddg.subscription.yearly.renews.us",
+                    "ddg.subscription.yearly.renews.us.pro",
+                    "ddg.subscription.yearly.renews.us.freetrial",
+                    "ddg.subscription.yearly.renews.us.freetrial.pro",
+                    "ddg.subscription.yearly.renews.row",
+                    "ddg.subscription.yearly.renews.row.pro",
+                    "ddg.subscription.yearly.renews.row.freetrial",
+                    "ddg.subscription.yearly.renews.row.freetrial.pro"
+                ]
             },
             {
                 "key": "feature.data.ext.free_trial",
@@ -881,7 +907,16 @@
             {
                 "key": "feature.data.ext.error.error_description",
                 "type": "string",
-                "description": "Fixed reason for the failing step: product_not_owned, account_unavailable, product_not_found, billing_flow_failed, renewal_not_restored, confirm_request_failed or confirm_not_active. Never the error's own text"
+                "description": "Fixed reason for the failing step. Never the error's own text",
+                "enum": [
+                    "product_not_owned",
+                    "account_unavailable",
+                    "product_not_found",
+                    "billing_flow_failed",
+                    "renewal_not_restored",
+                    "confirm_request_failed",
+                    "confirm_not_active"
+                ]
             }
         ]
     },

@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "ブラウザメニューからページを翻訳することもできます。";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGoは、いくつかの言語のページをデバイス上でプライバシーを守りながら翻訳します。";
+"settings.translations.description.accuracy" = "DuckDuckGoは、いくつかの言語のページをデバイス上でプライバシーを守りながら翻訳します。翻訳は常に正確とは限りません。";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "言語パック";
@@ -6357,6 +6357,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "翻訳中…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "ページを翻訳";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

@@ -100,10 +100,10 @@ Preconditions:
 
 Per sub-feature:
 
-- `onboarding-start`: proof is `find("Hi there.")` after Cmd+N. Proved by `examples/t9_onboarding.py`.
+- `onboarding-start`: proof is `find("Hi there.")` after Cmd+N. Proved by `examples/t13_onboarding.py`.
 - `onboarding-locked-ui`: `find("AddressBarViewController.passiveTextField")` has `value="Welcome"`, and
   `key("cmd+t")` leaves `tab_count()` at 1. The harness can't read an element's enabled state, and refuses to press a
-  disabled one, so the lock is proved by its effect. Proved by `examples/t9_onboarding.py`. The options button and
+  disabled one, so the lock is proved by its effect. Proved by `examples/t13_onboarding.py`. The options button and
   the address bar's Duck.ai button are covered by `macOS/UITests/OnboardingAndPromos/OnboardingUITests.swift`
   (`goToAIChatStep`, `testDuckAIIsUnavailableDuringOnboarding`, `testPassiveAddressBarShowsWelcomeMessage`).
 - `onboarding-set-default`: press "Make DuckDuckGo Your Default". The system dialog belongs to CoreServicesUIAgent,
@@ -116,20 +116,20 @@ Per sub-feature:
   Default Browser "Off". Verified in a VM; not in an example, because the dialog sits outside the app.
 - `onboarding-dock`: press "Keep in Dock". Proof: `defaults read com.apple.dock persistent-apps` in the VM lists the
   verify app, a screenshot of the VM's screen shows its icon in the Dock, and Settings shows "DuckDuckGo is added to
-  the Dock.". Skipped: Settings → General shows "DuckDuckGo is not added to the Dock." (`examples/t9_onboarding.py`).
+  the Dock.". Skipped: Settings → General shows "DuckDuckGo is not added to the Dock." (`examples/t13_onboarding.py`).
 - `onboarding-import`: press "Import Now"; the import window opens in the app; press "Cancel". Proof: the window
   shows (screenshot) and `onboarding_import-data` fires `clicked`, with no `confirmed`. A real import is not driven.
 - `onboarding-customize`: press each row's button. Proof after the exit: `find` matches the bookmarks bar and the
   home button, and Settings (Cmd+,) → `PreferencesSidebar.generalButton` shows the reopen radio with `value="1"`.
-  Skipped: neither element exists and the reopen radio has `value="0"` (`examples/t9_onboarding.py`).
+  Skipped: neither element exists and the reopen radio has `value="0"` (`examples/t13_onboarding.py`).
 - `onboarding-address-bar-mode`: after the exit, `key("cmd+t")` focuses a new tab's address bar; the toggle shows
-  for Search & Duck.ai and is absent for Search Only (`examples/t9_onboarding.py`).
+  for Search & Duck.ai and is absent for Search Only (`examples/t13_onboarding.py`).
 - `onboarding-top-sites`: blocked. `FLAGS` pins flags on or off but not a cohort: the experiment's cohort override
   is a string key in the app group's defaults, which `prove` can't set. Pinned off in every proof here.
 - `onboarding-exit-search`: `click("Search Privately", nth=0)`, `type(f"ducks {token}")`, `key("return")`. Proof:
   `url()` contains the token and duckduckgo.com, and the search path's first dialog, "That’s DuckDuckGo Search!"
   with "Got it", shows above the results. The UI is unlocked: Cmd+T opens a tab. Proved by
-  `examples/t9_onboarding.py`; suggestions are covered by `OnboardingUITests` (`testSearchOnlyToSearch`,
+  `examples/t13_onboarding.py`; suggestions are covered by `OnboardingUITests` (`testSearchOnlyToSearch`,
   `testSearchAndDuckAIToSearch`).
 - `onboarding-exit-duckai`: `click("Ask AI")`, then press "Plan a perfect day in London". Proof: `url()`
   contains duck.ai, the prompt shows in Duck.ai's page, the address bar reads "Duck.ai", and Cmd+T opens nothing:

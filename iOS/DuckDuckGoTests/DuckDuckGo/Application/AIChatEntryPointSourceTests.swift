@@ -66,6 +66,13 @@ struct AIChatEntryPointSourceTests {
     }
 
     @available(iOS 16, *)
+    @Test("The Ask Duck.ai share sheet link resolves to share_sheet", .timeLimit(.minutes(1)))
+    func shareSheetSourceResolves() {
+        let url = AIChatShareDeepLink.url(contentID: UUID(), appBundleIdentifier: "com.duckduckgo.mobile.ios")
+        #expect(AIChatEntryPointSource.forDeepLink(AIChatShareDeepLink.normalized(url, appBundleIdentifier: "com.duckduckgo.mobile.ios")) == .shareSheet)
+    }
+
+    @available(iOS 16, *)
     @Test("A deep link with no source falls back to deep_link_other", .timeLimit(.minutes(1)))
     func missingSourceFallsBack() {
         #expect(AIChatEntryPointSource.forDeepLink(deepLink(source: nil)) == .deepLinkOther)
@@ -124,6 +131,7 @@ struct AIChatEntryPointSourceTests {
         #expect(AIChatEntryPointSource.returnToChatCard.rawValue == "return_to_chat_card")
         #expect(AIChatEntryPointSource.tabSwitcherExistingChat.rawValue == "tab_switcher_existing_chat")
         #expect(AIChatEntryPointSource.ddgHomepage.rawValue == "ddg_homepage")
+        #expect(AIChatEntryPointSource.shareSheet.rawValue == "share_sheet")
         #expect(AIChatEntryPointSource.browsingMenuNTP.rawValue == "browsing_menu_ntp")
         #expect(AIChatEntryPointSource.browsingMenuWebpage.rawValue == "browsing_menu_webpage")
         #expect(AIChatEntryPointSource.browsingMenuDuckAI.rawValue == "browsing_menu_duckai")

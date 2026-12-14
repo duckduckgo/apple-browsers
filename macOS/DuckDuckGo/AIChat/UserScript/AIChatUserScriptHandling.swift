@@ -33,6 +33,21 @@ import PrivacyConfig
 import DDGSync
 import WebKit
 
+/// One read of a tab's page context, with why it failed when it did.
+enum AIChatPageContextRead {
+    case read(AIChatPageContextData)
+    /// A document over `DocumentPageContextProvider.maxDocumentBytes`: metadata only, no bytes.
+    case tooLarge(AIChatPageContextData)
+    case failed(PageContextExtractionOutcome.FailureReason)
+
+    var pageContext: AIChatPageContextData? {
+        switch self {
+        case .read(let context), .tooLarge(let context): return context
+        case .failed: return nil
+        }
+    }
+}
+
 protocol AIChatMetricReportingHandling {
     func didReportMetric(_ metric: AIChatMetric, completion: (() -> Void)?)
 }
@@ -514,8 +529,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             let hasAttachedContent = pageContext?.attached != false
                 && pageContext?.hasAttachedPage == true
             if !hasAttachedContent {
-                let collected = await requestPageContextAndWait()
-                return PageContextResponse(pageContext: collected)
+                // The user asked for this page, so coming back empty-handed is a failed read: say so,
+                // rather than a bare nil Duck.ai can't tell from "no page".
+                guard let collected = await requestPageContextAndWait(),
+                      collected.pageContext != nil || collected.pageContextError != nil else {
+                    return PageContextResponse.collectionFailed(.unavailable)
+                }
+                return collected
             }
         }
 
@@ -530,13 +550,12 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     /// fires (it serves auto-collect/navigation flows), so the FE may also receive it that way.
     /// Mirrors `PageContextUserScript.collectAndWait`.
     @MainActor
-    private func requestPageContextAndWait(timeout: TimeInterval = 5) async -> AIChatPageContextData? {
-        let collectedContext = AsyncStream<AIChatPageContextData?> { continuation in
+    private func requestPageContextAndWait(timeout: TimeInterval = 5) async -> PageContextResponse? {
+        let collectedContext = AsyncStream<PageContextResponse?> { continuation in
             var cancellable: AnyCancellable?
             cancellable = pageContextSubject
-                // An unavailable linked page isn't this collection's result.
-                .filter { $0.pageContextError == nil }
-                .map(\.pageContext)
+                // An unavailable linked page isn't this collection's result; a failed collect is.
+                .filter { $0.pageContextError == nil || $0.isCollectionFailure }
                 .first()
                 .sink { result in
                     continuation.yield(result)
@@ -546,7 +565,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             pageContextRequestedSubject.send()
         }
 
-        return await withTaskGroup(of: AIChatPageContextData?.self) { group in
+        return await withTaskGroup(of: PageContextResponse?.self) { group in
             group.addTask {
                 for await result in collectedContext { return result }
                 return nil
@@ -674,7 +693,8 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     func submitAIChatPageContext(_ response: PageContextResponse) {
         messageHandling.setData(response.pageContext, forMessageType: .pageContext)
-        pageContextError = response.pageContextError
+        // A failed collect answers the attach that asked for it; kept, it would resurface on a later pull.
+        pageContextError = response.isCollectionFailure ? nil : response.pageContextError
         hasAttachedPageContext = response.pageContext.map { $0.attached != false && $0.hasAttachedPage } ?? false
         pageContextSubject.send(response)
     }
@@ -756,8 +776,14 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
         // The JS-bridge consumer is always a tab-picker flow (sidebar's `@` picker), so the result
         // is always a tab-picker context — stamp `tabId` so the duck.ai web app sees the
         // discriminator and treats it as "additional context", not "current page".
-        let extracted = await Self.extractPageContext(forTabId: params.tabId, origin: origin, in: windowControllersManager)
-        return AIChatTabContentResponse(pageContext: extracted?.withTabId(params.tabId))
+        switch await Self.readPageContext(forTabId: params.tabId, origin: origin, in: windowControllersManager) {
+        case .read(let context):
+            return AIChatTabContentResponse(pageContext: context.withTabId(params.tabId))
+        case .tooLarge:
+            return AIChatTabContentResponse(pageContext: nil, pageContextError: .tooLarge)
+        case .failed:
+            return AIChatTabContentResponse(pageContext: nil, pageContextError: .unavailable)
+        }
     }
 
     /// Extracts a fresh `AIChatPageContextData` from the given `Tab` by invoking its
@@ -774,10 +800,18 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     static func extractPageContext(from tab: Tab,
                                    timeout: TimeInterval = 5,
                                    featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger) async -> AIChatPageContextData? {
+        await readPageContext(from: tab, timeout: timeout, featureFlagger: featureFlagger).pageContext
+    }
+
+    /// `extractPageContext(from:)` that says why a read failed.
+    @MainActor
+    static func readPageContext(from tab: Tab,
+                                timeout: TimeInterval = 5,
+                                featureFlagger: FeatureFlagger = NSApp.delegateTyped.featureFlagger) async -> AIChatPageContextRead {
         // A local (file://) page is never attachable: hand back a non-attachable context rather
         // than nil, which callers would treat as "nothing to attach" or fall through to a collect.
         if case .url(let url, _, _) = tab.content, url.isFileURL {
-            return AIChatPageContextData(
+            return .read(AIChatPageContextData(
                 title: tab.title ?? "",
                 favicon: [],
                 url: url.absoluteString,
@@ -786,20 +820,20 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
                 fullContentLength: 0,
                 attachable: false,
                 mimeType: await tab.webView.mimeType ?? AIChatPageContextData.htmlMIMEType
-            )
+            ))
         }
 
         // A document tab (PDF) is handed over as bytes — the user script can't read it, so this
         // bypasses collection entirely. Covers both consumers: the sidebar's `@` picker
         // (`getAIChatTabContent`) and the omnibar's submit path.
-        if let documentContext = await documentContext(for: tab, timeout: timeout, featureFlagger: featureFlagger) {
-            return documentContext
+        if let documentRead = await documentRead(for: tab, timeout: timeout, featureFlagger: featureFlagger) {
+            return documentRead
         }
 
         // Access the tab's PageContextUserScript via its content blocking assets
         guard let userScripts = tab.userContentController?.contentBlockingAssets?.userScripts as? UserScripts,
               let pageContextScript = userScripts.pageContextUserScript else {
-            return nil
+            return .failed(.noWebView)
         }
 
         // Ensure the webView is set — it may have been released for background tabs
@@ -809,22 +843,28 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
         // If webView is still nil (e.g. suspended tab), return immediately instead of waiting for timeout
         guard pageContextScript.webView != nil else {
-            return nil
+            return .failed(.noWebView)
         }
 
-        let pageContext = await pageContextScript.collectAndWait(timeout: timeout)
-
-        // Replace favicon URLs with base64-encoded data to avoid CSP blocking in the sidebar
-        return pageContext.map(withEncodedFavicon)
+        switch await pageContextScript.collectResultAndWait(timeout: timeout) {
+        case .collected(let pageContext):
+            // Replace favicon URLs with base64-encoded data to avoid CSP blocking in the sidebar
+            return .read(withEncodedFavicon(pageContext))
+        case .scriptError:
+            return .failed(.scriptError)
+        case .decodeFailed:
+            return .failed(.deserializeFailed)
+        case nil:
+            return .failed(.timeout)
+        }
     }
 
-    /// Builds a document (PDF) context for the tab, or nil when the tab isn't a document — in which
-    /// case the caller falls back to collecting page markdown as usual. A document whose bytes can't
-    /// be read also returns nil: there's nothing to attach either way.
+    /// Reads a document (PDF) context for the tab, or nil when the tab isn't a document — in which
+    /// case the caller falls back to collecting page markdown as usual.
     @MainActor
-    private static func documentContext(for tab: Tab,
-                                        timeout: TimeInterval,
-                                        featureFlagger: FeatureFlagger) async -> AIChatPageContextData? {
+    private static func documentRead(for tab: Tab,
+                                     timeout: TimeInterval,
+                                     featureFlagger: FeatureFlagger) async -> AIChatPageContextRead? {
         guard featureFlagger.isFeatureOn(.aiChatPdfPageContext),
               case .url(let url, _, _) = tab.content,
               DocumentPageContextProvider.isSupportedDocument(mimeType: await tab.webView.mimeType, url: url) else {
@@ -835,10 +875,13 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
                                                                      url: url,
                                                                      title: tab.title ?? "",
                                                                      timeout: timeout) {
-        case .document(let context), .tooLarge(let context):
-            return withEncodedFavicon(context)
+        case .document(let context):
+            return .read(withEncodedFavicon(context))
+        case .tooLarge(let context):
+            return .tooLarge(withEncodedFavicon(context))
         case .unavailable:
-            return nil
+            // Flag off, an unreadable document falls through to page collection as it always did.
+            return featureFlagger.isFeatureOn(.aiChatPageContextErrors) ? .failed(.documentUnavailable) : nil
         }
     }
 
@@ -861,23 +904,37 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
                                    in windowControllersManager: WindowControllersManagerProtocol,
                                    navigationTimeout: TimeInterval = 5,
                                    collectTimeout: TimeInterval = 5) async -> AIChatPageContextData? {
+        await readPageContext(forTabId: tabId,
+                              origin: origin,
+                              in: windowControllersManager,
+                              navigationTimeout: navigationTimeout,
+                              collectTimeout: collectTimeout).pageContext
+    }
+
+    /// `extractPageContext(forTabId:)` that says why a read failed.
+    @MainActor
+    static func readPageContext(forTabId tabId: String,
+                                origin: TabCollectionViewModel,
+                                in windowControllersManager: WindowControllersManagerProtocol,
+                                navigationTimeout: TimeInterval = 5,
+                                collectTimeout: TimeInterval = 5) async -> AIChatPageContextRead {
         guard let resolved = AIChatTabPickerSource.materializeAttachableTab(withId: tabId, forOrigin: origin, in: windowControllersManager) else {
-            return nil
+            return .failed(.tabEvicted)
         }
 
         // `needsLoad` goes false as soon as a navigation starts, so check for a load in flight first —
         // otherwise the load started at attach time gets restarted here.
         if resolved.tab.isLoading {
             let didLoad = await waitForLoadingFinish(tab: resolved.tab, timeout: navigationTimeout) {}
-            guard didLoad else { return nil }
+            guard didLoad else { return .failed(.timeout) }
         } else if resolved.needsLoad {
             let didLoad = await waitForLoadingFinish(tab: resolved.tab, timeout: navigationTimeout) {
                 resolved.tab.reload()
             }
-            guard didLoad else { return nil }
+            guard didLoad else { return .failed(.timeout) }
         }
 
-        return await extractPageContext(from: resolved.tab, timeout: collectTimeout)
+        return await readPageContext(from: resolved.tab, timeout: collectTimeout)
     }
 
     /// Runs `start()` and waits (bounded) for the tab's first completed load; pass an empty `start` to

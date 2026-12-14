@@ -23,7 +23,11 @@ import UITestingSupport
 final class UnifiedToggleInputUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
-        ["internalUser": false]
+        [
+            "internalUser": false,
+            // AppStateReset does not clear this shared setting between tests or retries.
+            "duckAI.searchInput": false,
+        ]
     }
 
     private enum AIFeatureMode {
@@ -41,7 +45,7 @@ final class UnifiedToggleInputUITests: UITestCase {
     private let longURL = "https://en.wikipedia.org/wiki/Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"
     private let privacyTestPagesURL = "https://privacy-test-pages.site"
     private let spoofingPageURL = "https://privacy-test-pages.site/security/address-bar-spoofing/index.html"
-    private let geolocationPageURL = "https://privacy-test-pages.site/privacy-protections/geolocation/"
+    private let geolocationPageURL = "https://privacy-test-pages.site/features/geolocation.html"
 
     override var launchesAppInSetUp: Bool { false }
 
@@ -169,7 +173,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.ContextChip.AttachedTitle")
         tapButton("Browser.OmniBar.Button.AIChat")
 
-        openURL(spoofingPageURL, expecting: "Address Bar Spoofing")
+        openURL(spoofingPageURL, expecting: "Address Bar Spoofing Pages")
         openContextualDuckAI()
         assertVisible("AIChat.ContextChip.AttachedTitle")
         assertNotVisible("AIChat.ContextChip.Placeholder")
@@ -189,7 +193,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertVisible("AIChat.ContextualSheet")
         tapButton("AIChat.ContextualSheet.CloseButton")
 
-        openURL(spoofingPageURL, expecting: "Address Bar Spoofing")
+        openURL(spoofingPageURL, expecting: "Address Bar Spoofing Pages")
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
@@ -214,7 +218,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AIChat.ContextChip.AttachedTitle")
         tapButton("Browser.OmniBar.Button.AIChat")
 
-        openURL(spoofingPageURL, expecting: "Address Bar Spoofing")
+        openURL(spoofingPageURL, expecting: "Address Bar Spoofing Pages")
         openContextualDuckAI()
         assertVisible("AIChat.ContextChip.AttachedTitle")
 
@@ -231,7 +235,12 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AIChat.ContextChip.Placeholder")
         tapButton("AIChat.ContextualSheet.CloseButton")
 
-        openURL("https://example.com", expecting: "Example Domain")
+        enterAddressBarText("https://example.com\r")
+        let exampleTab = app.browserWindow.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", " at example.com"))
+            .firstMatch
+        XCTAssertTrue(exampleTab.waitForHittableInAppWindow(in: app, timeout: UITestTimeouts.navigation))
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: UITestTimeouts.navigation))
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
@@ -276,7 +285,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertTextVisibleInChat("First contextual prompt")
         tapButton("AIChat.ContextualSheet.CloseButton")
 
-        openURL(spoofingPageURL, expecting: "Address Bar Spoofing")
+        openURL(spoofingPageURL, expecting: "Address Bar Spoofing Pages")
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
@@ -301,7 +310,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AIChat.ContextChip.Placeholder")
         tapButton("AIChat.ContextualSheet.CloseButton")
 
-        openURL(spoofingPageURL, expecting: "Address Bar Spoofing")
+        openURL(spoofingPageURL, expecting: "Address Bar Spoofing Pages")
         tapButton("Browser.OmniBar.Button.AIChat")
         assertVisible("AIChat.ContextualSheet")
         expandContextualInput()
@@ -327,8 +336,9 @@ final class UnifiedToggleInputUITests: UITestCase {
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
 
         tapButton("Browser.Toolbar.Button.Menu")
-        assertTextVisible("Duck.ai")
-        tapText("Duck.ai")
+        let duckAI = browsingMenuItem("Duck.ai")
+        XCTAssertTrue(duckAI.waitForExistence(timeout: UITestTimeouts.navigation))
+        duckAI.tapWhenHittable(in: app)
         dismissChatOpenModals()
 
         assertTextNotVisible("Close tab")
@@ -363,7 +373,9 @@ final class UnifiedToggleInputUITests: UITestCase {
         assertNotVisible("AddressBar.Button.Search")
         assertNotVisible("AddressBar.Button.DuckAI")
         assertVisible("Browser.OmniBar.Button.AIChat")
-        openFullDuckAIChat()
+        tapButton("Browser.OmniBar.Button.AIChat")
+        dismissChatOpenModals()
+        acceptPromptConsentIfVisible()
         assertTextVisible("Recent chats")
         assertVisible("AIChat.Toolbar.Button.ModelChip")
         assertNotVisible("AIChat.ContextualSheet")
@@ -456,7 +468,7 @@ final class UnifiedToggleInputUITests: UITestCase {
         launch(dismissChatModals: true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
         tapButton("Browser.Toolbar.Button.Menu")
-        tapText("Duck.ai")
+        tapBrowsingMenuItem("Duck.ai")
         dismissChatOpenModals()
 
         assertVisible("AIChat.Toolbar.Button.ModelChip")
@@ -714,6 +726,17 @@ final class UnifiedToggleInputUITests: UITestCase {
                            file: StaticString = #filePath,
                            line: UInt = #line) {
         app.descendants(matching: .any)[identifier].tapWhenHittable(in: app, file: file, line: line)
+    }
+
+    private func tapBrowsingMenuItem(_ label: String,
+                                     file: StaticString = #filePath,
+                                     line: UInt = #line) {
+        browsingMenuItem(label).tapWhenHittable(in: app, file: file, line: line)
+    }
+
+    private func browsingMenuItem(_ label: String) -> XCUIElement {
+        let menu = app.descendants(matching: .any)["Browser.Menu.List"]
+        return menu.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
     private func tapText(_ label: String,

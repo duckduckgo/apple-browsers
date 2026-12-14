@@ -123,14 +123,14 @@ struct SubscriptionSettingsViewV2: View {
     private var configurationHeader: SubscriptionSettingsHeaderView {
         switch configuration {
         case .subscribed:
-            return SubscriptionSettingsHeaderView(state: .active(isTrial: false, status: viewModel.state.subscriptionInfo?.status),
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: false, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
                                                   tierBadge: viewModel.tierBadgeToDisplay)
         case .expired:
             return SubscriptionSettingsHeaderView(state: .expired(viewModel.state.subscriptionDetails))
         case .activating:
             return SubscriptionSettingsHeaderView(state: .activating)
         case .trial:
-            return SubscriptionSettingsHeaderView(state: .active(isTrial: true, status: viewModel.state.subscriptionInfo?.status),
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: true, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
                                                   tierBadge: viewModel.tierBadgeToDisplay)
         }
     }
@@ -284,6 +284,7 @@ struct SubscriptionSettingsViewV2: View {
                                               subscription: viewModel.state.subscriptionInfo)
 
             case .activating:
+                refreshActivationView
                 restorePurchaseView
                 removeFromDeviceView
             }
@@ -335,6 +336,16 @@ struct SubscriptionSettingsViewV2: View {
                 }
             )
         }
+    }
+
+    var refreshActivationView: some View {
+        SettingsCustomCell(content: {
+            Text(UserText.actionRefresh)
+                .daxBodyRegular()
+                .foregroundColor(Color(designSystemColor: .accentPrimary))
+        },
+                           action: { Task { await settingsViewModel.refreshPendingSubscriptionActivation() } },
+                           isButton: true)
     }
 
     @ViewBuilder
@@ -782,9 +793,9 @@ extension SubscriptionSettingsViewV2 {
 
 extension SubscriptionSettingsHeaderView.HeaderState {
 
-    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?) -> Self {
+    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?, expiringDetails: String?) -> Self {
         if status == .notAutoRenewable {
-            return .expiring
+            return .expiring(expiringDetails)
         }
         return isTrial ? .trial : .subscribed
     }

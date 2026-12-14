@@ -144,7 +144,7 @@ Steps:
 - **Signed out.** `fresh_start` reinstalls, so the app starts signed out; check it rather than assume it. Settings >
   All debug options > Subscription > "Validate Token" answers with the alert "Error Validating Token", message "No
   token available", when no account is signed in (its "Not authenticated" alert is not what shows). Token details or
-  any other message means signed in or broken: fail the run. t14 does this first.
+  any other message means signed in or broken: fail the run. t15 does this first.
 
 Flag and override transitions (driven in one run with `ios.flags` changes and `ios.launch()`, which keeps app state):
 
@@ -165,14 +165,14 @@ Flag and override transitions (driven in one run with `ios.flags` changes and `i
   relaunch, None, relaunch, with the subtitle and the logged store following each relaunch; on iPhone: Rest of World
   and a relaunch.
 
-`examples/t14_subscription_purchase_page.py` is the worked proof: Settings, the purchase page with its offer read
+`examples/t15_subscription_purchase_page.py` is the worked proof: Settings, the purchase page with its offer read
 twice, the restore page and the email activation page, on iPhone and iPad. Rerun it after changing this map.
 
 ## Gotchas
 
 - **"Something Went Wrong".** The purchase page sometimes replaces its content with the alert "Something Went Wrong",
   "We’re having trouble connecting. Please try again later." (seen on both devices, in about one run in four, after
-  the page had loaded). That is the staging backend or the network: report it as environment and rerun. t14 checks
+  the page had loaded). That is the staging backend or the network: report it as environment and rerun. t15 checks
   for it by name, so the failure says so.
 - **No purchase in the simulator.** The simulator has no App Store sandbox account, so "Try For Free" and the plan
   buttons can't complete a purchase or a trial, and nothing in a proof should try. Prove up to the purchase page and

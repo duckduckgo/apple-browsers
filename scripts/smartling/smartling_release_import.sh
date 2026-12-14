@@ -246,14 +246,14 @@ fi
 
 TASK_URL="${TRANSLATIONS_TASK_URL:-}"
 if [ -n "$OPEN_PR_URL" ]; then
-	open_pr_task_url="$(gh pr view "$OPEN_PR_URL" --json body --jq '.body' | tr -d '\r' | sed -n 's#^Task/Issue URL:[[:space:]]*\(https://[^[:space:]]*\).*#\1#p' | sed -n '1p')"
+	open_pr_task_url="$(gh pr view "$OPEN_PR_URL" --json body --jq '.body' | tr -d '\r' | sed -nE 's#^(Asana|Task/Issue URL):[[:space:]]*(https://[^[:space:]]*).*#\2#p' | sed -n '1p')"
 	TASK_URL="${open_pr_task_url:-$TASK_URL}"
 fi
-[ -n "$TASK_URL" ] || echo "::warning::No Translations task to link, so the pull request has no Task/Issue URL"
+[ -n "$TASK_URL" ] || echo "::warning::No Translations task to link, so the pull request has no Asana link"
 
 PR_BODY_FILE="$(mktemp)"
 cat > "$PR_BODY_FILE" <<EOF
-Task/Issue URL: $TASK_URL
+Asana: $TASK_URL
 Tech Design URL: https://app.asana.com/0/0/1219548238783890/f
 
 ### Description

@@ -63,6 +63,26 @@ public final class SubscriptionManagerMock: SubscriptionManager,
         restoreMissingTokenIfPossibleCallCount += 1
     }
 
+    /// Whether a purchase waits for activation. Set it, then call `sendUpdate(.activationPendingChanged)` to deliver the change.
+    public var isActivationPending = false
+
+    /// The `userInitiated` value of every `activatePendingSubscriptionIfNeeded(userInitiated:)` call, in order.
+    public private(set) var activatePendingSubscriptionCalls: [Bool] = []
+    /// When set, `activatePendingSubscriptionIfNeeded(userInitiated:)` calls it after recording the call.
+    public var onActivatePendingSubscription: ((Bool) async -> Void)?
+    public func activatePendingSubscriptionIfNeeded(userInitiated: Bool) async {
+        activatePendingSubscriptionCalls.append(userInitiated)
+        await onActivatePendingSubscription?(userInitiated)
+    }
+
+    /// The number of times `markActivationPending()` was called.
+    public private(set) var markActivationPendingCallCount = 0
+    public func markActivationPending() {
+        markActivationPendingCallCount += 1
+        isActivationPending = true
+        sendUpdate(.activationPendingChanged)
+    }
+
     public var resultSubscription: Result<DuckDuckGoSubscription, Error>?
     /// When true, `getSubscriptionFrom(lastTransactionJWSRepresentation:)` returns nil: the account has no subscription.
     public var getSubscriptionFromReturnsNil = false
@@ -207,15 +227,17 @@ public final class SubscriptionManagerMock: SubscriptionManager,
     }
 
     private lazy var updateBroadcaster = SubscriptionUpdateBroadcaster { [weak self] in
-        (self?.isUserAuthenticated ?? false, self?.resultTokenContainer?.decodedAccessToken.subscriptionEntitlements ?? [])
+        (self?.isUserAuthenticated ?? false,
+         self?.resultTokenContainer?.decodedAccessToken.subscriptionEntitlements ?? [],
+         self?.isActivationPending ?? false)
     }
 
     public func subscriptionUpdates() -> AsyncStream<SubscriptionUpdate> {
         updateBroadcaster.updates()
     }
 
-    /// Delivers `event` to the open update streams, with the mock's current state: `isUserAuthenticated`, and the
-    /// entitlements of `resultTokenContainer`.
+    /// Delivers `event` to the open update streams, with the mock's current state: `isUserAuthenticated`, the
+    /// entitlements of `resultTokenContainer`, and `isActivationPending`.
     /// - Parameter event: The event to deliver.
     public func sendUpdate(_ event: SubscriptionEvent) {
         updateBroadcaster.update { [event] }

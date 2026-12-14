@@ -409,6 +409,23 @@ final class PreferencesSidebarModelTests: XCTestCase {
         XCTAssertFalse(model.currentSubscriptionState.hasAnyEntitlement)
     }
 
+    func testCurrentSubscriptionStateWhenAPurchaseWaitsForActivationWithoutASubscriptionYet() async throws {
+        // Given a signed-in user whose purchase isn't on the backend yet
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        mockSubscriptionManager.resultSubscription = nil
+        mockSubscriptionManager.resultFeatures = []
+        mockSubscriptionManager.isActivationPending = true
+
+        // When
+        let model = createPreferencesSidebarModelWithDefaults()
+        model.onAppear()
+        try await Task.sleep(interval: 0.1)
+
+        // Then the subscription settings show, with the features still locked
+        XCTAssertTrue(model.currentSubscriptionState.hasSubscription)
+        XCTAssertFalse(model.currentSubscriptionState.hasAnyEntitlement)
+    }
+
     func testExpiredSubscriptionCacheDoesNotSkipRemoteFetch() async throws {
         // Regression: the outer gate in refreshSubscriptionStateAndSectionsIfNeeded must use
         // isUserAuthenticated, not isSubscriptionPresent(). isSubscriptionPresent() is backed by

@@ -35,6 +35,8 @@ public enum SubscriptionEvent: Equatable, Sendable {
     /// The user completed a purchase or a plan change, and the subscription is active with entitlements.
     /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown, as for a plan change.
     case purchased(isFreeTrial: Bool?)
+    /// A purchase started or finished waiting for activation. The update's `isActivationPending` is the new value.
+    case activationPendingChanged
 }
 
 /// A change in the subscription state, with the state after it.
@@ -45,16 +47,20 @@ public struct SubscriptionUpdate: Equatable, Sendable {
     public let isAuthenticated: Bool
     /// The user's entitlements after the change.
     public let entitlements: [SubscriptionEntitlement]
+    /// Whether a completed purchase is still waiting for its subscription and entitlements to be confirmed, after the change.
+    public let isActivationPending: Bool
 
     /// Creates an update.
     /// - Parameters:
     ///   - event: What changed.
     ///   - isAuthenticated: Whether the user is signed in after the change.
     ///   - entitlements: The user's entitlements after the change.
-    public init(event: SubscriptionEvent, isAuthenticated: Bool, entitlements: [SubscriptionEntitlement]) {
+    ///   - isActivationPending: Whether a completed purchase is still waiting for activation after the change.
+    public init(event: SubscriptionEvent, isAuthenticated: Bool, entitlements: [SubscriptionEntitlement], isActivationPending: Bool = false) {
         self.event = event
         self.isAuthenticated = isAuthenticated
         self.entitlements = entitlements
+        self.isActivationPending = isActivationPending
     }
 }
 
@@ -101,7 +107,7 @@ extension SubscriptionStatusProviding {
 final class SubscriptionUpdateBroadcaster: @unchecked Sendable {
 
     /// Reads the current state. Called under the broadcaster's lock.
-    typealias StateReader = () -> (isAuthenticated: Bool, entitlements: [SubscriptionEntitlement])
+    typealias StateReader = () -> (isAuthenticated: Bool, entitlements: [SubscriptionEntitlement], isActivationPending: Bool)
 
     private let lock = NSLock()
     private let readState: StateReader
@@ -153,7 +159,10 @@ final class SubscriptionUpdateBroadcaster: @unchecked Sendable {
 
     private func makeUpdate(_ event: SubscriptionEvent) -> SubscriptionUpdate {
         let state = readState()
-        return SubscriptionUpdate(event: event, isAuthenticated: state.isAuthenticated, entitlements: state.entitlements)
+        return SubscriptionUpdate(event: event,
+                                  isAuthenticated: state.isAuthenticated,
+                                  entitlements: state.entitlements,
+                                  isActivationPending: state.isActivationPending)
     }
 
     private func removeContinuation(_ id: UUID) {

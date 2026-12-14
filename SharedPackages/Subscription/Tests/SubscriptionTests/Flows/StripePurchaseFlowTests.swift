@@ -23,82 +23,55 @@ import XCTest
 final class StripePurchaseFlowTests: XCTestCase {
 
     private var subscriptionManager: SubscriptionManagerMock!
-    private var waits: [TimeInterval]!
-    /// Called with the number of waits so far each time the flow waits before the next attempt.
-    private var onWait: ((Int) -> Void)?
     private var sut: DefaultStripePurchaseFlow!
 
     override func setUp() {
         super.setUp()
         subscriptionManager = SubscriptionManagerMock()
-        waits = []
-        sut = DefaultStripePurchaseFlow(subscriptionManager: subscriptionManager) { [unowned self] delay in
-            waits.append(delay)
-            onWait?(waits.count)
-        }
+        sut = DefaultStripePurchaseFlow(subscriptionManager: subscriptionManager)
     }
 
     override func tearDown() {
         sut = nil
-        onWait = nil
-        waits = nil
         subscriptionManager = nil
         super.tearDown()
     }
 
-    func testWhenTheSubscriptionIsActiveWithEntitlements_ItSucceedsWithoutWaiting() async throws {
+    func testWhenTheSubscriptionIsActiveWithEntitlements_ItSucceeds() async throws {
         subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.appleSubscription)
 
         let subscription = try await sut.completeSubscriptionPurchase().get()
 
         XCTAssertEqual(subscription, SubscriptionMockFactory.appleSubscription)
-        XCTAssertEqual(waits, [])
         XCTAssertEqual(subscriptionManager.getTokenContainerPolicies, [.localForceRefresh])
         XCTAssertEqual(subscriptionManager.clearSubscriptionCacheCallCount, 0)
         XCTAssertEqual(subscriptionManager.reportedPurchases, [nil])
+        XCTAssertEqual(subscriptionManager.markActivationPendingCallCount, 0)
     }
 
-    func testWhenEntitlementsArriveOnALaterAttempt_ItSucceeds() async throws {
-        subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
-        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.appleSubscription)
-        onWait = { [unowned self] count in
-            if count == 2 {
-                subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
-            }
-        }
-
-        let subscription = try await sut.completeSubscriptionPurchase().get()
-
-        XCTAssertEqual(subscription, SubscriptionMockFactory.appleSubscription)
-        XCTAssertEqual(waits, Array(DefaultStripePurchaseFlow.activationRetryDelays.prefix(2)))
-        XCTAssertEqual(subscriptionManager.getTokenContainerPolicies, Array(repeating: .localForceRefresh, count: 3))
-    }
-
-    func testWhenTheSubscriptionBecomesActiveOnALaterAttempt_ItSucceeds() async throws {
-        subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
-        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.expiredSubscription)
-        onWait = { [unowned self] _ in
-            subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.appleSubscription)
-        }
-
-        let subscription = try await sut.completeSubscriptionPurchase().get()
-
-        XCTAssertEqual(subscription, SubscriptionMockFactory.appleSubscription)
-        XCTAssertEqual(waits.count, 1)
-    }
-
-    func testWhenEntitlementsNeverArrive_ItFailsAfterAboutTenSecondsWithoutClearingTheCache() async {
+    func testWhenEntitlementsAreMissing_ItFailsAfterOneAttemptAndMarksActivationPending() async {
         subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
         subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.appleSubscription)
 
         let result = await sut.completeSubscriptionPurchase()
 
         XCTAssertEqual(result.failure, .missingEntitlements)
-        XCTAssertEqual(waits, DefaultStripePurchaseFlow.activationRetryDelays)
-        XCTAssertEqual(waits.reduce(0, +), 10)
+        XCTAssertEqual(subscriptionManager.getTokenContainerPolicies, [.localForceRefresh])
         XCTAssertEqual(subscriptionManager.clearSubscriptionCacheCallCount, 0)
         XCTAssertTrue(subscriptionManager.reportedPurchases.isEmpty)
+        XCTAssertEqual(subscriptionManager.markActivationPendingCallCount, 1)
+    }
+
+    func testWhenTheSubscriptionIsNotActive_ItFailsAfterOneAttemptAndMarksActivationPending() async {
+        subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
+        subscriptionManager.resultSubscription = .success(SubscriptionMockFactory.expiredSubscription)
+
+        let result = await sut.completeSubscriptionPurchase()
+
+        XCTAssertEqual(result.failure, .missingEntitlements)
+        XCTAssertEqual(subscriptionManager.getTokenContainerPolicies, [.localForceRefresh])
+        XCTAssertEqual(subscriptionManager.markActivationPendingCallCount, 1)
     }
 
     func testWhenThereIsNoSubscription_ItFails() async {
@@ -108,17 +81,18 @@ final class StripePurchaseFlowTests: XCTestCase {
         let result = await sut.completeSubscriptionPurchase()
 
         XCTAssertEqual(result.failure, .missingEntitlements)
+        XCTAssertEqual(subscriptionManager.markActivationPendingCallCount, 1)
     }
 
-    func testWhenFetchingTheSubscriptionFails_ItRetriesThenFailsWithoutClearingTheCache() async {
+    func testWhenFetchingTheSubscriptionFails_ItFailsWithoutClearingTheCache() async {
         subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         subscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noLocalSubscription)
 
         let result = await sut.completeSubscriptionPurchase()
 
         XCTAssertEqual(result.failure, .missingEntitlements)
-        XCTAssertEqual(waits, DefaultStripePurchaseFlow.activationRetryDelays)
         XCTAssertEqual(subscriptionManager.clearSubscriptionCacheCallCount, 0)
+        XCTAssertEqual(subscriptionManager.markActivationPendingCallCount, 1)
     }
 
     func testWhenRefreshingTheTokenFails_ItFails() async {
@@ -128,7 +102,7 @@ final class StripePurchaseFlowTests: XCTestCase {
         let result = await sut.completeSubscriptionPurchase()
 
         XCTAssertEqual(result.failure, .missingEntitlements)
-        XCTAssertEqual(waits, DefaultStripePurchaseFlow.activationRetryDelays)
+        XCTAssertEqual(subscriptionManager.markActivationPendingCallCount, 1)
     }
 }
 

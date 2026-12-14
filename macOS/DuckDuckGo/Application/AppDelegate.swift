@@ -706,6 +706,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     // swiftlint:disable cyclomatic_complexity
     override init() {
+        // NordPass loads under `safari-web-extension:`. Registered before any web view configuration exists.
+        if #available(macOS 15.4, *) {
+            WKWebExtension.MatchPattern.registerCustomURLScheme(URL.NavigationalScheme.safariWebExtension.rawValue)
+        }
         let startupProfiler = StartupProfiler()
         let profilerToken = startupProfiler.startMeasuring(.appDelegateInit)
         defer {
@@ -1101,7 +1105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                               permissionManager: permissionManager)
         notificationService = UserNotificationAuthorizationService()
 
-        webCacheManager = WebCacheManager(fireproofDomains: fireproofDomains)
+        webCacheManager = WebCacheManager(fireproofDomains: fireproofDomains,
+                                          isOfflineGamesEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.offlineGames) })
 
         if featureFlagger.isFeatureOn(.aiChatNativeStorage),
            let appSupportURL = Self.duckAiNativeStorageBaseURL() {
@@ -1927,6 +1932,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { [subscriptionManager] in
             await subscriptionManager.restoreMissingTokenIfPossible()
+            await subscriptionManager.activatePendingSubscriptionIfNeeded()
         }
 
         // Fire quit survey return user pixel if the user completed the survey and returned within 8-14 day window

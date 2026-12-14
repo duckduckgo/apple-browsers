@@ -416,6 +416,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218312902503176
     case aiChatContextualAttachMoreTabs
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221407333186679?focus=true
+    case aiChatTabSwitcherMenus
+
     /// Address-bar Duck.ai menu plus the floating contextual input. iPhone only.
     /// https://app.asana.com/1/137249556945/project/72649045549333/task/1215757651854873
     case aiChatContextualFloatingInput
@@ -640,6 +643,9 @@ public enum FeatureFlag: String {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220969131024441
     case floatingUIWebViewportInset
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188229?focus=true
+    case hideToolbarsMenuItem
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221330647188208?focus=true
     case toolbarRevealTelemetry
 
@@ -674,6 +680,10 @@ public enum FeatureFlag: String {
     /// The voice button in a Duck.ai chat with messages continues that chat by voice in the same tab.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220965132955273
     case aiChatVoiceInExistingChat
+
+    /// "Ask Duck.ai" in the share sheet opens shared content in a new Duck.ai chat.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221192058256201
+    case aiChatShareSheet
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case aiChatSwipeChromeRefinements
@@ -1134,6 +1144,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.switchToTab))
         case .aiChatContextualAttachMoreTabs:
             Config(source: .remoteReleasable(AIChatSubfeature.contextualAttachMoreTabs))
+        case .aiChatTabSwitcherMenus:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.tabSwitcherMenus))
         case .aiChatContextualFloatingInput:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.contextualFloatingInput))
         case .unifiedToggleInputAttachmentPaste:
@@ -1268,6 +1280,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(iOSBrowserConfigSubfeature.floatingUIiOS27))
         case .floatingUIWebViewportInset:
             Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.floatingUIWebViewportInset))
+        case .hideToolbarsMenuItem:
+            Config(defaultValue: .enabled, source: .remoteReleasable(iOSBrowserConfigSubfeature.hideToolbarsMenuItem))
         case .toolbarRevealTelemetry:
             Config(source: .remoteReleasable(iOSBrowserConfigSubfeature.toolbarRevealTelemetry))
         case .duckAIAndInputLiquidGlass:
@@ -1288,6 +1302,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeUpNewChat))
         case .aiChatVoiceInExistingChat:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.voiceInExistingChat))
+        case .aiChatShareSheet:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.shareSheet))
         case .aiChatSwipeChromeRefinements:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.swipeChromeRefinements))
         case .syncScopedAccessCredentials:

@@ -88,7 +88,7 @@ Preconditions:
 - `LIVE = ["duckduckgo.com"]`: the purchase, activation and help pages are live duckduckgo.com pages, on the staging
   backend. Duck.ai upsell proofs add `duck.ai`.
 - `AUTOMATION = True` for `url()`.
-- Pin every flag the path reads. `t9_subscription_purchase_page` pins `winBackOffer` and `blackFridayCampaign` off so
+- Pin every flag the path reads. `t13_subscription_purchase_page` pins `winBackOffer` and `blackFridayCampaign` off so
   the pane's button reads "Try Free" or "Subscribe to DuckDuckGo". `freemiumDBP` can't be pinned: it has no local
   override.
 - Debug → Subscription must be on Stripe and Staging, the Debug build's defaults. A choice saved there earlier
@@ -100,11 +100,11 @@ Per sub-feature:
 - `subscription-settings-pane`: `key("cmd+,")`, `press("PreferencesSidebar.privacyProButton")`. Proof: `find` has
   an `AXButton` match for "I Have a Subscription" and "Try Free" (or the pane's other purchase title); closed menu
   items match the same titles, so other matches prove nothing. Wait for Settings on `PreferencesSidebar.scrollView`,
-  not on a title. Worked proof: `examples/t9_subscription_purchase_page.py`. No XCUITest covers it.
+  not on a title. Worked proof: `examples/t13_subscription_purchase_page.py`. No XCUITest covers it.
 - `subscription-purchase-from-settings`: from the pane, press "Try Free", or "Subscribe to DuckDuckGo" if the trial
   isn't offered. Proof: one more tab, `url()` contains `subscriptions`, `environment=staging` and
   `funnel_appsettings_macos`, and the pixel `m_mac_direct_subscription_settings_subscription_click` fires. Worked proof:
-  `examples/t9_subscription_purchase_page.py`.
+  `examples/t13_subscription_purchase_page.py`.
 - `subscription-purchase-from-menu`: `click("NavigationBarViewController.optionsButton")`, then
   `click("openSubscriptionPurchasePage:")`. Proof: one more tab, `url()` contains `environment=staging` and
   `funnel_appmenu_macos`, and the pixel `m_mac_direct_subscription_appmenu_subscription_click` fires. Driven once by an
@@ -115,11 +115,11 @@ Per sub-feature:
 - `subscription-purchase-page`: after any entry point. Proof: the page's heading ("Get a secure VPN + private,
   advanced AI. Try free for 7 days!" when this was written) read with `find`, and the URL is the staging purchase
   page. Read the offer, don't assert a fixed price:
-  it varies by region and campaign. Worked proof: `examples/t9_subscription_purchase_page.py`.
+  it varies by region and campaign. Worked proof: `examples/t13_subscription_purchase_page.py`.
 - `subscription-activation`: back on the pane, press the "I Have a Subscription" button (pass the `nth=` of its
   `AXButton` match). Proof: `url()` contains `activation-flow` (the page drops `environment=staging` as it moves on),
   the tab count is unchanged, and `find` matches "on another device". Worked proof:
-  `examples/t9_subscription_purchase_page.py`. Answering the page's questions and restoring with an email is blocked: it
+  `examples/t13_subscription_purchase_page.py`. Answering the page's questions and restoring with an email is blocked: it
   needs a staging subscriber's inbox.
 - `subscription-help-links`: press "FAQs and Support". Proof: `url()` contains `duckduckgo-help-pages`. Driven once by
   an exploration run.
@@ -146,7 +146,7 @@ Per sub-feature:
   toolbar upsell also waits 10 minutes. Not driven.
 - `subscription-campaigns`: blocked. The win-back offer needs a former subscriber's account, which needs sign-in.
   Black Friday: on shows "Save N% on First Year", where N comes from the remote configuration, which a proof can't
-  pin; off shows the default wording, which `t9` proves. Each flag is read live, but the harness pins flags before
+  pin; off shows the default wording, which `t13` proves. Each flag is read live, but the harness pins flags before
   launch, so the on → off, off → on and full cycles can't be driven in one run. Drive "on" and "off" as two
   launches.
 - `subscription-stripe-purchase`: blocked, not driven by agents. It creates a staging account and needs an email
@@ -159,7 +159,7 @@ Per sub-feature:
 - On this Mac nothing is wiped. A subscription restored in the Debug app earlier hides every signed-out entry point:
   Settings lists VPN, Personal Information Removal, Duck.ai, Identity Theft Restoration and "Subscription Settings",
   and `PreferencesSidebar.privacyProButton` doesn't exist. Signed-out proofs need a VM run, or the subscription
-  removed by hand (Debug → Subscription → "Remove Subscription From This Device"). `t9` fails its first check in
+  removed by hand (Debug → Subscription → "Remove Subscription From This Device"). `t13` fails its first check in
   this state.
 - On the first launch of a new verify build, macOS shows an "App Background Activity" notification. While it's in
   front, `prove` on this Mac stops with "NOT FRONTMOST: UserNotificationCenter".
@@ -174,7 +174,7 @@ Per sub-feature:
   list follows the app's region. They can disagree; that isn't a bug.
 - Claude in front: on this Mac, the Claude app came in front during runs, three times, also in a run started on its
   own: `prove` then stops with "NOT FRONTMOST: Claude is in front". Proofs past the first minute or so are better
-  run in a VM; `t9` and the Duck.ai and Fire Window runs pass there.
+  run in a VM; `t13` and the Duck.ai and Fire Window runs pass there.
 - The New Tab Page has its own Search / Duck.ai box with a model picker. It's part of the page, not the address
   bar's picker: don't take it for `subscription-duckai-upsell`'s entry point. Both show the same model name, so read
   `find`'s output and pick the match inside the address bar's frame.

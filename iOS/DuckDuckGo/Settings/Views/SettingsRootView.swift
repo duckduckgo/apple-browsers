@@ -186,27 +186,7 @@ struct SettingsRootView: View {
 
     /// Determines the subscription settings view configuration based on current subscription state
     private func subscriptionSettingsConfiguration() -> SubscriptionSettingsViewConfiguration? {
-        let isSignedIn = viewModel.state.subscription.isSignedIn
-        let hasSubscription = viewModel.state.subscription.hasSubscription
-        let hasActiveSubscription = viewModel.state.subscription.hasActiveSubscription
-        let hasAnyEntitlements = !viewModel.state.subscription.entitlements.isEmpty
-        let isActiveTrialOffer = viewModel.state.subscription.isActiveTrialOffer
-
-        // Signed out - no configuration needed
-        guard isSignedIn else { return nil }
-
-        // Signed in, no subscription
-        guard hasSubscription else { return .activating }
-
-        // Signed in, has subscription but not active
-        guard hasActiveSubscription else { return .expired }
-
-        // Signed in, active subscription but no entitlements
-        guard hasAnyEntitlements else { return .activating }
-
-        // Signed in, active subscription with entitlements
-        // Check if it's a trial or regular subscription
-        return isActiveTrialOffer ? .trial : .subscribed
+        viewModel.state.subscription.settingsConfiguration
     }
 
     /// Checks if navigation to subscription settings is valid

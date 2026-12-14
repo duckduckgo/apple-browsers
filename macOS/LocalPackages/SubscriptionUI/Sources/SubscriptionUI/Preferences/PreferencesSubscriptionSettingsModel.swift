@@ -36,6 +36,7 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
     @Published var cancelPendingDowngradeDetails: String?
     @Published var subscriptionStatus: DuckDuckGoSubscription.Status = .unknown
     @Published private var hasActiveTrialOffer: Bool = false
+    @Published private var isActivationPending: Bool
     @Published private(set) var subscriptionTier: TierName?
     private var subscriptionPlatform: DuckDuckGoSubscription.Platform?
     private var isSubscriptionActive: Bool = false
@@ -150,6 +151,7 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
         self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
         self.blackFridayCampaignProvider = blackFridayCampaignProvider
         self.cancelPendingDowngradeHandler = cancelPendingDowngradeHandler
+        self.isActivationPending = subscriptionManager.isActivationPending
         self.withdrawal = PreferencesSubscriptionWithdrawalModel(subscriptionManager: subscriptionManager,
                                                                  isFeatureEnabled: isWithdrawalEnabled,
                                                                  userEventHandler: userEventHandler)
@@ -160,7 +162,12 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
         self.email = subscriptionManager.userEmail
 
         subscriptionChangeObserver = subscriptionManager.observeSubscriptionUpdates { [weak self] update in
-            guard case .subscriptionChanged = update.event, let self else { return }
+            guard let self else { return }
+            if update.event == .activationPendingChanged {
+                self.isActivationPending = update.isActivationPending
+                return
+            }
+            guard case .subscriptionChanged = update.event else { return }
             Logger.general.debug("Subscription change received")
             guard self.fetchSubscriptionDetailsTask == nil else { return }
             self.fetchSubscriptionDetailsTask = Task { [weak self] in
@@ -174,8 +181,8 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
             }
         }
 
-        Publishers.CombineLatest3($subscriptionStatus, $hasActiveTrialOffer, subscriptionStateUpdate)
-            .map { status, hasTrialOffer, state in
+        Publishers.CombineLatest4($subscriptionStatus, $hasActiveTrialOffer, subscriptionStateUpdate, $isActivationPending)
+            .map { status, hasTrialOffer, state, isActivationPending in
 
                 Logger.subscription.debug("""
 Update subscription state: \(state.debugDescription, privacy: .public)
@@ -184,7 +191,7 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
 
                 switch status {
                 case .expired, .inactive:
-                    return PreferencesSubscriptionSettingsState.subscriptionExpired
+                    return isActivationPending ? PreferencesSubscriptionSettingsState.subscriptionPendingActivation : PreferencesSubscriptionSettingsState.subscriptionExpired
                 case .autoRenewable, .notAutoRenewable, .gracePeriod:
                     // Check for free trial first
                     if hasTrialOffer {
@@ -211,6 +218,7 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
     @MainActor
     func didAppear() {
         userEventHandler(.didOpenSubscriptionSettings)
+        Task { [subscriptionManager] in await subscriptionManager.activatePendingSubscriptionIfNeeded() }
         fetchAndUpdateSubscriptionDetails()
     }
 
@@ -442,14 +450,12 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
 
     @MainActor
     func refreshSubscriptionPendingState() {
-
-        if subscriptionManager.currentEnvironment.purchasePlatform == .appStore {
-            Task {
+        Task {
+            await subscriptionManager.activatePendingSubscriptionIfNeeded(userInitiated: true)
+            if subscriptionManager.currentEnvironment.purchasePlatform == .appStore {
                 let appStoreRestoreFlow = subscriptionManager.makeAppStoreRestoreFlow()
                 await appStoreRestoreFlow.restoreAccountFromPastPurchase()
-                fetchAndUpdateSubscriptionDetails()
             }
-        } else {
             fetchAndUpdateSubscriptionDetails()
         }
     }

@@ -119,6 +119,39 @@ final class UnifiedToggleInputViewTests: XCTestCase {
         sut.finalizeOmnibarEditingDismiss()
     }
 
+    @available(iOS 26, *)
+    func testVisibleFooterUpdatesItsBackgroundWhenInputMovesBetweenHosts() throws {
+        let sut = UnifiedToggleInputView(handler: UnifiedToggleInputHandler(isVoiceSearchEnabled: false), usesFloatingUI: true)
+        sut.applyCardLayout(.expanded(showsToggle: true, showsToolbar: true), animated: false)
+        let terms = UTIFooterMessageMapper().termsOfServiceMessage()
+        sut.setFooterMessages([.init(id: .termsConsent, message: terms)])
+        let footer = try XCTUnwrap(firstDescendant(of: UTIFooterCardView.self, in: sut))
+        let glass = try XCTUnwrap(allDescendants(of: UIVisualEffectView.self, in: footer).first { $0.effect is UIGlassEffect })
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let dark = UITraitCollection(userInterfaceStyle: .dark)
+        let defaultFill = UIColor(designSystemColor: .surfaceSecondary)
+        let contrastingFill = UIColor(designSystemColor: .containerFillTertiary).resolvedColor(with: light)
+
+        XCTAssertTrue(glass.isHidden)
+        XCTAssertEqual(footer.backgroundColor?.resolvedColor(with: light), defaultFill.resolvedColor(with: light))
+
+        sut.isAITab = true
+
+        XCTAssertTrue(glass.isHidden)
+        XCTAssertEqual(footer.backgroundColor?.resolvedColor(with: light), contrastingFill)
+        XCTAssertEqual(footer.backgroundColor?.resolvedColor(with: dark), defaultFill.resolvedColor(with: dark))
+
+        sut.usesNewTabPageCardBackground = true
+        sut.isAITab = false
+
+        XCTAssertFalse(glass.isHidden)
+
+        sut.usesNewTabPageCardBackground = false
+
+        XCTAssertTrue(glass.isHidden)
+        XCTAssertEqual(footer.backgroundColor?.resolvedColor(with: light), defaultFill.resolvedColor(with: light))
+    }
+
     func testReplacingVisibleFooterReportsNewCardAppearance() {
         let handler = UnifiedToggleInputHandler(isVoiceSearchEnabled: false)
         let sut = UnifiedToggleInputView(handler: handler)

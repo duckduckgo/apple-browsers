@@ -1,7 +1,6 @@
 //
 //  OnboardingAIModelsPrefetcher.swift
 //
-//
 //  Copyright © 2026 DuckDuckGo. All rights reserved.
 //
 //  Licensed under the Apache License, Version 2.0 (the "License");
@@ -106,7 +105,7 @@ public final class OnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
         self.fallback = fallback
         self.resolver = resolver
     }
-    
+
     /// Prefetch the AI Models shown in the Onboarding flow. If the fetch fails, the fallback list is used instead.
     ///
     /// Fire-and-forget in production — the result is read synchronously via `resolvedModel`. The

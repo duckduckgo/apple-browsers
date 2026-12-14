@@ -80,6 +80,9 @@ before a proof uses a step, and update it when you change one.
   "Got it! I’ll skip the other tips." dialog (example t14).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
   turn off and delete server data, setup errors and promos; always against the dev sync server.
+- [Toolbar](./toolbar.md): Back, Forward and their history menus, the tab switcher and its new-tab menu, Bookmarks,
+  Passwords, the menu button, the customizable Fire slot, and hiding the toolbar; a bottom bar on iPhone, the address
+  bar's row and the tab bar on iPad (example t16).
 
 ## Worked examples
 
@@ -88,4 +91,5 @@ t3 and t9 the address bar, page reads and focus, t4 tabs, t5 a long-press menu, 
 alert, t7 the Fire button with pixels and a wide event, t10 capture conditions. `selftest` runs t7 on each device
 because it needs no live service. t8 is the Duck.ai proof, t11 the contextual chat proof, and t12 deletes a chat and
 reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a new user, then as
-a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
+a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)). t16 goes back,
+forward and through Back's history menu, then opens a tab from the tab switcher's long-press menu ([toolbar](toolbar.md)).

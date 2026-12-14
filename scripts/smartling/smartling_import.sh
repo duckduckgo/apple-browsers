@@ -38,9 +38,9 @@ for file in "$DOWNLOAD_DIR"/*; do
 	fi
 done
 
-# Import XLIFF files first
+# Import XLIFF files first (iOS only)
 echo "Importing XLIFF files..."
-if ls "$IMPORT_DIR"/*/*.xliff >/dev/null 2>&1; then
+if [ "$PLATFORM" = "iOS" ] && ls "$IMPORT_DIR"/*/*.xliff >/dev/null 2>&1; then
 	# Determine the base name from the first xliff file found
 	XLIFF_BASE=""
 	for xliff in "$IMPORT_DIR"/*/*.xliff; do
@@ -52,15 +52,15 @@ if ls "$IMPORT_DIR"/*/*.xliff >/dev/null 2>&1; then
 	done
 
 	if [ -n "$XLIFF_BASE" ]; then
-		if [ "$PLATFORM" = "iOS" ]; then
-			./iOS/scripts/loc_import.sh "$IMPORT_DIR" "$XLIFF_BASE" | xcbeautify
-		else
-			# macOS import
-			./macOS/scripts/loc_import.sh "$IMPORT_DIR" "$XLIFF_BASE" | xcbeautify
-		fi
+		./iOS/scripts/loc_import.sh "$IMPORT_DIR" "$XLIFF_BASE" | xcbeautify
 	fi
 else
 	echo "No XLIFF files found to import"
+fi
+
+if ls "$IMPORT_DIR"/*/*.xcstrings >/dev/null 2>&1; then
+	echo "Importing String Catalogs..."
+	python3 ./scripts/smartling/string_catalogs.py import "$IMPORT_DIR"
 fi
 
 # Import stringsdict files if present (iOS only)

@@ -35,7 +35,7 @@ case "$PLATFORM" in
 		;;
 	macOS)
 		PLATFORM_SLUG="macos"
-		EXPORT_FILES=("./macOS/scripts/assets/loc/en.xliff")
+		EXPORT_FILES=("./macOS/scripts/assets/loc/en.xcstrings")
 		;;
 	*)
 		usage

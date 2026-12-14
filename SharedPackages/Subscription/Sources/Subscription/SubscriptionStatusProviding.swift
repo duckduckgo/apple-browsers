@@ -36,6 +36,10 @@ public protocol SubscriptionStatusProviding: SubscriptionAuthenticationStateProv
     ///   entitlements follow the new plan. When the subscription changes, `subscriptionUpdates()` delivers a `.subscriptionChanged` update.
     @discardableResult func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription?
 
+    /// Whether a completed purchase is still waiting for its subscription and entitlements to be confirmed.
+    /// `subscriptionUpdates()` delivers an `.activationPendingChanged` update when it changes.
+    var isActivationPending: Bool { get }
+
     /// - Returns: true is a subscription (expired or not) is present, false otherwise.
     func isSubscriptionPresent() -> Bool
 

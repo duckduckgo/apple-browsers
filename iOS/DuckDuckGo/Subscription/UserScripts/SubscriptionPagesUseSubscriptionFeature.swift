@@ -628,7 +628,9 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
         case .failure(let error):
             Logger.subscription.error("App store complete subscription purchase error: \(error, privacy: .public)")
 
-            await subscriptionManager.signOut(notifyUI: true)
+            if error != .missingEntitlements {
+                await subscriptionManager.signOut(notifyUI: true)
+            }
 
             setTransactionStatus(.idle)
             setTransactionError(.missingEntitlements)
@@ -823,7 +825,7 @@ final class DefaultSubscriptionPagesUseSubscriptionFeature: SubscriptionPagesUse
                 planChangeWideEventData = nil
             }
             setTransactionStatus(.idle)
-            setTransactionError(.missingEntitlements)
+            onBackToSettings?()
         }
         return [String: String]()
     }

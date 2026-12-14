@@ -487,7 +487,7 @@ final class PreferencesSidebarModel: ObservableObject {
                     // Re-check after the async fetch: forceRefresh: true may have discovered no
                     // subscription on the backend, cleared the cache, and returned [] without
                     // throwing. isSubscriptionPresent() now reflects the post-fetch cache state.
-                    if subscriptionManager.isSubscriptionPresent() {
+                    if subscriptionManager.isSubscriptionPresent() || subscriptionManager.isActivationPending {
                         // Subscriber Offers goes to active subscribers only, which unlike
                         // `isSubscriptionPresent()` excludes expired ones. Free trials are active
                         // subscriptions, so this already covers "subscribers, full and trial".

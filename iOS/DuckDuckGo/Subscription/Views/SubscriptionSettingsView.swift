@@ -284,6 +284,7 @@ struct SubscriptionSettingsViewV2: View {
                                               subscription: viewModel.state.subscriptionInfo)
 
             case .activating:
+                refreshActivationView
                 restorePurchaseView
                 removeFromDeviceView
             }
@@ -335,6 +336,16 @@ struct SubscriptionSettingsViewV2: View {
                 }
             )
         }
+    }
+
+    var refreshActivationView: some View {
+        SettingsCustomCell(content: {
+            Text(UserText.actionRefresh)
+                .daxBodyRegular()
+                .foregroundColor(Color(designSystemColor: .accentPrimary))
+        },
+                           action: { Task { await settingsViewModel.refreshPendingSubscriptionActivation() } },
+                           isButton: true)
     }
 
     @ViewBuilder

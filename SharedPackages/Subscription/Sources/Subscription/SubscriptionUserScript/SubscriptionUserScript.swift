@@ -202,7 +202,7 @@ final class SubscriptionUserScriptHandler: SubscriptionUserScriptHandling {
                 switch update.event {
                 case .subscriptionChanged, .authenticationChanged, .entitlementsChanged:
                     return true
-                case .current, .purchased:
+                case .current, .purchased, .activationPendingChanged:
                     return false
                 }
             }

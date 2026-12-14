@@ -780,47 +780,52 @@ final class SubscriptionPagesUseSubscriptionFeatureTests: XCTestCase {
     }
 
     @MainActor
-    func testCompleteStripePayment_WhenActivationFails_ShowsSomethingWentWrongAndCompletesThePurchaseWideEventWithMissingEntitlements() async throws {
+    func testCompleteStripePayment_WhenActivationFails_ShowsNoAlertOpensSubscriptionSettingsAndLeavesThePurchaseWideEventOpen() async throws {
         // Given a Stripe purchase in progress
         try await startStripePurchase()
         mockStripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
-        mockUIHandler.setAlertResponse(alertResponse: .alertFirstButtonReturn)
         var shownAlerts: [SubscriptionAlertType] = []
+        var progressDismissals = 0
         mockUIHandler.setDidPerformActionCallback { action in
             if case .didShowAlert(let alertType) = action { shownAlerts.append(alertType) }
+            if case .didDismissProgressViewController = action { progressDismissals += 1 }
         }
+        let opensSettings = expectation(forNotification: .subscriptionPageCloseAndOpenPreferences, object: nil, notificationCenter: mockNotificationCenter)
 
         // When
         let response = try await sut.completeStripePayment(params: [String: Any](), original: Constants.mockScriptMessage)
 
         // Then
         XCTAssertNotNil(response)
-        XCTAssertEqual(shownAlerts, [.somethingWentWrong])
-        XCTAssertEqual(mockWideEvent.completions.count, 1)
-        let completion = try XCTUnwrap(mockWideEvent.completions.first)
-        XCTAssertTrue(completion.0 is SubscriptionPurchaseWideEventData)
-        XCTAssertEqual(completion.1, .unknown(reason: SubscriptionPurchaseWideEventData.StatusReason.missingEntitlements.rawValue))
+        XCTAssertEqual(shownAlerts, [])
+        await fulfillment(of: [opensSettings], timeout: 2.0)
+        XCTAssertEqual(mockWideEvent.completions.count, 0)
+        let pending = try XCTUnwrap(mockWideEvent.updates.last as? SubscriptionPurchaseWideEventData)
+        XCTAssertNotNil(pending.activateAccountDuration?.start)
+        XCTAssertNil(pending.activateAccountDuration?.end)
+        XCTAssertEqual(progressDismissals, 1)
     }
 
     @MainActor
-    func testCompleteStripePayment_WhenPlanChangeActivationFails_ShowsSomethingWentWrongAndCompletesThePlanChangeWideEventWithMissingEntitlements() async throws {
+    func testCompleteStripePayment_WhenPlanChangeActivationFails_ShowsNoAlertAndCompletesThePlanChangeWideEventWithMissingEntitlements() async throws {
         // Given a Stripe plan change in progress
         subscriptionManager.currentEnvironment = .init(serviceEnvironment: .staging, purchasePlatform: .stripe)
         subscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainerWithEntitlements()
         _ = try await sut.subscriptionChangeSelected(params: ["id": "stripe-yearly-pro", "change": "upgrade"], original: Constants.mockScriptMessage)
         XCTAssertNotNil(mockWideEvent.started.last as? SubscriptionPlanChangeWideEventData)
         mockStripePurchaseFlow.completeSubscriptionPurchaseResult = .failure(.missingEntitlements)
-        mockUIHandler.setAlertResponse(alertResponse: .alertFirstButtonReturn)
         var shownAlerts: [SubscriptionAlertType] = []
         mockUIHandler.setDidPerformActionCallback { action in
             if case .didShowAlert(let alertType) = action { shownAlerts.append(alertType) }
         }
+        let opensSettings = expectation(forNotification: .subscriptionPageCloseAndOpenPreferences, object: nil, notificationCenter: mockNotificationCenter)
 
         // When
         _ = try await sut.completeStripePayment(params: ["change": "upgrade"], original: Constants.mockScriptMessage)
 
         // Then
-        XCTAssertEqual(shownAlerts, [.somethingWentWrong])
+        XCTAssertEqual(shownAlerts, [])
+        await fulfillment(of: [opensSettings], timeout: 2.0)
         let completion = try XCTUnwrap(mockWideEvent.completions.last)
         XCTAssertTrue(completion.0 is SubscriptionPlanChangeWideEventData)
         XCTAssertEqual(completion.1, .unknown(reason: SubscriptionPlanChangeWideEventData.StatusReason.missingEntitlements.rawValue))

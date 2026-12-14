@@ -53,6 +53,26 @@ struct SettingsState {
         var isEligibleForTrialOffer: Bool
         /// Whether the user is eligible to re-subscribe using the win-back offer
         var isWinBackEligible: Bool
+        /// Whether a completed purchase is still waiting for its subscription and entitlements to be confirmed
+        var isActivationPending = false
+
+        /// The subscription settings screen for this state, or nil when the user is signed out.
+        var settingsConfiguration: SubscriptionSettingsViewConfiguration? {
+            guard isSignedIn else { return nil }
+            if hasSubscription, hasActiveSubscription, !entitlements.isEmpty {
+                return isActiveTrialOffer ? .trial : .subscribed
+            }
+            if isActivationPending || !hasSubscription || hasActiveSubscription {
+                return .activating
+            }
+            return .expired
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case hasAppStoreProductsAvailable, isSignedIn, hasSubscription, hasActiveSubscription, isRestoring,
+                 shouldDisplayRestoreSubscriptionError, subscriptionFeatures, entitlements, platform, isShowingStripeView,
+                 isActiveTrialOffer, isEligibleForTrialOffer, isWinBackEligible
+        }
     }
 
     struct SyncSettings {

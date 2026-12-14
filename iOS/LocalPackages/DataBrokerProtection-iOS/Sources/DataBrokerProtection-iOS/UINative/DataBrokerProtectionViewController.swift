@@ -248,7 +248,7 @@ final public class DataBrokerProtectionViewController: UIViewController {
             case .subscriptionChanged, .entitlementsChanged:
                 // Refresh the web UI under the subscription flow so PIR handshakes with the new auth state.
                 self?.webView.reload()
-            case .current, .authenticationChanged, .purchased:
+            case .current, .authenticationChanged, .purchased, .activationPendingChanged:
                 break
             }
         }

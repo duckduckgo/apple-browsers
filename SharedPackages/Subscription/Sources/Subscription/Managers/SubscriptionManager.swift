@@ -64,6 +64,10 @@ protocol SubscriptionManager: SubscriptionStatusProviding,
     /// - Parameter isFreeTrial: Whether the purchase started a free trial, or nil when unknown.
     func reportPurchase(isFreeTrial: Bool?)
 
+    /// Records that a completed purchase couldn't be confirmed as active yet, so the subscription shows as activating and
+    /// `activatePendingSubscriptionIfNeeded(userInitiated:)` keeps checking. Only the browser records it.
+    func markActivationPending()
+
     // MARK: - Sign-out and session cleanup
 
     /// Remove the stored token container and the legacy token
@@ -114,6 +118,51 @@ actor SubscriptionRequestCoalescer {
     }
 }
 
+/// Runs at most one pending activation check at a time, and starts the checks the app runs on its own at most once per interval.
+final class SubscriptionActivationCheckScheduler: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private let automaticCheckInterval: TimeInterval
+    private var inFlight: Task<Void, Never>?
+    private var lastStart: Date?
+
+    /// Creates a scheduler.
+    /// - Parameter automaticCheckInterval: The shortest time between the starts of two checks the app runs on its own.
+    init(automaticCheckInterval: TimeInterval) {
+        self.automaticCheckInterval = automaticCheckInterval
+    }
+
+    /// Returns the check in flight, or starts `check`.
+    /// - Parameters:
+    ///   - userInitiated: Whether the user asked for the check. A user-initiated check starts however recently the last one did.
+    ///   - check: The check to run.
+    /// - Returns: The check to wait for, or nil when an automatic check started less than the interval ago.
+    func run(userInitiated: Bool, _ check: @escaping @Sendable () async -> Void) -> Task<Void, Never>? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let inFlight {
+            return inFlight
+        }
+        let now = Date()
+        if !userInitiated, let lastStart, now.timeIntervalSince(lastStart) < automaticCheckInterval {
+            return nil
+        }
+        lastStart = now
+        let task = Task {
+            await check()
+            self.finish()
+        }
+        inFlight = task
+        return task
+    }
+
+    private func finish() {
+        lock.lock()
+        defer { lock.unlock() }
+        inFlight = nil
+    }
+}
+
 /// Single entry point for everything related to Subscription. This manager is disposable, every time something related to the environment changes this need to be recreated.
 final class DefaultSubscriptionManager: SubscriptionManager {
 
@@ -153,8 +202,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     private let isAuthV2WideEventEnabled: () -> Bool
     private let authV2TokenRefreshInstrumentation: AuthV2TokenRefreshInstrumenting?
     private let tierOptionsProvider: SubscriptionTierOptionsProviding
-    /// Delivers the subscription updates. The authentication flag and the entitlements change only through it.
+    /// Delivers the subscription updates. The authentication flag, the entitlements and the pending activation change only through it.
     private let updateBroadcaster: SubscriptionUpdateBroadcaster
+    /// The shortest time between two pending activation checks the app starts on its own.
+    static let automaticActivationCheckInterval: TimeInterval = 60
+    private let activationCheckScheduler = SubscriptionActivationCheckScheduler(automaticCheckInterval: DefaultSubscriptionManager.automaticActivationCheckInterval)
 
     convenience init(storePurchaseManager: StorePurchaseManager? = nil,
                      oAuthClient: any OAuthClient,
@@ -219,7 +271,9 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         let tunnelAuthentication = Locked(wrappedValue: true)
         self.tunnelAuthentication = tunnelAuthentication
         self.updateBroadcaster = SubscriptionUpdateBroadcaster { [userDefaults, tunnelAuthentication] in
-            (process == .vpnTunnel ? tunnelAuthentication.wrappedValue : userDefaults.isUserAuthenticated, userDefaults.userEntitlements)
+            (process == .vpnTunnel ? tunnelAuthentication.wrappedValue : userDefaults.isUserAuthenticated,
+             userDefaults.userEntitlements,
+             userDefaults.pendingActivationExternalID != nil)
         }
         self.tierOptionsProvider = tierOptionsProvider ?? DefaultSubscriptionTierOptionsProvider(
             subscriptionEnvironmentPlatform: subscriptionEnvironment.purchasePlatform,
@@ -351,6 +405,8 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         } catch {
             Logger.subscription.error("Failed to load initial subscription data: \(error, privacy: .public)")
         }
+
+        await activatePendingSubscriptionIfNeeded(userInitiated: false)
     }
 
     @discardableResult
@@ -511,6 +567,63 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         updateBroadcaster.update { [.purchased(isFreeTrial: isFreeTrial)] }
     }
 
+    // MARK: - Pending activation
+
+    public var isActivationPending: Bool {
+        userDefaults.pendingActivationExternalID != nil
+    }
+
+    func markActivationPending() {
+        guard process == .browser else { return }
+        guard case .present(let tokenContainer) = localTokenSnapshot() else {
+            Logger.subscription.error("The purchase isn't active yet, but no token is stored to wait for its activation")
+            return
+        }
+        Logger.subscription.log("The purchase isn't active yet, waiting for its activation")
+        setPendingActivation(externalID: tokenContainer.decodedAccessToken.externalID)
+    }
+
+    public func activatePendingSubscriptionIfNeeded(userInitiated: Bool) async {
+        guard process == .browser, isActivationPending else { return }
+        let check = activationCheckScheduler.run(userInitiated: userInitiated) { [weak self] in
+            await self?.checkPendingActivation()
+        }
+        await check?.value
+    }
+
+    /// Refreshes the token and fetches the subscription, and stops waiting for the activation once the subscription is active
+    /// with entitlements. Any failure keeps waiting.
+    private func checkPendingActivation() async {
+        Logger.subscription.log("Checking whether the pending subscription is active")
+        let entitlements: [SubscriptionEntitlement]
+        let subscription: DuckDuckGoSubscription?
+        do {
+            entitlements = try await getTokenContainer(policy: .localForceRefresh).decodedAccessToken.subscriptionEntitlements
+            subscription = try await getSubscription(forceRefresh: true)
+        } catch {
+            Logger.subscription.error("Checking the pending subscription failed, still waiting: \(error, privacy: .public)")
+            return
+        }
+        guard let subscription, subscription.isActive, !entitlements.isEmpty else {
+            Logger.subscription.log("The pending subscription isn't active yet. Subscription found: \(subscription != nil, privacy: .public), active: \(subscription?.isActive ?? false, privacy: .public), has entitlements: \(!entitlements.isEmpty, privacy: .public)")
+            return
+        }
+        Logger.subscription.log("The pending subscription is active")
+        setPendingActivation(externalID: nil)
+    }
+
+    /// Stores the account whose purchase waits for activation, and delivers `.activationPendingChanged` when whether one waits
+    /// changes. Only the browser stores it.
+    /// - Parameter externalID: The account's external ID, or nil when no purchase waits for activation.
+    private func setPendingActivation(externalID: String?) {
+        guard process == .browser else { return }
+        updateBroadcaster.update {
+            let wasPending = userDefaults.pendingActivationExternalID != nil
+            userDefaults.pendingActivationExternalID = externalID
+            return wasPending == (externalID != nil) ? [] : [.activationPendingChanged]
+        }
+    }
+
     /// Checks if the user is eligible for a free trial.
     ///
     /// Returns `true` for Stripe-based purchases
@@ -644,6 +757,11 @@ final class DefaultSubscriptionManager: SubscriptionManager {
     /// Stores the entitlements of a token that was just stored, then marks the user as signed in.
     /// - Parameter tokenContainer: The stored token.
     private func markSignedIn(with tokenContainer: TokenContainer) {
+        if let pendingExternalID = userDefaults.pendingActivationExternalID,
+           pendingExternalID != tokenContainer.decodedAccessToken.externalID {
+            Logger.subscription.log("Another account signed in, no longer waiting for the previous account's activation")
+            setPendingActivation(externalID: nil)
+        }
         updateCachedUserEntitlements(tokenContainer.decodedAccessToken.subscriptionEntitlements)
         updateCachedIsUserAuthenticated(true)
     }
@@ -1238,6 +1356,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
         subscriptionCachingService.reset()
 
         if notifyUI {
+            setPendingActivation(externalID: nil)
             updateCachedIsUserAuthenticated(false, userInitiated: userInitiated)
         } else {
             // Clear the state without notifications or update events
@@ -1245,6 +1364,7 @@ final class DefaultSubscriptionManager: SubscriptionManager {
                 updateBroadcaster.update {
                     userDefaults.isUserAuthenticated = false
                     userDefaults.userEntitlements = []
+                    userDefaults.pendingActivationExternalID = nil
                     return []
                 }
             } else if process == .vpnTunnel {
@@ -1339,6 +1459,12 @@ fileprivate extension UserDefaults {
         set {
             set(newValue, forKey: Self.isUserAuthenticatedKey)
         }
+    }
+
+    private static let pendingActivationExternalIDKey = "com.duckduckgo.subscription.pendingActivationExternalID"
+    var pendingActivationExternalID: String? {
+        get { string(forKey: Self.pendingActivationExternalIDKey) }
+        set { set(newValue, forKey: Self.pendingActivationExternalIDKey) }
     }
 
     private static let userEntitlementsKey = "com.duckduckgo.subscription.userEntitlements"

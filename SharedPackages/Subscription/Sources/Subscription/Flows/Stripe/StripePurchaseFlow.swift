@@ -96,26 +96,18 @@ public protocol StripePurchaseFlow {
     func prepareSubscriptionPurchase(emailAccessToken: String?) async -> Result<PrepareResult, StripePurchaseFlowError>
 
     /// Activates the subscription after Stripe reports the payment as complete, by refreshing the token and fetching the subscription.
-    /// Retries for about 10 seconds while the subscription isn't active or the token carries no entitlements.
-    /// - Returns: The active subscription, or `StripePurchaseFlowError.missingEntitlements` when it isn't active with entitlements by then.
+    /// - Returns: The active subscription, or `StripePurchaseFlowError.missingEntitlements` when it isn't active with entitlements yet.
+    ///   The subscription then shows as activating until a later check confirms it.
     func completeSubscriptionPurchase() async -> Result<DuckDuckGoSubscription, StripePurchaseFlowError>
 }
 
 final class DefaultStripePurchaseFlow: StripePurchaseFlow {
-    /// The waits between attempts to activate the subscription, in seconds.
-    static let activationRetryDelays: [TimeInterval] = [1, 2, 3, 4]
-
     private let subscriptionManager: any SubscriptionManager
-    private let wait: (TimeInterval) async -> Void
 
     /// Creates the flow.
-    /// - Parameters:
-    ///   - subscriptionManager: The manager that refreshes the token and fetches the subscription.
-    ///   - wait: Waits the given number of seconds between activation attempts.
-    init(subscriptionManager: any SubscriptionManager,
-         wait: @escaping (TimeInterval) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }) {
+    /// - Parameter subscriptionManager: The manager that refreshes the token and fetches the subscription.
+    init(subscriptionManager: any SubscriptionManager) {
         self.subscriptionManager = subscriptionManager
-        self.wait = wait
     }
 
     public func prepareSubscriptionPurchase(emailAccessToken: String?) async -> Result<PrepareResult, StripePurchaseFlowError> {
@@ -155,16 +147,12 @@ final class DefaultStripePurchaseFlow: StripePurchaseFlow {
 
     public func completeSubscriptionPurchase() async -> Result<DuckDuckGoSubscription, StripePurchaseFlowError> {
         Logger.subscriptionStripePurchaseFlow.log("Completing subscription purchase")
-        var delays = Self.activationRetryDelays[...]
-        while true {
-            if let subscription = await activeSubscriptionWithEntitlements() {
-                subscriptionManager.reportPurchase(isFreeTrial: nil)
-                return .success(subscription)
-            }
-            guard let delay = delays.popFirst() else { break }
-            await wait(delay)
+        if let subscription = await activeSubscriptionWithEntitlements() {
+            subscriptionManager.reportPurchase(isFreeTrial: nil)
+            return .success(subscription)
         }
-        Logger.subscriptionStripePurchaseFlow.error("Subscription not active or entitlements missing after the purchase")
+        Logger.subscriptionStripePurchaseFlow.error("Subscription not active or entitlements missing after the purchase, marking activation as pending")
+        subscriptionManager.markActivationPending()
         return .failure(.missingEntitlements)
     }
 

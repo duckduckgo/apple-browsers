@@ -926,4 +926,74 @@ final class PreferencesSubscriptionSettingsModelTests: XCTestCase {
         // Then - Should NOT show upgrade when there's a pending plan
         XCTAssertFalse(sut.shouldShowUpgrade)
     }
+
+    // MARK: - Pending activation
+
+    @MainActor
+    func testSettingsState_WhenAPurchaseWaitsForActivationOverAnExpiredSubscription_IsPendingActivation() {
+        mockSubscriptionManager.isActivationPending = true
+        sut = makeSUT(subscription: SubscriptionMockFactory.expiredSubscription)
+
+        subscriptionStateSubject.send(PreferencesSidebarSubscriptionState(hasSubscription: true))
+
+        waitForSettingsState(.subscriptionPendingActivation)
+    }
+
+    @MainActor
+    func testSettingsState_WhenNoPurchaseWaitsForActivation_AnExpiredSubscriptionIsExpired() {
+        sut = makeSUT(subscription: SubscriptionMockFactory.expiredSubscription)
+
+        subscriptionStateSubject.send(PreferencesSidebarSubscriptionState(hasSubscription: true))
+
+        waitForSettingsState(.subscriptionExpired)
+    }
+
+    @MainActor
+    func testSettingsState_WhenThePendingActivationIsConfirmed_IsActive() {
+        mockSubscriptionManager.isActivationPending = true
+        sut = makeSUT(subscription: SubscriptionMockFactory.expiredSubscription)
+        subscriptionStateSubject.send(PreferencesSidebarSubscriptionState(hasSubscription: true))
+        waitForSettingsState(.subscriptionPendingActivation)
+
+        let active = SubscriptionMockFactory.subscription(status: .autoRenewable)
+        mockSubscriptionManager.resultSubscription = .success(active)
+        mockSubscriptionManager.isActivationPending = false
+        mockSubscriptionManager.sendUpdate(.subscriptionChanged(active))
+        mockSubscriptionManager.sendUpdate(.activationPendingChanged)
+        subscriptionStateSubject.send(PreferencesSidebarSubscriptionState(hasSubscription: true, isNetworkProtectionRemovalEnabled: true))
+
+        waitForSettingsState(.subscriptionActive)
+    }
+
+    @MainActor
+    func testDidAppear_ChecksAPendingActivationAsAnAutomaticCheck() {
+        let checked = expectation(description: "Activation checked")
+        mockSubscriptionManager.onActivatePendingSubscription = { _ in checked.fulfill() }
+
+        sut.didAppear()
+
+        wait(for: [checked], timeout: 2.0)
+        XCTAssertEqual(mockSubscriptionManager.activatePendingSubscriptionCalls, [false])
+    }
+
+    @MainActor
+    func testRefreshSubscriptionPendingState_ChecksThePendingActivationAsAUserCheck() {
+        sut = makeSUT(purchasePlatform: .stripe)
+        let checked = expectation(description: "Activation checked")
+        mockSubscriptionManager.onActivatePendingSubscription = { _ in checked.fulfill() }
+
+        sut.refreshSubscriptionPendingState()
+
+        wait(for: [checked], timeout: 2.0)
+        XCTAssertEqual(mockSubscriptionManager.activatePendingSubscriptionCalls, [true])
+    }
+
+    private func waitForSettingsState(_ expected: PreferencesSubscriptionSettingsState, file: StaticString = #filePath, line: UInt = #line) {
+        let reached = expectation(description: "Settings state \(expected)")
+        sut.$settingsState
+            .first { $0 == expected }
+            .sink { _ in reached.fulfill() }
+            .store(in: &cancellables)
+        wait(for: [reached], timeout: 2.0)
+    }
 }

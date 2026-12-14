@@ -146,7 +146,7 @@ final class SubscriptionUpdatesTests: XCTestCase {
     func testWhenTheStateChangesConcurrentlyThenEachUpdateCarriesTheStateItsChangeLeft() async {
         // Each change flips the flag, so updates delivered in the order the state changed alternate between true and false
         let state = LockedFlag()
-        let broadcaster = SubscriptionUpdateBroadcaster { (state.value, []) }
+        let broadcaster = SubscriptionUpdateBroadcaster { (state.value, [], false) }
         let stream = broadcaster.updates()
         let changes = 200
 

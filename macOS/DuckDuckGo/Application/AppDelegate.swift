@@ -1927,6 +1927,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { [subscriptionManager] in
             await subscriptionManager.restoreMissingTokenIfPossible()
+            await subscriptionManager.activatePendingSubscriptionIfNeeded()
         }
 
         // Fire quit survey return user pixel if the user completed the survey and returned within 8-14 day window

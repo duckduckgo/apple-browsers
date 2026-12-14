@@ -267,6 +267,7 @@ final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
             if subscription.isActive {
                 if refreshedToken.decodedAccessToken.subscriptionEntitlements.isEmpty {
                     Logger.subscriptionAppStorePurchaseFlow.error("Missing entitlements")
+                    subscriptionManager.markActivationPending()
                     return .failure(.missingEntitlements)
                 } else {
                     pendingTransactionHandler?.handleSubscriptionActivated()

@@ -83,6 +83,7 @@ final class SubscriptionService {
     func resume() {
         Task { [subscriptionManager, tokenRefreshTask] in
             await subscriptionManager.restoreMissingTokenIfPossible()
+            await subscriptionManager.activatePendingSubscriptionIfNeeded()
             await tokenRefreshTask.refreshAndSchedule().value
         }
     }

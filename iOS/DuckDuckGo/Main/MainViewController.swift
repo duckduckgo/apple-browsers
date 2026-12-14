@@ -5257,7 +5257,7 @@ class MainViewController: UIViewController {
                 self?.onNetworkProtectionAccountSignOut()
             case .entitlementsChanged(let userInitiated):
                 self?.onEntitlementsChange(entitlements: update.entitlements, userInitiated: userInitiated)
-            case .current, .subscriptionChanged, .purchased:
+            case .current, .subscriptionChanged, .purchased, .activationPendingChanged:
                 break
             }
         }

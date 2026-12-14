@@ -27,7 +27,7 @@ struct SubscriptionTransactionErrorAlertTests {
     @Test(
         "Backend errors close with OK from onboarding and point back to Settings elsewhere",
         .timeLimit(.minutes(1)),
-        arguments: [SubscriptionPurchaseError.failedToGetSubscriptionOptions, .generalError, .missingEntitlements]
+        arguments: [SubscriptionPurchaseError.failedToGetSubscriptionOptions, .generalError]
     )
     func backendError(error: SubscriptionPurchaseError) throws {
         let messageType = try #require(SubscriptionTransactionErrorAlert.displayContent(for: error))
@@ -35,6 +35,16 @@ struct SubscriptionTransactionErrorAlertTests {
         #expect(messageType == .backend)
         #expect(SubscriptionTransactionErrorAlert.dismissButtonTitle(for: messageType, isPresentedFromOnboarding: true) == UserText.actionOK)
         #expect(SubscriptionTransactionErrorAlert.dismissButtonTitle(for: messageType, isPresentedFromOnboarding: false) == UserText.subscriptionBackendErrorButton)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(
+        "A purchase that is still activating, or a state that may resolve later, shows no alert",
+        .timeLimit(.minutes(1)),
+        arguments: [SubscriptionPurchaseError.missingEntitlements, .failedToSetSubscription, .subscriptionExpired]
+    )
+    func noAlert(error: SubscriptionPurchaseError) {
+        #expect(SubscriptionTransactionErrorAlert.displayContent(for: error) == nil)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -18,6 +18,7 @@
 //
 
 import DesignResourcesKit
+import DesignResourcesKitIcons
 import DuckUI
 import UIKit
 
@@ -26,6 +27,9 @@ extension TabViewController {
     func setupErrorActionButton() {
         errorActionButton.applyPrimaryStyle()
         errorReloadWithoutProtectionsButton.applyPrimaryStyle()
+        // A template image takes the title's color from the primary style.
+        errorReloadWithoutProtectionsButton.configuration?.image = DesignSystemImages.Glyphs.Size24.reload.withRenderingMode(.alwaysTemplate)
+        errorReloadWithoutProtectionsButton.configuration?.imagePadding = Constants.ErrorPage.KeepsCrashing.reloadButtonImagePadding
     }
 
     func setupErrorReportBrokenSiteButton() {
@@ -51,7 +55,7 @@ extension TabViewController {
         }
     }
 
-    /// The error page that offers the Try Reloading Page reload follows its own design; other error pages keep theirs.
+    /// The error page that offers the Reload Page reload follows its own design; other error pages keep theirs.
     func applyErrorPageStyle(offersReloadWithoutProtections: Bool) {
         typealias Standard = Constants.ErrorPage.Standard
         typealias KeepsCrashing = Constants.ErrorPage.KeepsCrashing

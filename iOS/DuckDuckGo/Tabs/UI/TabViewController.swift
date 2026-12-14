@@ -147,7 +147,7 @@ class TabViewController: UIViewController {
         enum ErrorPage {
             static let tabTerminationImageSize = CGSize(width: 128, height: 96)
 
-            /// Every error page except the one that offers the Try Reloading Page reload.
+            /// Every error page except the one that offers the Reload Page reload.
             enum Standard {
                 static let headerFont = UIFont.systemFont(ofSize: 20, weight: .semibold)
                 static let messageFont = UIFont.systemFont(ofSize: 16)
@@ -158,7 +158,7 @@ class TabViewController: UIViewController {
                 static let spacingAfterLabels: CGFloat = 8
             }
 
-            /// "This page keeps crashing.", which offers the Try Reloading Page reload. Fonts follow Dynamic Type, and
+            /// "This page keeps crashing.", which offers the Reload Page reload. Fonts follow Dynamic Type, and
             /// `errorPageText` scales the line heights with them.
             enum KeepsCrashing {
                 static var headerFont: UIFont { .daxTitle2() }
@@ -173,6 +173,7 @@ class TabViewController: UIViewController {
                 static let spacingAfterImage: CGFloat = 23
                 static let spacingAfterLabels: CGFloat = 32
                 static let spacingAfterReloadButton: CGFloat = 24
+                static let reloadButtonImagePadding: CGFloat = 8
             }
         }
     }
@@ -272,7 +273,7 @@ class TabViewController: UIViewController {
     private var shouldUseSafariOnlyUserAgentForNextMainFrameNavigation = false
     private enum ActionableErrorPage {
         case safariRedirectLoop(URL)
-        /// Kill that showed error page, sent with result pixel of the Try Reloading Page reload.
+        /// Kill that showed error page, sent with result pixel of the Reload Page reload.
         /// `recovery`: `immediate`(foreground)/`deferred`(background). `termination`: `1`/`2`/`3-plus` kills in time window.
         case tabTermination(recovery: TerminationReloadMonitor.Recovery, termination: TerminationReloadMonitor.Termination)
     }
@@ -2631,7 +2632,7 @@ class TabViewController: UIViewController {
         let feedbackTitle = offersReloadWithoutProtections ? UserText.tabTerminationErrorPageShareFeedbackButton : UserText.tabTerminationErrorPageSendFeedbackButton
         errorReportBrokenSiteButton.setTitle(feedbackTitle, for: .normal)
         errorReportBrokenSiteButton.isHidden = false
-        errorReloadWithoutProtectionsButton.setTitle(UserText.tabTerminationErrorPageTryReloadingButton, for: .normal)
+        errorReloadWithoutProtectionsButton.setTitle(UserText.tabTerminationErrorPageReloadPageButton, for: .normal)
         errorReloadWithoutProtectionsButton.isHidden = !offersReloadWithoutProtections
         error.layoutIfNeeded()
         hideProgressIndicator()
@@ -2650,7 +2651,7 @@ class TabViewController: UIViewController {
         return message + " " + UserText.tabTerminationErrorPageTrackerBlockingWillStayOn
     }
 
-    /// Users with the reduced reload get the Try Reloading Page reload, whether or not our protections are on for the site:
+    /// Users with the reduced reload get the Reload Page reload, whether or not our protections are on for the site:
     /// other user scripts run in subframes either way. Not offered again for a page that already crashed with user scripts
     /// in the main frame only.
     private var shouldOfferReloadWithoutProtections: Bool {

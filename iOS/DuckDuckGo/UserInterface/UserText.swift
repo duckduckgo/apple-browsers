@@ -273,9 +273,9 @@ public struct UserText {
         "prompt.tab-termination-error-page.tracker-blocking-will-stay-on",
         value: "Tracker blocking will stay on.",
         comment: "Sentence appended to the error page message about reloading with some browser features turned off, shown only on sites where our protections are on")
-    public static let tabTerminationErrorPageTryReloadingButton = NSLocalizedString(
-        "prompt.tab-termination-error-page.try-reloading-page",
-        value: "Try Reloading Page",
+    public static let tabTerminationErrorPageReloadPageButton = NSLocalizedString(
+        "prompt.tab-termination-error-page.reload-page",
+        value: "Reload Page",
         comment: "Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations")
     public static let tabTerminationErrorPageShareFeedbackButton = NSLocalizedString(
         "prompt.tab-termination-error-page.share-feedback",

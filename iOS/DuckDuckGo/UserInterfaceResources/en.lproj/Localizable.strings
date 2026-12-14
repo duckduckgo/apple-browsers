@@ -4627,6 +4627,9 @@ https://duckduckgo.com/mac";
 /* Button that reloads a page after repeated tab terminations */
 "prompt.tab-termination-error-page.reload" = "Reload";
 
+/* Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations */
+"prompt.tab-termination-error-page.reload-page" = "Reload Page";
+
 /* Button that opens site feedback after repeated tab terminations */
 "prompt.tab-termination-error-page.send-feedback" = "Send Feedback";
 
@@ -4641,9 +4644,6 @@ https://duckduckgo.com/mac";
 
 /* Sentence appended to the error page message about reloading with some browser features turned off, shown only on sites where our protections are on */
 "prompt.tab-termination-error-page.tracker-blocking-will-stay-on" = "Tracker blocking will stay on.";
-
-/* Error page button that reloads a page with our protection scripts off in embedded content, after repeated tab terminations */
-"prompt.tab-termination-error-page.try-reloading-page" = "Try Reloading Page";
 
 /* Toast button that opens the Privacy Dashboard after a page was reloaded with our protection scripts off in embedded content */
 "prompt.tab-termination.reload-succeeded-toast.details" = "Details";

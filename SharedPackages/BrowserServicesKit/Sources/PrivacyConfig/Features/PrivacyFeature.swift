@@ -591,9 +591,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.
     case omnibarSubscriptionUpsell
 
-    /// Enables 1-click voice-chat access from the Duck.ai omnibar (mic icon shown when input is empty)
-    case omnibarVoiceChatAccess
-
     /// Enables querying AI Chat data directly from local storage instead of via webview
     case nativeDataAccess
 

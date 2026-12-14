@@ -98,7 +98,6 @@ public final class NewTabPageOmnibarClient: NewTabPageUserScriptClient {
             configProvider.showViewAllAiChatsPublisher.map { _ in () }.eraseToAnyPublisher(),
             configProvider.selectedModelIdPublisher.map { _ in () }.eraseToAnyPublisher(),
             configProvider.selectedReasoningEffortPublisher.map { _ in () }.eraseToAnyPublisher(),
-            configProvider.isVoiceChatAccessEnabledPublisher.map { _ in () }.eraseToAnyPublisher(),
             configProvider.showAskAiSuggestionPublisher.map { _ in () }.eraseToAnyPublisher(),
             configProvider.isAttachTabsEnabledPublisher.map { _ in () }.eraseToAnyPublisher(),
             configProvider.isAIChatDeletionEnabledPublisher.map { _ in () }.eraseToAnyPublisher(),

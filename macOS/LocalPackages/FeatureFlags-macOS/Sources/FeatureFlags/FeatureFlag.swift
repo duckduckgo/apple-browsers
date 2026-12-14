@@ -789,6 +789,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// Offers the bundled games on the no-connection error page, and at duck://games.
     /// https://app.asana.com/1/137249556945/task/1221253538627320
     case offlineGames
+
+    /// Exposes the tab hover state and the tab preview window to accessibility. Both are hidden otherwise, UI tests that observe them pass this flag.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213733523353564
+    case tabHoverAccessibilityForUITests
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
@@ -1274,6 +1278,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         case .offlineGames:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
+        case .tabHoverAccessibilityForUITests:
+            Config(source: .disabled)
         }
     }
 

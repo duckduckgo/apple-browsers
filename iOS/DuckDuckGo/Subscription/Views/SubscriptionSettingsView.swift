@@ -123,7 +123,7 @@ struct SubscriptionSettingsViewV2: View {
     private var configurationHeader: SubscriptionSettingsHeaderView {
         switch configuration {
         case .subscribed, .trial:
-            return SubscriptionSettingsHeaderView(state: .active(isTrial: configuration == .trial, status: viewModel.state.subscriptionInfo?.status),
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: configuration == .trial, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
                                                   tierBadge: viewModel.tierBadgeToDisplay,
                                                   keepSubscription: keepSubscriptionAction,
                                                   isKeepingSubscription: viewModel.state.isKeepingSubscription)
@@ -786,9 +786,9 @@ extension SubscriptionSettingsViewV2 {
 
 extension SubscriptionSettingsHeaderView.HeaderState {
 
-    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?) -> Self {
+    static func active(isTrial: Bool, status: DuckDuckGoSubscription.Status?, expiringDetails: String?) -> Self {
         if status == .notAutoRenewable {
-            return .expiring
+            return .expiring(expiringDetails)
         }
         return isTrial ? .trial : .subscribed
     }

@@ -3117,7 +3117,7 @@ private class SyncLauncherMock: SyncDeviceFlowLaunching {
     var capturedCompletion: (() -> Void)?
 
     @MainActor
-    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?) {
+    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, entryPoint: SyncSetupEntryPoint?, completion: (() -> Void)?) {
         startDeviceSyncFlowCalled = true
         capturedCompletion = completion
     }

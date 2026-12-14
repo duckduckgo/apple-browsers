@@ -50,6 +50,7 @@ struct TranslationBannerView: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     /// - Parameter showsContent: false shows only the empty card, as it comes out of or goes back into the address bar.
     init(offer: TranslationOffer,
@@ -132,7 +133,7 @@ struct TranslationBannerView: View {
                 .buttonStyle(PrimaryButtonStyle(compact: true, fullWidth: false))
                 .fixedSize()
         case .downloading(let fraction), .translating(let fraction):
-            ProgressCircle(progress: Float(fraction))
+            ProgressCircle(progress: Float(fraction), lineCap: .round)
                 .frame(width: Constants.indicatorSize, height: Constants.indicatorSize)
                 .frame(width: Constants.trailingSlot.width, height: Constants.trailingSlot.height)
                 // A new ring for each phase, so it starts empty instead of sweeping back from the download's 100%.
@@ -150,8 +151,12 @@ struct TranslationBannerView: View {
 
     @ViewBuilder private var background: some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        // Solid like the Figma card, so the page behind never shows through the text.
-        let card = shape.fill(Color(designSystemColor: .surfaceTertiary))
+        // Solid like the Figma card, so the page behind never shows through the text. Resolved for the app's light or
+        // dark mode here: Liquid Glass picks light or dark for what it holds from the page behind it, so over a light
+        // page in dark mode the fill would turn light while the text, outside the glass, stays light on top of it.
+        let style: UIUserInterfaceStyle = colorScheme == .dark ? .dark : .light
+        let fill = UIColor(designSystemColor: .surfaceTertiary).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+        let card = shape.fill(Color(uiColor: fill))
         if #available(iOS 26.0, *), !reduceTransparency {
             card.glassEffect(.regular, in: shape)
         } else {

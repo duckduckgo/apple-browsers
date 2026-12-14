@@ -31,6 +31,7 @@ final class BookmarksBarSyncButtonTests: XCTestCase {
     private var syncPromo: MockSyncDeviceButtonPromo!
     private var pixelFiring: PixelKitMock!
     private var syncLauncher: MockSyncDeviceFlowLauncher!
+    private var bookmarkManager: MockBookmarkManager!
     private var viewController: BookmarksBarViewController!
 
     override func setUp() {
@@ -38,7 +39,7 @@ final class BookmarksBarSyncButtonTests: XCTestCase {
         syncPromo = MockSyncDeviceButtonPromo()
         pixelFiring = PixelKitMock()
         syncLauncher = MockSyncDeviceFlowLauncher()
-        let bookmarkManager = MockBookmarkManager()
+        bookmarkManager = MockBookmarkManager()
         viewController = BookmarksBarViewController(
             tabCollectionViewModel: TabCollectionViewModel(isPopup: false),
             bookmarkManager: bookmarkManager,
@@ -60,6 +61,7 @@ final class BookmarksBarSyncButtonTests: XCTestCase {
 
     override func tearDown() {
         viewController = nil
+        bookmarkManager = nil
         syncLauncher = nil
         pixelFiring = nil
         syncPromo = nil
@@ -136,6 +138,18 @@ final class BookmarksBarSyncButtonTests: XCTestCase {
         // Then
         XCTAssertEqual(syncPromo.syncSetupStartedCount, 1)
         XCTAssertEqual(syncLauncher.startDeviceSyncFlowSources, [.bookmarksBar])
+        XCTAssertEqual(syncLauncher.startDeviceSyncFlowEntryPoints, [.bookmarksBarEmpty])
+    }
+
+    func testWhenSyncButtonClickedWithBookmarksInBarThenEntryPointIsNonEmpty() {
+        syncPromo.isPromoActiveSubject.send(true)
+        bookmarkManager.list = BookmarkList(entities: [], topLevelEntities: [
+            Bookmark(id: UUID().uuidString, url: "https://duckduckgo.com", title: "DuckDuckGo", isFavorite: false)
+        ])
+
+        viewController.syncClicked(self)
+
+        XCTAssertEqual(syncLauncher.startDeviceSyncFlowEntryPoints, [.bookmarksBarNonEmpty])
     }
 }
 

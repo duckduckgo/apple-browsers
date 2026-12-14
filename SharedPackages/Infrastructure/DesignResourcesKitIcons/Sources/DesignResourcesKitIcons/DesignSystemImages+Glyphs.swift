@@ -261,6 +261,7 @@ public extension DesignSystemImages {
             public static var expand: DesignSystemImage { .init(resource: .expand16) }
             public static var export: DesignSystemImage { .init(resource: .export16) }
             public static var exportRight: DesignSystemImage { .init(resource: .exportRight16) }
+            public static var extensions: DesignSystemImage { .init(resource: .extensions16) }
             public static var eye: DesignSystemImage { .init(resource: .eye16) }
             public static var eyeClosed: DesignSystemImage { .init(resource: .eyeDisable16) }
             public static var favorite: DesignSystemImage { .init(resource: .favorite16) }
@@ -493,6 +494,7 @@ public extension DesignSystemImages {
             public static var aiModelOSS: DesignSystemImage { .init(resource: .aiModelOSS24) }
             public static var aiChatSettings: DesignSystemImage { .init(resource: .aiSettings24) }
             public static var alertRecolorable: DesignSystemImage { .init(resource: .alertRecolorable24) }
+            public static var arrowCircleUp: DesignSystemImage { .init(resource: .arrowCircleUp24) }
             public static var arrowCircleUpLeft: DesignSystemImage { .init(resource: .arrowCircleUpLeft24) }
             public static var arrowDown: DesignSystemImage { .init(resource: .arrowDown24) }
             public static var arrowDownLeft: DesignSystemImage { .init(resource: .arrowDownLeft24) }

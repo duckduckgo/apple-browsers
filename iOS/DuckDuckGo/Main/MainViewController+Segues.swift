@@ -239,7 +239,8 @@ extension MainViewController {
         Logger.lifecycle.debug(#function)
         hideAllHighlightsIfNeeded()
 
-        present(DownloadsListHostingController(), animated: true)
+        let controller = DownloadsListHostingController(downloadManager: downloadManager, metadataStore: downloadMetadataStore)
+        present(controller, animated: true)
     }
 
     func segueToTabSwitcher() async {
@@ -299,6 +300,15 @@ extension MainViewController {
         controller.modalPresentationStyle = .overCurrentContext
 
         tabSwitcherController = controller
+
+        if let selection = pendingTabSwitcherMultiSelection {
+            pendingTabSwitcherMultiSelection = nil
+            if selection.mode == controller.selectedBrowsingMode,
+               AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger).isAvailable {
+                controller.loadViewIfNeeded()
+                controller.restoreMultiSelection(tabIDs: selection.tabIDs)
+            }
+        }
 
         // Released as the tab manager starts covering the page, so the keyboard leaves with it and stays down on Done.
         duckAIInputFocus.release()

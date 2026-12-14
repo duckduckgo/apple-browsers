@@ -193,6 +193,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 appSettings: AppSettingsMock(),
                 previewsSource: MockTabPreviewsSource(),
                 tabManager: tabManager,
+                downloadManager: DownloadManager(),
                 syncPausedStateManager: CapturingSyncPausedStateManager(),
                 subscriptionDataReporter: subscriptionDataReporter,
                 contextualOnboardingLogic: self.contextualOnboardingLogicMock,

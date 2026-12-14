@@ -3179,186 +3179,6 @@
         }
       }
     },
-    "preferences.recover-synced-data.dialog-button" : {
-      "comment" : "Sync recover synced data dialog button",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los geht's!"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Get Started"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empezar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commencer"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniziamo"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aan de slag"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rozpocznij"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comece"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Приступим!"
-          }
-        }
-      }
-    },
-    "preferences.recover-synced-data.dialog-subtitle" : {
-      "comment" : "Recover synced data during Sync recovery process dialog subtitle",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um deine synchronisierten Daten wiederherzustellen, benötigst du den Wiederherstellungscode, den du bei der Einrichtung von Synchronisieren und sichern gespeichert hast. Dieser Code wurde möglicherweise als PDF auf dem Gerät gespeichert, das du zum Einrichten von Synchronisieren und sichern verwendet hast."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "To restore your synced data, you'll need the Recovery Code you saved when you first set up Sync. This code may have been saved as a PDF on the device you originally used to set up Sync."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para restaurar tus datos sincronizados, necesitarás el código de recuperación que guardaste cuando configuraste la sincronización por primera vez. Es posible que este código se haya guardado como PDF en el dispositivo que utilizaste originalmente para configurar la sincronización."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour restaurer vos données synchronisées, il vous faudra le code de récupération que vous aurez enregistré lors de la première configuration de Synchronisation. Ce code peut avoir été enregistré au format PDF sur l'appareil utilisé initialement pour configurer Synchronisation."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Per ripristinare i dati sincronizzati avrai bisogno del codice di ripristino che hai salvato quando hai configurato Sync per la prima volta. Questo codice potrebbe essere stato salvato in formato PDF sul dispositivo che hai usato originariamente per impostare la sincronizzazione."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Om je gesynchroniseerde gegevens te herstellen, heb je de herstelcode nodig die je hebt opgeslagen tijdens het instellen van 'Synchronisatie'. Deze code is mogelijk als PDF opgeslagen op het apparaat dat je gebruikte om 'Synchronisatie' in te stellen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aby przywrócić zsynchronizowane dane, będziesz potrzebować kodu odzyskiwania zapisanego podczas pierwszej konfiguracji synchronizacji. Ten kod mógł zostać zapisany jako plik PDF na urządzeniu wykorzystanym do skonfigurowania synchronizacji."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para restaurares os teus dados sincronizados, precisas do código de recuperação que guardaste quando configuraste a sincronização. Este código pode ter sido guardado como um PDF no dispositivo usado para configurar a sincronização."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Чтобы восстановить синхронизированные данные, потребуется код восстановления, который вы сохранили при первой настройке синхронизации. Возможно, он сохранен в файле PDF на устройстве, где изначально настраивалась синхронизация."
-          }
-        }
-      }
-    },
-    "preferences.recover-synced-data.dialog-title" : {
-      "comment" : "Sync recover synced data dialog title",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisierte Daten wiederherstellen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Recover Synced Data"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recuperar datos sincronizados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Récupérer les données synchronisées"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recupera i dati sincronizzati"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesynchroniseerde gegevens herstellen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odzyskaj zsynchronizowane dane"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recuperar dados sincronizados"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Восстановление синхронизованных данных"
-          }
-        }
-      }
-    },
     "preferences.sync" : {
       "comment" : "Show sync preferences",
       "extractionState" : "extracted_with_value",
@@ -3659,66 +3479,6 @@
         }
       }
     },
-    "preferences.sync.another-device-prompt-v2.subtitle" : {
-      "comment" : "Subtitle of the prompt asking whether to sync with another device or just this device",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wir helfen dir dabei, deine Geräte zu synchronisieren."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "We’ll help you sync your devices."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Te ayudaremos a sincronizar tus dispositivos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nous vous aiderons à synchroniser vos appareils."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ti aiuteremo a sincronizzare i tuoi dispositivi."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We helpen je bij het synchroniseren van je apparaten."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pomożemy Ci zsynchronizować urządzenia."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vamos ajudar-te a sincronizar os teus dispositivos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Мы поможем синхронизировать ваши устройства."
-          }
-        }
-      }
-    },
     "preferences.sync.another-device-prompt-v2.this-device-only-button" : {
       "comment" : "Button to enable Sync & Backup on the current device only, without pairing another device",
       "extractionState" : "extracted_with_value",
@@ -3775,66 +3535,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Синхронизировать только это устройство"
-          }
-        }
-      }
-    },
-    "preferences.sync.another-device-prompt-v2.title" : {
-      "comment" : "Title of the prompt asking whether to sync with another device or just this device",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisiere dieses Gerät mit einem nahegelegenen Telefon."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Sync this device with a nearby phone."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronizar este dispositivo con un teléfono cercano."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisez cet appareil avec un téléphone à proximité."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronizza questo dispositivo con un telefono nelle vicinanze."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchroniseer dit apparaat met een telefoon in de buurt."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zsynchronizuj to urządzenie z telefonem znajdującym się w pobliżu."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincroniza este dispositivo com um telemóvel perto de ti."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Синхронизировать это устройство с телефоном поблизости."
           }
         }
       }
@@ -4319,186 +4019,6 @@
         }
       }
     },
-    "preferences.sync.delete-account-v2.button" : {
-      "comment" : "Button that confirms turning Sync off and deleting the server data",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serverdaten löschen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Delete Server Data"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar datos del servidor"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer les données du serveur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminare i dati del server"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Servergegevens verwijderen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usuń dane serwera"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar dados do servidor"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить данные с сервера"
-          }
-        }
-      }
-    },
-    "preferences.sync.delete-account-v2.message" : {
-      "comment" : "Message of the confirmation shown before turning Sync off and deleting the server data",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Geräte, die Sync & Backup verwenden, werden getrennt und deine synchronisierten Daten werden vom Server gelöscht."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "All devices using Sync & Backup will be disconnected and your synced data will be deleted from the server."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos los dispositivos que usan Sync & Backup se desconectarán y tus datos sincronizados se eliminarán del servidor."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les appareils utilisant Sync & Backup seront déconnectés et vos données synchronisées seront supprimées du serveur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tutti i dispositivi che usano Sync & Backup saranno disconnessi e i dati sincronizzati eliminati dal server."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De verbinding met alle apparaten die Sync & Backup gebruiken wordt verbroken en je gesynchroniseerde gegevens worden van de server verwijderd."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wszystkie urządzenia korzystające z Sync & Backup zostaną odłączone, a zsynchronizowane dane usunięte z serwera."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos os dispositivos que usam Sync & Backup serão desconectados e os dados sincronizados serão eliminados do servidor."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На всех устройствах, использующих Sync & Backup, синхронизация будет отключена, а ваши синхронизированные данные будут удалены с сервера."
-          }
-        }
-      }
-    },
-    "preferences.sync.delete-account-v2.title" : {
-      "comment" : "Title of the confirmation shown before turning Sync off and deleting the server data",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync & Backup beenden und Serverdaten löschen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Stop Sync & Backup and Delete Server Data?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Detener Sync & Backup y eliminar los datos del servidor?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrêter Sync & Backup et supprimer les données du serveur ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interrompere Sync & Backup ed eliminare i dati del server?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync & Backup stoppen en servergegevens verwijderen?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zatrzymać Sync & Backup i usunąć dane z serwera?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parar Sync & Backup e eliminar dados do servidor?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Остановить Sync & Backup и удалить данные с сервера?"
-          }
-        }
-      }
-    },
     "preferences.sync.delete-server-data-v3.confirm.title" : {
       "comment" : "Title of the final confirmation before turning off Sync & Backup and deleting the server data",
       "extractionState" : "extracted_with_value",
@@ -4740,7 +4260,7 @@
       }
     },
     "preferences.sync.device-details-v2.remove-device-button" : {
-      "comment" : "Button that removes another synced device, on the device details dialog",
+      "comment" : "Button on the device details dialog that removes the selected device from Sync & Backup",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -4855,66 +4375,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Синхронизировано"
-          }
-        }
-      }
-    },
-    "preferences.sync.device-details-v2.turn-off-sync-button" : {
-      "comment" : "Button that turns Sync & Backup off for the current device, on the device details dialog",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync & Backup deaktivieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn Off Sync & Backup"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivar Sync & Backup"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver Sync & Backup"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattiva Sync & Backup"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync & Backup uitschakelen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłącz Sync & Backup"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativar Sync & Backup"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отключить Sync & Backup"
           }
         }
       }
@@ -5395,186 +4855,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Код поможет восстановить данные, если вы утратите доступ к этому устройству."
-          }
-        }
-      }
-    },
-    "preferences.sync.remove-device-v2.button" : {
-      "comment" : "Button that confirms removing a synced device",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gerät entfernen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove Device"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar dispositivo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer l'appareil"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rimuovi dispositivo"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apparaat verwijderen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usuń urządzenie"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remover dispositivo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить устройство"
-          }
-        }
-      }
-    },
-    "preferences.sync.remove-device-v2.message" : {
-      "comment" : "Message of the confirmation shown before removing a synced device. The device name is inserted in place of %@ and the ** markers around it indicate bold styling, which should be preserved.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** kann nicht mehr auf deine synchronisierten Daten zugreifen.\n\nDeine Autofill-Daten, Lesezeichen und Duck.ai-Chats werden nicht über deine anderen Geräte mit DuckDuckGo synchronisiert."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "**%@** will no longer be able to access your synced data.\n\nYour autofill data, bookmarks, and duck.ai chats won’t sync across your other devices with DuckDuckGo."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** ya no podrá acceder a tus datos sincronizados.\n\nTus datos de autocompletado, marcadores y chats de Duck.ai no se sincronizarán en tus otros dispositivos con DuckDuckGo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** ne pourra plus accéder à tes données synchronisées.\n\nTes données de remplissage automatique, tes signets et tes discussions Duck.ai ne se synchroniseront pas sur tes autres appareils avec DuckDuckGo."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** non potrà più accedere ai tuoi dati sincronizzati.\n\nI tuoi dati di compilazione automatica, i segnalibri e le chat di Duck.ai non si sincronizzeranno tra gli altri tuoi dispositivi con DuckDuckGo."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** heeft geen toegang meer tot je gesynchroniseerde gegevens.\n\nJe automatisch ingevulde gegevens, bladwijzers en Duck.ai-chats worden niet gesynchroniseerd tussen je andere apparaten met DuckDuckGo."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** nie będzie już mieć dostępu do zsynchronizowanych danych.\n\nTwoje dane autouzupełniania, zakładki i czaty Duck.ai nie będą synchronizowane na innych Twoich urządzeniach z DuckDuckGo."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** deixará de poder aceder aos teus dados sincronizados.\n\nOs teus dados de preenchimento automático, marcadores e conversas do Duck.ai não serão sincronizados nos teus outros dispositivos com o DuckDuckGo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%@** больше не сможет получать доступ к вашим синхронизированным данным..\n\nВаши данные автозаполнения, закладки и чаты duck.ai больше не будут синхронизироваться с другими вашими устройствами с DuckDuckGo."
-          }
-        }
-      }
-    },
-    "preferences.sync.remove-device-v2.title" : {
-      "comment" : "Title of the confirmation shown before removing a synced device",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gerät entfernen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove Device?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Eliminar dispositivo?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer l'appareil ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rimuovere il dispositivo?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apparaat verwijderen?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usunąć urządzenie?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remover dispositivo?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить устройство?"
           }
         }
       }
@@ -6663,10 +5943,58 @@
       "comment" : "First code-entry instruction. %@ is replaced by the emphasized DuckDuckGo App name, shown with the DuckDuckGo icon after it.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere %@ öffnen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Open another %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre otra %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir une autre %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri un'altra %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open een andere %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz inną %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre outro %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте другое приложение %@"
           }
         }
       }
@@ -6675,10 +6003,58 @@
       "comment" : "Emphasized app name inserted into the first code-entry instruction Open another %@",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo-App"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "DuckDuckGo App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicación DuckDuckGo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application DuckDuckGo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App DuckDuckGo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo-app"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikacja DuckDuckGo"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicação DuckDuckGo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение DuckDuckGo"
           }
         }
       }
@@ -6927,10 +6303,58 @@
       "comment" : "Code-entry dialog title when pairing URL instructions are enabled",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync-Code eingeben"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Enter the Sync code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce el código de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisir le code de synchronisation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci il codice di sincronizzazione"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer de synchronisatiecode in"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wprowadź kod synchronizacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduz o código de sincronização"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите код синхронизации"
           }
         }
       }
@@ -6939,10 +6363,58 @@
       "comment" : "First pairing URL QR-scanning instruction. %@ is the emphasized phrase DuckDuckGo App on your phone, followed by the app icon.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne die %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Open the %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre l’%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open de %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz aplikację %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открой %@"
           }
         }
       }
@@ -6951,10 +6423,58 @@
       "comment" : "Emphasized phrase in the first pairing URL QR-scanning instruction Open the %@",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo-App auf deinem Telefon"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "DuckDuckGo App on your phone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicación DuckDuckGo en tu teléfono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "application DuckDuckGo sur votre téléphone"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App DuckDuckGo sul telefono"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo-app op je telefoon"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aplikację DuckDuckGo na swoim telefonie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicação DuckDuckGo no teu telemóvel"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение DuckDuckGo на телефоне"
           }
         }
       }
@@ -7559,126 +7079,6 @@
         }
       }
     },
-    "preferences.sync.turn-off" : {
-      "comment" : "Turn off sync confirmation dialog button title",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausschalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn Off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattiva"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uitschakelen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłącz"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отключить"
-          }
-        }
-      }
-    },
-    "preferences.sync.turn-off-and-delete-data-v2" : {
-      "comment" : "Disable and delete data sync button caption",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serverdaten deaktivieren und löschen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn Off and Delete Server Data"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivar y eliminar datos del servidor"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver et supprimer les données du serveur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattiva ed elimina i dati del server"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Servergegevens uitschakelen en verwijderen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłącz i usuń dane z serwera"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativar e eliminar dados do servidor"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отключить и удалить данные с сервера"
-          }
-        }
-      }
-    },
     "preferences.sync.turn-off-sync-v3.delete.button" : {
       "comment" : "Button on the turn off Sync & Backup dialog that turns off Sync & Backup on all devices and deletes the server data",
       "extractionState" : "extracted_with_value",
@@ -8095,126 +7495,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отключить Sync & Backup"
-          }
-        }
-      }
-    },
-    "preferences.sync.turn-off.confirm.message" : {
-      "comment" : "Turn off sync confirmation dialog message",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Gerät kann nicht mehr auf deine synchronisierten Daten zugreifen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "This device will no longer be able to access your synced data."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Dispositivo ya no podrá acceder a tus datos sincronizados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil ne pourra plus accéder à vos données synchronisées."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo dispositivo non potrà più accedere ai tuoi dati sincronizzati."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dit apparaat heeft geen toegang meer tot je gesynchroniseerde gegevens."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To urządzenie nie będzie już mieć dostępu do zsynchronizowanych danych."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo deixará de poder aceder aos teus dados sincronizados."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Это устройство утратит доступ к вашим синхронизированным данным."
-          }
-        }
-      }
-    },
-    "preferences.sync.turn-off.confirm.title" : {
-      "comment" : "Turn off sync confirmation dialog title",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisierung deaktivieren?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn off sync?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Desactivar sincronización?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver la synchronisation ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattivare la sincronizzazione?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisatie uitschakelen?"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłączyć synchronizację?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativar a sincronização?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отключить синхронизацию?"
           }
         }
       }
@@ -9419,6 +8699,966 @@
         }
       }
     },
+    "sync.device.activity.button" : {
+      "comment" : "Button to open the Device Activity sheet",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräteaktivität…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Device Activity…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actividad de los dispositivos…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activité des appareils…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attività dei dispositivi…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaatactiviteit …"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktywność urządzeń…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atividade dos dispositivos…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активность устройств…"
+          }
+        }
+      }
+    },
+    "sync.device.activity.empty" : {
+      "comment" : "Empty state when there is no device activity",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast keine aktuellen Aktivitäten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You have no recent activity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay actividad reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n'avez aucune activité récente"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non ci sono attività recenti"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je hebt geen recente activiteit"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak ostatniej aktywności"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não tens atividade recente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недавней активности пока нет"
+          }
+        }
+      }
+    },
+    "sync.device.activity.intro" : {
+      "comment" : "Description above the device activity history",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt synchronisierte oder entfernte Geräte:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Most recently synced or removed devices:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos sincronizados o eliminados más recientemente:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils synchronisés ou supprimés récemment :"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi sincronizzati o rimossi più di recente:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaten die het meest recent zijn gesynchroniseerd of verwijderd:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ostatnio zsynchronizowane lub usunięte urządzenia:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos sincronizados ou removidos mais recentemente:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последние синхронизированные или удаленные устройства:"
+          }
+        }
+      }
+    },
+    "sync.device.activity.just.now" : {
+      "comment" : "Activity timestamp for events less than a minute old",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade jetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Just now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Justo ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À l'instant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proprio adesso"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zojuist"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teraz"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora mesmo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только что"
+          }
+        }
+      }
+    },
+    "sync.device.activity.load.error" : {
+      "comment" : "Error shown when device activity could not be loaded",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Geräteaktivität ist vorübergehend nicht verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Device activity is temporarily unavailable"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La actividad de los dispositivos no está disponible temporalmente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'activité des appareils est temporairement indisponible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'attività dei dispositivi non è temporaneamente disponibile"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaatactiviteit is tijdelijk niet beschikbaar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktywność urządzeń jest tymczasowo niedostępna"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A atividade dos dispositivos está temporariamente indisponível"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные об активности устройств временно недоступны"
+          }
+        }
+      }
+    },
+    "sync.device.activity.not.yet.reviewed" : {
+      "comment" : "Accessibility value for an unreviewed device activity row",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht überprüft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not yet reviewed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no revisado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore examiné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non ancora esaminato"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog niet beoordeeld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeszcze nie sprawdzono"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não revisto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Еще не проверено"
+          }
+        }
+      }
+    },
+    "sync.device.activity.removed" : {
+      "comment" : "Activity label for a removed device",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Removed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimosso"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijderd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunięto"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removido"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалено"
+          }
+        }
+      }
+    },
+    "sync.device.activity.review-activity" : {
+      "comment" : "Button that opens Device Activity from the new device card",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Review Activity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar actividad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir l'activité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizza attività"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activiteit bekijken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przejrzyj aktywność"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver atividade"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Просмотреть активность"
+          }
+        }
+      }
+    },
+    "sync.device.activity.single-device" : {
+      "comment" : "Empty state for a single-device Sync account",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur dieses Gerät wird synchronisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only this device is synced"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo este dispositivo está sincronizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul cet appareil est synchronisé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo questo dispositivo è sincronizzato"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen dit apparaat is gesynchroniseerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizowane jest tylko to urządzenie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só este dispositivo está sincronizado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизировано только это устройство"
+          }
+        }
+      }
+    },
+    "sync.device.activity.synced" : {
+      "comment" : "Activity label for a device that synced",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Synced"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizzato"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesynchroniseerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zsynchronizowano"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизировано"
+          }
+        }
+      }
+    },
+    "sync.device.activity.title" : {
+      "comment" : "Title of the Sync device activity section and sheet",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräteaktivität"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Device Activity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actividad de los dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activité des appareils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attività dei dispositivi"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaatactiviteit"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktywność urządzeń"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atividade dos dispositivos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активность устройств"
+          }
+        }
+      }
+    },
+    "sync.new-synced-device.title" : {
+      "comment" : "Title of the new device card for one device",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues synchronisiertes Gerät"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New synced device"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo dispositivo sincronizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvel appareil synchronisé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovo dispositivo sincronizzato"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw gesynchroniseerd apparaat"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowe zsynchronizowane urządzenie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo dispositivo sincronizado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новое синхронизированное устройство"
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.dismiss" : {
+      "comment" : "Accessibility label for the button that dismisses the new device card",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dismiss"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejeter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignora"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odrzuć"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть"
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.message" : {
+      "comment" : "Description of the new device card. Placeholder is the device name or a localized list of names.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Computer wurde mit %@ synchronisiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This computer has synced with %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este ordenador se ha sincronizado con %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet ordinateur s’est synchronisé avec %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo computer si è sincronizzato con %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze computer is gesynchroniseerd met %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten komputer zsynchronizował się z %@."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este computador sincronizou com %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот компьютер синхронизирован с %@."
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.more" : {
+      "comment" : "Last item in the device names list; placeholder is the number of additional devices",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d mehr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%d more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d de plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d in più"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d meer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d więcej"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mais %d"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "еще %d"
+          }
+        }
+      }
+    },
+    "sync.new-synced-devices.title" : {
+      "comment" : "Title of the new device card for multiple devices",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue synchronisierte Geräte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New synced devices"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevos dispositivos sincronizados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveaux appareils synchronisés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovi dispositivi sincronizzati"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw gesynchroniseerde apparaten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowe zsynchronizowane urządzenia"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novos dispositivos sincronizados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новые синхронизированные устройства"
+          }
+        }
+      }
+    },
     "sync.notifications.card-title" : {
       "comment" : "Title of the Sync notification permission card",
       "extractionState" : "extracted_with_value",
@@ -9479,62 +9719,122 @@
         }
       }
     },
-    "sync.notifications.toggle" : {
-      "comment" : "Checkbox label for Sync notifications",
+    "sync.notifications.denied-description" : {
+      "comment" : "Description of Sync notifications when system permission is denied. Translate the link label and preserve the [text](about:notification-settings) Markdown.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bei neuen Verbindungen benachrichtigen"
+            "value" : "Lass dich benachrichtigen, wenn ein neues Gerät zu Sync & Backup hinzugefügt wird. Erlaube Benachrichtigungen für „DuckDuckGo“ unter [Systemeinstellungen > Benachrichtigungen > DuckDuckGo](about:notification-settings)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Notify on New Connections"
+            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications for “DuckDuckGo” in [System Settings > Notifications > DuckDuckGo](about:notification-settings)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recibir notificaciones de nuevas conexiones"
+            "value" : "Recibe una notificación cada vez que se añada un dispositivo nuevo a Sync & Backup. Permite las notificaciones de «DuckDuckGo» en [Ajustes del sistema > Notificaciones > DuckDuckGo](about:notification-settings)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "M'avertir des nouvelles connexions"
+            "value" : "Reçois une notification chaque fois qu’un nouvel appareil est ajouté à Sync & Backup. Autorise les notifications pour « DuckDuckGo » dans [Paramètres système > Notifications > DuckDuckGo](about:notification-settings)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notifica per le nuove connessioni"
+            "value" : "Ricevi una notifica ogni volta che un nuovo dispositivo viene aggiunto a Sync & Backup. Consenti le notifiche per “DuckDuckGo” in [Impostazioni di sistema > Notifiche > DuckDuckGo](about:notification-settings)."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Melding bij nieuwe verbindingen"
+            "value" : "Ontvang een melding telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync & Backup. Sta meldingen voor “DuckDuckGo” toe in [Systeeminstellingen > Meldingen > DuckDuckGo](about:notification-settings)."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Powiadomienia o nowych połączeniach"
+            "value" : "Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync & Backup. Zezwól na powiadomienia dla „DuckDuckGo” w obszarze [Ustawienia systemowe > Powiadomienia > DuckDuckGo](about:notification-settings)."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notificar sobre novas ligações"
+            "value" : "Recebe uma notificação sempre que um novo dispositivo é adicionado ao Sync & Backup. Permite as notificações do “DuckDuckGo” em [Definições do sistema > Notificações > DuckDuckGo](about:notification-settings)."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Уведомлять о новых подключениях"
+            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup. Разрешите уведомления для DuckDuckGo в меню [«Системные настройки > Уведомления > DuckDuckGo»](about:notification-settings)."
+          }
+        }
+      }
+    },
+    "sync.notifications.denied-description.monterey" : {
+      "comment" : "Description of Sync notifications when system permission is denied on macOS 12. Translate the link label and preserve the [text](about:notification-settings) Markdown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass dich benachrichtigen, wenn ein neues Gerät zu Sync & Backup hinzugefügt wird. Erlaube Benachrichtigungen unter [Systemeinstellungen > Mitteilungen & Fokus](about:notification-settings)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications in [System Preferences > Notifications & Focus](about:notification-settings)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibe una notificación cada vez que se añada un dispositivo nuevo a Sync & Backup. Permite las notificaciones en [Preferencias del Sistema > Notificaciones y concentración](about:notification-settings)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reçois une notification chaque fois qu’un nouvel appareil est ajouté à Sync & Backup. Autorise les notifications dans [Préférences Système > Notifications & concentration](about:notification-settings)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricevi una notifica ogni volta che un nuovo dispositivo viene aggiunto a Sync & Backup. Consenti le notifiche in [Preferenze di Sistema > Notifiche & Full immersion](about:notification-settings)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontvang een melding telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync & Backup. Sta meldingen toe in [Systeemvoorkeuren > Meldingen & focus](about:notification-settings)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync & Backup. Zezwól na powiadomienia w obszarze [Preferencje systemowe > Powiadomienia i tryb skupienia](about:notification-settings)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recebe uma notificação sempre que um novo dispositivo é adicionado ao Sync & Backup. Permite as notificações em [Preferências do Sistema > Notificações & Foco](about:notification-settings)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup. Разреши уведомления в [Системные настройки > Уведомления и фокусирование](about:notification-settings)."
           }
         }
       }
@@ -9594,187 +9894,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup."
-          }
-        }
-      }
-    },
-    "sync.notifications.denied-description.monterey" : {
-      "comment" : "Description of Sync notifications when system permission is denied on macOS 12. Translate the link label and preserve the [text](about:notification-settings) Markdown.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lass dich benachrichtigen, wenn ein neues Gerät zu Sync & Backup hinzugefügt wird. Erlaube Benachrichtigungen unter [Systemeinstellungen > Mitteilungen & Fokus](about:notification-settings)."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications in [System Preferences > Notifications & Focus](about:notification-settings)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recibe una notificación cada vez que se añada un dispositivo nuevo a Sync & Backup. Permite las notificaciones en [Preferencias del Sistema > Notificaciones y concentración](about:notification-settings)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reçois une notification chaque fois qu’un nouvel appareil est ajouté à Sync & Backup. Autorise les notifications dans [Préférences Système > Notifications & concentration](about:notification-settings)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ricevi una notifica ogni volta che un nuovo dispositivo viene aggiunto a Sync & Backup. Consenti le notifiche in [Preferenze di Sistema > Notifiche & Full immersion](about:notification-settings)."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ontvang een melding telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync & Backup. Sta meldingen toe in [Systeemvoorkeuren > Meldingen & focus](about:notification-settings)."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync & Backup. Zezwól na powiadomienia w [Preferencje systemowe > Powiadomienia i tryb skupienia](about:notification-settings)."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recebe uma notificação sempre que um novo dispositivo é adicionado ao Sync & Backup. Permite as notificações em [Preferências do Sistema > Notificações & Foco](about:notification-settings)."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup. Разреши уведомления в [Системные настройки > Уведомления и фокусирование](about:notification-settings)."
-          }
-        }
-      }
-    },
-    "sync.notifications.denied-description" : {
-      "comment" : "Description of Sync notifications when system permission is denied. Translate the link label and preserve the [text](about:notification-settings) Markdown.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lass dich benachrichtigen, wenn ein neues Gerät zu Sync & Backup hinzugefügt wird. Erlaube Benachrichtigungen für „DuckDuckGo“ unter [Systemeinstellungen > Benachrichtigungen > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Get notified whenever a new device is added to Sync & Backup. Allow notifications for “DuckDuckGo” in [System Settings > Notifications > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recibe una notificación cada vez que se añada un dispositivo nuevo a Sync & Backup. Permite las notificaciones de «DuckDuckGo» en [Ajustes del sistema > Notificaciones > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reçois une notification chaque fois qu’un nouvel appareil est ajouté à Sync & Backup. Autorise les notifications pour « DuckDuckGo » dans [Paramètres système > Notifications > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ricevi una notifica ogni volta che un nuovo dispositivo viene aggiunto a Sync & Backup. Consenti le notifiche per “DuckDuckGo” in [Impostazioni di sistema > Notifiche > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ontvang een melding telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync & Backup. Sta meldingen voor “DuckDuckGo” toe in [Systeeminstellingen > Meldingen > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync & Backup. Zezwól na powiadomienia dla „DuckDuckGo” w [Ustawienia systemowe > Powiadomienia > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recebe uma notificação sempre que um novo dispositivo é adicionado ao Sync & Backup. Permite as notificações do “DuckDuckGo” em [Definições do sistema > Notificações > DuckDuckGo](about:notification-settings)."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup. Разреши уведомления для DuckDuckGo в [Системные настройки > Уведомления > DuckDuckGo](about:notification-settings)."
-          }
-        }
-      }
-    },
-    "sync.notifications.enable" : {
-      "comment" : "Button that requests permission for Sync notifications",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benachrichtigungen aktivieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Enable Notifications"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activar notificaciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activer les notifications"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abilita notifiche"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meldingen inschakelen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Włącz powiadomienia"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ativar notificações"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Включить уведомления"
+            "value" : "Получайте уведомления при добавлении нового устройства в Sync & Backup."
           }
         }
       }
@@ -9839,194 +9959,122 @@
         }
       }
     },
-    "sync.new-synced-device.title" : {
-      "comment" : "Title of the new device card for one device",
+    "sync.notifications.enable" : {
+      "comment" : "Button that requests permission for Sync notifications",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungen aktivieren"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "New synced device"
+            "value" : "Enable Notifications"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar notificaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abilita notifiche"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldingen inschakelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Włącz powiadomienia"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar notificações"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить уведомления"
           }
         }
       }
     },
-    "sync.new-synced-devices.title" : {
-      "comment" : "Title of the new device card for multiple devices",
+    "sync.notifications.toggle" : {
+      "comment" : "Checkbox label for Sync notifications",
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "New synced devices"
+            "state" : "translated",
+            "value" : "Bei neuen Verbindungen benachrichtigen"
           }
-        }
-      }
-    },
-    "sync.new-synced-devices.more" : {
-      "comment" : "Last item in the device names list; placeholder is the number of additional devices",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%d more"
+            "value" : "Notify on New Connections"
           }
-        }
-      }
-    },
-    "sync.new-synced-devices.message" : {
-      "comment" : "Description of the new device card. Placeholder is the device name or a localized list of names.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
+        },
+        "es" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "This computer has synced with %@."
+            "state" : "translated",
+            "value" : "Recibir notificaciones de nuevas conexiones"
           }
-        }
-      }
-    },
-    "sync.device.activity.review-activity" : {
-      "comment" : "Button that opens Device Activity from the new device card",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
+        },
+        "fr" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Review Activity"
+            "state" : "translated",
+            "value" : "M'avertir des nouvelles connexions"
           }
-        }
-      }
-    },
-    "sync.new-synced-devices.dismiss" : {
-      "comment" : "Accessibility label for the button that dismisses the new device card",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
+        },
+        "it" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Dismiss"
+            "state" : "translated",
+            "value" : "Notifica per le nuove connessioni"
           }
-        }
-      }
-    },
-    "sync.device.activity.not.yet.reviewed" : {
-      "comment" : "Accessibility value for an unreviewed device activity row",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
+        },
+        "nl" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Not yet reviewed"
+            "state" : "translated",
+            "value" : "Melding bij nieuwe verbindingen"
           }
-        }
-      }
-    },
-    "sync.device.activity.button" : {
-      "comment" : "Button to open the Device Activity sheet",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
+        },
+        "pl" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Device Activity…"
+            "state" : "translated",
+            "value" : "Powiadomienia o nowych połączeniach"
           }
-        }
-      }
-    },
-    "sync.device.activity.empty" : {
-      "comment" : "Empty state when there is no device activity",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
+        },
+        "pt" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "You have no recent activity"
+            "state" : "translated",
+            "value" : "Notificar sobre novas ligações"
           }
-        }
-      }
-    },
-    "sync.device.activity.intro" : {
-      "comment" : "Description above the device activity history",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
+        },
+        "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Most recently synced or removed devices:"
-          }
-        }
-      }
-    },
-    "sync.device.activity.just.now" : {
-      "comment" : "Activity timestamp for events less than a minute old",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Just now"
-          }
-        }
-      }
-    },
-    "sync.device.activity.load.error" : {
-      "comment" : "Error shown when device activity could not be loaded",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Device activity is temporarily unavailable"
-          }
-        }
-      }
-    },
-    "sync.device.activity.removed" : {
-      "comment" : "Activity label for a removed device",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Removed"
-          }
-        }
-      }
-    },
-    "sync.device.activity.single-device" : {
-      "comment" : "Empty state for a single-device Sync account",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Only this device is synced"
-          }
-        }
-      }
-    },
-    "sync.device.activity.synced" : {
-      "comment" : "Activity label for a device that synced",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Synced"
-          }
-        }
-      }
-    },
-    "sync.device.activity.title" : {
-      "comment" : "Title of the Sync device activity section and sheet",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Device Activity"
+            "state" : "translated",
+            "value" : "Уведомлять о новых подключениях"
           }
         }
       }

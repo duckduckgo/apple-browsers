@@ -179,7 +179,11 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
                                                latency: nil,
                                                contextType: (isDocument ? PageContextType.pdf : PageContextType.markdown).rawValue)
         case .pageContextErrorShown(let failure, let tabCount):
-            .aiChatAddressBarPageContextErrorShown(error: failure.pixelError, reason: failure.pixelReason, tabCount: tabCount)
+            if let error = failure.pixelError, let reason = failure.pixelReason {
+                .aiChatAddressBarPageContextErrorShown(error: error, reason: reason, tabCount: tabCount)
+            } else {
+                nil
+            }
         case .subscriptionUpsellShown(let origin):
             .aiChatAddressBarSubscriptionUpsellShown(origin: origin)
         case .gatedRowClick(let origin):

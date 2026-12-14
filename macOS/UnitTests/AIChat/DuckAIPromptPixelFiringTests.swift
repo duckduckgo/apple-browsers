@@ -240,6 +240,12 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         }
     }
 
+    func testInvalidTabPDFHasNoPageErrorPixelValues() {
+        let failure = AIChatTabReadFailure.invalidFile(.init(reason: .encrypted, message: ""))
+        XCTAssertNil(failure.pixelError)
+        XCTAssertNil(failure.pixelReason)
+    }
+
     func testPastedTextCountIsBucketed() {
         let buckets = [0: "1", 1: "1", 2: "2-3", 3: "2-3", 4: "4+", 9: "4+"]
         for (count, bucket) in buckets {

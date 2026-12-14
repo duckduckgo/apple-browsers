@@ -59,16 +59,19 @@ enum AIChatTabReadFailure: Error, Equatable {
 }
 
 extension AIChatTabReadFailure {
-    var pixelError: String {
+    /// Nil for a PDF that fails the picked-file checks: those report `fileValidationFailed`, and the pixel's `error` enum has no value for them.
+    var pixelError: String? {
         switch self {
         case .unreadable: "cant_read_page"
         case .tooLarge: "file_too_large"
+        case .invalidFile: nil
         }
     }
 
     /// Script and post failures are reported as `deserialize_failed`, the one value the Windows pixel has for a read that came back unusable.
-    var pixelReason: String {
+    var pixelReason: String? {
         switch self {
+        case .invalidFile: nil
         case .tooLarge: "document_too_large"
         case .unreadable(let reason):
             switch reason {

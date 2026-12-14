@@ -331,6 +331,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         var text: String {
             switch failure {
             case .unreadable: UserText.aiChatAttachTabPageUnreadable
+            case .invalidFile(let error): error.message
             case .tooLarge: UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
             }
         }

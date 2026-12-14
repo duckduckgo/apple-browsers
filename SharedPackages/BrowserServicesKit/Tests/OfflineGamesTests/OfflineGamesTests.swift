@@ -147,6 +147,28 @@ struct OfflineGamesTests {
         #expect(savedData.values(for: fireMode).isEmpty)
     }
 
+    @available(iOS 17, macOS 14, *)
+    @MainActor
+    @Test("Burning one Fire mode data store erases only what its games saved", .timeLimit(.minutes(1)))
+    func erasingOneStoreKeepsTheOthers() {
+        let savedData = OfflineGamesSavedData(defaults: .testSuite())
+        let burned = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "0FF1C0DE-6A3E-4D5A-8F00-000000000002")!)
+        let kept = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "0FF1C0DE-6A3E-4D5A-8F00-000000000003")!)
+        var request = URLRequest(url: OfflineGame.indexURL.appendingPathComponent("storage"))
+        request.httpMethod = "POST"
+        request.mainDocumentURL = OfflineGame.indexURL
+        request.httpBody = Data(#"{"key":"ddg_games_muted","value":"1"}"#.utf8)
+        for dataStore in [burned, kept, .default()] {
+            #expect(savedData.save(request, dataStore: dataStore))
+        }
+
+        savedData.erase(dataStoreIdentifier: burned.identifier!)
+
+        #expect(savedData.values(for: burned).isEmpty)
+        #expect(savedData.values(for: kept) == ["ddg_games_muted": "1"])
+        #expect(savedData.values(for: .default()) == ["ddg_games_muted": "1"])
+    }
+
     @available(iOS 16, macOS 13, *)
     @MainActor
     @Test("Games pages open at the same time see each other's writes", .timeLimit(.minutes(1)))

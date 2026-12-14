@@ -25,11 +25,10 @@ extension XCUIApplication {
     func enterWebFormText(
         _ text: String,
         inFieldNamed fieldName: String,
-        secure: Bool = false,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let field = secure ? webViews.secureTextFields[fieldName] : webViews.textFields[fieldName]
+        let field = webViews.textFields[fieldName]
         field.tapWhenHittable(in: self, file: file, line: line)
         field.typeText(text)
     }

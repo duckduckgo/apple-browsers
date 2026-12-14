@@ -133,7 +133,6 @@ enum IOSLaunchSettings {
         }
     }
 
-
     /// Saved, not one launch: `LaunchOptionsHandler.applyFlagOverrides` copies these arguments into the override store.
     static func featureFlags(setLaunchArgument: @escaping SetLaunchArgument, requires requirements: [String: LaunchProfileValue]) -> [LaunchSetting] {
         FeatureFlag.allCases.filter(\.supportsLocalOverriding).map { flag in

@@ -7,8 +7,10 @@ name: Verification Skill Maintenance
 # map needed fixing, and comments on the task when the map is clean or a run is
 # blocked. A skill whose previous run is still open is skipped.
 #
-# Manual dispatches default to dry-run (no Asana writes): uncheck dry_run to
-# write for real. Scheduled runs are real (dry_run is unset → falsy).
+# Off until opted in: scheduled runs do nothing unless the repository variable
+# VERIFICATION_SKILL_MAINTENANCE_ENABLED is 'true', so merging this changes
+# nothing for anyone. Manual dispatches default to dry-run (no Asana writes):
+# uncheck dry_run to write for real. Scheduled runs, once enabled, are real.
 
 on:
   workflow_dispatch:
@@ -35,6 +37,7 @@ concurrency:
 jobs:
   queue:
     name: Queue maintenance runs
+    if: github.event_name == 'workflow_dispatch' || vars.VERIFICATION_SKILL_MAINTENANCE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

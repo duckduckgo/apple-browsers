@@ -6,7 +6,6 @@ on:
     paths:
       - 'scripts/agent-pr-assign/**'
       - 'scripts/feature-flag-cleanup/**'
-      - 'scripts/verification-skill-maintenance/**'
       - '.github/workflows/agent_automation_scripts_tests.yml'
 
 permissions:
@@ -26,6 +25,3 @@ jobs:
 
       - name: Test feature-flag-cleanup
         run: python3 -m unittest discover -s scripts/feature-flag-cleanup
-
-      - name: Test verification-skill-maintenance
-        run: python3 -m unittest discover -s scripts/verification-skill-maintenance

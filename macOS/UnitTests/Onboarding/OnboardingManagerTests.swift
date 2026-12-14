@@ -51,6 +51,7 @@ class OnboardingManagerTests: XCTestCase {
     private var personalizationManager: MockOnboardingPersonalizationManager!
     private var resumeStore: MockKeyValueStore!
     private var aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher!
+    private var nativePrompts: [AIChatNativePrompt] = []
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -82,6 +83,7 @@ class OnboardingManagerTests: XCTestCase {
         personalizationManager = MockOnboardingPersonalizationManager()
         resumeStore = MockKeyValueStore()
         aiModelsPrefetcher = MockOnboardingAIModelsPrefetcher()
+        nativePrompts = []
         manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -100,6 +102,7 @@ class OnboardingManagerTests: XCTestCase {
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
             aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
+            setNativePrompt: { [unowned self] in self.nativePrompts.append($0) },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -110,6 +113,7 @@ class OnboardingManagerTests: XCTestCase {
         manager = nil
         resumeStore = nil
         aiModelsPrefetcher = nil
+        nativePrompts = []
         navigationDelegate = nil
         pathStarter = nil
         dockCustomization = nil
@@ -822,6 +826,7 @@ class OnboardingManagerTests: XCTestCase {
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
             aiModelsPrefetcher: { [prefetcher] in prefetcher },
+            setNativePrompt: { [unowned self] in self.nativePrompts.append($0) },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1134,6 +1139,51 @@ class OnboardingManagerTests: XCTestCase {
 
             XCTAssertNil(savedAIModel)
         }
+    }
+
+    @MainActor
+    func testSubmitQuery_DuckAI_WithTheSavedModel_SendsItWithThePrompt_AndKeepsTheOnboardingURL() throws {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        manager.setAIModel("claude")
+        let relaunched = makeManager(aiChatPreferencesStorage: MockAIChatPreferencesStorage())
+
+        relaunched.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
+
+        XCTAssertEqual(nativePrompts, [.queryPrompt("Plan a day in London", autoSubmit: true, modelId: "claude-sonnet")])
+        guard case .aiChat(let url, _) = navigationDelegate.tab?.content else {
+            return XCTFail("Expected a Duck.ai tab")
+        }
+        let queryItems = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertTrue(queryItems.contains(URLQueryItem(name: "q", value: "Plan a day in London")))
+        XCTAssertTrue(queryItems.contains(URLQueryItem(name: "flow", value: "desktop-app-onboarding")))
+    }
+
+    @MainActor
+    func testSubmitQuery_DuckAI_WithoutAModelDuckAIOffers_SendsNoPrompt() {
+        let cases: [(saved: String?, offered: OnboardingAIModelResponse)] = [
+            (nil, Self.resolvedModels),
+            ("claude", OnboardingAIModelResponse(models: [Self.resolvedModels.models[2]], defaultModelId: nil)),
+        ]
+        for (saved, offered) in cases {
+            OnboardingActionsManager.isOnboardingFinished = false
+            aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+            if let saved { manager.setAIModel(saved) }
+            aiModelsPrefetcher.resolvedModel = offered
+
+            manager.submitQuery(.init(mode: .duckAi, query: "Plan a day in London", source: .typed))
+
+            XCTAssertTrue(nativePrompts.isEmpty, "\(String(describing: saved))")
+        }
+    }
+
+    @MainActor
+    func testSubmitQuery_Search_SendsNoPrompt_EvenWithASavedModel() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        manager.setAIModel("chatgpt")
+
+        manager.submitQuery(.init(mode: .search, query: "best pizza", source: .typed))
+
+        XCTAssertTrue(nativePrompts.isEmpty)
     }
 
     @MainActor

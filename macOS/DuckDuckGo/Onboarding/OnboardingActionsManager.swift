@@ -195,6 +195,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
     /// Shared by every manager, so the models fetched while picking a reason are there for the AI model step.
     private let aiModelsPrefetcher: @MainActor () -> OnboardingAIModelsPrefetching
+    /// Hands Duck.ai the onboarding chat's first prompt, with the picked model.
+    private let setNativePrompt: (AIChatNativePrompt) -> Void
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
     private let resumeStorage: any KeyedStoring<OnboardingResumeSettings>
     /// The reason the user picked in the segmented onboarding, if any.
@@ -435,6 +437,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
         resumeStorage: any KeyedStoring<OnboardingResumeSettings> = UserDefaults.standard.keyedStoring(),
         aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching = { OnboardingAIModelsPrefetcher.shared },
+        setNativePrompt: @escaping (AIChatNativePrompt) -> Void = { AIChatPromptHandler.shared.setData($0) },
         makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
         self.navigation = navigationDelegate
@@ -457,6 +460,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.resumeStorage = resumeStorage
         self.makePersonalizationManager = makePersonalizationManager
         self.aiModelsPrefetcher = aiModelsPrefetcher
+        self.setNativePrompt = setNativePrompt
     }
 
     func onboardingStarted() {
@@ -496,6 +500,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pathStarter().startPath(.search, query: text)
             _ = leaveOnboarding(content: .url(URL.makeSearchUrl(from: text) ?? .duckDuckGo, source: .ui))
         case .duckAi:
+            // Read before leaving onboarding, which clears it. Only a model Duck.ai still offers is sent.
+            let modelId = resumeStorage.aiModel.flatMap { saved in
+                aiModelsPrefetcher().resolvedModel.models.contains { $0.id == saved } ? saved : nil
+            }
+            if let modelId {
+                // The URL keeps onboarding mode; the native prompt makes the picked model answer it.
+                setNativePrompt(.queryPrompt(text, autoSubmit: true, modelId: modelId))
+            }
             // After the tab changes: the Duck.ai path will lock the UI, and a locked window can't replace its tab.
             _ = leaveOnboarding(content: .aiChat(AIChatURLParameters.desktopOnboardingPromptURL(from: aiChatURL(), prompt: text)))
             pathStarter().startPath(.duckAI, query: text)

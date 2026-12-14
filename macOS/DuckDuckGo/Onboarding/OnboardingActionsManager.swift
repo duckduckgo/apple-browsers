@@ -59,6 +59,8 @@ struct OnboardingResumeSettings: StoringKeys {
     let downloadReason = StorageKey<String>(.onboardingDownloadReason)
     /// The step the page showed last once a reason was picked, as the page names it
     let step = StorageKey<String>(.onboardingResumeStep)
+    /// The model id picked on the AI model step, for the onboarding chat only
+    let aiModel = StorageKey<String>(.onboardingAIModel)
 }
 
 enum OnboardingRow: String, Decodable {
@@ -125,6 +127,14 @@ protocol OnboardingActionsManaging {
     @MainActor
     func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode
 
+    /// The models the AI model step offers. Never waits for the fetch.
+    @MainActor
+    func aiModels() -> OnboardingUserScript.AIModels
+
+    /// Remembers the model picked on the AI model step, by the page's model id.
+    @MainActor
+    func setAIModel(_ id: String)
+
     /// At user input installs the Chrome browser extension
     func installChromeExtension()
 
@@ -183,6 +193,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
+    /// Shared by every manager, so the models fetched while picking a reason are there for the AI model step.
+    private let aiModelsPrefetcher: @MainActor () -> OnboardingAIModelsPrefetching
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
     private let resumeStorage: any KeyedStoring<OnboardingResumeSettings>
     /// The reason the user picked in the segmented onboarding, if any.
@@ -264,6 +276,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     private func clearResumeStep() {
         resumeStorage.step = nil
+        resumeStorage.aiModel = nil
     }
 
     /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
@@ -421,6 +434,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
         resumeStorage: any KeyedStoring<OnboardingResumeSettings> = UserDefaults.standard.keyedStoring(),
+        aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching = { OnboardingAIModelsPrefetcher.shared },
         makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
         self.navigation = navigationDelegate
@@ -442,6 +456,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.chromeExtensionInstaller = chromeExtensionInstaller
         self.resumeStorage = resumeStorage
         self.makePersonalizationManager = makePersonalizationManager
+        self.aiModelsPrefetcher = aiModelsPrefetcher
     }
 
     func onboardingStarted() {
@@ -599,12 +614,25 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @MainActor
     func setDownloadReason(_ reason: OnboardingDownloadReason) {
         resumeStorage.downloadReason = reason.rawValue
-        resumeStorage.step = nil
+        clearResumeStep()
         personalizationManager.applyDefaults(for: reason)
         if reason == .privateAIChat {
             // As on iOS, private AI chat turns the address bar Search | Duck.ai toggle on.
             setDuckAiInAddressBar(enabled: true)
+            aiModelsPrefetcher().prefetch()
         }
+    }
+
+    @MainActor
+    func aiModels() -> OnboardingUserScript.AIModels {
+        OnboardingUserScript.AIModels(models: aiModelsPrefetcher().resolvedModel.models.map { OnboardingUserScript.AIModel($0.provider) })
+    }
+
+    /// Saves the first model of the picked provider; an unknown pick saves none, so the chat uses the default model.
+    @MainActor
+    func setAIModel(_ id: String) {
+        let provider = OnboardingAIProvider.allCases.first { OnboardingUserScript.AIModel($0).id == id }
+        resumeStorage.aiModel = aiModelsPrefetcher().resolvedModel.models.first { $0.provider == provider }?.id
     }
 
     @MainActor
@@ -838,6 +866,21 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         PixelKit.fire(togglePixel, frequency: .dailyAndCount, includeAppVersionParameter: true)
     }
 
+}
+
+extension OnboardingAIModelsPrefetcher {
+    @MainActor static let shared = OnboardingAIModelsPrefetcher()
+}
+
+private extension OnboardingUserScript.AIModel {
+    /// How the page names each provider's models.
+    init(_ provider: OnboardingAIProvider) {
+        switch provider {
+        case .openai: self.init(id: "chatgpt", name: "ChatGPT")
+        case .anthropic: self.init(id: "claude", name: "Claude")
+        case .tinfoil: self.init(id: "gemma", name: "Gemma")
+        }
+    }
 }
 
 private extension OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value {

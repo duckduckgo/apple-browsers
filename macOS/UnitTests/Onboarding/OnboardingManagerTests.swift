@@ -50,6 +50,7 @@ class OnboardingManagerTests: XCTestCase {
     private var featureFlagger: MockFeatureFlagger!
     private var personalizationManager: MockOnboardingPersonalizationManager!
     private var resumeStore: MockKeyValueStore!
+    private var aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher!
 
     @MainActor override func setUp() {
         originalOnboardingFinished = OnboardingActionsManager.isOnboardingFinished
@@ -80,6 +81,7 @@ class OnboardingManagerTests: XCTestCase {
         featureFlagger = MockFeatureFlagger()
         personalizationManager = MockOnboardingPersonalizationManager()
         resumeStore = MockKeyValueStore()
+        aiModelsPrefetcher = MockOnboardingAIModelsPrefetcher()
         manager = OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -97,6 +99,7 @@ class OnboardingManagerTests: XCTestCase {
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -106,6 +109,7 @@ class OnboardingManagerTests: XCTestCase {
 
         manager = nil
         resumeStore = nil
+        aiModelsPrefetcher = nil
         navigationDelegate = nil
         pathStarter = nil
         dockCustomization = nil
@@ -246,6 +250,7 @@ class OnboardingManagerTests: XCTestCase {
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [aiModelsPrefetcher] in aiModelsPrefetcher! },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
         let stepDefinitions = StepDefinitions(
@@ -793,10 +798,12 @@ class OnboardingManagerTests: XCTestCase {
     private func makeManager(enabledFlags: [FeatureFlag],
                              aiChatPreferencesStorage: AIChatPreferencesStorage,
                              homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor,
-                             segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil) -> OnboardingActionsManager {
+                             segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil,
+                             aiModelsPrefetcher: OnboardingAIModelsPrefetching? = nil) -> OnboardingActionsManager {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = enabledFlags
         featureFlagger.resolveCohortStub = segmentedCohort
+        let prefetcher: OnboardingAIModelsPrefetching = aiModelsPrefetcher ?? self.aiModelsPrefetcher
         return OnboardingActionsManager(
             navigationDelegate: navigationDelegate,
             pathStarter: { [unowned self] in self.pathStarter },
@@ -814,6 +821,7 @@ class OnboardingManagerTests: XCTestCase {
             onboardingSharedPixelHandler: onboardingSharedPixelHandler,
             chromeExtensionInstaller: chromeExtensionInstaller,
             resumeStorage: resumeStore.keyedStoring(),
+            aiModelsPrefetcher: { [prefetcher] in prefetcher },
             makePersonalizationManager: { [personalizationManager] in personalizationManager! }
         )
     }
@@ -1036,6 +1044,95 @@ class OnboardingManagerTests: XCTestCase {
 
             XCTAssertEqual(personalizationManager.isDuckAIEnabled, enabled)
             XCTAssertEqual(storage.showSearchAndDuckAIToggle, enabled)
+        }
+    }
+
+    // MARK: - AI model
+
+    /// In the order the models API lists them, which isn't the built-in order.
+    private static var resolvedModels: OnboardingAIModelResponse {
+        OnboardingAIModelResponse(models: [
+            OnboardingAIModelOption(id: "claude-sonnet", provider: .anthropic, modelShortName: "Sonnet"),
+            OnboardingAIModelOption(id: "tinfoil/gemma3", provider: .tinfoil, modelShortName: "Gemma"),
+            OnboardingAIModelOption(id: "gpt-4o-mini", provider: .openai, modelShortName: "4o-mini"),
+        ], defaultModelId: "gpt-4o-mini")
+    }
+
+    private var savedAIModel: String? {
+        resumeStore.object(forKey: UserDefaultsKeys.onboardingAIModel.rawValue) as? String
+    }
+
+    @MainActor
+    func testAIModels_ListsTheResolvedModelsInOrder_AsThePageNamesThem() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+
+        XCTAssertEqual(manager.aiModels().models, [
+            .init(id: "claude", name: "Claude"),
+            .init(id: "gemma", name: "Gemma"),
+            .init(id: "chatgpt", name: "ChatGPT"),
+        ])
+    }
+
+    @MainActor
+    func testAIModels_BeforeAnyFetch_ListsTheBuiltInModels() {
+        let prefetcher = OnboardingAIModelsPrefetcher(service: FailingAIChatModelsService())
+        let manager = makeManager(enabledFlags: [], aiChatPreferencesStorage: MockAIChatPreferencesStorage(),
+                                  homepageSearchModeSeedPersistor: HomepageSearchModeSeedUserDefaultsPersistor(keyValueStore: MockKeyValueStore()),
+                                  aiModelsPrefetcher: prefetcher)
+
+        XCTAssertEqual(manager.aiModels().models.map(\.id), ["chatgpt", "claude", "gemma"])
+    }
+
+    @MainActor
+    func testSetAIModel_SavesTheFirstModelOfThePickedProvider() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        let expected = ["chatgpt": "gpt-4o-mini", "claude": "claude-sonnet", "gemma": "tinfoil/gemma3"]
+
+        for (pick, modelId) in expected {
+            manager.setAIModel(pick)
+
+            XCTAssertEqual(savedAIModel, modelId, pick)
+        }
+    }
+
+    @MainActor
+    func testSetAIModel_WhenUnknownOrNotOffered_SavesNoModel() {
+        aiModelsPrefetcher.resolvedModel = OnboardingAIModelResponse(models: [Self.resolvedModels.models[0]], defaultModelId: nil)
+
+        for pick in ["somethingNew", "gemma"] {
+            manager.setAIModel("claude")
+            manager.setAIModel(pick)
+
+            XCTAssertNil(savedAIModel, pick)
+        }
+    }
+
+    @MainActor
+    func testSetDownloadReason_FetchesTheModelsOnlyForPrivateAIChat() {
+        for reason in OnboardingDownloadReason.allCases where reason != .privateAIChat {
+            manager.setDownloadReason(reason)
+        }
+        XCTAssertEqual(aiModelsPrefetcher.prefetchCount, 0)
+
+        manager.setDownloadReason(.privateAIChat)
+
+        XCTAssertEqual(aiModelsPrefetcher.prefetchCount, 1)
+    }
+
+    @MainActor
+    func testSavedAIModel_ClearedAfterTheLastStep_AndByPickingAReason() {
+        aiModelsPrefetcher.resolvedModel = Self.resolvedModels
+        let clears: [@MainActor (any OnboardingActionsManaging) -> Void] = [
+            { $0.nextStep(nil) },
+            { $0.setDownloadReason(.privateAIChat) },
+        ]
+        for clear in clears {
+            manager.setAIModel("claude")
+            XCTAssertNotNil(savedAIModel)
+
+            clear(manager)
+
+            XCTAssertNil(savedAIModel)
         }
     }
 
@@ -1290,5 +1387,22 @@ private extension OnboardingManagerTests {
             expectation.fulfill()
         }
         return (expectation, { seededSites })
+    }
+}
+
+@MainActor
+private final class MockOnboardingAIModelsPrefetcher: OnboardingAIModelsPrefetching {
+    var resolvedModel = OnboardingAIModelResponse(models: [], defaultModelId: nil)
+    private(set) var prefetchCount = 0
+
+    func prefetch() -> Task<Void, Never> {
+        prefetchCount += 1
+        return Task {}
+    }
+}
+
+private final class FailingAIChatModelsService: AIChatModelsProviding {
+    func fetchModels() async throws -> AIChatModelsResponse {
+        throw URLError(.notConnectedToInternet)
     }
 }

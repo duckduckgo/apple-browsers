@@ -122,6 +122,7 @@ enum UserDefaultsKeys: String, StorageKeyDescribing {
     case onboardingSearchExperienceVariant = "onboarding_search-experience-variant"
     case onboardingDownloadReason = "onboarding_download-reason"
     case onboardingResumeStep = "onboarding_resume_step"
+    case onboardingAIModel = "onboarding_ai-model"
 }
 
 // MARK: - StorageKey Extensions

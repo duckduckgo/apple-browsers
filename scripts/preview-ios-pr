@@ -262,6 +262,7 @@ find_build() {
 # Follow the Testing Steps convention in .claude/skills/ddg-ios-launch-profile.
 # Ignore template comments and JSON examples outside the named details block.
 launch_profile_blocks() {
+    # In jq, "m" lets the dot match newlines in comments and details blocks.
     jq -c '
         .body // ""
         | gsub("<!--.*?-->"; ""; "m")
@@ -535,6 +536,8 @@ launch_preview() {
 
 wait_for_exit() {
     if [[ -t 0 ]]; then
+        # Discard keys typed while the app downloaded or the simulator booted.
+        /usr/bin/python3 -I -c 'import termios; termios.tcflush(0, termios.TCIFLUSH)'
         read -r -s -n 1 -p "Press any key to shut down and delete the simulator" || true
         echo
         return

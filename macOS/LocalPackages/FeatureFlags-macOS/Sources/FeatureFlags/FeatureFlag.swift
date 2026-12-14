@@ -39,6 +39,10 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216010708822357
     case onboardingChromeExtension
 
+    /// Shows the browser colour picker in the onboarding customization step.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
+    case onboardingBrowserColorExperiment
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
 
@@ -789,9 +793,19 @@ public enum FeatureFlag: String, CaseIterable {
     /// Offers the bundled games on the no-connection error page, and at duck://games.
     /// https://app.asana.com/1/137249556945/task/1221253538627320
     case offlineGames
+
+    /// Exposes the tab hover state and the tab preview window to accessibility. Both are hidden otherwise, UI tests that observe them pass this flag.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1213733523353564
+    case tabHoverAccessibilityForUITests
 }
 
 extension FeatureFlag: FeatureFlagDescribing {
+
+    /// Cohorts for the onboarding browser colour experiment: only treatment sees the colour picker.
+    public enum OnboardingBrowserColorCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
 
     /// Cohorts for the onboarding favorites step experiment: only treatment sees the step
     public enum OnboardingFavoritesStepCohort: String, FeatureFlagCohortDescribing {
@@ -841,6 +855,13 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appRebranding))
         case .onboardingChromeExtension:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension))
+        case .onboardingBrowserColorExperiment:
+            Config(
+                defaultValue: .disabled,
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingBrowserColorExperiment),
+                cohortType: OnboardingBrowserColorCohort.self,
+                category: .other
+            )
         case .onboardingSearchOrChat:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSearchOrChat))
         case .onboardingFavoritesStepExperiment:
@@ -1274,6 +1295,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.trafficLightObserver))
         case .offlineGames:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.offlineGames))
+        case .tabHoverAccessibilityForUITests:
+            Config(source: .disabled)
         }
     }
 

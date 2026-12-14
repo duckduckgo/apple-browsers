@@ -508,6 +508,12 @@ extension TabBarViewItem/*: NSAccessibilityRadioButton*/ {
         NSNumber(value: isSelected)
     }
 
+    /// Exposes the hover state (highlight) of the tab for UI tests (see `FeatureFlag.tabHoverAccessibilityForUITests`)
+    @objc func accessibilityPlaceholderValue() -> String? {
+        guard featureFlagger.isFeatureOn(.tabHoverAccessibilityForUITests) else { return nil }
+        return isMouseOver ? "hovered" : "idle"
+    }
+
     @objc func isAccessibilitySelected() -> Bool {
         isSelected
     }

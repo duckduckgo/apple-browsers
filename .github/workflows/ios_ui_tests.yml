@@ -300,8 +300,6 @@ jobs:
         if-no-files-found: warn
         retention-days: 7
 
-  # Package the same app the test workers install. Neither the workers nor the
-  # test report wait for this optional download.
   preview:
     name: Package iOS preview
     needs: build-for-testing
@@ -309,8 +307,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Check out distribution notice
         uses: actions/checkout@v6
@@ -333,7 +329,6 @@ jobs:
           tar -cf - README.md -C "$products" DuckDuckGo.app | xz -3 > DuckDuckGo.tar.xz
 
       - name: Upload preview
-        id: upload
         uses: actions/upload-artifact@v6
         with:
           name: ios-preview-pr-${{ github.event.pull_request.number }}
@@ -350,14 +345,6 @@ jobs:
         run: |
           echo "### Preview this build on your Mac" >> "$GITHUB_STEP_SUMMARY"
           echo "From the repository root, run \`./scripts/preview-ios-pr $PR_NUMBER\`." >> "$GITHUB_STEP_SUMMARY"
-
-  remove-old-previews:
-    needs: preview
-    if: needs.preview.outputs.artifact-id != ''
-    permissions:
-      actions: write
-      pull-requests: read
-    uses: ./.github/workflows/ios_preview_cleanup.yml
 
   # UI Tests run as two jobs, one per user mode, each calling the reusable ios_run_ui_test.yml
   # helper once per (device x test) combination.

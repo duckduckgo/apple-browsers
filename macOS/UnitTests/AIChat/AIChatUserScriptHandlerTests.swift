@@ -2168,6 +2168,145 @@ struct AIChatUserScriptHandlerTests {
                 == PageContextResponse(pageContext: nil))
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed collect encodes only Duck.ai's error", .timeLimit(.minutes(1)))
+    func testCollectionFailureJSON() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+
+        #expect(String(data: try encoder.encode(PageContextResponse.collectionFailed(.tooLarge)), encoding: .utf8) == #"{"pageContextError":"tooLarge"}"#)
+        #expect(String(data: try encoder.encode(PageContextResponse.collectionFailed(.unavailable)), encoding: .utf8) == #"{"pageContextError":"unavailable"}"#)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An attach the user asked for answers with the failed collect's error", .timeLimit(.minutes(1)))
+    @MainActor
+    func testUserActionAttachAnswersWithCollectionFailure() async {
+        let handler = self.handler
+        let cancellable = handler.pageContextRequestedPublisher.sink {
+            handler.submitAIChatPageContext(.collectionFailed(.tooLarge))
+        }
+
+        let response = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+
+        withExtendedLifetime(cancellable) {
+            #expect(response == .collectionFailed(.tooLarge))
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An unavailable linked page isn't the answer to an attach the user asked for", .timeLimit(.minutes(1)))
+    @MainActor
+    func testUserActionAttachIgnoresUnavailableLinkedPage() async {
+        let handler = self.handler
+        let page = AIChatPageContextData(title: "T", favicon: [], url: "https://example.com", content: "c", truncated: false, fullContentLength: 1)
+        let cancellable = handler.pageContextRequestedPublisher.sink {
+            handler.submitAIChatPageContext(.unavailable)
+            handler.submitAIChatPageContext(PageContextResponse(pageContext: page))
+        }
+
+        let response = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+
+        withExtendedLifetime(cancellable) {
+            #expect(response == PageContextResponse(pageContext: page))
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An attach the user asked for that comes back without a page is a failed read", .timeLimit(.minutes(1)))
+    @MainActor
+    func testUserActionAttachWithoutPageIsUnavailable() async {
+        let handler = self.handler
+        let cancellable = handler.pageContextRequestedPublisher.sink {
+            handler.submitAIChatPageContext(PageContextResponse(pageContext: nil))
+        }
+
+        let response = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+
+        withExtendedLifetime(cancellable) {
+            #expect(response == .collectionFailed(.unavailable))
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed collect before Duck.ai's first pull reaches that pull, once", .timeLimit(.minutes(1)))
+    @MainActor
+    func testFailedCollectWithoutAwaitingReadReachesNextPull() async {
+        let initParams = ["reason": "init"]
+        handler.submitAIChatPageContext(.collectionFailed(.unavailable))
+
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil, pageContextError: .unavailable))
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed collect that answered the user's read isn't pulled again", .timeLimit(.minutes(1)))
+    @MainActor
+    func testFailedCollectAnsweringReadIsNotPulledAgain() async {
+        let handler = self.handler
+        let cancellable = handler.pageContextRequestedPublisher.sink {
+            handler.submitAIChatPageContext(.collectionFailed(.tooLarge))
+        }
+
+        _ = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock())
+        let next = await handler.getAIChatPageContext(params: ["reason": "init"], message: WKScriptMessage.mock()) as? PageContextResponse
+
+        withExtendedLifetime(cancellable) {
+            #expect(next == PageContextResponse(pageContext: nil))
+        }
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed collect pushed after Duck.ai's first pull isn't returned by a later pull", .timeLimit(.minutes(1)))
+    @MainActor
+    func testFailedCollectAfterFirstPullIsNotPulledAgain() async {
+        let initParams = ["reason": "init"]
+        _ = await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock())
+        handler.submitAIChatPageContext(.collectionFailed(.tooLarge))
+
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A new sidebar document's first pull reads a failed collect pushed before it, once", .timeLimit(.minutes(1)))
+    @MainActor
+    func testFailedCollectReachesFirstPullOfNewDocument() async {
+        let initParams = ["reason": "init"]
+        _ = await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock())
+        handler.resetConversationSourceForNewDocument()
+        handler.submitAIChatPageContext(.collectionFailed(.tooLarge))
+
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil, pageContextError: .tooLarge))
+        #expect(await handler.getAIChatPageContext(params: initParams, message: WKScriptMessage.mock()) as? PageContextResponse
+                == PageContextResponse(pageContext: nil))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A user's read that gets no answer replies a bare null while a linked page loads, and the error otherwise",
+          .timeLimit(.minutes(1)), arguments: [true, false])
+    @MainActor
+    func testUnansweredReadWhileLinkedPageLoads(isLoading: Bool) async {
+        handler.isLinkedPageLoadingProvider = { isLoading }
+
+        let response = await handler.getAIChatPageContext(params: ["reason": "userAction"], message: WKScriptMessage.mock()) as? PageContextResponse
+
+        #expect(response == (isLoading ? PageContextResponse(pageContext: nil) : .collectionFailed(.unavailable)))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A tab read with no window to read from replies unavailable", .timeLimit(.minutes(1)))
+    @MainActor
+    func testTabContentWithoutOriginIsUnavailable() async throws {
+        let reply = try #require(await handler.getAIChatTabContent(params: ["tabId": "tab"], message: WKScriptMessage.mock()) as? AIChatTabContentResponse)
+
+        #expect(reply.pageContext == nil)
+        #expect(reply.pageContextError == .unavailable)
+    }
+
     // MARK: - Page context added / removed
 
     @available(iOS 16, macOS 13, *)

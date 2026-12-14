@@ -45,6 +45,8 @@ final class WebExtensionClipboardReadTests: XCTestCase {
         try Data("<script src='read.js'></script>".utf8).write(to: directory.appendingPathComponent("offscreen.html"))
         try Data("globalThis.readClipboard = () => navigator.clipboard.readText();".utf8).write(to: directory.appendingPathComponent("read.js"))
 
+        // WebKit only serves a custom extension scheme registered before the configuration exists.
+        WKWebExtension.MatchPattern.registerCustomURLScheme("safari-web-extension")
         let configuration = WKWebExtensionController.Configuration.nonPersistent()
         let scripts = configuration.webViewConfiguration.userContentController
         scripts.addScriptMessageHandler(handler, contentWorld: .page, name: WebExtensionAPIStubScript.clipboardReadMessageHandlerName)
@@ -100,6 +102,18 @@ final class WebExtensionClipboardReadTests: XCTestCase {
         XCTAssertEqual(readCount, 3)
     }
 
+    func testGrantedOffscreenDocumentUnderSafariWebExtensionOriginReadsText() async throws {
+        try await reloadContext(baseURL: try XCTUnwrap(URL(string: "safari-web-extension://\(UUID().uuidString.lowercased())/")))
+        handler.hasPermission = { [unowned self] in $0 === self.context }
+        context.hasAccessToPrivateData = true
+        pasteboard.clearContents()
+        XCTAssertTrue(pasteboard.setString("copied under Safari's scheme", forType: .string))
+
+        let value = try await readThroughOffscreenDocument()
+
+        XCTAssertEqual(value as? String, "copied under Safari's scheme")
+    }
+
     func testWebsiteCannotReadThroughTheNativeHandler() async throws {
         handler.hasPermission = { _ in true }
         let configuration = WKWebViewConfiguration()
@@ -118,6 +132,23 @@ final class WebExtensionClipboardReadTests: XCTestCase {
             contentWorld: .page)
         XCTAssertEqual(value as? Bool, true)
         XCTAssertEqual(readCount, 0)
+    }
+
+    private func reloadContext(baseURL: URL) async throws {
+        try webKit.unloadCopyingErrors(context)
+        context = WKWebExtensionContext(for: context.webExtension)
+        context.baseURL = baseURL
+        try webKit.loadCopyingErrors(context)
+        try await context.loadBackgroundContentCopyingErrors()
+        background = try XCTUnwrap(context.value(forKey: "_backgroundWebView") as? WKWebView)
+    }
+
+    private func readThroughOffscreenDocument() async throws -> Any? {
+        _ = try await background.callAsyncJavaScript("""
+            await chrome.offscreen.createDocument({url: "offscreen.html", reasons: ["CLIPBOARD"], justification: "Read text"});
+            """, contentWorld: .page)
+        return try await background.callAsyncJavaScript("return await document.querySelector('iframe').contentWindow.readClipboard();",
+                                                        contentWorld: .page)
     }
 }
 #endif

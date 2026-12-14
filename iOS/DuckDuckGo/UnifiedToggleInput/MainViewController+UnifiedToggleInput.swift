@@ -1056,6 +1056,9 @@ extension MainViewController {
         if let tool = request.tool {
             coordinator.selectTool(tool, createImageEntryPoint: request.createImageEntryPoint)
         }
+        if let sharedContent = request.sharedContent {
+            attachSharedContent(sharedContent, to: coordinator, tabUID: tab.tabModel.uid)
+        }
     }
 
     func ensureStandardChromeVisibleForAITabRefresh() {
@@ -2100,6 +2103,11 @@ extension MainViewController {
             // Voice-mode documents assert hidden input natively before the FE can (`refreshAITab`).
             startsWithHiddenInput: tab.webView.url?.isDuckAIVoiceMode == true
         )
+        let attachments = tab.tabModel.pendingTabSwitcherDraft
+        if !attachments.isEmpty {
+            tab.tabModel.pendingTabSwitcherDraft = []
+            unifiedToggleInputCoordinator?.stageTabSwitcherDraft(attachments, for: tab.tabModel.uid)
+        }
     }
 }
 

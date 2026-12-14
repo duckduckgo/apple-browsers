@@ -649,10 +649,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218934499511209?focus=true
     case aiChatNativeTermsOfService
 
-    /// Lets the user drag the prompt bar and remembers where it was left.
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1219360966399299?focus=true
-    case aiChatDragPromptBar
-
     /// Offers on-device page summaries and lets Duck.ai run them locally: Apple Intelligence where it's available,
     /// otherwise a downloadable model run by llama.cpp. Internal-only for the first version.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220647281509936
@@ -1186,8 +1182,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.launcherPromo), category: .duckAI)
         case .aiChatNativeTermsOfService:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.nativeTermsOfService), category: .duckAI)
-        case .aiChatDragPromptBar:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.dragPromptBar), category: .duckAI)
         case .aiChatLocalModels:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.localModels), category: .duckAI)
         case .aiChatAttachmentPrivacyDisclosure:

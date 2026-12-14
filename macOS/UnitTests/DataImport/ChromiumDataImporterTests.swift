@@ -17,11 +17,15 @@
 //
 
 import AppKit
+import FeatureFlags_macOS
 import Foundation
 import GRDB
 import History
+@_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit
+import PrivacyConfig
 import Testing
+import WebExtensions
 
 @testable import DuckDuckGo_Privacy_Browser
 @testable import BrowserServicesKit
@@ -128,6 +132,23 @@ class ChromiumDataImporterTests {
         #expect(pixelKit.actualFireCalls.allSatisfy { $0.pixel.parameters?["source"] == "chrome" && $0.frequency == .dailyAndCount })
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Check if the profile's password manager extensions are recorded whichever data types are imported",
+          .timeLimit(.minutes(1)),
+          arguments: [DataImport.DataType.bookmarks, .history])
+    func whenImporting_ThenPasswordManagerExtensionsOfTheProfileAreRecorded(dataType: DataImport.DataType) async throws {
+        let profileURL = try makeProfile(files: ["Bookmarks"])
+        try FileManager.default.createDirectory(at: profileURL.appendingPathComponent("Extensions").appendingPathComponent(ChromeWebStoreID.bitwarden.rawValue),
+                                                withIntermediateDirectories: true)
+        let flags = MockFeatureFlagger(featuresStub: [FeatureFlag.passwordManagerExtensionPromos.rawValue: true])
+        let store = DetectedPasswordManagerExtensionsStore(keyValueStore: InMemoryThrowingKeyValueStore(), featureFlagger: flags)
+        let importer = makeImporter(profileURL: profileURL, detectedPasswordManagerExtensions: store)
+
+        _ = await importer.importData(types: [dataType])
+
+        #expect(store.extensions == [DetectedPasswordManagerExtension(extensionID: .bitwarden, browser: .chrome)])
+    }
+
     private var historyReadError: ChromiumHistoryReader.ImportError {
         ChromiumHistoryReader.ImportError(type: .copyTemporaryFile, underlyingError: nil)
     }
@@ -215,6 +236,7 @@ class ChromiumDataImporterTests {
         faviconRasterizer: FaviconRasterizer = FaviconTestFixtures.makeRasterizer(),
         historyReader: ChromiumHistoryReaderProtocol = MockChromiumHistoryReader(),
         historyImporter: HistoryImporterProtocol = MockHistoryImporter(),
+        detectedPasswordManagerExtensions: DetectedPasswordManagerExtensionsStore? = nil,
         pixelFiring: PixelFiring? = nil
     ) -> ChromiumDataImporter {
         ChromiumDataImporter(profile: .init(browser: .chrome, profileURL: profileURL),
@@ -224,6 +246,7 @@ class ChromiumDataImporterTests {
                              faviconRasterizer: faviconRasterizer,
                              historyReader: historyReader,
                              historyImporter: historyImporter,
+                             detectedPasswordManagerExtensions: detectedPasswordManagerExtensions,
                              pixelFiring: pixelFiring)
     }
 

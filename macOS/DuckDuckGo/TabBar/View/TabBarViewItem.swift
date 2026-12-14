@@ -68,8 +68,14 @@ extension TabViewModel: TabBarViewModel {
     var faviconPublisher: Published<NSImage?>.Publisher { $favicon }
     var tabContentPublisher: AnyPublisher<Tab.TabContent, Never> { tab.$content.eraseToAnyPublisher() }
     var usedPermissionsPublisher: Published<Permissions>.Publisher { $usedPermissions }
-    var audioState: WKWebView.AudioState { tab.audioState }
-    var audioStatePublisher: AnyPublisher<WKWebView.AudioState, Never> { tab.audioStatePublisher }
+    // The games play a sound on nearly every move, so a speaker icon there would flicker.
+    var audioState: WKWebView.AudioState { tab.content.urlForWebView?.isOfflineGames == true ? .unmuted(isPlayingAudio: false) : tab.audioState }
+    var audioStatePublisher: AnyPublisher<WKWebView.AudioState, Never> {
+        tab.audioStatePublisher
+            .combineLatest(tab.$content)
+            .map { audioState, content in content.urlForWebView?.isOfflineGames == true ? .unmuted(isPlayingAudio: false) : audioState }
+            .eraseToAnyPublisher()
+    }
     var canBeSuspended: Bool { tab.tabSuspension?.canBeSuspended ?? false }
     var canKillWebContentProcess: Bool { tab.canKillWebContentProcess }
     var crashIndicatorModel: TabCrashIndicatorModel { tab.crashIndicatorModel }
@@ -500,6 +506,12 @@ extension TabBarViewItem/*: NSAccessibilityRadioButton*/ {
 
     @objc func accessibilityValue() -> NSNumber? {
         NSNumber(value: isSelected)
+    }
+
+    /// Exposes the hover state (highlight) of the tab for UI tests (see `FeatureFlag.tabHoverAccessibilityForUITests`)
+    @objc func accessibilityPlaceholderValue() -> String? {
+        guard featureFlagger.isFeatureOn(.tabHoverAccessibilityForUITests) else { return nil }
+        return isMouseOver ? "hovered" : "idle"
     }
 
     @objc func isAccessibilitySelected() -> Bool {

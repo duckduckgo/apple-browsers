@@ -269,6 +269,8 @@ public struct UserText {
         "prompt.tab-termination-error-page.send-feedback",
         value: "Send Feedback",
         comment: "Button that opens site feedback after repeated tab terminations")
+    public static let offlineGamesPlayButton = NSLocalizedString("offline-games.play", value: "Play a game?", comment: "Button on the no-connection error page that opens games that work offline")
+    public static let offlineGamesTitle = NSLocalizedString("offline-games.title", value: "Games", comment: "Title of the screen that lists games that work offline")
 
     public static let failedToOpenExternally = NSLocalizedString("open.externally.failed", value: "The app required to open that link can’t be found", comment: "’Link’ is link on a website")
 
@@ -2138,6 +2140,13 @@ public struct UserText {
                                           value: "Your subscription expired on %@",
                                           comment: "Subscription Expired Data. This reads as 'Your subscription expired on (date)'")
         return String(format: localized, expiration)
+    }
+
+    static func expiringSubscriptionHeaderInfo(expiryDate: String) -> String {
+        let localized = NSLocalizedString("subscription.expiring.header.caption",
+                                          value: "Your subscription will expire on %@.",
+                                          comment: "Text in the Subscription Settings header when the subscription has been cancelled but is still active until it expires. Parameter is the expiration date. This reads as 'Your subscription will expire on (date).'")
+        return String(format: localized, "\n" + expiryDate).replacingOccurrences(of: " \n", with: "\n")
     }
 
     static func renewingTrialSubscriptionInfo(billingPeriod: DuckDuckGoSubscription.BillingPeriod, renewalDate: String) -> String {

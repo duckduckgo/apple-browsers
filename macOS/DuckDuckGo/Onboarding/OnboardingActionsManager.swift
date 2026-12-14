@@ -170,7 +170,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
-    private let pixelFiring: PixelFiring?
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
@@ -390,7 +389,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
-        pixelFiring: PixelFiring? = PixelKit.shared,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
         makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
@@ -410,7 +408,6 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
-        self.pixelFiring = pixelFiring
         self.chromeExtensionInstaller = chromeExtensionInstaller
         self.makePersonalizationManager = makePersonalizationManager
     }
@@ -519,16 +516,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         Task { @MainActor [topSitesPickerFaviconSeeder] in
             await topSitesPickerFaviconSeeder.seedFavicons(for: sites)
         }
-        fireTopSitesPickerPixels(for: sites.map { TopSitesPickerSitePixel.Site(rawValue: $0.id) ?? .other })
-    }
-
-    /// The count always goes out; which sites were picked only while privacy allows it, one pixel per site.
-    private func fireTopSitesPickerPixels(for pickedSites: [TopSitesPickerSitePixel.Site]) {
-        guard !pickedSites.isEmpty else { return }
-        onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: pickedSites.count)))
-        guard featureFlagger.isFeatureOn(.onboardingFavoritesStepSitePixels) else { return }
-        for site in pickedSites {
-            pixelFiring?.fire(TopSitesPickerSitePixel.sitePicked(site), frequency: .uniqueByNameAndParameters)
+        if !sites.isEmpty {
+            onboardingSharedPixelHandler.fire(.topSitesPicker(.clicked(siteCount: sites.count)))
         }
     }
 

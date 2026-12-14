@@ -239,13 +239,15 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Option to install Chrome extension during onboarding (DMG only)
     case onboardingChromeExtension
 
+    /// Shows the browser colour picker in the onboarding customization step.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
+    case onboardingBrowserColorExperiment
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
 
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
-
-    case onboardingFavoritesStepSitePixels
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
@@ -1244,4 +1246,5 @@ public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature
     case protonPass
     case dashlane
     case nordPass
+    case roboForm
 }

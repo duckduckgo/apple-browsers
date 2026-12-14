@@ -39,16 +39,16 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216010708822357
     case onboardingChromeExtension
 
+    /// Shows the browser colour picker in the onboarding customization step.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
+    case onboardingBrowserColorExperiment
+
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
 
     /// Onboarding step that adds popular sites to favorites, as an A/B experiment for users with fewer than 5 favorites
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
-
-    /// Temporary: one pixel per site picked on the onboarding top sites picker, pending privacy approval
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221170381632708
-    case onboardingFavoritesStepSitePixels
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
@@ -797,6 +797,12 @@ public enum FeatureFlag: String, CaseIterable {
 
 extension FeatureFlag: FeatureFlagDescribing {
 
+    /// Cohorts for the onboarding browser colour experiment: only treatment sees the colour picker.
+    public enum OnboardingBrowserColorCohort: String, FeatureFlagCohortDescribing {
+        case control
+        case treatment
+    }
+
     /// Cohorts for the onboarding favorites step experiment: only treatment sees the step
     public enum OnboardingFavoritesStepCohort: String, FeatureFlagCohortDescribing {
         case control
@@ -845,6 +851,13 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appRebranding))
         case .onboardingChromeExtension:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension))
+        case .onboardingBrowserColorExperiment:
+            Config(
+                defaultValue: .disabled,
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingBrowserColorExperiment),
+                cohortType: OnboardingBrowserColorCohort.self,
+                category: .other
+            )
         case .onboardingSearchOrChat:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingSearchOrChat))
         case .onboardingFavoritesStepExperiment:
@@ -853,8 +866,6 @@ extension FeatureFlag: FeatureFlagDescribing {
                 source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepExperiment),
                 cohortType: OnboardingFavoritesStepCohort.self
             )
-        case .onboardingFavoritesStepSitePixels:
-            Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingFavoritesStepSitePixels))
         case .onboardingSegmentedExperiment:
             Config(
                 defaultValue: .internalOnlyWithCohort(OnboardingSegmentedCohort.control),

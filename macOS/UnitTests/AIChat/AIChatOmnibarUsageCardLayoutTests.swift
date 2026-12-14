@@ -54,7 +54,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     // MARK: - Send button
 
     func testWhenTheDisclaimerShowsOnAnEmptyInputThenSendIsADisabledAskUntilTyping() throws {
-        let container = loadContainer(requiresTermsOfService: true, voiceChatAccess: true)
+        let container = loadContainer(requiresTermsOfService: true)
         let sendButton = try XCTUnwrap(submitButton(in: container.view))
 
         XCTAssertEqual(sendButton.title, UserText.aiChatAskButtonTitle, "Ask stands in for the voice button")
@@ -68,7 +68,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     }
 
     func testWhenNoDisclaimerShowsOnAnEmptyInputThenSendIsTheVoiceButton() throws {
-        let container = loadContainer(requiresTermsOfService: false, voiceChatAccess: true)
+        let container = loadContainer(requiresTermsOfService: false)
         let sendButton = try XCTUnwrap(submitButton(in: container.view))
 
         XCTAssertEqual(sendButton.title, "")
@@ -320,11 +320,9 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
     // MARK: - Assembly
 
     private func loadContainer(requiresTermsOfService: Bool,
-                               voiceChatAccess: Bool = false,
                                featureFlagger: MockFeatureFlagger = MockFeatureFlagger(),
                                launcherPromo: DuckAiLauncherPromo? = nil) -> AIChatOmnibarContainerViewController {
         featureFlagger.featuresStub[FeatureFlag.aiChatNativeTermsOfService.rawValue] = requiresTermsOfService
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarVoiceChatAccess.rawValue] = voiceChatAccess
         let appearancePreferences = AppearancePreferences(
             persistor: AppearancePreferencesPersistorMock(),
             privacyConfigurationManager: MockPrivacyConfigurationManager(),

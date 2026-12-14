@@ -352,12 +352,6 @@ final class AIChatOmnibarController {
         return subscriptionManager.isUserEligibleForFreeTrial()
     }
 
-    /// Whether 1-click voice-chat access in the omnibar is available. When disabled, the submit
-    /// button keeps its legacy "arrow / disabled when empty" behavior.
-    var isVoiceChatAccessEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarVoiceChatAccess)
-    }
-
     /// Whether the omnibar's tab picker (Attach Page Content) is available.
     /// Requires both `aiChatPageContext` (the underlying extraction pipeline) and
     /// `aiChatOmnibarAttachMoreTabs` (the omnibar surface gate).

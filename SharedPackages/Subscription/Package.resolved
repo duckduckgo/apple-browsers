@@ -1,13 +1,13 @@
 {
-  "originHash" : "0e872a2ff26bcb4fd0bd27c4dff20f5ffc85845df27ef3019cc3ef9296fff2ab",
+  "originHash" : "cedb17ee3f6007ff090883834b9d2d1d34c3094d5c29e1c6d63ef94ff119843b",
   "pins" : [
     {
       "identity" : "jwt-kit",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/federicocappelli/jwt-kit.git",
+      "location" : "https://github.com/vapor/jwt-kit.git",
       "state" : {
-        "branch" : "lower-macos-12",
-        "revision" : "4df231dd187d198a5beef2d935e329248945b2c6"
+        "revision" : "d68e5414a46b14afd293e454b34a4da28d9848a5",
+        "version" : "5.9.2"
       }
     },
     {

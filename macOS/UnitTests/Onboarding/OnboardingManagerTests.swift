@@ -78,24 +78,7 @@ class OnboardingManagerTests: XCTestCase {
         chromeExtensionInstaller = MockThirdPartyBrowserExtensionInstalling()
         featureFlagger = MockFeatureFlagger()
         personalizationManager = MockOnboardingPersonalizationManager()
-        manager = OnboardingActionsManager(
-            navigationDelegate: navigationDelegate,
-            pathStarter: { [unowned self] in self.pathStarter },
-            dockCustomization: dockCustomization,
-            defaultBrowserProvider: defaultBrowserProvider,
-            appearancePreferences: appearancePreferences,
-            startupPreferences: startupPreferences,
-            dataImportProvider: importProvider,
-            bookmarkManager: MockBookmarkManager(),
-            aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
-            featureFlagger: featureFlagger,
-            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
-            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
-            regionCode: { "GB" },
-            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
-            chromeExtensionInstaller: chromeExtensionInstaller,
-            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
-        )
+        manager = makeManager(featureFlagger: featureFlagger)
     }
 
     override func tearDown() {
@@ -151,7 +134,105 @@ class OnboardingManagerTests: XCTestCase {
     func testConfiguration_EnrolsInSegmentedExperiment() {
         _ = manager.configuration
 
-        XCTAssertEqual(featureFlagger.resolveCohortFlagRawValues, [FeatureFlag.onboardingSegmentedExperiment.rawValue])
+        XCTAssertTrue(featureFlagger.resolveCohortFlagRawValues.contains(FeatureFlag.onboardingSegmentedExperiment.rawValue))
+    }
+
+    @MainActor
+    func testConfiguration_WhenBrowserColorFlagOff_OmitsCustomizeAndDoesNotEnroll() throws {
+        let (manager, _, store) = try makeBrowserColorManager(isEnabled: false)
+
+        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
+    }
+
+    @MainActor
+    func testConfiguration_WhenBrowserColorControl_EnrollsAndOmitsCustomize() throws {
+        let (manager, _, store) = try makeBrowserColorManager(cohort: .control)
+
+        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "control")
+    }
+
+    @MainActor
+    func testConfiguration_WhenBrowserColorCohortIsUnavailable_OmitsCustomize() throws {
+        let (manager, _, store) = try makeBrowserColorManager(cohort: nil)
+
+        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
+    }
+
+    @MainActor
+    func testConfiguration_WhenBrowserColorTreatment_SendsRowsAndCurrentColorWithoutChangingAppearance() throws {
+        let (manager, _, store) = try makeBrowserColorManager()
+        let appearance = appearancePreferences.themeAppearance
+        let colors: [(ThemeName, String)] = [
+            (.default, "default"), (.coolGray, "coolGray"), (.slateBlue, "slateBlue"), (.green, "green"),
+            (.violet, "violet"), (.rose, "rose"), (.orange, "orange"), (.desert, "desert")
+        ]
+
+        for (color, expectedVariant) in colors {
+            appearancePreferences.themeName = color
+
+            XCTAssertEqual(manager.configuration.stepDefinitions.customize, Customize(
+                rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
+                themeVariant: expectedVariant
+            ))
+            XCTAssertEqual(appearancePreferences.themeName, color)
+            XCTAssertEqual(appearancePreferences.themeAppearance, appearance)
+        }
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "treatment")
+    }
+
+    @MainActor
+    func testConfiguration_WhenBrowserColorFlagChanges_OnlyShowsCustomizeWhileEnabled() throws {
+        let (manager, configManager, store) = try makeBrowserColorManager(isEnabled: false)
+
+        for isEnabled in [false, true, false] {
+            configManager.privacyConfig = try browserColorPrivacyConfig(isEnabled: isEnabled)
+
+            XCTAssertEqual(manager.configuration.stepDefinitions.customize != nil, isEnabled)
+        }
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]?.cohortID, "treatment")
+    }
+
+    @MainActor
+    func testConfiguration_WhenOnboardingFinished_DoesNotEnrollInBrowserColorExperiment() throws {
+        let (manager, _, store) = try makeBrowserColorManager()
+        OnboardingActionsManager.isOnboardingFinished = true
+
+        XCTAssertNil(manager.configuration.stepDefinitions.customize)
+        XCTAssertNil(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue])
+    }
+
+    @MainActor
+    func testConfiguration_WhenBrowserColorTreatmentResumes_KeepsAssignment() throws {
+        let (manager, _, store) = try makeBrowserColorManager()
+        XCTAssertNil(store.experiments)
+        let firstConfiguration = manager.configuration
+        let firstAssignment = store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue]
+        let resumedConfiguration = manager.configuration
+
+        XCTAssertNotNil(firstConfiguration.stepDefinitions.customize)
+        XCTAssertEqual(resumedConfiguration, firstConfiguration)
+        XCTAssertEqual(store.experiments?[FeatureFlag.onboardingBrowserColorExperiment.rawValue], firstAssignment)
+    }
+
+    @MainActor
+    func testConfiguration_WhenSegmentedTreatment_AlsoSendsBrowserColorCustomization() throws {
+        let (manager, _, _) = try makeBrowserColorManager(segmentedCohort: .treatment)
+
+        let configuration = manager.configuration
+
+        XCTAssertNotNil(configuration.paths)
+        XCTAssertTrue(configuration.paths?.downloadReason.values.allSatisfy { $0.steps.contains("customize") } == true)
+        XCTAssertEqual(configuration.stepDefinitions.customize?.rows, ["bookmarks", "session-restore", "home-shortcut", "theme"])
+    }
+
+    @MainActor
+    func testConfiguration_WhenTreatmentIsLocallyOverridden_ShowsCustomizeWhileRemoteFlagIsOff() throws {
+        let (manager, _, _) = try makeBrowserColorManager(isEnabled: false, cohortOverride: "treatment")
+
+        XCTAssertNotNil(manager.configuration.stepDefinitions.customize)
     }
 
     func testConfiguration_WhenSegmentedControl_SendsDefaultStepsWithoutPaths() {
@@ -1108,6 +1189,112 @@ class OnboardingManagerTests: XCTestCase {
         XCTAssertNil(bookmarkManager.updateBookmarkCalled)
         XCTAssertEqual(onboardingSharedPixelHandler.eventsReceived, [.topSitesPicker(.clicked(siteCount: 1))])
     }
+}
+
+@MainActor
+private extension OnboardingManagerTests {
+
+    func makeManager(featureFlagger: FeatureFlagger) -> OnboardingActionsManager {
+        OnboardingActionsManager(
+            navigationDelegate: navigationDelegate,
+            pathStarter: { [unowned self] in self.pathStarter },
+            dockCustomization: dockCustomization,
+            defaultBrowserProvider: defaultBrowserProvider,
+            appearancePreferences: appearancePreferences,
+            startupPreferences: startupPreferences,
+            dataImportProvider: importProvider,
+            bookmarkManager: MockBookmarkManager(),
+            aiChatURL: { URL(string: "https://duckduckgo.com/?ia=chat&duckai=5")! },
+            featureFlagger: featureFlagger,
+            topSitesPickerExperiment: TopSitesPickerExperiment(featureFlagger: MockFeatureFlagger(), bookmarkManager: MockBookmarkManager()),
+            topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
+            regionCode: { "GB" },
+            onboardingSharedPixelHandler: onboardingSharedPixelHandler,
+            chromeExtensionInstaller: chromeExtensionInstaller,
+            makePersonalizationManager: { [personalizationManager] in personalizationManager! }
+        )
+    }
+
+    func makeBrowserColorManager(
+        isEnabled: Bool = true,
+        cohort: FeatureFlag.OnboardingBrowserColorCohort? = .treatment,
+        segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil,
+        cohortOverride: String? = nil
+    ) throws -> (OnboardingActionsManager, MockPrivacyConfigurationManager, BrowserColorExperimentStore) {
+        let config = try browserColorPrivacyConfig(isEnabled: isEnabled, cohort: cohort, segmentedCohort: segmentedCohort)
+        let configManager = MockPrivacyConfigurationManager(privacyConfig: config)
+        let store = BrowserColorExperimentStore()
+        let experimentManager = ExperimentCohortsManager(store: store, randomizer: { _ in 0 }, fireCohortAssigned: { _, _ in })
+        let overrides = FeatureFlagLocalOverrides(
+            keyValueStore: MockKeyValueStore(),
+            actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>()
+        )
+        if let cohortOverride {
+            overrides.setExperimentCohortOverride(for: FeatureFlag.onboardingBrowserColorExperiment, cohort: cohortOverride)
+        }
+
+        let previousMode = ProcessInfo.processInfo.environment["TESTS_FEATUREFLAGGER_MODE"]
+        setenv("TESTS_FEATUREFLAGGER_MODE", "1", 1)
+        defer {
+            if let previousMode {
+                setenv("TESTS_FEATUREFLAGGER_MODE", previousMode, 1)
+            } else {
+                unsetenv("TESTS_FEATUREFLAGGER_MODE")
+            }
+        }
+        let flagger = DefaultFeatureFlagger(
+            internalUserDecider: MockInternalUserDecider(),
+            privacyConfigManager: configManager,
+            localOverrides: overrides,
+            allowOverrides: { true },
+            experimentManager: experimentManager,
+            for: FeatureFlag.self,
+            clearOverridesForNonInternalUser: false
+        )
+        return (makeManager(featureFlagger: flagger), configManager, store)
+    }
+
+    func browserColorPrivacyConfig(
+        isEnabled: Bool,
+        cohort: FeatureFlag.OnboardingBrowserColorCohort? = .treatment,
+        segmentedCohort: FeatureFlag.OnboardingSegmentedCohort? = nil
+    ) throws -> AppPrivacyConfiguration {
+        let json = """
+        {
+            "features": {
+                "macOSBrowserConfig": {
+                    "state": "enabled",
+                    "features": {
+                        "onboardingBrowserColorExperiment": {
+                            "state": "\(isEnabled ? "enabled" : "disabled")",
+                            "cohorts": [
+                                {"name": "control", "weight": \(cohort == .control ? 1 : 0)},
+                                {"name": "treatment", "weight": \(cohort == .treatment ? 1 : 0)}
+                            ]
+                        },
+                        "onboardingSegmentedExperiment": {
+                            "state": "\(segmentedCohort == nil ? "disabled" : "enabled")",
+                            "cohorts": [
+                                {"name": "control", "weight": \(segmentedCohort == .control ? 1 : 0)},
+                                {"name": "treatment", "weight": \(segmentedCohort == .treatment ? 1 : 0)}
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+        """
+        return AppPrivacyConfiguration(
+            data: try PrivacyConfigurationData(data: Data(json.utf8)),
+            identifier: "onboarding-browser-color-tests",
+            localProtection: MockDomainsProtectionStore(),
+            internalUserDecider: MockInternalUserDecider()
+        )
+    }
+}
+
+private final class BrowserColorExperimentStore: ExperimentsDataStoring {
+    var experiments: Experiments?
 }
 
 // MARK: - Chrome extension install test helpers

@@ -214,7 +214,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
         let stepDefinitions = StepDefinitions(
             systemSettings: systemSettings,
-            getStarted: GetStarted(options: getStartedOptions)
+            getStarted: GetStarted(options: getStartedOptions),
+            customize: customizeConfiguration()
         )
         let preferredLocale = Bundle.main.preferredLocalizations.first ?? "en"
         var env: String
@@ -235,6 +236,18 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                                        region: regionCode(),
                                        platform: platform,
                                        paths: flow.paths)
+    }
+
+    /// Enrols unfinished onboarding when the page asks for `init`; the framework reuses an existing cohort on resume.
+    private func customizeConfiguration() -> Customize? {
+        guard !Self.isOnboardingFinished else { return nil }
+        let cohort = featureFlagger.resolveCohort(for: FeatureFlag.onboardingBrowserColorExperiment) as? FeatureFlag.OnboardingBrowserColorCohort
+        guard cohort == .treatment else { return nil }
+
+        return Customize(
+            rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
+            themeVariant: appearancePreferences.themeName.rawValue
+        )
     }
 
     /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.

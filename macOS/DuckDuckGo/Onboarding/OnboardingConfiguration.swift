@@ -45,6 +45,12 @@ struct OnboardingPath: Codable, Equatable {
 struct StepDefinitions: Codable, Equatable {
     var systemSettings: SystemSettings
     var getStarted: GetStarted
+    var customize: Customize?
+}
+
+struct Customize: Codable, Equatable {
+    var rows: [String]
+    var themeVariant: String?
 }
 
 struct GetStarted: Codable, Equatable {

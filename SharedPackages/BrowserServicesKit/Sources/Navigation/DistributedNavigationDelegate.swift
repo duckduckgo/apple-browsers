@@ -27,6 +27,7 @@ public final class DistributedNavigationDelegate: NSObject {
 
     internal var responders = ResponderChain()
     private var customDelegateMethodHandlers = [Selector: any AnyResponderRef]()
+    private let releasedHandlerMessageSink = ReleasedHandlerMessageSink()
 
     /// approved navigation before `navigationDidStart` event received (useful for authentication challenge and redirect events)
     @MainActor
@@ -1161,7 +1162,7 @@ extension DistributedNavigationDelegate {
         guard let handler = customDelegateMethodHandlers[selector] else { return nil }
         // WebKit caches `responds(to:)` when the delegate is set, so it keeps sending
         // the message after a weak handler is released; returning nil would crash.
-        return handler.responder ?? ReleasedHandlerMessageSink.shared
+        return handler.responder ?? releasedHandlerMessageSink
     }
 
     private func returnsVoid(_ selector: Selector, in object: NSObject?) -> Bool {
@@ -1177,8 +1178,6 @@ extension DistributedNavigationDelegate {
 /// Its no-op method ignores the arguments, which is only safe for methods returning Void,
 /// so `registerCustomDelegateMethodHandler` asserts that.
 private final class ReleasedHandlerMessageSink: NSObject {
-
-    static let shared = ReleasedHandlerMessageSink()
 
     override class func resolveInstanceMethod(_ selector: Selector!) -> Bool {
         let noop: @convention(block) (AnyObject) -> Void = { _ in }

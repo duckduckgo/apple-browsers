@@ -260,6 +260,15 @@ protocol TabDelegate: AnyObject {
 
     /// The page became translated, or stopped being translated.
     func tabDidChangePageTranslationState(_ tab: TabViewController)
+
+    /// Reader became available or unavailable, opened or closed, or its look changed.
+    func tabDidChangeReaderModeState(_ tab: TabViewController)
+
+    /// The banner went by unused, or the user left Reader: the ☰ tip may show.
+    func tabDidRequestReaderModeTip(_ tab: TabViewController)
+
+    /// The ☰ menu's Reader Mode row was tapped.
+    func tabDidRequestReaderModeSheet(_ tab: TabViewController)
 }
 
 extension TabDelegate {
@@ -297,5 +306,11 @@ extension TabDelegate {
     func tabIsShowingOtherPrompt(_ tab: TabViewController) -> Bool { false }
 
     func tabDidChangePageTranslationState(_ tab: TabViewController) {}
+
+    func tabDidChangeReaderModeState(_ tab: TabViewController) {}
+
+    func tabDidRequestReaderModeTip(_ tab: TabViewController) {}
+
+    func tabDidRequestReaderModeSheet(_ tab: TabViewController) {}
 
 }

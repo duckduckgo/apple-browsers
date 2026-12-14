@@ -253,7 +253,7 @@ extension BrowsingMenuModel {
         let image: UIImage
         let showNotificationDot: Bool
         let customDotColor: UIColor?
-        let detail: Detail?
+        var detail: Detail?
         let action: () -> Void
         let tag: Tag?
         let accessibilityIdentifier: String?
@@ -279,6 +279,15 @@ extension BrowsingMenuModel {
             case text(String)
             case badge(String)
             case count(Int)
+            /// A chevron: the row opens another sheet.
+            case disclosure
+        }
+
+        /// The same row with a chevron, for rows that open another sheet.
+        func withDisclosure() -> Entry {
+            var entry = self
+            entry.detail = .disclosure
+            return entry
         }
 
         /// New tabs bring their own transition, so the menu gets out of the way at once.
@@ -396,6 +405,10 @@ private struct MenuRowButton: View {
                         BadgeView(text: string)
                     case .count(let count):
                         CountBadge(count: count)
+                    case .disclosure:
+                        Image(uiImage: DesignSystemImages.Glyphs.Size16.chevronRight)
+                            .renderingMode(.template)
+                            .foregroundStyle(Color(designSystemColor: .iconsSecondary))
                     }
                 }
             }

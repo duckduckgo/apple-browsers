@@ -36,8 +36,16 @@ final class LongPressBarMenuBuilder {
         let isPrivacyProtectionEnabled: Bool
         let onShare: () -> Void
         let onCopy: (URL) -> Void
+        /// Reader Mode prototype: present on readable pages only.
+        var readerMode: ReaderModeItem? = nil
         let onMoveAddressBar: () -> Void
         let onCloseTab: () -> Void
+    }
+
+    struct ReaderModeItem {
+        let isReading: Bool
+        let isEnabled: Bool
+        let onToggle: () -> Void
     }
 
     private let pixelFiring: (any PixelKitFiring)?
@@ -62,6 +70,16 @@ final class LongPressBarMenuBuilder {
                 UIAction(title: copyTitle, image: Glyphs.link) { [weak self] _ in
                     self?.pixelFiring?.fire(Pixel.Event.longPressBarActionCopy, frequency: .dailyAndCount)
                     context.onCopy(url)
+                },
+            ]))
+        }
+
+        if let reader = context.readerMode {
+            sections.append(UIMenu(title: "", options: .displayInline, children: [
+                UIAction(title: reader.isReading ? ReaderModeText.hide : ReaderModeText.show,
+                         image: ReaderModeGlyph.reader,
+                         attributes: reader.isEnabled ? [] : [.disabled]) { _ in
+                    reader.onToggle()
                 },
             ]))
         }

@@ -62,6 +62,11 @@ protocol BrowsingMenuEntryBuilding: AnyObject {
     func makeYouTubeAdBlockToggleEntry() -> BrowsingMenuEntry?
     func makeSendInternalFeedbackEntry() -> BrowsingMenuEntry?
     func makeTranslateEntry() -> BrowsingMenuEntry?
+    func makeReaderModeEntry() -> BrowsingMenuEntry?
+}
+
+extension BrowsingMenuEntryBuilding {
+    func makeReaderModeEntry() -> BrowsingMenuEntry? { nil }
 }
 
 protocol BrowsingMenuBuilding: AnyObject {

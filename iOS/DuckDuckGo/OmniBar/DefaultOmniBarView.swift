@@ -45,6 +45,9 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     var textField: TextFieldWithInsets! { searchAreaView.textField }
     var privacyInfoContainer: PrivacyInfoContainerView! { searchAreaView.privacyInfoContainer }
+    var readerModeButtons: (reader: UIButton, aa: BrowserChromeButton, leadingAa: BrowserChromeButton) {
+        (searchAreaView.readerButton, searchAreaView.readerAaButton, searchAreaView.leadingReaderAaButton)
+    }
     var notificationContainer: OmniBarNotificationContainerView! { searchAreaView.notificationContainer }
     var searchLoupe: UIView! { searchAreaView.loupeIconView }
     var dismissButton: UIButton! { searchAreaView.dismissButtonView }

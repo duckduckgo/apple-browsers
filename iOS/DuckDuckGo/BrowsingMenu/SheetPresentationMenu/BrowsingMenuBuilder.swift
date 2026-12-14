@@ -159,6 +159,7 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
                     .init(bookmarkEntries.bookmark),
                     .init(bookmarkEntries.favorite, tag: .favorite),
                     .init(entryBuilder.makeShareEntry()),
+                    BrowsingMenuModel.Entry(entryBuilder.makeReaderModeEntry())?.withDisclosure(),
                     .init(entryBuilder.makeFindInPageEntry()),
                     .init(entryBuilder.makeZoomEntry()),
                     .init(entryBuilder.makeDesktopSiteEntry())
@@ -171,7 +172,8 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
                 let bookmarkGroupItems: [BrowsingMenuModel.Entry] = [
                     .init(bookmarkEntries.bookmark),
                     .init(bookmarkEntries.favorite, tag: .favorite),
-                    .init(entryBuilder.makeShareEntry())
+                    .init(entryBuilder.makeShareEntry()),
+                    BrowsingMenuModel.Entry(entryBuilder.makeReaderModeEntry())?.withDisclosure()
                 ].compactMap { $0 }
                 sections.append(BrowsingMenuModel.Section(items: bookmarkGroupItems))
             }

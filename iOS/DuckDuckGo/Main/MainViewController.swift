@@ -234,7 +234,7 @@ class MainViewController: UIViewController {
     private var launchTabObserver: LaunchTabNotification.Observer?
     private var isMenuAlertVisible: Bool?
     /// Rebuilds the open website menu from its tab, so a row reflects a change while the menu is on screen.
-    private var refreshOpenBrowsingMenu: (() -> Void)?
+    var refreshOpenBrowsingMenu: (() -> Void)?
     private weak var sitePermissionAnimationTab: TabViewController?
     var isNewTabPageVisible: Bool {
         newTabPageViewController != nil
@@ -3935,6 +3935,7 @@ class MainViewController: UIViewController {
         bindAIChatChromeChipToCurrentTab()
         refreshDuckAIAddressBarMenu(type: duckAIAddressBarMenuType(for: currentTab))
         viewCoordinator.omniBar.refreshFireMode(fireMode: isCurrentTabFireTab())
+        refreshReaderModeChrome()
         // A fresh NTP has no `TabViewController` yet; drive UTI from the tab model so fire-mode still applies.
         unifiedToggleInputCoordinator?.updateIsFireTab(isCurrentTabFireTab())
 
@@ -7401,6 +7402,12 @@ extension MainViewController: OmniBarDelegate {
             },
             onCopy: { [weak self] url in
                 self?.currentTab?.onCopyAction(forUrl: url)
+            },
+            readerMode: currentTab.flatMap { tab in
+                guard tab.readerMode.isEnabled, tab.readerMode.state.isReadable else { return nil }
+                return .init(isReading: tab.readerMode.state.isReading, isEnabled: !tab.readerMode.isTranslating) { [weak tab] in
+                    tab?.readerMode.toggle()
+                }
             },
             onMoveAddressBar: { [weak self] in
                 if self?.isFloatingUIEnabled == true {

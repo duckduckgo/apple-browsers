@@ -77,6 +77,14 @@ class OmniBarViewController: UIViewController, OmniBar {
     }
 
     // MARK: - State
+    var readerModeDisplay = ReaderModeOmniBarDisplay() {
+        didSet {
+            guard readerModeDisplay != oldValue else { return }
+            // Re-run the state's own visibility rules, so Reload comes back when Aa goes.
+            refreshState(state)
+        }
+    }
+
     private(set) lazy var state: OmniBarState = SmallOmniBarState.HomeNonEditingState(dependencies: dependencies, isLoading: false)
 
     var isExpandedPhone: Bool = false
@@ -776,6 +784,7 @@ class OmniBarViewController: UIViewController, OmniBar {
         barView.isAIChatButtonHidden = !state.showAIChatButton
         barView.isFireButtonHidden = !isExpandedPhone
         barView.isTabSwitcherButtonHidden = !isExpandedPhone
+        applyReaderModeDisplay()
 
         if let expandable = expandableBarView {
             expandable.isExternalRefreshButtonHidden = isExpandedPhone || !state.showRefreshOutsideAddressBar

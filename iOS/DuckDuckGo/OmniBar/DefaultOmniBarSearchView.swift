@@ -48,6 +48,10 @@ final class DefaultOmniBarSearchView: UIView {
     let separatorView = URLSeparatorView()
 
     let reloadButton = BrowserChromeButton()
+    // Reader Mode prototype: the Reader button sits in the shield's place; Aa takes Reload's place on iPhone and follows the Reader button on iPad.
+    let readerButton = UIButton(configuration: .plain())
+    let readerAaButton = BrowserChromeButton()
+    let leadingReaderAaButton = BrowserChromeButton()
     let clearButton = BrowserChromeButton(.secondary)
 
     let customizableButton = BrowserChromeButton()
@@ -123,10 +127,13 @@ final class DefaultOmniBarSearchView: UIView {
         mainStackView.addArrangedSubview(trailingItemsContainer)
 
         mainStackView.addSubview(privacyInfoContainer)
+        privacyInfoContainer.addSubview(readerButton)
+        mainStackView.insertArrangedSubview(leadingReaderAaButton, at: 1)
 
         trailingItemsContainer.addArrangedSubview(clearButton)
         trailingItemsContainer.addArrangedSubview(voiceSearchButton)
         trailingItemsContainer.addArrangedSubview(reloadButton)
+        trailingItemsContainer.addArrangedSubview(readerAaButton)
         trailingItemsContainer.addArrangedSubview(cancelButton)
         trailingItemsContainer.addArrangedSubview(customizableButton)
         trailingItemsContainer.addArrangedSubview(separatorView)
@@ -169,6 +176,10 @@ final class DefaultOmniBarSearchView: UIView {
             privacyInfoContainer.centerYAnchor.constraint(equalTo: leftIconContainer.centerYAnchor),
             privacyInfoContainer.widthAnchor.constraint(equalToConstant: 28),
             privacyInfoContainer.heightAnchor.constraint(equalToConstant: 28),
+            readerButton.centerXAnchor.constraint(equalTo: privacyInfoContainer.centerXAnchor),
+            readerButton.centerYAnchor.constraint(equalTo: privacyInfoContainer.centerYAnchor),
+            readerButton.widthAnchor.constraint(equalToConstant: 44),
+            readerButton.heightAnchor.constraint(equalToConstant: 44),
 
             modeToggleContainer.heightAnchor.constraint(equalToConstant: 44),
             modeToggleView.leadingAnchor.constraint(equalTo: modeToggleContainer.leadingAnchor, constant: 8),
@@ -237,6 +248,18 @@ final class DefaultOmniBarSearchView: UIView {
 
         reloadButton.setImage(DesignSystemImages.Glyphs.Size24.reload)
         DefaultOmniBarView.setUpCommonProperties(for: reloadButton)
+
+        readerButton.translatesAutoresizingMaskIntoConstraints = false
+        readerButton.isHidden = true
+        readerButton.accessibilityIdentifier = "ReaderMode.button"
+        for button in [readerAaButton, leadingReaderAaButton] {
+            button.setImage(ReaderModeGlyph.aa)
+            DefaultOmniBarView.setUpCommonProperties(for: button)
+            button.isHidden = true
+            button.accessibilityLabel = ReaderModeText.textSize
+        }
+        readerAaButton.accessibilityIdentifier = "ReaderMode.aa"
+        leadingReaderAaButton.accessibilityIdentifier = "ReaderMode.aa"
 
         clearButton.setImage(DesignSystemImages.Glyphs.Size24.closeCircleSmall)
         DefaultOmniBarView.setUpCommonProperties(for: clearButton)

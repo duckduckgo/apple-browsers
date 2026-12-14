@@ -73,6 +73,10 @@ extension DebugScreensViewModel {
             .view(title: "NTP Greeting", { d in
                 DaxGreetingDebugView(greeting: d.daxGreetingDebugging)
             }),
+            .action(title: "Reset Reader Mode", { _ in
+                ReaderModeSettings.shared.resetForDebug()
+                ActionMessageView.present(message: "Reader Mode's look, banner, tip and open count were reset")
+            }),
             .action(title: "Reset TipKit", { d in
                 d.tipKitUIActionHandler.resetTipKitTapped()
             }),

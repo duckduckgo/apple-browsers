@@ -875,6 +875,9 @@ class TabViewController: UIViewController {
         if let script = userScripts?.aiChatUserScript { browserToolsService?.sourceWillDisappear(script) }
     }
 
+    lazy var readerMode = ReaderModeTabController(tab: self)
+    var isTranslationBannerShowing: Bool { translationBannerPresenter.isPresented }
+
     var pageTranslationOfferProvider: PageTranslationOfferProvider?
     private var pageTranslationInstrumentation: WebPageTranslationInstrumenting? { pageTranslationOfferProvider?.instrumentation }
     private lazy var translationBannerPresenter: TranslationBannerPresenter = {
@@ -1363,6 +1366,7 @@ class TabViewController: UIViewController {
         if translationBannerPresenter.isPresented {
             translationBannerPresenter.followAddressBar()
         }
+        readerMode.followAddressBar()
     }
 
     private func updateWebViewBottomConstraint(for barsVisibilityPercent: CGFloat) {
@@ -2261,6 +2265,7 @@ class TabViewController: UIViewController {
 
         guard let newURL = newURL else { return }
 
+        readerMode.urlDidChange(to: newURL)
         forgetRevertedTranslationIfLeavingPage(for: newURL)
         forgetDeclinedTranslationIfLeavingSite(for: newURL)
         forgetTranslationIfLeavingPage(for: newURL)
@@ -3097,6 +3102,7 @@ extension TabViewController: PageTranslationProgress {
         }
         rememberTranslatedPage(state)
         delegate?.tabDidChangePageTranslationState(self)
+        readerMode.translationStateDidChange()
     }
 
     /// Only on the tab the user is looking at; Retry is offered for this page only.
@@ -3186,6 +3192,7 @@ extension TabViewController: WKNavigationDelegate {
             browserToolsService?.ownerDidNavigate(tabID: tabModel.uid, url: webView.url)
             firstPaintCover.didCommit(navigation)
             signpostSearchCommit(url: webView.url)
+            readerMode.pageDidChange()
             pageTranslationBridge?.documentDidChange()
             // The old page's translation may still be running; the new page gets its own session.
             cancelPageTranslation()
@@ -3759,6 +3766,7 @@ extension TabViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === self.webView {
             firstPaintCover.didFinish(navigation)
+            readerMode.pageDidFinishLoading()
         }
         terminationReloadMonitor.didFinish()
         if isAITab, #available(iOS 26, *),

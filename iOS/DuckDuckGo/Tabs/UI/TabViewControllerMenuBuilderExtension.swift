@@ -1160,6 +1160,20 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         buildShareEntry(useSmallIcon: false)
     }
 
+    /// Always there on web pages while the prototype flag is on; dimmed where Reader can't show.
+    func makeReaderModeEntry() -> BrowsingMenuEntry? {
+        guard readerMode.isEnabled, validLink != nil else { return nil }
+        return .regular(name: ReaderModeText.readerMode,
+                        image: ReaderModeGlyph.reader,
+                        accessibilityIdentifier: "ReaderMode.menuRow",
+                        isEnabled: readerMode.state.isReadable && !readerMode.isTranslating,
+                        action: { [weak self] in
+            guard let self else { return }
+            ReaderModeSettings.shared.menuRowUsed = true
+            self.delegate?.tabDidRequestReaderModeSheet(self)
+        })
+    }
+
     func makeCopyLinkEntry() -> BrowsingMenuEntry? {
         guard let link = validLink else { return nil }
         return buildCopyLinkEntry(for: link.url)

@@ -67,6 +67,10 @@ protocol OmniBarDelegate: AnyObject {
 
     func onRefreshPressed()
 
+    func onReaderModeButtonPressed()
+
+    func onReaderModeAaPressed(sourceView: UIView)
+
     func onCustomizableButtonPressed()
 
     func onBackPressed()
@@ -160,6 +164,10 @@ protocol OmniBarDelegate: AnyObject {
 }
 
 extension OmniBarDelegate {
+
+    func onReaderModeButtonPressed() {}
+
+    func onReaderModeAaPressed(sourceView: UIView) {}
 
     func onOmniBarTextEdited(_ text: String) {
 

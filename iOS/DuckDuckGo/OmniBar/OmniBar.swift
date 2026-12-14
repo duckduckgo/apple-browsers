@@ -22,6 +22,7 @@ import PrivacyDashboard
 
 protocol OmniBar: AnyObject {
     var barView: any OmniBarView { get }
+    var readerModeDisplay: ReaderModeOmniBarDisplay { get set }
 
     var isBackButtonEnabled: Bool { get set }
     var isForwardButtonEnabled: Bool { get set }

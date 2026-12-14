@@ -19,6 +19,7 @@
 
 import Foundation
 import Core
+import PixelKit
 
 class WebJSAlert {
 
@@ -32,6 +33,7 @@ class WebJSAlert {
     let message: String
     private let alertType: JSAlertType
     private var handlerCalled = false
+    private let pixelFiring: PixelFiring?
 
     var text: String? {
         guard case .text(handler: _, defaultText: let defaultText) = alertType else { return nil }
@@ -43,14 +45,18 @@ class WebJSAlert {
         return true
     }
     
-    init(domain: String, message: String, alertType: WebJSAlert.JSAlertType) {
+    init(domain: String, message: String, alertType: WebJSAlert.JSAlertType, pixelFiring: PixelFiring? = PixelKit.shared) {
         self.domain = domain
         self.message = message
         self.alertType = alertType
+        self.pixelFiring = pixelFiring
     }
 
     func complete(with result: Bool, text: String?) {
-        guard !handlerCalled else { return }
+        guard !handlerCalled else {
+            pixelFiring?.fire(WebJSAlertPixel.duplicateCompletion, frequency: .dailyAndCount)
+            return
+        }
         handlerCalled = true
 
         switch alertType {
@@ -64,6 +70,7 @@ class WebJSAlert {
     }
 
     deinit {
+        guard !handlerCalled else { return }
         complete(with: false, text: nil)
     }
 

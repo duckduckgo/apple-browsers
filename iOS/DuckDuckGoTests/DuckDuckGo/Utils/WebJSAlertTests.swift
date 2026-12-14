@@ -18,6 +18,7 @@
 //
 
 import Testing
+@_spi(Testing) import PixelKit
 @testable import DuckDuckGo
 
 @Suite("Web JS alert completion")
@@ -27,32 +28,38 @@ struct WebJSAlertTests {
     @Test("Completing more than once calls the handler only once", .timeLimit(.minutes(1)))
     func completingTwiceCallsHandlerOnce() {
         var results: [Bool] = []
-        let alert = WebJSAlert(domain: "", message: "", alertType: .confirm(handler: { results.append($0) }))
+        let pixelFiring = PixelKitMock()
+        let alert = WebJSAlert(domain: "", message: "", alertType: .confirm(handler: { results.append($0) }), pixelFiring: pixelFiring)
 
         alert.complete(with: true, text: nil)
         alert.complete(with: false, text: nil)
 
         #expect(results == [true])
+        #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: WebJSAlertPixel.duplicateCompletion, frequency: .dailyAndCount)])
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Releasing without completing calls the handler with the fallback", .timeLimit(.minutes(1)))
     func releasingWithoutCompletingCallsFallback() {
         var results: [Bool] = []
-        _ = WebJSAlert(domain: "", message: "", alertType: .confirm(handler: { results.append($0) }))
+        let pixelFiring = PixelKitMock()
+        _ = WebJSAlert(domain: "", message: "", alertType: .confirm(handler: { results.append($0) }), pixelFiring: pixelFiring)
 
         #expect(results == [false])
+        #expect(pixelFiring.actualFireCalls.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Releasing after completing does not call the handler again", .timeLimit(.minutes(1)))
     func releasingAfterCompletingDoesNotCallAgain() {
         var results: [Bool] = []
-        var alert: WebJSAlert? = WebJSAlert(domain: "", message: "", alertType: .confirm(handler: { results.append($0) }))
+        let pixelFiring = PixelKitMock()
+        var alert: WebJSAlert? = WebJSAlert(domain: "", message: "", alertType: .confirm(handler: { results.append($0) }), pixelFiring: pixelFiring)
 
         alert?.complete(with: true, text: nil)
         alert = nil
 
         #expect(results == [true])
+        #expect(pixelFiring.actualFireCalls.isEmpty)
     }
 }

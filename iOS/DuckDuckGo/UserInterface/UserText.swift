@@ -3092,6 +3092,7 @@ public struct UserText {
             public static let addressBarModeSearchOnly = NotLocalizedString("onboarding.quickSetup.value.searchOnly", value: "Search", comment: "Value of the Address bar row when the address bar offers search only.")
             public static let addressBarPositionSheetTitle = NotLocalizedString("onboarding.quickSetup.addressBarPosition.title", value: "Where do you want your address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user picks the address bar position, top or bottom.")
             public static let addressBarPositionSheetFootnote = NotLocalizedString("onboarding.quickSetup.addressBarPosition.footnote", value: "You can make changes in Settings > Appearance.", comment: "Note below the address bar position choices on the returning-user onboarding screen. Settings > Appearance is where the position can be changed later.")
+            public static let addressBarModeSheetTitle = NotLocalizedString("onboarding.quickSetup.addressBarMode.title", value: "Want Search & AI chat in the address bar?", comment: "Title of the sheet on the returning-user onboarding screen where the user chooses between search only and a toggle between search and Duck.ai in the address bar.")
         }
 
         public enum BrowsersComparison {

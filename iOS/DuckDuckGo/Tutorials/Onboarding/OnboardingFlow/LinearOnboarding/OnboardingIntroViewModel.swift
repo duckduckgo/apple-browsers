@@ -292,7 +292,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func confirmQuickSetupAction() {
-        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: true)
+        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: quickSetupViewModel.enablesAIChatSearchInput)
         tutorialSettings.hasSkippedOnboarding = true
         OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
         contextualDaxDialogs.disableContextualDaxDialogs()

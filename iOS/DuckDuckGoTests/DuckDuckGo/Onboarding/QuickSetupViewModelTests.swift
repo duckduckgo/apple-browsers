@@ -110,11 +110,28 @@ struct QuickSetupViewModelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Add to Dock and Address bar open no sheet yet", .timeLimit(.minutes(1)), arguments: [QuickSetupItem.addToDock, .addressBarMode])
-    func otherRowsOpenNoSheet(item: QuickSetupItem) {
+    @Test("Picking Search only in the sheet shows Search on the row once the sheet closes", .timeLimit(.minutes(1)))
+    func addressBarModeFollowsSheetPick() {
+        let searchExperience = OnboardingSearchExperience(keyValueStore: MockKeyValueStore())
+        let sut = makeSUT(context: .iPhone, searchExperience: searchExperience)
+        #expect(sut.addressBarModeRow?.value == "Search & AI")
+
+        sut.rowTapped(.addressBarMode)
+        #expect(sut.presentedSheet == .addressBarMode)
+
+        sut.searchExperiencePickerViewModel.isSearchAndAIChatEnabled.wrappedValue = false
+        sut.presentedSheet = nil
+
+        #expect(sut.addressBarModeRow == QuickSetupRow(item: .addressBarMode, icon: .addressBarMode, value: "Search", isTappable: true))
+        #expect(!searchExperience.didEnableAIChatSearchInputDuringOnboarding)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Add to Dock opens no sheet yet", .timeLimit(.minutes(1)))
+    func addToDockOpensNoSheet() {
         let sut = makeSUT(context: .iPhone)
 
-        sut.rowTapped(item)
+        sut.rowTapped(.addToDock)
 
         #expect(sut.presentedSheet == nil)
     }
@@ -423,6 +440,10 @@ private extension QuickSetupContext {
 private extension QuickSetupViewModel {
     var shownAddressBarPositionRow: QuickSetupRow? {
         rows.first { $0.item == .addressBarPosition }
+    }
+
+    var addressBarModeRow: QuickSetupRow? {
+        rows.first { $0.item == .addressBarMode }
     }
 }
 

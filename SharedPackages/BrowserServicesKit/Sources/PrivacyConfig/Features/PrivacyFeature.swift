@@ -224,9 +224,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Autoplay policy control via WKWebpagePreferences
     case autoplayPolicy
 
-    /// Enables lazy reload for the more options menu
-    case lazyMenuRebuild
-
     case screenTimeCleaning
 
     /// Option to install Chrome extension during onboarding (DMG only)

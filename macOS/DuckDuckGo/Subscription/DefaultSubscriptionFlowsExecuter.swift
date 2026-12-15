@@ -180,6 +180,8 @@ public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting 
             subscriptionEventReporter.report(subscriptionActivationError: .missingEntitlements)
         case .internalError:
             assertionFailure("Internal error")
+        case .confirmationFailed(let confirmationError):
+            reportPurchaseFlowError(confirmationError)
         }
     }
 

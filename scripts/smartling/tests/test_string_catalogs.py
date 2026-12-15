@@ -466,6 +466,25 @@ class CheckExtractionTests(RepoTestCase):
 
         self.assertEqual(self.unsynced(derived_data), ['cancel'])
 
+    def test_passes_english_that_only_numbers_its_specifiers(self):
+        self.write(self.PATH, catalog({'tabs.of': {'localizations': {'en': unit('%1$lld of %2$lld')}}}))
+        self.compile(self.APP, self.PATH)
+        derived_data = self.build('String(localized: "tabs.of", defaultValue: "\\(a) of \\(b)")\n',
+                                  [('tabs.of', 1, '%lld of %lld')])
+
+        self.assertEqual(self.unsynced(derived_data), [])
+
+    def test_reports_a_key_the_code_uses_with_different_english(self):
+        self.write(self.PATH, catalog({'import': {'localizations': {'en': unit('Import Passwords')}}}))
+        self.compile(self.APP, self.PATH)
+        source = 'String(localized: "import", defaultValue: "Import Passwords")\nString(localized: "import", defaultValue: "Import From Another Browser")\n'
+        derived_data = self.build(source, [('import', 1, 'Import Passwords'), ('import', 2, 'Import From Another Browser')])
+
+        unsynced = string_catalogs.unsynced_strings(self.root, 'macOS', derived_data)
+
+        self.assertEqual([s['line'] for s in unsynced], [1, 2])
+        self.assertTrue(all('different English' in s['problem'] for s in unsynced))
+
     def test_reports_a_string_in_code_that_its_catalog_marks_stale(self):
         self.write(self.PATH, catalog({'Address': {'extractionState': 'stale', 'localizations': {'en': unit('Address')}}}))
         self.compile(self.APP, self.PATH)

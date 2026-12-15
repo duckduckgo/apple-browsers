@@ -353,20 +353,30 @@ def unsynced_strings(root: Path, platform: str, derived_data: Path) -> List[Dict
         raise ValueError(f'No build manifest with compiled String Catalogs in {derived_data}')
     real_root = Path(os.path.realpath(root))
     catalogs = {Path(os.path.realpath(root / path)): load(root / path) for path in platform_catalogs(root, platform)}
-    unsynced = []
+    strings = []
+    values: Dict[tuple, set] = {}
     for string in extracted_strings(derived_data):
-        owners = [path for path in owning_catalogs(string.pop('target'), compiled)
-                  if path in catalogs and path.stem == string['table']]
+        string['owners'] = tuple(sorted(path for path in owning_catalogs(string.pop('target'), compiled)
+                                        if path in catalogs and path.stem == string['table']))
+        strings.append(string)
+        if string['value'] is not None:
+            values.setdefault((string['owners'], string['key']), set()).add(explicit_positions(string['value']))
+    unsynced = []
+    for string in strings:
+        owners = string.pop('owners')
         entry = next((catalogs[path].get('strings', {}).get(string['key']) for path in owners
                       if string['key'] in catalogs[path].get('strings', {})), None)
         if not owners:
             string['problem'] = f"its target has no {string['table']}.xcstrings"
         elif entry is None or entry.get('extractionState') == 'stale':
             string['problem'] = f"it is missing from {string['table']}.xcstrings or marked stale there"
+        elif len(values.get((owners, string['key']), ())) > 1:
+            string['problem'] = "the code uses this key with different English values; give each its own key"
         else:
             english = source_localization(entry, string['key'], 'en')
             unit = english.get('stringUnit') if not english.get('variations') and not english.get('substitutions') else None
-            if string['value'] is None or unit is None or unit.get('value') == string['value']:
+            if string['value'] is None or unit is None or \
+                    explicit_positions(unit.get('value', '')) == explicit_positions(string['value']):
                 continue
             string['problem'] = f"its English in {string['table']}.xcstrings is \"{unit.get('value')}\", not the code's"
         source = Path(os.path.realpath(string['source']))

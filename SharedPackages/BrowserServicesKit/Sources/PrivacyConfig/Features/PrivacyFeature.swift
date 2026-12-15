@@ -581,9 +581,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case homepageChatSuggestions
 
-    /// Displays the Duck.ai shortcut in the iPad browser chrome (tabs bar).
-    case iPadChromeShortcut
-
     /// Single Duck.ai menu button in the iPad tabs bar.
     case iPadChromeMenuButton
 

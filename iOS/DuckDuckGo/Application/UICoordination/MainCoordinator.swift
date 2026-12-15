@@ -321,7 +321,6 @@ final class MainCoordinator {
             featureFlagger: featureFlagger
         )
         let aiChatAddressBarExperience = AIChatAddressBarExperience(
-            featureFlagger: featureFlagger,
             aiChatSettings: aiChatSettings,
             pendingOnboardingSearchInputChoice: { onboardingSearchExperienceSettingsResolver.deferredValue }
         )

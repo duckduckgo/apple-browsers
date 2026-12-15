@@ -7,7 +7,7 @@
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
         "branch" : "pr-releases/codex/ntp-attachment-error-telemetry",
-        "revision" : "9dcefab76d0b95f8260be89095b8a82119b3f2d0"
+        "revision" : "d0537f54312b13e5690b5b5a14645d9b288ac830"
       }
     },
     {

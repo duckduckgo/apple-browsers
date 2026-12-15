@@ -35,6 +35,7 @@ SEARCH_PATHS = {
 PATH_SEPARATOR = '~'
 POSITIONAL = re.compile(r'%(\d+)\$')
 SPECIFIER = re.compile(r'%(?:(\d+)\$)?([-+ #0\'.\d]*(?:hh|h|ll|l|q|L|z|t|j)?[@dDiuUxXoOfFeEgGcCsSpaA%])')
+SUBSTITUTION = re.compile(r'%(?:\d+\$)?#@[^@]*@')
 
 
 def repo_root() -> Path:
@@ -154,11 +155,14 @@ def lacks_plural_forms(localization: Dict, locale: str) -> bool:
     return any(not required <= cases for cases in forms.values())
 
 
-def required_cases(existing: Dict, source: Dict) -> set:
+def required_cases(existing: Dict, source: Dict, locale: str) -> set:
     """The variation cases of an existing translation that the English still varies by, so a new translation must
-    keep them. A case whose variation the English no longer has may be dropped."""
+    keep them. A case whose variation the English no longer has, or a plural form the language doesn't use for whole
+    numbers, may be dropped."""
     source_variations = {case[:-1] for case in variation_cases(source)}
-    return {case for case in variation_cases(existing) if case[:-1] in source_variations}
+    forms = PLURAL_FORMS.get(locale)
+    return {case for case in variation_cases(existing) if case[:-1] in source_variations and (
+        forms is None or all(case[i + 1] in forms for i in range(len(case) - 1) if case[i] == 'plural'))}
 
 
 def sequential_positions(value: str) -> bool:
@@ -202,6 +206,34 @@ def explicit_positions(value: str, first_argument: int = 1) -> str:
             return match.group(0)
         return f'%{match.group(1) or next(implicit)}${match.group(2)}'
     return SPECIFIER.sub(number, value)
+
+
+def argument_kind(conversion: str) -> str:
+    """The kind of value a conversion reads, so %d, %ld and %lld all read an integer."""
+    last = conversion[-1]
+    return 'd' if last in 'dDiuUxXoO' else 'f' if last in 'fFeEgGaA' else last
+
+
+def arguments(value: str, first_argument: int = 1) -> set:
+    """The (position, kind) of each argument a value reads, without its plural substitutions."""
+    value = SUBSTITUTION.sub('', value).replace('%arg', '')
+    return {(int(m.group(1)), argument_kind(m.group(2))) for m in SPECIFIER.finditer(explicit_positions(value, first_argument))
+            if m.group(2) != '%'}
+
+
+def localization_arguments(localization: Dict, first_argument: int = 1) -> set:
+    """The arguments a localization reads in any of its forms, including the ones its substitutions read."""
+    found = arguments(localization.get('stringUnit', {}).get('value', ''), first_argument)
+    for cases in localization.get('variations', {}).values():
+        for case in cases.values():
+            found |= localization_arguments(case, first_argument)
+    for sub in localization.get('substitutions', {}).values():
+        position = sub.get('argNum', 1)
+        found.add((position, argument_kind(sub.get('formatSpecifier', 'd'))))
+        for cases in sub.get('variations', {}).values():
+            for case in cases.values():
+                found |= localization_arguments(case, position)
+    return found
 
 
 def normalized(localization, first_argument: int = 1):
@@ -253,7 +285,7 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         if existing is not None and same_format(existing, localization):
             continue
         if lacks_plural_forms(localization, locale) or (
-                existing is not None and not required_cases(existing, current) <= variation_cases(localization)):
+                existing is not None and not required_cases(existing, current, locale) <= variation_cases(localization)):
             stats['incomplete'] += 1
             continue
         localizations[locale] = sorted_keys(localization)
@@ -374,11 +406,18 @@ def unsynced_strings(root: Path, platform: str, derived_data: Path) -> List[Dict
             string['problem'] = "the code uses this key with different English values; give each its own key"
         else:
             english = source_localization(entry, string['key'], 'en')
-            unit = english.get('stringUnit') if not english.get('variations') and not english.get('substitutions') else None
-            if string['value'] is None or unit is None or \
-                    explicit_positions(unit.get('value', '')) == explicit_positions(string['value']):
+            if string['value'] is None:
                 continue
-            string['problem'] = f"its English in {string['table']}.xcstrings is \"{unit.get('value')}\", not the code's"
+            if english.get('variations') or english.get('substitutions'):
+                if localization_arguments(english) == arguments(string['value']):
+                    continue
+                string['problem'] = (f"its English in {string['table']}.xcstrings reads other arguments than the code's "
+                                     f"\"{string['value']}\"")
+            else:
+                unit = english.get('stringUnit', {})
+                if explicit_positions(unit.get('value', '')) == explicit_positions(string['value']):
+                    continue
+                string['problem'] = f"its English in {string['table']}.xcstrings is \"{unit.get('value')}\", not the code's"
         source = Path(os.path.realpath(string['source']))
         string['source'] = str(source.relative_to(real_root)) if source.is_relative_to(real_root) else string['source']
         if string not in unsynced:

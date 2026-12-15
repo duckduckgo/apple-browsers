@@ -224,6 +224,18 @@ class ImportTests(RepoTestCase):
         self.assertEqual(self.read(self.PATH)['strings']['chats']['localizations']['pl'], existing)
         self.assertEqual((stats['imported'], stats['incomplete']), (0, 1))
 
+    def test_takes_a_plural_correction_without_a_form_its_language_does_not_use(self):
+        self.write(self.PATH, catalog({'x': {'localizations': {
+            'en': plural({'one': '%d tracker', 'other': '%d trackers'}),
+            'de': plural({'one': '%d Trackers', 'many': '%d Tracker', 'other': '%d Tracker'})}}}))
+        corrected = plural({'one': '%1$d Tracker', 'other': '%1$d Tracker'})
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': corrected}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'], corrected)
+        self.assertEqual((stats['imported'], stats['incomplete']), (1, 0))
+
     def test_takes_a_plain_translation_once_the_english_is_no_longer_plural(self):
         self.write(self.PATH, catalog({'chats': {'localizations': {
             'en': unit('Chats'),
@@ -473,6 +485,26 @@ class CheckExtractionTests(RepoTestCase):
                                   [('tabs.of', 1, '%lld of %lld')])
 
         self.assertEqual(self.unsynced(derived_data), [])
+
+    def test_reports_a_plural_string_whose_code_no_longer_passes_its_argument(self):
+        chats = {'stringUnit': unit('%#@chats@')['stringUnit'], 'substitutions': {'chats': {
+            'argNum': 1, 'formatSpecifier': 'lld', 'variations': {'plural': {
+                'one': unit('%arg chat'), 'other': unit('%arg chats')}}}}}
+        self.write(self.PATH, catalog({
+            'chats': {'localizations': {'en': chats}},
+            'tabs': {'localizations': {'en': plural({'one': '%lld tab', 'other': '%lld tabs'})}},
+            'sites': {'localizations': {'en': plural({'one': '%lld site', 'other': '%lld sites'})}},
+            'windows': {'localizations': {'en': chats}},
+        }))
+        self.compile(self.APP, self.PATH)
+        source = ('String(localized: "chats", defaultValue: "Chats")\n'
+                  'String(localized: "tabs", defaultValue: "\\(count) tabs")\n'
+                  'String(localized: "sites", defaultValue: "\\(name) sites")\n'
+                  'String(localized: "windows", defaultValue: "\\(count) windows")\n')
+        derived_data = self.build(source, [('chats', 1, 'Chats'), ('tabs', 2, '%lld tabs'), ('sites', 3, '%@ sites'),
+                                           ('windows', 4, '%lld windows')])
+
+        self.assertEqual(self.unsynced(derived_data), ['chats', 'sites'])
 
     def test_reports_a_key_the_code_uses_with_different_english(self):
         self.write(self.PATH, catalog({'import': {'localizations': {'en': unit('Import Passwords')}}}))

@@ -82,6 +82,7 @@ final class SubscriptionUndoCancellationWideEventObserver: SubscriptionWideEvent
 
         let now = now()
         for data in pendingFlows {
+            guard wideEvent.getFlowData(UndoCancellationData.self, globalID: data.globalData.id) != nil else { continue }
             data.endActivation(at: now)
             pixelFiring?.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationSuccess(isTrial: data.isTrial, method: data.method),
                               frequency: .dailyAndCount)

@@ -31,6 +31,7 @@ public final class AppStorePurchaseFlowMock: AppStorePurchaseFlow {
     public var keepSubscriptionCalled = false
     public var keepSubscriptionCallCount = 0
     public var keepSubscriptionProductID: String?
+    public var onKeepSubscription: (() -> Void)?
     public var completeSubscriptionExperimentAttribution: PurchaseExperimentAttribution?
 
     public init() { }
@@ -59,6 +60,7 @@ public final class AppStorePurchaseFlowMock: AppStorePurchaseFlow {
         keepSubscriptionCalled = true
         keepSubscriptionCallCount += 1
         keepSubscriptionProductID = productID
+        onKeepSubscription?()
         return keepSubscriptionResult!
     }
 }

@@ -95,6 +95,25 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A flow completed elsewhere while the fallback fetch runs fires no second success", .timeLimit(.minutes(1)))
+    func flowCompletedDuringFallbackFetchFiresNoSecondSuccess() async {
+        let pixelKit = PixelKitMock()
+        let wideEvent = WideEventMock()
+        let instrumentation = makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent)
+        instrumentation.purchaseFlowReturned(with: .failure(.productNotOwned))
+        let renewed = subscription(status: .autoRenewable)
+        let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent, fetcher: {
+            instrumentation.subscriptionRefreshedAfterPurchase(renewed)
+            return renewed
+        })
+
+        await observer.handleSubscriptionChange(subscriptionChange(nil))
+
+        #expect(wideEvent.completions.map(\.1) == [.success()])
+        #expect(successPixelCount(pixelKit) == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A subscription change without a payload decides from the fallback fetch", .timeLimit(.minutes(1)), arguments: [true, false])
     func subscriptionChangeWithoutPayloadUsesFallbackFetch(fetchSucceeds: Bool) async {
         let pixelKit = PixelKitMock()
@@ -150,6 +169,7 @@ struct SubscriptionUndoCancellationWideEventObserverTests {
         makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent).purchaseFlowReturned(with: .failure(.productNotOwned))
         let observer = makeObserver(pixelKit: pixelKit, wideEvent: wideEvent, notificationCenter: notificationCenter)
         observer.startObservingSubscriptionChanges()
+        defer { withExtendedLifetime(observer) {} }
 
         let status = await withCheckedContinuation { continuation in
             wideEvent.onComplete = { _, status in continuation.resume(returning: status) }

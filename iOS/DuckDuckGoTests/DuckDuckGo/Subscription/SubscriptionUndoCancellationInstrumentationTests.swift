@@ -209,10 +209,7 @@ struct SubscriptionUndoCancellationInstrumentationTests {
           .timeLimit(.minutes(1)), arguments: [
         (AppStorePurchaseFlowError.internalError(nil), "account_unavailable", "billing_flow_init", "in_app", [WideEventStatus.failure]),
         (.noProductsFound, "product_not_found", "billing_flow_init", "in_app", [.failure]),
-        (.purchaseFailed(StorePurchaseManagerError.transactionCannotBeVerified), "billing_flow_failed", "billing_flow_purchase", "in_app", [.failure]),
-        (.confirmationFailed(.purchaseFailed(URLError(.notConnectedToInternet))), "confirm_request_failed", "confirm_purchase", "in_app", []),
-        (.confirmationFailed(.purchaseFailed(AppStoreRestoreFlowError.subscriptionExpired)), "confirm_not_active", "confirm_purchase", "in_app", []),
-        (.confirmationFailed(.missingEntitlements), "confirm_not_active", "confirm_purchase", "in_app", [])
+        (.purchaseFailed(StorePurchaseManagerError.transactionCannotBeVerified), "billing_flow_failed", "billing_flow_purchase", "in_app", [.failure])
     ])
     func failedStep(error: AppStorePurchaseFlowError, reason: String, step: String, method: String, completions: [WideEventStatus]) throws {
         let pixelKit = PixelKitMock()
@@ -233,6 +230,28 @@ struct SubscriptionUndoCancellationInstrumentationTests {
         #expect(data.errorData?.code == error.errorCode)
         #expect(data.errorData?.description == reason)
         #expect(wideEvent.completions.map(\.1) == completions)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A failed confirmation records the reason and confirm_purchase step without a failure pixel and leaves the flow open",
+          .timeLimit(.minutes(1)), arguments: [
+        (AppStorePurchaseFlowError.confirmationFailed(.purchaseFailed(URLError(.notConnectedToInternet))), "confirm_request_failed"),
+        (.confirmationFailed(.purchaseFailed(AppStoreRestoreFlowError.subscriptionExpired)), "confirm_not_active"),
+        (.confirmationFailed(.missingEntitlements), "confirm_not_active")
+    ])
+    func failedConfirmation(error: AppStorePurchaseFlowError, reason: String) throws {
+        let pixelKit = PixelKitMock()
+        let wideEvent = WideEventMock()
+        let instrumentation = makeTappedInstrumentation(pixelKit: pixelKit, wideEvent: wideEvent)
+
+        instrumentation.purchaseFlowReturned(with: .failure(error))
+
+        #expect(firedPixelNames(pixelKit) == ["subscription_settings_undo_cancellation_click"])
+        let data = try #require(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
+        #expect(data.jsonParameters()["feature.data.ext.failing_step"] as? String == "confirm_purchase")
+        #expect(data.errorData?.code == error.errorCode)
+        #expect(data.errorData?.description == reason)
+        #expect(wideEvent.completions.isEmpty)
     }
 
     @available(iOS 16, macOS 13, *)

@@ -807,7 +807,7 @@
         ]
     },
     "m_ios_wide_subscription_undo_cancellation": {
-        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when the subscription is seen auto-renewing again, a grace period not counting (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), when preparing the App Store purchase or the purchase fails, or the in-app re-purchase is confirmed but the refreshed subscription still has renewal off (FAILURE), or when the tap is left unresolved, on the first app launch or foreground at least 24 hours after the tap (timeout) or when the user taps Keep Subscription again (retried) (UNKNOWN)",
+        "description": "Wide pixel sent once per tap on Keep Subscription in Subscription Settings, when the subscription is seen auto-renewing again, a grace period not counting (SUCCESS), when the user closes the App Store purchase sheet (CANCELLED), when preparing the App Store purchase or the purchase fails, or the in-app re-purchase is confirmed but the refreshed subscription still has renewal off after the re-purchase, retried once while the retry is enabled (FAILURE), or when the tap is left unresolved, on the first app launch or foreground at least 24 hours after the tap (timeout) or when the user taps Keep Subscription again (retried) (UNKNOWN)",
         "owners": ["hanyutang-sandra"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
@@ -1340,7 +1340,7 @@
         ]
     },
     "subscription_settings_undo_cancellation_failure": {
-        "description": "Fired when a step of Keep Subscription fails, with the error that stopped it. Not sent when this device's Apple ID does not own the plan, which opens the App Store subscription management screen instead. Errors preparing or during the App Store purchase also open that screen; a failed backend confirmation shows an error alert; a confirmed re-purchase while auto-renewal is still off shows nothing. The failing step is recorded on the subscription_undo_cancellation wide event.",
+        "description": "Fired when a step of Keep Subscription fails and ends the attempt, with the error that stopped it: preparing or during the App Store purchase (the App Store subscription management screen then opens), or a confirmed re-purchase while auto-renewal is still off after the re-purchase, retried once while the retry is enabled (nothing is shown). Not sent when this device's Apple ID does not own the plan, which opens the App Store subscription management screen instead, or when the backend confirmation fails, which reloads the subscription; both leave the attempt open, so a later renewal still counts as a success. The failing step is recorded on the subscription_undo_cancellation wide event.",
         "owners": ["hanyutang-sandra"],
         "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],

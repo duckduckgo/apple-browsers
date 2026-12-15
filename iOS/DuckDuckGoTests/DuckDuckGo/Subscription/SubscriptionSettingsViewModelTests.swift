@@ -22,6 +22,8 @@ import Combine
 @testable import DuckDuckGo
 @_spi(Testing) @testable import Subscription
 @_spi(Testing) import Networking
+@_spi(Testing) import PixelKit
+@_spi(Testing) import WideEvent
 import Persistence
 
 @MainActor
@@ -1277,6 +1279,32 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
     }
 
+    func testKeepSubscription_WhenRetryTurnsRenewalOn_ReportsOneSuccessAndNoFailure() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellationRetry]
+        appStorePurchaseFlow.onKeepSubscription = { [unowned self] in
+            if appStorePurchaseFlow.keepSubscriptionCallCount == 2 {
+                mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+            }
+        }
+        let (pixelKit, wideEvent) = await arrangeKeepSubscriptionWithRenewalOff()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name),
+                       ["subscription_settings_undo_cancellation_click", "subscription_settings_undo_cancellation_success"])
+        XCTAssertEqual(wideEvent.completions.map(\.1), [.success()])
+    }
+
+    func testKeepSubscription_WhenRetryLeavesRenewalOff_ReportsRenewalNotRestoredOnce() async throws {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellationRetry]
+        try await assertKeepSubscriptionReportsRenewalNotRestored(expectedAttempts: 2)
+    }
+
+    func testKeepSubscription_WhenRetryFlagOffAndRenewalStaysOff_ReportsRenewalNotRestoredOnce() async throws {
+        try await assertKeepSubscriptionReportsRenewalNotRestored(expectedAttempts: 1)
+    }
+
     // MARK: - Withdrawal
 
     func testWithdrawal_WhenConfirmationIsSet_NotifiesSettingsViewModel() async {
@@ -1329,6 +1357,30 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         sut.manageSubscription()
 
         XCTAssertEqual(instrumentation.manageSubscriptionTappedEntryPoints, [expected])
+    }
+
+    private func assertKeepSubscriptionReportsRenewalNotRestored(expectedAttempts: Int) async throws {
+        let (pixelKit, wideEvent) = await arrangeKeepSubscriptionWithRenewalOff()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, expectedAttempts)
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name),
+                       ["subscription_settings_undo_cancellation_click", "subscription_settings_undo_cancellation_failure"])
+        XCTAssertEqual(wideEvent.completions.map(\.1), [.failure])
+        let data = try XCTUnwrap(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
+        XCTAssertEqual(data.errorData?.description, "renewal_not_restored")
+    }
+
+    private func arrangeKeepSubscriptionWithRenewalOff() async -> (PixelKitMock, WideEventMock) {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        let pixelKit = PixelKitMock()
+        let wideEvent = WideEventMock()
+        sut = makeSUT(undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumentation(pixelFiring: pixelKit, wideEvent: wideEvent))
+        await loadSubscriptionWithoutRefresh()
+        return (pixelKit, wideEvent)
     }
 
     private func makeSUT(subscriptionFlowsExecuter: SubscriptionFlowsExecuting? = nil,

@@ -132,7 +132,13 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
     private func endFlowAsFailure(_ flow: SubscriptionUndoCancellationWideEventData,
                                   reason: SubscriptionUndoCancellationFailureReason,
                                   error: Error) {
-        recordStepFailure(flow, reason: reason, error: error)
+        guard isPending(flow) else {
+            self.flow = nil
+            return
+        }
+        pixelFiring?.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationFailure(error: error),
+                          frequency: .dailyAndCount)
+        flow.markFailed(reason: reason, error: error)
         endFlow(flow, status: .failure)
     }
 
@@ -147,10 +153,6 @@ final class SubscriptionUndoCancellationInstrumentation: SubscriptionUndoCancell
         guard isPending(flow) else {
             self.flow = nil
             return
-        }
-        if reason != .productNotOwned {
-            pixelFiring?.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationFailure(error: error),
-                              frequency: .dailyAndCount)
         }
         flow.markFailed(reason: reason, error: error)
         wideEvent?.updateFlow(flow)

@@ -48,7 +48,8 @@ actor WideEventService {
         self.subscriptionCancellationObserver = Self.makeSubscriptionCancellationObserver(wideEvent: wideEvent,
                                                                                          subscriptionManager: subscriptionManager)
         self.subscriptionUndoCancellationObserver = Self.makeSubscriptionUndoCancellationObserver(wideEvent: wideEvent,
-                                                                                                 subscriptionManager: subscriptionManager)
+                                                                                                 subscriptionManager: subscriptionManager,
+                                                                                                 pixelFiring: pixelFiring)
     }
 
     nonisolated func resume() {
@@ -132,7 +133,8 @@ actor WideEventService {
                 try await subscriptionManager.getSubscription(forceRefresh: true)
             }
 
-            if case .complete(let status) = await data.completionDecision(for: trigger) {
+            if case .complete(let status) = await data.completionDecision(for: trigger),
+               wideEvent.getFlowData(SubscriptionUndoCancellationWideEventData.self, globalID: data.globalData.id) != nil {
                 if case .success = status {
                     pixelFiring?.fire(SubscriptionPixel.subscriptionSettingsUndoCancellationSuccess(isTrial: data.isTrial, method: data.method),
                                       frequency: .dailyAndCount)
@@ -165,9 +167,11 @@ extension WideEventService {
     }
 
     private static func makeSubscriptionUndoCancellationObserver(wideEvent: WideEventManaging,
-                                                                 subscriptionManager: SubscriptionManager) -> SubscriptionWideEventObserving {
+                                                                 subscriptionManager: SubscriptionManager,
+                                                                 pixelFiring: (any PixelKitFiring)?) -> SubscriptionWideEventObserving {
         let observer = SubscriptionUndoCancellationWideEventObserver(
             wideEvent: wideEvent,
+            pixelFiring: pixelFiring,
             subscriptionFetcher: { try await subscriptionManager.getSubscription() }
         )
         observer.startObservingSubscriptionChanges()

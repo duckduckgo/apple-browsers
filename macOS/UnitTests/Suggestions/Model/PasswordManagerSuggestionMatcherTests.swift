@@ -25,16 +25,15 @@ import XCTest
 @MainActor
 final class PasswordManagerSuggestionMatcherTests: XCTestCase {
 
-    private var catalog: MockPasswordManagerCatalog?
+    private var catalog: MockPasswordManagerCatalog!
     private var bitwarden: ChromeWebStoreListing!
     private var onePassword: ChromeWebStoreListing!
 
     override func setUp() async throws {
         try await super.setUp()
-        let catalog = MockPasswordManagerCatalog()
+        catalog = MockPasswordManagerCatalog()
         bitwarden = try catalog.add(.bitwarden, name: "Bitwarden")
         onePassword = try catalog.add(.onePassword, name: "1Password")
-        self.catalog = catalog
     }
 
     override func tearDown() {
@@ -45,93 +44,84 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
     }
 
     func testWhenFourCharactersOfTheNameAreTyped_ThenNothingMatches() {
-        XCTAssertNil(makeMatcher().match(query: "1pas", in: phrases("1password")))
+        XCTAssertNil(matcher.match(query: "1pas", in: .phrases("1password")))
     }
 
     func testWhenFiveCharactersOfTheNameAreTyped_ThenThePasswordManagerMatches() {
-        XCTAssertEqual(makeMatcher().match(query: "1pass", in: phrases("1password")), onePassword)
+        XCTAssertEqual(matcher.match(query: "1pass", in: .phrases("1password")), onePassword)
     }
 
     func testWhenTheNameIsTypedMidText_ThenThePasswordManagerMatches() {
-        XCTAssertEqual(makeMatcher().match(query: "how to use 1pass", in: phrases("how to use 1password")), onePassword)
+        XCTAssertEqual(matcher.match(query: "how to use 1pass", in: .phrases("how to use 1password")), onePassword)
     }
 
     func testWhenSpacesCaseAndDiacriticsDiffer_ThenThePasswordManagerMatches() {
-        XCTAssertEqual(makeMatcher().match(query: "BÍT WARDEN", in: phrases("Bit Warden login")), bitwarden)
+        XCTAssertEqual(matcher.match(query: "BÍT WARDEN", in: .phrases("Bit Warden login")), bitwarden)
     }
 
     func testWhenATitleNamesThePasswordManager_ThenItMatches() throws {
         let historyEntry = Suggestion.historyEntry(title: "Sign in to 1Password", url: try XCTUnwrap(URL(string: "https://example.com/signin")), score: 0)
-        let result = SuggestionResult(topHits: [historyEntry], duckduckgoSuggestions: [], localSuggestions: [])
 
-        XCTAssertEqual(makeMatcher().match(query: "1pass", in: result), onePassword)
+        XCTAssertEqual(matcher.match(query: "1pass", in: topHit(historyEntry)), onePassword)
     }
 
     func testWhenAURLHostNamesThePasswordManager_ThenItMatches() throws {
         let bookmark = Suggestion.bookmark(title: "Sign in", url: try XCTUnwrap(URL(string: "https://my.1password.com/signin")), isFavorite: false, score: 0)
-        let result = SuggestionResult(topHits: [bookmark], duckduckgoSuggestions: [], localSuggestions: [])
 
-        XCTAssertEqual(makeMatcher().match(query: "my.1pass", in: result), onePassword)
+        XCTAssertEqual(matcher.match(query: "my.1pass", in: topHit(bookmark)), onePassword)
     }
 
     func testWhenTheNameSpansATitleAndAURLHost_ThenNothingMatches() throws {
         let bookmark = Suggestion.bookmark(title: "Bit", url: try XCTUnwrap(URL(string: "https://warden.example.com")), isFavorite: false, score: 0)
-        let result = SuggestionResult(topHits: [bookmark], duckduckgoSuggestions: [], localSuggestions: [])
 
-        XCTAssertNil(makeMatcher().match(query: "bitwarden", in: result))
+        XCTAssertNil(matcher.match(query: "bitwarden", in: topHit(bookmark)))
     }
 
     func testWhenOnlyTheFourthSuggestionNamesThePasswordManager_ThenNothingMatches() {
-        let result = phrases("one pass", "one piece", "one punch man", "1password")
+        let result = SuggestionResult.phrases("one pass", "one piece", "one punch man", "1password")
 
-        XCTAssertNil(makeMatcher().match(query: "1password", in: result))
+        XCTAssertNil(matcher.match(query: "1password", in: result))
     }
 
     func testWhenATwoWordNameIsOnlyPartlySuggested_ThenNothingMatches() throws {
-        let catalog = MockPasswordManagerCatalog()
         let iCloudPasswords = try catalog.add(.iCloudPasswords, name: "iCloud Passwords")
-        self.catalog = catalog
-        let matcher = makeMatcher()
 
-        XCTAssertNil(matcher.match(query: "icloud", in: phrases("icloud", "icloud mail", "icloud photos")))
-        XCTAssertEqual(matcher.match(query: "icloud pas", in: phrases("icloud passwords app")), iCloudPasswords)
+        XCTAssertNil(matcher.match(query: "icloud", in: .phrases("icloud", "icloud mail", "icloud photos")))
+        XCTAssertEqual(matcher.match(query: "icloud pas", in: .phrases("icloud passwords app")), iCloudPasswords)
     }
 
     func testWhenASuggestionNamesTwoPasswordManagers_ThenTheOneNamedFirstMatches() {
-        XCTAssertEqual(makeMatcher().match(query: "1password vs bitwarden", in: phrases("1password vs bitwarden")), onePassword)
+        XCTAssertEqual(matcher.match(query: "1password vs bitwarden", in: .phrases("1password vs bitwarden")), onePassword)
     }
 
     func testWhenTwoSuggestionsNameDifferentPasswordManagers_ThenTheEarlierSuggestionWins() {
-        XCTAssertEqual(makeMatcher().match(query: "bitwarden or 1password", in: phrases("1password", "bitwarden")), onePassword)
+        XCTAssertEqual(matcher.match(query: "bitwarden or 1password", in: .phrases("1password", "bitwarden")), onePassword)
     }
 
     func testWhenTheNameIsShorterThanFiveCharacters_ThenTheWholeNameMustBeTyped() throws {
-        let catalog = MockPasswordManagerCatalog()
         let nord = try catalog.add(.nordPass, name: "Nord")
-        self.catalog = catalog
-        let matcher = makeMatcher()
 
-        XCTAssertNil(matcher.match(query: "nor", in: phrases("nord")))
-        XCTAssertEqual(matcher.match(query: "nord", in: phrases("nord")), nord)
+        XCTAssertNil(matcher.match(query: "nor", in: .phrases("nord")))
+        XCTAssertEqual(matcher.match(query: "nord", in: .phrases("nord")), nord)
     }
 
     func testWhenTheExtensionIsNotAPasswordManager_ThenNothingMatches() throws {
-        try catalog?.add(.darkReader, name: "Dark Reader")
+        try catalog.add(.darkReader, name: "Dark Reader")
 
-        XCTAssertNil(makeMatcher().match(query: "dark reader", in: phrases("dark reader")))
+        XCTAssertNil(matcher.match(query: "dark reader", in: .phrases("dark reader")))
     }
 
     func testWhenThereIsNoStore_ThenNothingMatches() {
         catalog = nil
 
-        XCTAssertNil(makeMatcher().match(query: "1pass", in: phrases("1password")))
+        XCTAssertNil(matcher.match(query: "1pass", in: .phrases("1password")))
     }
 
-    private func phrases(_ phrases: String...) -> SuggestionResult {
-        SuggestionResult(topHits: [], duckduckgoSuggestions: phrases.map { .phrase(phrase: $0) }, localSuggestions: [])
+    private func topHit(_ suggestion: Suggestion) -> SuggestionResult {
+        SuggestionResult(topHits: [suggestion], duckduckgoSuggestions: [], localSuggestions: [])
     }
 
-    private func makeMatcher() -> PasswordManagerSuggestionMatcher {
-        PasswordManagerSuggestionMatcher(webExtensionManager: { [weak self] in self?.catalog })
+    private var matcher: PasswordManagerSuggestionMatcher {
+        PasswordManagerSuggestionMatcher(webExtensionManager: { [catalog] in catalog })
     }
 }

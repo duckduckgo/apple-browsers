@@ -23,6 +23,7 @@ import Testing
 @Suite("Shared text too long to search")
 struct AIChatShareItemSearchLengthTests {
 
+    @available(iOS 16, macOS 13, *)
     @Test("Text up to 500 bytes still searches", .timeLimit(.minutes(1)))
     func textAtTheLimitSearches() {
         #expect(!AIChatShareItem.isTooLongToSearch(String(repeating: "a", count: 500)))
@@ -30,6 +31,7 @@ struct AIChatShareItemSearchLengthTests {
         #expect(!AIChatShareItem.isTooLongToSearch(String(repeating: "😀", count: 125)))
     }
 
+    @available(iOS 16, macOS 13, *)
     @Test("Text over 500 bytes goes to Duck.ai, counting bytes rather than characters", .timeLimit(.minutes(1)))
     func textOverTheLimitGoesToDuckAI() {
         #expect(AIChatShareItem.isTooLongToSearch(String(repeating: "a", count: 501)))
@@ -37,9 +39,10 @@ struct AIChatShareItemSearchLengthTests {
         #expect(AIChatShareItem.isTooLongToSearch(String(repeating: "😀", count: 126)))
     }
 
-    @Test("Surrounding whitespace doesn't count", .timeLimit(.minutes(1)))
-    func surroundingWhitespaceIsIgnored() {
-        let text = "\n  " + String(repeating: "a", count: 500) + "  \n"
-        #expect(!AIChatShareItem.isTooLongToSearch(text))
+    @available(iOS 16, macOS 13, *)
+    @Test("Surrounding whitespace counts, as search counts it", .timeLimit(.minutes(1)))
+    func surroundingWhitespaceCounts() {
+        #expect(AIChatShareItem.isTooLongToSearch(String(repeating: "a", count: 500) + "\n"))
+        #expect(AIChatShareItem.isTooLongToSearch("   " + String(repeating: "a", count: 500)))
     }
 }

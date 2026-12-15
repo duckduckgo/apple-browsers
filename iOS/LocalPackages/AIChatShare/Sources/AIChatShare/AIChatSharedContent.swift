@@ -124,8 +124,9 @@ public enum AIChatShareItem: Equatable {
     public static let maximumSearchQueryBytes = 500
 
     /// Whether shared text is too long for a search, so it goes to Duck.ai instead.
+    /// Search counts surrounding whitespace too, and the extension searches the text as shared.
     public static func isTooLongToSearch(_ text: String) -> Bool {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count > maximumSearchQueryBytes
+        text.utf8.count > maximumSearchQueryBytes
     }
 
     /// The type of an image or PDF at a file URL, by its extension. Nil for any other file.

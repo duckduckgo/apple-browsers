@@ -1772,6 +1772,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - Omnibar State
 
+
+    private func logAnimKeys(_ step: String) {
+        var chain: [String] = []
+        var v: UIView? = viewController.view
+        for _ in 0..<3 { chain.append("\(v?.layer.animationKeys() ?? [])"); v = v?.superview }
+        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump").debug("activate \(step, privacy: .public): inherited=\(UIView.inheritedAnimationDuration) keys=\(chain.joined(separator: " / "), privacy: .public)")
+    }
+
     func activateFromOmnibar(prefilledText: String? = nil,
                              inputMode: TextEntryMode = .search,
                              placement: FocusedInputPlacement = .top,
@@ -1780,7 +1788,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                              onFocus: ((Bool) -> Void)? = nil) {
         // The resting card is already expanded, and its tools carry into the session.
         let startsFromRestingCard = isParkedOnNewTabPage
+        let restingCardMode = viewController.inputMode
+        logAnimKeys("start")
         onWillActivateFromOmnibar?()
+        logAnimKeys("afterWillActivate")
         restoreAttachmentsRetainedForDismiss()
         let tabAttachmentDraftText = browserTabAttachmentDraftText()
         keyboardMonitor.arm(awaiting: placement.cardPosition == .top)
@@ -1827,17 +1838,28 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         }
         updateFloatingReturnKeyState()
 
-        viewController.apply(renderState.viewConfig, animated: false)
+        logAnimKeys("beforeApply")
+        // A mode picked on the resting card changes the card's height here; the show, not the host, sizes it.
+        viewController.performInputModeChanges {
+            viewController.apply(renderState.viewConfig, animated: false)
+        }
+        logAnimKeys("afterApply")
         applyToolbarPresentation()
+        logAnimKeys("afterToolbarPresentation")
         fetchModels()
+        logAnimKeys("afterFetchModels")
 
         let expandedHeight = editingHeight()
 
-        // Pre-stage to the address bar's pose so the intent handler animates from initial to final height.
-        if !startsFromRestingCard {
+        // Pre-stage to the pose the input leaves from (the address bar, or the resting card a mode may have been
+        // picked on) so the intent handler animates from initial to final height.
+        if startsFromRestingCard {
+            viewController.stageToolbar(for: restingCardMode)
+        } else {
             viewController.prepareForOmnibarEditingShow()
         }
         let initialHeight = editingHeight()
+        logAnimKeys("beforeIntent")
         intentSubject.send(.showOmnibarEditing(expandedHeight: initialHeight, pendingExpandedHeight: expandedHeight))
 
         if placement.cardPosition == .top {
@@ -2335,10 +2357,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - Toggle State Persistence
 
-    /// A pick on the resting card is the user's mode switch. Its state commits now; the session that starts
-    /// from it lays the card out for the mode, so the page never resizes for it.
+    /// A pick on the resting card is the user's mode switch. Its state commits now; the card keeps its resting layout
+    /// until the session that starts from it grows the card into the mode as it travels.
     private func switchRestingCardMode(to mode: TextEntryMode) {
         let effectiveMode = effectiveInputMode(for: mode)
+        Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump").debug("switchRestingCardMode \(String(describing: mode), privacy: .public) viewH=\(self.viewController.view.bounds.height)")
         guard effectiveMode != inputMode else { return }
         if host == .omnibar {
             pixelReporter.reportModeSwitched(to: effectiveMode, currentText: currentText, defaultOmnibarMode: aiChatSettings.defaultOmnibarMode)
@@ -2417,7 +2440,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         fetchModels()
     }
 
-    func refreshNewTabPageRestingCard() {
+    private func refreshNewTabPageRestingCard() {
         guard isParkedOnNewTabPage else { return }
         viewController.apply(computeRenderState().viewConfig, animated: false)
         applyToolbarPresentation()

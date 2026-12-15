@@ -26,6 +26,7 @@ import Subscription
 import Suggestions
 import UIKit
 import WebKit
+import os.log
 import FeatureFlags_iOS
 import PixelKit
 
@@ -852,7 +853,6 @@ extension MainViewController {
 
         if coordinator.isParkedOnNewTabPage {
             redesignedNewTabPage?.selectedInputMode = mode
-            coordinator.refreshNewTabPageRestingCard()
         } else if coordinator.isOmnibarSession {
             handleOmnibarModeChange(mode, coordinator: coordinator)
         } else if coordinator.isAITabExpanded {
@@ -1979,9 +1979,14 @@ extension MainViewController: UnifiedToggleInputDelegate {
     }
 
     func unifiedToggleInputDidChangeHeight() {
+        let navLog = Logger(subsystem: "com.duckduckgo.mobile.ios", category: "NTPJump")
+        navLog.debug("didChangeHeight start keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public) inherited=\(UIView.inheritedAnimationDuration)")
         resizeParkedNewTabPageInputSlot()
+        navLog.debug("didChangeHeight afterSlot keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         recomputeNavigationBarContainerHeightIfNeeded()
+        navLog.debug("didChangeHeight afterRecompute keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
         refreshFocusedNewTabPagePose()
+        navLog.debug("didChangeHeight afterPose keys=\(self.viewCoordinator.navigationBarContainer.layer.animationKeys() ?? [], privacy: .public)")
     }
 
     func unifiedToggleInputDidRequestFire() {

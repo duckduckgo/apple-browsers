@@ -181,10 +181,15 @@ extension MainViewController {
 
     /// Reparents for a session that is about to start, which applies its own pose, so the resting pose never shows.
     func placeUnifiedToggleInputInChromeForSession() {
+        let leavesNewTabPageSlot = unifiedToggleInputCoordinator?.viewController.parent !== self
         placeUnifiedToggleInputInChrome { coordinator in
             coordinator.moveSurfaceToChrome()
             // Lay the card out at its own height: the bar's resting height would squeeze the footer for the session to regrow.
             self.viewCoordinator.constraints.navigationBarContainerHeight.constant = coordinator.editingHeight()
+            if leavesNewTabPageSlot {
+                // Already full size in the slot, so it must not grow again under the travel; from the bar it grows with the show.
+                self.viewCoordinator.superview.layoutIfNeeded()
+            }
         }
     }
 

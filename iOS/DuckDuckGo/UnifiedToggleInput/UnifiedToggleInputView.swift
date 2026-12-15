@@ -1949,6 +1949,21 @@ final class UnifiedToggleInputView: UIView {
         refreshInlineDismissPresentation()
     }
 
+    /// Lays the toolbar out as `mode` shows it, leaving the selected mode for a later show pose to reveal.
+    func stageToolbar(for mode: TextEntryMode) {
+        guard isExpanded else { return }
+        let showToolbar = mode == .aiChat
+        toolbarHeightConstraint.constant = showToolbar ? Constants.toolbarHeight : 0
+        if isToggleEnabled {
+            toolbarBottomConstraint.constant = showToolbar ? 0 : -Constants.inputBottomPadding
+        }
+        if case .expanded(let showsToggle, _) = currentLayout {
+            currentLayout = .expanded(showsToggle: showsToggle, showsToolbar: showToolbar)
+        }
+        toolsToolbar.alpha = showToolbar ? 1 : 0
+        updateAttachmentsStripLayout()
+    }
+
     private func updateToolbarVisibility(for mode: TextEntryMode, animated: Bool) {
         guard isExpanded else { return }
 

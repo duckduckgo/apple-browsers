@@ -161,7 +161,7 @@ public final class DefaultSubscriptionFlowsExecuter: SubscriptionFlowsExecuting 
 
     private func reportPurchaseFlowError(_ error: AppStorePurchaseFlowError) {
         switch error {
-        case .noProductsFound:
+        case .noProductsFound, .productNotOwned:
             subscriptionEventReporter.report(subscriptionActivationError: .failedToGetSubscriptionOptions)
         case .activeSubscriptionAlreadyPresent:
             subscriptionEventReporter.report(subscriptionActivationError: .activeSubscriptionAlreadyPresent)

@@ -828,7 +828,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     /// This maps `AppStorePurchaseFlowError` to the appropriate `SubscriptionActivationError` for analytics.
     private func reportPurchaseFlowError(_ error: AppStorePurchaseFlowError) {
         switch error {
-        case .noProductsFound:
+        case .noProductsFound, .productNotOwned:
             subscriptionEventReporter.report(subscriptionActivationError: .failedToGetSubscriptionOptions)
         case .activeSubscriptionAlreadyPresent:
             subscriptionEventReporter.report(subscriptionActivationError: .activeSubscriptionAlreadyPresent)

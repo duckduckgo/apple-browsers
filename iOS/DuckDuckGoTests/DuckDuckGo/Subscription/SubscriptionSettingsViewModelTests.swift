@@ -22,6 +22,8 @@ import Combine
 @testable import DuckDuckGo
 @_spi(Testing) @testable import Subscription
 @_spi(Testing) import Networking
+@_spi(Testing) import PixelKit
+@_spi(Testing) import WideEvent
 import Persistence
 
 @MainActor
@@ -1195,6 +1197,114 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state.subscriptionInfo?.status, .notAutoRenewable)
     }
 
+    func testKeepSubscriptionShown_WhenFlagOn_IsReported() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellation]
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+
+        await loadSubscriptionWithoutRefresh()
+
+        XCTAssertEqual(instrumentation.shownCount, 1)
+    }
+
+    func testKeepSubscriptionShown_WhenFlagOff_IsNotReported() async {
+        mockFeatureFlagger.enabledFeatureFlags = []
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+
+        await loadSubscriptionWithoutRefresh()
+
+        XCTAssertEqual(instrumentation.shownCount, 0)
+    }
+
+    func testKeepSubscription_ReportsTapAndResult() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .failure(.cancelledByUser)
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(instrumentation.tappedCount, 1)
+        XCTAssertEqual(instrumentation.finishedResults, [.failure(.cancelledByUser)])
+        XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
+    }
+
+    func testKeepSubscription_WhenFallingBackToStore_ReportsNoInAppRefresh() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .expired, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .failure(.noProductsFound)
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(instrumentation.finishedResults, [.failure(.noProductsFound)])
+        XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
+    }
+
+    func testKeepSubscription_WhenRepurchaseSucceeds_ReportsTheRefreshedSubscription() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(instrumentation.inAppRefreshedSubscriptions.count, 1)
+        XCTAssertEqual(instrumentation.inAppRefreshedSubscriptions.first?.status, .autoRenewable)
+    }
+
+    func testKeepSubscription_WhenRepurchaseSucceedsButRefreshFails_ReportsNoRefreshedSubscription() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        let instrumentation = SubscriptionUndoCancellationInstrumentationSpy()
+        sut = makeSUT(undoCancellationInstrumentation: instrumentation)
+        await loadSubscriptionWithoutRefresh()
+        mockSubscriptionManager.resultSubscription = .failure(URLError(.notConnectedToInternet))
+
+        await sut.keepSubscription()
+
+        XCTAssertTrue(instrumentation.inAppRefreshedSubscriptions.isEmpty)
+    }
+
+    func testKeepSubscription_WhenRetryTurnsRenewalOn_ReportsOneSuccessAndNoFailure() async {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellationRetry]
+        appStorePurchaseFlow.onKeepSubscription = { [unowned self] in
+            if appStorePurchaseFlow.keepSubscriptionCallCount == 2 {
+                mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable, platform: .apple))
+            }
+        }
+        let (pixelKit, wideEvent) = await arrangeKeepSubscriptionWithRenewalOff()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name),
+                       ["subscription_settings_undo_cancellation_click", "subscription_settings_undo_cancellation_success"])
+        XCTAssertEqual(wideEvent.completions.map(\.1), [.success()])
+    }
+
+    func testKeepSubscription_WhenRetryLeavesRenewalOff_ReportsRenewalNotRestoredOnce() async throws {
+        mockFeatureFlagger.enabledFeatureFlags = [.subscriptionUndoCancellationRetry]
+        try await assertKeepSubscriptionReportsRenewalNotRestored(expectedAttempts: 2)
+    }
+
+    func testKeepSubscription_WhenRetryFlagOffAndRenewalStaysOff_ReportsRenewalNotRestoredOnce() async throws {
+        try await assertKeepSubscriptionReportsRenewalNotRestored(expectedAttempts: 1)
+    }
+
     // MARK: - Withdrawal
 
     func testWithdrawal_WhenConfirmationIsSet_NotifiesSettingsViewModel() async {
@@ -1249,9 +1359,34 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(instrumentation.manageSubscriptionTappedEntryPoints, [expected])
     }
 
+    private func assertKeepSubscriptionReportsRenewalNotRestored(expectedAttempts: Int) async throws {
+        let (pixelKit, wideEvent) = await arrangeKeepSubscriptionWithRenewalOff()
+
+        await sut.keepSubscription()
+
+        XCTAssertEqual(appStorePurchaseFlow.keepSubscriptionCallCount, expectedAttempts)
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name),
+                       ["subscription_settings_undo_cancellation_click", "subscription_settings_undo_cancellation_failure"])
+        XCTAssertEqual(wideEvent.completions.map(\.1), [.failure])
+        let data = try XCTUnwrap(wideEvent.started.first as? SubscriptionUndoCancellationWideEventData)
+        XCTAssertEqual(data.errorData?.description, "renewal_not_restored")
+    }
+
+    private func arrangeKeepSubscriptionWithRenewalOff() async -> (PixelKitMock, WideEventMock) {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .notAutoRenewable, platform: .apple))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        appStorePurchaseFlow.keepSubscriptionResult = .success("jws")
+        let pixelKit = PixelKitMock()
+        let wideEvent = WideEventMock()
+        sut = makeSUT(undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumentation(pixelFiring: pixelKit, wideEvent: wideEvent))
+        await loadSubscriptionWithoutRefresh()
+        return (pixelKit, wideEvent)
+    }
+
     private func makeSUT(subscriptionFlowsExecuter: SubscriptionFlowsExecuting? = nil,
                          locale: Locale = Locale(identifier: "en_US"),
-                         cancellationInstrumentation: SubscriptionCancellationInstrumenting = SubscriptionCancellationInstrumentationSpy()) -> SubscriptionSettingsViewModel {
+                         cancellationInstrumentation: SubscriptionCancellationInstrumenting = SubscriptionCancellationInstrumentationSpy(),
+                         undoCancellationInstrumentation: SubscriptionUndoCancellationInstrumenting = SubscriptionUndoCancellationInstrumentationSpy()) -> SubscriptionSettingsViewModel {
         SubscriptionSettingsViewModel(
             subscriptionManager: mockSubscriptionManager,
             featureFlagger: mockFeatureFlagger,
@@ -1261,7 +1396,8 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
             subscriptionFlowsExecuter: subscriptionFlowsExecuter,
             appStorePurchaseFlow: appStorePurchaseFlow,
             locale: locale,
-            cancellationInstrumentation: cancellationInstrumentation
+            cancellationInstrumentation: cancellationInstrumentation,
+            undoCancellationInstrumentation: undoCancellationInstrumentation
         )
     }
 

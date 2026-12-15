@@ -1852,6 +1852,13 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         notifyingFloatingReturnKeyAvailability { placement = newPlacement }
     }
 
+    /// Beside a bottom address bar the card stays where it is, so its chrome takes the new placement at once.
+    func placeOmnibarCardInPlace(at newPlacement: FocusedInputPlacement, for mode: TextEntryMode) {
+        guard isOmnibarSession, placement != newPlacement else { return }
+        placeOmnibarCard(at: newPlacement, for: mode)
+        viewController.apply(computeRenderState().viewConfig, animated: true)
+    }
+
     /// Commits the mode the user just picked inside the card's motion, so the card resizes, and the toggle slides,
     /// on the same timing as it moves; returns the card's new editing height.
     func commitModeForCardMove(_ inputMode: TextEntryMode) -> CGFloat {

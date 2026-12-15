@@ -46,11 +46,13 @@ struct DuckAIInputPlacementPolicyTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test(.timeLimit(.minutes(1)), arguments: TextEntryMode.allCases)
-    func bottomBarIsUnaffected(mode: TextEntryMode) {
+    @Test(.timeLimit(.minutes(1)))
+    func treatmentWithBottomBarGivesDuckAITheTopBarWithoutMovingTheCard() {
         let policy = DuckAIInputPlacementPolicy(featureFlagger: makeFlagger(isOn: true, cohort: .treatment))
 
-        #expect(policy.placement(for: mode, addressBarPosition: .bottom, isPhoneLandscape: false) == .bottom)
+        #expect(policy.placement(for: .search, addressBarPosition: .bottom, isPhoneLandscape: false) == .bottom)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .bottom, isPhoneLandscape: false) == .bottomUnderTopBar)
+        #expect(policy.placement(for: .aiChat, addressBarPosition: .bottom, isPhoneLandscape: true) == .bottom)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -96,8 +98,10 @@ struct DuckAIInputPlacementPolicyTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func duckAIGreetsWithTheWelcomeOnlyWhereItsCardSitsAboveTheKeyboardUnderATopBar() {
+    func duckAIGreetsWithTheWelcomeOnlyUnderATopBar() {
         #expect(FocusedInputPlacement.aboveKeyboardUnderTopBar.duckAIEmptyState == .welcome)
+        #expect(FocusedInputPlacement.bottomUnderTopBar.duckAIEmptyState == .welcome)
+        #expect(FocusedInputPlacement.bottomUnderTopBar.cardPosition == .bottom)
         #expect(FocusedInputPlacement.top.duckAIEmptyState == .recentsOrLogo)
         #expect(FocusedInputPlacement.bottom.duckAIEmptyState == .recentsOrLogo)
     }

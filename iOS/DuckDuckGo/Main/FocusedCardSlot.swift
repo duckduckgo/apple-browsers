@@ -30,7 +30,7 @@ protocol FocusedCardSlotLayouts: AnyObject {
 }
 
 /// Where the focused card's layout is under a top address bar, how it gets there, and the top bar that takes over
-/// the card's back control while it rests above the keyboard.
+/// the card's back control under either address bar.
 final class FocusedCardSlot {
 
     private enum Layout {
@@ -38,8 +38,10 @@ final class FocusedCardSlot {
         case aboveKeyboard
     }
 
-    private var layout: Layout = .top {
-        didSet { setTopBarShown(layout == .aboveKeyboard) }
+    private var layout: Layout = .top
+
+    private var showsTopBar = false {
+        didSet { setTopBarShown(showsTopBar) }
     }
 
     /// The card's layout is above the keyboard, which also holds through the dismiss that takes it back.
@@ -51,7 +53,7 @@ final class FocusedCardSlot {
     private let space: UIView
     /// The full-screen layer the top bar must stay above.
     private let topBarFloor: UIView
-    /// Builds the top bar the first time a card rests above the keyboard.
+    /// Builds the top bar the first time a placement shows it.
     var makeTopBar: (() -> FocusedInputTopBarView)?
     private var topBar: FocusedInputTopBarView?
 
@@ -71,9 +73,15 @@ final class FocusedCardSlot {
         switch placement {
         case .aboveKeyboardUnderTopBar:
             arriveAboveKeyboard(entry)
-        case .top, .bottom:
+        case .top, .bottom, .bottomUnderTopBar:
             settle(at: .top)
         }
+        showsTopBar = placement.movesBackToTopBar
+    }
+
+    /// A card beside a bottom address bar stays put; only the top bar comes and goes with the placement.
+    func placeBesideBottomBar(_ placement: FocusedInputPlacement) {
+        showsTopBar = placement.movesBackToTopBar
     }
 
     /// The one real card moves between the top bar and the keyboard while it resizes; a crossfade between two
@@ -82,6 +90,7 @@ final class FocusedCardSlot {
         let target: Layout = placement == .aboveKeyboardUnderTopBar ? .aboveKeyboard : .top
         let applyLayout = { self.applyLayout(target) }
         layout = target
+        showsTopBar = placement.movesBackToTopBar
         switch motion {
         case .glide:
             return mover.glide(applyLayout: applyLayout, animations: animations)
@@ -93,6 +102,7 @@ final class FocusedCardSlot {
 
     /// The NTP return travels from the top layout, with the card kept where it is on screen; measure the return after this.
     func leaveKeyboardForInlineReturn() {
+        showsTopBar = false
         guard layout == .aboveKeyboard else { return }
         mover.applyLayoutKeepingInputInPlace(layouts.applyCardTopLayout)
         layout = .top
@@ -101,6 +111,7 @@ final class FocusedCardSlot {
     /// Runs inside the dismiss animation. A card landing on the address bar travels back up into it, as the
     /// New Tab Page's does; otherwise it sinks away while the address bar fades in at the top.
     func leaveKeyboardForDismiss(entry: FocusedCardEntry, landsOnAddressBar: Bool) {
+        showsTopBar = false
         guard layout == .aboveKeyboard else { return }
         if entry == .travelsWithPage || landsOnAddressBar {
             layouts.applyCardTopLayout()
@@ -124,6 +135,7 @@ final class FocusedCardSlot {
     func reset() {
         mover.stop()
         settle(at: .top)
+        showsTopBar = false
     }
 
     /// For an exit whose next screen draws the same bar: it goes at once instead of folding away.

@@ -765,8 +765,30 @@ extension MainViewController {
     /// Orientation is an input to the card's placement, so a rotation places it again, moving with the rotation.
     func placeFocusedCardForNewOrientation(alongside transition: UIViewControllerTransitionCoordinatorContext) {
         guard let coordinator = unifiedToggleInputCoordinator else { return }
-        moveTopBarCardIfNeeded(for: coordinator.inputMode, coordinator: coordinator,
-                               motion: .withRunningAnimation(duration: transition.transitionDuration))
+        placeFocusedCard(for: coordinator.inputMode, coordinator: coordinator,
+                         motion: .withRunningAnimation(duration: transition.transitionDuration))
+    }
+
+    private func placeFocusedCard(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator, motion: FocusedCardMotion = .glide) {
+        if appSettings.currentAddressBarPosition.isBottom {
+            placeCardBesideBottomBar(for: mode, coordinator: coordinator)
+        } else {
+            moveTopBarCardIfNeeded(for: mode, coordinator: coordinator, motion: motion)
+        }
+    }
+
+    /// Beside a bottom address bar the card stays put while the top bar comes or goes and the content crossfades.
+    private func placeCardBesideBottomBar(for mode: TextEntryMode, coordinator: UnifiedToggleInputCoordinator) {
+        let placement = focusedCardPlacement(for: mode)
+        guard coordinator.isOmnibarSession, placement != coordinator.placement else { return }
+        let backdrop = focusedCardBackdrop(coordinator: coordinator)
+        let backdropView = view(for: backdrop, coordinator: coordinator)
+        backdropView.map(InPlaceCrossfade.fadeOutCurrentLook)
+        coordinator.placeOmnibarCardInPlace(at: placement, for: mode)
+        viewCoordinator.focusedCardSlot.placeBesideBottomBar(placement)
+        if let backdropView {
+            revealNewLook(of: backdropView, backdrop, mode: mode, cardArrival: 0, coordinator: coordinator)
+        }
     }
 
     /// The card moves between the top bar and the keyboard while the content behind it crossfades in place.
@@ -853,7 +875,7 @@ extension MainViewController {
         adjustUI(withKeyboardFrame: latestKeyboardFrame, in: 0.2, animationCurve: .curveEaseInOut)
         unifiedToggleInputCoordinator?.syncContentInputMode(mode)
         updateFloatingReturnKeyVisibility()
-        moveTopBarCardIfNeeded(for: mode, coordinator: coordinator)
+        placeFocusedCard(for: mode, coordinator: coordinator)
         guard viewCoordinator.newTabPageInputPresentation.transition == .inlineInput else { return }
         // The card can report its new height before the toolbar change has laid out; measure again once it has.
         DispatchQueue.main.async { [weak self] in

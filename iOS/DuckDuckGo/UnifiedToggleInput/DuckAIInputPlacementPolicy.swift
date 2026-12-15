@@ -28,6 +28,8 @@ enum FocusedInputPlacement: Equatable {
     case bottom
     /// The experiment: above the keyboard while the address bar stays at the top.
     case aboveKeyboardUnderTopBar
+    /// The experiment with a bottom address bar: the card stays beside it, under the same top bar.
+    case bottomUnderTopBar
 
     var cardPosition: UnifiedToggleInputCardPosition {
         self == .top ? .top : .bottom
@@ -35,17 +37,17 @@ enum FocusedInputPlacement: Equatable {
 
     /// The card's back control moves to the focused top bar.
     var movesBackToTopBar: Bool {
-        self == .aboveKeyboardUnderTopBar
+        self == .aboveKeyboardUnderTopBar || self == .bottomUnderTopBar
     }
 
     /// Duck.ai greets with its welcome, and stacks the page's sections above the card.
     var duckAIEmptyState: DuckAIEmptyState {
-        self == .aboveKeyboardUnderTopBar ? .welcome : .recentsOrLogo
+        movesBackToTopBar ? .welcome : .recentsOrLogo
     }
 }
 
-/// With the address bar at the top, the experiment moves the Duck.ai card above the keyboard on a portrait
-/// iPhone; everything else keeps the card beside the address bar.
+/// On a portrait iPhone the experiment gives Duck.ai the top bar and its welcome, moving the card above the keyboard
+/// when the address bar is at the top; everything else keeps the card beside the address bar as today.
 struct DuckAIInputPlacementPolicy {
 
     private let featureFlagger: FeatureFlagger
@@ -57,10 +59,11 @@ struct DuckAIInputPlacementPolicy {
     func placement(for mode: TextEntryMode,
                    addressBarPosition: AddressBarPosition,
                    isPhoneLandscape: Bool) -> FocusedInputPlacement {
+        let usesDuckAITopBar = mode == .aiChat && !isPhoneLandscape && isDuckAIAtBottomEnabled
         if addressBarPosition.isBottom {
-            return .bottom
+            return usesDuckAITopBar ? .bottomUnderTopBar : .bottom
         }
-        return mode == .aiChat && !isPhoneLandscape && isDuckAIAtBottomEnabled ? .aboveKeyboardUnderTopBar : .top
+        return usesDuckAITopBar ? .aboveKeyboardUnderTopBar : .top
     }
 
     /// The experiment's entry from the New Tab Page grows the card's back control in as the card travels.

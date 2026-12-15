@@ -61,8 +61,8 @@ environment, so every page URL carries `environment=staging`.
   and "Privacy Policy and Terms of Service".
 - `subscription-duckai-upsell`: focus the address bar, switch to Duck.ai (shift+Return), open the model picker (the
   current model's name with a chevron), choose a model under the menu's "Try for Free" header. A dialog titled "Upgrade
-  Duck.ai with a DuckDuckGo subscription" offers "Try for Free" and "Not Now". Needs `aiChatOmnibarSubscriptionUpsell`
-  (on by default).
+  Duck.ai with a DuckDuckGo subscription" offers "Try for Free", "I Have a Subscription" and "Not Now". Needs
+  `aiChatOmnibarSubscriptionUpsell` (on by default).
 - `subscription-promos`:
   - Fire Window promo: open a Fire Window (shift+cmd+N). From the third visit it can show "Boost protection beyond
     the Fire Window" with "Try for Free". It waits 28 days after a dismissal and shows at most 4
@@ -128,11 +128,14 @@ Per sub-feature:
   `key("shift+return")`. The bar switches to Duck.ai and shows the model picker as text with the current model's short
   name ("6 Luna" when this was written), with no AX id or label: click that text. The menu lists the free models, a
   disabled "Try for Free" header, then the paid ones with id `gatedModelSelected:`: `click("gatedModelSelected:",
-  nth=0)`. The dialog "Upgrade Duck.ai with a DuckDuckGo subscription" shows "Try for Free" and "Not Now"; press "Try
-  for Free". Proof: one more tab, `url()` contains `featurePage=duckai` and
-  `origin=funnel_addressbar_macos__modelpicker`, and pixels `m_mac_aichat_addressbar_subscription_upsell_triggered`
-  and `m_mac_aichat_addressbar_subscription_upsell_shown` fired (count and daily suffixes). Driven in a VM with
-  `aiChatOmnibarSubscriptionUpsell` on. Off hides the upsell; not driven. The flag is read each time the picker opens,
+  nth=0)`. The dialog "Upgrade Duck.ai with a DuckDuckGo subscription" shows "Try for Free", "I Have a Subscription" and
+  "Not Now"; press "Try for Free". "I Have a Subscription" also matches menu items: pick the `AXButton` match.
+  Proof: choosing the paid model fires `aichat_addressbar_gated_row_click` (with
+  `origin=funnel_addressbar_macos__modelpicker`) and `m_mac_aichat_addressbar_subscription_upsell_shown`, but not
+  `m_mac_aichat_addressbar_subscription_upsell_triggered`; that one fires when "Try for Free" routes to the purchase
+  page. Then one more tab, and `url()` contains `featurePage=duckai`, `origin=funnel_addressbar_macos__modelpicker` and
+  `environment=staging`. All three pixels are daily and count. Driven in a VM with `aiChatOmnibarSubscriptionUpsell`
+  on. Off hides the upsell; not driven. The flag is read each time the picker opens,
   but a proof pins it before launch, so on → off and off → on in one run are blocked: the harness can't change a flag
   while the app runs.
 - `subscription-promos`: the Fire Window promo is driven in a VM: open a Fire Window (shift+cmd+N) and close it
@@ -183,4 +186,6 @@ Per sub-feature:
 - The purchase and activation pages are live web pages on the staging backend. Their text, prices and plans change
   without a browser release, and staging can be slow or down: a failure there is an environment issue, not a
   browser bug. Read the offer rather than asserting a fixed price.
-- Some subscription pixels are daily and count pixels, so their names get a suffix. Match with a prefix.
+- Daily and count pixels are recorded with their suffix (`m_mac_aichat_addressbar_subscription_upsell_shown_daily`,
+  `..._count`), and `expect_pixel` matches the whole name: pass the suffixed one. The Settings, menu and Fire Window
+  pixels have no suffix.

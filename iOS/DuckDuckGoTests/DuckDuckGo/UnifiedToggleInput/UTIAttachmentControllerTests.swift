@@ -61,6 +61,144 @@ final class UTIAttachmentControllerTests: XCTestCase {
         super.tearDown()
     }
 
+    // MARK: - Footer errors
+
+    func testWhenFooterErrorsAreOnAndAnInvalidFileIsAddedThenFooterShowsItsMessageAndBannerStaysHidden() {
+        let errors = enableFooterErrors()
+        config.model = makeModel(supportsImageUpload: false, supportedFileTypes: ["application/pdf"])
+        config.limits = makeLimits()
+        let sut = makeController()
+
+        sut.addFileAttachment(makeFileAttachment(pageCount: 9))
+
+        XCTAssertTrue(view.attachments.first?.isInvalid == true)
+        XCTAssertEqual(errors.persistentMessage, UserText.aiChatAttachmentFileTooManyPages(maxPagesPerFile: 8))
+        XCTAssertNil(errors.temporaryMessage)
+        XCTAssertNil(view.validationMessage)
+    }
+
+    func testWhenFooterErrorsAreOnAndLimitsAreNotLoadedThenPickAddsNoChipAndShowsTemporaryUnavailableError() {
+        let errors = enableFooterErrors()
+        config.model = makeModel(supportsImageUpload: false, supportedFileTypes: ["application/pdf"])
+        config.limits = nil
+        let sut = makeController()
+
+        sut.addFileAttachment(makeFileAttachment())
+
+        XCTAssertTrue(view.attachments.isEmpty)
+        XCTAssertEqual(errors.temporaryMessage, UserText.aiChatAttachmentUnavailable)
+        XCTAssertNil(errors.persistentMessage)
+        XCTAssertNil(view.validationMessage)
+    }
+
+    func testWhenFooterErrorsAreOffAndLimitsAreNotLoadedThenPickAddsInvalidChipWithBanner() {
+        config.model = makeModel(supportsImageUpload: false, supportedFileTypes: ["application/pdf"])
+        config.limits = nil
+        let sut = makeController()
+
+        sut.addFileAttachment(makeFileAttachment())
+
+        XCTAssertTrue(view.attachments.first?.isInvalid == true)
+        XCTAssertEqual(view.validationMessage, UserText.aiChatAttachmentUnavailable)
+    }
+
+    func testWhenFooterErrorsAreOnAndAPasteIsRejectedThenItShowsAsTemporaryError() {
+        let errors = enableFooterErrors()
+        config.limits = makeLimits()
+        let sut = makeController()
+
+        sut.reportRejectedPastedFiles(reason: .fileCountLimit)
+
+        XCTAssertEqual(errors.temporaryMessage, UserText.aiChatAttachmentFileCountLimit(maxFilesPerConversation: 3))
+        XCTAssertNil(view.validationMessage)
+    }
+
+    func testWhenFooterErrorsAreOnThenSendTimeMessageStaysUntilTheDraftChanges() {
+        let errors = enableFooterErrors()
+        config.model = makeModel(supportsImageUpload: true)
+        config.limits = makeLimits()
+        let sut = makeController()
+
+        sut.presentValidationError("Too many images")
+        XCTAssertEqual(errors.persistentMessage, "Too many images")
+
+        sut.addImageAttachment(image: UIImage(), fileName: "a.jpg")
+        XCTAssertNil(errors.persistentMessage)
+    }
+
+    func testWhenFooterErrorsAreOnAndInputLeavesDuckAIThenErrorsClear() {
+        let errors = enableFooterErrors()
+        let sut = makeController()
+        sut.presentValidationError("Too many images")
+        sut.presentRejectionBanner("Rejected")
+
+        config.inputMode = .search
+        sut.syncValidationErrorForCurrentMode()
+
+        XCTAssertNil(errors.message)
+    }
+
+    // MARK: - Hidden by model
+
+    func testWhenFooterErrorsAreOnAndModelDropsFileSupportThenFileIsHiddenButKeptInTheDraft() {
+        let errors = enableFooterErrors()
+        config.model = makeModel(supportsImageUpload: false, supportedFileTypes: ["application/pdf"])
+        config.limits = makeLimits()
+        let sut = makeController()
+        sut.addFileAttachment(makeFileAttachment())
+
+        config.model = makeModel(supportsImageUpload: true)
+        sut.removeUnsupportedAttachmentsForSelectedModel()
+
+        XCTAssertTrue(view.attachments.isEmpty)
+        XCTAssertEqual(sut.attachmentCount, 0)
+        XCTAssertEqual(sut.draftAttachments.map(\.fileName), ["test.pdf"])
+        XCTAssertEqual(errors.persistentMessage, UserText.aiChatAttachmentUnsupportedForSelectedModel)
+    }
+
+    func testWhenFooterErrorsAreOnAndModelRegainsFileSupportThenFileReturnsAndErrorClears() {
+        let errors = enableFooterErrors()
+        config.model = makeModel(supportsImageUpload: false, supportedFileTypes: ["application/pdf"])
+        config.limits = makeLimits()
+        let sut = makeController()
+        sut.addFileAttachment(makeFileAttachment())
+        config.model = makeModel(supportsImageUpload: true)
+        sut.removeUnsupportedAttachmentsForSelectedModel()
+
+        config.model = makeModel(supportsImageUpload: false, supportedFileTypes: ["application/pdf"])
+        sut.removeUnsupportedAttachmentsForSelectedModel()
+
+        XCTAssertEqual(view.attachments.map(\.fileName), ["test.pdf"])
+        XCTAssertEqual(sut.attachmentCount, 1)
+        XCTAssertNil(errors.message)
+    }
+
+    func testWhenFooterErrorsAreOnAndADraftIsRestoredUnderAModelThatCantTakeItsFileThenTheFileIsHidden() {
+        let errors = enableFooterErrors()
+        config.model = makeModel(supportsImageUpload: true)
+        config.limits = makeLimits()
+        let sut = makeController()
+
+        sut.replaceAllAttachments(with: [.file(makeFileAttachment())])
+
+        XCTAssertTrue(view.attachments.isEmpty)
+        XCTAssertEqual(sut.draftAttachments.count, 1)
+        XCTAssertEqual(errors.persistentMessage, UserText.aiChatAttachmentUnsupportedForSelectedModel)
+    }
+
+    func testWhenFooterErrorsAreOffAndModelDropsFileSupportThenFileIsRemoved() {
+        config.model = makeModel(supportsImageUpload: false, supportedFileTypes: ["application/pdf"])
+        config.limits = makeLimits()
+        let sut = makeController()
+        sut.addFileAttachment(makeFileAttachment())
+
+        config.model = makeModel(supportsImageUpload: true)
+        sut.removeUnsupportedAttachmentsForSelectedModel()
+
+        XCTAssertTrue(view.attachments.isEmpty)
+        XCTAssertTrue(sut.draftAttachments.isEmpty)
+    }
+
     // MARK: - Images
 
     func testAddImageAttachment_whenModelSupportsImages_addsImageAndPersists() {
@@ -955,10 +1093,17 @@ final class UTIAttachmentControllerTests: XCTestCase {
                 isEditing: { config.isEditing },
                 isVoiceSessionActive: { config.isVoiceSessionActive },
                 usesSimplifiedAttachMenu: { config.usesSimplifiedAttachMenu },
-                attachMenuTools: { config.attachMenuTools }
+                attachMenuTools: { config.attachMenuTools },
+                attachmentErrors: { config.attachmentErrors }
             ),
             callbacks: callbackSpy.callbacks
         )
+    }
+
+    private func enableFooterErrors() -> UTIAttachmentErrorSlot {
+        let errors = UTIAttachmentErrorSlot(schedule: { _, _ in })
+        config.attachmentErrors = errors
+        return errors
     }
 
     private func makeModel(supportsImageUpload: Bool, supportedFileTypes: [String] = []) -> AIChatModel {
@@ -1046,6 +1191,7 @@ private final class FakeEnvironmentConfig {
     var presenter: UIViewController?
     var usesSimplifiedAttachMenu = false
     var attachMenuTools: UTIAttachMenuTools?
+    var attachmentErrors: UTIAttachmentErrorSlot?
 
     var maximumTabAttachmentCount: Int? {
         guard case .available(let count) = tabFeatureState else { return nil }

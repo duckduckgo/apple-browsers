@@ -73,6 +73,8 @@ final class UTIAttachmentController {
         var pastedTextSheetMode: (AIChatPastedText) -> PastedTextSheetMode = { _ in .editable(limit: 0) }
         var usesSimplifiedAttachMenu: () -> Bool = { false }
         var attachMenuTools: () -> UTIAttachMenuTools? = { nil }
+        /// The footer's error slot, or nil while errors still use the floating banner.
+        var attachmentErrors: () -> UTIAttachmentErrorSlot? = { nil }
     }
 
     /// Coordinator-owned effects an attachment mutation triggers.
@@ -97,6 +99,19 @@ final class UTIAttachmentController {
     private var transientValidationMessage: String?
     /// Bumped on New Chat so an in-flight paste from the previous conversation is dropped even within the same tab.
     private var pasteConversationToken = UUID()
+    /// With footer errors, the Send-time message stays until the draft changes, as the banner did.
+    private var submissionErrorMessage: String?
+    /// Kept in the draft but off the bar while the selected model can't take them; never sent or counted.
+    private(set) var hiddenAttachments: [UnifiedToggleInputAttachment] = []
+    /// A document over the page-read cap, shown until the next successful page attach.
+    private var isPageTooLargeErrorShown = false
+
+    /// Everything the tab's draft holds, hidden attachments included.
+    var draftAttachments: [UnifiedToggleInputAttachment] {
+        view.currentAttachments() + hiddenAttachments
+    }
+
+    private var errorSlot: UTIAttachmentErrorSlot? { environment.attachmentErrors() }
 
     init(pixelReporter: UTIPixelReporter,
          view: ViewSurface,
@@ -158,6 +173,10 @@ final class UTIAttachmentController {
             reason = .other
         }
         pixelReporter.reportFileValidationFailed(reason: reason, source: "file_picker", entryPoint: entryPoint.rawValue)
+        if let errorSlot, message == UserText.aiChatAttachmentUnavailable {
+            errorSlot.showTemporary(message)
+            return
+        }
         addInvalidFileAttachment(metadata: metadata, validationMessage: message)
     }
 
@@ -187,6 +206,10 @@ final class UTIAttachmentController {
                            entryPoint: FilePickerEntryPoint? = nil) {
         if let validationError = environment.policy().fileValidationError(for: fileAttachment) {
             pixelReporter.reportFileValidationFailed(reason: validationError.reason, source: source, entryPoint: entryPoint?.rawValue)
+            if let errorSlot, validationError.message == UserText.aiChatAttachmentUnavailable {
+                errorSlot.showTemporary(validationError.message)
+                return
+            }
             view.addAttachment(.invalidFile(
                 UnifiedToggleInputInvalidFileAttachment(
                     id: fileAttachment.id,
@@ -197,7 +220,7 @@ final class UTIAttachmentController {
                     sourceURL: sourceURL
                 )
             ))
-            presentValidationError(validationError.message)
+            presentChipValidationError(validationError.message)
             callbacks.onDraftChanged()
             updateAttachButtonPresentation()
             return
@@ -215,6 +238,8 @@ final class UTIAttachmentController {
         invalidAttachmentRecoveryTasks[id] = nil
         view.removeAttachment(id)
         transientValidationMessage = nil
+        errorSlot?.clearTemporary()
+        submissionErrorMessage = nil
         callbacks.onDraftChanged()
         syncValidationErrorForCurrentMode()
         updateAttachButtonPresentation()
@@ -222,14 +247,18 @@ final class UTIAttachmentController {
 
     func clearAttachments() {
         transientValidationMessage = nil
+        isPageTooLargeErrorShown = false
+        let hadHiddenAttachments = !hiddenAttachments.isEmpty
+        hiddenAttachments = []
         guard !view.currentAttachments().isEmpty else {
-            view.clearValidationError()
+            clearAllValidationErrors()
+            if hadHiddenAttachments { callbacks.onDraftChanged() }
             updateAttachButtonPresentation()
             return
         }
         cancelRecoveryTasks()
         view.removeAllAttachments()
-        view.clearValidationError()
+        clearAllValidationErrors()
         callbacks.onDraftChanged()
         updateAttachButtonPresentation()
     }
@@ -239,8 +268,14 @@ final class UTIAttachmentController {
     func replaceAllAttachments(with attachments: [UnifiedToggleInputAttachment]) {
         cancelRecoveryTasks()
         view.removeAllAttachments()
-        attachments.forEach(view.addAttachment)
+        let policy = environment.policy()
+        let hidesUnsupported = errorSlot != nil && environment.hasSelectedModel()
+        hiddenAttachments = hidesUnsupported ? attachments.filter { !policy.isAttachmentSupported($0) } : []
+        let hiddenIDs = Set(hiddenAttachments.map(\.id))
+        attachments.filter { !hiddenIDs.contains($0.id) }.forEach(view.addAttachment)
         transientValidationMessage = nil
+        submissionErrorMessage = nil
+        errorSlot?.clearTemporary()
         syncValidationErrorForCurrentMode()
     }
 
@@ -263,7 +298,7 @@ final class UTIAttachmentController {
         ))
         callbacks.onDraftChanged()
         updateAttachButtonPresentation()
-        presentValidationError(validationMessage)
+        presentChipValidationError(validationMessage)
     }
 
     // MARK: - Invalid-attachment recovery
@@ -399,6 +434,13 @@ final class UTIAttachmentController {
 
     func removeUnsupportedAttachmentsForSelectedModel() {
         guard environment.hasSelectedModel() else { return }
+        if errorSlot != nil {
+            hideUnsupportedAttachmentsForSelectedModel()
+            return
+        }
+        let wereHidden = hiddenAttachments
+        hiddenAttachments = []
+        wereHidden.forEach(view.addAttachment)
         let policy = environment.policy()
         let unsupportedAttachments = view.currentAttachments().filter { attachment in
             policy.isAttachmentSupported(attachment) == false
@@ -407,6 +449,28 @@ final class UTIAttachmentController {
             invalidAttachmentRecoveryTasks[attachment.id]?.cancel()
             invalidAttachmentRecoveryTasks[attachment.id] = nil
             view.removeAttachment(attachment.id)
+        }
+        revalidateInvalidAttachmentsForSelectedModel()
+        syncValidationErrorForCurrentMode()
+    }
+
+    /// Unsupported attachments leave the bar but stay in the draft; switching back to a capable model restores them.
+    private func hideUnsupportedAttachmentsForSelectedModel() {
+        let policy = environment.policy()
+        let restored = hiddenAttachments.filter { policy.isAttachmentSupported($0) }
+        let newlyHidden = view.currentAttachments().filter { !policy.isAttachmentSupported($0) }
+        if !restored.isEmpty || !newlyHidden.isEmpty {
+            let restoredIDs = Set(restored.map(\.id))
+            hiddenAttachments.removeAll { restoredIDs.contains($0.id) }
+            newlyHidden.forEach { attachment in
+                invalidAttachmentRecoveryTasks[attachment.id]?.cancel()
+                invalidAttachmentRecoveryTasks[attachment.id] = nil
+                view.removeAttachment(attachment.id)
+            }
+            hiddenAttachments += newlyHidden
+            restored.forEach(view.addAttachment)
+            callbacks.onDraftChanged()
+            updateAttachButtonPresentation()
         }
         revalidateInvalidAttachmentsForSelectedModel()
         syncValidationErrorForCurrentMode()
@@ -594,8 +658,47 @@ final class UTIAttachmentController {
 
     // MARK: - Validation banner
 
+    /// The Send-time check's message.
     func presentValidationError(_ message: String) {
-        view.showValidationError(message)
+        guard errorSlot != nil else { return view.showValidationError(message) }
+        submissionErrorMessage = message
+        syncValidationError()
+    }
+
+    private func presentChipValidationError(_ message: String) {
+        guard errorSlot != nil else { return view.showValidationError(message) }
+        syncValidationError()
+    }
+
+    /// Footer errors only: an attach that failed to read, which leaves no chip behind.
+    func presentTemporaryAttachmentError(_ message: String) {
+        errorSlot?.showTemporary(message)
+    }
+
+    /// Footer errors only: a page or tab document over the read cap. It doesn't block Send.
+    func setPageTooLargeErrorShown(_ shown: Bool) {
+        guard errorSlot != nil, isPageTooLargeErrorShown != shown else { return }
+        isPageTooLargeErrorShown = shown
+        syncValidationErrorForCurrentMode()
+    }
+
+    /// First match wins: an invalid chip, the Send-time message, hidden attachments, then a page too large to read.
+    var currentPersistentAttachmentError: String? {
+        view.currentAttachments().compactMap(\.validationMessage).first
+            ?? submissionErrorMessage
+            ?? (hiddenAttachments.isEmpty ? nil : UserText.aiChatAttachmentUnsupportedForSelectedModel)
+            ?? (isPageTooLargeErrorShown ? Self.pageTooLargeMessage : nil)
+    }
+
+    static var pageTooLargeMessage: String {
+        UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: DocumentPageContextProvider.maxDocumentBytes / 1024 / 1024)
+    }
+
+    private func clearAllValidationErrors() {
+        guard let errorSlot else { return view.clearValidationError() }
+        submissionErrorMessage = nil
+        errorSlot.clearTemporary()
+        errorSlot.setPersistent(currentPersistentAttachmentError)
     }
 
     /// Rejected files are excluded: they are never sent, so counting them would hide the contextual
@@ -617,6 +720,7 @@ final class UTIAttachmentController {
     /// Needed because `presentRejectionBanner` deliberately survives re-syncs, so nothing else clears
     /// it. Falls back to any attachment-derived message rather than blanking the banner outright.
     func clearRejectionBanner() {
+        if let errorSlot { return errorSlot.clearTemporary() }
         guard transientValidationMessage != nil else { return }
         transientValidationMessage = nil
         syncValidationErrorForCurrentMode()
@@ -624,6 +728,7 @@ final class UTIAttachmentController {
 
     /// Shows a limit/rejection banner that survives async re-syncs, unlike an attachment-derived one which `syncValidationError` recomputes from the current attachments.
     private func presentTransientValidationError(_ message: String) {
+        if let errorSlot { return errorSlot.showTemporary(message) }
         transientValidationMessage = message
         view.showValidationError(message)
     }
@@ -640,6 +745,7 @@ final class UTIAttachmentController {
     }
 
     private func syncValidationError() {
+        if let errorSlot { return errorSlot.setPersistent(currentPersistentAttachmentError) }
         if let validationMessage = view.currentAttachments().compactMap(\.validationMessage).first ?? transientValidationMessage {
             view.showValidationError(validationMessage)
         } else {
@@ -650,7 +756,12 @@ final class UTIAttachmentController {
     func syncValidationErrorForCurrentMode() {
         guard environment.inputMode() == .aiChat else {
             transientValidationMessage = nil
-            view.clearValidationError()
+            if let errorSlot {
+                errorSlot.clearTemporary()
+                errorSlot.setPersistent(nil)
+            } else {
+                view.clearValidationError()
+            }
             return
         }
 
@@ -658,6 +769,10 @@ final class UTIAttachmentController {
     }
 
     func clearValidationErrorIfPossible() {
+        if errorSlot != nil {
+            submissionErrorMessage = nil
+            return syncValidationError()
+        }
         guard view.currentAttachments().contains(where: \.isInvalid) == false else { return }
         transientValidationMessage = nil
         view.clearValidationError()

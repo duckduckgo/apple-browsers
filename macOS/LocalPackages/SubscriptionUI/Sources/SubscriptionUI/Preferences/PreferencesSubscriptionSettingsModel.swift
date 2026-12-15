@@ -109,6 +109,11 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
     let withdrawal: PreferencesSubscriptionWithdrawalModel
 
     private var subscriptionChangeObserver: AnyCancellable?
+    private var simulatedStateObserver: Any?
+    private let subscriptionStateSimulator: SubscriptionStateSimulating?
+
+    /// The fake subscription state set from the debug menu, or nil when the state is real.
+    @Published private(set) var simulatedState: SimulatedSubscriptionState?
 
     @Published public var settingsState: PreferencesSubscriptionSettingsState = .subscriptionPendingActivation
 
@@ -144,8 +149,11 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
                 winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
                 blackFridayCampaignProvider: BlackFridayCampaignProviding,
                 cancelPendingDowngradeHandler: ((String) async -> Void)? = nil,
-                isWithdrawalEnabled: @escaping () -> Bool = { false }) {
+                isWithdrawalEnabled: @escaping () -> Bool = { false },
+                subscriptionStateSimulator: SubscriptionStateSimulating? = nil) {
         self.subscriptionManager = subscriptionManager
+        self.subscriptionStateSimulator = subscriptionStateSimulator
+        self.simulatedState = subscriptionStateSimulator?.simulatedState
         self.userEventHandler = userEventHandler
         self.keyValueStore = keyValueStore
         self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
@@ -176,6 +184,15 @@ public final class PreferencesSubscriptionSettingsModel: ObservableObject {
                 }
 
                 await self?.fetchEmail()
+                await self?.updateSubscription(forceRefresh: false)
+                await self?.fetchWithdrawalEligibility()
+            }
+        }
+
+        simulatedStateObserver = NotificationCenter.default.addObserver(forName: .simulatedSubscriptionStateDidChange,
+                                                                        object: nil,
+                                                                        queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
                 await self?.updateSubscription(forceRefresh: false)
                 await self?.fetchWithdrawalEligibility()
             }
@@ -213,6 +230,12 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
         withdrawal.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+    }
+
+    deinit {
+        if let simulatedStateObserver {
+            NotificationCenter.default.removeObserver(simulatedStateObserver)
+        }
     }
 
     @MainActor
@@ -477,7 +500,8 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
 
     @MainActor
     private func fetchWithdrawalEligibility() async {
-        guard let subscription = try? await subscriptionManager.getSubscription(forceRefresh: false) else {
+        guard subscriptionStateSimulator?.simulatedState == nil,
+              let subscription = try? await subscriptionManager.getSubscription(forceRefresh: false) else {
             withdrawal.reset()
             return
         }
@@ -490,8 +514,16 @@ hasActiveTrialOffer: \(hasTrialOffer, privacy: .public)
 
     @MainActor
     private func updateSubscription(forceRefresh: Bool) async {
+        let simulatedState = subscriptionStateSimulator?.simulatedState
+        self.simulatedState = simulatedState
         do {
-            guard let subscription = try await subscriptionManager.getSubscription(forceRefresh: forceRefresh) else {
+            let fetchedSubscription: DuckDuckGoSubscription?
+            if let simulatedState {
+                fetchedSubscription = simulatedState.subscription
+            } else {
+                fetchedSubscription = try await subscriptionManager.getSubscription(forceRefresh: forceRefresh)
+            }
+            guard let subscription = fetchedSubscription else {
                 Logger.subscription.log("No subscription available")
                 subscriptionDetails = nil
                 cancelPendingDowngradeDetails = nil

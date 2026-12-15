@@ -86,6 +86,7 @@ public final class SubscriptionManagerMock: SubscriptionManager,
     public var resultSubscription: Result<DuckDuckGoSubscription, Error>?
     /// When true, `getSubscriptionFrom(lastTransactionJWSRepresentation:)` returns nil: the account has no subscription.
     public var getSubscriptionFromReturnsNil = false
+    public var onGetSubscription: (() -> Void)?
     public func getSubscriptionFrom(lastTransactionJWSRepresentation: String) async throws -> DuckDuckGoSubscription? {
         if getSubscriptionFromReturnsNil {
             return nil
@@ -356,6 +357,7 @@ public final class SubscriptionManagerMock: SubscriptionManager,
     public private(set) var getSubscriptionCallCount = 0
     public func getSubscription(forceRefresh: Bool) async throws -> DuckDuckGoSubscription? {
         getSubscriptionCallCount += 1
+        onGetSubscription?()
         switch resultSubscription {
         case .success(let success):
             return success

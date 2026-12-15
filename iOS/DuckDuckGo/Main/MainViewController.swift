@@ -3930,9 +3930,9 @@ class MainViewController: UIViewController {
         return resolved.displayed(isAIChatSearchInputEnabled: aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
     }
 
-    /// iPhone honours a pending onboarding choice; iPad reads the setting.
+    /// A pending onboarding choice wins over the setting, so this matches the visible toggle.
     var isReturnSessionToggleEnabled: Bool {
-        isPad ? aiChatSettings.isAIChatSearchInputUserSettingsEnabled : isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
+        isAIChatSearchInputToggleEnabledForCurrentOnboardingState()
     }
 
     func returnSessionTogglePosition(focused: Bool) -> ReturnSessionWideEventData.TogglePosition? {
@@ -5903,6 +5903,10 @@ class MainViewController: UIViewController {
     private func prepareTabForDuckAILoad(_ tab: Tab?, recipient: TabViewController?, request: AIChatOpeningRequest) {
         guard let tab else { return }
         tab.duckAIEntrySource = request.source
+        // The Recent Chats widget's field opens a new chat ready to type, as the Search widget's field starts a search.
+        if request.source == .widgetRecentChats, !request.hasEntryPrompt {
+            tab.newChatInputRequest = DuckAINewChatInputRequest()
+        }
         markAddressBarPromptHandoverIfNeeded(to: recipient, source: request.source,
                                              isAutoSubmitted: request.promptInfo.hasAutoSubmittedQuery)
         if case .sharedHandler(let query, _, _) = request.prompt {

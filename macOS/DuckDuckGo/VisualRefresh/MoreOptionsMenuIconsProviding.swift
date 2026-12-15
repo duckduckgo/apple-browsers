@@ -26,7 +26,6 @@ protocol MoreOptionsMenuIconsProviding {
     var newTabIcon: NSImage { get }
     var newWindowIcon: NSImage { get }
     var newFireWindowIcon: NSImage { get }
-    var newAIChatIcon: NSImage { get }
     var zoomIcon: NSImage { get }
     var zoomInIcon: NSImage { get }
     var zoomOutIcon: NSImage { get }
@@ -82,7 +81,6 @@ final class LegacyMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let newTabIcon: NSImage = NSImage(resource: .add)
     let newWindowIcon: NSImage = NSImage(resource: .newWindow)
     let newFireWindowIcon: NSImage = NSImage(resource: .newBurnerWindow)
-    let newAIChatIcon: NSImage = NSImage(resource: .aiChat)
     let zoomIcon: NSImage = NSImage(resource: .zoomIn)
     let zoomInIcon: NSImage = NSImage(resource: .zoomIn)
     let zoomOutIcon: NSImage = NSImage(resource: .zoomOut)
@@ -128,7 +126,6 @@ final class CurrentMoreOptionsMenuIcons: MoreOptionsMenuIconsProviding {
     let newTabIcon: NSImage = DesignSystemImages.Glyphs.Size12.add
     let newWindowIcon: NSImage = DesignSystemImages.Glyphs.Size12.windowNew
     let newFireWindowIcon: NSImage = DesignSystemImages.Glyphs.Size12.fireWindow
-    let newAIChatIcon: NSImage = DesignSystemImages.Glyphs.Size12.aiChat
     let zoomIcon: NSImage = DesignSystemImages.Glyphs.Size12.zoomIn
     let zoomInIcon: NSImage = DesignSystemImages.Glyphs.Size12.zoomIn
     let zoomOutIcon: NSImage = DesignSystemImages.Glyphs.Size12.zoomOut

@@ -180,13 +180,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1212444166689969
     case warnBeforeQuit
 
-    /// Feature flag for a macOS Tahoe fix only
-    /// https://app.asana.com/1/137249556945/project/1204006570077678/task/1211448334620171?focus=true
-    case blurryAddressBarTahoeFix
-
-    /// Prevents IME composition-confirm Return from submitting the address bar.
-    case addressBarIMEConfirmFix
-
     /// Feature Flag for the First Time Quit Survey
     /// https://app.asana.com/1/137249556945/inbox/1203972458584425/item/1212200919350194/story/1212483080081687
     case firstTimeQuitSurvey
@@ -198,10 +191,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Web Notifications API polyfill - allows websites to show notifications via native macOS Notification Center
     /// https://app.asana.com/1/137249556945/project/414235014887631/task/1211395954816928?focus=true
     case webNotifications
-
-    /// Enables the Website Permissions entry point in Settings.
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218235979978094?focus=true
-    case websitePermissionsSettings
 
     /// Enables the new website permission prompts (Allow this visit / Always allow / Never allow).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218983616151303?focus=true
@@ -231,9 +220,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// Autoplay policy control via WKWebpagePreferences
     case autoplayPolicy
 
-    /// Enables lazy reload for the more options menu
-    case lazyMenuRebuild
-
     case screenTimeCleaning
 
     /// Option to install Chrome extension during onboarding (DMG only)
@@ -248,8 +234,6 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
 
     /// https://app.asana.com/1/137249556945/task/1219830175419009
     case onboardingFavoritesStepExperiment
-
-    case onboardingFavoritesStepSitePixels
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221128319329886
     case onboardingSegmentedExperiment
@@ -290,8 +274,7 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221025105254367
     case trafficLightObserver
 
-    /// Offline games on the no-connection error page and at duck://games
-    /// https://app.asana.com/1/137249556945/task/1221253538627320
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames
 }
 
@@ -393,8 +376,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables the "Attach to Duck.ai" context-menu item that attaches selected text as the sidebar's page context
     case selectionContext
 
-    case sidebarSuggestedPrompts
-
     /// Enables updated AI features settings screen
     case aiFeaturesSettingsUpdate
 
@@ -494,9 +475,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
 
     /// Duck.ai actions on selected text in the browser, offered from the selection edit menu.
     case textActions
-
-    /// Shows a link in Settings → AI Features that opens the Duck.ai Settings modal.
-    case settingsLinkInAiFeatures
 
     case sidebarResizable
 
@@ -613,9 +591,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Enables web search tool in the Duck.ai omnibar
     case omnibarWebSearch
 
-    /// Enables the reasoning effort picker in the Duck.ai omnibar
-    case omnibarReasoningEffort
-
     /// Enables the subscription-upsell "Try for free"/"Upgrade" tags and confirmation dialog on
     /// gated models/reasoning efforts in the Duck.ai omnibar. A kill switch independent of the
     /// underlying tier gating, which stays in effect (gated rows just become inert) if disabled.
@@ -667,13 +642,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// iPhone: Duck.ai chrome refinements while swiping between tabs (bar position, placeholder, gestures).
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
-
-    /// macOS only. When on, the onboarding Search/Duck.ai toggle choice also drives the New Tab Page
-    /// search-mode toggle and seeds the duckduckgo.com homepage. Off keeps the choice address-bar only.
-    case onboardingToggleAffectsNtpAndDdg
-
-    /// Enables the macOS native "Customize Responses" UI (omnibar + New Tab Page entry points).
-    case customizeResponses
 
     /// Native Chats screen redesign: search toggle, overflow menu, and multi-select actions.
     case historyMultiselect
@@ -953,6 +921,10 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// including from a background task, so a session isn't lost when the app isn't opened for a long time.
     /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1220932925742163
     case authBackgroundTokenRefresh
+
+    /// Carries extra hosts allowed in the subscription purchase web view; when disabled, only the hardcoded allowlist applies.
+    /// iOS: https://app.asana.com/1/137249556945/project/1211834678943996/task/1221497703932833
+    case subscriptionWebViewAllowedDomains
 }
 
 public enum DuckPlayerSubfeature: String, PrivacySubfeature {
@@ -974,8 +946,6 @@ public enum SyncPromotionSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .syncPromotion }
     case bookmarks
     case passwords
-    case syncAnotherDevice
-    case redesign
 }
 
 public enum HTMLHistoryPageSubfeature: String, Equatable, PrivacySubfeature {
@@ -1245,4 +1215,5 @@ public enum ExtensionsCatalogSubfeature: String, CaseIterable, PrivacySubfeature
     case protonPass
     case dashlane
     case nordPass
+    case roboForm
 }

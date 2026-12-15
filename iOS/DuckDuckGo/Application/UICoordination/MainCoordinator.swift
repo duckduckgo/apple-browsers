@@ -320,7 +320,10 @@ final class MainCoordinator {
             syncSetupAttemptTracker: syncSetupAttemptTracker,
             featureFlagger: featureFlagger
         )
-        let aiChatAddressBarExperience = AIChatAddressBarExperience(aiChatSettings: aiChatSettings)
+        let aiChatAddressBarExperience = AIChatAddressBarExperience(
+            aiChatSettings: aiChatSettings,
+            pendingOnboardingSearchInputChoice: { onboardingSearchExperienceSettingsResolver.deferredValue }
+        )
         let afterInactivityOptionAdapter = AfterInactivityOptionAdapter(
             keyValueStore: keyValueStore,
             idleReturnEligibilityManager: idleReturnEligibilityManager

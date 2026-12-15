@@ -363,7 +363,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     var isReasoningEffortEnabled: Bool {
         // Reasoning effort depends on the model picker being available — if tools aren't
         // enabled, there's no model picker and reasoning has nothing to attach to.
-        isAIChatToolsEnabled && featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
+        isAIChatToolsEnabled
     }
 
     var selectedReasoningEffort: String? {
@@ -451,8 +451,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     var isCustomizeResponsesEnabled: Bool {
-        // Gated by the dedicated Customize Responses flag, matching the native omnibar entry point.
-        featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
+        true
     }
 
     @MainActor

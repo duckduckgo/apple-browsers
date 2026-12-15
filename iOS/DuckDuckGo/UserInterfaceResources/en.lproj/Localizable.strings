@@ -4024,6 +4024,12 @@ https://duckduckgo.com/mac";
 /* Title for the new address bar picker modal */
 "new.address.bar.picker.title" = "Address bar option";
 
+/* Button on the no-connection error page that opens games that work offline */
+"offline-games.play" = "Play a game?";
+
+/* Title of the screen that lists games that work offline */
+"offline-games.title" = "Games";
+
 /* Display title for Duck.ai in our address bar */
 "omnibar.full-ai-chat-mode.display.title" = "Duck.ai";
 
@@ -4262,13 +4268,13 @@ https://duckduckgo.com/mac";
 "onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Block video ads on YouTube";
 
 /* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
-"onboarding.personalization.addressBarToggle.cta.primary" = "Open tabs with AI chat";
+"onboarding.personalization.addressBarToggle.cta.primary" = "Open Tabs With AI Chat";
 
 /* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.cta.secondary" = "Not Now";
 
 /* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
-"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap";
+"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap.";
 
 /* Title of the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.title" = "Want new tabs to open with AI chat?";
@@ -5851,9 +5857,6 @@ Take back control of your personal information with the browser designed for dat
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Sync bookmarks with your desktop app too?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "No account needed. End-to-end encryption means nobody but you can see your bookmarks, not even us.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "End-to-end encrypted. Nobody can see your bookmarks, not even us.";
 
@@ -5862,9 +5865,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Dismiss sync promotion";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Set Up Sync";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Sync & Back Up Your Credit Cards";
@@ -5877,9 +5877,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Sync passwords with your desktop app too?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "No account needed. End-to-end encryption means nobody but you can see your passwords, not even us.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "End-to-end encrypted. Nobody can see your passwords, not even us.";

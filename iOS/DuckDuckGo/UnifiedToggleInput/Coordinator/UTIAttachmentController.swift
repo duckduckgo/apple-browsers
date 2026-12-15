@@ -275,6 +275,7 @@ final class UTIAttachmentController {
         attachments.filter { !hiddenIDs.contains($0.id) }.forEach(view.addAttachment)
         transientValidationMessage = nil
         submissionErrorMessage = nil
+        isPageTooLargeErrorShown = false
         errorSlot?.clearTemporary()
         syncValidationErrorForCurrentMode()
     }

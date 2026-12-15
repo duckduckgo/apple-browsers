@@ -128,6 +128,8 @@ final class AIChatContextualSheetCoordinator {
     private var documentTooLargeCancellable: AnyCancellable?
     /// A user-requested page attach whose result hasn't arrived yet; automatic collection never sets it.
     private var pendingUserPageRead: (isAwaiting: Bool, isTooLarge: Bool) = (false, false)
+    private var pendingUserPageReadExpiry: DispatchWorkItem?
+    private let schedulePageReadExpiry: UTIAttachmentErrorSlot.Scheduler
     private var sessionEffectCancellable: AnyCancellable?
     weak var browserToolsOwner: Tab?
     var browserToolsService: AIChatBrowserToolsService?
@@ -303,8 +305,12 @@ final class AIChatContextualSheetCoordinator {
          pixelHandler: AIChatContextualModePixelFiring = AIChatContextualModePixelHandler(),
          selectionJourneyScopeID: String = UUID().uuidString,
          selectionJourneyInstrumentation: DuckAISelectionJourneyInstrumenting? = nil,
-         tabAttachmentSource: MultiTabAttachmentSource? = nil) {
+         tabAttachmentSource: MultiTabAttachmentSource? = nil,
+         schedulePageReadExpiry: @escaping UTIAttachmentErrorSlot.Scheduler = {
+             DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
+         }) {
         self.tabAttachmentSource = tabAttachmentSource
+        self.schedulePageReadExpiry = schedulePageReadExpiry
         self.voiceSearchHelper = voiceSearchHelper
         self.aiChatSettings = aiChatSettings
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -676,7 +682,7 @@ final class AIChatContextualSheetCoordinator {
     /// Explicit user request to attach the current page, as opposed to a passive auto-collect.
     private func requestManualPageContextAttach() {
         sessionState.beginManualAttach()
-        pendingUserPageRead = (true, false)
+        startUserPageRead()
         let didTrigger = pageContextHandler.triggerContextCollection(trigger: .userRequest)
         if !didTrigger {
             sessionState.cancelManualAttach()
@@ -685,16 +691,31 @@ final class AIChatContextualSheetCoordinator {
         persistentUTIHost?.refreshTabAttachmentMenuIfNeeded()
     }
 
-    /// Only a read the user asked for explains a failure; a document over the cap stays explained until the next good read.
-    private func finishUserPageRead(with context: AIChatPageContext?) {
-        guard pendingUserPageRead.isAwaiting, let host = persistentUTIHost else { return }
-        let isTooLarge = pendingUserPageRead.isTooLarge
+    /// The handler doesn't say which update a read produced, so the pending read expires once collection has timed out.
+    private func startUserPageRead() {
+        pendingUserPageRead = (true, false)
+        pendingUserPageReadExpiry?.cancel()
+        let expiry = DispatchWorkItem { [weak self] in self?.endUserPageRead() }
+        pendingUserPageReadExpiry = expiry
+        schedulePageReadExpiry(Self.contextualContextCollectionTimeout + 1, expiry)
+    }
+
+    private func endUserPageRead() {
         pendingUserPageRead = (false, false)
+        pendingUserPageReadExpiry?.cancel()
+        pendingUserPageReadExpiry = nil
+    }
+
+    /// Only a read the user asked for explains a failure; any attached page ends a too-large error.
+    private func finishUserPageRead(with context: AIChatPageContext?) {
+        let (isAwaiting, isTooLarge) = pendingUserPageRead
+        endUserPageRead()
+        guard let host = persistentUTIHost else { return }
         if context?.contextData.hasAttachedPage == true {
             host.setPageTooLargeErrorShown(false)
-        } else if isTooLarge {
+        } else if isAwaiting, isTooLarge {
             host.setPageTooLargeErrorShown(true)
-        } else {
+        } else if isAwaiting {
             host.presentTemporaryAttachmentError(UserText.aiChatAttachPageUnreadable)
         }
     }
@@ -1333,7 +1354,7 @@ private extension AIChatContextualSheetCoordinator {
         contextUpdateCancellable?.cancel()
         contextUpdateCancellable = nil
         documentTooLargeCancellable = nil
-        pendingUserPageRead = (false, false)
+        endUserPageRead()
     }
 
     func handleContextDataUpdate(_ context: AIChatPageContext?) {

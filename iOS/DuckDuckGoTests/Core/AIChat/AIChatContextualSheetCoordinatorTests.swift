@@ -344,6 +344,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
     private var cancellables: Set<AnyCancellable>!
     private var firedPixelEvents: [Pixel.Event] = []
     private var firedPixelKitEventNames: [String] = []
+    private var pageReadExpiries: [DispatchWorkItem] = []
 
     // MARK: - Setup
 
@@ -362,6 +363,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         didFinishTabURLSubject = CurrentValueSubject<URL?, Never>(nil)
         firedPixelEvents = []
         firedPixelKitEventNames = []
+        pageReadExpiries = []
         pixelHandler = AIChatContextualModePixelHandler(
             firePixel: { [weak self] event in self?.firedPixelEvents.append(event) },
             firePixelWithParameters: { [weak self] event, _ in self?.firedPixelEvents.append(event) },
@@ -396,7 +398,8 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             onboardingActivationRecorder: NullSubscriptionOnboardingActivationRecorder(),
             onboardingExperimentMetricStore: MockSubscriptionOnboardingExperimentMetricStore(),
             pixelHandler: pixelHandler,
-            selectionJourneyInstrumentation: mockSelectionJourneyInstrumentation
+            selectionJourneyInstrumentation: mockSelectionJourneyInstrumentation,
+            schedulePageReadExpiry: { [unowned self] in pageReadExpiries.append($1) }
         )
     }
 
@@ -642,6 +645,32 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         host.onAttachRequested?()
         mockPageContextHandler.sendContext(makeTestContext())
         await yieldUntil { host.attachmentErrorMessage == nil }
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenAutomaticCollectionAttachesAPageThenTheSizeErrorClears() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        host.onAttachRequested?()
+        mockPageContextHandler.sendDocumentTooLarge()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+
+        mockPageContextHandler.sendContext(makeTestContext())
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenAUserReadOutlivesTheCollectionDeadlineThenALaterEmptyUpdateShowsNoError() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        host.onAttachRequested?()
+
+        pageReadExpiries.last?.perform()
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
         XCTAssertNil(host.attachmentErrorMessage)
     }
 

@@ -138,6 +138,17 @@ final class UTIAttachmentControllerTests: XCTestCase {
         XCTAssertNil(errors.message)
     }
 
+    func testWhenFooterErrorsAreOnAndAnotherTabsDraftIsRestoredThenThePageTooLargeErrorClears() {
+        let errors = enableFooterErrors()
+        let sut = makeController()
+        sut.setPageTooLargeErrorShown(true)
+        XCTAssertEqual(errors.persistentMessage, UTIAttachmentController.pageTooLargeMessage)
+
+        sut.replaceAllAttachments(with: [])
+
+        XCTAssertNil(errors.message)
+    }
+
     // MARK: - Hidden by model
 
     func testWhenFooterErrorsAreOnAndModelDropsFileSupportThenFileIsHiddenButKeptInTheDraft() {

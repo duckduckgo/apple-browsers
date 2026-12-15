@@ -314,6 +314,19 @@ extension ImageLongPressMenu {
                     handler.postMessage({});
                     return;
                 }
+                // Read the site's callout style without our standalone image rule.
+                const wasDisabled = style.disabled;
+                style.disabled = true;
+                let siteDisablesCallout;
+                try {
+                    siteDisablesCallout = getComputedStyle(image).getPropertyValue("-webkit-touch-callout") === "none";
+                } finally {
+                    style.disabled = wasDisabled;
+                }
+                if (siteDisablesCallout) {
+                    handler.postMessage({});
+                    return;
+                }
                 const rect = image.getBoundingClientRect();
                 handler.postMessage({
                     image: image.currentSrc,

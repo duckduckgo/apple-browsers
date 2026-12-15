@@ -61,10 +61,14 @@ def run(ios):
                      params={"origin": "funnel_appsettings_ios"})
     ios.wait('label="A VPN to secure your Wi-Fi & personal info" nth=0', "exists", 30)
     ios.check("the page is titled DuckDuckGo Subscription", ios.exists('label="DuckDuckGo Subscription" nth=0'))
-    page_trial = ios.exists('label="Try For Free" nth=0', 10)
     ios.check("the staging page did not show Something Went Wrong",
               not ios.exists('label="Something Went Wrong" nth=0', 1))
-    ios.check("the page offers a free trial exactly when Settings does", page_trial == trial)
+    # Without a trial the page offers its plans ("See Plans") instead of the trial.
+    if trial:
+        ios.check("the page offers the free trial, as Settings does", ios.exists('label="Try For Free" nth=0', 10))
+    else:
+        ios.check("the page offers its plans, as Settings does", ios.exists('label="See Plans" nth=0', 10))
+        ios.check("the page offers no free trial, as Settings doesn't", not ios.exists('label="Try For Free" nth=0', 1))
     ios.shot("purchase-page")
 
     ios.tap("id=BackButton")

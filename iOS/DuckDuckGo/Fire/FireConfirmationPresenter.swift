@@ -276,6 +276,7 @@ private final class FireConfirmationHostingController<Content: View>: UIHostingC
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        useFullWidthBesideVerticalBar()
         updatePresentingSize()
     }
 

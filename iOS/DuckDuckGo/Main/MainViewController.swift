@@ -3929,7 +3929,8 @@ class MainViewController: UIViewController {
 
         refreshUnifiedToggleInput(for: tab)
 
-        if isInMinimalChromeLayout != isMinimalChromeMode() {
+        if isInMinimalChromeLayout != isMinimalChromeMode()
+            || viewCoordinator.toolbarHandler.hostsButtonsInVerticalBar != shouldHostControlsInVerticalBar {
             applyWidth()
         }
 
@@ -4391,7 +4392,8 @@ class MainViewController: UIViewController {
     /// Keeps the full-width navigation bar out of iPhone Duo's vertical bar, so it never covers the controls there.
     private var navigationBarContainerSideInsets: (left: CGFloat, right: CGFloat) {
         var insets = BrowserToolbarView.verticalBarInsets(in: view)
-        if let region = topBarBesideStatusItemsRegion {
+        // Duck.ai's input bar takes the container to the bottom, away from the status items.
+        if !isCurrentTabUsingUnifiedInputAIChrome, let region = topBarBesideStatusItemsRegion {
             insets.right = max(insets.right, region.right)
         }
         return insets
@@ -4416,6 +4418,8 @@ class MainViewController: UIViewController {
             && VerticalBarControlsView.hasVerticalBar(traits: traitCollection)
             && !VerticalBarControlsView.isVerticalBarDisabled(in: view, duoSupportSettings: duoSupportSettings)
             && duoSupportSettings.hostsControlsInVerticalBar
+            // Duck.ai's header and input bar carry its controls, so it keeps its usual layout.
+            && !isCurrentTabUsingUnifiedInputAIChrome
     }
 
     private func setMinimalChromeMode(_ enabled: Bool, expandsAddressBar: Bool = true) {
@@ -4606,6 +4610,7 @@ class MainViewController: UIViewController {
         super.viewDidLayoutSubviews()
         updateNavigationBarContainerVerticalBarInsets()
         updateTopBarBesideStatusItems()
+        aiChatTabChatHeaderView?.trailingObstructionWidth = topBarBesideStatusItemsRegion?.right ?? 0
         if isFloatingUIEnabled {
             // Guide and selection settle after layout.
             DispatchQueue.main.async { [weak self] in
@@ -6513,6 +6518,8 @@ extension MainViewController: BrowserChromeDelegate {
 
     func floatingWebViewBottomObscuredHeight(for barsVisibilityPercent: CGFloat) -> CGFloat {
         if #available(iOS 26, *), isDuckAIAndInputLiquidGlassEnabled, currentTab?.isAITab == true {
+            // Voice chat's page fills the screen, so leave it no unpainted strip above the home indicator.
+            if aiTabChromeDecision().voiceChromeActive { return 0 }
             let navigationBar = viewCoordinator.navigationBarContainer!
             guard !navigationBar.isHidden,
                   viewCoordinator.unifiedToggleInputContainer?.isHidden == false,
@@ -7229,7 +7236,7 @@ extension MainViewController: OmniBarDelegate {
         )
 
         func belowReservedRegions(_ height: CGFloat) -> CGFloat {
-            min(height, sheetHeightLimitBelowReservedRegions() ?? height)
+            min(height, view.sheetHeightLimitBelowReservedRegions() ?? height)
         }
 
         func configureSheetPresentationController(_ sheet: UISheetPresentationController) {
@@ -7260,6 +7267,13 @@ extension MainViewController: OmniBarDelegate {
                     .custom { context in
                         belowReservedRegions(fitsWithinMediumHeight(in: context) ? contentHeight : context.maximumDetentValue)
                     }
+                ]
+            } else if #available(iOS 16.0, *), view.sheetHeightLimitBelowReservedRegions() != nil {
+                sheet.detents = [
+                    .custom { context in
+                        belowReservedRegions(UISheetPresentationController.Detent.medium().resolvedValue(in: context) ?? contentHeight)
+                    },
+                    .custom { context in belowReservedRegions(context.maximumDetentValue) }
                 ]
             } else {
                 sheet.detents = [.medium(), .large()]
@@ -7307,25 +7321,6 @@ extension MainViewController: OmniBarDelegate {
         sheet.animateChanges {
             sheet.invalidateDetents()
         }
-    }
-
-    /// The tallest a sheet can be without its top edge running under a reserved region at the top of the screen,
-    /// such as the status column on iPhone Duo's outer screen, which sheets don't avoid by themselves.
-    private func sheetHeightLimitBelowReservedRegions() -> CGFloat? {
-#if canImport(UIKit, _version: 9127.0.85)
-        guard #available(iOS 27.1, *) else { return nil }
-        let lowestTopRegionEdge = view.reservedRegions(kind: .occlusion)
-            .map(\.frame)
-            .filter { $0.minY < view.bounds.midY }
-            .map(\.maxY)
-            .max()
-        guard let lowestTopRegionEdge else { return nil }
-        // The status items sit at the bottom of the region, so leave a gap rather than letting the sheet touch them
-        let gapBelowRegion: CGFloat = 8
-        return view.bounds.height - view.safeAreaInsets.bottom - lowestTopRegionEdge - gapBelowRegion
-#else
-        return nil
-#endif
     }
 
     @objc func onBookmarksPressed() {

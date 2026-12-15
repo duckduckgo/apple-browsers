@@ -31,24 +31,51 @@ final class BrowsingMenuSheetViewController: UIHostingController<BrowsingMenuShe
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        useFullWidthBesideVerticalBar()
+        // Lists get no minimum margin beside the vertical bar, so keep an inset matching the margin on the other side
+        useFullWidthBesideVerticalBar(insetBesideBar: max(systemMinimumLayoutMargins.leading, systemMinimumLayoutMargins.trailing))
     }
+}
 
-    /// The vertical bar's safe area inset runs the full height of the screen, but the sheet stops below the
-    /// reserved status area, so nothing covers its side and the content can use the full width.
-    private func useFullWidthBesideVerticalBar() {
+extension UIView {
+
+    /// The tallest a sheet can be without its top edge running under a reserved region at the top of this
+    /// full-screen view, such as the status column on iPhone Duo's outer screen, which sheets don't avoid by themselves.
+    func sheetHeightLimitBelowReservedRegions() -> CGFloat? {
+#if canImport(UIKit, _version: 9127.0.85)
+        guard #available(iOS 27.1, *) else { return nil }
+        let lowestTopRegionEdge = reservedRegions(kind: .occlusion)
+            .map(\.frame)
+            .filter { $0.minY < bounds.midY }
+            .map(\.maxY)
+            .max()
+        guard let lowestTopRegionEdge else { return nil }
+        // The status items sit at the bottom of the region, so leave a gap rather than letting the sheet touch them
+        let gapBelowRegion: CGFloat = 8
+        return bounds.height - safeAreaInsets.bottom - lowestTopRegionEdge - gapBelowRegion
+#else
+        return nil
+#endif
+    }
+}
+
+extension UIViewController {
+
+    /// The vertical bar's safe area inset runs the full height of the screen, but a sheet stops below the
+    /// reserved status area, so nothing covers its side and the content can use the full width. `insetBesideBar`
+    /// is the inset kept on the bar's side; nil matches the opposite edge, which keeps centred content centred.
+    func useFullWidthBesideVerticalBar(insetBesideBar: CGFloat? = nil) {
 #if canImport(UIKit, _version: 9127.0.85)
         guard #available(iOS 27.1, *) else { return }
 
         var adjustment = UIEdgeInsets.zero
         if traitCollection.verticalBarEdge != .unspecified {
-            // Lists get no minimum margin beside the vertical bar, so keep an inset matching the margin on the other side
-            let margin = max(systemMinimumLayoutMargins.leading, systemMinimumLayoutMargins.trailing)
+            let systemLeft = view.safeAreaInsets.left - additionalSafeAreaInsets.left
+            let systemRight = view.safeAreaInsets.right - additionalSafeAreaInsets.right
             let barIsOnRight = (traitCollection.verticalBarEdge == .trailing) == (traitCollection.layoutDirection == .leftToRight)
             if barIsOnRight {
-                adjustment.right = min(0, margin - (view.safeAreaInsets.right - additionalSafeAreaInsets.right))
+                adjustment.right = min(0, (insetBesideBar ?? systemLeft) - systemRight)
             } else {
-                adjustment.left = min(0, margin - (view.safeAreaInsets.left - additionalSafeAreaInsets.left))
+                adjustment.left = min(0, (insetBesideBar ?? systemRight) - systemLeft)
             }
         }
 

@@ -109,6 +109,7 @@ extension OnboardingRebranding.OnboardingStyles {
         @Environment(\.horizontalSizeClass) private var hSizeClass
         @Environment(\.verticalSizeClass) private var vSizeClass
         @Environment(\.onboardingTheme) private var theme
+        @Environment(\.layoutDirection) private var layoutDirection
 
         #if os(iOS)
         @StateObject private var keyboardResponder: KeyboardResponder
@@ -123,18 +124,21 @@ extension OnboardingRebranding.OnboardingStyles {
 
         private let backgroundType: ContextualOnboardingBackgroundType
         private let imageOffsetY: CGFloat
+        private let centresDialogOnScreen: Bool
 
         #if os(iOS)
-        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat, keyboardBehavior: KeyboardBehavior) {
+        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat, keyboardBehavior: KeyboardBehavior, centresDialogOnScreen: Bool) {
             self.backgroundType = backgroundType
             self.keyboardBehavior = keyboardBehavior
             self.imageOffsetY = imageOffsetY
+            self.centresDialogOnScreen = centresDialogOnScreen
             _keyboardResponder = StateObject(wrappedValue: KeyboardResponder(isEnabled: keyboardBehavior.isEnabled))
         }
         #elseif os(macOS)
-        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat) {
+        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat, centresDialogOnScreen: Bool) {
             self.backgroundType = backgroundType
             self.imageOffsetY = imageOffsetY
+            self.centresDialogOnScreen = centresDialogOnScreen
         }
         #endif
 
@@ -254,18 +258,20 @@ extension OnboardingRebranding.OnboardingStyles {
             vSizeClass == .compact ? [.horizontal, .bottom] : .horizontal
         }
 
-        /// The dialog respects the side insets so it stays clear of the iPhone Duo's status column.
+        /// A centred dialog respects the side insets so it stays clear of the iPhone Duo's status column.
         private var ignoredContentEdges: Edge.Set {
-            ignoredBackgroundEdges.subtracting(.horizontal)
+            centresDialogOnScreen ? ignoredBackgroundEdges.subtracting(.horizontal) : ignoredBackgroundEdges
         }
 
         /// Moves the dialog towards the centre of the whole screen, as far as the room beside it allows.
+        /// The frames are in screen coordinates, while `offset(x:)` follows the layout direction.
         private var dialogHorizontalOffset: CGFloat {
-            guard bubbleWidth > 0, !screenFrame.isEmpty, !safeFrame.isEmpty else { return 0 }
+            guard centresDialogOnScreen, bubbleWidth > 0, !screenFrame.isEmpty, !safeFrame.isEmpty else { return 0 }
             let leftInset = safeFrame.minX - screenFrame.minX
             let rightInset = screenFrame.maxX - safeFrame.maxX
             let room = max((safeFrame.width - bubbleWidth) / 2 - theme.contextualOnboardingMetrics.containerPadding.leading, 0)
-            return min(max((rightInset - leftInset) / 2, -room), room)
+            let offset = min(max((rightInset - leftInset) / 2, -room), room)
+            return layoutDirection == .rightToLeft ? -offset : offset
         }
 
         var maxHeightMetrics: CGFloat? {
@@ -314,12 +320,14 @@ extension OnboardingRebranding.OnboardingStyles {
             ContextualBackgroundStyle(
                 backgroundType: backgroundType,
                 imageOffsetY: 0,
-                keyboardBehavior: .ignoreKeyboard
+                keyboardBehavior: .ignoreKeyboard,
+                centresDialogOnScreen: false
             )
             #elseif os(macOS)
             ContextualBackgroundStyle(
                 backgroundType: backgroundType,
-                imageOffsetY: 0
+                imageOffsetY: 0,
+                centresDialogOnScreen: false
             )
             #endif
         }
@@ -410,14 +418,16 @@ public extension View {
             OnboardingRebranding.OnboardingStyles.ContextualBackgroundStyle(
                 backgroundType: backgroundType,
                 imageOffsetY: 0,
-                keyboardBehavior: keyboardBehavior
+                keyboardBehavior: keyboardBehavior,
+                centresDialogOnScreen: true
             )
         )
 #elseif os(macOS)
         self.modifier(
             OnboardingRebranding.OnboardingStyles.ContextualBackgroundStyle(
                 backgroundType: backgroundType,
-                imageOffsetY: 0
+                imageOffsetY: 0,
+                centresDialogOnScreen: true
             )
         )
 #endif

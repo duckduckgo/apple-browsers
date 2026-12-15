@@ -178,7 +178,6 @@ struct ScreenBottomDaxOverlay: View {
     let animation: DaxAnimation
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.onboardingDialogHorizontalOffset) private var dialogHorizontalOffset
     @StateObject private var keyboard = KeyboardResponder()
 
     private static let screenBottomPadding: CGFloat = 60
@@ -236,7 +235,6 @@ struct ScreenBottomDaxOverlay: View {
             .position(x: xCenter, y: yCenter)
             .animation(reduceMotion ? nil : Self.keyboardFollowAnimation, value: keyboard.keyboardFrame)
         }
-        .offset(x: -dialogHorizontalOffset)
         .allowsHitTesting(false)
     }
 }

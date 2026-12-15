@@ -79,7 +79,7 @@ struct DuckAIOnboardingPathTests {
         progress.markSeen(.highFive)
         let newTab = await Tab(content: .newtab)
 
-        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell(duckAI: true)))
+        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell(.duckAI)))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -98,7 +98,7 @@ struct DuckAIOnboardingPathTests {
         subscriptionManager.hasAppStoreProductsAvailable = true
 
         #expect(sut.gotItPressed(lastDialog: .thatsDuckAI) == ContextualOnboardingDecision.none)
-        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell(duckAI: true)))
-        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell(duckAI: true)) == .completed)
+        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell(.duckAI)))
+        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell(.duckAI)) == .completed)
     }
 }

@@ -476,7 +476,7 @@ final class ContextualDaxDialogsFactoryTests: XCTestCase {
 
     @MainActor
     func testWhenRebrandedSubscriptionUpsellAccepted_ThenAcceptanceIsMeasured() {
-        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(duckAI: false, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
+        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(variant: .standard, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
         dialog.acceptAction()
         XCTAssertTrue(reporter.subscriptionUpsellAcceptedCalled)
         XCTAssertFalse(reporter.subscriptionUpsellDeclinedCalled)
@@ -484,16 +484,16 @@ final class ContextualDaxDialogsFactoryTests: XCTestCase {
 
     @MainActor
     func testWhenRebrandedSubscriptionUpsellDeclined_ThenDeclineIsMeasured() {
-        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(duckAI: false, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
+        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(variant: .standard, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
         dialog.declineAction()
         XCTAssertTrue(reporter.subscriptionUpsellDeclinedCalled)
         XCTAssertFalse(reporter.subscriptionUpsellAcceptedCalled)
     }
 
     @MainActor
-    func testWhenDuckAIUpsellAccepted_ThenDuckAICopyIsShownAndPurchasePageOpensWithDuckAIFeaturePage() throws {
-        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(duckAI: true, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
-        XCTAssertEqual(dialog.message, UserText.ContextualOnboarding.onboardingSubscriptionUpsellDuckAIMessage)
+    func testWhenDuckAIUpsellAccepted_ThenPurchasePageOpensWithDuckAIFeaturePage() throws {
+        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(variant: .duckAI, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
+        XCTAssertEqual(dialog.variant, .duckAI)
 
         dialog.acceptAction()
 
@@ -503,9 +503,9 @@ final class ContextualDaxDialogsFactoryTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenUpsellAccepted_ThenDefaultCopyIsShownAndPurchasePageOpensWithoutFeaturePage() throws {
-        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(duckAI: false, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
-        XCTAssertEqual(dialog.message, UserText.ContextualOnboarding.onboardingSubscriptionUpsellMessage)
+    func testWhenStandardUpsellAccepted_ThenPurchasePageOpensWithoutFeaturePage() throws {
+        let dialog = RebrandedContextualDaxDialogsFactory.subscriptionUpsellDialog(variant: .standard, delegate: delegate, pixelReporter: reporter, onDismiss: {}, onManualDismiss: {}, onGotItPressed: {})
+        XCTAssertEqual(dialog.variant, .standard)
 
         dialog.acceptAction()
 

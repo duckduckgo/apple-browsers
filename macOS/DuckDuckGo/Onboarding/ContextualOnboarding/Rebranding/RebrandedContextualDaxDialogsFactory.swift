@@ -130,8 +130,8 @@ struct RebrandedContextualDaxDialogsFactory: ContextualDaxDialogsFactory {
             return AnyView(highFiveDialog(onDismiss: onDismiss, onManualDismiss: onManualDismiss, onGotItPressed: onGotItPressed))
         case .tryDuckAI:
             return AnyView(tryDuckAIDialog(delegate: delegate, onDismiss: onDismiss, onManualDismiss: onManualDismiss, onGotItPressed: onGotItPressed))
-        case .subscriptionUpsell(let duckAI):
-            return AnyView(Self.subscriptionUpsellDialog(duckAI: duckAI, delegate: delegate, pixelReporter: onboardingPixelReporter, onDismiss: onDismiss, onManualDismiss: onManualDismiss, onGotItPressed: onGotItPressed))
+        case .subscriptionUpsell(let variant):
+            return AnyView(Self.subscriptionUpsellDialog(variant: variant, delegate: delegate, pixelReporter: onboardingPixelReporter, onDismiss: onDismiss, onManualDismiss: onManualDismiss, onGotItPressed: onGotItPressed))
         case .thatsDuckAI:
             // Opens Fire without dismissing the dialog or the Fire highlight: cancelling Fire leaves both in place.
             return AnyView(OnboardingRebranding.OnboardingThatsDuckAIDialog { [onboardingPixelReporter, fireCoordinator] in
@@ -252,21 +252,19 @@ struct RebrandedContextualDaxDialogsFactory: ContextualDaxDialogsFactory {
         return OnboardingRebranding.OnboardingFireDialog(viewModel: viewModel, onManualDismiss: onManualDismiss, onContentTransition: nil)
     }
 
-    static func subscriptionUpsellDialog(duckAI: Bool,
+    static func subscriptionUpsellDialog(variant: SubscriptionUpsellVariant,
                                          delegate: any OnboardingNavigationDelegate,
                                          pixelReporter: OnboardingDialogsReporting,
                                          onDismiss: @escaping () -> Void,
                                          onManualDismiss: @escaping () -> Void,
                                          onGotItPressed: @escaping () -> Void) -> OnboardingRebranding.OnboardingSubscriptionUpsellDialog {
         OnboardingRebranding.OnboardingSubscriptionUpsellDialog(
-            message: duckAI
-                ? UserText.ContextualOnboarding.onboardingSubscriptionUpsellDuckAIMessage
-                : UserText.ContextualOnboarding.onboardingSubscriptionUpsellMessage,
+            variant: variant,
             acceptAction: {
                 pixelReporter.measureSubscriptionUpsellAccepted()
                 onGotItPressed()
                 onDismiss()
-                delegate.navigateToSubscriptionUpsellPurchasePage(featurePage: duckAI ? "duckai" : nil)
+                delegate.navigateToSubscriptionUpsellPurchasePage(variant: variant)
             },
             declineAction: {
                 pixelReporter.measureSubscriptionUpsellDeclined()

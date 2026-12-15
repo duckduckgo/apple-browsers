@@ -268,14 +268,14 @@ final class OnboardingPixelReporterTests: XCTestCase {
     }
 
     func test_WhenMeasureSubscriptionUpsellShown_ThenSubscriptionPromoShownEventSent() {
-        reporter.measureDialogShown(dialogType: .subscriptionUpsell(duckAI: false))
-        reporter.measureDialogShown(dialogType: .subscriptionUpsell(duckAI: true))
+        reporter.measureDialogShown(dialogType: .subscriptionUpsell(.standard))
+        reporter.measureDialogShown(dialogType: .subscriptionUpsell(.duckAI))
         XCTAssertEqual(sharedPixelHandler.eventsReceived, [.subscriptionPromo(.shown), .subscriptionPromo(.shown)])
     }
 
     func test_WhenMeasureSubscriptionUpsellManuallyDismissed_ThenSubscriptionPromoDismissClickedEventSent() {
-        reporter.measureDialogManuallyDismissed(dialogType: .subscriptionUpsell(duckAI: false))
-        reporter.measureDialogManuallyDismissed(dialogType: .subscriptionUpsell(duckAI: true))
+        reporter.measureDialogManuallyDismissed(dialogType: .subscriptionUpsell(.standard))
+        reporter.measureDialogManuallyDismissed(dialogType: .subscriptionUpsell(.duckAI))
         XCTAssertEqual(sharedPixelHandler.eventsReceived, [.subscriptionPromo(.clicked(.dismiss)), .subscriptionPromo(.clicked(.dismiss))])
     }
 
@@ -290,8 +290,8 @@ final class OnboardingPixelReporterTests: XCTestCase {
     }
 
     func test_WhenSubscriptionUpsellDismissedOrGotItPressed_ThenNoPixelSent() {
-        reporter.measureDialogDismissed(dialogType: .subscriptionUpsell(duckAI: false))
-        reporter.measureGotItPressed(dialogType: .subscriptionUpsell(duckAI: false))
+        reporter.measureDialogDismissed(dialogType: .subscriptionUpsell(.standard))
+        reporter.measureGotItPressed(dialogType: .subscriptionUpsell(.standard))
         XCTAssertNil(eventSent)
         XCTAssertEqual(sharedPixelHandler.eventsReceived, [])
     }

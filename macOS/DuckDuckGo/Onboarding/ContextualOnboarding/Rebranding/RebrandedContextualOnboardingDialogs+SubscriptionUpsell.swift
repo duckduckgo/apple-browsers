@@ -32,7 +32,7 @@ extension OnboardingRebranding {
             static let arrowWidth: CGFloat = 28
         }
 
-        let message: String
+        let variant: SubscriptionUpsellVariant
         let acceptAction: () -> Void
         let declineAction: () -> Void
         let onManualDismiss: () -> Void
@@ -45,7 +45,7 @@ extension OnboardingRebranding {
                     arrowLength: Layout.arrowLength,
                     arrowWidth: Layout.arrowWidth,
                     content: {
-                        OnboardingSubscriptionUpsellDialogContent(message: message, acceptAction: acceptAction, declineAction: declineAction)
+                        OnboardingSubscriptionUpsellDialogContent(variant: variant, acceptAction: acceptAction, declineAction: declineAction)
                     }
                 )
                 .onboardingDismissable(onManualDismiss)
@@ -83,9 +83,16 @@ extension OnboardingRebranding {
             static let cancelButtonPressedBackgroundOpacity: Double = 0.2
         }
 
-        let message: String
+        let variant: SubscriptionUpsellVariant
         let acceptAction: () -> Void
         let declineAction: () -> Void
+
+        private var message: String {
+            switch variant {
+            case .standard: UserText.ContextualOnboarding.onboardingSubscriptionUpsellMessage
+            case .duckAI: UserText.ContextualOnboarding.onboardingSubscriptionUpsellDuckAIMessage
+            }
+        }
 
         var body: some View {
             OnboardingRebranding.ContextualDaxDialogContent(

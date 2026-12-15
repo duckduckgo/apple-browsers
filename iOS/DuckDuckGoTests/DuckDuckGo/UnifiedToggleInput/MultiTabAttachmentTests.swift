@@ -317,6 +317,24 @@ final class MultiTabAttachmentPreparationTests: XCTestCase {
         XCTAssertEqual(results, [.failed])
     }
 
+    func testWhenTheTabProcessTerminatesBeforeSendThenTheAttachTimeReadIsNotFinal() async throws {
+        let fixture = AttachmentPreparationFixture()
+        let preparation = try XCTUnwrap(fixture.prepare())
+        defer { preparation.cancel() }
+        fixture.terminateProcess()
+        preparation.refresh()
+        let reported = expectation(description: "Read result reported")
+        var results: [MultiTabAttachmentCollectionResult] = []
+
+        preparation.onPreparationFinished = {
+            results.append($0)
+            reported.fulfill()
+        }
+        await fulfillment(of: [reported], timeout: 1)
+
+        XCTAssertEqual(results, [.cancelled])
+    }
+
     func testWhenFooterErrorsAreOnAndAnAttachedTabReadsNothingThenItsChipLeavesWithAReason() async throws {
         let fixture = AttachmentPreparationFixture()
         fixture.collect = { _ in .failed }
@@ -338,6 +356,35 @@ final class MultiTabAttachmentPreparationTests: XCTestCase {
         await yieldUntil { coordinator.viewController.currentAttachments.isEmpty }
 
         XCTAssertEqual(coordinator.attachmentErrorMessage, UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: 30))
+    }
+
+    func testWhenSendTakesTheTabWhileItsVerdictIsPendingThenTheVerdictIsCancelled() async throws {
+        let fixture = AttachmentPreparationFixture()
+        fixture.collect = { _ in .failed }
+        let coordinator = makeCoordinator(fixture: fixture, flags: [.aiChatPageContextErrors])
+        let evaluating = expectation(description: "Verdict evaluating")
+        let finished = expectation(description: "Verdict finished")
+        var release: CheckedContinuation<Void, Never>?
+        var wasCancelled: Bool?
+        coordinator.evaluateTabRead = { _, _ in
+            await withCheckedContinuation {
+                release = $0
+                evaluating.fulfill()
+            }
+            wasCancelled = Task.isCancelled
+            finished.fulfill()
+            return .reject(message: UserText.aiChatAttachPageUnreadable)
+        }
+        coordinator.viewController.addAttachment(.tab(.init(tabId: fixture.tab.uid, title: "Page", url: fixture.url, source: .recentTabs)))
+        await fulfillment(of: [evaluating], timeout: 1)
+
+        let request = try XCTUnwrap(coordinator.takeTabAttachmentRequest())
+        defer { request.cancel() }
+        release?.resume()
+        await fulfillment(of: [finished], timeout: 1)
+
+        XCTAssertEqual(wasCancelled, true)
+        XCTAssertEqual(coordinator.viewController.currentAttachments.count, 1)
     }
 
     func testWhenFooterErrorsAreOffAndAnAttachedTabReadsNothingThenItsChipStaysUntilSend() async throws {

@@ -26,7 +26,7 @@ import XCTest
 final class MultiTabAttachmentReadVerdictTests: XCTestCase {
 
     func testWhenTabReadsNothingThenChipIsRejectedAsUnreadable() async {
-        for result in [MultiTabAttachmentCollectionResult.empty, .failed, .timedOut, .unavailable] {
+        for result in [MultiTabAttachmentCollectionResult.empty, .failed, .unavailable] {
             let verdict = await MultiTabAttachmentReadVerdict.evaluate(result, policy: makePolicy())
             XCTAssertEqual(verdict, .reject(message: UserText.aiChatAttachPageUnreadable), "\(result)")
         }
@@ -37,9 +37,11 @@ final class MultiTabAttachmentReadVerdictTests: XCTestCase {
         XCTAssertEqual(verdict, .rejectTooLarge)
     }
 
-    func testWhenReadIsCancelledThenChipWaitsForTheNextRead() async {
-        let verdict = await MultiTabAttachmentReadVerdict.evaluate(.cancelled, policy: makePolicy())
-        XCTAssertEqual(verdict, .pending)
+    func testWhenReadIsCancelledOrTimesOutThenChipWaitsForTheNextRead() async {
+        for result in [MultiTabAttachmentCollectionResult.cancelled, .timedOut] {
+            let verdict = await MultiTabAttachmentReadVerdict.evaluate(result, policy: makePolicy())
+            XCTAssertEqual(verdict, .pending, "\(result)")
+        }
     }
 
     func testWhenTabIsAWebPageThenChipIsKeptWithoutFileChecks() async {

@@ -268,6 +268,11 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     /// Tab documents that passed the file checks, so the next one counts them.
     private var tabDocuments: [UUID: AIChatAttachmentValidator.FileDescriptor] = [:]
     private var isAttachmentErrorFooterShown: Bool
+    /// Attach-time verdicts still running, cancelled when Send takes the tab or its chip leaves.
+    private var tabReadVerdicts: [UUID: Task<Void, Never>] = [:]
+    var evaluateTabRead: @MainActor (MultiTabAttachmentCollectionResult, UTIAttachmentPolicy) async -> MultiTabAttachmentReadVerdict = {
+        await MultiTabAttachmentReadVerdict.evaluate($0, policy: $1)
+    }
     /// Whether attachments are being put back from saved state, which is not the user adding one.
     private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
@@ -2712,6 +2717,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         viewController.mentionHandler = nil
         tabAttachmentPreparations.values.forEach { $0.cancel() }
         tabAttachmentPreparations.removeAll()
+        cancelTabReadVerdicts { _ in true }
         tabAttachmentSource = source
         tabAttachmentFeature = feature
         tabAttachmentContext = MultiTabAttachmentContext(source: source, feature: feature, includesCurrentTab: host == .omnibar)
@@ -2792,6 +2798,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             tabAttachmentPreparations.removeValue(forKey: id)?.cancel()
         }
         tabDocuments = tabDocuments.filter { ids.contains($0.key) }
+        cancelTabReadVerdicts { !ids.contains($0) }
         let canPrepareBrowserAttachments = isTabAttachmentFeatureAvailable
             && (host == .contextualChat || tabAttachmentSource?.currentTabID == currentTabUID)
         let switcherContext = tabSwitcherAttachmentContext(for: attachments)
@@ -2831,10 +2838,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private func tabPreparationFinished(_ id: UUID, _ result: MultiTabAttachmentCollectionResult) {
         var policy = attachmentPolicy
         policy.additionalPendingFiles = tabDocuments.filter { $0.key != id }.map(\.value)
-        Task { @MainActor [weak self] in
-            let verdict = await MultiTabAttachmentReadVerdict.evaluate(result, policy: policy)
-            guard let self, isAttachmentErrorFooterEnabled,
+        tabReadVerdicts[id]?.cancel()
+        tabReadVerdicts[id] = Task { @MainActor [weak self, evaluateTabRead] in
+            let verdict = await evaluateTabRead(result, policy)
+            guard !Task.isCancelled, let self, isAttachmentErrorFooterEnabled,
                   viewController.currentAttachments.contains(where: { $0.id == id }) else { return }
+            tabReadVerdicts[id] = nil
             switch verdict {
             case .pending:
                 return
@@ -2848,6 +2857,12 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
                 removeAttachment(id: id)
                 attachmentController.setPageTooLargeErrorShown(true)
             }
+        }
+    }
+
+    private func cancelTabReadVerdicts(where shouldCancel: (UUID) -> Bool) {
+        for id in Array(tabReadVerdicts.keys) where shouldCancel(id) {
+            tabReadVerdicts.removeValue(forKey: id)?.cancel()
         }
     }
 
@@ -2891,6 +2906,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         let preparations = viewController.currentAttachments.compactMap { tabAttachmentPreparations[$0.id] }
         transferredTabAttachmentIDs.formUnion(preparations.map { $0.attachment.id })
         tabAttachmentPreparations.removeAll()
+        cancelTabReadVerdicts { _ in true }
         let requestContext = isTabAttachmentFeatureAvailable ? tabAttachmentContext ?? switcherContext : switcherContext
         let browserRequest = requestContext?.makeRequest(
             preparations: preparations,

@@ -225,7 +225,8 @@ final class MultiTabAttachmentPreparation: TabObserver {
         let operation = operationID
         guard isEnabled(), isSourceValid, !requiresProcessRecovery,
               let page, page.state()?.hasTerminatedProcess == false else {
-            task = Task { .unavailable }
+            // Send recovers a terminated page, so this read isn't final.
+            task = Task { [requiresProcessRecovery] in requiresProcessRecovery ? .cancelled : .unavailable }
             return
         }
         if navigationDeadline == nil {

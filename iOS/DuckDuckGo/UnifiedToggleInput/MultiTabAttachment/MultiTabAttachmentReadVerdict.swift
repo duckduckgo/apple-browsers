@@ -25,17 +25,17 @@ enum MultiTabAttachmentReadVerdict: Equatable {
     case keep(document: AIChatAttachmentValidator.FileDescriptor?)
     case reject(message: String)
     case rejectTooLarge
-    /// A newer read replaces this one.
+    /// A newer read or Send's retry decides.
     case pending
 
     @MainActor
     static func evaluate(_ result: MultiTabAttachmentCollectionResult, policy: UTIAttachmentPolicy) async -> Self {
         switch result {
-        case .cancelled:
+        case .cancelled, .timedOut:
             return .pending
         case .tooLarge:
             return .rejectTooLarge
-        case .empty, .failed, .timedOut, .unavailable:
+        case .empty, .failed, .unavailable:
             return .reject(message: UserText.aiChatAttachPageUnreadable)
         case .collected(let context):
             let pdf = AIChatPageContextData.pdfMIMEType

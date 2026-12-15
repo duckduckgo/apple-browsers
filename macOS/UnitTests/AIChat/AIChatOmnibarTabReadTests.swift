@@ -639,7 +639,7 @@ struct AIChatOmnibarTabReadTests {
     @available(iOS 16, macOS 13, *)
     @Test("With the flag off a tab PDF doesn't count as a file, and Send goes ahead", .timeLimit(.minutes(1)))
     func flagOffTabPDFDoesNotCountAsFile() async {
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
         await loadPDFModel(maxFiles: 2)
         addFiles(2)
 
@@ -658,11 +658,11 @@ struct AIChatOmnibarTabReadTests {
         await loadPDFModel(maxFiles: 1)
         addFiles(1)
         controller.attachPickedTab(tabA)
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         await reader.finish("tab-A", with: .read(Self.pdfContext(try Self.pdf(pages: 1))))
         await waitUntil { chipIds == ["tab-A"] }
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit, .aiChatPageContextErrors]
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContextErrors]
 
         controller.updateText("summarize")
         controller.submit()
@@ -792,7 +792,7 @@ struct AIChatOmnibarTabReadTests {
         await loadPDFModel()
         addFiles(1)
         try await pickTabPDF(Self.pdf(pages: 1))
-        featureFlagger.enabledFeatureFlags = [.aiChatTabAttachmentLimit]
+        featureFlagger.enabledFeatureFlags = []
 
         controller.updateSelectedModel(Self.textModelId)
         #expect(visibleFileCount == 0)

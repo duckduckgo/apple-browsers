@@ -183,7 +183,7 @@ struct AddressBarPromptPixelHandler: DuckAIPromptPixelFiring {
         case .pageContextErrorShown(let error, let reason, let tabCount):
             .aiChatAddressBarPageContextErrorShown(error: error, reason: reason, tabCount: tabCount)
         case .tabFileHiddenByModel(let tabCount):
-            .aiChatAddressBarPageContextErrorShown(error: "unsupported_type", reason: nil, tabCount: tabCount)
+            .aiChatAddressBarPageContextErrorShown(error: AIChatAttachmentValidator.FileValidationFailureReason.unsupportedType.rawValue, reason: nil, tabCount: tabCount)
         case .subscriptionUpsellShown(let origin):
             .aiChatAddressBarSubscriptionUpsellShown(origin: origin)
         case .gatedRowClick(let origin):

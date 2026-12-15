@@ -330,7 +330,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onPendingTabPicksChanged?()
         drainMainQueue()
 
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.unreadable(.timeout), tabCount: 2)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 2)])
     }
 
     func testWhenAPageErrorRepeatsWhileItsLineIsUpThenEachFailureIsReported() {
@@ -343,13 +343,36 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(pixels.events.count, 2)
     }
 
+    func testWhenFilesBecomeHiddenThenEachNewOneIsReportedOnce() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+        let tab = AIChatPanelAttachment.tab(Self.attachedTab)
+        let file = AIChatPanelAttachment.file(AIChatFileAttachment(data: Data(), fileName: "a.pdf", mimeType: "application/pdf"))
+        let image = AIChatPanelAttachment.image(AIChatImageAttachment(image: NSImage(), fileName: "i.png"))
+
+        container.reportNewlyHiddenFiles([tab, file, image], previouslyHidden: [], tabCount: 1)
+        container.reportNewlyHiddenFiles([tab, file], previouslyHidden: [tab.attachmentId, file.attachmentId], tabCount: 1)
+
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .unsupportedType, reason: nil, tabCount: 1), .fileValidationFailed(reason: "unsupported_type")])
+    }
+
+    func testWhenARejectedPdfErrorIsVisibleThenNoPageErrorIsReported() {
+        let pixels = RecordingPromptPixelHandler()
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
+
+        container.omnibarController.onTabReadFinished?(.invalidFile(.init(reason: .encrypted, message: "Encrypted")))
+        drainMainQueue()
+
+        XCTAssertEqual(pixels.events, [])
+    }
+
     func testWhenAPdfIsTooLargeThenTheFileTooLargeErrorIsReported() {
         let pixels = RecordingPromptPixelHandler()
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger(), pixelHandler: pixels)
 
         container.omnibarController.onTabReadFinished?(.tooLarge)
 
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.tooLarge, tabCount: 1)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 1)])
     }
 
     func testWhenAPersistentAndATemporaryPageErrorAreStagedThenBothAreReported() {
@@ -359,8 +382,8 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onTabReadFinished?(.tooLarge)
         container.omnibarController.onTabReadFinished?(.unreadable(.timeout))
 
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.tooLarge, tabCount: 1),
-                                       .pageContextErrorShown(.unreadable(.timeout), tabCount: 1)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 1),
+                                       .pageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 1)])
     }
 
     func testWhenPasteTextIsOffThenAPageErrorShownInTheLabelIsReported() throws {
@@ -372,7 +395,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.onTabReadFinished?(.unreadable(.emptyContent))
 
         XCTAssertEqual(attachmentsErrorLabel(in: container.view)?.isHidden, false)
-        XCTAssertEqual(pixels.events, [.pageContextErrorShown(.unreadable(.emptyContent), tabCount: 1)])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: .cantReadPage, reason: "empty_content", tabCount: 1)])
     }
 
     func testWhenTheTermsOfServiceCoverTheCardThenNoPageErrorIsReported() {

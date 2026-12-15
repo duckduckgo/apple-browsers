@@ -128,6 +128,8 @@ struct TabSidebarTrailingButtonsTests {
         let sut = makeMainViewController()
         let tabBar = sut.tabBarViewController
         sut.setTabSidebarEnabled(true)
+        // The collection view loads its count lazily; read it once so later changes would have to update it.
+        #expect(tabBar.collectionView.numberOfItems(inSection: 0) == 1)
 
         sut.tabCollectionViewModel.appendNewTab()
         sut.tabCollectionViewModel.appendNewTab()

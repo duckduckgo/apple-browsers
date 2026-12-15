@@ -8,10 +8,11 @@ export: writes the English source of each of the platform's catalogs to <out-dir
 import: merges each locale's translated entries from the catalogs Smartling returns back into the repo's
         catalogs. Entries Smartling has not translated come back as English with state "needs_review"; they
         are skipped, so they never overwrite a translation. So are entries whose English has changed since the
-        job was submitted, translations that lack a plural form the catalog's translation has and the English still uses, and files that
-        don't name a catalog in the repo.
-check-extraction: fails when a build extracted a string from code that the platform's catalogs don't have, or
-        have marked stale, so a string is never left out of an export because its catalog wasn't synced.
+        job was submitted, translations that lack a plural form their language uses, or one the catalog's
+        translation has and the English still uses, and files that don't name a catalog in the repo.
+check-extraction: fails when a build extracted a string from code that its target's catalog doesn't have, has
+        marked stale, or has with other English, so a string is never left out of an export, or sent with old
+        English, because its catalog wasn't synced.
 
 Copyright © 2026 DuckDuckGo. All rights reserved.
 Licensed under the Apache License, Version 2.0
@@ -19,6 +20,7 @@ Licensed under the Apache License, Version 2.0
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -133,6 +135,25 @@ def variation_cases(localization: Dict, prefix: tuple = ()) -> set:
     return cases
 
 
+PLURAL_FORMS = {
+    **{locale: {'one', 'other'} for locale in 'bg da de el en es et fi fr hu it nb nl pt sv tr'.split()},
+    **{locale: {'one', 'few', 'other'} for locale in 'cs hr lt ro sk'.split()},
+    **{locale: {'one', 'few', 'many', 'other'} for locale in 'pl ru uk'.split()},
+    'lv': {'zero', 'one', 'other'},
+    'sl': {'one', 'two', 'few', 'other'},
+}
+
+
+def lacks_plural_forms(localization: Dict, locale: str) -> bool:
+    """Whether a plural variation of a translation lacks a form its language uses for whole numbers."""
+    required = PLURAL_FORMS.get(locale, {'other'})
+    forms: Dict[tuple, set] = {}
+    for case in variation_cases(localization):
+        if case[-2] == 'plural':
+            forms.setdefault(case[:-1], set()).add(case[-1])
+    return any(not required <= cases for cases in forms.values())
+
+
 def required_cases(existing: Dict, source: Dict) -> set:
     """The variation cases of an existing translation that the English still varies by, so a new translation must
     keep them. A case whose variation the English no longer has may be dropped."""
@@ -231,7 +252,8 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         existing = localizations.get(locale)
         if existing is not None and same_format(existing, localization):
             continue
-        if existing is not None and not required_cases(existing, current) <= variation_cases(localization):
+        if lacks_plural_forms(localization, locale) or (
+                existing is not None and not required_cases(existing, current) <= variation_cases(localization)):
             stats['incomplete'] += 1
             continue
         localizations[locale] = sorted_keys(localization)
@@ -270,8 +292,17 @@ def preview_lines(source: str) -> set:
     return lines
 
 
+def target_dir(stringsdata: Path) -> Path:
+    """The build folder of the target that compiled a source file, the one that holds Objects-normal."""
+    for parent in stringsdata.parents:
+        if parent.name.endswith('.build') and (parent / 'Objects-normal').is_dir():
+            return parent
+    return stringsdata.parent
+
+
 def extracted_strings(derived_data: Path) -> Iterator[Dict]:
-    """Every string the compiler extracted from code into a build's .stringsdata files, except in #Preview blocks."""
+    """Every string the compiler extracted from code into a build's .stringsdata files, except in #Preview blocks,
+    with the build folder of the target that compiled it and, when the code gives one, its English value."""
     previews: Dict[str, set] = {}
     for file in sorted((derived_data / 'Build' / 'Intermediates.noindex').rglob('*.stringsdata')):
         data = load(file)
@@ -284,23 +315,64 @@ def extracted_strings(derived_data: Path) -> Iterator[Dict]:
                     previews[source] = preview_lines(path.read_text(encoding='utf-8')) if path.is_file() else set()
                 if line in previews[source]:
                     continue
-                yield {'source': source, 'table': table, 'key': string['key'], 'line': line}
+                yield {'source': source, 'table': table, 'key': string['key'], 'line': line,
+                       'value': string.get('value'), 'target': target_dir(file)}
+
+
+def compiled_catalogs(derived_data: Path) -> Dict[Path, set]:
+    """The catalogs each target's build folder compiles, read from the build's manifests."""
+    catalogs: Dict[Path, set] = {}
+    for manifest in (derived_data / 'Build' / 'Intermediates.noindex' / 'XCBuildData').glob('*.xcbuilddata/manifest.json'):
+        for command in load(manifest).get('commands', {}).values():
+            args = command.get('args') or []
+            if len(args) > 3 and args[0].endswith('xcstringstool') and args[1] == 'compile' \
+                    and '--output-directory' in args:
+                out = Path(os.path.realpath(args[args.index('--output-directory') + 1]))
+                catalogs.setdefault(out, set()).add(Path(os.path.realpath(args[-1])))
+    return catalogs
+
+
+def owning_catalogs(target: Path, compiled: Dict[Path, set]) -> set:
+    """The catalogs of a target: the ones its build folder compiles, and for a Swift package target, the ones of
+    its resource bundle, which builds in <package>_<target>-b.build next to the target's <target>-t.build."""
+    target = Path(os.path.realpath(target))
+    catalogs = set(compiled.get(target, set()))
+    if target.name.endswith('-t.build'):
+        bundle = f"_{target.name[:-len('-t.build')]}-b.build"
+        for out, paths in compiled.items():
+            if out.parent == target.parent and out.name.endswith(bundle):
+                catalogs |= paths
+    return catalogs
 
 
 def unsynced_strings(root: Path, platform: str, derived_data: Path) -> List[Dict]:
-    """The extracted strings that no catalog of the platform with the string's table name has as a live string."""
-    live: Dict[str, set] = {}
-    for path in platform_catalogs(root, platform):
-        keys = live.setdefault(Path(path).stem, set())
-        keys |= {key for key, entry in load(root / path).get('strings', {}).items()
-                 if entry.get('extractionState') != 'stale'}
+    """The extracted strings that their target's catalog for the string's table doesn't have as a live string, or
+    has with English other than the code's."""
+    compiled = compiled_catalogs(derived_data)
+    if not compiled:
+        raise ValueError(f'No build manifest with compiled String Catalogs in {derived_data}')
+    real_root = Path(os.path.realpath(root))
+    catalogs = {Path(os.path.realpath(root / path)): load(root / path) for path in platform_catalogs(root, platform)}
     unsynced = []
     for string in extracted_strings(derived_data):
-        if string['key'] not in live.get(string['table'], set()):
-            source = Path(string['source'])
-            string['source'] = str(source.relative_to(root)) if source.is_relative_to(root) else str(source)
-            if string not in unsynced:
-                unsynced.append(string)
+        owners = [path for path in owning_catalogs(string.pop('target'), compiled)
+                  if path in catalogs and path.stem == string['table']]
+        entry = next((catalogs[path].get('strings', {}).get(string['key']) for path in owners
+                      if string['key'] in catalogs[path].get('strings', {})), None)
+        if not owners:
+            string['problem'] = f"its target has no {string['table']}.xcstrings"
+        elif entry is None or entry.get('extractionState') == 'stale':
+            string['problem'] = f"it is missing from {string['table']}.xcstrings or marked stale there"
+        else:
+            english = source_localization(entry, string['key'], 'en')
+            unit = english.get('stringUnit') if not english.get('variations') and not english.get('substitutions') else None
+            if string['value'] is None or unit is None or unit.get('value') == string['value']:
+                continue
+            string['problem'] = f"its English in {string['table']}.xcstrings is \"{unit.get('value')}\", not the code's"
+        source = Path(os.path.realpath(string['source']))
+        string['source'] = str(source.relative_to(real_root)) if source.is_relative_to(real_root) else string['source']
+        if string not in unsynced:
+            unsynced.append(string)
     return unsynced
 
 
@@ -322,11 +394,15 @@ def main(argv=None) -> int:
 
     root = repo_root()
     if args.command == 'check-extraction':
-        unsynced = unsynced_strings(root, args.platform, args.derived_data)
+        try:
+            unsynced = unsynced_strings(root, args.platform, args.derived_data)
+        except ValueError as error:
+            print(f'::error::{error}')
+            return 1
         for string in unsynced:
             print(f"::error file={string['source']},line={string['line']}::"
-                  f"\"{string['key']}\" is missing from {string['table']}.xcstrings or marked stale there, "
-                  f"so it won't be translated. Build the target in Xcode to sync the catalog, then commit it.")
+                  f"\"{string['key']}\" won't be translated as written: {string['problem']}. "
+                  f"Build the target in Xcode to sync the catalog, then commit it.")
         print(f'{len(unsynced)} strings in code are missing from the {args.platform} String Catalogs')
         return 1 if unsynced else 0
     if args.command == 'export':

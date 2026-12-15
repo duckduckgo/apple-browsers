@@ -203,14 +203,14 @@ class ImportTests(RepoTestCase):
     def test_takes_a_plural_correction_listed_in_another_order(self):
         self.write(self.PATH, catalog({'x': {'localizations': {
             'en': plural({'one': '%d tab', 'other': '%d tabs'}),
-            'pl': plural({'one': '%d kart', 'other': '%d karta'})}}}))
-        corrected = {'variations': {'plural': {'other': unit('%d kart'), 'one': unit('%d karta')}}}
-        folder = self.downloaded('pl-PL', {'x': {'localizations': {'pl-PL': corrected}}})
+            'de': plural({'one': '%d Tabs', 'other': '%d Tab'})}}}))
+        corrected = {'variations': {'plural': {'other': unit('%d Tabs'), 'one': unit('%d Tab')}}}
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': corrected}}})
 
         string_catalogs.import_dir(self.root, folder)
 
-        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['pl'],
-                         plural({'one': '%d karta', 'other': '%d kart'}))
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'],
+                         plural({'one': '%d Tab', 'other': '%d Tabs'}))
 
     def test_keeps_a_translation_whose_plural_forms_the_download_lacks(self):
         existing = plural({'one': '%d czat', 'few': '%d czaty', 'many': '%d czatów', 'other': '%d czatu'})
@@ -234,6 +234,32 @@ class ImportTests(RepoTestCase):
 
         self.assertEqual(self.read(self.PATH)['strings']['chats']['localizations']['pl'], unit('Czaty'))
         self.assertEqual((stats['imported'], stats['incomplete']), (1, 0))
+
+    def test_skips_a_new_translation_that_lacks_a_plural_form_its_language_uses(self):
+        self.write(self.PATH, catalog({
+            'chats': {'localizations': {'en': plural({'one': '%d chat', 'other': '%d chats'})}},
+            'tabs': {'localizations': {'en': plural({'one': '%d tab', 'other': '%d tabs'}), 'pl': unit('Karty')}},
+        }))
+        partial = plural({'one': '%1$d czat', 'other': '%1$d czatu'})
+        folder = self.downloaded('pl-PL', {
+            'chats': {'localizations': {'pl-PL': partial}},
+            'tabs': {'localizations': {'pl-PL': plural({'one': '%1$d karta', 'other': '%1$d kart'})}},
+        })
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        strings = self.read(self.PATH)['strings']
+        self.assertNotIn('pl', strings['chats']['localizations'])
+        self.assertEqual(strings['tabs']['localizations']['pl'], unit('Karty'))
+        self.assertEqual((stats['imported'], stats['incomplete']), (0, 2))
+
+    def test_imports_a_plural_with_the_forms_its_language_uses(self):
+        self.write(self.PATH, catalog({'tabs': {'localizations': {'en': plural({'one': '%d tab', 'other': '%d tabs'})}}}))
+        folder = self.downloaded('de-DE', {'tabs': {'localizations': {'de-DE': plural({'one': '%1$d Tab', 'other': '%1$d Tabs'})}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(stats['imported'], 1)
 
     def test_takes_a_reordered_translation(self):
         self.write(self.PATH, catalog({'x': {'localizations': {'en': unit('%1$@ of %2$@'), 'pl': unit('%1$@ z %2$@')}}}))
@@ -360,27 +386,46 @@ class ImportTests(RepoTestCase):
 class CheckExtractionTests(RepoTestCase):
 
     PATH = 'macOS/A/Localizable.xcstrings'
+    APP = 'App-macOS.build/Release/App.build'
+    PACKAGE = 'Feature.build/Release/Feature-t.build'
 
-    def build(self, source, strings, table='Localizable'):
-        """A derived data folder whose build extracted (key, line) pairs from a Swift file with the given source."""
+    def setUp(self):
+        super().setUp()
+        self.derived_data = self.root / 'DerivedData'
+        self.intermediates = self.derived_data / 'Build/Intermediates.noindex'
+        self.compiles = []
+
+    def compile(self, target, path):
+        """Record in the build manifest that a target's build folder compiles a catalog."""
+        self.compiles.append([str(self.intermediates / target), str(self.root / path)])
+        manifest = self.intermediates / 'XCBuildData/build.xcbuilddata/manifest.json'
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(json.dumps({'commands': {
+            f'CompileXCStrings {i}': {'args': ['/usr/bin/xcstringstool', 'compile', '--output-directory', out, catalog]}
+            for i, (out, catalog) in enumerate(self.compiles)}}), encoding='utf-8')
+
+    def build(self, source, strings, table='Localizable', target=APP):
+        """A build in which a target extracted (key, line) or (key, line, English value) strings from a Swift file."""
         swift = self.root / 'macOS/A/View.swift'
         swift.write_text(source, encoding='utf-8')
-        derived_data = self.root / 'DerivedData'
-        objects = derived_data / 'Build/Intermediates.noindex/App.build/Release/App.build/Objects-normal/arm64'
+        objects = self.intermediates / target / 'Objects-normal/arm64'
         objects.mkdir(parents=True, exist_ok=True)
-        (objects / 'View.stringsdata').write_text(json.dumps({
-            'source': str(swift),
-            'tables': {table: [{'comment': '', 'key': key, 'location': {'startingColumn': 1, 'startingLine': line}}
-                               for key, line in strings]},
-            'version': 1,
-        }), encoding='utf-8')
-        return derived_data
+        extracted = []
+        for key, line, *value in strings:
+            string = {'comment': '', 'key': key, 'location': {'startingColumn': 1, 'startingLine': line}}
+            if value:
+                string['value'] = value[0]
+            extracted.append(string)
+        (objects / 'View.stringsdata').write_text(json.dumps({'source': str(swift), 'tables': {table: extracted},
+                                                              'version': 1}), encoding='utf-8')
+        return self.derived_data
 
     def unsynced(self, derived_data):
         return [s['key'] for s in string_catalogs.unsynced_strings(self.root, 'macOS', derived_data)]
 
     def test_reports_a_string_in_code_that_its_catalog_does_not_have(self):
         self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        self.compile(self.APP, self.PATH)
         derived_data = self.build('Text("Mailing address")\n', [('Mailing address', 1)])
 
         self.assertEqual(self.unsynced(derived_data), ['Mailing address'])
@@ -389,23 +434,63 @@ class CheckExtractionTests(RepoTestCase):
             self.assertEqual(string_catalogs.main(['check-extraction', '--platform', 'macOS',
                                                    '--derived-data', str(derived_data)]), 1)
 
+    def test_reports_a_string_that_only_another_targets_catalog_has(self):
+        other = 'macOS/LocalPackages/Other/Sources/Other/Resources/Localizable.xcstrings'
+        self.write(self.PATH, catalog({'Cancel': {'localizations': {'en': unit('Cancel')}}}))
+        self.write(other, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        self.compile(self.APP, self.PATH)
+        self.compile('Other.build/Release/Other_Other-b.build', other)
+
+        self.assertEqual(self.unsynced(self.build('Text("Address")\n', [('Address', 1)])), ['Address'])
+
+    def test_checks_a_package_target_against_its_resource_bundles_catalog(self):
+        package = 'macOS/LocalPackages/Feature/Sources/Feature/Resources/Localizable.xcstrings'
+        self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        self.write(package, catalog({'Done': {'localizations': {'en': unit('Done')}}}))
+        self.compile(self.APP, self.PATH)
+        self.compile('Feature.build/Release/Feature_Feature-b.build', package)
+
+        derived_data = self.build('Text("Done")\nText("Address")\n', [('Done', 1), ('Address', 2)], target=self.PACKAGE)
+
+        self.assertEqual(self.unsynced(derived_data), ['Address'])
+
+    def test_reports_a_string_whose_english_in_code_differs_from_its_catalog(self):
+        self.write(self.PATH, catalog({
+            'cancel': {'localizations': {'en': unit('Cancel')}},
+            'done': {'localizations': {'en': unit('Done')}},
+            'Address': {'localizations': {'en': unit('Mailing address')}},
+        }))
+        self.compile(self.APP, self.PATH)
+        source = 'String(localized: "cancel", defaultValue: "Never mind")\nString(localized: "done", defaultValue: "Done")\nText("Address")\n'
+        derived_data = self.build(source, [('cancel', 1, 'Never mind'), ('done', 2, 'Done'), ('Address', 3)])
+
+        self.assertEqual(self.unsynced(derived_data), ['cancel'])
+
     def test_reports_a_string_in_code_that_its_catalog_marks_stale(self):
         self.write(self.PATH, catalog({'Address': {'extractionState': 'stale', 'localizations': {'en': unit('Address')}}}))
+        self.compile(self.APP, self.PATH)
 
         self.assertEqual(self.unsynced(self.build('Text("Address")\n', [('Address', 1)])), ['Address'])
 
     def test_reports_a_string_whose_table_has_no_catalog(self):
         self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        self.compile(self.APP, self.PATH)
 
         self.assertEqual(self.unsynced(self.build('Text("Address")\n', [('Address', 1)], table='Other')), ['Address'])
 
+    def test_fails_without_a_build_manifest(self):
+        self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+
+        with self.assertRaises(ValueError):
+            self.unsynced(self.build('Text("Address")\n', [('Address', 1)]))
+
     def test_passes_strings_the_catalogs_have_and_strings_in_previews(self):
         self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        self.compile(self.APP, self.PATH)
         source = 'Text("Address")\n#Preview("Form") {\n    VStack {\n        Text("Sample")\n    }\n}\nText("After")\n'
         derived_data = self.build(source, [('Address', 1), ('Sample', 2), ('Sample', 4), ('After', 7)])
 
         self.assertEqual(self.unsynced(derived_data), ['After'])
-
 
 if __name__ == '__main__':
     unittest.main()

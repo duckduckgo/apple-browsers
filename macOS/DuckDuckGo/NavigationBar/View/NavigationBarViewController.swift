@@ -2408,7 +2408,8 @@ extension NavigationBarViewController: NSMenuDelegate {
 
     @objc
     private func toggleShowTabsVertically(_ sender: NSMenuItem) {
-        NSApp.delegateTyped.appearancePreferences.showTabsInSidebar.toggle()
+        let appearancePreferences = NSApp.delegateTyped.appearancePreferences
+        appearancePreferences.setShowTabsInSidebar(!appearancePreferences.showTabsInSidebar, source: .toolbarMenu)
     }
 
     @objc

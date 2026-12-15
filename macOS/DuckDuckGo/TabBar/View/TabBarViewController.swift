@@ -1700,19 +1700,17 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
             menu.addItem(translateItem)
         }
 
-        if featureFlagger.isFeatureOn(.aiChatChromeMenuChats) {
-            menu.addItem(.separator())
+        menu.addItem(.separator())
 
-            let chatsItem = NSMenuItem(title: UserText.actionChats, action: #selector(duckAIMenuChatsAction), keyEquivalent: "")
-            chatsItem.target = self
-            chatsItem.isEnabled = Self.chatsMenuItemIsEnabled(
-                inFireWindow: isFireWindow,
-                nativeStorageHandler: nativeStorageHandler,
-                observedRegularWindowValue: isChatsMenuItemEnabled
-            )
-            chatsItem.withImage(Self.contextMenuIcon(DesignSystemImages.Glyphs.Size24.chats), visibleOnMacOS27: true)
-            menu.addItem(chatsItem)
-        }
+        let chatsItem = NSMenuItem(title: UserText.actionChats, action: #selector(duckAIMenuChatsAction), keyEquivalent: "")
+        chatsItem.target = self
+        chatsItem.isEnabled = Self.chatsMenuItemIsEnabled(
+            inFireWindow: isFireWindow,
+            nativeStorageHandler: nativeStorageHandler,
+            observedRegularWindowValue: isChatsMenuItemEnabled
+        )
+        chatsItem.withImage(Self.contextMenuIcon(DesignSystemImages.Glyphs.Size24.chats), visibleOnMacOS27: true)
+        menu.addItem(chatsItem)
 
         // Only once a browser tool has left its default.
         let enabledToolNames = Set(browserTools.catalog.enabledTools.map(\.name))

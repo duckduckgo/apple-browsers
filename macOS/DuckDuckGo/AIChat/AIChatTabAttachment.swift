@@ -56,6 +56,27 @@ enum AIChatTabReadFailure: Error, Equatable {
     case tooLarge
 }
 
+extension AIChatTabReadFailure {
+    var pixelError: String {
+        switch self {
+        case .unreadable: "cant_read_page"
+        case .tooLarge: "file_too_large"
+        }
+    }
+
+    /// Script and post failures are reported as `deserialize_failed`, the one value the Windows pixel has for a read that came back unusable.
+    var pixelReason: String {
+        switch self {
+        case .tooLarge: "document_too_large"
+        case .unreadable(let reason):
+            switch reason {
+            case .timeout, .emptyContent, .noWebView, .tabEvicted, .documentUnavailable: reason.rawValue
+            default: PageContextExtractionOutcome.FailureReason.deserializeFailed.rawValue
+            }
+        }
+    }
+}
+
 /// A tab's page content, read once when it is attached so Send can reuse it.
 @MainActor
 final class AIChatTabPageRead {

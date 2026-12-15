@@ -137,6 +137,10 @@ final class UserContentUpdating {
 
         let makeValue: (Update, SelectionToolsAvailability) async -> NewContent = { [weak self] rulesUpdate, selectionToolsAvailability in
             let syncServiceProvider = self?.syncServiceProvider ?? { nil }
+            // It asks WebKit for the loaded extensions, which is main-actor state, so read it before going to the background
+            let isAppleSurrogateRedirectionEnabled = await MainActor.run {
+                webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
+            }
             let newContentTask = Task.detached(priority: .utility) {
                 let sourceProvider = ScriptSourceProvider(configStorage: configStorage,
                                                           privacyConfigurationManager: privacyConfigurationManager,
@@ -169,7 +173,8 @@ final class UserContentUpdating {
                                                           reinstallUserDetection: reinstallUserDetection,
                                                           installDateProvider: installDateProvider,
                                                           topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
-                                                          selectionToolsAvailability: selectionToolsAvailability)
+                                                          selectionToolsAvailability: selectionToolsAvailability,
+                                                          isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled)
                 // Every tab shares these, so build them here rather than when the first tab asks
                 sourceProvider.buildContentScopeSources()
                 return NewContent(rulesUpdate: rulesUpdate, sourceProvider: sourceProvider)

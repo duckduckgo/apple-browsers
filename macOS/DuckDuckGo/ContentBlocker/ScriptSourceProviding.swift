@@ -99,7 +99,8 @@ protocol ScriptSourceProviding {
         reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: Application.appDelegate.keyValueStore),
         installDateProvider: { AppDelegate.firstLaunchDate },
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeeder(faviconStore: Application.appDelegate.faviconManager),
-        selectionToolsAvailability: Application.appDelegate.selectionToolsConfigs.availability
+        selectionToolsAvailability: Application.appDelegate.selectionToolsConfigs.availability,
+        isAppleSurrogateRedirectionEnabled: Application.appDelegate.webExtensionAvailability.isAppleSurrogateRedirectionEnabled
     )
 }
 
@@ -169,7 +170,8 @@ struct ScriptSourceProvider: ScriptSourceProviding {
          reinstallUserDetection: ReinstallingUserDetecting,
          installDateProvider: @escaping () -> Date,
          topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
-         selectionToolsAvailability: SelectionToolsAvailability
+         selectionToolsAvailability: SelectionToolsAvailability,
+         isAppleSurrogateRedirectionEnabled: Bool
     ) {
 
         self.configStorage = configStorage
@@ -215,7 +217,7 @@ struct ScriptSourceProvider: ScriptSourceProviding {
                                                currentCohorts: currentCohorts,
                                                themeVariant: appearancePreferences.themeName.rawValue),
             surrogateTrackerData: trackerProtectionDataSource?.surrogateFilteredTrackerData,
-            disableScriptSurrogateInjection: webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true,
+            disableScriptSurrogateInjection: isAppleSurrogateRedirectionEnabled,
             selectionToolsAvailability: selectionToolsAvailability
         )
         self.autofillSourceProvider = buildAutofillSource()

@@ -28,6 +28,7 @@ import HistoryView
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 import TrackerRadarKit
+import WebExtensions
 import SharedTestUtilities
 import WebKit
 import XCTest
@@ -42,6 +43,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     var updating: UserContentUpdating!
     var privacyConfigurationManager: MockPrivacyConfigurationManaging!
     var selectionToolsAvailability: CurrentValueSubject<SelectionToolsAvailability, Never>! = CurrentValueSubject(.unavailable)
+    private var webExtensionAvailability: MainThreadCheckingWebExtensionAvailability! = MainThreadCheckingWebExtensionAvailability()
 
     @MainActor
     override func setUp() async throws {
@@ -103,7 +105,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                        contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
                                        syncErrorHandler: SyncErrorHandler(),
                                        aiChatBonusOffer: AIChatBonusOfferDependencies(handler: AIChatBonusHandler(service: AIChatBonusService(), factsProvider: AIChatBonusFactsProvider()), messageLog: AIChatBonusMessageLog()),
-                                       webExtensionAvailability: nil,
+                                       webExtensionAvailability: webExtensionAvailability,
                                        dockCustomization: DockCustomizerMock(),
                                        reinstallUserDetection: DefaultReinstallUserDetection(keyValueStore: MockKeyValueStore()),
                                        installDateProvider: { Date() },
@@ -120,6 +122,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         updating = nil
         privacyConfigurationManager = nil
         selectionToolsAvailability = nil
+        webExtensionAvailability = nil
     }
 
     override static func setUp() {
@@ -263,6 +266,22 @@ final class ContentBlockingUpdatingTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testSurrogateRedirectionIsReadOnTheMainThreadAndBuiltIntoThePageWorldSource() throws {
+        let disabledInjection = try NSRegularExpression(pattern: #"disableScriptSurrogateInjection\\?":true"#)
+        func disablesInjection(_ source: String) -> Bool {
+            disabledInjection.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) != nil
+        }
+
+        XCTAssertFalse(disablesInjection(try firstAssets().sourceProvider.contentScopeSource.source))
+
+        webExtensionAvailability.isAppleSurrogateRedirectionEnabled = true
+        let redirecting = try nextAssets { rulesManager.updatesSubject.send(Self.testUpdate()) }
+        XCTAssertTrue(disablesInjection(redirecting.sourceProvider.contentScopeSource.source))
+
+        XCTAssertFalse(webExtensionAvailability.wasReadOffMainThread)
+    }
+
     /// The assets published after `change`, skipping the ones already buffered.
     @MainActor
     private func nextAssets(after change: () -> Void) throws -> UserContentUpdating.NewContent {
@@ -394,4 +413,35 @@ extension WKContentRuleList {
     func swizzled_dealloc() {
     }
 
+}
+
+/// Records whether surrogate redirection was ever read off the main thread, as WebKit's extension state must not be.
+private final class MainThreadCheckingWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    private let lock = NSLock()
+    private var enabled = false
+    private var offMainThreadRead = false
+
+    var isAvailable: Bool { true }
+    var isAutoconsentExtensionAvailable: Bool { false }
+    var isExtensionManagementAvailable: Bool { false }
+
+    var isAppleSurrogateRedirectionEnabled: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            if !Thread.isMainThread { offMainThreadRead = true }
+            return enabled
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            enabled = newValue
+        }
+    }
+
+    var wasReadOffMainThread: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return offMainThreadRead
+    }
 }

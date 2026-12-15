@@ -18,6 +18,7 @@
 //
 
 import XCTest
+import WebExtensions
 import WebKit
 import Combine
 import Common
@@ -61,6 +62,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
     let configManager = PrivacyConfigurationManagerMock()
     let rulesManager = ContentBlockerRulesManagerMock()
     let featureFlagger = MockFeatureFlagger()
+    private let webExtensionAvailability = MainThreadCheckingWebExtensionAvailability()
     var updating: ContentBlockingUpdating!
     let segmentSkipPreferences = SegmentSkipPreferences(store: InMemoryKeyValueStore())
 
@@ -74,7 +76,7 @@ final class ContentBlockingUpdatingTests: XCTestCase {
                                                                           contentScopeExperimentsManager: MockContentScopeExperimentManager(),
                                                                           internalUserDecider: MockInternalUserDecider(),
                                                                           syncErrorHandler: CapturingAdapterErrorHandler(),
-                                                                          webExtensionAvailability: nil,
+                                                                          webExtensionAvailability: webExtensionAvailability,
                                                                           aiChatBonusOffer: AIChatBonusOfferDependencies(handler: MockAIChatBonusHandling(), messageLog: AIChatBonusMessageLog()),
                                                                           segmentSkipPrefixList: .makeMock()),
                                            featureFlagger: featureFlagger,
@@ -140,6 +142,24 @@ final class ContentBlockingUpdatingTests: XCTestCase {
             featureFlagger.triggerUpdate()
         })
         XCTAssertFalse(flagOff.sourceProvider.contentScopeIsolatedSource.source.contains(enabledState))
+    }
+
+    @MainActor
+    func testSurrogateRedirectionIsReadOnTheMainThreadAndBuiltIntoThePageWorldSource() async throws {
+        defer { updating.stopUpdates() }
+        let disabledInjection = try NSRegularExpression(pattern: #"disableScriptSurrogateInjection\\?":true"#)
+        func disablesInjection(_ source: String) -> Bool {
+            disabledInjection.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) != nil
+        }
+
+        let initial = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) }, skippingBuffered: false)
+        XCTAssertFalse(disablesInjection(initial.sourceProvider.contentScopeSource.source))
+
+        webExtensionAvailability.isAppleSurrogateRedirectionEnabled = true
+        let redirecting = try await assets(after: { rulesManager.updatesSubject.send(Self.testUpdate()) })
+        XCTAssertTrue(disablesInjection(redirecting.sourceProvider.contentScopeSource.source))
+
+        XCTAssertFalse(webExtensionAvailability.wasReadOffMainThread)
     }
 
     /// The assets published after `change`, skipping the ones already buffered.
@@ -1064,4 +1084,35 @@ extension WKContentRuleList {
     @objc
     func swizzled_dealloc() { }
 
+}
+
+/// Records whether surrogate redirection was ever read off the main thread, as WebKit's extension state must not be.
+private final class MainThreadCheckingWebExtensionAvailability: WebExtensionAvailabilityProviding {
+    private let lock = NSLock()
+    private var enabled = false
+    private var offMainThreadRead = false
+
+    var isAvailable: Bool { true }
+    var isAutoconsentExtensionAvailable: Bool { false }
+    var isExtensionManagementAvailable: Bool { false }
+
+    var isAppleSurrogateRedirectionEnabled: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            if !Thread.isMainThread { offMainThreadRead = true }
+            return enabled
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            enabled = newValue
+        }
+    }
+
+    var wasReadOffMainThread: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return offMainThreadRead
+    }
 }

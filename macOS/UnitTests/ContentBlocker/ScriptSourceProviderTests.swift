@@ -111,7 +111,8 @@ final class ScriptSourceProviderTests: XCTestCase {
             reinstallUserDetection: MockReinstallingUserDetecting(),
             installDateProvider: { Date() },
             topSitesPickerFaviconSeeder: MockTopSitesPickerFaviconSeeder(),
-            selectionToolsAvailability: .unavailable
+            selectionToolsAvailability: .unavailable,
+            isAppleSurrogateRedirectionEnabled: false
         )
 
         let cohorts = try XCTUnwrap(sourceProvider.currentCohorts)

@@ -101,7 +101,10 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
 
     /// - Parameter isBrowserUiLockDetectionEnabled: Whether the isolated script asks pages to report that they handle their own
     ///   vertical gestures, from `BrowserUiLockConfigPatch.isDetectionEnabled`. Only tabs listen for those reports.
-    init(dependencies: Dependencies, isBrowserUiLockDetectionEnabled: Bool = false) {
+    /// - Parameter isAppleSurrogateRedirectionEnabled: `WebExtensionAvailabilityProviding.isAppleSurrogateRedirectionEnabled`,
+    ///   read on the main thread by the caller. It asks WebKit for the loaded extensions, which is main-actor state, and
+    ///   this initializer runs off the main thread.
+    init(dependencies: Dependencies, isBrowserUiLockDetectionEnabled: Bool = false, isAppleSurrogateRedirectionEnabled: Bool = false) {
 
         sendDoNotSell = dependencies.appSettings.sendDoNotSell
 
@@ -137,7 +140,7 @@ struct DefaultScriptSourceProvider: ScriptSourceProviding {
         contentScopeSources = ContentScopeScriptSources(privacyConfigurationManager: privacyConfigurationManager,
                                                         properties: contentScopeProperties,
                                                         surrogateTrackerData: trackerProtectionDataSource?.surrogateFilteredTrackerData,
-                                                        disableScriptSurrogateInjection: webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true,
+                                                        disableScriptSurrogateInjection: isAppleSurrogateRedirectionEnabled,
                                                         contentScopeExcludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue,
                                                                                        PrivacyFeature.aiChatBrowserTools.rawValue],
                                                         contentScopeIsolatedExcludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures

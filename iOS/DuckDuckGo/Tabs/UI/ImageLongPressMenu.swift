@@ -22,6 +22,7 @@ import DesignResourcesKitIcons
 import ImageIO
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 @MainActor
@@ -282,8 +283,9 @@ extension ImageLongPressMenu {
     private static func validatedImageSource(_ data: Data) -> CGImageSource? {
         guard data.count <= maxBytes,
               let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let type = CGImageSourceGetType(source),
-              ["public.jpeg", "public.png", "com.compuserve.gif", "org.webmproject.webp"].contains(type as String),
+              let typeIdentifier = CGImageSourceGetType(source),
+              let type = UTType(typeIdentifier as String),
+              type.conforms(to: .image), !type.conforms(to: .svg),
               let attributes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = attributes[kCGImagePropertyPixelWidth] as? Int,
               let height = attributes[kCGImagePropertyPixelHeight] as? Int,

@@ -148,10 +148,11 @@ final class OnboardingUITests: UITestCase {
         centerCoordinate.click()
 
         // Protections activated
-        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts["Protections activated!"].waitForExistence(timeout: UITests.Timeouts.elementExistence))
+        let protectionsHeading = "Protections activated!"
+        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts[protectionsHeading].waitForExistence(timeout: UITests.Timeouts.elementExistence))
 
         // Skip making DuckDuckGo the default browser
-        clickSkip(1, on: "Protections activated")
+        click("Skip", leaving: protectionsHeading, step: "Protections activated")
 
         // Let’s get you set up
         let setUpHeading = "Let’s get you set up!"
@@ -161,7 +162,7 @@ final class OnboardingUITests: UITestCase {
         for index in 1...2 {
             clickSkip(index, on: "Set up")
         }
-        clickNext(leaving: setUpHeading, step: "Set up")
+        click("Next", leaving: setUpHeading, step: "Set up")
 
         // Customize Experience
         let customizeHeading = "Let’s customize a few things…"
@@ -171,7 +172,7 @@ final class OnboardingUITests: UITestCase {
         for index in 1...3 {
             clickSkip(index, on: "Customize")
         }
-        clickNext(leaving: customizeHeading, step: "Customize")
+        click("Next", leaving: customizeHeading, step: "Customize")
 
         // AI Chat
         let aiChatHeading = welcomeWindow.webViews["Welcome"].staticTexts["Want easy access to private AI Chat?"]
@@ -180,12 +181,13 @@ final class OnboardingUITests: UITestCase {
         }
     }
 
-    /// Clicks the first Skip button on the page and waits for the page to react: the button goes away or moves,
-    /// or the number of Skip buttons changes. A click that the page ignores fails here, naming the step and row.
+    /// Skips the current settings row and waits for the page to react: the row's Skip button fades out and the next
+    /// row's appears below it, or the number of Skip buttons changes. A click that the page ignores fails here,
+    /// naming the step and row.
     private func clickSkip(_ index: Int, on step: String, file: StaticString = #filePath, line: UInt = #line) {
         let skipButtons = welcomeWindow.webViews["Welcome"].buttons.matching(NSPredicate(format: "title ==[c] %@", "Skip"))
         let skipButton = skipButtons.firstMatch
-        guard waitUntilHittable(skipButton) else {
+        guard waitUntilClickable(skipButton) else {
             XCTFail("\(step) step: Skip \(index) isn't clickable. \(welcomePageState(named: "\(step) Skip \(index) not clickable"))",
                     file: file, line: line)
             return
@@ -205,24 +207,27 @@ final class OnboardingUITests: UITestCase {
         }
     }
 
-    /// Clicks Next and waits for the step's heading to go away, so a stuck step fails here rather than as a missing next step.
-    private func clickNext(leaving heading: String, step: String, file: StaticString = #filePath, line: UInt = #line) {
-        let nextButton = welcomeWindow.webViews["Welcome"].buttons
-            .matching(NSPredicate(format: "title ==[c] %@", "Next"))
+    /// Clicks the button that ends a step and waits for the step's heading to go away, so a stuck step fails here
+    /// rather than as a missing next step.
+    private func click(_ title: String, leaving heading: String, step: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = welcomeWindow.webViews["Welcome"].buttons
+            .matching(NSPredicate(format: "title ==[c] %@", title))
             .firstMatch
-        guard waitUntilHittable(nextButton) else {
-            XCTFail("\(step) step: Next isn't clickable. \(welcomePageState(named: "\(step) Next not clickable"))", file: file, line: line)
+        guard waitUntilClickable(button) else {
+            XCTFail("\(step) step: \(title) isn't clickable. \(welcomePageState(named: "\(step) \(title) not clickable"))", file: file, line: line)
             return
         }
-        nextButton.click()
+        button.click()
 
         if !welcomeWindow.webViews["Welcome"].staticTexts[heading].waitForNonExistence(timeout: UITests.Timeouts.elementExistence) {
-            XCTFail("\(step) step still visible after Next. \(welcomePageState(named: "\(step) step still visible"))", file: file, line: line)
+            XCTFail("\(step) step still visible after \(title). \(welcomePageState(named: "\(step) step still visible"))", file: file, line: line)
         }
     }
 
-    private func waitUntilHittable(_ element: XCUIElement) -> Bool {
+    /// The page disables every button on a step while a row's update is in flight, and ignores clicks then.
+    private func waitUntilClickable(_ element: XCUIElement) -> Bool {
         element.waitForExistence(timeout: UITests.Timeouts.elementExistence)
+            && element.wait(for: \.isEnabled, equals: true, timeout: UITests.Timeouts.elementExistence)
             && element.wait(for: \.isHittable, equals: true, timeout: UITests.Timeouts.elementExistence)
     }
 

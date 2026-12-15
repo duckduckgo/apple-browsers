@@ -130,6 +130,10 @@ final class PromoRegistryTests: XCTestCase {
                 dataImportCompletedPublisher: Empty().eraseToAnyPublisher(),
                 syncService: nil,
                 recordResult: { _, _ in }
+            ),
+            extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher()
             )
         )
         let promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)

@@ -95,7 +95,7 @@ struct Foreground: ForegroundHandling {
             isToggleEnabled: { appDependencies.aiChatSettings.isAIChatSearchInputUserSettingsEnabled }
         )
         let keyboardPresenter = KeyboardPresenter(mainViewController: appDependencies.mainCoordinator.controller,
-                                                  foregroundScreen: appDependencies.mainCoordinator.captureIdleReturnForegroundScreen(),
+                                                  foregroundScreen: appDependencies.mainCoordinator.captureIdleReturnForegroundScreen(isFirstForeground: isFirstForeground),
                                                   runOnceModalPromptCloses: { appDependencies.mainCoordinator.runOnceLaunchPromptCloses(while: $0, $1) })
         self.keyboardPresenter = keyboardPresenter
         launchActionHandler = LaunchActionHandler(

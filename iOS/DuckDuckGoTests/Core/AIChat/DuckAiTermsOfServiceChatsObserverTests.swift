@@ -174,23 +174,14 @@ final class DuckAiTermsOfServiceChatsObserverTests: XCTestCase {
         XCTAssertEqual(firedPixelNames, [DuckAiTermsOfServicePixel.acceptedFromWeb.name])
     }
 
-    func testWhenNativeTermsOfServiceIsOffThenNothingIsObserved() {
-        XCTAssertNil(DuckAiTermsOfServiceChatsObserver(storageHandler: storage,
-                                                       feature: StubNativeTermsOfServiceFeature(isAvailable: false),
-                                                       store: store,
-                                                       queue: queue))
-    }
-
     func testWhenNativeStorageIsUnavailableThenNothingIsObserved() {
         XCTAssertNil(DuckAiTermsOfServiceChatsObserver(storageHandler: nil,
-                                                       feature: StubNativeTermsOfServiceFeature(isAvailable: true),
                                                        store: store,
                                                        queue: queue))
     }
 
     private func start() {
         sut = DuckAiTermsOfServiceChatsObserver(storageHandler: storage,
-                                                feature: StubNativeTermsOfServiceFeature(isAvailable: true),
                                                 store: store,
                                                 queue: queue,
                                                 pixelFiring: pixelKitMock)

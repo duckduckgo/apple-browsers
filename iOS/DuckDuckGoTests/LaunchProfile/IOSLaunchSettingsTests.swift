@@ -298,6 +298,23 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func duckAITermsOfServiceAcceptanceIsReadBackByTheDisclaimer() throws {
+        let store = DuckAiTermsOfServiceStore(keyValueStore: appConfigurationDefaults)
+        #expect(DuckAiTermsOfServiceDisclaimer(store: store).message(sendButton: .ask) != nil)
+
+        let accepted = try apply(#"{"duckAI.termsOfServiceAccepted": true}"#)
+
+        #expect(accepted.isSuccess)
+        #expect(DuckAiTermsOfServiceDisclaimer(store: store).message(sendButton: .ask) == nil)
+
+        let reset = try apply(#"{"duckAI.termsOfServiceAccepted": false}"#)
+
+        #expect(reset.isSuccess)
+        #expect(DuckAiTermsOfServiceDisclaimer(store: store).message(sendButton: .ask) != nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAICanBeTurnedOff() throws {
         _ = try apply(#"{"duckAI.enabled": false}"#)
 

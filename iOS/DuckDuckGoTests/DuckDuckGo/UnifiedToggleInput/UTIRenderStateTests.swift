@@ -348,17 +348,6 @@ final class UTIRenderStateTests: XCTestCase {
         XCTAssertTrue(sut.computeRenderState().isFloatingReturnKeyVisible)
     }
 
-    func test_omnibarNewAIChat_whenNativeTermsOfServiceIsOff_returnSubmitsAndSubmitKeepsItsIcon() {
-        sut = makeCoordinatorWithTermsOfService(host: .omnibar, isAvailable: false)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
-        sut.setText("how")
-
-        showFooter([.termsConsent])
-
-        XCTAssertTrue(sut.viewController.handler.submitsAIChatOnKeyboardReturn)
-        XCTAssertNil(sut.viewController.handler.termsOfServiceSendButton)
-    }
-
     func test_contextualChat_whenTheDisclaimerIsOnScreen_returnAddsANewLineAndSubmitReadsAsk() {
         sut = makeCoordinatorWithTermsOfService(host: .contextualChat, contextualStart: .expandedPreSubmit)
         sut.showExpanded()
@@ -520,14 +509,12 @@ final class UTIRenderStateTests: XCTestCase {
     }
 
     private func makeCoordinatorWithTermsOfService(host: UnifiedToggleInputHost,
-                                                   isAvailable: Bool = true,
                                                    contextualStart: ContextualInputStart = .expandedOnExistingChat,
                                                    preferences: AIChatPreferencesPersisting = AIChatPreferencesPersistor()) -> UnifiedToggleInputCoordinator {
         UnifiedToggleInputCoordinator(host: host,
                                       isToggleEnabled: host == .omnibar,
                                       preferences: preferences,
                                       contextualStart: contextualStart,
-                                      nativeTermsOfServiceFeature: StubNativeTermsOfServiceFeature(isAvailable: isAvailable),
                                       termsOfServiceStore: termsOfServiceStore)
     }
 

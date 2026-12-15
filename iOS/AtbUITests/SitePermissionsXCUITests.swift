@@ -1023,7 +1023,9 @@ final class SitePermissionsXCUITests: XCTestCase {
     }
 
     private func prepareVoiceSearchWithDeniedMicrophone() {
-        launchApp(additionalArguments: ["-ff.utiDuckAIWarnings", "false", "-ff.duckAINativeTermsOfService", "false"])
+        launchApp(additionalArguments: ["-ff.utiDuckAIWarnings", "false",
+                                       // The unaccepted Terms of Service disclaimer replaces the voice button with Ask.
+                                       "-launchProfile", #"{"duckAI.termsOfServiceAccepted":true}"#])
         enableDuckAIInput()
         openVoiceSearchSettings()
         XCTAssertEqual(voiceSearchSwitch.value as? String, "0")

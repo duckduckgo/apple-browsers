@@ -34,11 +34,10 @@ final class DuckAiTermsOfServiceChatsObserver {
     private var cancellable: AnyCancellable?
 
     init?(storageHandler: DuckAiNativeStorageHandling?,
-          feature: DuckAiNativeTermsOfServiceFeatureProviding,
           store: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
           queue: DispatchQueue = DispatchQueue(label: "com.duckduckgo.duckai.terms-of-service.chats", qos: .utility),
           pixelFiring: (any PixelKitFiring)? = PixelKit.shared) {
-        guard feature.isAvailable, let storageHandler = storageHandler as? DuckAiNativeObservableStorage else { return nil }
+        guard let storageHandler = storageHandler as? DuckAiNativeObservableStorage else { return nil }
         self.storageHandler = storageHandler
         self.store = store
         self.queue = queue

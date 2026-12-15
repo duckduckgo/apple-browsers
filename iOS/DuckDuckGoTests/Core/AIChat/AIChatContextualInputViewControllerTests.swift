@@ -265,7 +265,7 @@ final class AIChatContextualInputViewControllerTests: XCTestCase {
     }
 
     private func makeDisclaimer() -> DuckAiTermsOfServiceDisclaimer {
-        DuckAiTermsOfServiceDisclaimer(feature: StubNativeTermsOfServiceFeature(isAvailable: true), store: termsStore)
+        DuckAiTermsOfServiceDisclaimer(store: termsStore)
     }
 
     private func makeBasicInputSUT(

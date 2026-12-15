@@ -23,7 +23,6 @@ import XCTest
 final class DuckAiTermsOfServiceDisclaimerTests: XCTestCase {
 
     private var userDefaults: UserDefaults!
-    private var feature: StubNativeTermsOfServiceFeature!
 
     private var suiteName: String { String(describing: self) }
 
@@ -31,24 +30,16 @@ final class DuckAiTermsOfServiceDisclaimerTests: XCTestCase {
         super.setUp()
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
-        feature = StubNativeTermsOfServiceFeature(isAvailable: true)
     }
 
     override func tearDown() {
         userDefaults.removePersistentDomain(forName: suiteName)
         userDefaults = nil
-        feature = nil
         super.tearDown()
     }
 
     func testWhenNotAcceptedThenTheDisclaimerShowsTheUTICopy() {
         XCTAssertEqual(makeSUT().message(sendButton: .ask), UTIFooterMessageMapper().termsOfServiceMessage())
-    }
-
-    func testWhenTheFeatureIsOffThenThereIsNoDisclaimer() {
-        feature.isAvailable = false
-
-        XCTAssertNil(makeSUT().message(sendButton: .ask))
     }
 
     /// Accepting on the web retires the native disclaimer too.
@@ -97,22 +88,14 @@ final class DuckAiTermsOfServiceDisclaimerTests: XCTestCase {
         XCTAssertFalse(store.hasAccepted)
     }
 
-    /// The flag going off after the card showed must not record an acceptance the FE won't be told about.
-    func testWhenTheFeatureTurnsOffWhileTheDisclaimerIsOnScreenThenNothingIsAccepted() {
-        let sut = makeSUT()
-        let shown = sut.message(sendButton: .ask)
-        feature.isAvailable = false
-
-        XCTAssertFalse(sut.acceptIfShown(shown))
-
-        XCTAssertFalse(store.hasAccepted)
+    func testWhenNotAcceptedThenHasAcceptedIsFalse() {
+        XCTAssertFalse(makeSUT().hasAccepted)
     }
 
-    func testWhenTheFeatureIsOffThenAnEarlierAcceptanceDoesNotCount() {
+    func testWhenAnEarlierAcceptanceIsRecordedThenHasAcceptedIsTrue() {
         store.recordWebReport()
-        feature.isAvailable = false
 
-        XCTAssertFalse(makeSUT().hasAccepted)
+        XCTAssertTrue(makeSUT().hasAccepted)
     }
 
     // MARK: - Helpers
@@ -122,14 +105,6 @@ final class DuckAiTermsOfServiceDisclaimerTests: XCTestCase {
     }
 
     private func makeSUT() -> DuckAiTermsOfServiceDisclaimer {
-        DuckAiTermsOfServiceDisclaimer(feature: feature, store: store)
-    }
-}
-
-final class StubNativeTermsOfServiceFeature: DuckAiNativeTermsOfServiceFeatureProviding {
-    var isAvailable: Bool
-
-    init(isAvailable: Bool) {
-        self.isAvailable = isAvailable
+        DuckAiTermsOfServiceDisclaimer(store: store)
     }
 }

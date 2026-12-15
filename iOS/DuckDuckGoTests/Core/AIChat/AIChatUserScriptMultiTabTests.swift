@@ -450,7 +450,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         let replacement = makeScript()
         defer { replacement.cancelPendingTabContextSubmission() }
         let handler = try XCTUnwrap(replacement.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let result = try await handler([:], .mock()) as? AIChatNativePrompt
+        let result = (try await handler([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
         let duplicate = try await handler([:], .mock())
 
         XCTAssertEqual(result, .queryPrompt("captured", autoSubmit: true, modelId: "model", pageContext: .multiple([attached])))
@@ -494,7 +494,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         let script = makeScript()
         initialPromptSession.install(delivery)
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let result = try await handler([:], .mock()) as? AIChatNativePrompt
+        let result = (try await handler([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
 
         script.cleanUpForReplacement()
         let replacement = makeScript()
@@ -586,7 +586,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         webView.onPrompt = { _ in pushed.fulfill() }
         let handler = try XCTUnwrap(script.handler(forMethodNamed: "getAIChatNativePrompt"))
 
-        let result = try await handler([:], .mock()) as? AIChatNativePrompt
+        let result = (try await handler([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
         await fulfillment(of: [collected, pushed], timeout: 1)
 
         XCTAssertEqual(result, first)
@@ -768,7 +768,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
 
         let replacement = makeScript()
         let pull = try XCTUnwrap(replacement.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let actual = try await pull([:], .mock()) as? AIChatNativePrompt
+        let actual = (try await pull([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
 
         XCTAssertEqual(actual, .queryPrompt("survives", autoSubmit: true))
     }
@@ -784,7 +784,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         let stale = try await oldPull([:], .mock())
         XCTAssertNil(stale)
         let pull = try XCTUnwrap(replacement.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let actual = try await pull([:], .mock()) as? AIChatNativePrompt
+        let actual = (try await pull([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
         XCTAssertEqual(actual, .queryPrompt("replacement", autoSubmit: true))
     }
 
@@ -799,7 +799,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
 
         let replacement = makeScript()
         let pull = try XCTUnwrap(replacement.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let actual = try await pull([:], .mock()) as? AIChatNativePrompt
+        let actual = (try await pull([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
         await fulfillment(of: [unexpected], timeout: 0.1)
 
         XCTAssertEqual(actual, .queryPrompt("first", autoSubmit: true))
@@ -836,7 +836,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         script.cleanUpForReplacement()
         let replacement = makeScript()
         let pull = try XCTUnwrap(replacement.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let received = try await pull([:], .mock()) as? AIChatNativePrompt
+        let received = (try await pull([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
         let duplicate = try await pull([:], .mock()) as? AIChatNativePrompt
         await fulfillment(of: [unexpected], timeout: 0.1)
 
@@ -908,7 +908,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         let dispatched = expectation(description: "Only replacement follow-up dispatches after initial pull")
         webView.onPrompt = { _ in dispatched.fulfill() }
         let pull = try XCTUnwrap(replacement.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let actual = try await pull([:], .mock()) as? AIChatNativePrompt
+        let actual = (try await pull([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
         await fulfillment(of: [dispatched], timeout: 1)
         let duplicate = try await pull([:], .mock())
 
@@ -933,7 +933,7 @@ final class AIChatUserScriptMultiTabTests: XCTestCase {
         gate.resume([])
         await fulfillment(of: [pushed], timeout: 1)
         let pull = try XCTUnwrap(script.handler(forMethodNamed: "getAIChatNativePrompt"))
-        let actual = try await pull([:], .mock()) as? AIChatNativePrompt
+        let actual = (try await pull([:], .mock()) as? AIChatNativePrompt)?.withoutTermsMarker
         let drained = expectation(description: "Queue drained")
         webView.onPrompt = { _ in drained.fulfill() }
         script.submitPrompt("last", attachments: .none, modelId: nil)
@@ -1096,6 +1096,12 @@ private final class ContextGate {
     }
 }
 
+private extension AIChatNativePrompt {
+    /// These tests compare delivered payloads. Whether the Terms of Service marker is stamped depends on the
+    /// device and input, and AIChatUserScriptHandlerTests covers it.
+    var withoutTermsMarker: AIChatNativePrompt { withTermsAccepted(nil) }
+}
+
 @MainActor
 private final class PromptRecordingWebView: WKWebView {
     var prompts: [AIChatNativePrompt] = []
@@ -1117,7 +1123,7 @@ private final class PromptRecordingWebView: WKWebView {
         if let object = javaScriptContext.objectForKeyedSubscript("capturedPrompt")?.toDictionary() as? [String: Any] {
             do {
                 let data = try JSONSerialization.data(withJSONObject: object)
-                let prompt = try JSONDecoder().decode(AIChatNativePrompt.self, from: data)
+                let prompt = try JSONDecoder().decode(AIChatNativePrompt.self, from: data).withoutTermsMarker
                 payloads.append(object)
                 prompts.append(prompt)
                 onPrompt?(prompt)

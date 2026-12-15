@@ -504,10 +504,7 @@ struct Launching: LaunchingHandling {
         let aiChatService = AIChatService(
             aiChatSettings: aiChatSettings,
             aiChatBonusService: aiChatBonusService,
-            termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver(
-                storageHandler: duckAiNativeStorageHandler,
-                feature: DuckAiNativeTermsOfServiceFeature(featureFlagger: featureFlagger)
-            )
+            termsOfServiceChatsObserver: DuckAiTermsOfServiceChatsObserver(storageHandler: duckAiNativeStorageHandler)
         )
         let applicationShortcutItemsService = ApplicationShortcutItemsService(shortcutItemProviders: [
             { aiChatService.shortcutItem() },

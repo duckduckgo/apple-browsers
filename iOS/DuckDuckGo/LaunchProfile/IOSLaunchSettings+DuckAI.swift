@@ -49,6 +49,18 @@ extension IOSLaunchSettings {
                 name: \.rawValue) { store.setDefaultOmnibarMode($0) }
     }
 
+    /// Lets UI tests start past the native disclaimer, which otherwise takes the input's footer until the user accepts.
+    static func termsOfServiceAccepted(_ store: DuckAiTermsOfServiceStore) -> LaunchSetting {
+        LaunchSetting("duckAI.termsOfServiceAccepted",
+                      summary: "true records Duck.ai's Terms of Service as accepted; false resets the native acceptance.") { (isAccepted: Bool) in
+            if isAccepted {
+                store.recordAcceptedOnWeb()
+            } else {
+                store.resetForDebugging()
+            }
+        }
+    }
+
     static func pageSummariesModel(_ store: AIChatUserSettingsStore) -> LaunchSetting {
         .choice("duckAI.pageSummariesModel",
                 summary: "Model that summarizes pages.",

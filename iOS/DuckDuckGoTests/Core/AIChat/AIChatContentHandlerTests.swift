@@ -618,7 +618,8 @@ final class AIChatContentHandlerTests: XCTestCase {
         let actual = try await pull([:], .mock()) as? AIChatNativePrompt
 
         XCTAssertNil(stale)
-        XCTAssertEqual(actual, prompt)
+        // The Terms of Service marker depends on the device; AIChatUserScriptHandlerTests covers it.
+        XCTAssertEqual(actual?.withTermsAccepted(nil), prompt)
         XCTAssertNil(previous.webView)
     }
 
@@ -648,7 +649,8 @@ final class AIChatContentHandlerTests: XCTestCase {
         let pull = try XCTUnwrap(script.handler(forMethodNamed: "getAIChatNativePrompt"))
         let actual = try await pull([:], .mock()) as? AIChatNativePrompt
 
-        XCTAssertEqual(actual, prompt)
+        // The Terms of Service marker depends on the device; AIChatUserScriptHandlerTests covers it.
+        XCTAssertEqual(actual?.withTermsAccepted(nil), prompt)
         XCTAssertTrue(script.webView === webView)
     }
 

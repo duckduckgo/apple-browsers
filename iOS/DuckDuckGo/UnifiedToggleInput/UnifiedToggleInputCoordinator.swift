@@ -513,7 +513,6 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         subscriptionUpsellPresenter: DuckAISubscriptionUpselling? = nil,
         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
         floatingUIManager: FloatingUIManaging? = nil,
-        nativeTermsOfServiceFeature: DuckAiNativeTermsOfServiceFeatureProviding? = nil,
         termsOfServiceStore: DuckAiTermsOfServiceStore = DuckAiTermsOfServiceStore(),
         duckAiFireModeStorageHandler: DuckAiNativeStorageHandling? = nil,
         newChatHintsFeature: NewChatHintsFeatureProviding? = nil,
@@ -599,10 +598,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         self.inputOutcomePixelFiring = pixelFiring
         super.init()
         viewController.delegate = self
-        let isNativeTermsOfServiceAvailable = (nativeTermsOfServiceFeature
-            ?? DuckAiNativeTermsOfServiceFeature(featureFlagger: featureFlagger)).isAvailable
-        setUpFooter(subscriptionManager: subscriptionManager,
-                    termsOfServiceStore: isNativeTermsOfServiceAvailable ? termsOfServiceStore : nil)
+        setUpFooter(subscriptionManager: subscriptionManager, termsOfServiceStore: termsOfServiceStore)
         textModel = UTITextModel(sideEffects: .init(
             applyTextToView: { [weak self] in self?.viewController.text = $0 },
             persistDraft: { [weak self] in self?.persistDraftToStore() },

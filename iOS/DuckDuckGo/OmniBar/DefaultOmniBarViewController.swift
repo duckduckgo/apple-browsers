@@ -66,10 +66,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     private var usageWarningController: IPadOmnibarUsageWarningController?
     private var isUpdatedCreateImageEnabled = false
     private let termsOfServiceStore: DuckAiTermsOfServiceStore
-    private lazy var termsOfServiceDisclaimer = DuckAiTermsOfServiceDisclaimer(
-        feature: DuckAiNativeTermsOfServiceFeature(featureFlagger: dependencies.featureFlagger),
-        store: termsOfServiceStore
-    )
+    private lazy var termsOfServiceDisclaimer = DuckAiTermsOfServiceDisclaimer(store: termsOfServiceStore)
     private let inputOutcomeMeasurement: DuckAiInputOutcomeMeasurement
 
     private let attachmentPrivacyDisclosureOverride: AttachmentPrivacyDisclosure?

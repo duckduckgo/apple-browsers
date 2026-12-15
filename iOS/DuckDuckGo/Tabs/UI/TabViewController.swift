@@ -3268,6 +3268,12 @@ extension TabViewController: WKNavigationDelegate {
 
     }
 
+    /// The Duck.ai page opened `chatId` in place. Nothing commits, so the commit's attribution and chat identity are set here.
+    func duckAIPageDidOpenChatInPlace(chatId: String, entrySource: AIChatEntryPointSource) {
+        duckAIPromptAttribution.pageDidCommit(isDuckAI: true, entrySource: entrySource)
+        lastCommittedDuckAIChatID = chatId
+    }
+
     private func onWebpageDidStartLoading(httpsForced: Bool) {
         Logger.general.debug("webpageLoading started")
 

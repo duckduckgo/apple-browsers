@@ -98,10 +98,13 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
         pendingChatOpenInPage?.cancel()
         recordChatHistorySelection()
         let url = aiChatSettings.aiChatURL.withChatID(chatId)
+        let chatIdBeforeOpen = tab.url?.duckAIChatID
         pendingChatOpenInPage = Task { @MainActor [weak self, weak tab] in
             let outcome = await tab?.openChatInPage(chatId: chatId)
             guard !Task.isCancelled, let self, let tab, tab === self.currentTab else { return }
             guard outcome == .opened else {
+                // A late answer may have opened the chat, or the user may have gone elsewhere; either way the load would undo it.
+                guard tab.isAITab, tab.url?.duckAIChatID == chatIdBeforeOpen else { return }
                 onFallback(outcome)
                 self.loadChatFromHistory(url)
                 return
@@ -109,6 +112,10 @@ extension MainViewController: AIChatHistoryViewModelDelegate {
             // No page load follows to take the stamp.
             tab.tabModel.duckAIEntrySource = .chatHistoryOpenChat
             tab.tabModel.discardDuckAIEntrySourceAwaitingPageLoad()
+            tab.duckAIPageDidOpenChatInPlace(chatId: chatId, entrySource: .chatHistoryOpenChat)
+            if chatIdBeforeOpen != chatId {
+                self.unifiedToggleInputCoordinator?.handleChatChange(tabUID: tab.tabModel.uid)
+            }
         }
     }
 

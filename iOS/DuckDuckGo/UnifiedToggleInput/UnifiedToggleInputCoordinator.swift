@@ -1059,28 +1059,41 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             aiChatInputBoxVisibility = visibility
             isVoiceSessionActive = false
             voiceInChatAvailability = nil
-            if didChangeChat {
-                if !currentText.isEmpty { setText("") }
-                clearAttachments()
-                pendingImageGeneration = nil
-                if toolsController.selectedTool != nil { resetToolsSelection() }
-                resetModelSelectionForNewChat()
-            }
         }
         let current = stateStore.state(for: tabUID)
         var updated = current
         updated.aiChatInputBoxVisibility = visibility
         updated.isVoiceSessionActive = false
         updated.voiceInChatAvailability = nil
-        if didChangeChat {
-            updated.clearDraft()
-            updated.chatOnlyModelID = nil
-            let isCurrentTab = tabUID == currentTabUID
-            if let pick = modelStore.pickForNewChat(openedWithModelId: isCurrentTab ? openingChatModelId : nil) {
-                updated.startNewChat(on: pick)
-            }
-            if isCurrentTab { openingChatModelId = nil }
+        if updated != current {
+            stateStore.update(updated, for: tabUID)
         }
+        if didChangeChat {
+            handleChatChange(tabUID: tabUID)
+        } else {
+            refreshNewChatState()
+        }
+    }
+
+    /// The tab moved to a different chat, by a committed navigation or in place on the same page:
+    /// the draft is discarded and the input goes back to the model picked for a new chat.
+    func handleChatChange(tabUID: TabUID) {
+        let isCurrentTab = tabUID == currentTabUID
+        if isCurrentTab {
+            if !currentText.isEmpty { setText("") }
+            clearAttachments()
+            pendingImageGeneration = nil
+            if toolsController.selectedTool != nil { resetToolsSelection() }
+            resetModelSelectionForNewChat()
+        }
+        let current = stateStore.state(for: tabUID)
+        var updated = current
+        updated.clearDraft()
+        updated.chatOnlyModelID = nil
+        if let pick = modelStore.pickForNewChat(openedWithModelId: isCurrentTab ? openingChatModelId : nil) {
+            updated.startNewChat(on: pick)
+        }
+        if isCurrentTab { openingChatModelId = nil }
         if updated != current {
             stateStore.update(updated, for: tabUID)
         }

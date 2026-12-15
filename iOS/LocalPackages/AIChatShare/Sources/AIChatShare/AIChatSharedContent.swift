@@ -120,6 +120,14 @@ public enum AIChatShareItem: Equatable {
         }
     }
 
+    /// Search answers a query over this many UTF-8 bytes with "Search query entered was too long".
+    public static let maximumSearchQueryBytes = 500
+
+    /// Whether shared text is too long for a search, so it goes to Duck.ai instead.
+    public static func isTooLongToSearch(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count > maximumSearchQueryBytes
+    }
+
     /// The type of an image or PDF at a file URL, by its extension. Nil for any other file.
     public static func fileTypeIdentifier(of fileURL: URL) -> String? {
         guard fileURL.isFileURL, let type = UTType(filenameExtension: fileURL.pathExtension),

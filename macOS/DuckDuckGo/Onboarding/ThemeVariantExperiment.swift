@@ -31,7 +31,6 @@ protocol ThemeVariantExperimentInstrumentation {
 
 final class ThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
     typealias FireExperimentPixel = (SubfeatureID, String, ConversionWindow, String) -> Void
-    private static let selectionKey = "onboardingThemeVariantExperiment.selection"
     private let featureFlagger: FeatureFlagger
     private let metrics: ThemeVariantExperimentMetrics
 
@@ -47,8 +46,7 @@ final class ThemeVariantExperiment: ThemeVariantExperimentInstrumentation {
                     as? FeatureFlag.OnboardingThemeVariantCohort
                 return cohort.flatMap { ThemeVariantExperimentMetrics.Cohort(rawValue: $0.rawValue) }
             },
-            readSelection: { keyValueStore.object(forKey: Self.selectionKey) as? Data },
-            writeSelection: { keyValueStore.set($0, forKey: Self.selectionKey) },
+            keyValueStore: keyValueStore,
             fireMetric: { metric, window, value in
                 fireExperimentPixel(MacOSBrowserConfigSubfeature.onboardingThemeVariantExperiment.rawValue, metric.rawValue, window, value)
             }

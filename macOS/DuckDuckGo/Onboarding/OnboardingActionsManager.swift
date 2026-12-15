@@ -577,7 +577,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     @MainActor
     func setThemeVariant(_ themeVariant: ThemeName) {
         appearancePreferences.themeName = themeVariant
-        themeVariantExperiment.record(.themeVariantChanged(themeVariant.rawValue))
+        themeVariantExperiment.record(.themeVariantChanged)
     }
 
     func setDuckAiInAddressBar(enabled: Bool) {

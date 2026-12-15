@@ -17,6 +17,7 @@
 //
 
 import Foundation
+@_spi(Testing) import Persistence
 import XCTest
 @testable import Onboarding
 
@@ -61,7 +62,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             XCTAssertEqual(fixture.sent, cohort == .treatment ? [
                 Sent(.themeRowShown, 0...14), Sent(.themeRowSkipped, 0...14)
             ] : [])
-            if cohort != .treatment { XCTAssertNil(fixture.data) }
+            if cohort != .treatment { XCTAssertTrue(fixture.store.underlyingDict.isEmpty) }
         }
     }
 
@@ -70,13 +71,13 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             let fixture = Fixture(cohort: cohort)
             let metrics = fixture.makeMetrics()
             metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-            metrics.record(.themeVariantChanged("rose"))
+            metrics.record(.themeVariantChanged)
 
             metrics.record(.customizeStepCompleted(currentThemeVariant: "rose"))
             metrics.record(.onboardingCompleted(currentThemeVariant: "rose"))
 
             XCTAssertEqual(fixture.selections, cohort == .treatment ? [Sent(.themeSelected, 0...14, "rose")] : [])
-            if cohort != .treatment { XCTAssertNil(fixture.data) }
+            if cohort != .treatment { XCTAssertTrue(fixture.store.underlyingDict.isEmpty) }
         }
     }
 
@@ -85,8 +86,8 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
 
-        metrics.record(.themeVariantChanged("violet"))
-        metrics.record(.themeVariantChanged("green"))
+        metrics.record(.themeVariantChanged)
+        metrics.record(.themeVariantChanged)
         XCTAssertTrue(fixture.sent.isEmpty)
         metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
 
@@ -98,7 +99,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             let fixture = Fixture()
             let metrics = fixture.makeMetrics()
             metrics.record(.onboardingStarted(initialThemeVariant: variant == "default" ? "violet" : "default"))
-            metrics.record(.themeVariantChanged(variant))
+            metrics.record(.themeVariantChanged)
 
             metrics.record(.onboardingCompleted(currentThemeVariant: variant))
 
@@ -111,8 +112,8 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
             let fixture = Fixture()
             let metrics = fixture.makeMetrics()
             metrics.record(.onboardingStarted(initialThemeVariant: "rose"))
-            metrics.record(.themeVariantChanged("violet"))
-            metrics.record(.themeVariantChanged(finalColor))
+            metrics.record(.themeVariantChanged)
+            metrics.record(.themeVariantChanged)
             metrics.record(.customizeStepCompleted(currentThemeVariant: finalColor))
             metrics.record(.onboardingCompleted(currentThemeVariant: finalColor))
 
@@ -124,8 +125,8 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "coolGray"))
-        metrics.record(.themeVariantChanged("violet"))
-        metrics.record(.themeVariantChanged("coolGray"))
+        metrics.record(.themeVariantChanged)
+        metrics.record(.themeVariantChanged)
         metrics.record(.themeRowSkipped)
 
         metrics.record(.customizeStepCompleted(currentThemeVariant: "coolGray"))
@@ -143,18 +144,33 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         XCTAssertTrue(fixture.selections.isEmpty)
     }
 
+    func testCompletingCustomizeWithSkipPreventsReportingAPickOnResume() {
+        let fixture = Fixture()
+        let metrics = fixture.makeMetrics()
+        metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+        metrics.record(.themeRowSkipped)
+        metrics.record(.customizeStepCompleted(currentThemeVariant: "default"))
+
+        let resumed = fixture.makeMetrics()
+        resumed.record(.onboardingStarted(initialThemeVariant: "default"))
+        resumed.record(.themeVariantChanged)
+        resumed.record(.customizeStepCompleted(currentThemeVariant: "violet"))
+
+        XCTAssertTrue(fixture.selections.isEmpty)
+    }
+
     func testSkipAfterResumeReportsTheRetainedColorWhenCustomizeEnds() {
         for previewsAnotherColor in [false, true] {
             let fixture = Fixture()
             var metrics = fixture.makeMetrics()
             metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-            metrics.record(.themeVariantChanged("violet"))
+            metrics.record(.themeVariantChanged)
 
             metrics = fixture.makeMetrics()
             metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
-            if previewsAnotherColor { metrics.record(.themeVariantChanged("green")) }
+            if previewsAnotherColor { metrics.record(.themeVariantChanged) }
             metrics.record(.themeRowSkipped)
-            if previewsAnotherColor { metrics.record(.themeVariantChanged("violet")) }
+            if previewsAnotherColor { metrics.record(.themeVariantChanged) }
             XCTAssertEqual(fixture.sent, [Sent(.themeRowSkipped, 0...14)])
 
             metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
@@ -170,14 +186,14 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let fixture = Fixture()
         var metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-        metrics.record(.themeVariantChanged("violet"))
+        metrics.record(.themeVariantChanged)
 
         metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
         metrics.record(.customizeStepCompleted(currentThemeVariant: "violet"))
         metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "green"))
-        metrics.record(.themeVariantChanged("green"))
+        metrics.record(.themeVariantChanged)
         metrics.record(.customizeStepCompleted(currentThemeVariant: "green"))
         metrics.record(.onboardingCompleted(currentThemeVariant: "green"))
 
@@ -188,10 +204,10 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let fixture = Fixture()
         var metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-        metrics.record(.themeVariantChanged("violet"))
+        metrics.record(.themeVariantChanged)
         metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "violet"))
-        metrics.record(.themeVariantChanged("green"))
+        metrics.record(.themeVariantChanged)
         XCTAssertTrue(fixture.sent.isEmpty)
 
         metrics.record(.onboardingCompleted(currentThemeVariant: "green"))
@@ -202,12 +218,15 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
     func testReadFailureOrCorruptStateCannotReportASelection() {
         for isCorrupt in [false, true] {
             let fixture = Fixture()
-            fixture.readFails = !isCorrupt
-            fixture.data = isCorrupt ? Data("invalid".utf8) : nil
             let metrics = fixture.makeMetrics()
-
             metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-            metrics.record(.themeVariantChanged("violet"))
+            if isCorrupt {
+                fixture.store.underlyingDict = fixture.store.underlyingDict.mapValues { _ in Data("invalid".utf8) }
+            } else {
+                fixture.store.shouldThrowOnGet = true
+            }
+            metrics.record(.onboardingStarted(initialThemeVariant: "default"))
+            metrics.record(.themeVariantChanged)
             metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
 
             XCTAssertTrue(fixture.selections.isEmpty)
@@ -218,12 +237,12 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-        metrics.record(.themeVariantChanged("violet"))
-        fixture.writeFails = true
+        metrics.record(.themeVariantChanged)
+        fixture.store.shouldThrowOnSet = true
 
         metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
         XCTAssertTrue(fixture.selections.isEmpty)
-        fixture.writeFails = false
+        fixture.store.shouldThrowOnSet = false
         metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
 
         XCTAssertEqual(fixture.selections, [Sent(.themeSelected, 0...14, "violet")])
@@ -233,7 +252,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         let fixture = Fixture()
         let metrics = fixture.makeMetrics()
         metrics.record(.onboardingStarted(initialThemeVariant: "default"))
-        metrics.record(.themeVariantChanged("violet"))
+        metrics.record(.themeVariantChanged)
         fixture.cohort = nil
 
         metrics.record(.onboardingCompleted(currentThemeVariant: "violet"))
@@ -257,11 +276,8 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
     }
 
     private final class Fixture {
-        enum Failure: Error { case unavailable }
+        let store = InMemoryThrowingKeyValueStore()
         var cohort: Policy.Cohort?
-        var data: Data?
-        var readFails = false
-        var writeFails = false
         var sent: [Sent] = []
         var selections: [Sent] { sent.filter { $0.metric == .themeSelected } }
 
@@ -270,14 +286,7 @@ final class ThemeVariantExperimentMetricsTests: XCTestCase {
         func makeMetrics() -> Policy {
             Policy(
                 cohort: { [unowned self] in cohort },
-                readSelection: { [unowned self] in
-                    if readFails { throw Failure.unavailable }
-                    return data
-                },
-                writeSelection: { [unowned self] in
-                    if writeFails { throw Failure.unavailable }
-                    data = $0
-                },
+                keyValueStore: store,
                 fireMetric: { [unowned self] in sent.append(Sent($0, $1, $2)) }
             )
         }

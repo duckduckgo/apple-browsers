@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import Persistence
 
 /// Metric policy shared independently of the app's settings, scripts, and experiment enrollment.
 /// Only macOS currently wires this policy to the experiment framework.
@@ -40,7 +41,7 @@ public final class ThemeVariantExperimentMetrics {
         case customizeStepShown
         case themeRowShown
         case themeRowSkipped
-        case themeVariantChanged(String)
+        case themeVariantChanged
         case customizeStepCompleted(currentThemeVariant: String)
         case onboardingCompleted(currentThemeVariant: String)
         case appBecameActive(currentThemeVariant: String)
@@ -50,28 +51,33 @@ public final class ThemeVariantExperimentMetrics {
     public static let completionWindows = [0...1, 0...7]
     public static let interactionWindow = 0...14
 
-    private struct SelectionState: Codable {
-        let initialThemeVariant: String
-        var lastThemeVariant: String?
-        var finalized = false
+    private enum SelectionState: Codable {
+        case started(initialThemeVariant: String)
+        case interacted(initialThemeVariant: String)
+        case finalized
+    }
+
+    private enum Key: String, StorageKeyDescribing {
+        case onboardingThemeVariantExperimentSelection
+    }
+
+    private struct Settings: StoringKeys {
+        let selection = StorageKey<SelectionState>(Key.onboardingThemeVariantExperimentSelection)
     }
 
     // The early and fully installed scripts may own different policy instances sharing the same store.
     private static let selectionLock = NSLock()
     private let cohort: () -> Cohort?
-    private let readSelection: () throws -> Data?
-    private let writeSelection: (Data) throws -> Void
+    private let settings: any ThrowingKeyedStoring<Settings>
     private let fireMetric: (Metric, ClosedRange<Int>, String) -> Void
 
     public init(
         cohort: @escaping () -> Cohort?,
-        readSelection: @escaping () throws -> Data?,
-        writeSelection: @escaping (Data) throws -> Void,
+        keyValueStore: ThrowingKeyValueStoring,
         fireMetric: @escaping (Metric, ClosedRange<Int>, String) -> Void
     ) {
         self.cohort = cohort
-        self.readSelection = readSelection
-        self.writeSelection = writeSelection
+        self.settings = keyValueStore.throwingKeyedStoring()
         self.fireMetric = fireMetric
     }
 
@@ -86,67 +92,36 @@ public final class ThemeVariantExperimentMetrics {
         case .appBecameActive(let variant):
             guard variant != "default" else { return }
             Self.nonDefaultThemeWindows.forEach { fireMetric(.nonDefaultTheme, $0, "1") }
-        default:
-            guard cohort == .treatment else { return }
-            recordTreatmentEvent(event)
-        }
-    }
-
-    private func recordTreatmentEvent(_ event: Event) {
-        switch event {
         case .onboardingStarted(let initial):
-            updateSelection { state in
-                if state == nil { state = SelectionState(initialThemeVariant: initial) }
-                return nil
+            guard cohort == .treatment else { return }
+            try? Self.selectionLock.withLock {
+                guard try settings.selection == nil else { return }
+                try settings.set(.started(initialThemeVariant: initial), for: \.selection)
+            }
+        case .themeVariantChanged:
+            guard cohort == .treatment else { return }
+            try? Self.selectionLock.withLock {
+                guard case .started(let initial) = try settings.selection else { return }
+                try settings.set(.interacted(initialThemeVariant: initial), for: \.selection)
             }
         case .customizeStepCompleted(let variant):
-            finalizeSelection(currentThemeVariant: variant)
+            if cohort == .treatment { finalizeSelection(currentThemeVariant: variant) }
         case .themeRowShown:
-            fireMetric(.themeRowShown, Self.interactionWindow, "1")
+            if cohort == .treatment { fireMetric(.themeRowShown, Self.interactionWindow, "1") }
         case .themeRowSkipped:
-            fireMetric(.themeRowSkipped, Self.interactionWindow, "1")
-        case .themeVariantChanged(let variant):
-            updateSelection { state in
-                guard state?.finalized == false else { return nil }
-                state?.lastThemeVariant = variant
-                return nil
-            }
-        default:
-            break
+            if cohort == .treatment { fireMetric(.themeRowSkipped, Self.interactionWindow, "1") }
         }
     }
 
     private func finalizeSelection(currentThemeVariant: String) {
-        let selected = updateSelection { state in
-            guard var selection = state, !selection.finalized else { return nil }
-            selection.finalized = true
-            state = selection
-            guard selection.lastThemeVariant != nil,
-                  currentThemeVariant != "default",
-                  currentThemeVariant != selection.initialThemeVariant else { return nil }
-            return currentThemeVariant
+        // The first pass is final, even when the user skipped or returned to the starting colour.
+        let shouldReport = try? Self.selectionLock.withLock {
+            guard let selection = try settings.selection else { return false }
+            if case .finalized = selection { return false }
+            try settings.set(.finalized, for: \.selection)
+            guard case .interacted(let initial) = selection else { return false }
+            return currentThemeVariant != "default" && currentThemeVariant != initial
         }
-        if let selected { fireMetric(.themeSelected, Self.interactionWindow, selected) }
-    }
-
-    @discardableResult
-    private func updateSelection(_ update: (inout SelectionState?) -> String?) -> String? {
-        Self.selectionLock.lock()
-        defer { Self.selectionLock.unlock() }
-        do {
-            let previous = try readSelection()
-            var state = try previous.map { try JSONDecoder().decode(SelectionState.self, from: $0) }
-            let value = update(&state)
-            if let state {
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = .sortedKeys
-                let data = try encoder.encode(state)
-                if data != previous { try writeSelection(data) }
-            }
-            return value
-        } catch {
-            // An unreadable or unwritable state cannot safely claim one final colour per user.
-            return nil
-        }
+        if shouldReport == true { fireMetric(.themeSelected, Self.interactionWindow, currentThemeVariant) }
     }
 }

@@ -19,6 +19,7 @@
 
 import AIChat
 import Combine
+import UIKit
 
 /// Manages the AI Chat history list installation and interaction
 @MainActor
@@ -60,17 +61,33 @@ final class AIChatHistoryManager {
     private(set) var lastCompletedFetchQuery: String?
     private var cancellables = Set<AnyCancellable>()
     private var currentFetchTask: Task<Void, Never>?
+    private let isAppActive: @MainActor () -> Bool
+    /// Latest query requested while the app wasn't active, fetched once the app becomes active.
+    private var queryAwaitingActivation: String?
 
     // MARK: - Initialization
 
     init(suggestionsReader: AIChatSuggestionsReading,
          aiChatDeleter: AIChatDeleting,
          viewModel: AIChatSuggestionsViewModel,
-         isFireTab: Bool) {
+         isFireTab: Bool,
+         isAppActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },
+         didBecomeActivePublisher: AnyPublisher<Void, Never> = NotificationCenter.default
+            .publisher(for: UIApplication.didBecomeActiveNotification)
+            .map { _ in () }
+            .eraseToAnyPublisher()) {
         self.suggestionsReader = suggestionsReader
         self.aiChatDeleter = aiChatDeleter
         self.viewModel = viewModel
         self.isFireTab = isFireTab
+        self.isAppActive = isAppActive
+
+        didBecomeActivePublisher
+            .sink { [weak self] in
+                guard let self, let query = self.queryAwaitingActivation else { return }
+                self.fetchSuggestionsIfNeeded(query: query)
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Public Methods
@@ -124,6 +141,13 @@ final class AIChatHistoryManager {
     private func fetchSuggestionsIfNeeded(query: String) {
         currentFetchTask?.cancel()
 
+        // Fetching may build a hidden web view, which is too costly while the app is launching or in the background.
+        guard isAppActive() else {
+            queryAwaitingActivation = query
+            return
+        }
+        queryAwaitingActivation = nil
+
         let reader = suggestionsReader
         let viewModel = viewModel
         let effectiveQuery = query.isEmpty ? nil : query
@@ -144,6 +168,7 @@ final class AIChatHistoryManager {
     func tearDown() {
         currentFetchTask?.cancel()
         currentFetchTask = nil
+        queryAwaitingActivation = nil
         lastCompletedFetchQuery = nil
         cancellables.removeAll()
 

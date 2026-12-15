@@ -248,7 +248,8 @@ final class DuckAISuggestionsSelectionTests: XCTestCase {
             suggestionsReader: NilSuggestionsReader(),
             aiChatDeleter: StubAIChatDeleter(),
             viewModel: chatViewModel,
-            isFireTab: false
+            isFireTab: false,
+            isAppActive: { true }
         )
         let source = DuckAISuggestionsSource(
             chatViewModel: chatViewModel,

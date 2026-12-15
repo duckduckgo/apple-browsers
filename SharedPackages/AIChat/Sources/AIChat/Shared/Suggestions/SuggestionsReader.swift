@@ -68,6 +68,9 @@ public final class SuggestionsReader: SuggestionsReading {
 
     // MARK: - Properties
 
+    /// Shared by every reader so building the hidden web view doesn't create a new process pool each time.
+    private static let processPool = WKProcessPool()
+
     private var webView: WKWebView?
     private var coordinator: Coordinator?
     private var contentScopeUserScript: ContentScopeUserScript?
@@ -263,6 +266,7 @@ public final class SuggestionsReader: SuggestionsReading {
         userContentController.addHandler(contentScope)
 
         let configuration = WKWebViewConfiguration()
+        configuration.processPool = Self.processPool
         configuration.userContentController = userContentController
         configuration.websiteDataStore = .default()
 

@@ -31,6 +31,8 @@ final class AIChatHistoryManagerTests: XCTestCase {
     private var mockHistoryCleaner: MockHistoryCleaner!
     private var mockChatSyncCleaner: MockAIChatSyncCleaning!
     private var sut: AIChatHistoryManager!
+    private var isAppActive = true
+    private var didBecomeActiveSubject: PassthroughSubject<Void, Never>!
 
     override func setUp() {
         super.setUp()
@@ -42,6 +44,9 @@ final class AIChatHistoryManagerTests: XCTestCase {
 
         mockChatSyncCleaner = MockAIChatSyncCleaning()
 
+        isAppActive = true
+        didBecomeActiveSubject = PassthroughSubject<Void, Never>()
+
         sut = AIChatHistoryManager(
             suggestionsReader: mockSuggestionsReader,
             aiChatDeleter: AIChatDeleter(
@@ -49,12 +54,15 @@ final class AIChatHistoryManagerTests: XCTestCase {
                 aiChatSyncCleaner: mockChatSyncCleaner
             ),
             viewModel: viewModel,
-            isFireTab: false
+            isFireTab: false,
+            isAppActive: { [unowned self] in self.isAppActive },
+            didBecomeActivePublisher: didBecomeActiveSubject.eraseToAnyPublisher()
         )
     }
 
     override func tearDown() {
         sut = nil
+        didBecomeActiveSubject = nil
         viewModel = nil
         mockHistoryCleaner = nil
         mockSuggestionsReader = nil
@@ -120,6 +128,63 @@ final class AIChatHistoryManagerTests: XCTestCase {
         sut.tearDown()
 
         XCTAssertTrue(mockSuggestionsReader.tearDownCalled)
+    }
+
+    // MARK: - App State Tests
+
+    func testWhenAppIsNotActiveThenRefreshDoesNotFetch() async {
+        isAppActive = false
+
+        sut.refreshSuggestions(query: "query")
+
+        let noFetch = expectation(for: NSPredicate { _, _ in self.mockSuggestionsReader.fetchSuggestionsCallCount > 0 }, evaluatedWith: nil)
+        noFetch.isInverted = true
+        await fulfillment(of: [noFetch], timeout: 0.5)
+        XCTAssertNil(sut.lastCompletedFetchQuery)
+    }
+
+    func testWhenAppBecomesActiveThenLatestSkippedQueryIsFetchedOnce() async {
+        isAppActive = false
+        sut.refreshSuggestions(query: "first")
+        sut.refreshSuggestions(query: "second")
+
+        isAppActive = true
+        didBecomeActiveSubject.send(())
+
+        let fetched = expectation(for: NSPredicate { _, _ in self.sut.lastCompletedFetchQuery == "second" }, evaluatedWith: nil)
+        await fulfillment(of: [fetched], timeout: 5.0)
+        XCTAssertEqual(mockSuggestionsReader.fetchSuggestionsCallCount, 1)
+        XCTAssertEqual(mockSuggestionsReader.lastQuery, "second")
+
+        didBecomeActiveSubject.send(())
+        let noRefetch = expectation(for: NSPredicate { _, _ in self.mockSuggestionsReader.fetchSuggestionsCallCount > 1 }, evaluatedWith: nil)
+        noRefetch.isInverted = true
+        await fulfillment(of: [noRefetch], timeout: 0.5)
+    }
+
+    func testWhenAppIsActiveThenBecomingActiveDoesNotTriggerExtraFetch() async {
+        sut.refreshSuggestions(query: "query")
+
+        let fetched = expectation(for: NSPredicate { _, _ in self.sut.lastCompletedFetchQuery == "query" }, evaluatedWith: nil)
+        await fulfillment(of: [fetched], timeout: 5.0)
+
+        didBecomeActiveSubject.send(())
+        let noRefetch = expectation(for: NSPredicate { _, _ in self.mockSuggestionsReader.fetchSuggestionsCallCount > 1 }, evaluatedWith: nil)
+        noRefetch.isInverted = true
+        await fulfillment(of: [noRefetch], timeout: 0.5)
+    }
+
+    func testWhenTornDownWhileAwaitingActivationThenBecomingActiveDoesNotFetch() async {
+        isAppActive = false
+        sut.refreshSuggestions(query: "query")
+        sut.tearDown()
+
+        isAppActive = true
+        didBecomeActiveSubject.send(())
+
+        let noFetch = expectation(for: NSPredicate { _, _ in self.mockSuggestionsReader.fetchSuggestionsCallCount > 0 }, evaluatedWith: nil)
+        noFetch.isInverted = true
+        await fulfillment(of: [noFetch], timeout: 0.5)
     }
 
     // MARK: - hasSuggestions Tests

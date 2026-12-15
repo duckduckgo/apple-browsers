@@ -1989,6 +1989,7 @@ final class UnifiedToggleInputView: UIView {
 
         toolsToolbar.isSubmitBlockedByMissingPromptText = tabAttachmentsRequirePromptText && isAIChatMode
             && !hasText && hasValidAttachment && attachmentsStrip.attachments.allSatisfy(\.isTab)
+        toolsToolbar.isSubmitBlockedByImageLoading = isAIChatMode && attachmentsStrip.showsLongPressImageLoading
         toolsToolbar.isSubmitEnabled = !hasInvalidAttachment && (hasText || hasValidAttachment)
         updateSubmitButtonStyle()
     }

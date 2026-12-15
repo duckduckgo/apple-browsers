@@ -3181,7 +3181,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
         let isPreparing = inputMode == .aiChat
             && currentTabUID.map(tabsPreparingInitialPrompt.contains) == true
         let isLoadingImage = inputMode == .aiChat && isLoadingLongPressImage
-        viewController.isPreparingInitialPrompt = isPreparing || isLoadingImage
+        viewController.isPreparingInitialPrompt = isPreparing
         viewController.setLongPressImageLoading(isLoadingImage)
         viewController.isInputFrozenForInitialPromptPreparation = isPreparing
     }

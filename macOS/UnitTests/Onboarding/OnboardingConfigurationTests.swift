@@ -65,7 +65,7 @@ struct OnboardingConfigurationTests {
         for flowPaths in [nil, paths] {
             var configuration = makeConfiguration(paths: flowPaths)
             configuration.stepDefinitions.themeVariantCustomization = Customize(
-                rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
+                rows: ["theme", "bookmarks", "session-restore", "home-shortcut"],
                 themeVariant: "slateBlue"
             )
 
@@ -73,7 +73,7 @@ struct OnboardingConfigurationTests {
             let stepDefinitions = try #require(json["stepDefinitions"] as? [String: Any])
             let customize = try #require(stepDefinitions["customize"] as? [String: Any])
 
-            #expect(customize["rows"] as? [String] == ["bookmarks", "session-restore", "home-shortcut", "theme"])
+            #expect(customize["rows"] as? [String] == ["theme", "bookmarks", "session-restore", "home-shortcut"])
             #expect(customize["themeVariant"] as? String == "slateBlue")
             #expect(Set(customize.keys) == ["rows", "themeVariant"])
         }

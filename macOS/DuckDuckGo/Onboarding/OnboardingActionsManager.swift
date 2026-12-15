@@ -251,7 +251,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         guard cohort == .treatment else { return nil }
 
         return Customize(
-            rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
+            rows: ["theme", "bookmarks", "session-restore", "home-shortcut"],
             themeVariant: appearancePreferences.themeName.rawValue
         )
     }

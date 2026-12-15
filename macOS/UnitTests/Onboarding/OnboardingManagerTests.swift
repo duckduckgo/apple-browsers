@@ -175,7 +175,7 @@ class OnboardingManagerTests: XCTestCase {
             appearancePreferences.themeName = color
 
             XCTAssertEqual(manager.configuration.stepDefinitions.themeVariantCustomization, Customize(
-                rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
+                rows: ["theme", "bookmarks", "session-restore", "home-shortcut"],
                 themeVariant: expectedVariant
             ))
             XCTAssertEqual(appearancePreferences.themeName, color)
@@ -226,7 +226,7 @@ class OnboardingManagerTests: XCTestCase {
 
         XCTAssertNotNil(configuration.paths)
         XCTAssertTrue(configuration.paths?.downloadReason.values.allSatisfy { $0.steps.contains("customize") } == true)
-        XCTAssertEqual(configuration.stepDefinitions.themeVariantCustomization?.rows, ["bookmarks", "session-restore", "home-shortcut", "theme"])
+        XCTAssertEqual(configuration.stepDefinitions.themeVariantCustomization?.rows, ["theme", "bookmarks", "session-restore", "home-shortcut"])
     }
 
     @MainActor

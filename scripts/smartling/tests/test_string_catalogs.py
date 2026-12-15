@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
@@ -209,6 +212,18 @@ class ImportTests(RepoTestCase):
         self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['pl'],
                          plural({'one': '%d karta', 'other': '%d kart'}))
 
+    def test_keeps_a_translation_whose_plural_forms_the_download_lacks(self):
+        existing = plural({'one': '%d czat', 'few': '%d czaty', 'many': '%d czatów', 'other': '%d czatu'})
+        self.write(self.PATH, catalog({'chats': {'localizations': {
+            'en': plural({'one': '%d chat', 'other': '%d chats'}), 'pl': existing}}}))
+        folder = self.downloaded('pl-PL', {'chats': {'localizations': {
+            'pl-PL': plural({'one': '%1$d czat!', 'other': '%1$d czatu!'})}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['chats']['localizations']['pl'], existing)
+        self.assertEqual((stats['imported'], stats['incomplete']), (0, 1))
+
     def test_takes_a_reordered_translation(self):
         self.write(self.PATH, catalog({'x': {'localizations': {'en': unit('%1$@ of %2$@'), 'pl': unit('%1$@ z %2$@')}}}))
         folder = self.downloaded('pl-PL', {'x': {'localizations': {'pl-PL': unit('%2$@: %1$@')}}})
@@ -329,6 +344,56 @@ class ImportTests(RepoTestCase):
         self.assertEqual(raw, string_catalogs.dumps(string_catalogs.sorted_keys(json.loads(raw))))
         self.assertEqual(raw, string_catalogs.dumps(json.loads(raw)))
         self.assertFalse(raw.endswith('\n'))
+
+
+class CheckExtractionTests(RepoTestCase):
+
+    PATH = 'macOS/A/Localizable.xcstrings'
+
+    def build(self, source, strings, table='Localizable'):
+        """A derived data folder whose build extracted (key, line) pairs from a Swift file with the given source."""
+        swift = self.root / 'macOS/A/View.swift'
+        swift.write_text(source, encoding='utf-8')
+        derived_data = self.root / 'DerivedData'
+        objects = derived_data / 'Build/Intermediates.noindex/App.build/Release/App.build/Objects-normal/arm64'
+        objects.mkdir(parents=True, exist_ok=True)
+        (objects / 'View.stringsdata').write_text(json.dumps({
+            'source': str(swift),
+            'tables': {table: [{'comment': '', 'key': key, 'location': {'startingColumn': 1, 'startingLine': line}}
+                               for key, line in strings]},
+            'version': 1,
+        }), encoding='utf-8')
+        return derived_data
+
+    def unsynced(self, derived_data):
+        return [s['key'] for s in string_catalogs.unsynced_strings(self.root, 'macOS', derived_data)]
+
+    def test_reports_a_string_in_code_that_its_catalog_does_not_have(self):
+        self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        derived_data = self.build('Text("Mailing address")\n', [('Mailing address', 1)])
+
+        self.assertEqual(self.unsynced(derived_data), ['Mailing address'])
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['check-extraction', '--platform', 'macOS',
+                                                   '--derived-data', str(derived_data)]), 1)
+
+    def test_reports_a_string_in_code_that_its_catalog_marks_stale(self):
+        self.write(self.PATH, catalog({'Address': {'extractionState': 'stale', 'localizations': {'en': unit('Address')}}}))
+
+        self.assertEqual(self.unsynced(self.build('Text("Address")\n', [('Address', 1)])), ['Address'])
+
+    def test_reports_a_string_whose_table_has_no_catalog(self):
+        self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+
+        self.assertEqual(self.unsynced(self.build('Text("Address")\n', [('Address', 1)], table='Other')), ['Address'])
+
+    def test_passes_strings_the_catalogs_have_and_strings_in_previews(self):
+        self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        source = 'Text("Address")\n#Preview("Form") {\n    VStack {\n        Text("Sample")\n    }\n}\nText("After")\n'
+        derived_data = self.build(source, [('Address', 1), ('Sample', 2), ('Sample', 4), ('After', 7)])
+
+        self.assertEqual(self.unsynced(derived_data), ['After'])
 
 
 if __name__ == '__main__':

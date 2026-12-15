@@ -8,7 +8,10 @@ export: writes the English source of each of the platform's catalogs to <out-dir
 import: merges each locale's translated entries from the catalogs Smartling returns back into the repo's
         catalogs. Entries Smartling has not translated come back as English with state "needs_review"; they
         are skipped, so they never overwrite a translation. So are entries whose English has changed since the
-        job was submitted, and files that don't name a catalog in the repo.
+        job was submitted, translations that lack a plural form the catalog's translation has, and files that
+        don't name a catalog in the repo.
+check-extraction: fails when a build extracted a string from code that the platform's catalogs don't have, or
+        have marked stale, so a string is never left out of an export because its catalog wasn't synced.
 
 Copyright © 2026 DuckDuckGo. All rights reserved.
 Licensed under the Apache License, Version 2.0
@@ -117,6 +120,19 @@ def is_translated(localization: Dict) -> bool:
     return bool(units) and all(unit.get('state') == 'translated' for unit in units)
 
 
+def variation_cases(localization: Dict, prefix: tuple = ()) -> set:
+    """The path of every variation case in a localization, such as ('plural', 'few') or ('count', 'plural', 'many')."""
+    cases = set()
+    for name, variations in [('', localization.get('variations', {}))] + [
+            (sub, s.get('variations', {})) for sub, s in localization.get('substitutions', {}).items()]:
+        for kind, kind_cases in variations.items():
+            for case, value in kind_cases.items():
+                path = prefix + ((name,) if name else ()) + (kind, case)
+                cases.add(path)
+                cases |= variation_cases(value, path)
+    return cases
+
+
 def sequential_positions(value: str) -> bool:
     numbers = [int(n) for n in POSITIONAL.findall(value)]
     return numbers == list(range(1, len(numbers) + 1))
@@ -208,6 +224,9 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         existing = localizations.get(locale)
         if existing is not None and same_format(existing, localization):
             continue
+        if existing is not None and not variation_cases(existing) <= variation_cases(localization):
+            stats['incomplete'] += 1
+            continue
         localizations[locale] = sorted_keys(localization)
         target['localizations'] = {k: localizations[k] for k in sorted(localizations)}
         stats['imported'] += 1
@@ -217,7 +236,7 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
 def import_dir(root: Path, import_dir: Path) -> Dict:
     """Merge every <import_dir>/<locale>/*.xcstrings that Smartling returned into the repo's catalogs."""
     catalogs: Dict[str, Dict] = {}
-    stats = {'imported': 0, 'skipped': 0, 'missing': 0, 'outdated': 0, 'unknown': set(), 'changed': set()}
+    stats = {'imported': 0, 'skipped': 0, 'missing': 0, 'outdated': 0, 'incomplete': 0, 'unknown': set(), 'changed': set()}
     known = {export_name(path): path for platform in SEARCH_PATHS for path in platform_catalogs(root, platform)}
     for file in sorted(import_dir.glob('*/*.xcstrings')):
         if file.name not in known:
@@ -229,6 +248,55 @@ def import_dir(root: Path, import_dir: Path) -> Dict:
     return stats
 
 
+def preview_lines(source: str) -> set:
+    """The line numbers of the #Preview blocks in Swift source: from each #Preview to the brace that closes it."""
+    lines, depth, in_preview, opened = set(), 0, False, False
+    for number, line in enumerate(source.splitlines(), start=1):
+        if not in_preview and line.lstrip().startswith('#Preview'):
+            in_preview, depth, opened = True, 0, False
+        if in_preview:
+            lines.add(number)
+            depth += line.count('{') - line.count('}')
+            opened = opened or '{' in line
+            if opened and depth <= 0:
+                in_preview = False
+    return lines
+
+
+def extracted_strings(derived_data: Path) -> Iterator[Dict]:
+    """Every string the compiler extracted from code into a build's .stringsdata files, except in #Preview blocks."""
+    previews: Dict[str, set] = {}
+    for file in sorted((derived_data / 'Build' / 'Intermediates.noindex').rglob('*.stringsdata')):
+        data = load(file)
+        source = data.get('source', '')
+        for table, strings in data.get('tables', {}).items():
+            for string in strings:
+                line = string.get('location', {}).get('startingLine', 1)
+                if source not in previews:
+                    path = Path(source)
+                    previews[source] = preview_lines(path.read_text(encoding='utf-8')) if path.is_file() else set()
+                if line in previews[source]:
+                    continue
+                yield {'source': source, 'table': table, 'key': string['key'], 'line': line}
+
+
+def unsynced_strings(root: Path, platform: str, derived_data: Path) -> List[Dict]:
+    """The extracted strings that no catalog of the platform with the string's table name has as a live string."""
+    live: Dict[str, set] = {}
+    for path in platform_catalogs(root, platform):
+        keys = live.setdefault(Path(path).stem, set())
+        keys |= {key for key, entry in load(root / path).get('strings', {}).items()
+                 if entry.get('extractionState') != 'stale'}
+    unsynced = []
+    for string in extracted_strings(derived_data):
+        if string['key'] not in live.get(string['table'], set()):
+            source = Path(string['source'])
+            string['source'] = str(source.relative_to(root)) if source.is_relative_to(root) else str(source)
+            if string not in unsynced:
+                unsynced.append(string)
+    return unsynced
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -238,9 +306,22 @@ def main(argv=None) -> int:
     import_parser = sub.add_parser('import', help="Merge Smartling's translated catalogs into the platform's catalogs")
     import_parser.add_argument('import_dir', type=Path,
                                help='A folder with <locale>/<exported file name> for each catalog and locale')
+    check_parser = sub.add_parser('check-extraction',
+                                  help="Fail when a build extracted strings the platform's catalogs don't have")
+    check_parser.add_argument('--platform', required=True, choices=sorted(SEARCH_PATHS))
+    check_parser.add_argument('--derived-data', required=True, type=Path,
+                              help='The derived data folder of a build with SWIFT_EMIT_LOC_STRINGS on')
     args = parser.parse_args(argv)
 
     root = repo_root()
+    if args.command == 'check-extraction':
+        unsynced = unsynced_strings(root, args.platform, args.derived_data)
+        for string in unsynced:
+            print(f"::error file={string['source']},line={string['line']}::"
+                  f"\"{string['key']}\" is missing from {string['table']}.xcstrings or marked stale there, "
+                  f"so it won't be translated. Build the target in Xcode to sync the catalog, then commit it.")
+        print(f'{len(unsynced)} strings in code are missing from the {args.platform} String Catalogs')
+        return 1 if unsynced else 0
     if args.command == 'export':
         files = export(root, args.platform, args.out_dir)
         strings = sum(len(load(file)['strings']) for file in files)
@@ -249,7 +330,8 @@ def main(argv=None) -> int:
         stats = import_dir(root, args.import_dir)
         print(f'Imported {stats["imported"]} translations into {len(stats["changed"])} catalogs; '
               f'skipped {stats["skipped"]} not translated, {stats["outdated"]} with changed English, '
-              f'{stats["missing"]} no longer in the catalogs')
+              f'{stats["missing"]} no longer in the catalogs, '
+              f'{stats["incomplete"]} missing plural forms the catalog has')
         for name in sorted(stats['unknown']):
             print(f'Skipped {name}: no catalog in the repo has this name', file=sys.stderr)
     return 0

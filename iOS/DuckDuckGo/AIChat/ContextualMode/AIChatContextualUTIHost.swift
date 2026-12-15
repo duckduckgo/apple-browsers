@@ -254,7 +254,7 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.activeConversationSupportsImageUpload
     }
 
-    func prepareLongPressImage(load: @escaping @MainActor () async -> UIImage?) {
+    func prepareLongPressImage(load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         coordinator.prepareLongPressImage(load: load)
     }
 

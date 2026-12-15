@@ -1672,6 +1672,10 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut.viewController.loadViewIfNeeded()
         sut.beginContextualInputPresentation()
         configureImageAttachments()
+        let limits = makeLimits()
+        let files = AIChatAttachmentFileLimits(maxPerConversation: limits.files.maxPerConversation, maxFileSizeMB: 9,
+                                               maxTotalFileSizeBytes: limits.files.maxTotalFileSizeBytes, maxPagesPerFile: limits.files.maxPagesPerFile)
+        sut.modelStore.attachmentLimits = AIChatAttachmentTierLimits(files: files, images: limits.images)
         sut.setText("Prompt with image")
         XCTAssertNil(sut.currentTabUID)
 
@@ -1682,7 +1686,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             UIColor.red.setFill()
             context.fill(bounds)
         }
-        sut.prepareLongPressImage {
+        sut.prepareLongPressImage { fileLimits in
+            XCTAssertEqual(fileLimits?.maxFileSizeMB, 9)
             var pendingDownload = downloadFinished.makeAsyncIterator()
             guard await pendingDownload.next() != nil else { return nil }
             return image
@@ -1724,7 +1729,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut.activateFromOmnibar(inputMode: .aiChat)
         let strip = try XCTUnwrap(firstDescendant(of: UnifiedToggleInputAttachmentsStripView.self, in: sut.viewController.view))
 
-        sut.prepareLongPressImage(for: "tab-A") { nil }
+        sut.prepareLongPressImage(for: "tab-A") { _ in nil }
         XCTAssertTrue(strip.showsLongPressImageLoading)
 
         sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: false, isExistingChat: true)

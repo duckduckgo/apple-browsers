@@ -391,7 +391,7 @@ final class AIChatContextualSheetCoordinator {
 
     func presentSheetWithLongPressImage(from presentingViewController: UIViewController,
                                         canPresent: @MainActor () -> Bool,
-                                        load: @escaping @MainActor () async -> UIImage?) async -> Bool {
+                                        load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) async -> Bool {
         guard canDraftLongPressImage else { return false }
         await discardActiveChatIfDeleted()
         guard canPresent(), canDraftLongPressImage else { return false }

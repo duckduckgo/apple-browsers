@@ -69,7 +69,7 @@ extension TabViewController {
     }
 
     @MainActor
-    func presentContextualAIChat(withLongPressImage load: @escaping @MainActor () async -> UIImage?,
+    func presentContextualAIChat(withLongPressImage load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?,
                                  from presentingViewController: UIViewController,
                                  canPresent: @MainActor () -> Bool) async -> Bool {
         // A persisted conversation has no live model until its sheet has been restored.

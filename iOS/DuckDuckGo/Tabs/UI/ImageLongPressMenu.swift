@@ -43,7 +43,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
 
     private static let world = WKContentWorld.world(name: "DuckDuckGo.ImageLongPress")
     private static let handlerName = "standaloneImageHit"
-    private static let maxBytes = 5 * 1024 * 1024
+    private static let defaultDownloadMaxBytes = 5 * 1_048_576
 
     private weak var tab: TabViewController?
     private weak var webView: WKWebView?
@@ -121,7 +121,8 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
     }
 
     private static func validImageURL(from image: String?) -> URL? {
-        guard let image, image.utf8.count <= maxBytes * 2, let url = URL(string: image),
+        guard let image, image.hasPrefix("data:") || image.utf8.count <= defaultDownloadMaxBytes * 2,
+              let url = URL(string: image),
               let scheme = url.scheme, ["http", "https", "data", "blob"].contains(scheme) else { return nil }
         return url
     }
@@ -140,9 +141,9 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
             let isCurrentDocument: @MainActor () -> Bool = { [weak self] in
                 self?.isCurrentDocument(pageURL, id: documentID) == true
             }
-            main.openChatWithLongPressImage(from: tab, isImageDocument: isImageDocument, isCurrentDocument: isCurrentDocument) { [weak webView] in
+            main.openChatWithLongPressImage(from: tab, isImageDocument: isImageDocument, isCurrentDocument: isCurrentDocument) { [weak webView] fileLimits in
                 guard let webView, isCurrentDocument() else { return nil }
-                let image = await Self.downloadImage(imageURL, from: webView, pageURL: pageURL)
+                let image = await Self.downloadImage(imageURL, from: webView, pageURL: pageURL, fileLimits: fileLimits)
                 return isCurrentDocument() ? image : nil
             }
         }
@@ -198,7 +199,7 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
         guard isCurrentDocument(hit.pageURL, id: documentID), let webView else { return }
         Task { [weak self, weak webView] in
             guard let webView else { return }
-            let data = await Self.downloadData(hit.imageURL, from: webView, pageURL: hit.pageURL)
+            let data = await Self.downloadData(hit.imageURL, from: webView, pageURL: hit.pageURL, maxBytes: Self.defaultDownloadMaxBytes)
             guard let self, self.isCurrentDocument(hit.pageURL, id: documentID),
                   let tab = self.tab, tab.isTabCurrentlyPresented() else { return }
             guard let data, let source = Self.validatedImageSource(data), let type = CGImageSourceGetType(source) else {
@@ -245,12 +246,19 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
 
 extension ImageLongPressMenu {
 
-    static func downloadImage(_ url: URL, from webView: WKWebView, pageURL: URL) async -> UIImage? {
-        guard let data = await downloadData(url, from: webView, pageURL: pageURL) else { return nil }
+    private static func downloadImage(_ url: URL, from webView: WKWebView, pageURL: URL, fileLimits: AIChatAttachmentFileLimits?) async -> UIImage? {
+        let maxBytes: Int
+        if let fileLimits {
+            let (bytes, overflow) = fileLimits.maxFileSizeMB.multipliedReportingOverflow(by: 1_048_576)
+            maxBytes = overflow || bytes < 0 ? defaultDownloadMaxBytes : bytes
+        } else {
+            maxBytes = defaultDownloadMaxBytes
+        }
+        guard let data = await downloadData(url, from: webView, pageURL: pageURL, maxBytes: maxBytes) else { return nil }
         return decode(data)
     }
 
-    private static func downloadData(_ url: URL, from webView: WKWebView, pageURL: URL) async -> Data? {
+    private static func downloadData(_ url: URL, from webView: WKWebView, pageURL: URL, maxBytes: Int) async -> Data? {
         guard webView.url == pageURL else { return nil }
         switch url.scheme {
         case "http", "https":
@@ -265,7 +273,7 @@ extension ImageLongPressMenu {
         let value = try? await webView.callAsyncJavaScript(fetchScript, arguments: ["url": url.absoluteString, "maxBytes": maxBytes],
                                                           in: nil, contentWorld: world)
         guard webView.url == pageURL, let encoded = value as? String,
-              encoded.utf8.count <= maxBytes * 2, let data = Data(base64Encoded: encoded),
+              encoded.utf8.count / 2 <= maxBytes, let data = Data(base64Encoded: encoded),
               data.count <= maxBytes else { return nil }
         return data
     }
@@ -281,8 +289,7 @@ extension ImageLongPressMenu {
     }
 
     private static func validatedImageSource(_ data: Data) -> CGImageSource? {
-        guard data.count <= maxBytes,
-              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let typeIdentifier = CGImageSourceGetType(source),
               let type = UTType(typeIdentifier as String),
               type.conforms(to: .image), !type.conforms(to: .svg),

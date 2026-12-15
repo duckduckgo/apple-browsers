@@ -2822,15 +2822,15 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         return model.supportsImageUpload
     }
 
-    func prepareLongPressImage(for uid: TabUID, load: @escaping @MainActor () async -> UIImage?) {
+    func prepareLongPressImage(for uid: TabUID, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         prepareLongPressImage(in: .tab(uid), load: load)
     }
 
-    func prepareLongPressImage(load: @escaping @MainActor () async -> UIImage?) {
+    func prepareLongPressImage(load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         prepareLongPressImage(in: .contextualChat, load: load)
     }
 
-    private func prepareLongPressImage(in input: LongPressImageInput, load: @escaping @MainActor () async -> UIImage?) {
+    private func prepareLongPressImage(in input: LongPressImageInput, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         guard currentLongPressImageInput == input, longPressImagePreparations[input] == nil else { return }
         let preparation = UUID()
         longPressImagePreparations[input] = preparation
@@ -2838,22 +2838,22 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if modelStore.models.isEmpty { fetchModels() }
 
         Task { [weak self] in
-            let image = await load()
-            guard let self else { return }
             defer {
-                if longPressImagePreparations[input] == preparation {
+                if let self, longPressImagePreparations[input] == preparation {
                     longPressImagePreparations.removeValue(forKey: input)
                     updateInitialPromptPreparationState()
                 }
             }
-            guard currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
+            for _ in 0..<20 where self?.modelStore.models.isEmpty == true {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard self?.currentLongPressImageInput == input, self?.longPressImagePreparations[input] == preparation else { return }
+            }
+            guard self?.currentLongPressImageInput == input, self?.longPressImagePreparations[input] == preparation else { return }
+            let image = await load(self?.modelStore.attachmentLimits?.files)
+            guard let self, currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
             guard let image else {
                 footerController?.showLongPressImageFailure()
                 return
-            }
-            for _ in 0..<20 where modelStore.models.isEmpty {
-                try? await Task.sleep(nanoseconds: 100_000_000)
-                guard currentLongPressImageInput == input, longPressImagePreparations[input] == preparation else { return }
             }
             attachLoadedLongPressImage(image, preservingModel: input == .contextualChat && contextualChatHasActiveConversation())
         }

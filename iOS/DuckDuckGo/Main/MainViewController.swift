@@ -9185,7 +9185,7 @@ extension MainViewController: TabDelegate {
     func openChatWithLongPressImage(from tab: TabViewController,
                                     isImageDocument: Bool,
                                     isCurrentDocument: @escaping @MainActor () -> Bool,
-                                    load: @escaping @MainActor () async -> UIImage?) {
+                                    load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
         guard isImageDocument, UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
             openLongPressImageInNewChat(from: tab, load: load)
@@ -9207,7 +9207,7 @@ extension MainViewController: TabDelegate {
         }
     }
 
-    private func openLongPressImageInNewChat(from tab: TabViewController, load: @escaping @MainActor () async -> UIImage?) {
+    private func openLongPressImageInNewChat(from tab: TabViewController, load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         guard let input = unifiedToggleInputCoordinator else { return }
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let mode = tab.tabModel.mode

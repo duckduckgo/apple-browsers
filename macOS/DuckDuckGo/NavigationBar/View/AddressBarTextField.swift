@@ -1647,6 +1647,7 @@ extension AddressBarTextField: SuggestionViewControllerDelegate {
     private func openPasswordManagerPromo(_ offer: PasswordManagerAddressBarOffer) {
         // Hides the suggestions and puts the page's address back.
         clearValue()
+        tabCollectionViewModel?.selectedTabViewModel?.lastAddressBarTextFieldValue = nil
         updateValue(selectedTabViewModel: nil, addressBarString: nil)
         Application.appDelegate.windowControllersManager.show(url: offer.listing.storeURL, source: .ui, newTab: true, selected: true)
     }

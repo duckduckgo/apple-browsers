@@ -331,6 +331,10 @@ final class SuggestionViewController: NSViewController {
     }
 
     @objc func confirmButtonAction(_ sender: NSButton) {
+        let row = tableView.row(for: sender)
+        guard suggestionContainerViewModel.isSelectableRow(row) else { return }
+
+        suggestionContainerViewModel.selectRow(at: row)
         delegate?.suggestionViewControllerDidConfirmSelection(self)
         closeWindow()
     }

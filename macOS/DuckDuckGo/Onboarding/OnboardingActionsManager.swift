@@ -22,6 +22,7 @@ import AppKitExtensions
 import AIChat
 import Combine
 import Common
+import ConcurrencyExtensions
 import FeatureFlags_macOS
 import DuckPlayer
 import FoundationExtensions
@@ -281,7 +282,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private func clearResumeStep() {
         resumeStorage.step = nil
         onMainThreadIfNeeded { [self] in
-            MainActor.assumeIsolated { personalizationManager.clearAIChatModel() }
+            MainActor.assumeMainThread { personalizationManager.clearAIChatModel() }
         }
     }
 

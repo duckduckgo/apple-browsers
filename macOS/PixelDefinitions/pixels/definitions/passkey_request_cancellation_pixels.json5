@@ -5,6 +5,6 @@
         "owners": ["diegoreymendez"],
         "triggers": ["exception"],
         "suffixes": ["daily_count"],
-        "parameters": ["appVersion"]
+        "parameters": ["appVersion", "channel"]
     }
 }

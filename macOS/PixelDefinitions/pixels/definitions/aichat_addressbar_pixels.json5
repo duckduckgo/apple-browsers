@@ -230,6 +230,43 @@
             }
         ]
     },
+    "m_mac_aichat_addressbar_page_context_error_shown": {
+        "description": "Fired when the error for a tab the user attached in the address bar Duck.ai input is visible, because the page could not be read or the PDF is too large. Not fired from the launcher popup.",
+        "owners": ["jotaemepereira"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            {
+                "key": "error",
+                "description": "Which error the user sees",
+                "type": "string",
+                "enum": ["cant_read_page", "file_too_large"]
+            },
+            {
+                "key": "reason",
+                "description": "Why the read failed. Script and post failures are reported as deserialize_failed.",
+                "type": "string",
+                "enum": [
+                    "timeout",
+                    "empty_content",
+                    "deserialize_failed",
+                    "no_webview",
+                    "tab_evicted",
+                    "document_unavailable",
+                    "document_too_large"
+                ]
+            },
+            {
+                "key": "tab_count",
+                "description": "Tabs attached to the prompt, counting the failed tab",
+                "type": "string",
+                "enum": ["one", "some", "many"]
+            }
+        ]
+    },
     "m_mac_aichat_addressbar_file_attached": {
         "description": "Fired when user attaches a file (PDF etc.) via the file picker in the duck.ai omnibar",
         "owners": ["tomasstrba"],

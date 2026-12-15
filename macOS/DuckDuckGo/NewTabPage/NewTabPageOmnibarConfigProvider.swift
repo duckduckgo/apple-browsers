@@ -941,7 +941,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
 
     var showViewAllAiChats: Bool {
         featureFlagger.isFeatureOn(.aiChatNtpRecentChats)
-            && featureFlagger.isFeatureOn(.aiChatNtpViewAllChats)
             && searchPreferences.showAutocompleteSuggestions
             && hasExcessChats
     }
@@ -964,7 +963,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         .map { [weak self] hasExcess, showAutocomplete in
             guard let self else { return false }
             return self.featureFlagger.isFeatureOn(.aiChatNtpRecentChats)
-                && self.featureFlagger.isFeatureOn(.aiChatNtpViewAllChats)
                 && showAutocomplete
                 && hasExcess
         }

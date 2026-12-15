@@ -275,21 +275,9 @@ final class TabManagerTests: XCTestCase {
         XCTAssertNil(manager.replacePageWithNewTabPage(in: tab))
     }
 
-    func testWhenPageRestoredThenTabShowsPageAgain() throws {
+    func testWhenNewTabPageControllerExistsThenRestoringPageReplacesIt() throws {
         let url = URL(string: "https://example.com/page")!
         let tab = Tab(link: Link(title: "Page", url: url))
-        let manager = try makeManager(TabsModel(tabs: [tab], desktop: false))
-        _ = try XCTUnwrap(manager.current(createIfNeeded: true))
-        let page = try XCTUnwrap(manager.replacePageWithNewTabPage(in: tab))
-
-        let controller = manager.restorePage(page, in: tab)
-
-        XCTAssertEqual(tab.link?.url, url)
-        XCTAssertTrue(manager.controller(for: tab) === controller)
-    }
-
-    func testWhenNewTabPageControllerExistsThenRestoringPageReplacesIt() throws {
-        let tab = Tab(link: Link(title: "Page", url: URL(string: "https://example.com/page")!))
         let manager = try makeManager(TabsModel(tabs: [tab], desktop: false))
         _ = try XCTUnwrap(manager.current(createIfNeeded: true))
         let page = try XCTUnwrap(manager.replacePageWithNewTabPage(in: tab))
@@ -297,6 +285,7 @@ final class TabManagerTests: XCTestCase {
 
         let controller = manager.restorePage(page, in: tab)
 
+        XCTAssertEqual(tab.link?.url, url)
         XCTAssertFalse(controller === newTabPageController)
         XCTAssertTrue(manager.controller(for: tab) === controller)
     }

@@ -353,7 +353,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.reportNewlyHiddenFiles([tab, file, image], previouslyHidden: [], tabCount: 1)
         container.reportNewlyHiddenFiles([tab, file], previouslyHidden: [tab.attachmentId, file.attachmentId], tabCount: 1)
 
-        XCTAssertEqual(pixels.events, [.tabFileHiddenByModel(tabCount: 1), .fileValidationFailed(reason: "unsupported_type")])
+        XCTAssertEqual(pixels.events, [.pageContextErrorShown(error: "unsupported_type", reason: nil, tabCount: 1), .fileValidationFailed(reason: "unsupported_type")])
     }
 
     func testWhenARejectedPdfErrorIsVisibleThenNoPageErrorIsReported() {

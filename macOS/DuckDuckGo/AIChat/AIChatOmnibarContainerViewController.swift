@@ -1635,7 +1635,9 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     func reportNewlyHiddenFiles(_ hiddenEntries: [AIChatPanelAttachment], previouslyHidden: Set<String>, tabCount: Int) {
         for entry in hiddenEntries where !previouslyHidden.contains(entry.attachmentId) {
             switch entry {
-            case .tab: omnibarController.pixelHandler.fire(.tabFileHiddenByModel(tabCount: tabCount))
+            case .tab:
+                omnibarController.pixelHandler.fire(.pageContextErrorShown(
+                    error: AIChatAttachmentValidator.FileValidationFailureReason.unsupportedType.rawValue, reason: nil, tabCount: tabCount))
             case .file: omnibarController.pixelHandler.fire(.fileValidationFailed(reason: AIChatAttachmentValidator.FileValidationFailureReason.unsupportedType.rawValue))
             case .image, .pastedText: break
             }

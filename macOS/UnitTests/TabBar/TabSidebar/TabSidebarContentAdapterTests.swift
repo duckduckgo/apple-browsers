@@ -16,7 +16,9 @@
 //  limitations under the License.
 //
 
+import FeatureFlags_macOS
 import Foundation
+import PrivacyConfig
 import Testing
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -99,6 +101,17 @@ final class TabSidebarContentAdapterTests {
         let fireAdapter = TabSidebarContentAdapter(tabCollectionViewModel: fireWindow) { _ in }
         #expect(fireAdapter.content.tabs.map(\.tintsFavicon) == [true, false])
         #expect(content.tabs.allSatisfy { !$0.tintsFavicon })
+    }
+
+    @available(macOS 13, *)
+    @Test("A suspended tab shows faded only while suspension debugging is on, as on the tab bar", .timeLimit(.minutes(1)), arguments: [true, false])
+    func suspendedTabFadesWhileDebugging(isDebugging: Bool) async {
+        let featureFlagger = MockFeatureFlagger()
+        featureFlagger.enabledFeatureFlags = isDebugging ? [.tabSuspension, .tabSuspensionDebugging] : [.tabSuspension]
+        let suspending = TabSidebarContentAdapter(tabCollectionViewModel: tabCollectionViewModel, closeTab: { _ in }, featureFlagger: featureFlagger)
+        _ = tabCollectionViewModel.replaceTab(at: .unpinned(0), with: .unloaded(first.makeSuspendedTab()))
+        await waitUntil { suspending.content.tabs.first?.showsSuspended == isDebugging }
+        #expect(suspending.content.tabs.map(\.showsSuspended) == [isDebugging, false, false])
     }
 
     @available(macOS 13, *)

@@ -30,6 +30,10 @@ extension MainViewController {
                 guard let self else { return }
                 tabBarViewController.moveToNewWindow(unpinnedIndex: index, droppingPoint: point, burner: tabCollectionViewModel.isBurner)
             })
+            adapter.contextMenu = { [weak self, weak adapter] id in
+                guard let self, let index = adapter?.tabIndex(of: id) else { return nil }
+                return tabBarViewController.tabSidebarMenu(for: index)
+            }
             let sidebar = TabSidebarViewController(adapter: adapter,
                                                    appearancePreferences: NSApp.delegateTyped.appearancePreferences,
                                                    themeManager: themeManager)

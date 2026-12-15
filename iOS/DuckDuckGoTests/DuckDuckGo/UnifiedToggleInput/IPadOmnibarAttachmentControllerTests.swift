@@ -889,7 +889,7 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
     // MARK: - Over the limit
 
     func testOverLimitShowsErrorAloneOverTermsBlocksSendAndKeepsReturnAsNewLine() throws {
-        let (controller, view) = try makeController()
+        let (controller, view) = try makeController(termsAccepted: false)
         let delegate = MockOmniBarDelegate()
         controller.omniDelegate = delegate
         expand(controller, view)
@@ -1121,9 +1121,14 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
         return nil
     }
 
-    private func makeController(flags: [FeatureFlag] = []) throws -> (DefaultOmniBarViewController, DefaultOmniBarView) {
+    /// `termsAccepted` keeps the disclaimer out of the footer and Return's handling for tests that aren't about it.
+    private func makeController(flags: [FeatureFlag] = [], termsAccepted: Bool = true) throws -> (DefaultOmniBarViewController, DefaultOmniBarView) {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.enabledFeatureFlags = flags
+        let termsOfServiceStore = DuckAiTermsOfServiceStore(keyValueStore: try XCTUnwrap(UserDefaults(suiteName: termsSuiteName)))
+        if termsAccepted {
+            termsOfServiceStore.recordAcceptedOnWeb()
+        }
         let controller = DefaultOmniBarViewController(
             dependencies: MockOmnibarDependency(
                 featureFlagger: featureFlagger,
@@ -1131,7 +1136,7 @@ final class IPadOmnibarPastedTextTests: XCTestCase {
                 userInterfaceIdiomProvider: DraftIPadIdiomProvider()
             ),
             isFloatingUIEnabled: false,
-            termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: try XCTUnwrap(UserDefaults(suiteName: termsSuiteName))),
+            termsOfServiceStore: termsOfServiceStore,
             inputOutcomePixelFiring: UTIPixelFiring(pixelKit: { [pixels] in pixels })
         )
         controller.loadViewIfNeeded()

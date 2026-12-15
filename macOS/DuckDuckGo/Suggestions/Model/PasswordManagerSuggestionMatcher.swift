@@ -49,10 +49,10 @@ struct PasswordManagerSuggestionMatcher {
 
 private extension PasswordManagerSuggestionMatcher {
 
-    /// The offered password managers whose name the user started typing.
+    /// The query must start with the first few characters of the password manager's name.
     func passwordManagers(matching query: String) -> [ChromeWebStoreListing] {
         let foldedQuery = folded(query)
-        return offeredPasswordManagers().filter { foldedQuery.contains(folded($0.shortName).prefix(namePrefixLength)) }
+        return offeredPasswordManagers().filter { foldedQuery.hasPrefix(folded($0.shortName).prefix(namePrefixLength)) }
     }
 
     /// The one `suggestion` names earliest, if it names any.

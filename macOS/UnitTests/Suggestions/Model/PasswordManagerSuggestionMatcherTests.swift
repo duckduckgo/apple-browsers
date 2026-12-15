@@ -51,8 +51,11 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
         XCTAssertEqual(matcher.match(query: "1pass", in: .phrases("1password")), onePassword)
     }
 
-    func testWhenTheNameIsTypedMidText_ThenThePasswordManagerMatches() {
-        XCTAssertEqual(matcher.match(query: "how to use 1pass", in: .phrases("how to use 1password")), onePassword)
+    func testWhenTheNameIsTypedMidText_ThenNothingMatches() {
+        let result = SuggestionResult.phrases("how to use 1password", "1password")
+
+        XCTAssertNil(matcher.match(query: "how to use 1pass", in: result))
+        XCTAssertNil(matcher.match(query: "how to use 1password", in: result))
     }
 
     func testWhenSpacesCaseAndDiacriticsDiffer_ThenThePasswordManagerMatches() {
@@ -68,7 +71,8 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
     func testWhenAURLHostNamesThePasswordManager_ThenItMatches() throws {
         let bookmark = Suggestion.bookmark(title: "Sign in", url: try XCTUnwrap(URL(string: "https://my.1password.com/signin")), isFavorite: false, score: 0)
 
-        XCTAssertEqual(matcher.match(query: "my.1pass", in: topHit(bookmark)), onePassword)
+        XCTAssertEqual(matcher.match(query: "1pass", in: topHit(bookmark)), onePassword)
+        XCTAssertNil(matcher.match(query: "my.1pass", in: topHit(bookmark)))
     }
 
     func testWhenTheNameSpansATitleAndAURLHost_ThenNothingMatches() throws {
@@ -90,12 +94,18 @@ final class PasswordManagerSuggestionMatcherTests: XCTestCase {
         XCTAssertEqual(matcher.match(query: "icloud pas", in: .phrases("icloud passwords app")), iCloudPasswords)
     }
 
-    func testWhenASuggestionNamesTwoPasswordManagers_ThenTheOneNamedFirstMatches() {
-        XCTAssertEqual(matcher.match(query: "1password vs bitwarden", in: .phrases("1password vs bitwarden")), onePassword)
+    func testWhenTheQueryNamesTwoPasswordManagers_ThenOnlyTheFirstIsEligible() {
+        let result = SuggestionResult.phrases("1password", "bitwarden")
+
+        XCTAssertEqual(matcher.match(query: "1password vs bitwarden", in: result), onePassword)
+        XCTAssertEqual(matcher.match(query: "bitwarden or 1password", in: result), bitwarden)
     }
 
-    func testWhenTwoSuggestionsNameDifferentPasswordManagers_ThenTheEarlierSuggestionWins() {
-        XCTAssertEqual(matcher.match(query: "bitwarden or 1password", in: .phrases("1password", "bitwarden")), onePassword)
+    func testWhenTwoNamesShareAPrefix_ThenSuggestionOrderAndNamePositionBreakTies() throws {
+        let other = try catalog.add(.nordPass, name: "1Passkey")
+
+        XCTAssertEqual(matcher.match(query: "1pass", in: .phrases("1passkey", "1password")), other)
+        XCTAssertEqual(matcher.match(query: "1pass", in: .phrases("1passkey vs 1password")), other)
     }
 
     func testWhenTheNameIsShorterThanFiveCharacters_ThenTheWholeNameMustBeTyped() throws {

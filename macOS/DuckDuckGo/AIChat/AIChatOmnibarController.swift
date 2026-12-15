@@ -302,10 +302,6 @@ final class AIChatOmnibarController {
         featureFlagger.isFeatureOn(.aiChatOmnibarTools)
     }
 
-    var isViewAllChatsEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatViewAllChatsNativeOmnibar)
-    }
-
     /// Whether the image generation tool is available.
     var isImageGenerationEnabled: Bool {
         featureFlagger.isFeatureOn(.aiChatOmnibarImageGeneration)
@@ -322,12 +318,7 @@ final class AIChatOmnibarController {
 
     /// Whether the Customize Responses tool is available in the omnibar tools menu.
     var isCustomizeResponsesEnabled: Bool {
-        surface.supportsCustomizeResponses && featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
-    }
-
-    /// Whether the reasoning effort picker is available.
-    var isReasoningEffortEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
+        surface.supportsCustomizeResponses
     }
 
     /// Whether gated rows show the "Try for free"/"Upgrade" tag and route to the confirmation
@@ -350,12 +341,6 @@ final class AIChatOmnibarController {
     var shouldOfferFreeTrial: Bool {
         guard userTier == .free else { return false }
         return subscriptionManager.isUserEligibleForFreeTrial()
-    }
-
-    /// Whether 1-click voice-chat access in the omnibar is available. When disabled, the submit
-    /// button keeps its legacy "arrow / disabled when empty" behavior.
-    var isVoiceChatAccessEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarVoiceChatAccess)
     }
 
     /// Whether the omnibar's tab picker (Attach Page Content) is available.
@@ -702,14 +687,14 @@ final class AIChatOmnibarController {
         currentFetchTask = Task { [weak self] in
             guard let self else { return }
 
-            let maxChats = isViewAllChatsEnabled ? reader.maxHistoryCount + 1 : reader.maxHistoryCount
+            let maxChats = reader.maxHistoryCount + 1
             let suggestions = await reader.fetchSuggestions(query: query.isEmpty ? nil : query, maxChats: maxChats)
 
             // Check if task was cancelled
             guard !Task.isCancelled else { return }
 
             let totalFetched = suggestions.pinned.count + suggestions.recent.count
-            let showViewAllChats = isViewAllChatsEnabled && totalFetched > reader.maxHistoryCount
+            let showViewAllChats = totalFetched > reader.maxHistoryCount
             self.suggestionsViewModel.setChats(pinned: suggestions.pinned, recent: suggestions.recent, showViewAllChats: showViewAllChats)
         }
     }
@@ -1088,7 +1073,7 @@ final class AIChatOmnibarController {
     /// persisted effort that outlived a downgrade: still supported so not cleared as stale, but no
     /// longer accessible — submitting it would fail on the server.
     var effectiveReasoningEffort: AIChatReasoningEffort? {
-        guard isReasoningEffortEnabled, !isImageGenerationMode else { return nil }
+        guard !isImageGenerationMode else { return nil }
         guard !models.isEmpty else { return newChatDefaultReasoningEffortBeforeModelsLoad }
         guard let effort = selectedReasoningEffort,
               selectedModelReasoningEfforts.contains(effort),

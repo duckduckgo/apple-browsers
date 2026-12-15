@@ -104,11 +104,11 @@ final class PasswordManagerPromoOfferDeciderTests: XCTestCase {
         XCTAssertEqual(makeDecider().decideOffer(), .install(onePassword, detectedIn: .chrome))
     }
 
-    func testWhenSeveralExtensionsWereDetected_ThenTheFirstInTheCatalogIsOffered() {
+    func testWhenSeveralExtensionsWereDetected_ThenTheLatestIsOffered() {
         detectedExtensions.record([.bitwarden], in: .edge)
         detectedExtensions.record([.onePassword], in: .chrome)
 
-        XCTAssertEqual(makeDecider().decideOffer(), .install(bitwarden, detectedIn: .edge))
+        XCTAssertEqual(makeDecider().decideOffer(), .install(onePassword, detectedIn: .chrome))
     }
 
     func testWhenTheDetectedPasswordManagerIsNotInTheCatalog_ThenDiscoveryIsOffered() {

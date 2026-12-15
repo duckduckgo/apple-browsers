@@ -276,6 +276,7 @@ public extension DesignSystemImages {
             public static var fileIssue: DesignSystemImage { .init(resource: .fileIssue128) }
             public static var bringStuff: DesignSystemImage { .init(resource: .bringStuff128) }
             public static var bringStuffDownload: DesignSystemImage { .init(resource: .bringStuffDownload128) }
+            public static var extensionFeature: DesignSystemImage { .init(resource: .extensionFeature128) }
             public static var fire: DesignSystemImage { .init(resource: .fire128) }
             public static var lockLocked: DesignSystemImage { .init(resource: .lockLocked128) }
             public static var networkProtectionVPN: DesignSystemImage { .init(resource: .networkProtectionVPN128) }

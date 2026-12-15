@@ -258,8 +258,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let gate = AttachmentPrivacyDisclosureGate(
             disclosure: AttachmentPrivacyDisclosure(
                 store: NSApp.delegateTyped.attachmentPrivacyDisclosureStore,
-                webKeySource: duckAiNativeStorageHandler,
-                featureFlagger: NSApp.delegateTyped.featureFlagger
+                webKeySource: duckAiNativeStorageHandler
             )
         )
         gate.onDisplayStarted = { [weak self] kind in
@@ -737,11 +736,11 @@ final class AIChatOmnibarContainerViewController: NSViewController {
         let hasBlockingExcess = imageBlockingExcess || fileBlockingExcess || tabBlockingExcess
             || omnibarController.promptOverLimitExcess != nil
 
-        // Voice-chat mode only kicks in when the input is empty, the feature flag is on, and we
+        // Voice-chat mode only kicks in when the input is empty and we
         // aren't in image-generation mode (where the button must keep its image-flow semantics).
         // The Terms of Service disclaimer keeps a disabled "Ask" instead, until the user types.
         // Otherwise the button keeps its original arrow/disabled-when-empty behavior.
-        if !hasContent && omnibarController.isVoiceChatAccessEnabled && !omnibarController.isImageGenerationMode
+        if !hasContent && !omnibarController.isImageGenerationMode
             && !isTermsOfServiceDisclaimerShown {
             submitButtonMode = .voice
             setSubmitButtonContent(image: DesignSystemImages.Glyphs.Size16.voice)
@@ -3167,10 +3166,6 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     }
 
     private func updateReasoningPickerVisibility() {
-        guard omnibarController.isReasoningEffortEnabled else {
-            reasoningPickerButton.isHidden = true
-            return
-        }
         let efforts = omnibarController.pickerReasoningEfforts
         reasoningPickerButton.isHidden = efforts.count <= 1 || omnibarController.isImageGenerationMode
         guard let fallback = efforts.first else { return }

@@ -62,10 +62,10 @@ picks between two versions of some texts and of when the passcode is asked; ever
     Syncing" and an X ("Dismiss sync promotion").
   - Passwords list header: the same with `syncPromotionPasswords` and at least one saved login. It yields to the
     survey and the import promo. "Sync & Back Up Your Passwords". Not driven: it needs a saved login.
-  - "Sync another device" (bookmarks and passwords lists): sync on, `syncPromotionSyncAnotherDevice` on, fewer than 2
-    synced devices, an install older than 7 days, 24 h after a setup promo was confirmed. "Sync bookmarks with your
-    desktop app too?" / "Sync passwords …", "Get App" and "Connect"; Connect opens the code screen. The passwords
-    one is not driven: it needs a saved login.
+  - "Sync another device" (bookmarks and passwords lists): sync on, fewer than 2 synced devices, an install older
+    than 7 days, 24 h after a setup promo was confirmed. "Sync bookmarks with your desktop app too?" / "Sync passwords
+    …", "Get App" and "Connect"; Connect opens the code screen. The passwords one is not driven: it needs a saved
+    login.
   - Data-import summary: after an import, with sync off and `dataImportSummarySyncPromotion` on: "Sync & Back Up Your
     Data" (or Passwords, Bookmarks, Credit Cards), "No Thanks" / "Start Syncing". Not driven: it needs a completed
     import from a file.

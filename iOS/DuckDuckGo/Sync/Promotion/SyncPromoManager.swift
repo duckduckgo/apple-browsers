@@ -187,8 +187,7 @@ final class SyncPromoManager: SyncPromoManaging {
     }
 
     private var isSyncAnotherDeviceAvailable: Bool {
-        featureFlagger.isFeatureOn(.syncPromotionSyncAnotherDevice)
-        && syncService.authState != .inactive
+        syncService.authState != .inactive
     }
 
     private func anotherDeviceDismissedDate(for touchpoint: Touchpoint) -> Date? {

@@ -132,7 +132,6 @@ enum Preferences {
             self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
             self.wideEvent = wideEvent
             self._websitePermissionsModel = StateObject(wrappedValue: WebsitePermissionsViewModel(permissionManager: permissionManager,
-                                                                                                 featureFlagger: featureFlagger,
                                                                                                  defaults: websitePermissionDefaults))
             self.winBackOfferVisibilityManager = winBackOfferVisibilityManager
             self.blackFridayCampaignProvider = blackFridayCampaignProvider
@@ -227,7 +226,6 @@ enum Preferences {
                                 tabsModel: model.tabsPreferences,
                                 dataClearingModel: NSApp.delegateTyped.dataClearingPreferences,
                                 maliciousSiteDetectionModel: MaliciousSiteProtectionPreferences.shared,
-                                autoplayModel: NSApp.delegateTyped.autoplayPreferences,
                                 dockModel: model.dockPreferences,
                                 showWebsitePermissions: { model.selectPane(.websitePermissions) })
                 case .sync:

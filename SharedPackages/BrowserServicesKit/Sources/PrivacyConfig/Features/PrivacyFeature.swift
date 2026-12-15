@@ -569,12 +569,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Duck.ai: suggestion chips under the omnibar input when an image or file is attached or Create Image is on.
     case promptSuggestions
 
-    /// Enables the Duck.ai top-level main menu shortcut (macOS only)
-    case mainMenuShortcut
-
-    /// Enables the Duck.ai submenu in the more options (hamburger) menu (macOS only)
-    case moreOptionsMenuShortcut
-
     /// Enables native-side storage for AI Chat (settings, chats, files)
     case nativeStorage
 

@@ -28,7 +28,7 @@ import Onboarding
 /// - `isDuckAIEnabled`  maps 1:1 onto
 ///   `isAIChatEnabled` / `enableAIChat(enable:)` — Keep Duck.ai On → `true`, Turn Duck.ai Off → `false`.
 /// - `newTabTabToggleDefaultToAIChat` maps onto the Omnibar default mode:
-///    - Open tabs with AI chat → `.duckAI`,
+///    - Open Tabs With AI Chat → `.duckAI`,
 ///    - Not Now → `.lastUsed` (the app default).
 ///
 /// - See: [No AI: Setup step 2 (Duck.ai)](https://app.asana.com/1/137249556945/task/1216582276895643?focus=true)

@@ -47,9 +47,10 @@ extension WKNavigation: SiteLoadingNavigation {
     }
 }
 
-/// Measures the duration of main-frame navigations and fires `SiteLoadingPixel.siteLoadingSuccess`
-/// or `.siteLoadingFailure` (sampled per `SiteLoadingPixel.samplePercentage`) when each navigation
-/// completes. 
+/// Counts main-frame navigations with `NavigationPixel.navigation` (sampled per
+/// `NavigationPixel.samplePercentage`) when each one starts, and measures
+/// their duration, firing `SiteLoadingPixel.siteLoadingSuccess` or `.siteLoadingFailure` (sampled per
+/// `SiteLoadingPixel.samplePercentage`) when each navigation completes.
 ///
 /// The lifecycle is exposed as four entry points — `willStart`, `didStart`, `didFinish`, `didFail` —
 /// to be invoked from the corresponding `WKNavigationDelegate` callbacks by the host. Error-page
@@ -58,11 +59,13 @@ extension WKNavigation: SiteLoadingNavigation {
 final class NavigationPixelNavigationResponder {
 
     private var pendingNavigationType: String?
+    private let pixelFiring: PixelFiring?
     private let samplePercentage: Int
     private let isErrorPageReload: (WKNavigationAction) -> Bool
     private let isLoadingErrorPage: (WKNavigationAction) -> Bool
 
     /// - Parameters:
+    ///   - pixelFiring: Fires the navigation and site-loading pixels.
     ///   - samplePercentage: Pixel sampling rate (1–100). Defaults to `SiteLoadingPixel.samplePercentage`
     ///   - isErrorPageReload: Closure returning whether the supplied action looks like an error-page
     ///     reload (i.e. the error page is showing AND the action targets the failed URL). Used to skip
@@ -72,9 +75,11 @@ final class NavigationPixelNavigationResponder {
     ///     special error page itself. Must be navigation-specific (URL-matched), not a stateful flag —
     ///     otherwise an unrelated main-frame navigation initiated during the brief error-page-load window
     ///     would also be dropped.
-    init(samplePercentage: Int = SiteLoadingPixel.samplePercentage,
+    init(pixelFiring: PixelFiring? = PixelKit.shared,
+         samplePercentage: Int = SiteLoadingPixel.samplePercentage,
          isErrorPageReload: @escaping (WKNavigationAction) -> Bool,
          isLoadingErrorPage: @escaping (WKNavigationAction) -> Bool) {
+        self.pixelFiring = pixelFiring
         self.samplePercentage = samplePercentage
         self.isErrorPageReload = isErrorPageReload
         self.isLoadingErrorPage = isLoadingErrorPage
@@ -104,14 +109,19 @@ final class NavigationPixelNavigationResponder {
         pendingNavigationType = SiteLoadingPixel.safeNavigationType(for: navigationType)
     }
 
-    /// Stamps the start timestamp + pending navigation type onto the supplied navigation. The
-    /// stamped state is consumed by `didFinish` / `didFail` to compute duration. No-op when no
-    /// `willStart` recorded a pending type.
+    /// Fires the navigation pixel, then stamps the start timestamp + pending navigation type onto the
+    /// supplied navigation. The stamped state is consumed by `didFinish` / `didFail` to compute duration.
+    /// No-op when no `willStart` recorded a pending type. Same-document navigations never reach
+    /// `didStartProvisionalNavigation`, so they aren't counted.
     func didStart(_ navigation: SiteLoadingNavigation?) {
-        guard let navigation, let type = pendingNavigationType else { return }
+        guard let type = pendingNavigationType else { return }
+        pendingNavigationType = nil
+        pixelFiring?.fire(NavigationPixel.navigation(kind: .regular),
+                          frequency: .sample(percentage: NavigationPixel.samplePercentage))
+
+        guard let navigation else { return }
         navigation.siteLoadingStartTime = Date()
         navigation.siteLoadingNavigationType = type
-        pendingNavigationType = nil
     }
 
     /// Fires `.siteLoadingSuccess` for navigations that `didStart` previously stamped.
@@ -120,9 +130,9 @@ final class NavigationPixelNavigationResponder {
               let startTime = navigation.siteLoadingStartTime,
               let navigationType = navigation.siteLoadingNavigationType else { return }
         let duration = Date().timeIntervalSince(startTime)
-        PixelKit.fire(SiteLoadingPixel.siteLoadingSuccess(duration: duration,
-                                                          navigationType: navigationType),
-                      frequency: .sample(percentage: samplePercentage))
+        pixelFiring?.fire(SiteLoadingPixel.siteLoadingSuccess(duration: duration,
+                                                              navigationType: navigationType),
+                          frequency: .sample(percentage: samplePercentage))
         clearState(on: navigation)
     }
 
@@ -132,10 +142,10 @@ final class NavigationPixelNavigationResponder {
               let startTime = navigation.siteLoadingStartTime,
               let navigationType = navigation.siteLoadingNavigationType else { return }
         let duration = Date().timeIntervalSince(startTime)
-        PixelKit.fire(SiteLoadingPixel.siteLoadingFailure(duration: duration,
-                                                          error: error,
-                                                          navigationType: navigationType),
-                      frequency: .sample(percentage: samplePercentage))
+        pixelFiring?.fire(SiteLoadingPixel.siteLoadingFailure(duration: duration,
+                                                              error: error,
+                                                              navigationType: navigationType),
+                          frequency: .sample(percentage: samplePercentage))
         clearState(on: navigation)
     }
 

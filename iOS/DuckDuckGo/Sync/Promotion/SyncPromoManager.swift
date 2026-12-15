@@ -30,18 +30,11 @@ import PixelKit
 
 protocol SyncPromoManaging {
     func shouldPresentPromoFor(_ touchpoint: SyncPromoManager.Touchpoint, count: Int) -> Bool
-    func designFor(_ touchpoint: SyncPromoManager.Touchpoint) -> SyncPromoManager.Design
     func markPromoHandledFor(_ touchpoint: SyncPromoManager.Touchpoint)
     func recordImpressionFor(_ touchpoint: SyncPromoManager.Touchpoint)
     func recordPromoConfirmedFor(_ touchpoint: SyncPromoManager.Touchpoint)
     func dismissPromoFor(_ touchpoint: SyncPromoManager.Touchpoint, reason: SyncPromoManager.DismissalReason)
     func resetPromos()
-}
-
-extension SyncPromoManaging {
-    func designFor(_ touchpoint: SyncPromoManager.Touchpoint) -> SyncPromoManager.Design {
-        .standard
-    }
 }
 
 enum SyncPromoStorageKeyNames: String, StorageKeyDescribing {
@@ -76,11 +69,6 @@ final class SyncPromoManager: SyncPromoManaging {
     enum DismissalReason: String {
         case userTapped = "user_tapped"
         case impressionCap = "impression_cap"
-    }
-
-    enum Design {
-        case standard
-        case redesigned
     }
 
     static let aiChatImpressionCap = 5
@@ -199,8 +187,7 @@ final class SyncPromoManager: SyncPromoManaging {
     }
 
     private var isSyncAnotherDeviceAvailable: Bool {
-        featureFlagger.isFeatureOn(.syncPromotionSyncAnotherDevice)
-        && syncService.authState != .inactive
+        syncService.authState != .inactive
     }
 
     private func anotherDeviceDismissedDate(for touchpoint: Touchpoint) -> Date? {
@@ -222,9 +209,6 @@ final class SyncPromoManager: SyncPromoManaging {
     }
 
     private var isOldEnoughForRedesignedPromo: Bool {
-        guard featureFlagger.isFeatureOn(.syncPromotionRedesign) else {
-            return true
-        }
         guard let daysSinceInstall else {
             return false
         }
@@ -236,15 +220,6 @@ final class SyncPromoManager: SyncPromoManaging {
             return nil
         }
         return Calendar.current.dateComponents([.day], from: installDate, to: currentDateProvider()).day
-    }
-
-    func designFor(_ touchpoint: Touchpoint) -> Design {
-        switch touchpoint {
-        case .bookmarks, .passwords:
-            return featureFlagger.isFeatureOn(.syncPromotionRedesign) ? .redesigned : .standard
-        case .dataImport, .aiChat, .bookmarksAnotherDevice, .passwordsAnotherDevice:
-            return .standard
-        }
     }
 
     func markPromoHandledFor(_ touchpoint: Touchpoint) {

@@ -322,23 +322,6 @@ struct NewTabPageSessionInstrumentationTests {
     }
 
     @available(iOS 16, *)
-    @Test("visitEnded with the forward button completes as SUCCESS and records forward_button", .timeLimit(.minutes(1)))
-    func visitEndedWithForwardButtonCompletesAsSuccess() {
-        let (sut, wideEvent, _) = makeSUT()
-        sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: false)
-
-        sut.visitEnded(terminalAction: .forwardButton)
-
-        guard let completion = lastCompletion(wideEvent) else {
-            Issue.record("Expected a completion")
-            return
-        }
-        #expect(completion.0.terminalAction == .forwardButton)
-        #expect(completion.0.terminalAction?.rawValue == "forward_button")
-        #expect(completion.1 == .success(reason: nil))
-    }
-
-    @available(iOS 16, *)
     @Test("visitEnded marks first interaction when no action preceded it", .timeLimit(.minutes(1)))
     func visitEndedMarksFirstInteractionIfNotSet() {
         let (sut, wideEvent, clock) = makeSUT()

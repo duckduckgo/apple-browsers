@@ -61,8 +61,7 @@ public protocol AIChatBonusStoring {
 /// The `AIChatBonus` directory is excluded from backup. Each write replaces the file atomically.
 public struct AIChatBonusStore: AIChatBonusStoring {
     // The help page explaining the Bonus ID, saved next to the record so anyone who opens the file can find it.
-    // To be updated: ASANA https://app.asana.com/1/137249556945/project/72649045549333/task/1219865286901981?focus=true
-    static let helpPage = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/placeholder/")!
+    static let helpPage = URL(string: "https://duckduckgo.com/duckduckgo-help-pages/duckai/usage-limits#how-anonymized-duckai-offers-work")!
 
     private let directoryURL: URL
     private let fileSystem: AIChatBonusFileStoring

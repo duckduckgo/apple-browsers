@@ -1404,8 +1404,8 @@ struct OnboardingIntroContentProviderTests {
             let expected = OnboardingAddressBarToggleModeContent(
                 title: "Want new tabs to open with AI chat?",
                 icon: OnboardingImageResources.Personalization.addressBarToggleMode,
-                footer: "You can switch to Search with one tap",
-                primaryCTA: "Open tabs with AI chat",
+                footer: "You can switch to Search with one tap.",
+                primaryCTA: "Open Tabs With AI Chat",
                 secondaryCTA: "Not Now",
                 daxAnimation: nil
             )

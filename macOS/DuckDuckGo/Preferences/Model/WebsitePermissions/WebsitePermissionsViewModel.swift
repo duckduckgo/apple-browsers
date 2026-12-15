@@ -17,10 +17,8 @@
 //
 
 import Combine
-import FeatureFlags_macOS
 import Foundation
 import PixelKit
-import PrivacyConfig
 
 @MainActor
 final class WebsitePermissionsViewModel: ObservableObject {
@@ -47,7 +45,6 @@ final class WebsitePermissionsViewModel: ObservableObject {
     private(set) var viewState = WebsitePermissionsViewState()
 
     private let permissionManager: PermissionManagerProtocol
-    private let featureFlagger: FeatureFlagger
     private let defaults: WebsitePermissionDefaultsProtocol
     private let pixelFiring: PixelFiring?
     private var permissionsCancellable: AnyCancellable?
@@ -55,18 +52,12 @@ final class WebsitePermissionsViewModel: ObservableObject {
     /// Recents changed on this page stay pinned to their previous date until the page closes.
     private var pinnedRecentSortDates = [PermissionKey: Date]()
 
-    private var nativeVoiceFlowEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow)
-    }
-
     init(
         permissionManager: PermissionManagerProtocol,
-        featureFlagger: FeatureFlagger,
         defaults: WebsitePermissionDefaultsProtocol,
         pixelFiring: PixelFiring? = PixelKit.shared
     ) {
         self.permissionManager = permissionManager
-        self.featureFlagger = featureFlagger
         self.defaults = defaults
         self.pixelFiring = pixelFiring
     }
@@ -82,14 +73,14 @@ final class WebsitePermissionsViewModel: ObservableObject {
             unpinRecents()
 
         case .changeRecentDecision(let row, let decision):
-            guard row.permissionType.isUserEditable(forDomain: row.domain, nativeVoiceFlowEnabled: nativeVoiceFlowEnabled),
+            guard row.permissionType.isUserEditable(forDomain: row.domain),
                   decision != row.decision else { return }
             pinRecent(row)
             permissionManager.setPermission(decision, forDomain: row.domain, permissionType: row.permissionType)
             pixelFiring?.fire(PermissionPixel.settingsSiteChanged(permissionType: row.permissionType, to: decision), frequency: .dailyAndCount)
 
         case .removeRecent(let row):
-            guard row.permissionType.isUserEditable(forDomain: row.domain, nativeVoiceFlowEnabled: nativeVoiceFlowEnabled) else { return }
+            guard row.permissionType.isUserEditable(forDomain: row.domain) else { return }
             permissionManager.removePermission(forDomain: row.domain, permissionType: row.permissionType)
             pixelFiring?.fire(PermissionPixel.settingsSiteRemoved(permissionType: row.permissionType), frequency: .dailyAndCount)
 
@@ -97,7 +88,6 @@ final class WebsitePermissionsViewModel: ObservableObject {
             viewState.detailModel = WebsitePermissionDetailViewModel(
                 initialState: makeDetailInitialState(for: category),
                 permissionManager: permissionManager,
-                featureFlagger: featureFlagger,
                 defaults: defaults,
                 pixelFiring: pixelFiring
             )
@@ -114,9 +104,8 @@ final class WebsitePermissionsViewModel: ObservableObject {
         guard permissionsCancellable == nil else { return }
 
         permissionsCancellable = permissionManager.persistedPermissionsPublisher
-            .combineLatest(featureFlagger.updatesPublisher.prepend(()))
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] entries, _ in
+            .sink { [weak self] entries in
                 guard let self else { return }
                 latestEntries = entries
                 let persistedKeys = Set(entries.map(PermissionKey.init))
@@ -126,9 +115,7 @@ final class WebsitePermissionsViewModel: ObservableObject {
     }
 
     private func updateViewState() {
-        let editableEntries = latestEntries.filter {
-            $0.permissionType.isUserEditable(forDomain: $0.domain, nativeVoiceFlowEnabled: nativeVoiceFlowEnabled)
-        }
+        let editableEntries = latestEntries.filter { $0.permissionType.isUserEditable(forDomain: $0.domain) }
         viewState = WebsitePermissionsViewState(
             recents: makeRecentRows(from: editableEntries),
             rows: makeRows(from: editableEntries),
@@ -163,8 +150,7 @@ final class WebsitePermissionsViewModel: ObservableObject {
     private func makeDetailInitialState(for category: WebsitePermissionCategory) -> WebsitePermissionDetailViewState {
         WebsitePermissionDetailViewState(
             category: category,
-            entries: latestEntries,
-            featureFlagger: featureFlagger
+            entries: latestEntries
         )
     }
 

@@ -1,4 +1,27 @@
 {
+    "navigation": {
+        "description": "Fired, sampled at 2%, when a main-frame website navigation starts, excluding error-page loads, error-page reloads and same-document navigations. The iOS counterpart of macOS's m_mac_navigation, which is not sampled.",
+        "owners": ["THISISDINOSAUR"],
+        "triggers": ["page_load"],
+        "suffixes": [
+            {
+                "description": "Sampling percentage",
+                "enum": ["sample2"]
+            },
+            "platform",
+            "form_factor"
+        ],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            {
+                "key": "kind",
+                "type": "string",
+                "enum": ["regular"],
+                "description": "The type of navigation. iOS only reports regular (full-page) navigations; macOS also sends client (same-document) navigations."
+            }
+        ]
+    },
     "m_site_loading_success": {
         "description": "Fired when a site loading navigation completes successfully.",
         "owners": ["diegoreymendez", "THISISDINOSAUR"],

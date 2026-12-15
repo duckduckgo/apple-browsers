@@ -22,6 +22,106 @@ import DesignResourcesKitIcons
 import SwiftUI
 import SwiftUIExtensions
 
+private enum PanelMetrics {
+    static let padding: CGFloat = 16
+    static let sectionSpacing: CGFloat = 16
+    static let borderWidth: CGFloat = 1
+
+    enum Card {
+        static let padding: CGFloat = 16
+        static let cornerRadius: CGFloat = 16
+    }
+
+    enum Header {
+        static let iconSpacing: CGFloat = 8
+        static let iconSize: CGFloat = 44
+        static let textSpacing: CGFloat = 6
+        static let failedTextSpacing: CGFloat = 8
+    }
+
+    enum PrivateEmailNote {
+        static let iconSpacing: CGFloat = 8
+        static let horizontalInset: CGFloat = 4
+    }
+
+    enum Feedback {
+        static let spacing: CGFloat = 12
+    }
+
+    enum Buttons {
+        static let spacing: CGFloat = 8
+        static let verticalPadding: CGFloat = 8
+        static let horizontalPadding: CGFloat = 4.5
+    }
+
+    enum Record {
+        static let markerSpacing: CGFloat = 10
+        static let markerSize: CGFloat = 24
+        static let markerRingWidth: CGFloat = 2
+        static let textSpacing: CGFloat = 4
+        static let stepLineTopPadding: CGFloat = 6
+        static let progressTopPadding: CGFloat = 8
+    }
+
+    enum YourTurnNote {
+        static let topPadding: CGFloat = 8
+        static let verticalPadding: CGFloat = 8
+        static let horizontalPadding: CGFloat = 10
+        static let cornerRadius: CGFloat = 8
+        static let entranceOffset: CGFloat = 6
+    }
+
+    enum Progress {
+        static let segmentSpacing: CGFloat = 4
+        static let segmentHeight: CGFloat = 3
+        static let segmentCornerRadius: CGFloat = 2
+    }
+
+    enum ErrorCard {
+        static let horizontalPadding: CGFloat = 20
+        static let verticalPadding: CGFloat = 16
+    }
+
+    enum BrokerLogo {
+        static let smallFaviconScale: CGFloat = 0.55
+        static let initialScale: CGFloat = 0.45
+    }
+}
+
+private enum PanelMotion {
+    static let textRiseOffset = CGSize(width: 0, height: 4)
+    static let entrance = Animation.easeOut(duration: 0.4)
+
+    enum PaperPlane {
+        static let animation = Animation.timingCurve(0.2, 0.9, 0.3, 1.2, duration: 0.7).delay(0.05)
+        static let offset = CGSize(width: -22, height: 18)
+        static let rotation = Angle.degrees(-14)
+        static let scale: CGFloat = 0.7
+    }
+
+    enum Sent {
+        static let header = Animation.easeOut(duration: 0.5).delay(0.25)
+        static let card = Animation.easeOut(duration: 0.45).delay(0.1)
+        static let cardOffset = CGSize(width: 0, height: 10)
+        static let cardScale: CGFloat = 0.98
+        static let marker = Animation.spring(response: 0.38, dampingFraction: 0.55).delay(0.3)
+        static let requestSent = Animation.easeOut(duration: 0.35).delay(0.4)
+        static let requestSentOffset = CGSize(width: -4, height: 0)
+        static let whatHappensNext = Animation.easeOut(duration: 0.4).delay(0.6)
+        static let footer = Animation.easeOut(duration: 0.4).delay(0.9)
+    }
+
+    enum Marker {
+        static let revealScale: CGFloat = 0.4
+        static let spinner = Animation.timingCurve(0.55, 0.15, 0.45, 0.85, duration: 1).repeatForever(autoreverses: false)
+    }
+
+    enum ProgressSegment {
+        static let pulse = Animation.easeInOut(duration: 0.8).repeatForever(autoreverses: true)
+        static let dimmedOpacity = 0.45
+    }
+}
+
 /// How far the record has got, shown by the marker beside it in the side panel.
 enum AssistedOptOutRecordState: Equatable {
     case done
@@ -60,14 +160,14 @@ struct AssistedOptOutStepsPanel: View {
     let stop: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: PanelMetrics.sectionSpacing) {
             AssistedOptOutStatus(session: session)
             header
             if session.phase == .submitted {
                 AssistedOptOutSentCard(record: session.record, brokerName: session.broker.name)
-                    .assistedOptOutReveal(.easeOut(duration: 0.45).delay(0.1), offset: CGSize(width: 0, height: 10), scale: 0.98)
+                    .assistedOptOutReveal(PanelMotion.Sent.card, offset: PanelMotion.Sent.cardOffset, scale: PanelMotion.Sent.cardScale)
                 whatHappensNext
-                    .assistedOptOutReveal(.easeOut(duration: 0.4).delay(0.6), offset: CGSize(width: 0, height: 4))
+                    .assistedOptOutReveal(PanelMotion.Sent.whatHappensNext, offset: PanelMotion.textRiseOffset)
             } else {
                 AssistedOptOutRecordCard(session: session)
                 if session.isOnPrivateEmailStep, session.phase == .agentInControl || session.phase == .userTurn {
@@ -80,32 +180,31 @@ struct AssistedOptOutStepsPanel: View {
             Spacer(minLength: 0)
             footer
         }
-        .padding(16)
+        .padding(PanelMetrics.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(designSystemColor: .surfacePrimary, palette: palette))
     }
 
     private var header: some View {
-        HStack(alignment: session.phase == .submitted ? .center : .top, spacing: 8) {
+        HStack(alignment: session.phase == .submitted ? .center : .top, spacing: PanelMetrics.Header.iconSpacing) {
             if session.phase == .submitted {
                 Image("AssistedOptOutPaperPlane", bundle: .module)
                     .resizable()
-                    .frame(width: 44, height: 44)
+                    .frame(width: PanelMetrics.Header.iconSize, height: PanelMetrics.Header.iconSize)
                     .accessibilityHidden(true)
-                    .assistedOptOutReveal(.timingCurve(0.2, 0.9, 0.3, 1.2, duration: 0.7).delay(0.05),
-                                          offset: CGSize(width: -22, height: 18), rotation: .degrees(-14), scale: 0.7)
+                    .assistedOptOutReveal(PanelMotion.PaperPlane.animation, offset: PanelMotion.PaperPlane.offset,
+                                          rotation: PanelMotion.PaperPlane.rotation, scale: PanelMotion.PaperPlane.scale)
             }
-            VStack(alignment: .leading, spacing: session.phase == .submitted ? 2 : 6) {
+            VStack(alignment: .leading, spacing: session.phase == .failed ? PanelMetrics.Header.failedTextSpacing : PanelMetrics.Header.textSpacing) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 Text(subtitle)
-                    .font(.system(size: session.phase == .failed ? 14 : 12))
-                    .lineSpacing(session.phase == .failed ? 3 : 2)
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
             }
             .fixedSize(horizontal: false, vertical: true)
-            .assistedOptOutReveal(session.phase == .submitted ? .easeOut(duration: 0.5).delay(0.25) : nil, offset: CGSize(width: 0, height: 4))
+            .assistedOptOutReveal(session.phase == .submitted ? PanelMotion.Sent.header : nil, offset: PanelMotion.textRiseOffset)
             // The header stays on screen across phases; a new identity on submission lets it reveal again.
             .id(session.phase == .submitted)
         }
@@ -136,42 +235,39 @@ struct AssistedOptOutStepsPanel: View {
     }
 
     private var privateEmailNote: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: PanelMetrics.PrivateEmailNote.iconSpacing) {
             Image(nsImage: DesignSystemImages.Glyphs.Size16.emailLocked)
                 .renderingMode(.template)
                 .foregroundColor(Color(designSystemColor: .iconsSecondary, palette: palette))
                 .accessibilityHidden(true)
             Text(AssistedOptOutText.privateEmailNote(session.broker.name))
-                .font(.system(size: 12))
-                .lineSpacing(2)
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, PanelMetrics.PrivateEmailNote.horizontalInset)
     }
 
     private var whatHappensNext: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: PanelMetrics.Header.textSpacing) {
             Text(AssistedOptOutText.whatHappensNext)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.title3.weight(.semibold))
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             Text(AssistedOptOutText.followUp(session.broker.name))
-                .font(.system(size: 12))
-                .lineSpacing(2)
-                .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
+                .font(.callout)
+                .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var feedbackBox: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(spacing: PanelMetrics.Feedback.spacing) {
+            HStack(spacing: PanelMetrics.Feedback.spacing) {
                 Image(nsImage: DesignSystemImages.Color.Size24.feedback)
                     .accessibilityHidden(true)
                 Text(AssistedOptOutText.experimentalNote)
-                    .font(.system(size: 12))
-                    .lineSpacing(2)
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,14 +276,14 @@ struct AssistedOptOutStepsPanel: View {
                 openURL(DataBrokerProtectionNotificationCommand.showFeedbackForm.url)
             } label: {
                 Text(AssistedOptOutText.sendFeedback)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.body)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(DismissActionButtonStyle(topPadding: 5.5, bottomPadding: 5.5, pillShape: true,
+            .buttonStyle(DismissActionButtonStyle(topPadding: PanelMetrics.Buttons.verticalPadding, bottomPadding: PanelMetrics.Buttons.verticalPadding, pillShape: true,
                                                  stateColors: .assistedOptOutDismiss(palette: palette)))
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
+        .padding(PanelMetrics.Card.padding)
+        .background(RoundedRectangle(cornerRadius: PanelMetrics.Card.cornerRadius).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
     }
 
     @ViewBuilder
@@ -196,48 +292,48 @@ struct AssistedOptOutStepsPanel: View {
         case .ready:
             EmptyView()
         case .submitted:
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: PanelMetrics.sectionSpacing) {
                 feedbackBox
                 footerRow {
                     Button(action: close) { pillLabel(AssistedOptOutText.backToDashboard) }
-                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7.5, bottomPadding: 7.5,
+                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: PanelMetrics.Buttons.verticalPadding, bottomPadding: PanelMetrics.Buttons.verticalPadding,
                                                               stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
                 }
             }
-            .assistedOptOutReveal(.easeOut(duration: 0.4).delay(0.9), offset: CGSize(width: 0, height: 4))
+            .assistedOptOutReveal(PanelMotion.Sent.footer, offset: PanelMotion.textRiseOffset)
         case .failed:
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: PanelMetrics.sectionSpacing) {
                 feedbackBox
                 footerRow {
                     Button(action: close) { pillLabel(AssistedOptOutText.close) }
-                        .buttonStyle(DismissActionButtonStyle(topPadding: 7.5, bottomPadding: 7.5, pillShape: true,
+                        .buttonStyle(DismissActionButtonStyle(topPadding: PanelMetrics.Buttons.verticalPadding, bottomPadding: PanelMetrics.Buttons.verticalPadding, pillShape: true,
                                                              stateColors: .assistedOptOutDismiss(palette: palette)))
                     Button(action: session.begin) { pillLabel(AssistedOptOutText.tryAgain) }
-                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: 7.5, bottomPadding: 7.5,
+                        .buttonStyle(DefaultActionButtonStyle(enabled: true, topPadding: PanelMetrics.Buttons.verticalPadding, bottomPadding: PanelMetrics.Buttons.verticalPadding,
                                                               stateColors: .assistedOptOutAction(palette: palette), pillShape: true))
                 }
             }
         case .queued, .agentInControl, .userTurn:
             footerRow {
                 Button(action: stop) { pillLabel(AssistedOptOutText.stop) }
-                    .buttonStyle(DismissActionButtonStyle(topPadding: 7.5, bottomPadding: 7.5, pillShape: true,
+                    .buttonStyle(DismissActionButtonStyle(topPadding: PanelMetrics.Buttons.verticalPadding, bottomPadding: PanelMetrics.Buttons.verticalPadding, pillShape: true,
                                                          stateColors: .assistedOptOutDismiss(palette: palette)))
             }
         }
     }
 
     private func footerRow<Buttons: View>(@ViewBuilder buttons: () -> Buttons) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: PanelMetrics.Buttons.spacing) {
             Spacer(minLength: 0)
-            HStack(spacing: 8, content: buttons)
+            HStack(spacing: PanelMetrics.Buttons.spacing, content: buttons)
                 .fixedSize()
         }
     }
 
     private func pillLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: .semibold))
-            .padding(.horizontal, 4.5)
+            .font(.body)
+            .padding(.horizontal, PanelMetrics.Buttons.horizontalPadding)
     }
 }
 
@@ -255,34 +351,34 @@ private struct AssistedOptOutRecordCard: View {
         AssistedOptOutRecordRow(record: session.record, brokerName: session.broker.name, state: state) {
             if let stepTitle = session.currentStepTitle {
                 Text(stepLine(stepTitle))
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: stepLineColor, palette: palette))
-                    .padding(.top, 8)
+                    .padding(.top, PanelMetrics.Record.stepLineTopPadding)
             }
             if state != .failed {
                 AssistedOptOutProgressBar(count: session.steps.titles.count, current: session.currentStepIndex, state: state,
                                           isWaitingOnBroker: session.isOnLastStep)
-                    .padding(.top, 8)
+                    .padding(.top, PanelMetrics.Record.progressTopPadding)
             }
             if state == .userTurn {
                 Text(AssistedOptOutText.userInstruction)
-                    .font(.system(size: 12))
-                    .lineSpacing(2)
+                    .font(.callout)
                     .foregroundColor(Color(designSystemColor: colorScheme == .dark ? .textSecondary : .statusWarningContentPrimary, palette: palette))
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 10)
+                    .padding(.vertical, PanelMetrics.YourTurnNote.verticalPadding)
+                    .padding(.horizontal, PanelMetrics.YourTurnNote.horizontalPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(designSystemColor: colorScheme == .dark ? .statusWarningFillPrimary : .statusYellowTertiary, palette: palette), lineWidth: 1))
-                    .assistedOptOutEntrance(offsetY: 6, hasEntered: $turnHasEntered)
-                    .padding(.top, 12)
+                    .background(RoundedRectangle(cornerRadius: PanelMetrics.YourTurnNote.cornerRadius).fill(Color(designSystemColor: .statusWarningFillPrimary, palette: palette)))
+                    .overlay(RoundedRectangle(cornerRadius: PanelMetrics.YourTurnNote.cornerRadius).strokeBorder(Color(designSystemColor: colorScheme == .dark ? .statusWarningFillPrimary : .statusYellowTertiary, palette: palette), lineWidth: PanelMetrics.borderWidth))
+                    .assistedOptOutEntrance(offsetY: PanelMetrics.YourTurnNote.entranceOffset, hasEntered: $turnHasEntered)
+                    .padding(.top, PanelMetrics.YourTurnNote.topPadding)
             }
         }
-        .padding(16)
+        .padding(PanelMetrics.Card.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(designSystemColor: .containerBorderTertiary, palette: palette), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: PanelMetrics.Card.cornerRadius).fill(Color(designSystemColor: .surfaceTertiary, palette: palette)))
+        .overlay(RoundedRectangle(cornerRadius: PanelMetrics.Card.cornerRadius).strokeBorder(Color(designSystemColor: .containerBorderTertiary, palette: palette),
+                                                                                             lineWidth: PanelMetrics.borderWidth))
     }
 
     private var stepLineColor: DesignSystemColor {
@@ -316,18 +412,18 @@ private struct AssistedOptOutSentCard: View {
 
     var body: some View {
         AssistedOptOutRecordRow(record: record, brokerName: brokerName, state: .done, showsDetails: false,
-                                markerReveal: .spring(response: 0.38, dampingFraction: 0.55).delay(0.3)) {
+                                markerReveal: PanelMotion.Sent.marker) {
             Text(AssistedOptOutText.requestSent)
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
-                .assistedOptOutReveal(.easeOut(duration: 0.35).delay(0.4), offset: CGSize(width: -4, height: 0))
+                .assistedOptOutReveal(PanelMotion.Sent.requestSent, offset: PanelMotion.Sent.requestSentOffset)
         }
-        .padding(16)
+        .padding(PanelMetrics.Card.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(colorScheme == .dark ? Color(designSystemColor: .surfaceTertiary, palette: palette)
+        .background(RoundedRectangle(cornerRadius: PanelMetrics.Card.cornerRadius).fill(colorScheme == .dark ? Color(designSystemColor: .surfaceTertiary, palette: palette)
                                                                                   : RebrandingColor.Lilypad.lilypad0))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(colorScheme == .dark ? RebrandingColor.Lilypad.lilypad70 : RebrandingColor.Lilypad.lilypad20,
-                                                                 lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: PanelMetrics.Card.cornerRadius)
+            .strokeBorder(colorScheme == .dark ? RebrandingColor.Lilypad.lilypad70 : RebrandingColor.Lilypad.lilypad20, lineWidth: PanelMetrics.borderWidth))
     }
 }
 
@@ -343,18 +439,18 @@ private struct AssistedOptOutRecordRow<Status: View>: View {
     @ViewBuilder let status: () -> Status
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: PanelMetrics.Record.markerSpacing) {
             AssistedOptOutRecordMarker(state: state)
-                .frame(width: 24, height: 24)
-                .assistedOptOutReveal(markerReveal, scale: 0.4)
+                .frame(width: PanelMetrics.Record.markerSize, height: PanelMetrics.Record.markerSize)
+                .assistedOptOutReveal(markerReveal, scale: PanelMotion.Marker.revealScale)
                 .accessibilityLabel(state.accessibilityLabel)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PanelMetrics.Record.textSpacing) {
                 Text(record?.name ?? brokerName)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 if showsDetails, let details = AssistedOptOutText.recordDetails(location: record?.location, age: record?.age) {
                     Text(details)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                 }
                 status()
@@ -374,14 +470,14 @@ private struct AssistedOptOutProgressBar: View {
     let isWaitingOnBroker: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: PanelMetrics.Progress.segmentSpacing) {
             ForEach(0..<max(count, 1), id: \.self) { index in
                 if index == current && state == .running {
                     AssistedOptOutPulsingSegment(color: color(at: index))
                 } else {
-                    RoundedRectangle(cornerRadius: 2)
+                    RoundedRectangle(cornerRadius: PanelMetrics.Progress.segmentCornerRadius)
                         .fill(color(at: index))
-                        .frame(height: 3)
+                        .frame(height: PanelMetrics.Progress.segmentHeight)
                 }
             }
         }
@@ -417,10 +513,10 @@ struct AssistedOptOutBrokerLogo: View {
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: fillsCircle ? size : size * 0.55, height: fillsCircle ? size : size * 0.55)
+                    .frame(width: fillsCircle ? size : size * PanelMetrics.BrokerLogo.smallFaviconScale, height: fillsCircle ? size : size * PanelMetrics.BrokerLogo.smallFaviconScale)
             } else {
                 Text(broker.name.first.map(String.init) ?? "")
-                    .font(.system(size: size * 0.45, weight: .medium))
+                    .font(.system(size: size * PanelMetrics.BrokerLogo.initialScale, weight: .medium))
                     .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             }
         }
@@ -452,17 +548,17 @@ private struct AssistedOptOutErrorCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.headline)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
             Text(message)
-                .font(.system(size: 12))
-                .lineSpacing(2)
+                .font(.callout)
                 .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(.horizontal, PanelMetrics.ErrorCard.horizontalPadding)
+        .padding(.vertical, PanelMetrics.ErrorCard.verticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(designSystemColor: .destructiveGlowSecondary, palette: palette)))
+        .background(RoundedRectangle(cornerRadius: PanelMetrics.Card.cornerRadius).fill(Color(designSystemColor: .destructiveGlowSecondary, palette: palette)))
     }
 }
 
@@ -502,7 +598,7 @@ private struct AssistedOptOutRecordMarker: View {
     private func ring(_ color: DesignSystemColor) -> some View {
         Circle()
             .fill(Color(designSystemColor: .surfaceTertiary, palette: palette))
-            .overlay(Circle().strokeBorder(Color(designSystemColor: color, palette: palette), lineWidth: 2))
+            .overlay(Circle().strokeBorder(Color(designSystemColor: color, palette: palette), lineWidth: PanelMetrics.Record.markerRingWidth))
     }
 }
 
@@ -516,12 +612,12 @@ private struct AssistedOptOutRunningIndicator: View {
     var body: some View {
         Circle()
             .trim(from: 0, to: 0.25)
-            .stroke(Color(designSystemColor: .accentPrimary, palette: palette), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            .padding(1)
+            .stroke(Color(designSystemColor: .accentPrimary, palette: palette), style: StrokeStyle(lineWidth: PanelMetrics.Record.markerRingWidth, lineCap: .round))
+            .padding(PanelMetrics.Record.markerRingWidth / 2)
             .rotationEffect(.degrees(isSpinning ? 360 : 0))
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(.timingCurve(0.55, 0.15, 0.45, 0.85, duration: 1).repeatForever(autoreverses: false)) { isSpinning = true }
+                withAnimation(PanelMotion.Marker.spinner) { isSpinning = true }
             }
     }
 }
@@ -534,13 +630,13 @@ private struct AssistedOptOutPulsingSegment: View {
     @State private var isDimmed = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 2)
+        RoundedRectangle(cornerRadius: PanelMetrics.Progress.segmentCornerRadius)
             .fill(color)
-            .opacity(isDimmed ? 0.45 : 1)
-            .frame(height: 3)
+            .opacity(isDimmed ? PanelMotion.ProgressSegment.dimmedOpacity : 1)
+            .frame(height: PanelMetrics.Progress.segmentHeight)
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { isDimmed = true }
+                withAnimation(PanelMotion.ProgressSegment.pulse) { isDimmed = true }
             }
     }
 }
@@ -555,7 +651,7 @@ private struct AssistedOptOutEntranceModifier: ViewModifier {
         content
             .opacity(isAtStart ? 0 : 1)
             .offset(y: isAtStart ? offsetY : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: hasEntered)
+            .animation(reduceMotion ? nil : PanelMotion.entrance, value: hasEntered)
             .onAppear { hasEntered = true }
     }
 }

@@ -358,6 +358,23 @@ class CrashCollectionTests: XCTestCase {
         ])
     }
 
+    func testTerminationReasonPixelParameters_withValidValuesOutsideKnownListsReportsOther() {
+        let reason = "<RBSTerminateContext| domain:10 code:0x8BADF00D explanation:scene-destroy watchdog transgression: "
+            + "app<com.duckduckgo.mobile.ios(F1198407-B5B1-447A-88D4-BD7AF0864EFF)>:2524 exhausted CPU time allowance of 9.84 seconds\n"
+            + "ProcessVisibility: Suspended\n"
+            + "WatchdogEvent: scene-destroy\n"
+            + "WatchdogVisibility: Hidden\n"
+            + ") reportType:CrashLog>"
+
+        XCTAssertEqual(CrashCollection.terminationReasonPixelParameters(from: reason), [
+            .terminationReason: "domain10_0x8badf00d",
+            .watchdogEvent: "other",
+            .watchdogLimit: "cpu",
+            .processVisibility: "other",
+            .watchdogVisibility: "other"
+        ])
+    }
+
     func testTerminationReasonPixelParameters_neverIncludeIdentifiersFromTheReason() {
         let reasons = [
             TerminationReasons.sceneUpdateWallClock,
@@ -377,17 +394,27 @@ class CrashCollectionTests: XCTestCase {
     func testPixelTerminationReason_keepsOnlyNamespaceAndCode() {
         XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "Namespace SPRINGBOARD, Code 0x8badf00d"), "springboard_0x8badf00d")
         XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "Namespace RUNNINGBOARD, Code 0xDEAD10CC"), "runningboard_0xdead10cc")
-        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "Namespace SIGNAL, Code 9"), "signal_9")
+        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "Namespace SIGNAL, Code 0xb"), "signal_0xb")
         XCTAssertEqual(
-            CrashCollection.pixelTerminationReason(from: "Namespace FRONTBOARD, Code 0xc51bad03, process-launch watchdog transgression for user@example.com"),
-            "frontboard_0xc51bad03"
+            CrashCollection.pixelTerminationReason(from: "Namespace FOUNDATION, Code 0x1, uncaught exception for user@example.com"),
+            "foundation_0x1"
         )
     }
 
     func testPixelTerminationReason_keepsOnlyDomainAndCodeFromRunningBoardContext() {
         XCTAssertEqual(CrashCollection.pixelTerminationReason(from: TerminationReasons.sceneUpdateWallClock), "domain10_0x8badf00d")
-        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "<RBSTerminateContext| domain:15 code:0xDEAD10CC>"), "domain15_0xdead10cc")
-        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "<RBSTerminateContext| domain:1 code:2>"), "domain1_2")
+        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "<RBSTerminateContext| domain:10 code:0xC00010FF>"), "domain10_0xc00010ff")
+    }
+
+    func testPixelTerminationReason_withParseableReasonOutsideKnownList_reportsOther() {
+        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "Namespace SIGNAL, Code 9"), "other")
+        XCTAssertEqual(
+            CrashCollection.pixelTerminationReason(from: "Namespace FRONTBOARD, Code 0xc51bad03, process-launch watchdog transgression"),
+            "other"
+        )
+        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "Namespace GUARD, Code 0xa000000900000000"), "other")
+        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "<RBSTerminateContext| domain:15 code:0xDEAD10CC>"), "other")
+        XCTAssertEqual(CrashCollection.pixelTerminationReason(from: "<RBSTerminateContext| domain:1 code:2>"), "other")
     }
 
     func testPixelTerminationReason_withMissingOrUnparseableReason() {

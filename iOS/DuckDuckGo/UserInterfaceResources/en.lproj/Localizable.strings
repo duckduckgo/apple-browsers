@@ -118,6 +118,9 @@
 /* Confirmation message */
 "action.title.forgetAllDone" = "Tabs and data cleared";
 
+/* Browsing menu action to hide the browser toolbars */
+"action.title.hideToolbar" = "Hide Toolbars";
+
 /* Open in New Background Tab action */
 "action.title.newBackgroundTabForUrl" = "Open in Background";
 
@@ -546,6 +549,12 @@
 
 /* Title for the reasoning mode in the Duck.ai reasoning picker */
 "aichat.reasoning.reasoning.title" = "Reasoning";
+
+/* Shown briefly below the Duck.ai input when files shared to it from the system share sheet couldn't be added to the chat, for example because they couldn't be read */
+"aichat.shareSheet.filesNotAttached" = "Couldn’t attach files";
+
+/* Subtitle of the Duck.ai input footer card shown when files shared from the system share sheet moved the chat off a model that supports Zero Provider Visibility. %@ is that model's short name, such as 'Gemma' */
+"aichat.shareSheet.modelSwitch.privacyPreserving.subtitle" = "%@ can't read these files. Zero Provider Visibility won't apply until you switch back.";
 
 /* Primary button of the sync promo card shown above the Duck.ai recent chats list. */
 "aiChat.syncPromo.button" = "Sync With Another Device";
@@ -4015,6 +4024,12 @@ https://duckduckgo.com/mac";
 /* Title for the new address bar picker modal */
 "new.address.bar.picker.title" = "Address bar option";
 
+/* Button on the no-connection error page that opens games that work offline */
+"offline-games.play" = "Play a game?";
+
+/* Title of the screen that lists games that work offline */
+"offline-games.title" = "Games";
+
 /* Display title for Duck.ai in our address bar */
 "omnibar.full-ai-chat-mode.display.title" = "Duck.ai";
 
@@ -4253,13 +4268,13 @@ https://duckduckgo.com/mac";
 "onboarding.personalization.adBlocking.youTubeAdBlocking.title" = "Block video ads on YouTube";
 
 /* Primary button to open new tabs with AI chat on the onboarding address bar toggle mode personalization screen. */
-"onboarding.personalization.addressBarToggle.cta.primary" = "Open tabs with AI chat";
+"onboarding.personalization.addressBarToggle.cta.primary" = "Open Tabs With AI Chat";
 
 /* Secondary button to dismiss the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.cta.secondary" = "Not Now";
 
 /* Footer of the onboarding address bar toggle mode personalization screen. 'Search' refers to the Search option of the address bar Search/Duck.ai toggle and should match its translation. */
-"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap";
+"onboarding.personalization.addressBarToggle.footer" = "You can switch to Search with one tap.";
 
 /* Title of the onboarding address bar toggle mode personalization screen. */
 "onboarding.personalization.addressBarToggle.title" = "Want new tabs to open with AI chat?";
@@ -5402,7 +5417,7 @@ Take back control of your personal information with the browser designed for dat
 "settings.translations.ask.to.translate.footer" = "You can also translate pages from the browser menu.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo privately translates pages on your device in a few languages.";
+"settings.translations.description.accuracy" = "DuckDuckGo privately translates pages on your device in a few languages. Translations may not always be accurate.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Language Packs";
@@ -5574,6 +5589,9 @@ Take back control of your personal information with the browser designed for dat
 
 /* Subtitle in header when the subscription has been cancelled but is still active until it expires */
 "subscription.expiring" = "Expiring";
+
+/* Text in the Subscription Settings header when the subscription has been cancelled but is still active until it expires. Parameter is the expiration date. This reads as 'Your subscription will expire on (date).' */
+"subscription.expiring.header.caption" = "Your subscription will expire on %@.";
 
 /* FAQ Button */
 "subscription.faq" = "FAQs and Support";
@@ -5839,9 +5857,6 @@ Take back control of your personal information with the browser designed for dat
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Sync bookmarks with your desktop app too?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "No account needed. End-to-end encryption means nobody but you can see your bookmarks, not even us.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "End-to-end encrypted. Nobody can see your bookmarks, not even us.";
 
@@ -5850,9 +5865,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Dismiss sync promotion";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Set Up Sync";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Sync & Back Up Your Credit Cards";
@@ -5865,9 +5877,6 @@ Take back control of your personal information with the browser designed for dat
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Sync passwords with your desktop app too?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "No account needed. End-to-end encryption means nobody but you can see your passwords, not even us.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "End-to-end encrypted. Nobody can see your passwords, not even us.";
@@ -6115,7 +6124,10 @@ Take back control of your personal information with the browser designed for dat
 /* Browsing menu item that reloads a translated web page in its original language */
 "translation.menu.show-original" = "Show Original Page";
 
-/* Browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Translate Page";
+
+/* What VoiceOver reads for the browsing menu item that translates the current web page, e.g. Translate Page (English). %@ is the language it will be translated to, shown on its own so its form never has to change */
 "translation.menu.translate-page.language" = "Translate Page (%@)";
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */

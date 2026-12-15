@@ -27,7 +27,6 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
             systemSettings: SystemSettings(rows: []),
             getStarted: GetStarted(options: [])
         ),
-        exclude: [],
         steps: [],
         order: "",
         env: "environment",
@@ -134,6 +133,11 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
 
     func stepShown(step: OnboardingSteps) {
         shownStep = step
+    }
+
+    var nextSteps: [String?] = []
+    func nextStep(_ next: String?) {
+        nextSteps.append(next)
     }
 
     func reportException(with param: [String: String]) {

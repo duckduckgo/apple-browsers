@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Du kannst Seiten auch über das Browsermenü übersetzen.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo übersetzt Seiten auf deinem Gerät in einigen Sprachen, ohne deine Privatsphäre zu beeinträchtigen.";
+"settings.translations.description.accuracy" = "DuckDuckGo übersetzt Seiten auf deinem Gerät in einigen Sprachen, ohne deine Privatsphäre zu beeinträchtigen. Übersetzungen sind möglicherweise nicht immer korrekt.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Sprachpakete";
@@ -6070,9 +6070,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Lesezeichen auch mit deiner Desktop-App synchronisieren?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Kein Konto erforderlich. Ende-zu-Ende-Verschlüsselung bedeutet, dass niemand außer dir deine Lesezeichen sehen kann, nicht einmal wir.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Ende-zu-Ende-verschlüsselt. Niemand kann deine Lesezeichen sehen, nicht einmal wir.";
 
@@ -6081,9 +6078,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Synchronisierungs-Werbung verwerfen";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Sync einrichten";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Kreditkarten synchronisieren und sichern";
@@ -6096,9 +6090,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Passwörter auch mit deiner Desktop-App synchronisieren?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Kein Konto erforderlich. Ende-zu-Ende-Verschlüsselung bedeutet, dass niemand außer dir deine Passwörter sehen kann, nicht einmal wir.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Ende-zu-Ende-verschlüsselt. Niemand kann deine Passwörter sehen, nicht einmal wir.";
@@ -6357,6 +6348,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Wird übersetzt …";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Seite übersetzen";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

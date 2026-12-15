@@ -1,20 +1,13 @@
 {
     "page-translation_offer_banner-shown": {
-        "description": "The translation banner appears on a page detected in a language the user doesn't read, offering to translate it on the device.",
+        "description": "The translation banner appears on a page detected in a language the user doesn't read, offering to translate it on the device. Sent at most once a day per device, not on every page load.",
         "owners": ["hassaanelgarem"],
         "triggers": ["impression"],
-        "suffixes": ["daily_count", "platform", "form_factor"],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "pair",
-                "description": "The manifest's language pair id, source then target language code, such as es-en.",
-                "type": "string"
-            }
-        ]
+        "suffixes": ["daily", "platform", "form_factor"],
+        "parameters": ["appVersion"]
     },
     "page-translation_offer_not-offered": {
-        "description": "A loaded page gets no translation offer, in the banner or the menu, because there's no language pair for its language or its language couldn't be detected reliably. Pages in the user's first language aren't counted.",
+        "description": "Sent when a loaded page gets no translation offer, in the banner or the menu, because there's no language pair for its language or its language couldn't be detected reliably. It isn't sent on every page load: pages that get an offer and pages in the user's first language don't send it.",
         "owners": ["hassaanelgarem"],
         "triggers": ["page_load"],
         "suffixes": ["daily_count", "platform", "form_factor"],
@@ -59,32 +52,11 @@
         ]
     },
     "page-translation_download-sheet_shown": {
-        "description": "The Download Language Pack sheet appears after the user asks to translate a page whose language pack isn't installed. Sheet dismissals are this minus page-translation_download-sheet_confirmed.",
+        "description": "The Download Language Pack sheet appears after the user asks to translate a page whose language pack isn't installed. Sheet dismissals are this minus page-translation_translate_started with downloaded=true.",
         "owners": ["hassaanelgarem"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "pair",
-                "description": "The manifest's language pair id, such as es-en.",
-                "type": "string"
-            }
-        ]
-    },
-    "page-translation_download-sheet_confirmed": {
-        "description": "The user taps Download and Translate on the Download Language Pack sheet.",
-        "owners": ["hassaanelgarem"],
-        "triggers": ["user_interaction"],
-        "suffixes": ["daily_count", "platform", "form_factor"],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "pair",
-                "description": "The manifest's language pair id, such as es-en.",
-                "type": "string"
-            }
-        ]
+        "parameters": ["appVersion"]
     },
     "page-translation_show-original": {
         "description": "The user taps Show Original Page in the browsing menu to revert a translated page.",

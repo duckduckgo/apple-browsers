@@ -261,6 +261,7 @@ public extension DesignSystemImages {
             public static var expand: DesignSystemImage { .init(resource: .expand16) }
             public static var export: DesignSystemImage { .init(resource: .export16) }
             public static var exportRight: DesignSystemImage { .init(resource: .exportRight16) }
+            public static var extensions: DesignSystemImage { .init(resource: .extensions16) }
             public static var eye: DesignSystemImage { .init(resource: .eye16) }
             public static var eyeClosed: DesignSystemImage { .init(resource: .eyeDisable16) }
             public static var favorite: DesignSystemImage { .init(resource: .favorite16) }
@@ -368,6 +369,8 @@ public extension DesignSystemImages {
             public static var shieldBlocked: DesignSystemImage { .init(resource: .shieldBlocked16) }
             public static var shieldCheck: DesignSystemImage { .init(resource: .shieldCheck16) }
             public static var sidebar: DesignSystemImage { .init(resource: .sidebar16) }
+            public static var sidebarLeftClose: DesignSystemImage { .init(resource: .sidebarLeftClose16) }
+            public static var sidebarLeftOpen: DesignSystemImage { .init(resource: .sidebarLeftOpen16) }
             public static var sidebarSearch: DesignSystemImage { .init(resource: .sidebarSearch16) }
             public static var siteBreakage: DesignSystemImage { .init(resource: .siteBreakage16) }
             public static var skipRecolorable: DesignSystemImage { .init(resource: .skipRecolorable16) }
@@ -662,6 +665,8 @@ public extension DesignSystemImages {
             public static var sheet: DesignSystemImage { .init(resource: .sheet24) }
             public static var sheetOpen: DesignSystemImage { .init(resource: .sheetOpen24) }
             public static var shortcut: DesignSystemImage { .init(resource: .shortcut24) }
+            public static var sidebarClosed: DesignSystemImage { .init(resource: .sidebarClosed24) }
+            public static var sidebarOpen: DesignSystemImage { .init(resource: .sidebarOpen24) }
             public static var sortAccending: DesignSystemImage { .init(resource: .sortAccending24) }
             public static var stopSolid: DesignSystemImage { .init(resource: .stopSolid24) }
             public static var stopSquare: DesignSystemImage { .init(resource: .stopSquare24) }

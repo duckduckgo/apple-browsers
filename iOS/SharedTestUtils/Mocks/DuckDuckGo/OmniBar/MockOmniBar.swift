@@ -42,7 +42,9 @@ final class MockOmniBar: OmniBar {
     func updateQuery(_ query: String?) { }
     func refreshText(forUrl url: URL?, forceFullURL: Bool) { }
     var onBeginEditing: (() -> Void)?
+    private(set) var beginEditingTextEntryModes: [TextEntryMode?] = []
     func beginEditing(animated: Bool, forTextEntryMode textEntryMode: TextEntryMode?) {
+        beginEditingTextEntryModes.append(textEntryMode)
         onBeginEditing?()
     }
     func endEditing() { }

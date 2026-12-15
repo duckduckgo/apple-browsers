@@ -5621,7 +5621,7 @@
 "settings.translations.ask.to.translate.footer" = "Voit myös kääntää sivuja selaimen valikosta.";
 
 /* Translations settings header description */
-"settings.translations.description" = "DuckDuckGo kääntää sivuja yksityisesti laitteellasi muutamalla kielellä.";
+"settings.translations.description.accuracy" = "DuckDuckGo kääntää sivuja yksityisesti laitteellasi muutamalla kielellä. Käännökset eivät välttämättä aina ole tarkkoja.";
 
 /* Translations settings section header listing downloaded language packs */
 "settings.translations.language.packs" = "Kielipaketit";
@@ -6070,9 +6070,6 @@
 /* Title for the Sync Promotion banner on the Bookmarks screen, shown when Sync is on but only this device is connected */
 "sync.promo.bookmarks.another-device.title" = "Synkronoidaanko kirjanmerkit myös työpöytäsovelluksesi kanssa?";
 
-/* Message for the Sync Promotion banner when user has bookmarks that can be synced */
-"sync.promo.bookmarks.message" = "Tiliä ei tarvita. Päästä päähän -salaus tarkoittaa, että sinun lisäksesi kukaan muu ei näe kirjanmerkkejäsi, emme edes me.";
-
 /* Message for the redesigned Sync Promotion banner on the Bookmarks screen */
 "sync.promo.bookmarks.redesign.message" = "Päästä päähän salattu. Kukaan ei voi nähdä kirjanmerkkejäsi, emme edes me.";
 
@@ -6081,9 +6078,6 @@
 
 /* Accessibility label for the close button on the Sync Promotion banner */
 "sync.promo.close.accessibility.label" = "Hylkää synkronointitarjous";
-
-/* Title for a button in the Sync Promotion banner to set up Sync */
-"sync.promo.confirm.action" = "Määritä synkronointi";
 
 /* Title for the Sync Promotion banner */
 "sync.promo.credit-cards.title" = "Synkronoi ja varmuuskopioi luottokorttisi";
@@ -6096,9 +6090,6 @@
 
 /* Title for the Sync Promotion banner on the Passwords screen, shown when Sync is on but only this device is connected */
 "sync.promo.passwords.another-device.title" = "Synkronoidaanko salasanat myös työpöytäsovelluksesi kanssa?";
-
-/* Message for the Sync Promotion banner when user has passwords that can be synced */
-"sync.promo.passwords.message" = "Tiliä ei tarvita. Päästä päähän -salaus tarkoittaa, että sinun lisäksesi kukaan muu ei näe salasanojasi, emme edes me.";
 
 /* Message for the redesigned Sync Promotion banner on the Passwords screen */
 "sync.promo.passwords.redesign.message" = "Päästä päähän salattu. Kukaan ei näe salasanojasi, emme edes me.";
@@ -6357,6 +6348,9 @@
 
 /* Browsing menu item shown, disabled, while the current web page is being translated */
 "translation.menu.translating" = "Käännetään…";
+
+/* Browsing menu item that translates the current web page. The language it translates to is shown next to it */
+"translation.menu.translate-page" = "Käännä sivu";
 
 /* No comment provided by engineer. */
 "UIAlert" = "UIAlert";

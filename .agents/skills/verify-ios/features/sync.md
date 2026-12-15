@@ -49,18 +49,17 @@ picks between two versions of some texts and of when the passcode is asked; ever
   Desktop Passwords" (iOS 18.2 and later; older iOS has "Import Passwords" open the same screen), then "How to Sync
   Desktop Passwords" > "Sync With Desktop" opens the Sync & Backup screen. The empty passwords list has the same "Sync
   Desktop Passwords" action. Driven on both.
-- **Promos.** Each opens Sync & Backup; the redesigned ones (`syncPromotionRedesign`, on by default) also start "Sync This
-  Device" for the user, so the "Sync This Device Only" prompt appears. Driven on both: the standard bookmarks promo
-  (`syncPromotionRedesign` pinned off), and with an aged install the redesigned bookmarks promo and "sync another
-  device" in the bookmarks list. Age the install with the launch-profile key `debug.daysSinceInstall` (for example 8)
+- **Promos.** Each opens Sync & Backup; the bookmarks and passwords setup promos also start "Sync This Device" for the
+  user, so the "Sync This Device Only" prompt appears. Driven on both, with an aged install: the bookmarks promo and
+  "sync another device" in the bookmarks list. Age the install with the launch-profile key `debug.daysSinceInstall` (for example 8)
   in `PROFILE`. `fresh_start` applies it, but a fresh install's first statistics request then resets the install date
   to today, so relaunch once more with `ios.launch()`, which reapplies `PROFILE`. If that first request is still in
   flight at the relaunch, it can reset the date again: check Remote Messaging's "Days Since Installed", or relaunch
   again when a promo is missing. An aged install also gets launch prompts to answer first: "Set As Default Browser" (Don't Ask
   Again) and the subscription's "Did you know?" (No thanks). What each promo needs:
-  - Bookmarks list header: sync off, `syncPromotionBookmarks` on, at least one bookmark, not dismissed, and with the
-    redesign an install older than 3 days. Hidden while editing, searching or inside a folder. Standard: "Sync & Back Up
-    Your Bookmarks", "Set Up Sync" / "No Thanks"; redesigned: "Start Syncing" and an X ("Dismiss sync promotion").
+  - Bookmarks list header: sync off, `syncPromotionBookmarks` on, at least one bookmark, not dismissed, and an install
+    older than 3 days. Hidden while editing, searching or inside a folder. "Sync & Back Up Your Bookmarks", "Start
+    Syncing" and an X ("Dismiss sync promotion").
   - Passwords list header: the same with `syncPromotionPasswords` and at least one saved login. It yields to the
     survey and the import promo. "Sync & Back Up Your Passwords". Not driven: it needs a saved login.
   - "Sync another device" (bookmarks and passwords lists): sync on, `syncPromotionSyncAnotherDevice` on, fewer than 2
@@ -150,8 +149,8 @@ Steps (in `lib/verify_ios/steps.py`; quirks in [shared steps](./shared-steps.md)
 Worked proofs (kept with the evidence, not committed): `sync_backup_manage` (environment, invalid code, backup, copy,
 PDF, devices, favorites, rename, turn off and delete), `sync_recover` (remove this device, reinstall, recover),
 `sync_pair` (pair with the other simulator, recorded on both; the switch-account alert; remove the other device),
-`sync_entry_points` (Passwords & Autofill link, standard bookmarks promo), `sync_promos_aged` (redesigned bookmarks
-promo and "sync another device", with `debug.daysSinceInstall`).
+`sync_entry_points` (Passwords & Autofill link), `sync_promos_aged` (bookmarks promo and "sync another device", with
+`debug.daysSinceInstall`).
 
 Already covered elsewhere: Maestro `.maestro/sync_tests/` 01 to 06 (create, login with a code, recover, data sync,
 delete). They run against production with the CI recovery code; don't copy their environment.
@@ -191,8 +190,7 @@ delete). They run against production with the CI recovery code; don't copy their
   PROFILE = {**steps.SYNC_DEV_PROFILE, "internalUser": True, "privacyConfigURL": steps.serve("privacy-config.json", CONFIG)}
   ```
 
-  Each launch waits until the app logs `CONFIG_OVERRIDE_APPLIED` for that URL. Pin `syncPromotionRedesign` off in
-  `FLAGS` to get the standard design, which has no install-age rule.
+  Each launch waits until the app logs `CONFIG_OVERRIDE_APPLIED` for that URL.
 - **A removed device's account outlives it.** "Sync This Device" off and Remove Device keep the account on the server;
   only Turn Off with "Also delete server data?" deletes it.
 - **The switch-account alert closes itself.** `promptToSwitchAccounts`

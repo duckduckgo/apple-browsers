@@ -439,9 +439,7 @@ final class UTIAttachmentController {
             hideUnsupportedAttachmentsForSelectedModel()
             return
         }
-        let wereHidden = hiddenAttachments
-        hiddenAttachments = []
-        wereHidden.forEach(view.addAttachment)
+        restoreHiddenAttachments()
         let policy = environment.policy()
         let unsupportedAttachments = view.currentAttachments().filter { attachment in
             policy.isAttachmentSupported(attachment) == false
@@ -453,6 +451,15 @@ final class UTIAttachmentController {
         }
         revalidateInvalidAttachmentsForSelectedModel()
         syncValidationErrorForCurrentMode()
+    }
+
+    /// Puts attachments hidden by the selected model back on the bar.
+    func restoreHiddenAttachments() {
+        guard !hiddenAttachments.isEmpty else { return }
+        let wereHidden = hiddenAttachments
+        hiddenAttachments = []
+        wereHidden.forEach(view.addAttachment)
+        updateAttachButtonPresentation()
     }
 
     /// Unsupported attachments leave the bar but stay in the draft; switching back to a capable model restores them.

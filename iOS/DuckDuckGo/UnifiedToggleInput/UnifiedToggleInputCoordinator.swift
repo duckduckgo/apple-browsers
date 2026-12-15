@@ -267,7 +267,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private var attachmentsRetainedForDismiss: [UnifiedToggleInputAttachment]?
     /// Tab documents that passed the file checks, so the next one counts them.
     private var tabDocuments: [UUID: AIChatAttachmentValidator.FileDescriptor] = [:]
-    private lazy var isAttachmentErrorFooterShown = isAttachmentErrorFooterEnabled
+    private var isAttachmentErrorFooterShown: Bool
     /// Whether attachments are being put back from saved state, which is not the user adding one.
     private(set) var isRestoringAttachments = false
     private var isPerformingDismissCleanup: Bool { textModel.isPerformingDismissCleanup }
@@ -550,6 +550,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         self.isToggleEnabled = isToggleEnabled
         self.hidesToggleOnDuckAITab = hidesToggleOnDuckAITab
         self.featureFlagger = featureFlagger
+        self.isAttachmentErrorFooterShown = featureFlagger.isFeatureOn(.aiChatPageContextErrors)
         self.tabSwitcherMenusFeature = AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
         let newChatHintsFeature = newChatHintsFeature ?? NewChatHintsFeature(featureFlagger: featureFlagger)
         self.newChatHintsFeature = newChatHintsFeature
@@ -1689,6 +1690,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         isAttachmentErrorFooterShown = isAttachmentErrorFooterEnabled
         if !isAttachmentErrorFooterShown {
             footerController?.attachmentErrors.reset()
+            attachmentController.restoreHiddenAttachments()
         } else {
             viewController.clearAttachmentValidationError()
         }

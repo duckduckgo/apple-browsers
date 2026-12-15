@@ -334,6 +334,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     private struct PageErrorReport {
         let failure: AIChatTabReadFailure
+        let error: String
+        let reason: String
         let tabCount: Int
 
         var text: String {
@@ -1644,7 +1646,7 @@ final class AIChatOmnibarContainerViewController: NSViewController {
     private func reportPageErrorIfShown(_ shownText: String?, isVisible: Bool) {
         guard omnibarController.surface == .addressBar, isVisible, let shownText,
               let report = pendingPageErrorReports.removeValue(forKey: shownText) else { return }
-        omnibarController.pixelHandler.fire(.pageContextErrorShown(report.failure, tabCount: report.tabCount))
+        omnibarController.pixelHandler.fire(.pageContextErrorShown(error: report.error, reason: report.reason, tabCount: report.tabCount))
     }
 
     // MARK: - Terms of Service disclaimer
@@ -2798,8 +2800,12 @@ final class AIChatOmnibarContainerViewController: NSViewController {
             guard let self else { return }
             // The failed tab is never among the chips, so it is counted on top of them.
             if let failure {
-                let report = PageErrorReport(failure: failure, tabCount: self.omnibarController.activeTabAttachments.count + 1)
-                pendingPageErrorReports[report.text] = report
+                // A rejected PDF already fired `fileValidationFailed`; this pixel has no value for it.
+                if let pixel = failure.pageErrorPixel {
+                    let report = PageErrorReport(failure: failure, error: pixel.error, reason: pixel.reason,
+                                                 tabCount: self.omnibarController.activeTabAttachments.count + 1)
+                    pendingPageErrorReports[report.text] = report
+                }
             } else {
                 pendingPageErrorReports.removeAll()
             }

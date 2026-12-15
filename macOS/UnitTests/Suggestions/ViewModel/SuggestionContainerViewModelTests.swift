@@ -525,24 +525,24 @@ final class SuggestionContainerViewModelTests: XCTestCase {
 extension SuggestionContainerViewModelTests {
 
     func testWhenThePromoHasAnOffer_ThenThePromoRowIsFirst() async throws {
-        let offer = try await showPromoWithSuggestions().offer
+        let promoRow = try await showPromoWithSuggestions().row
 
-        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoOffer, offer)
+        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoRow, promoRow)
         XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 3)
-        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .passwordManagerPromo(offer))
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), promoRow)
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 1), .suggestion(index: 0))
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 2), .suggestion(index: 1))
     }
 
     func testWhenThePromoStartsShowingAfterTheSuggestionsLoaded_ThenThePromoRowAppearsAndTheSelectionFollows() async throws {
-        let (extensionsPromo, offer) = try setUpPromo()
+        let (extensionsPromo, promoRow) = try setUpPromo()
         loadSuggestions()
         suggestionContainerViewModel.select(at: 1)
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
 
         await show(extensionsPromo)
 
-        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .passwordManagerPromo(offer))
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), promoRow)
         XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 2)
         XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 1)
     }
@@ -568,11 +568,11 @@ extension SuggestionContainerViewModelTests {
     }
 
     func testWhenThePromoRowIsShown_ThenSelectingNextAndPreviousGoesThroughIt() async throws {
-        let offer = try await showPromoWithSuggestions().offer
+        let promoRow = try await showPromoWithSuggestions().row
         XCTAssertTrue(suggestionContainerViewModel.isSelectableRow(0))
 
         suggestionContainerViewModel.selectNextIfPossible()
-        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, .passwordManagerPromo(offer))
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, promoRow)
         XCTAssertNil(suggestionContainerViewModel.selectedSuggestionViewModel)
 
         suggestionContainerViewModel.selectNextIfPossible()
@@ -595,7 +595,7 @@ extension SuggestionContainerViewModelTests {
 
         let result = await showing.value
         XCTAssertEqual(result, .ignored())
-        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoOffer)
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoRow)
         XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 2)
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
         XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 1)
@@ -608,7 +608,7 @@ extension SuggestionContainerViewModelTests {
 
         loadSuggestions()
 
-        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoOffer)
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoRow)
         XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 2)
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
     }
@@ -618,11 +618,11 @@ extension SuggestionContainerViewModelTests {
 
         loadSuggestions()
 
-        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoOffer)
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoRow)
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
     }
 
-    func testWhenThePromoOffersTheMatchedPasswordManager_ThenTheOfferCarriesTheBrowserItWasDetectedIn() async throws {
+    func testWhenThePromoOffersTheMatchedPasswordManager_ThenThePromoRowCarriesTheBrowserItWasDetectedIn() async throws {
         let decider = MockPasswordManagerPromoOfferDecider()
         let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher())
         let onePassword = try makeViewModel(extensionsPromo: extensionsPromo)
@@ -632,7 +632,7 @@ extension SuggestionContainerViewModelTests {
 
         loadSuggestions()
 
-        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoOffer, PasswordManagerAddressBarOffer(listing: onePassword, detectedIn: .chrome))
+        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoRow, .passwordManagerPromo(onePassword, detectedIn: .chrome))
     }
 
     private func loadSuggestions(_ result: SuggestionResult = .phrases("1password", "1password login")) {
@@ -665,18 +665,18 @@ extension SuggestionContainerViewModelTests {
     }
 
     @discardableResult
-    private func setUpPromo() throws -> (ExtensionsPromoDelegate, PasswordManagerAddressBarOffer) {
+    private func setUpPromo() throws -> (ExtensionsPromoDelegate, SuggestionRowContent) {
         let promo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher())
         let listing = try makeViewModel(extensionsPromo: promo)
-        return (promo, PasswordManagerAddressBarOffer(listing: listing, detectedIn: nil))
+        return (promo, .passwordManagerPromo(listing, detectedIn: nil))
     }
 
     @discardableResult
-    private func showPromoWithSuggestions() async throws -> (offer: PasswordManagerAddressBarOffer, showing: Task<PromoResult, Never>) {
-        let (promo, offer) = try setUpPromo()
+    private func showPromoWithSuggestions() async throws -> (row: SuggestionRowContent, showing: Task<PromoResult, Never>) {
+        let (promo, promoRow) = try setUpPromo()
         let showing = await show(promo)
         loadSuggestions()
-        return (offer, showing)
+        return (promoRow, showing)
     }
 
     /// Returns once the promo queue is showing the promo.

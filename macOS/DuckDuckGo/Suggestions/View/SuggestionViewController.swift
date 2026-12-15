@@ -16,12 +16,14 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Cocoa
 import Combine
 import FeatureFlags_macOS
 import PrivacyConfig
 import History
 import Suggestions
+import WebExtensions
 
 protocol SuggestionViewControllerDelegate: AnyObject {
 
@@ -370,7 +372,7 @@ final class SuggestionViewController: NSViewController {
     }
 
     private func subscribeToPasswordManagerPromo() {
-        passwordManagerPromoCancellable = suggestionContainerViewModel.$passwordManagerPromoOffer
+        passwordManagerPromoCancellable = suggestionContainerViewModel.$passwordManagerPromoRow
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.displayNewSuggestions()
@@ -571,8 +573,8 @@ extension SuggestionViewController: NSTableViewDelegate {
             return makeSectionDividerView()
         }
 
-        if case .passwordManagerPromo(let offer) = rowContent {
-            return makePasswordManagerPromoView(for: offer)
+        if case .passwordManagerPromo(let listing, let browser) = rowContent {
+            return makePasswordManagerPromoView(for: listing, detectedIn: browser)
         }
 
         let cell = tableView.makeView(withIdentifier: SuggestionTableCellView.identifier,
@@ -602,14 +604,14 @@ extension SuggestionViewController: NSTableViewDelegate {
         return cell
     }
 
-    private func makePasswordManagerPromoView(for offer: PasswordManagerAddressBarOffer) -> NSView {
+    private func makePasswordManagerPromoView(for listing: ChromeWebStoreListing, detectedIn browser: DataImport.Source?) -> NSView {
         let cell = tableView.makeView(withIdentifier: PasswordManagerPromoSuggestionCellView.identifier,
                                       owner: self) as? PasswordManagerPromoSuggestionCellView ?? PasswordManagerPromoSuggestionCellView(frame: .zero)
         cell.setActionTarget(self,
                              openAction: #selector(confirmButtonAction(_:)),
                              dismissAction: #selector(passwordManagerPromoDismissAction(_:)))
         cell.theme = themeManager.theme
-        cell.display(offer)
+        cell.display(listing, detectedIn: browser)
         return cell
     }
 

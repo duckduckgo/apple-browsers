@@ -16,9 +16,11 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import Cocoa
 import DesignResourcesKitIcons
 import RemoteMessaging
+import WebExtensions
 
 /// Row above the address bar suggestions that offers to add a password manager extension.
 final class PasswordManagerPromoSuggestionCellView: NSTableCellView {
@@ -74,15 +76,15 @@ final class PasswordManagerPromoSuggestionCellView: NSTableCellView {
         closeButton.action = dismissAction
     }
 
-    func display(_ offer: PasswordManagerAddressBarOffer) {
-        titleTextField.stringValue = UserText.extensionsPromoAddressBarTitle(extensionName: offer.listing.shortName)
-        if let browser = offer.detectedIn {
-            subtitleTextField.stringValue = UserText.extensionsPromoInstallTitle(extensionName: offer.listing.shortName, browserName: browser.importSourceName)
+    func display(_ listing: ChromeWebStoreListing, detectedIn browser: DataImport.Source?) {
+        titleTextField.stringValue = UserText.extensionsPromoAddressBarTitle(extensionName: listing.shortName)
+        if let browser {
+            subtitleTextField.stringValue = UserText.extensionsPromoInstallTitle(extensionName: listing.shortName, browserName: browser.importSourceName)
         } else {
             subtitleTextField.stringValue = UserText.extensionsPromoAddressBarSubtitle
         }
 
-        displayIcon(from: offer.listing.iconURL)
+        displayIcon(from: listing.iconURL)
         applyTheme()
     }
 }

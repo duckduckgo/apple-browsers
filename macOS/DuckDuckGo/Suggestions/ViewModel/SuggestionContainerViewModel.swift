@@ -34,19 +34,12 @@ enum SuggestionListSection: Int, CaseIterable {
     case footer = 2
 }
 
-/// A password manager to promote above the address bar suggestions.
-struct PasswordManagerAddressBarOffer: Equatable {
-    let listing: ChromeWebStoreListing
-    /// The imported browser it was detected in, if any.
-    let detectedIn: DataImport.Source?
-}
-
 /// Represents the type of content to display in a suggestion row
 enum SuggestionRowContent: Equatable {
     /// The AI chat cell row (shown when the AI chat toggle and AI features are enabled)
     case aiChatCell
-    /// The password manager promo row, shown above the suggestions
-    case passwordManagerPromo(PasswordManagerAddressBarOffer)
+    /// The password manager promo row, shown above the suggestions, with the imported browser it was detected in, if any
+    case passwordManagerPromo(ChromeWebStoreListing, detectedIn: DataImport.Source?)
     /// A divider row between sections
     case sectionDivider
     /// A suggestion item at the given index
@@ -136,8 +129,8 @@ final class SuggestionContainerViewModel {
     private func buildRowContents() -> [SuggestionRowContent] {
         var contents: [SuggestionRowContent] = []
 
-        if let passwordManagerPromoOffer, numberOfSuggestions > 0 {
-            contents.append(.passwordManagerPromo(passwordManagerPromoOffer))
+        if let passwordManagerPromoRow, numberOfSuggestions > 0 {
+            contents.append(passwordManagerPromoRow)
         }
 
         for index in 0..<numberOfSuggestions {
@@ -172,7 +165,7 @@ final class SuggestionContainerViewModel {
 
     // MARK: - Password Manager Promo
 
-    @Published private(set) var passwordManagerPromoOffer: PasswordManagerAddressBarOffer?
+    @Published private(set) var passwordManagerPromoRow: SuggestionRowContent?
 
     @MainActor
     func dismissPasswordManagerPromo() {
@@ -183,33 +176,33 @@ final class SuggestionContainerViewModel {
         extensionsPromoCancellable = extensionsPromo?.visibleOfferPublisher
             .sink { [weak self] offer in
                 self?.visibleExtensionsPromoOffer = offer
-                self?.updatePasswordManagerPromoOffer()
+                self?.updatePasswordManagerPromoRow()
             }
     }
 
-    private func updatePasswordManagerPromoOffer() {
+    private func updatePasswordManagerPromoRow() {
         MainActor.assumeMainThread {
-            showPasswordManagerPromo(matchedPasswordManagerPromoOffer())
+            showPasswordManagerPromo(matchedPasswordManagerPromoRow())
         }
     }
 
     /// Nil, without matching, unless the extensions promo is showing.
     @MainActor
-    private func matchedPasswordManagerPromoOffer() -> PasswordManagerAddressBarOffer? {
+    private func matchedPasswordManagerPromoRow() -> SuggestionRowContent? {
         guard let visibleExtensionsPromoOffer, let userStringValue, let result = suggestionContainer.result,
               let listing = passwordManagerMatcher?.match(query: userStringValue, in: result) else { return nil }
 
         if case .install(listing, let browser) = visibleExtensionsPromoOffer {
-            return PasswordManagerAddressBarOffer(listing: listing, detectedIn: browser)
+            return .passwordManagerPromo(listing, detectedIn: browser)
         }
-        return PasswordManagerAddressBarOffer(listing: listing, detectedIn: nil)
+        return .passwordManagerPromo(listing, detectedIn: nil)
     }
 
-    private func showPasswordManagerPromo(_ offer: PasswordManagerAddressBarOffer?) {
-        guard offer != passwordManagerPromoOffer else { return }
+    private func showPasswordManagerPromo(_ row: SuggestionRowContent?) {
+        guard row != passwordManagerPromoRow else { return }
 
         let selectedRowContent = selectedRowContent
-        passwordManagerPromoOffer = offer
+        passwordManagerPromoRow = row
         invalidateRowContentsCache()
         // The promo row shifts the rows below it, so the selection follows its content, and goes with the promo row.
         if let selectedRowContent {
@@ -310,7 +303,7 @@ final class SuggestionContainerViewModel {
             .sink { [weak self] result in
                 guard let self else { return }
                 self.invalidateRowContentsCache()
-                self.updatePasswordManagerPromoOffer()
+                self.updatePasswordManagerPromoRow()
                 do {
                     try validateShouldSelectTopSuggestion(from: result)
                 } catch {

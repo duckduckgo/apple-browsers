@@ -61,6 +61,19 @@ public struct OnboardingBubbleView<Content: View>: View {
             content: content
         )
         .applyOnboardingShadow()
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: OnboardingBubbleWidthPreferenceKey.self, value: proxy.size.width)
+            }
+        )
+    }
+}
+
+/// Lets the contextual onboarding background centre the bubble on the screen.
+struct OnboardingBubbleWidthPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

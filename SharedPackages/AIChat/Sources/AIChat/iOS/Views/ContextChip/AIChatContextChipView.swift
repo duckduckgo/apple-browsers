@@ -67,7 +67,6 @@ public final class AIChatContextChipView: UIView {
     }
 
     private let style: Style
-    private let loadingAccessibility: (label: String, identifier: String)?
     private let faviconLayoutGuide = UILayoutGuide()
 
     private var faviconSize: CGFloat {
@@ -206,9 +205,8 @@ public final class AIChatContextChipView: UIView {
         self.init(style: .standalone, frame: frame)
     }
 
-    public init(style: Style, frame: CGRect = .zero, loadingAccessibility: (label: String, identifier: String)? = nil) {
+    public init(style: Style, frame: CGRect = .zero) {
         self.style = style
-        self.loadingAccessibility = loadingAccessibility
         super.init(frame: frame)
         setupUI()
         if style == .attachmentStrip {
@@ -338,8 +336,8 @@ private extension AIChatContextChipView {
             isUserInteractionEnabled = false
             chipTapRecognizer.isEnabled = false
             isAccessibilityElement = true
-            accessibilityIdentifier = loadingAccessibility?.identifier ?? "AIChat.ContextChip.Loading"
-            accessibilityLabel = loadingAccessibility?.label ?? UserText.askAboutPage
+            accessibilityIdentifier = "AIChat.ContextChip.Loading"
+            accessibilityLabel = UserText.askAboutPage
             accessibilityTraits = .none
 
         case .suggested:

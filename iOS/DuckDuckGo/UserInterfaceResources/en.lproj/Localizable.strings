@@ -3307,6 +3307,9 @@
 /* Toast shown after the user successfully adds an event from a .ics calendar link to their Apple Calendar */
 "ics.event-added-to-calendar" = "Event added to Apple Calendar";
 
+/* Message shown when Duck.ai cannot attach an image from the image menu */
+"imageMenu.attachFailed" = "Couldn’t attach image";
+
 /* Message shown when an image menu action cannot retrieve the image */
 "imageMenu.loadFailed" = "Couldn’t load the image";
 

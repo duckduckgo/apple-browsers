@@ -177,7 +177,7 @@ final class UTIFooterControllerTests: XCTestCase {
         sut.setEditing(true)
         sut.showLongPressImageFailure()
 
-        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuLoadFailed)
+        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuAttachFailed)
         sut.footerVisibilityChanged(visible: [.longPressImageFailure])
         sut.dismiss(.longPressImageFailure)
         sut.refresh()

@@ -511,7 +511,7 @@ final class UTIFooterController {
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
         if hasLongPressImageFailure {
-            let message = UTIFooterMessage(icon: .alert, title: UserText.imageMenuLoadFailed, subtitle: nil,
+            let message = UTIFooterMessage(icon: .alert, title: UserText.imageMenuAttachFailed, subtitle: nil,
                                            primaryAction: nil, isDismissible: true, titleStyle: .error)
             items.append(.init(id: .longPressImageFailure, message: message))
         }

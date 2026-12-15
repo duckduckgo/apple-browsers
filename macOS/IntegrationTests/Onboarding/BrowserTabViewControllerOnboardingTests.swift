@@ -556,7 +556,7 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
         // The inline High Five advances to the upsell after its visual dismissal.
         factory.performOnGotItPressed()
         factory.performOnDismiss()
-        XCTAssertEqual(factory.capturedType, .subscriptionUpsell)
+        XCTAssertEqual(factory.capturedType, .subscriptionUpsell(duckAI: false))
         XCTAssertEqual(factory.makeViewCallCount, presentationsBefore + 1)
         XCTAssertEqual(pixelReporter.gotItPressedDialog, .highFive)
         XCTAssertEqual(pixelReporter.dismissedDialog, .highFive)
@@ -576,20 +576,20 @@ final class BrowserTabViewControllerOnboardingTests: XCTestCase {
 
     @MainActor
     func testWhenDismissingUpsellThenLastDialogIsCleared() {
-        presentDialog(.subscriptionUpsell)
+        presentDialog(.subscriptionUpsell(duckAI: false))
         let presentationsBefore = factory.makeViewCallCount
 
         factory.performOnManualDismiss()
 
         XCTAssertNil(dialogProvider.lastDialog)
         XCTAssertEqual(factory.makeViewCallCount, presentationsBefore)
-        XCTAssertEqual(pixelReporter.manuallyDismissedDialog, .subscriptionUpsell)
-        XCTAssertEqual(pixelReporter.dismissedDialog, .subscriptionUpsell)
+        XCTAssertEqual(pixelReporter.manuallyDismissedDialog, .subscriptionUpsell(duckAI: false))
+        XCTAssertEqual(pixelReporter.dismissedDialog, .subscriptionUpsell(duckAI: false))
     }
 
     @MainActor
     func testWhenUpsellCTACompletesBeforeNavigationThenItIsNotPresentedAgain() throws {
-        presentDialog(.subscriptionUpsell)
+        presentDialog(.subscriptionUpsell(duckAI: false))
         let presentationsBefore = factory.makeViewCallCount
 
         factory.performOnGotItPressed()
@@ -733,7 +733,7 @@ class MockDialogsProvider: ContextualOnboardingDialogTypeProviding, ContextualOn
         case .tryFireButton:
             lastDialog = .highFive
         case .highFive:
-            lastDialog = .subscriptionUpsell
+            lastDialog = .subscriptionUpsell(duckAI: false)
         case .subscriptionUpsell:
             lastDialog = nil
         default:

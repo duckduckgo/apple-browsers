@@ -37,7 +37,7 @@ enum ContextualDialogType: Equatable {
     case tryFireButton
     case highFive
     case tryDuckAI
-    case subscriptionUpsell
+    case subscriptionUpsell(duckAI: Bool)
     case thatsDuckAI
 }
 

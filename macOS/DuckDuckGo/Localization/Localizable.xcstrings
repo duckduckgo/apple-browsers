@@ -33398,6 +33398,18 @@
         }
       }
     },
+    "contextual.onboarding.subscription-upsell.duckai.message" : {
+      "comment" : "Message of the onboarding screen promoting the optional paid subscription, shown after the user tried Duck.ai. GPT and Claude are brand names and must not be translated.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "We also offer a paid subscription featuring advanced AI models with higher chat limits from GPT and Claude, a secure VPN, and more."
+          }
+        }
+      }
+    },
     "contextual.onboarding.subscription-upsell.message" : {
       "comment" : "Message of the onboarding screen promoting the optional paid subscription. Text between single asterisks is rendered in bold; keep the asterisks in the translation.",
       "extractionState" : "extracted_with_value",

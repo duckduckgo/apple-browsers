@@ -32,6 +32,7 @@ extension OnboardingRebranding {
             static let arrowWidth: CGFloat = 28
         }
 
+        let message: String
         let acceptAction: () -> Void
         let declineAction: () -> Void
         let onManualDismiss: () -> Void
@@ -44,7 +45,7 @@ extension OnboardingRebranding {
                     arrowLength: Layout.arrowLength,
                     arrowWidth: Layout.arrowWidth,
                     content: {
-                        OnboardingSubscriptionUpsellDialogContent(acceptAction: acceptAction, declineAction: declineAction)
+                        OnboardingSubscriptionUpsellDialogContent(message: message, acceptAction: acceptAction, declineAction: declineAction)
                     }
                 )
                 .onboardingDismissable(onManualDismiss)
@@ -82,6 +83,7 @@ extension OnboardingRebranding {
             static let cancelButtonPressedBackgroundOpacity: Double = 0.2
         }
 
+        let message: String
         let acceptAction: () -> Void
         let declineAction: () -> Void
 
@@ -90,7 +92,7 @@ extension OnboardingRebranding {
                 orientation: .horizontalStack(alignment: .center),
                 title: NSAttributedString(string: UserText.ContextualOnboarding.onboardingSubscriptionUpsellTitle),
                 message: NSMutableAttributedString.attributedString(
-                    from: UserText.ContextualOnboarding.onboardingSubscriptionUpsellMessage,
+                    from: message,
                     fontSize: OnboardingDialogsContants.messageFontSize
                 )
             ) {

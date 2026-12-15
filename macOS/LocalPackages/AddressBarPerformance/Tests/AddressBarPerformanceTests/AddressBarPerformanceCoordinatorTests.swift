@@ -124,6 +124,7 @@ final class AddressBarPerformanceCoordinatorTests: XCTestCase {
         let pixels = capture.snapshot()
         XCTAssertEqual(pixels.count, 1)
         let pixel = pixels[0]
+        XCTAssertEqual(pixel.name, "m_mac_address-bar_render-perf_v2")
         XCTAssertEqual(pixel.charBasisPoints[1], 10_000)
         XCTAssertEqual(pixel.charBasisPoints.reduce(0, +), 10_000)
         XCTAssertEqual(pixel.suggestBasisPoints.reduce(0, +), 0, "Suggest half must be empty (all zeros)")

@@ -124,12 +124,15 @@ def is_translated(localization: Dict) -> bool:
 
 
 def variation_cases(localization: Dict, prefix: tuple = ()) -> set:
-    """The path of every variation case in a localization, such as ('plural', 'few') or ('count', 'plural', 'many')."""
+    """The path of every variation case in a localization that has a string, such as ('plural', 'few') or
+    ('count', 'plural', 'many')."""
     cases = set()
     for name, variations in [('', localization.get('variations', {}))] + [
             (sub, s.get('variations', {})) for sub, s in localization.get('substitutions', {}).items()]:
         for kind, kind_cases in variations.items():
             for case, value in kind_cases.items():
+                if next(string_units(value), None) is None:
+                    continue
                 path = prefix + ((name,) if name else ()) + (kind, case)
                 cases.add(path)
                 cases |= variation_cases(value, path)
@@ -145,10 +148,11 @@ PLURAL_FORMS = {
 }
 
 
-def lacks_plural_forms(localization: Dict, locale: str) -> bool:
-    """Whether a plural variation of a translation lacks a form its language uses for whole numbers."""
+def lacks_plural_forms(localization: Dict, source: Dict, locale: str) -> bool:
+    """Whether a translation lacks a plural variation the English has, or a plural variation of it lacks a form its
+    language uses for whole numbers."""
     required = PLURAL_FORMS.get(locale, {'other'})
-    forms: Dict[tuple, set] = {}
+    forms: Dict[tuple, set] = {case[:-1]: set() for case in variation_cases(source) if case[-2] == 'plural'}
     for case in variation_cases(localization):
         if case[-2] == 'plural':
             forms.setdefault(case[:-1], set()).add(case[-1])
@@ -284,7 +288,7 @@ def import_locale(root: Path, path: str, smartling_locale: str, downloaded: Dict
         existing = localizations.get(locale)
         if existing is not None and same_format(existing, localization):
             continue
-        if lacks_plural_forms(localization, locale) or (
+        if lacks_plural_forms(localization, current, locale) or (
                 existing is not None and not required_cases(existing, current, locale) <= variation_cases(localization)):
             stats['incomplete'] += 1
             continue

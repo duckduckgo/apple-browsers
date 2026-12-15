@@ -265,6 +265,26 @@ class ImportTests(RepoTestCase):
         self.assertEqual(strings['tabs']['localizations']['pl'], unit('Karty'))
         self.assertEqual((stats['imported'], stats['incomplete']), (0, 2))
 
+    def test_skips_a_new_translation_that_is_not_plural_where_the_english_is(self):
+        self.write(self.PATH, catalog({'tabs': {'localizations': {'en': plural({'one': '%d tab', 'other': '%d tabs'})}}}))
+        folder = self.downloaded('de-DE', {'tabs': {'localizations': {'de-DE': unit('%1$d Tabs')}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertNotIn('de', self.read(self.PATH)['strings']['tabs']['localizations'])
+        self.assertEqual((stats['imported'], stats['incomplete']), (0, 1))
+
+    def test_skips_a_translation_with_an_empty_plural_form(self):
+        self.write(self.PATH, catalog({'chats': {'localizations': {'en': plural({'one': '%d chat', 'other': '%d chats'})}}}))
+        empty_few = plural({'one': '%1$d czat', 'many': '%1$d czatów', 'other': '%1$d czatu'})
+        empty_few['variations']['plural']['few'] = {}
+        folder = self.downloaded('pl-PL', {'chats': {'localizations': {'pl-PL': empty_few}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertNotIn('pl', self.read(self.PATH)['strings']['chats']['localizations'])
+        self.assertEqual((stats['imported'], stats['incomplete']), (0, 1))
+
     def test_imports_a_plural_with_the_forms_its_language_uses(self):
         self.write(self.PATH, catalog({'tabs': {'localizations': {'en': plural({'one': '%d tab', 'other': '%d tabs'})}}}))
         folder = self.downloaded('de-DE', {'tabs': {'localizations': {'de-DE': plural({'one': '%1$d Tab', 'other': '%1$d Tabs'})}}})
